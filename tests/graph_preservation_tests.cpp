@@ -2007,1981 +2007,31 @@ void testAcisWireframeGraph(TestContext& t) {
                            "ACIS projection rejects infinite torus radius");
 }
 
-void testAcisRootedBodyProjection(TestContext& t) {
-    AcisGraphFixture fixture;
-    const SyntheticAcisBody first = addSyntheticAcisBody(fixture, 1.25);
-    const SyntheticAcisBody second = addSyntheticAcisBody(fixture, 101.25);
-    fixture.addNode("vertex", 3u);
-    fixture.addNode("edge", 5u);
-    fixture.addNode("face", 6u);
-    const DRW_AcisModel model = drw_buildAcisModel(fixture.data);
+struct AcisRootedBodyProjectionContext {
+    const AcisGraphFixture& fixture;
+    SyntheticAcisBody root;
+    int secondLump, secondShell, thirdShell, secondLoop, secondCoedge;
+    int thirdCoedge, fourthCoedge, secondEdge, pattern, wire, subshell;
+    int pcurve, unsupportedCurve, unsupportedSurface, outsideFace;
+    AcisGraphFixture matchingPartnerEdgeFixture{21800};
+    std::vector<std::uint8_t> complexSabBytes;
+    DRW_AcisModel parsedComplexModel;
+    bool parsedComplexProjected = false;
+    DRW_SabParseLimits wireProjectionWorkLimit;
+    DRW_AcisModel loopCoedgeSourceOrderModel;
+    DRW_AcisModel matchingPartnerEdgeModel;
+    AcisGraphFixture orderedUnsupportedCurveFixture{21800};
+    int orderedUnsupportedCurve = -1;
+    DRW_AcisModel orderedUnsupportedCurveModel;
+    AcisGraphFixture sharedUnsupportedAcrossBodiesFixture{21800};
+    int sharedUnsupportedCurve = -1;
+    DRW_AcisModel sharedUnsupportedAcrossBodiesModel;
+};
 
-    std::vector<DRW_AcisBodyProjection> projections;
-    DRW_AcisRootedProjectionReport report;
-    t.expect(drw_extractAcisBodyWireframes(model, projections, report)
-                 && report.failure == DRW_AcisProjectionFailure::NoFailure
-                 && report.bodyCount == 2u
-                 && report.multiplyRootedNodeCount == 0u
-                 && report.verticesOutsideBodyRoots == 1u
-                 && report.edgesOutsideBodyRoots == 1u
-                 && report.facesOutsideBodyRoots == 1u
-                 && projections.size() == 2u,
-             "ACIS rooted projection isolates two bodies and counts outside nodes");
-    if (projections.size() != 2u)
-        return;
-
-    const DRW_AcisBodyProjection& firstProjection = projections[0];
-    const DRW_AcisBodyProjection& secondProjection = projections[1];
-    DRW_AcisModel nullCoedgeEdge = model;
-    setModelPointer(nullCoedgeEdge, first.coedge, 4u, -1);
-    std::vector<DRW_AcisBodyProjection> nullCoedgeEdgeProjections;
-    DRW_AcisRootedProjectionReport nullCoedgeEdgeReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 nullCoedgeEdge, nullCoedgeEdgeProjections,
-                 nullCoedgeEdgeReport)
-                 && nullCoedgeEdgeProjections.size() == 2u
-                 && !nullCoedgeEdgeProjections.front().wireframe.faces.empty()
-                 && !nullCoedgeEdgeProjections.front().wireframe.faces.front()
-                         .loops.empty()
-                 && nullCoedgeEdgeProjections.front().wireframe.faces.front()
-                         .loops.front().coedgeNodeIndices
-                    == std::vector<int>{first.coedge}
-                 && nullCoedgeEdgeProjections.front().wireframe.faces.front()
-                         .loops.front().coedgeEdgeNodeIndices
-                    == std::vector<int>{-1}
-                 && drw_acisProjectionCoverage(
-                        nullCoedgeEdgeProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS face-loop edge incidence preserves a null coedge edge slot");
-    DRW_AcisModel nullCoedgeLoop = model;
-    setModelPointer(nullCoedgeLoop, first.coedge, 5u, -1);
-    std::vector<DRW_AcisBodyProjection> nullCoedgeLoopProjections;
-    DRW_AcisRootedProjectionReport nullCoedgeLoopReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 nullCoedgeLoop, nullCoedgeLoopProjections,
-                 nullCoedgeLoopReport)
-                 && nullCoedgeLoopProjections.size() == 2u
-                 && !nullCoedgeLoopProjections.front().wireframe.faces.empty()
-                 && !nullCoedgeLoopProjections.front().wireframe.faces.front()
-                         .loops.empty()
-                 && nullCoedgeLoopProjections.front().wireframe.faces.front()
-                         .loops.front().coedgeLoopNodeIndices
-                    == std::vector<int>{-1}
-                 && drw_acisProjectionCoverage(
-                        nullCoedgeLoopProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS face-loop projection exposes a missing coedge owning-loop link");
-    const std::array<double, 12> expectedTransformComponents = {{
-        11.0, 22.0, 33.0, 44.0, 55.0, 66.0,
-        77.0, 88.0, 99.0, 111.0, 122.0, 133.0
-    }};
-    t.expect(firstProjection.bodyNodeIndex == first.body
-                 && secondProjection.bodyNodeIndex == second.body
-                 && firstProjection.bodyGraphProjected
-                 && secondProjection.bodyGraphProjected
-                 && firstProjection.hasLumpChainObservation
-                 && firstProjection.lumpChainNullTerminated
-                 && firstProjection.lumpNodeIndices
-                    == std::vector<int>{first.lump}
-                 && firstProjection.lumpChainMatchesUseIndex
-                 && firstProjection.wireframe.vertices.size() == 2u
-                 && firstProjection.wireframe.edges.size() == 1u
-                 && firstProjection.wireframe.faces.size() == 1u
-                 && acisCoordNear(firstProjection.wireframe.vertices[0].point,
-                                  1.25, 2.0, 3.0)
-                 && acisCoordNear(secondProjection.wireframe.vertices[0].point,
-                                  101.25, 2.0, 3.0),
-             "ACIS rooted projections retain independent source identities and raw coordinates");
-    t.expect(firstProjection.wireframe.edges.size() == 1u
-                 && firstProjection.wireframe.edges.front().nodeIndex
-                        == first.edge
-                 && firstProjection.wireframe.edges.front()
-                        .startVertexNodeIndex == first.vertex0
-                 && firstProjection.wireframe.edges.front()
-                        .endVertexNodeIndex == first.vertex1
-                 && firstProjection.wireframe.edges.front().coedgeNodeIndex
-                        == first.coedge
-                 && firstProjection.wireframe.edges.front()
-                        .hasReciprocalCoedgeLink,
-             "ACIS rooted edge projection retains exact endpoint and reciprocal edge/coedge identities");
-    DRW_AcisModel nullEdgeCoedge = model;
-    setModelPointer(nullEdgeCoedge, first.edge, 3u, -1);
-    std::vector<DRW_AcisBodyProjection> nullEdgeCoedgeProjections;
-    DRW_AcisRootedProjectionReport nullEdgeCoedgeReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 nullEdgeCoedge, nullEdgeCoedgeProjections,
-                 nullEdgeCoedgeReport)
-                 && nullEdgeCoedgeProjections.size() == 2u
-                 && !nullEdgeCoedgeProjections.front().wireframe.edges.empty()
-                 && nullEdgeCoedgeProjections.front().wireframe.edges.front()
-                         .coedgeNodeIndex == -1
-                 && drw_acisProjectionCoverage(
-                        nullEdgeCoedgeProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted edge projection retains a null coedge pointer target as a known gap");
-    t.expect(firstProjection.bodyTransformNodeIndex == first.transform
-                 && firstProjection.report.bodyRootSelected
-                 && firstProjection.report.bodyTransformPresent
-                 && firstProjection.transform.sourceNodeIndex == first.transform
-                 && firstProjection.transform.pointerResolved
-                 && firstProjection.transform.state
-                        == DRW_AcisTransformState::ParsedUnapplied
-                 && firstProjection.transform.rawLiteralPresent
-                 && firstProjection.transform.rawLiteral
-                        == "11 22 33 44 55 66 77 88 99 111 122 133"
-                 && firstProjection.transform.rawLiteralTokenIndex == 1u
-                 && firstProjection.transform.rawTokens.size() == 5u
-                 && firstProjection.transform.rawTokens[2].ival == 7
-                 && std::fabs(
-                        firstProjection.transform.rawTokens[3].dval - 0.25)
-                        < 1e-9
-                 && firstProjection.transform.rawTokens[4].sval
-                        == "vendor-hint"
-                 && firstProjection.transform.candidateComponentsPresent
-                 && firstProjection.transform.candidateComponents
-                        == expectedTransformComponents
-                 && !firstProjection.report.bodyTransformsApplied
-                 && !firstProjection.report.sourceUnitScaleApplied
-                 && !firstProjection.report.brepValidityChecked
-                 && firstProjection.report.coordinateSpace
-                        == DRW_AcisCoordinateSpace::RawRecordValues,
-             "ACIS rooted projection reports transform presence without applying placement or units");
-    t.expect(firstProjection.coedgeNextCycleCount == 1u
-                 && firstProjection.coedgePartnerCycleCount == 1u
-                 && firstProjection.nextListCycleCount == 0u,
-             "ACIS rooted projection reports but preserves coedge cycles");
-    AcisGraphFixture sourceLinkFixture;
-    const SyntheticAcisBody sourceLinkBody =
-        addSyntheticAcisBody(sourceLinkFixture, 1.25);
-    const int sourceLinkCurve = sourceLinkFixture.addNode(
-        "straight-curve", 1u,
-        {acisLocation(1.25, 2.0, 3.0), acisDirection(4.0, 3.0, 3.0)});
-    sourceLinkFixture.link(sourceLinkBody.edge, 4u, sourceLinkCurve);
-    const DRW_AcisModel sourceLinkModel =
-        drw_buildAcisModel(sourceLinkFixture.data);
-    std::vector<DRW_AcisBodyProjection> sourceLinkProjections;
-    DRW_AcisRootedProjectionReport sourceLinkReport;
-    const bool sourceLinkProjectionReady = drw_extractAcisBodyWireframes(
-        sourceLinkModel, sourceLinkProjections, sourceLinkReport)
-        && sourceLinkReport.failure == DRW_AcisProjectionFailure::NoFailure
-        && sourceLinkProjections.size() == 1u;
-    t.expect(sourceLinkProjectionReady,
-             "ACIS coverage positive control retains graph-linked analytic geometry");
-    const auto setProjectionGraphLinkTarget = [](
-        DRW_AcisBodyProjection& projection, int sourceNodeIndex,
-        std::size_t pointerOrdinal, int targetNodeIndex) {
-        for (DRW_AcisBodyGraphLink& link : projection.graphLinks) {
-            if (link.sourceNodeIndex == sourceNodeIndex
-                && link.pointerOrdinal == pointerOrdinal) {
-                link.targetNodeIndex = targetNodeIndex;
-                return true;
-            }
-        }
-        return false;
-    };
-    DRW_AcisBodyProjection noProjection;
-    DRW_AcisBodyProjection gapFreeSubset = sourceLinkProjectionReady
-        ? sourceLinkProjections.front() : DRW_AcisBodyProjection();
-    gapFreeSubset.report.edgesWithoutCurveFlag = 0u;
-    for (DRW_AcisFace& face : gapFreeSubset.wireframe.faces) {
-        for (DRW_AcisFaceLoop& loop : face.loops) {
-            for (std::size_t index = 0u;
-                 index < loop.coedgeNodeIndices.size(); ++index) {
-                loop.coedgeEdgeStartVertexNodeIndices[index] =
-                    sourceLinkBody.vertex0;
-                loop.coedgeEdgeEndVertexNodeIndices[index] =
-                    sourceLinkBody.vertex0;
-                loop.coedgeOrientedStartVertexNodeIndices[index] =
-                    sourceLinkBody.vertex0;
-                loop.coedgeOrientedEndVertexNodeIndices[index] =
-                    sourceLinkBody.vertex0;
-            }
-            loop.hasCoedgeEndpointChainObservation =
-                !loop.coedgeNodeIndices.empty()
-                && (loop.coedgeRingClosed || loop.coedgeRingOpen)
-                && loop.coedgeLinksReciprocal;
-            loop.coedgeEndpointChainContinuous =
-                loop.hasCoedgeEndpointChainObservation;
-            loop.coedgeEndpointDiscontinuityCount = 0u;
-            loop.firstCoedgeEndpointDiscontinuityNodeIndex = -1;
-        }
-    }
-    gapFreeSubset.hasLumpChainObservation = true;
-    gapFreeSubset.lumpChainNullTerminated = true;
-    gapFreeSubset.lumpChainCycleDetected = false;
-    gapFreeSubset.firstRepeatedLumpChainNodeIndex = -1;
-    gapFreeSubset.lumpChainUnclassifiedLinkCount = 0u;
-    gapFreeSubset.firstUnclassifiedLumpLinkSourceNodeIndex = -1;
-    gapFreeSubset.hasLumpUseIndexObservation = true;
-    gapFreeSubset.lumpUseIndexCoversParsedLumps = true;
-    gapFreeSubset.lumpUseIndexUnclassifiedLumpCount = 0u;
-    gapFreeSubset.firstUnclassifiedLumpOwnerNodeIndex = -1;
-    gapFreeSubset.lumpChainMatchesUseIndex = true;
-    for (DRW_AcisShell& shell : gapFreeSubset.wireframe.shells) {
-        // The fixture intentionally includes an unrelated face without a
-        // shell owner. Normalize that external-model census state here so the
-        // isolated coverage mutations start from a coherent positive shell.
-        shell.faceUseIndexCoversParsedFaces = true;
-        shell.faceUseIndexUnclassifiedFaceCount = 0u;
-        shell.firstUnclassifiedFaceOwnerNodeIndex = -1;
-        shell.faceChainMatchesUseIndex = true;
-    }
-    for (DRW_AcisLump& lump : gapFreeSubset.wireframe.lumps) {
-        lump.shellUseIndexCoversParsedShells = true;
-        lump.shellUseIndexUnclassifiedShellCount = 0u;
-        lump.firstUnclassifiedShellOwnerNodeIndex = -1;
-        lump.shellChainMatchesUseIndex = true;
-    }
-    DRW_AcisBodyProjection reorderedGraphLinkGroups = gapFreeSubset;
-    std::stable_sort(
-        reorderedGraphLinkGroups.graphLinks.begin(),
-        reorderedGraphLinkGroups.graphLinks.end(),
-        [](const DRW_AcisBodyGraphLink& lhs,
-           const DRW_AcisBodyGraphLink& rhs) {
-            return lhs.sourceNodeIndex > rhs.sourceNodeIndex;
-        });
-    t.expect(sourceLinkProjectionReady
-                 && drw_acisProjectionCoverage(reorderedGraphLinkGroups)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps,
-             "ACIS coverage joins retained pointer rows by identity independent of source-group order");
-    const std::array<std::size_t DRW_AcisProjectionReport::*, 11>
-        knownGapCounters {{
-            &DRW_AcisProjectionReport::unsupportedPatternNodeCount,
-            &DRW_AcisProjectionReport::unsupportedWireNodeCount,
-            &DRW_AcisProjectionReport::unsupportedSubshellNodeCount,
-            &DRW_AcisProjectionReport::unsupportedPCurveNodeCount,
-            &DRW_AcisProjectionReport::unsupportedCurveNodeCount,
-            &DRW_AcisProjectionReport::unsupportedSurfaceNodeCount,
-            &DRW_AcisProjectionReport::verticesWithoutResolvedPoint,
-            &DRW_AcisProjectionReport::edgesWithoutResolvedEndpointPair,
-            &DRW_AcisProjectionReport::edgesWithoutCurveFlag,
-            &DRW_AcisProjectionReport::facesWithoutSurfaceFlag,
-            &DRW_AcisProjectionReport::facesWithoutLoop
-        }};
-    bool everyKnownGapDetected = true;
-    for (std::size_t DRW_AcisProjectionReport::*counter : knownGapCounters) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        candidate.report.*counter = 1u;
-        everyKnownGapDetected = everyKnownGapDetected
-            && drw_acisProjectionCoverage(candidate)
-                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    }
-    t.expect(drw_acisProjectionCoverage(noProjection)
-                     == DRW_AcisProjectionCoverage::NotProjected
-                 && drw_acisProjectionCoverage(firstProjection)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(gapFreeSubset)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && everyKnownGapDetected
-                 && gapFreeSubset.report.bodyTransformPresent
-                 && !gapFreeSubset.report.bodyTransformsApplied
-                 && !gapFreeSubset.report.sourceUnitScaleApplied
-                 && !gapFreeSubset.report.brepValidityChecked,
-             "ACIS coverage classifies only known projection gaps, not transform, unit, or B-rep validity");
-    DRW_AcisBodyProjection missingBodyIdentity = gapFreeSubset;
-    missingBodyIdentity.bodyNodeIndex = -1;
-    DRW_AcisBodyProjection missingReachableBody = gapFreeSubset;
-    for (int& nodeIndex : missingReachableBody.reachableNodeIndices) {
-        if (nodeIndex == missingReachableBody.bodyNodeIndex)
-            nodeIndex = -1;
-    }
-    DRW_AcisBodyProjection staleModelNodeCount = gapFreeSubset;
-    ++staleModelNodeCount.report.modelNodeCount;
-    const std::array<std::size_t DRW_AcisProjectionReport::*, 3>
-        projectedGeometryCounts {{
-            &DRW_AcisProjectionReport::vertexCount,
-            &DRW_AcisProjectionReport::edgeCount,
-            &DRW_AcisProjectionReport::faceCount
-        }};
-    bool everyGeometryCountMismatchDetected = true;
-    for (std::size_t DRW_AcisProjectionReport::*count : projectedGeometryCounts) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        ++(candidate.report.*count);
-        everyGeometryCountMismatchDetected =
-            everyGeometryCountMismatchDetected
-            && drw_acisProjectionCoverage(candidate)
-                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    }
-    DRW_AcisBodyProjection duplicateLumpRow = gapFreeSubset;
-    if (!duplicateLumpRow.wireframe.lumps.empty())
-        duplicateLumpRow.wireframe.lumps.push_back(
-            duplicateLumpRow.wireframe.lumps.front());
-    DRW_AcisBodyProjection duplicateShellRow = gapFreeSubset;
-    if (!duplicateShellRow.wireframe.shells.empty())
-        duplicateShellRow.wireframe.shells.push_back(
-            duplicateShellRow.wireframe.shells.front());
-    DRW_AcisBodyProjection duplicateFaceRow = gapFreeSubset;
-    if (!duplicateFaceRow.wireframe.faces.empty()) {
-        duplicateFaceRow.wireframe.faces.push_back(
-            duplicateFaceRow.wireframe.faces.front());
-        ++duplicateFaceRow.report.faceCount;
-    }
-    const bool hasRootedParentRows =
-        !gapFreeSubset.wireframe.lumps.empty()
-        && !gapFreeSubset.wireframe.shells.empty()
-        && !gapFreeSubset.wireframe.faces.empty();
-    DRW_AcisBodyProjection mismatchedLumpBody = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedShellLump = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedFaceShell = gapFreeSubset;
-    if (hasRootedParentRows) {
-        mismatchedLumpBody.wireframe.lumps.front().bodyNodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedShellLump.wireframe.shells.front().lumpNodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedFaceShell.wireframe.faces.front().shellNodeIndex =
-            std::numeric_limits<int>::max();
-    }
-    const bool hasRootedGeometryRows =
-        !gapFreeSubset.wireframe.vertices.empty()
-        && !gapFreeSubset.wireframe.edges.empty()
-        && !gapFreeSubset.wireframe.faces.empty()
-        && !gapFreeSubset.wireframe.faces.front().loops.empty();
-    bool hasTypedGraphLinkRows = false;
-    bool everyTypedGraphLinkMutationDetected = true;
-    if (hasRootedGeometryRows
-        && !gapFreeSubset.lumpNodeIndices.empty()
-        && !gapFreeSubset.wireframe.lumps.empty()
-        && !gapFreeSubset.wireframe.shells.empty()
-        && gapFreeSubset.bodyTransformNodeIndex >= 0
-        && !gapFreeSubset.wireframe.faces.front().loops.front()
-                .coedgeNodeIndices.empty()) {
-        const DRW_AcisFace& face = gapFreeSubset.wireframe.faces.front();
-        const DRW_AcisFaceLoop& loop = face.loops.front();
-        const DRW_AcisLump& lump = gapFreeSubset.wireframe.lumps.front();
-        const DRW_AcisShell& shell = gapFreeSubset.wireframe.shells.front();
-        const int bodyNodeIndex = gapFreeSubset.bodyNodeIndex;
-        const int coedgeNodeIndex = loop.coedgeNodeIndices.front();
-        const std::array<int, 21> linkSources {{
-            bodyNodeIndex, bodyNodeIndex,
-            lump.nodeIndex, lump.nodeIndex, lump.nodeIndex,
-            shell.nodeIndex, shell.nodeIndex, shell.nodeIndex,
-            face.nodeIndex, face.nodeIndex, face.nodeIndex, face.nodeIndex,
-            loop.nodeIndex, loop.nodeIndex, loop.nodeIndex,
-            coedgeNodeIndex, coedgeNodeIndex, coedgeNodeIndex,
-            coedgeNodeIndex, coedgeNodeIndex, coedgeNodeIndex
-        }};
-        const std::array<std::size_t, 21> linkOrdinals {{
-            1u, 3u,
-            1u, 2u, 3u,
-            1u, 3u, 5u,
-            1u, 2u, 3u, 5u,
-            1u, 2u, 3u,
-            1u, 2u, 3u, 4u, 5u, 6u
-        }};
-        hasTypedGraphLinkRows = true;
-        for (std::size_t index = 0u; index < linkSources.size(); ++index) {
-            DRW_AcisBodyProjection candidate = gapFreeSubset;
-            const bool changed = setProjectionGraphLinkTarget(
-                candidate, linkSources[index], linkOrdinals[index],
-                std::numeric_limits<int>::max());
-            hasTypedGraphLinkRows = hasTypedGraphLinkRows && changed;
-            everyTypedGraphLinkMutationDetected =
-                everyTypedGraphLinkMutationDetected && changed
-                && drw_acisProjectionCoverage(candidate)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-        }
-    } else {
-        everyTypedGraphLinkMutationDetected = false;
-    }
-    DRW_AcisBodyProjection mismatchedVertexEdgeIncidence = gapFreeSubset;
-    bool vertexEdgeIncidenceControlDetected = false;
-    if (gapFreeSubset.wireframe.vertices.size() >= 2u
-        && !gapFreeSubset.wireframe.edges.empty()
-        && !gapFreeSubset.reachableNodeIndices.empty()) {
-        const int vertex0 =
-            gapFreeSubset.wireframe.vertices[0].nodeIndex;
-        const int vertex1 =
-            gapFreeSubset.wireframe.vertices[1].nodeIndex;
-        const int edgeSource =
-            gapFreeSubset.wireframe.edges.front().nodeIndex;
-        const int maximumReachable = *std::max_element(
-            gapFreeSubset.reachableNodeIndices.begin(),
-            gapFreeSubset.reachableNodeIndices.end());
-        if (maximumReachable < std::numeric_limits<int>::max()) {
-            const int detachedEdgeSource = maximumReachable + 1;
-            std::vector<DRW_AcisBodyGraphLink> detachedEdgeLinks;
-            for (const DRW_AcisBodyGraphLink& link :
-                     mismatchedVertexEdgeIncidence.graphLinks) {
-                if (link.sourceNodeIndex != edgeSource)
-                    continue;
-                DRW_AcisBodyGraphLink detachedLink = link;
-                detachedLink.sourceNodeIndex = detachedEdgeSource;
-                if (detachedLink.pointerOrdinal == 1u
-                    || detachedLink.pointerOrdinal == 2u)
-                    detachedLink.targetNodeIndex = vertex1;
-                detachedEdgeLinks.push_back(detachedLink);
-            }
-            if (detachedEdgeLinks.size() == 5u) {
-                mismatchedVertexEdgeIncidence.graphLinks.insert(
-                    mismatchedVertexEdgeIncidence.graphLinks.end(),
-                    detachedEdgeLinks.begin(), detachedEdgeLinks.end());
-                mismatchedVertexEdgeIncidence.reachableNodeIndices.push_back(
-                    detachedEdgeSource);
-                mismatchedVertexEdgeIncidence.report.modelNodeCount =
-                    mismatchedVertexEdgeIncidence.reachableNodeIndices.size();
-                const bool detachedRowIsOtherwiseCoherent =
-                    drw_acisProjectionCoverage(mismatchedVertexEdgeIncidence)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps;
-                const bool redirectedVertex = setProjectionGraphLinkTarget(
-                    mismatchedVertexEdgeIncidence, vertex0, 1u,
-                    detachedEdgeSource);
-                vertexEdgeIncidenceControlDetected =
-                    detachedRowIsOtherwiseCoherent && redirectedVertex
-                    && drw_acisProjectionCoverage(
-                           mismatchedVertexEdgeIncidence)
-                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-            }
-        }
-    }
-    t.expect(vertexEdgeIncidenceControlDetected,
-             "ACIS coverage rejects a vertex-to-edge link that is not incident to that vertex");
-    DRW_AcisBodyProjection missingVertexSource = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedVertexPoint = gapFreeSubset;
-    DRW_AcisBodyProjection missingEdgeSource = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedEdgeEndpoint = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedEdgeCoedge = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedEdgeCurve = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedEdgeLinkOrdinal = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedEdgeLinkTarget = gapFreeSubset;
-    DRW_AcisBodyProjection negativeGraphLinkSource = gapFreeSubset;
-    DRW_AcisBodyProjection malformedNonGeometryLinkOrdinal = gapFreeSubset;
-    DRW_AcisBodyProjection duplicateGraphLinkSourceGroup = gapFreeSubset;
-    DRW_AcisBodyProjection unreachableVertexSource = gapFreeSubset;
-    DRW_AcisBodyProjection duplicateReachableNode = gapFreeSubset;
-    DRW_AcisBodyProjection malformedNegativeGraphLinkTarget = gapFreeSubset;
-    DRW_AcisBodyProjection missingFaceSource = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedFaceLoop = gapFreeSubset;
-    DRW_AcisBodyProjection mismatchedFaceSurface = gapFreeSubset;
-    if (hasRootedGeometryRows) {
-        missingVertexSource.wireframe.vertices.front().nodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedVertexPoint.wireframe.vertices.front().pointNodeIndex =
-            std::numeric_limits<int>::max();
-        missingEdgeSource.wireframe.edges.front().nodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedEdgeEndpoint.wireframe.edges.front().endVertexNodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedEdgeCoedge.wireframe.edges.front().coedgeNodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedEdgeCurve.wireframe.edges.front().curveNodeIndex =
-            std::numeric_limits<int>::max();
-        const int vertexSourceNode =
-            unreachableVertexSource.wireframe.vertices.front().nodeIndex;
-        const auto reachableVertex = std::find(
-            unreachableVertexSource.reachableNodeIndices.begin(),
-            unreachableVertexSource.reachableNodeIndices.end(),
-            vertexSourceNode);
-        if (reachableVertex != unreachableVertexSource.reachableNodeIndices.end()) {
-            unreachableVertexSource.reachableNodeIndices.erase(reachableVertex);
-            unreachableVertexSource.report.modelNodeCount =
-                unreachableVertexSource.reachableNodeIndices.size();
-        }
-        duplicateReachableNode.reachableNodeIndices.push_back(
-            duplicateReachableNode.bodyNodeIndex);
-        duplicateReachableNode.report.modelNodeCount =
-            duplicateReachableNode.reachableNodeIndices.size();
-        for (DRW_AcisBodyGraphLink& link :
-                 mismatchedEdgeLinkOrdinal.graphLinks) {
-            if (link.sourceNodeIndex
-                    == mismatchedEdgeLinkOrdinal.wireframe.edges.front().nodeIndex
-                && link.pointerOrdinal == 2u) {
-                link.pointerOrdinal = 1u;
-                break;
-            }
-        }
-        for (DRW_AcisBodyGraphLink& link :
-                 mismatchedEdgeLinkTarget.graphLinks) {
-            if (link.sourceNodeIndex
-                    == mismatchedEdgeLinkTarget.wireframe.edges.front().nodeIndex
-                && link.pointerOrdinal == 4u) {
-                link.targetNodeIndex = std::numeric_limits<int>::max();
-                break;
-            }
-        }
-        if (!negativeGraphLinkSource.graphLinks.empty()) {
-            negativeGraphLinkSource.graphLinks.front().sourceNodeIndex = -1;
-            malformedNonGeometryLinkOrdinal.graphLinks.front()
-                .pointerOrdinal = 1u;
-            malformedNegativeGraphLinkTarget.graphLinks.front()
-                .targetNodeIndex = -2;
-            std::size_t firstGroupCount = 1u;
-            while (firstGroupCount
-                       < duplicateGraphLinkSourceGroup.graphLinks.size()
-                   && duplicateGraphLinkSourceGroup
-                              .graphLinks[firstGroupCount].sourceNodeIndex
-                       == duplicateGraphLinkSourceGroup
-                              .graphLinks.front().sourceNodeIndex) {
-                ++firstGroupCount;
-            }
-            for (std::size_t index = 0u; index < firstGroupCount; ++index) {
-                duplicateGraphLinkSourceGroup.graphLinks.push_back(
-                    duplicateGraphLinkSourceGroup.graphLinks[index]);
-            }
-        }
-        missingFaceSource.wireframe.faces.front().nodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedFaceLoop.wireframe.faces.front().loops.front().nodeIndex =
-            std::numeric_limits<int>::max();
-        mismatchedFaceSurface.wireframe.faces.front().surfaceNodeIndex =
-            std::numeric_limits<int>::max();
-    }
-    t.expect(drw_acisProjectionCoverage(missingBodyIdentity)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingReachableBody)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(staleModelNodeCount)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && everyGeometryCountMismatchDetected
-                 && drw_acisProjectionCoverage(duplicateLumpRow)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(duplicateShellRow)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(duplicateFaceRow)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && hasRootedParentRows
-                 && drw_acisProjectionCoverage(mismatchedLumpBody)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedShellLump)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedFaceShell)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS coverage rejects stale counts, hierarchy row counts, and mismatched retained parent identities");
-    t.expect(hasRootedGeometryRows
-                 && drw_acisProjectionCoverage(missingVertexSource)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedVertexPoint)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingEdgeSource)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedEdgeEndpoint)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedEdgeCoedge)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedEdgeCurve)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedEdgeLinkOrdinal)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedEdgeLinkTarget)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(negativeGraphLinkSource)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        malformedNonGeometryLinkOrdinal)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        duplicateGraphLinkSourceGroup)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(unreachableVertexSource)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(duplicateReachableNode)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        malformedNegativeGraphLinkTarget)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingFaceSource)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedFaceLoop)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(mismatchedFaceSurface)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && hasTypedGraphLinkRows
-                 && everyTypedGraphLinkMutationDetected,
-             "ACIS coverage reconciles body, hierarchy, geometry, loop, and coedge identities against graph-link rows");
-    DRW_AcisBodyProjection missingShellFaceRows = gapFreeSubset;
-    missingShellFaceRows.wireframe.shells.clear();
-    DRW_AcisBodyProjection missingFaceSense = gapFreeSubset;
-    if (!missingFaceSense.wireframe.faces.empty())
-        missingFaceSense.wireframe.faces.front().hasSense = false;
-    DRW_AcisBodyProjection missingCoedgeSense = gapFreeSubset;
-    if (!missingCoedgeSense.wireframe.faces.empty()
-        && !missingCoedgeSense.wireframe.faces.front().loops.empty()
-        && !missingCoedgeSense.wireframe.faces.front().loops.front()
-                .coedgeSenseFlags.empty())
-        missingCoedgeSense.wireframe.faces.front().loops.front()
-            .coedgeSenseFlags.front() = -1;
-    DRW_AcisBodyProjection inconsistentCoedgeOrientedEndpoint =
-        gapFreeSubset;
-    if (!inconsistentCoedgeOrientedEndpoint.wireframe.faces.empty()
-        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
-                .loops.empty()
-        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
-                .loops.front().coedgeOrientedStartVertexNodeIndices.empty()) {
-        inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
-            .loops.front().coedgeOrientedStartVertexNodeIndices.front() += 1;
-    }
-    DRW_AcisBodyProjection inconsistentCoedgeEndpointChainObservation =
-        gapFreeSubset;
-    if (!inconsistentCoedgeEndpointChainObservation.wireframe.faces.empty()
-        && !inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
-                .loops.empty()) {
-        ++inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
-              .loops.front().coedgeEndpointDiscontinuityCount;
-    }
-    DRW_AcisBodyProjection disconnectedCoedgeEndpointChain = gapFreeSubset;
-    if (!disconnectedCoedgeEndpointChain.wireframe.faces.empty()
-        && !disconnectedCoedgeEndpointChain.wireframe.faces.front()
-                .loops.empty()
-        && !disconnectedCoedgeEndpointChain.wireframe.edges.empty()) {
-        DRW_AcisFaceLoop& loop = disconnectedCoedgeEndpointChain.wireframe
-                                     .faces.front().loops.front();
-        loop.coedgeEdgeEndVertexNodeIndices.front() = first.vertex1;
-        loop.coedgeOrientedEndVertexNodeIndices.front() = first.vertex1;
-        loop.coedgeEndpointChainContinuous = false;
-        loop.coedgeEndpointDiscontinuityCount = 1u;
-        loop.firstCoedgeEndpointDiscontinuityNodeIndex =
-            loop.coedgeNodeIndices.front();
-        disconnectedCoedgeEndpointChain.wireframe.edges.front()
-            .endVertexNodeIndex = first.vertex1;
-    }
-    DRW_AcisBodyProjection misalignedCoedgeNext = gapFreeSubset;
-    if (!misalignedCoedgeNext.wireframe.faces.empty()
-        && !misalignedCoedgeNext.wireframe.faces.front().loops.empty()) {
-        auto& next = misalignedCoedgeNext.wireframe.faces.front()
-                         .loops.front().coedgeNextNodeIndices;
-        if (!next.empty())
-            next.pop_back();
-    }
-    DRW_AcisBodyProjection misalignedCoedgePrevious = gapFreeSubset;
-    if (!misalignedCoedgePrevious.wireframe.faces.empty()
-        && !misalignedCoedgePrevious.wireframe.faces.front().loops.empty()) {
-        auto& previous = misalignedCoedgePrevious.wireframe.faces.front()
-                             .loops.front().coedgePreviousNodeIndices;
-        if (!previous.empty())
-            previous.pop_back();
-    }
-    DRW_AcisBodyProjection misalignedCoedgePartner = gapFreeSubset;
-    if (!misalignedCoedgePartner.wireframe.faces.empty()
-        && !misalignedCoedgePartner.wireframe.faces.front().loops.empty()) {
-        auto& partner = misalignedCoedgePartner.wireframe.faces.front()
-                            .loops.front().coedgePartnerNodeIndices;
-        if (!partner.empty())
-            partner.pop_back();
-    }
-    DRW_AcisBodyProjection unclosedEdgePartnerRing = gapFreeSubset;
-    if (!unclosedEdgePartnerRing.wireframe.edges.empty())
-        unclosedEdgePartnerRing.wireframe.edges.front()
-            .coedgePartnerRingClosed = false;
-    DRW_AcisBodyProjection misalignedEdgePartnerRing = gapFreeSubset;
-    if (!misalignedEdgePartnerRing.wireframe.edges.empty()) {
-        auto& targets = misalignedEdgePartnerRing.wireframe.edges.front()
-                            .coedgePartnerRingNextNodeIndices;
-        if (!targets.empty())
-            targets.pop_back();
-    }
-    DRW_AcisBodyProjection inconsistentEdgePartnerRing = gapFreeSubset;
-    if (!inconsistentEdgePartnerRing.wireframe.edges.empty()) {
-        auto& targets = inconsistentEdgePartnerRing.wireframe.edges.front()
-                            .coedgePartnerRingNextNodeIndices;
-        if (!targets.empty())
-            targets.back() = -1;
-    }
-    DRW_AcisBodyProjection missingEdgeUseIndex = gapFreeSubset;
-    if (!missingEdgeUseIndex.wireframe.edges.empty())
-        missingEdgeUseIndex.wireframe.edges.front()
-            .coedgeEdgeUseNodeIndices.clear();
-    DRW_AcisBodyProjection falseEdgeUseIndexClaim = gapFreeSubset;
-    if (!falseEdgeUseIndexClaim.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = falseEdgeUseIndexClaim.wireframe.edges.front();
-        if (!edge.coedgeEdgeUseNodeIndices.empty())
-            edge.coedgeEdgeUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection edgeUseIndexWithoutObservation = gapFreeSubset;
-    if (!edgeUseIndexWithoutObservation.wireframe.edges.empty())
-        edgeUseIndexWithoutObservation.wireframe.edges.front()
-            .hasCoedgeEdgeUseIndexObservation = false;
-    DRW_AcisBodyProjection incompleteFaceLoopIndex = gapFreeSubset;
-    if (!incompleteFaceLoopIndex.wireframe.faces.empty()) {
-        DRW_AcisFace& face = incompleteFaceLoopIndex.wireframe.faces.front();
-        face.loopUseIndexCoversParsedLoops = false;
-        face.loopUseIndexUnclassifiedLoopCount = 1u;
-        face.firstUnclassifiedLoopOwnerNodeIndex = 123;
-    }
-    DRW_AcisBodyProjection falseFaceLoopIndexClaim = gapFreeSubset;
-    if (!falseFaceLoopIndexClaim.wireframe.faces.empty()) {
-        DRW_AcisFace& face = falseFaceLoopIndexClaim.wireframe.faces.front();
-        if (!face.loopUseNodeIndices.empty())
-            face.loopUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection faceLoopIndexWithoutObservation = gapFreeSubset;
-    if (!faceLoopIndexWithoutObservation.wireframe.faces.empty())
-        faceLoopIndexWithoutObservation.wireframe.faces.front()
-            .hasLoopUseIndexObservation = false;
-    DRW_AcisBodyProjection unterminatedFaceLoopChain = gapFreeSubset;
-    if (!unterminatedFaceLoopChain.wireframe.faces.empty())
-        unterminatedFaceLoopChain.wireframe.faces.front()
-            .loopChainNullTerminated = false;
-    DRW_AcisBodyProjection cyclicFaceLoopChain = gapFreeSubset;
-    if (!cyclicFaceLoopChain.wireframe.faces.empty()) {
-        DRW_AcisFace& face = cyclicFaceLoopChain.wireframe.faces.front();
-        face.loopChainNullTerminated = false;
-        face.loopChainCycleDetected = true;
-        face.firstRepeatedLoopChainNodeIndex = face.loops.front().nodeIndex;
-        if (!face.loopNextNodeIndices.empty())
-            face.loopNextNodeIndices.back() = face.loops.front().nodeIndex;
-    }
-    DRW_AcisBodyProjection falseFaceLoopNextTarget = gapFreeSubset;
-    if (!falseFaceLoopNextTarget.wireframe.faces.empty()) {
-        DRW_AcisFace& face = falseFaceLoopNextTarget.wireframe.faces.front();
-        if (!face.loopNextNodeIndices.empty())
-            face.loopNextNodeIndices.front() = 123;
-    }
-    DRW_AcisBodyProjection faceLoopChainWithoutObservation = gapFreeSubset;
-    if (!faceLoopChainWithoutObservation.wireframe.faces.empty())
-        faceLoopChainWithoutObservation.wireframe.faces.front()
-            .hasLoopChainObservation = false;
-    DRW_AcisBodyProjection incompleteShellFaceUseIndex = gapFreeSubset;
-    if (!incompleteShellFaceUseIndex.wireframe.shells.empty()) {
-        DRW_AcisShell& shell =
-            incompleteShellFaceUseIndex.wireframe.shells.front();
-        shell.faceUseIndexCoversParsedFaces = false;
-        shell.faceUseIndexUnclassifiedFaceCount = 1u;
-        shell.firstUnclassifiedFaceOwnerNodeIndex = 123;
-        shell.faceChainMatchesUseIndex = false;
-    }
-    DRW_AcisBodyProjection falseShellFaceUseIndex = gapFreeSubset;
-    if (!falseShellFaceUseIndex.wireframe.shells.empty()) {
-        DRW_AcisShell& shell = falseShellFaceUseIndex.wireframe.shells.front();
-        if (!shell.faceUseNodeIndices.empty())
-            shell.faceUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection shellFaceChainWithoutObservation = gapFreeSubset;
-    if (!shellFaceChainWithoutObservation.wireframe.shells.empty())
-        shellFaceChainWithoutObservation.wireframe.shells.front()
-            .hasFaceChainObservation = false;
-    DRW_AcisBodyProjection misalignedShellFaceNext = gapFreeSubset;
-    if (!misalignedShellFaceNext.wireframe.shells.empty()) {
-        auto& next = misalignedShellFaceNext.wireframe.shells.front()
-                         .faceNextNodeIndices;
-        if (!next.empty())
-            next.pop_back();
-    }
-    DRW_AcisBodyProjection incompleteLumpShellUseIndex = gapFreeSubset;
-    if (!incompleteLumpShellUseIndex.wireframe.lumps.empty()) {
-        DRW_AcisLump& lump =
-            incompleteLumpShellUseIndex.wireframe.lumps.front();
-        lump.shellUseIndexCoversParsedShells = false;
-        lump.shellUseIndexUnclassifiedShellCount = 1u;
-        lump.firstUnclassifiedShellOwnerNodeIndex = 123;
-        lump.shellChainMatchesUseIndex = false;
-    }
-    DRW_AcisBodyProjection falseLumpShellUseIndex = gapFreeSubset;
-    if (!falseLumpShellUseIndex.wireframe.lumps.empty()) {
-        DRW_AcisLump& lump = falseLumpShellUseIndex.wireframe.lumps.front();
-        if (!lump.shellUseNodeIndices.empty())
-            lump.shellUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection lumpShellChainWithoutObservation = gapFreeSubset;
-    if (!lumpShellChainWithoutObservation.wireframe.lumps.empty())
-        lumpShellChainWithoutObservation.wireframe.lumps.front()
-            .hasShellChainObservation = false;
-    DRW_AcisBodyProjection misalignedLumpShellNext = gapFreeSubset;
-    if (!misalignedLumpShellNext.wireframe.lumps.empty()) {
-        auto& next = misalignedLumpShellNext.wireframe.lumps.front()
-                         .shellNextNodeIndices;
-        if (!next.empty())
-            next.pop_back();
-    }
-    DRW_AcisBodyProjection missingBodyLumpRows = gapFreeSubset;
-    missingBodyLumpRows.hasLumpChainObservation = false;
-    DRW_AcisBodyProjection incompleteBodyLumpUseIndex = gapFreeSubset;
-    incompleteBodyLumpUseIndex.lumpUseIndexCoversParsedLumps = false;
-    incompleteBodyLumpUseIndex.lumpUseIndexUnclassifiedLumpCount = 1u;
-    incompleteBodyLumpUseIndex.firstUnclassifiedLumpOwnerNodeIndex = 123;
-    incompleteBodyLumpUseIndex.lumpChainMatchesUseIndex = false;
-    DRW_AcisBodyProjection falseBodyLumpUseIndex = gapFreeSubset;
-    if (!falseBodyLumpUseIndex.lumpUseNodeIndices.empty())
-        falseBodyLumpUseIndex.lumpUseNodeIndices.front() += 100;
-    DRW_AcisBodyProjection misalignedBodyLumpNext = gapFreeSubset;
-    if (!misalignedBodyLumpNext.lumpNextNodeIndices.empty())
-        misalignedBodyLumpNext.lumpNextNodeIndices.pop_back();
-    DRW_AcisBodyProjection incompleteEdgeUseIndex = gapFreeSubset;
-    if (!incompleteEdgeUseIndex.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = incompleteEdgeUseIndex.wireframe.edges.front();
-        edge.coedgeEdgeUseIndexCoversParsedCoedges = false;
-        edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
-        edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
-    }
-    DRW_AcisBodyProjection inconsistentEdgeUseIndexCompleteness = gapFreeSubset;
-    if (!inconsistentEdgeUseIndexCompleteness.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge =
-            inconsistentEdgeUseIndexCompleteness.wireframe.edges.front();
-        edge.coedgeEdgeUseIndexCoversParsedCoedges = true;
-        edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
-        edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
-    }
-    DRW_AcisBodyProjection incompleteLoopCoedgeUseIndex = gapFreeSubset;
-    if (!incompleteLoopCoedgeUseIndex.wireframe.faces.empty()
-        && !incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
-        loop.coedgeUseIndexCoversParsedCoedges = false;
-        loop.coedgeUseIndexUnclassifiedCoedgeCount = 1u;
-        loop.firstUnclassifiedCoedgeOwnerNodeIndex = 123;
-        loop.coedgeChainMatchesUseIndex = false;
-    }
-    DRW_AcisBodyProjection missingVertexPointIdentity = gapFreeSubset;
-    if (!missingVertexPointIdentity.wireframe.vertices.empty())
-        missingVertexPointIdentity.wireframe.vertices.front().pointNodeIndex = -1;
-    DRW_AcisBodyProjection missingCurveNodeIdentity = gapFreeSubset;
-    if (!missingCurveNodeIdentity.wireframe.edges.empty())
-        missingCurveNodeIdentity.wireframe.edges.front().curveNodeIndex = -1;
-    DRW_AcisBodyProjection missingEdgeStartVertexIdentity = gapFreeSubset;
-    if (!missingEdgeStartVertexIdentity.wireframe.edges.empty())
-        missingEdgeStartVertexIdentity.wireframe.edges.front()
-            .startVertexNodeIndex = -1;
-    DRW_AcisBodyProjection missingEdgeEndVertexIdentity = gapFreeSubset;
-    if (!missingEdgeEndVertexIdentity.wireframe.edges.empty())
-        missingEdgeEndVertexIdentity.wireframe.edges.front()
-            .endVertexNodeIndex = -1;
-    DRW_AcisBodyProjection falseLoopCoedgeUseIndex = gapFreeSubset;
-    if (!falseLoopCoedgeUseIndex.wireframe.faces.empty()
-        && !falseLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            falseLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
-        if (!loop.coedgeUseNodeIndices.empty())
-            loop.coedgeUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection misalignedLoopCoedgeUseIndex = gapFreeSubset;
-    if (!misalignedLoopCoedgeUseIndex.wireframe.faces.empty()
-        && !misalignedLoopCoedgeUseIndex
-                .wireframe.faces.front().loops.empty()) {
-        auto& uses = misalignedLoopCoedgeUseIndex.wireframe.faces.front()
-                         .loops.front().coedgeUseNodeIndices;
-        if (!uses.empty())
-            uses.pop_back();
-    }
-    DRW_AcisBodyProjection loopCoedgeUseIndexWithoutObservation =
-        gapFreeSubset;
-    if (!loopCoedgeUseIndexWithoutObservation.wireframe.faces.empty()
-        && !loopCoedgeUseIndexWithoutObservation
-                .wireframe.faces.front().loops.empty())
-        loopCoedgeUseIndexWithoutObservation.wireframe.faces.front()
-            .loops.front().hasCoedgeUseIndexObservation = false;
-    DRW_AcisBodyProjection observedOpenLoopSubset = gapFreeSubset;
-    if (!observedOpenLoopSubset.wireframe.faces.empty()
-        && !observedOpenLoopSubset.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            observedOpenLoopSubset.wireframe.faces.front().loops.front();
-        loop.coedgeRingClosed = false;
-        loop.coedgeRingOpen = true;
-        if (!loop.coedgeNextNodeIndices.empty())
-            loop.coedgeNextNodeIndices.back() = -1;
-        if (!loop.coedgePreviousNodeIndices.empty())
-            loop.coedgePreviousNodeIndices.front() = -1;
-        if (!loop.coedgeNodeIndices.empty()) {
-            setProjectionGraphLinkTarget(
-                observedOpenLoopSubset, loop.coedgeNodeIndices.back(), 1u, -1);
-            setProjectionGraphLinkTarget(
-                observedOpenLoopSubset, loop.coedgeNodeIndices.front(), 2u, -1);
-        }
-    }
-    DRW_AcisBodyProjection inconsistentOpenLoopSubset = gapFreeSubset;
-    if (!inconsistentOpenLoopSubset.wireframe.faces.empty()
-        && !inconsistentOpenLoopSubset.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            inconsistentOpenLoopSubset.wireframe.faces.front().loops.front();
-        loop.coedgeRingClosed = false;
-        loop.coedgeRingOpen = true;
-    }
-    DRW_AcisBodyProjection missingContainment = gapFreeSubset;
-    if (!missingContainment.wireframe.faces.empty()) {
-        DRW_AcisFace& face = missingContainment.wireframe.faces.front();
-        face.doubleSided = true;
-        face.hasContainment = false;
-    }
-    DRW_AcisBodyProjection zeroDirectionStraightCurve = gapFreeSubset;
-    bool zeroDirectionStraightCurveFound = false;
-    for (DRW_AcisEdge& edge : zeroDirectionStraightCurve.wireframe.edges) {
-        if (edge.nodeIndex >= 0) {
-            edge.hasCurve = true;
-            edge.curveType = DRW_AcisCurve::Straight;
-            edge.p1 = DRW_Coord(0.0, 0.0, 0.0);
-            zeroDirectionStraightCurveFound = true;
-            break;
-        }
-    }
-    t.expect(drw_acisProjectionCoverage(missingFaceSense)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingVertexPointIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingCurveNodeIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        missingEdgeStartVertexIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        missingEdgeEndVertexIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingCoedgeSense)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        inconsistentCoedgeOrientedEndpoint)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        inconsistentCoedgeEndpointChainObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        disconnectedCoedgeEndpointChain)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedCoedgeNext)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedCoedgePrevious)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedCoedgePartner)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(unclosedEdgePartnerRing)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedEdgePartnerRing)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(inconsistentEdgePartnerRing)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingEdgeUseIndex)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseEdgeUseIndexClaim)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        edgeUseIndexWithoutObservation)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteEdgeUseIndex)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        inconsistentEdgeUseIndexCompleteness)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        incompleteLoopCoedgeUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseLoopCoedgeUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        misalignedLoopCoedgeUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        loopCoedgeUseIndexWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteFaceLoopIndex)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseFaceLoopIndexClaim)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        faceLoopIndexWithoutObservation)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(unterminatedFaceLoopChain)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(cyclicFaceLoopChain)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseFaceLoopNextTarget)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        faceLoopChainWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteShellFaceUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseShellFaceUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        shellFaceChainWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingShellFaceRows)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedShellFaceNext)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        incompleteLumpShellUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseLumpShellUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        lumpShellChainWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedLumpShellNext)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingBodyLumpRows)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteBodyLumpUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseBodyLumpUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedBodyLumpNext)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(observedOpenLoopSubset)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && drw_acisProjectionCoverage(inconsistentOpenLoopSubset)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingContainment)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS coverage marks missing face/coedge orientation, misaligned incidence rows, and conditional containment as gaps");
-    t.expect(zeroDirectionStraightCurveFound
-                 && drw_acisProjectionCoverage(zeroDirectionStraightCurve)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage classifies a degenerate straight-curve direction as a known gap");
-    DRW_AcisBodyProjection missingEdgeStartObservation = gapFreeSubset;
-    if (!missingEdgeStartObservation.wireframe.edges.empty())
-        missingEdgeStartObservation.wireframe.edges.front().hasStart = false;
-    DRW_AcisBodyProjection missingEdgeEndObservation = gapFreeSubset;
-    if (!missingEdgeEndObservation.wireframe.edges.empty())
-        missingEdgeEndObservation.wireframe.edges.front().hasEnd = false;
-    DRW_AcisBodyProjection missingEdgeCurveObservation = gapFreeSubset;
-    if (!missingEdgeCurveObservation.wireframe.edges.empty())
-        missingEdgeCurveObservation.wireframe.edges.front().hasCurve = false;
-    DRW_AcisBodyProjection missingFaceSurfaceObservation = gapFreeSubset;
-    if (!missingFaceSurfaceObservation.wireframe.faces.empty())
-        missingFaceSurfaceObservation.wireframe.faces.front().hasSurface = false;
-    DRW_AcisBodyProjection missingFaceLoopObservation = gapFreeSubset;
-    if (!missingFaceLoopObservation.wireframe.faces.empty()) {
-        DRW_AcisFace& face = missingFaceLoopObservation.wireframe.faces.front();
-        face.loops.clear();
-        face.loopNextNodeIndices.clear();
-    }
-    t.expect(!missingEdgeStartObservation.wireframe.edges.empty()
-                 && drw_acisProjectionCoverage(missingEdgeStartObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !missingEdgeEndObservation.wireframe.edges.empty()
-                 && drw_acisProjectionCoverage(missingEdgeEndObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !missingEdgeCurveObservation.wireframe.edges.empty()
-                 && drw_acisProjectionCoverage(missingEdgeCurveObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !missingFaceSurfaceObservation.wireframe.faces.empty()
-                 && drw_acisProjectionCoverage(missingFaceSurfaceObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !missingFaceLoopObservation.wireframe.faces.empty()
-                 && drw_acisProjectionCoverage(missingFaceLoopObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage detects missing geometry observations even when counters are zero");
-    const auto ellipseCoverageFor = [&gapFreeSubset](
-        const DRW_Coord& normal, const DRW_Coord& majorAxis,
-        double ratio) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        if (candidate.wireframe.edges.empty())
-            return DRW_AcisProjectionCoverage::NotProjected;
-        DRW_AcisEdge& edge = candidate.wireframe.edges.front();
-        edge.hasCurve = true;
-        edge.curveType = DRW_AcisCurve::Ellipse;
-        edge.p1 = normal;
-        edge.p2 = majorAxis;
-        edge.ratio = ratio;
-        return drw_acisProjectionCoverage(candidate);
-    };
-    t.expect(ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                DRW_Coord(1.0, 0.0, 0.0), 0.5)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 0.0),
-                                       DRW_Coord(1.0, 0.0, 0.0), 0.5)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                       DRW_Coord(0.0, 0.0, 0.0), 0.5)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                       DRW_Coord(1.0, 0.0, 0.0), 0.0)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                       DRW_Coord(1.0, 0.0, 0.0), -0.5)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                       DRW_Coord(1.0, 0.0, 0.0),
-                                       std::numeric_limits<double>::quiet_NaN())
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                       DRW_Coord(1.0, 0.0, 0.0),
-                                       std::numeric_limits<double>::infinity())
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage requires a nondegenerate ellipse frame and a finite positive ratio without assuming its direction");
-    const auto planeCoverageFor = [&gapFreeSubset](
-        const DRW_Coord& normal) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        if (candidate.wireframe.faces.empty())
-            return DRW_AcisProjectionCoverage::NotProjected;
-        DRW_AcisFace& face = candidate.wireframe.faces.front();
-        face.hasSurface = true;
-        face.surfaceType = DRW_AcisSurface::Plane;
-        face.p1 = normal;
-        return drw_acisProjectionCoverage(candidate);
-    };
-    t.expect(planeCoverageFor(DRW_Coord(0.0, 0.0, 2.0))
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && planeCoverageFor(DRW_Coord(0.0, 0.0, 0.0))
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && planeCoverageFor(DRW_Coord(
-                        0.0, std::numeric_limits<double>::infinity(), 1.0))
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage requires a finite nonzero plane normal without requiring unit length");
-    const auto sphereCoverageFor = [&gapFreeSubset](double radius) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        if (candidate.wireframe.faces.empty())
-            return DRW_AcisProjectionCoverage::NotProjected;
-        DRW_AcisFace& face = candidate.wireframe.faces.front();
-        face.hasSurface = true;
-        face.surfaceType = DRW_AcisSurface::Sphere;
-        face.majorRadius = radius;
-        return drw_acisProjectionCoverage(candidate);
-    };
-    t.expect(sphereCoverageFor(-7.5)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && sphereCoverageFor(0.0)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && sphereCoverageFor(
-                        std::numeric_limits<double>::infinity())
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage requires a finite nonzero signed sphere radius");
-    const auto coneCoverageFor = [&gapFreeSubset](
-        const DRW_Coord& axis, const DRW_Coord& majorAxis,
-        double ratio, double sineAngle, double cosineAngle) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        if (candidate.wireframe.faces.empty())
-            return DRW_AcisProjectionCoverage::NotProjected;
-        DRW_AcisFace& face = candidate.wireframe.faces.front();
-        face.hasSurface = true;
-        face.surfaceType = DRW_AcisSurface::Cone;
-        face.p0 = DRW_Coord(1.0, 2.0, 3.0);
-        face.p1 = axis;
-        face.p2 = majorAxis;
-        face.ratio = ratio;
-        face.sineAngle = sineAngle;
-        face.cosineAngle = cosineAngle;
-        return drw_acisProjectionCoverage(candidate);
-    };
-    t.expect(coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                             DRW_Coord(2.0, 0.0, 0.0), 0.5, 0.6, 0.8)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 0.0),
-                                    DRW_Coord(2.0, 0.0, 0.0),
-                                    0.5, 0.6, 0.8)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                    DRW_Coord(0.0, 0.0, 0.0),
-                                    0.5, 0.6, 0.8)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                    DRW_Coord(2.0, 0.0, 0.0),
-                                    0.0, 0.6, 0.8)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                    DRW_Coord(2.0, 0.0, 0.0),
-                                    0.5, 0.0, 0.0)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
-                                    DRW_Coord(2.0, 0.0, 0.0),
-                                    0.5, 0.6,
-                                    std::numeric_limits<double>::infinity())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage requires finite nondegenerate cone fields");
-    const auto torusCoverageFor = [&gapFreeSubset](
-        const DRW_Coord& axis, double majorRadius, double minorRadius) {
-        DRW_AcisBodyProjection candidate = gapFreeSubset;
-        if (candidate.wireframe.faces.empty())
-            return DRW_AcisProjectionCoverage::NotProjected;
-        DRW_AcisFace& face = candidate.wireframe.faces.front();
-        face.hasSurface = true;
-        face.surfaceType = DRW_AcisSurface::Torus;
-        face.p0 = DRW_Coord(1.0, 2.0, 3.0);
-        face.p1 = axis;
-        face.majorRadius = majorRadius;
-        face.minorRadius = minorRadius;
-        return drw_acisProjectionCoverage(candidate);
-    };
-    t.expect(torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0), 12.0, 2.5)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 0.0),
-                                     12.0, 2.5)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0),
-                                     0.0, 2.5)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0),
-                                     12.0, -2.5)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0),
-                                     12.0,
-                                     std::numeric_limits<double>::quiet_NaN())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage requires a finite nondegenerate torus axis and radii");
-    DRW_AcisBodyProjection nonFiniteVertex = gapFreeSubset;
-    const bool hasCoverageVertex = !nonFiniteVertex.wireframe.vertices.empty();
-    if (hasCoverageVertex) {
-        nonFiniteVertex.wireframe.vertices.front().valid = true;
-        nonFiniteVertex.wireframe.vertices.front().point.x =
-            std::numeric_limits<double>::quiet_NaN();
-    }
-    t.expect(hasCoverageVertex
-                 && drw_acisProjectionCoverage(nonFiniteVertex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage refuses a valid-marked vertex with a non-finite point");
-    DRW_AcisBodyProjection nonFiniteEdgeEndpoint = gapFreeSubset;
-    const bool hasCoverageEdge = !nonFiniteEdgeEndpoint.wireframe.edges.empty();
-    if (hasCoverageEdge) {
-        DRW_AcisEdge& edge = nonFiniteEdgeEndpoint.wireframe.edges.front();
-        edge.hasStart = true;
-        edge.start.y = std::numeric_limits<double>::infinity();
-    }
-    DRW_AcisBodyProjection nonFiniteStraightOrigin = gapFreeSubset;
-    if (!nonFiniteStraightOrigin.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = nonFiniteStraightOrigin.wireframe.edges.front();
-        edge.hasCurve = true;
-        edge.curveType = DRW_AcisCurve::Straight;
-        edge.p0.x = std::numeric_limits<double>::quiet_NaN();
-        edge.p1 = DRW_Coord(1.0, 0.0, 0.0);
-    }
-    DRW_AcisBodyProjection nonFiniteEllipseCenter = gapFreeSubset;
-    if (!nonFiniteEllipseCenter.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = nonFiniteEllipseCenter.wireframe.edges.front();
-        edge.hasCurve = true;
-        edge.curveType = DRW_AcisCurve::Ellipse;
-        edge.p0.z = std::numeric_limits<double>::infinity();
-        edge.p1 = DRW_Coord(0.0, 0.0, 1.0);
-        edge.p2 = DRW_Coord(1.0, 0.0, 0.0);
-        edge.ratio = 0.5;
-    }
-    DRW_AcisBodyProjection emptyIntcurveData = gapFreeSubset;
-    if (!emptyIntcurveData.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = emptyIntcurveData.wireframe.edges.front();
-        edge.hasCurve = true;
-        edge.curveType = DRW_AcisCurve::Intcurve;
-        edge.controlPoints.clear();
-    }
-    DRW_AcisBodyProjection nonFinitePlaneOrigin = gapFreeSubset;
-    if (!nonFinitePlaneOrigin.wireframe.faces.empty()) {
-        DRW_AcisFace& face = nonFinitePlaneOrigin.wireframe.faces.front();
-        face.hasSurface = true;
-        face.surfaceType = DRW_AcisSurface::Plane;
-        face.p0.x = std::numeric_limits<double>::quiet_NaN();
-        face.p1 = DRW_Coord(0.0, 0.0, 1.0);
-    }
-    DRW_AcisBodyProjection nonFiniteSphereCenter = gapFreeSubset;
-    if (!nonFiniteSphereCenter.wireframe.faces.empty()) {
-        DRW_AcisFace& face = nonFiniteSphereCenter.wireframe.faces.front();
-        face.hasSurface = true;
-        face.surfaceType = DRW_AcisSurface::Sphere;
-        face.p0.y = std::numeric_limits<double>::infinity();
-        face.majorRadius = 2.0;
-    }
-    t.expect(hasCoverageEdge
-                 && drw_acisProjectionCoverage(nonFiniteEdgeEndpoint)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !nonFiniteStraightOrigin.wireframe.edges.empty()
-                 && drw_acisProjectionCoverage(nonFiniteStraightOrigin)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !nonFiniteEllipseCenter.wireframe.edges.empty()
-                 && drw_acisProjectionCoverage(nonFiniteEllipseCenter)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !emptyIntcurveData.wireframe.edges.empty()
-                 && drw_acisProjectionCoverage(emptyIntcurveData)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !nonFinitePlaneOrigin.wireframe.faces.empty()
-                 && drw_acisProjectionCoverage(nonFinitePlaneOrigin)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && !nonFiniteSphereCenter.wireframe.faces.empty()
-                 && drw_acisProjectionCoverage(nonFiniteSphereCenter)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage classifies non-finite endpoint and analytic geometry fields");
-    std::size_t bodyPointerLinks = 0;
-    bool retainedNullPointer = false;
-    bool retainedLumpPointer = false;
-    bool retainedTransformPointer = false;
-    for (const DRW_AcisBodyGraphLink& link : firstProjection.graphLinks) {
-        if (link.sourceNodeIndex != first.body)
-            continue;
-        ++bodyPointerLinks;
-        if (link.pointerOrdinal == 0u && link.targetNodeIndex == -1)
-            retainedNullPointer = true;
-        if (link.pointerOrdinal == 1u && link.targetNodeIndex == first.lump)
-            retainedLumpPointer = true;
-        if (link.pointerOrdinal == 3u
-            && link.targetNodeIndex == first.transform)
-            retainedTransformPointer = true;
-    }
-    t.expect(bodyPointerLinks == 4u && retainedNullPointer
-                 && retainedLumpPointer && retainedTransformPointer,
-             "ACIS rooted graph links preserve pointer ordinals and null slots");
-
-    DRW_AcisModel noTransform = model;
-    setModelPointer(noTransform, first.body, 3u, -1);
-    std::vector<DRW_AcisBodyProjection> noTransformProjection;
-    DRW_AcisRootedProjectionReport noTransformReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 noTransform, noTransformProjection, noTransformReport)
-                 && noTransformProjection.size() == 2u
-                 && noTransformProjection.front().transform.state
-                        == DRW_AcisTransformState::Absent
-                 && !noTransformProjection.front().transform.pointerResolved
-                 && noTransformProjection.front().transform.rawTokens.empty()
-                 && !noTransformProjection.front().report.bodyTransformPresent,
-             "ACIS rooted projection distinguishes absent transform from resolved transform tokens");
-
-    DRW_AcisModel transformWithoutLiteral = model;
-    std::vector<DRW_SabToken>& transformTokens =
-        transformWithoutLiteral.nodes[
-            static_cast<std::size_t>(first.transform)].record.tokens;
-    transformTokens.erase(
-        std::remove_if(transformTokens.begin(), transformTokens.end(),
-                       [](const DRW_SabToken& token) {
-                           return token.tag == DRW_SabTag::LiteralStr;
-                       }),
-        transformTokens.end());
-    std::vector<DRW_AcisBodyProjection> rawOnlyTransformProjection;
-    DRW_AcisRootedProjectionReport rawOnlyTransformReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 transformWithoutLiteral, rawOnlyTransformProjection,
-                 rawOnlyTransformReport)
-                 && rawOnlyTransformProjection.size() == 2u
-                 && rawOnlyTransformProjection.front().transform.state
-                        == DRW_AcisTransformState::UnsupportedVariant
-                 && !rawOnlyTransformProjection.front()
-                        .transform.rawLiteralPresent
-                 && !rawOnlyTransformProjection.front()
-                        .transform.candidateComponentsPresent
-                 && rawOnlyTransformProjection.front()
-                        .transform.rawTokens.size() == 3u,
-             "ACIS rooted projection preserves bounded non-literal transform tokens as unsupported");
-
-    DRW_AcisModel emptyTransform = model;
-    emptyTransform.nodes[static_cast<std::size_t>(first.transform)]
-        .record.tokens.clear();
-    std::vector<DRW_AcisBodyProjection> emptyTransformProjection;
-    DRW_AcisRootedProjectionReport emptyTransformReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 emptyTransform, emptyTransformProjection,
-                 emptyTransformReport)
-                 && emptyTransformProjection.size() == 2u
-                 && emptyTransformProjection.front().transform.state
-                        == DRW_AcisTransformState::Invalid
-                 && emptyTransformProjection.front()
-                        .transform.rawTokens.empty(),
-             "ACIS rooted projection distinguishes an empty transform record from a bounded alternate grammar");
-
-    const auto rejectsTransformLiteral = [&t, &model, &first](
-        const std::string& literal, const std::string& label) {
-        DRW_AcisModel invalidTransform = model;
-        bool replaced = false;
-        for (DRW_SabToken& token : invalidTransform.nodes[
-                 static_cast<std::size_t>(first.transform)].record.tokens) {
-            if (token.tag == DRW_SabTag::LiteralStr) {
-                token.sval = literal;
-                replaced = true;
-                break;
-            }
-        }
-        std::vector<DRW_AcisBodyProjection> invalidProjection;
-        DRW_AcisRootedProjectionReport invalidReport;
-        const bool extracted = drw_extractAcisBodyWireframes(
-            invalidTransform, invalidProjection, invalidReport);
-        t.expect(replaced && extracted && invalidProjection.size() == 2u
-                     && invalidProjection.front().transform.state
-                            == DRW_AcisTransformState::Invalid
-                     && invalidProjection.front().transform.rawLiteralPresent
-                     && invalidProjection.front().transform.rawLiteral == literal
-                     && !invalidProjection.front().transform
-                            .candidateComponentsPresent
-                     && !invalidProjection.front().report.bodyTransformsApplied,
-                 label);
-    };
-    rejectsTransformLiteral(
-        "11 22 33",
-        "ACIS transform parser rejects truncated candidate but preserves it");
-    const std::string thirteenValueTransform =
-        "1 2 3 4 5 6 7 8 9 10 11 12 13";
-    DRW_AcisModel alternateLiteralTransform = model;
-    bool replacedAlternateLiteral = false;
-    for (DRW_SabToken& token : alternateLiteralTransform.nodes[
-             static_cast<std::size_t>(first.transform)].record.tokens) {
-        if (token.tag == DRW_SabTag::LiteralStr) {
-            token.sval = thirteenValueTransform;
-            replacedAlternateLiteral = true;
-            break;
-        }
-    }
-    std::vector<DRW_AcisBodyProjection> alternateLiteralProjection;
-    DRW_AcisRootedProjectionReport alternateLiteralReport;
-    t.expect(replacedAlternateLiteral && drw_extractAcisBodyWireframes(
-                 alternateLiteralTransform, alternateLiteralProjection,
-                 alternateLiteralReport)
-                 && alternateLiteralProjection.size() == 2u
-                 && alternateLiteralProjection.front().transform.state
-                        == DRW_AcisTransformState::UnsupportedVariant
-                 && alternateLiteralProjection.front().transform.rawLiteral
-                        == thirteenValueTransform
-                 && !alternateLiteralProjection.front().transform
-                        .candidateComponentsPresent
-                 && alternateLiteralProjection.front().transform.rawTokens.size()
-                        == 5u,
-             "ACIS transform parser preserves a bounded thirteen-value profile without treating it as malformed or applying it");
-    rejectsTransformLiteral("1 2 3 4 5 6 7 8 9 10 11 inf",
-                            "ACIS transform parser rejects non-finite candidate values");
-    rejectsTransformLiteral("1 2 3 4 5 6 7 8 9 10 x 12",
-                            "ACIS transform parser rejects malformed candidate values");
-    rejectsTransformLiteral("1 2 3 4 5 6 7 8 9 10 11 12 13 14",
-                            "ACIS transform parser rejects values beyond the characterized alternate profile");
-
-    DRW_AcisModel tripletTransform = model;
-    std::vector<DRW_SabToken>& tripletTokens = tripletTransform.nodes[
-        static_cast<std::size_t>(first.transform)].record.tokens;
-    tripletTokens = {acisLocation(1.0, 0.0, 0.0),
-                     acisLocation(0.0, 1.0, 0.0),
-                     acisLocation(0.0, 0.0, 1.0),
-                     acisLocation(11.0, 12.0, 13.0), acisDouble(0.5),
-                     acisLiteral("rotation-hint")};
-    std::vector<DRW_AcisBodyProjection> tripletProjection;
-    DRW_AcisRootedProjectionReport tripletReport;
-    t.expect(drw_extractAcisBodyWireframes(
-                 tripletTransform, tripletProjection, tripletReport)
-                 && tripletProjection.size() == 2u
-                 && tripletProjection.front().transform.state
-                        == DRW_AcisTransformState::UnsupportedVariant
-                 && tripletProjection.front().transform.rawLiteralPresent
-                 && tripletProjection.front().transform.rawLiteral
-                        == "rotation-hint"
-                 && tripletProjection.front().transform.rawLiteralTokenIndex
-                        == 5u
-                 && tripletProjection.front().transform.rawTokens.size() == 6u
-                 && tripletProjection.front().transform.rawTokens[0].tag
-                        == DRW_SabTag::LocationVec
-                 && acisCoordNear(
-                        tripletProjection.front().transform.rawTokens[3].vec,
-                        11.0, 12.0, 13.0)
-                 && tripletProjection.front().transform.rawTokens[4].tag
-                        == DRW_SabTag::Double
-                 && std::fabs(
-                        tripletProjection.front().transform.rawTokens[4].dval
-                        - 0.5) < 1e-9
-                 && tripletProjection.front().transform.rawTokens[5].sval
-                        == "rotation-hint"
-                 && !tripletProjection.front().transform
-                        .candidateComponentsPresent
-                 && !tripletProjection.front().report.bodyTransformsApplied,
-             "ACIS rooted projection preserves triplet-plus-scalar transform tokens as an unapplied alternate grammar");
-
-    DRW_AcisModel unresolvedTransform = model;
-    unresolvedTransform.nodes[static_cast<std::size_t>(first.body)]
-        .refs[3] = -1;
-    std::vector<DRW_AcisBodyProjection> unresolvedTransformProjection;
-    DRW_AcisRootedProjectionReport unresolvedTransformReport;
-    t.expect(!drw_extractAcisBodyWireframes(
-                 unresolvedTransform, unresolvedTransformProjection,
-                 unresolvedTransformReport)
-                 && unresolvedTransformProjection.empty()
-                 && unresolvedTransformReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && unresolvedTransformReport.failedNodeIndex == first.body
-                 && unresolvedTransformReport.failedPointerOrdinal == 3u,
-             "ACIS rooted projection rejects an unresolved transform pointer");
-
-    DRW_AcisModel wrongTypeTransform = model;
-    setModelPointer(wrongTypeTransform, first.body, 3u, first.point0);
-    std::vector<DRW_AcisBodyProjection> wrongTypeTransformProjection;
-    DRW_AcisRootedProjectionReport wrongTypeTransformReport;
-    t.expect(!drw_extractAcisBodyWireframes(
-                 wrongTypeTransform, wrongTypeTransformProjection,
-                 wrongTypeTransformReport)
-                 && wrongTypeTransformProjection.empty()
-                 && wrongTypeTransformReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && wrongTypeTransformReport.failedNodeIndex == first.body
-                 && wrongTypeTransformReport.failedPointerOrdinal == 3u,
-             "ACIS rooted projection rejects a wrong-type transform pointer");
-
-    DRW_AcisModel whitespaceTransform = model;
-    const std::string whitespaceLiteral =
-        "11 22 33 44 55 66 77 88 99 111 122 133 \t\n";
-    bool replacedTransformLiteral = false;
-    for (DRW_SabToken& token : whitespaceTransform.nodes[
-             static_cast<std::size_t>(first.transform)].record.tokens) {
-        if (token.tag == DRW_SabTag::LiteralStr) {
-            token.sval = whitespaceLiteral;
-            replacedTransformLiteral = true;
-            break;
-        }
-    }
-    std::vector<DRW_AcisBodyProjection> whitespaceProjection;
-    DRW_AcisRootedProjectionReport whitespaceReport;
-    const bool whitespaceExtracted = drw_extractAcisBodyWireframes(
-        whitespaceTransform, whitespaceProjection, whitespaceReport);
-    t.expect(replacedTransformLiteral && whitespaceExtracted
-                 && whitespaceProjection.size() == 2u
-                 && whitespaceProjection.front().transform.state
-                        == DRW_AcisTransformState::ParsedUnapplied
-                 && whitespaceProjection.front().transform.rawLiteral
-                        == whitespaceLiteral
-                 && whitespaceProjection.front().transform
-                        .candidateComponentsPresent
-                 && whitespaceProjection.front().transform.candidateComponents
-                        == expectedTransformComponents
-                 && !whitespaceProjection.front().report.bodyTransformsApplied,
-             "ACIS transform parser accepts exact finite tuple with trailing whitespace without applying it");
-
-    DRW_AcisModel oversizedTransform = model;
-    const std::string oversizedLiteral = "0123456789abcdefg";
-    bool replacedOversizedLiteral = false;
-    for (DRW_SabToken& token : oversizedTransform.nodes[
-             static_cast<std::size_t>(first.transform)].record.tokens) {
-        if (token.tag == DRW_SabTag::LiteralStr) {
-            token.sval = oversizedLiteral;
-            replacedOversizedLiteral = true;
-            break;
-        }
-    }
-    DRW_SabParseLimits transformStringLimit;
-    transformStringLimit.maxStringBytes = oversizedLiteral.size() - 1u;
-    std::vector<DRW_AcisBodyProjection> oversizedTransformProjection(1u);
-    DRW_AcisRootedProjectionReport oversizedTransformReport;
-    oversizedTransformReport.bodyCount = 999u;
-    const bool oversizedTransformExtracted = drw_extractAcisBodyWireframes(
-        oversizedTransform, oversizedTransformProjection,
-        oversizedTransformReport, transformStringLimit);
-    t.expect(replacedOversizedLiteral && !oversizedTransformExtracted
-                 && oversizedTransformProjection.empty()
-                 && oversizedTransformReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS rooted projection rejects and clears an over-limit transform token string");
-
-    DRW_SabParseLimits transformCumulativeStringLimit;
-    transformCumulativeStringLimit.maxStringBytes = oversizedLiteral.size();
-    transformCumulativeStringLimit.maxCumulativeStringBytes =
-        oversizedLiteral.size();
-    std::vector<DRW_AcisBodyProjection> cumulativeStringProjection(1u);
-    DRW_AcisRootedProjectionReport cumulativeStringReport;
-    const bool cumulativeStringExtracted = drw_extractAcisBodyWireframes(
-        oversizedTransform, cumulativeStringProjection,
-        cumulativeStringReport, transformCumulativeStringLimit);
-    t.expect(!cumulativeStringExtracted
-                 && cumulativeStringProjection.empty()
-                 && cumulativeStringReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS rooted projection charges duplicated transform literal copies to the cumulative string budget");
-
-    AcisGraphFixture complexFixture;
-    const SyntheticAcisBody root = addSyntheticAcisBody(complexFixture, 3.0);
-    const int secondLump = complexFixture.addNode("lump", 4u);
-    const int secondShell = complexFixture.addNode("shell", 6u);
-    const int thirdShell = complexFixture.addNode("shell", 6u);
-    const int secondLoop = complexFixture.addNode("loop", 4u);
-    const int secondCoedge = complexFixture.addNode("coedge", 7u);
-    const int thirdCoedge = complexFixture.addNode("coedge", 7u);
-    const int fourthCoedge = complexFixture.addNode("coedge", 7u);
-    const int secondEdge = complexFixture.addNode("edge", 5u);
-    const int pattern = complexFixture.addNode("pattern", 0u);
-    const int wire = complexFixture.addNode("wire", 0u);
-    const int subshell = complexFixture.addNode("subshell", 0u);
-    const int pcurve = complexFixture.addNode("pcurve", 0u);
-    const int unsupportedCurve = complexFixture.addNode("parabola-curve", 1u);
-    const int unsupportedSurface = complexFixture.addNode("spline-surface", 1u);
-    complexFixture.addNode("vertex", 3u);
-    complexFixture.addNode("edge", 5u);
-    const int outsideFace = complexFixture.addNode("face", 6u);
-
-    complexFixture.link(root.body, 0u, pattern);
-    complexFixture.link(root.body, 2u, wire);
-    complexFixture.link(root.lump, 1u, secondLump);
-    complexFixture.link(secondLump, 2u, thirdShell);
-    complexFixture.link(secondLump, 3u, root.body);
-    complexFixture.link(root.shell, 1u, secondShell);
-    complexFixture.link(root.shell, 2u, subshell);
-    complexFixture.link(root.shell, 4u, wire);
-    complexFixture.link(secondShell, 5u, root.lump);
-    complexFixture.link(thirdShell, 5u, secondLump);
-    complexFixture.link(root.face, 4u, subshell);
-    complexFixture.link(root.face, 5u, unsupportedSurface);
-    // The face's first loop points to a higher-indexed node; its next-loop
-    // link then reaches the lower-indexed base loop. Projection must preserve
-    // graph order, not sort loops by SAB record index.
-    complexFixture.link(root.face, 2u, secondLoop);
-    complexFixture.link(secondLoop, 1u, root.loop);
-    complexFixture.link(secondLoop, 2u, secondCoedge);
-    complexFixture.link(secondLoop, 3u, root.face);
-
-    complexFixture.link(root.coedge, 1u, thirdCoedge);
-    complexFixture.link(root.coedge, 2u, fourthCoedge);
-    complexFixture.link(root.coedge, 3u, secondCoedge);
-    complexFixture.link(secondCoedge, 1u, secondCoedge);
-    complexFixture.link(secondCoedge, 2u, secondCoedge);
-    complexFixture.link(secondCoedge, 3u, thirdCoedge);
-    complexFixture.link(secondCoedge, 4u, root.edge);
-    complexFixture.link(secondCoedge, 5u, secondLoop);
-    complexFixture.link(secondCoedge, 6u, pcurve);
-    complexFixture.link(thirdCoedge, 1u, fourthCoedge);
-    complexFixture.link(thirdCoedge, 2u, root.coedge);
-    complexFixture.link(thirdCoedge, 3u, fourthCoedge);
-    complexFixture.link(thirdCoedge, 4u, secondEdge);
-    complexFixture.link(thirdCoedge, 5u, root.loop);
-    complexFixture.link(fourthCoedge, 1u, root.coedge);
-    complexFixture.link(fourthCoedge, 2u, thirdCoedge);
-    complexFixture.link(fourthCoedge, 3u, root.coedge);
-    complexFixture.link(fourthCoedge, 4u, root.edge);
-    complexFixture.link(fourthCoedge, 5u, root.loop);
-    complexFixture.link(secondEdge, 1u, root.vertex0);
-    complexFixture.link(secondEdge, 2u, root.vertex1);
-    complexFixture.link(secondEdge, 3u, thirdCoedge);
-    complexFixture.link(secondEdge, 4u, unsupportedCurve);
-    complexFixture.setBooleanFieldsAfterPointerCount(
-        root.face, 6u, {true, true, false});
-    complexFixture.setBooleanFieldsAfterPointerCount(
-        root.coedge, 5u, {true});
-    complexFixture.setBooleanFieldsAfterPointerCount(
-        secondCoedge, 5u, {false});
-    complexFixture.setBooleanFieldsAfterPointerCount(
-        thirdCoedge, 5u, {true});
-    complexFixture.setBooleanFieldsAfterPointerCount(
-        fourthCoedge, 5u, {false});
-
-    DRW_AcisRootedProjectionReport complexReport;
-    std::vector<DRW_AcisBodyProjection> complexProjections;
-    const bool complexSucceeded = drw_extractAcisBodyWireframes(
-        drw_buildAcisModel(complexFixture.data), complexProjections,
-        complexReport);
-    t.expect(complexSucceeded && complexReport.bodyCount == 1u
-                 && complexProjections.size() == 1u
-                 && complexReport.verticesOutsideBodyRoots == 1u
-                 && complexReport.edgesOutsideBodyRoots == 1u
-                 && complexReport.facesOutsideBodyRoots == 1u,
-             "ACIS rooted projection traverses multiple lumps, shells, and loops");
-    if (complexProjections.size() == 1u) {
-        const DRW_AcisBodyProjection& projected = complexProjections.front();
-        t.expect(projected.wireframe.vertices.size() == 2u
-                     && projected.wireframe.vertices[0].nodeIndex
-                        == root.vertex0
-                     && projected.wireframe.vertices[0].pointNodeIndex
-                        == root.point0
-                     && projected.wireframe.vertices[0].valid
-                     && projected.wireframe.vertices[1].nodeIndex
-                        == root.vertex1
-                     && projected.wireframe.vertices[1].pointNodeIndex
-                        == root.point1
-                     && projected.wireframe.vertices[1].valid,
-                 "ACIS rooted vertices retain their exact ordinal-2 point-record identities");
-        const auto includes = [&projected](int index) {
-            return std::find(projected.reachableNodeIndices.begin(),
-                             projected.reachableNodeIndices.end(), index)
-                != projected.reachableNodeIndices.end();
-        };
-        t.expect(includes(secondLump) && includes(secondShell)
-                     && includes(thirdShell) && includes(secondLoop)
-                     && projected.wireframe.faces.size() == 1u
-                     && projected.wireframe.faces.front().loops.size() == 2u
-                     && projected.wireframe.faces.front().loops[0].nodeIndex
-                            == secondLoop
-                     && projected.wireframe.faces.front().loops[1].nodeIndex
-                            == root.loop
-                     && projected.wireframe.faces.front().loops[0].coedgeCount
-                            == 1
-                     && projected.wireframe.faces.front().loops[1].coedgeCount
-                            == 3,
-                 "ACIS rooted projection preserves multi-lump/shell and unsorted face-loop/coedge order");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgeNodeIndices == std::vector<int>{secondCoedge}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeNodeIndices
-                            == std::vector<int>{root.coedge, thirdCoedge,
-                                                fourthCoedge},
-                 "ACIS face loops retain exact coedge identities in next-link order");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgeNextNodeIndices == std::vector<int>{secondCoedge}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeNextNodeIndices
-                            == std::vector<int>{thirdCoedge, fourthCoedge,
-                                                root.coedge},
-                 "ACIS face loops retain exact next-link targets in coedge order");
-        t.expect(projected.wireframe.faces.front()
-                         .hasLoopChainObservation
-                     && projected.wireframe.faces.front()
-                            .loopChainNullTerminated
-                     && !projected.wireframe.faces.front()
-                            .loopChainCycleDetected
-                     && projected.wireframe.faces.front()
-                            .loopNextNodeIndices
-                        == std::vector<int>{root.loop, -1},
-                 "ACIS face projection retains exact next-loop targets and null termination");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgePreviousNodeIndices
-                         == std::vector<int>{secondCoedge}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgePreviousNodeIndices
-                            == std::vector<int>{fourthCoedge, root.coedge,
-                                                thirdCoedge}
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgePartnerNodeIndices
-                         == std::vector<int>{thirdCoedge}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgePartnerNodeIndices
-                            == std::vector<int>{secondCoedge, fourthCoedge,
-                                                root.coedge},
-                 "ACIS face loops retain exact previous and partner pointer targets in coedge order");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .hasCoedgeRingClosure
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeRingClosed
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeLinksReciprocal
-                     && projected.wireframe.faces.front().loops[1]
-                         .hasCoedgeRingClosure
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeRingClosed
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeLinksReciprocal,
-                 "ACIS 21800 face-loop projection confirms closed rings have reciprocal next/previous links");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgeEdgeNodeIndices == std::vector<int>{root.edge}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeEdgeNodeIndices
-                            == std::vector<int>{root.edge, secondEdge,
-                                                root.edge},
-                 "ACIS face-loop coedges retain exact edge-node incidence");
-        const auto edgeCoedgeTarget = [&projected](int edgeIndex) {
-            const auto found = std::find_if(
-                projected.wireframe.edges.begin(),
-                projected.wireframe.edges.end(),
-                [edgeIndex](const DRW_AcisEdge& edge) {
-                    return edge.nodeIndex == edgeIndex;
-                });
-            return found == projected.wireframe.edges.end()
-                ? -1 : found->coedgeNodeIndex;
-        };
-        const auto edgeCoedgeReciprocal = [&projected](int edgeIndex) {
-            const auto found = std::find_if(
-                projected.wireframe.edges.begin(),
-                projected.wireframe.edges.end(),
-                [edgeIndex](const DRW_AcisEdge& edge) {
-                    return edge.nodeIndex == edgeIndex;
-                });
-            return found != projected.wireframe.edges.end()
-                && found->hasReciprocalCoedgeLink;
-        };
-        const auto edgeByIndex = [&projected](int edgeIndex)
-            -> const DRW_AcisEdge* {
-            const auto found = std::find_if(
-                projected.wireframe.edges.begin(),
-                projected.wireframe.edges.end(),
-                [edgeIndex](const DRW_AcisEdge& edge) {
-                    return edge.nodeIndex == edgeIndex;
-                });
-            return found == projected.wireframe.edges.end()
-                ? nullptr : &*found;
-        };
-        t.expect(edgeCoedgeTarget(root.edge) == root.coedge
-                     && edgeCoedgeTarget(secondEdge) == thirdCoedge
-                     && edgeCoedgeReciprocal(root.edge)
-                     && edgeCoedgeReciprocal(secondEdge),
-                 "ACIS rooted edges retain ordinal-3 targets with reciprocal coedge edge links");
-        const DRW_AcisEdge* rootEdge = edgeByIndex(root.edge);
-        const DRW_AcisEdge* secondRootEdge = edgeByIndex(secondEdge);
-        t.expect(rootEdge && rootEdge->hasCoedgePartnerRingObservation
-                     && rootEdge->coedgePartnerRingClosed
-                     && rootEdge->coedgePartnerRingNodeIndices
-                        == std::vector<int>{root.coedge, secondCoedge,
-                                            thirdCoedge, fourthCoedge}
-                     && rootEdge->coedgePartnerRingNextNodeIndices
-                        == std::vector<int>{secondCoedge, thirdCoedge,
-                                            fourthCoedge, root.coedge}
-                     && rootEdge->hasCoedgeEdgeUseIndexObservation
-                     && !rootEdge->coedgePartnerRingMatchesEdgeUseIndex
-                     && rootEdge->coedgeEdgeUseNodeIndices
-                        == std::vector<int>{root.coedge, secondCoedge,
-                                            fourthCoedge}
-                     && secondRootEdge
-                     && secondRootEdge->coedgePartnerRingClosed
-                     && secondRootEdge->coedgePartnerRingNodeIndices
-                        == std::vector<int>{thirdCoedge, fourthCoedge,
-                                            root.coedge, secondCoedge}
-                     && secondRootEdge->coedgePartnerRingNextNodeIndices
-                        == std::vector<int>{fourthCoedge, root.coedge,
-                                            secondCoedge, thirdCoedge}
-                     && !secondRootEdge->coedgePartnerRingMatchesEdgeUseIndex
-                     && secondRootEdge->coedgeEdgeUseNodeIndices
-                        == std::vector<int>{thirdCoedge},
-                 "ACIS edges retain partner cycles and classify disagreement with exact edge-use back references");
-        t.expect(rootEdge
-                     && rootEdge->startVertexNodeIndex == root.vertex0
-                     && rootEdge->endVertexNodeIndex == root.vertex1
-                     && secondRootEdge
-                     && secondRootEdge->startVertexNodeIndex == root.vertex0
-                     && secondRootEdge->endVertexNodeIndex == root.vertex1,
-                 "ACIS rooted edges retain exact ordinal-1/2 endpoint vertex identities");
-        t.expect(rootEdge && rootEdge->curveNodeIndex == -1
-                     && secondRootEdge
-                     && secondRootEdge->curveNodeIndex == unsupportedCurve,
-                 "ACIS rooted edges retain the exact ordinal-4 curve identity, including unsupported curves and null slots");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgeEdgeStartVertexNodeIndices
-                        == std::vector<int>{root.vertex0}
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeEdgeEndVertexNodeIndices
-                        == std::vector<int>{root.vertex1}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeEdgeStartVertexNodeIndices
-                        == std::vector<int>{root.vertex0, root.vertex0,
-                                            root.vertex0}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeEdgeEndVertexNodeIndices
-                        == std::vector<int>{root.vertex1, root.vertex1,
-                                            root.vertex1},
-                 "ACIS face-loop coedges retain edge endpoint identities in raw edge order");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgeOrientedStartVertexNodeIndices
-                        == std::vector<int>{root.vertex0}
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeOrientedEndVertexNodeIndices
-                        == std::vector<int>{root.vertex1}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeOrientedStartVertexNodeIndices
-                        == std::vector<int>{root.vertex1, root.vertex1,
-                                            root.vertex0}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeOrientedEndVertexNodeIndices
-                        == std::vector<int>{root.vertex0, root.vertex0,
-                                            root.vertex1},
-                 "ACIS face-loop coedge sense derives traversal endpoint identities without changing raw edge order");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgeLoopNodeIndices == std::vector<int>{secondLoop}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeLoopNodeIndices
-                            == std::vector<int>{root.loop, root.loop, root.loop},
-                 "ACIS face-loop coedges retain exact owning-loop links");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .hasCoedgeUseIndexObservation
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeUseIndexCoversParsedCoedges
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeChainMatchesUseIndex
-                     && projected.wireframe.faces.front().loops[0]
-                         .coedgeUseNodeIndices
-                            == std::vector<int>{secondCoedge}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeUseIndexCoversParsedCoedges
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeChainMatchesUseIndex
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgeUseNodeIndices
-                            == std::vector<int>{root.coedge, thirdCoedge,
-                                                fourthCoedge},
-                 "ACIS face loops compare their coedge chains with the source-ordered owner census");
-        t.expect(projected.wireframe.faces.front().loops[0]
-                         .coedgePCurveNodeIndices == std::vector<int>{pcurve}
-                     && projected.wireframe.faces.front().loops[1]
-                         .coedgePCurveNodeIndices
-                            == std::vector<int>{-1, -1, -1},
-                 "ACIS face-loop coedges retain exact optional pcurve links");
-        const DRW_AcisFace& projectedFace =
-            projected.wireframe.faces.front();
-        t.expect(projectedFace.shellNodeIndex == root.shell,
-                 "ACIS 21800 face projection retains exact parent-shell identity");
-        t.expect(projectedFace.surfaceNodeIndex == unsupportedSurface,
-                 "ACIS 21800 face projection retains exact source-surface identity");
-        t.expect(projectedFace.hasSense && projectedFace.senseReversed
-                     && projectedFace.hasDoubleSided
-                     && projectedFace.doubleSided
-                     && projectedFace.hasContainment
-                     && !projectedFace.containmentIn,
-                 "ACIS 21800 projection retains face sense and containment flags");
-        DRW_Coord orientedFaceNormal(7.0, 8.0, 9.0);
-        const bool reversedFaceNormalOk = drw_orientAcisFaceNormal(
-            projectedFace, DRW_Coord(0.0, 0.0, 8.0), orientedFaceNormal);
-        DRW_AcisFace forwardSenseFace = projectedFace;
-        forwardSenseFace.senseReversed = false;
-        DRW_Coord forwardFaceNormal(7.0, 8.0, 9.0);
-        const bool forwardFaceNormalOk = drw_orientAcisFaceNormal(
-            forwardSenseFace, DRW_Coord(3.0, 4.0, 0.0), forwardFaceNormal);
-        DRW_Coord scaledFaceNormal(7.0, 8.0, 9.0);
-        const bool scaledFaceNormalOk = drw_orientAcisFaceNormal(
-            forwardSenseFace,
-            DRW_Coord(std::numeric_limits<double>::max(),
-                      std::numeric_limits<double>::max(),
-                      std::numeric_limits<double>::max()),
-            scaledFaceNormal);
-        DRW_Coord tinyFaceNormal(7.0, 8.0, 9.0);
-        const bool tinyFaceNormalOk = drw_orientAcisFaceNormal(
-            forwardSenseFace,
-            DRW_Coord(0.0, std::numeric_limits<double>::denorm_min(), 0.0),
-            tinyFaceNormal);
-        DRW_Coord unchangedFaceNormal(7.0, 8.0, 9.0);
-        DRW_AcisFace unknownFaceSense = forwardSenseFace;
-        unknownFaceSense.hasSense = false;
-        t.expect(reversedFaceNormalOk && orientedFaceNormal.x == 0.0
-                     && orientedFaceNormal.y == 0.0
-                     && orientedFaceNormal.z == -1.0
-                     && forwardFaceNormalOk
-                     && std::fabs(forwardFaceNormal.x - 0.6) < 1e-15
-                     && std::fabs(forwardFaceNormal.y - 0.8) < 1e-15
-                     && forwardFaceNormal.z == 0.0
-                     && scaledFaceNormalOk
-                     && std::fabs(scaledFaceNormal.x
-                                  - 1.0 / std::sqrt(3.0)) < 1e-15
-                     && std::fabs(scaledFaceNormal.y
-                                  - 1.0 / std::sqrt(3.0)) < 1e-15
-                     && std::fabs(scaledFaceNormal.z
-                                  - 1.0 / std::sqrt(3.0)) < 1e-15
-                     && tinyFaceNormalOk && tinyFaceNormal.x == 0.0
-                     && tinyFaceNormal.y == 1.0 && tinyFaceNormal.z == 0.0,
-                 "ACIS face sense orients caller-provided normals with scale-safe unit normalization");
-        t.expect(!drw_orientAcisFaceNormal(
-                         unknownFaceSense, DRW_Coord(0.0, 0.0, 1.0),
-                         unchangedFaceNormal)
-                     && !drw_orientAcisFaceNormal(
-                         forwardSenseFace, DRW_Coord(0.0, 0.0, 0.0),
-                         unchangedFaceNormal)
-                     && !drw_orientAcisFaceNormal(
-                         forwardSenseFace,
-                         DRW_Coord(std::numeric_limits<double>::quiet_NaN(),
-                                   0.0, 1.0),
-                         unchangedFaceNormal)
-                     && unchangedFaceNormal.x == 7.0
-                     && unchangedFaceNormal.y == 8.0
-                     && unchangedFaceNormal.z == 9.0,
-                 "ACIS face-normal orientation rejects unknown, zero, or non-finite input atomically");
-        t.expect(projectedFace.loops[0].coedgeSenseFlags
-                     == std::vector<std::int8_t>{0},
-                 "ACIS 21800 projection retains first-loop coedge sense");
-        t.expect(projectedFace.loops[1].coedgeSenseFlags
-                     == std::vector<std::int8_t>{1, 1, 0},
-                 "ACIS 21800 projection retains multi-coedge loop sense order");
-        t.expect(projectedFace.loops[0]
-                         .hasCoedgeEndpointChainObservation
-                     && !projectedFace.loops[0]
-                            .coedgeEndpointChainContinuous
-                     && projectedFace.loops[0]
-                            .coedgeEndpointDiscontinuityCount == 1u
-                     && projectedFace.loops[0]
-                            .firstCoedgeEndpointDiscontinuityNodeIndex
-                        == secondCoedge
-                     && projectedFace.loops[1]
-                            .hasCoedgeEndpointChainObservation
-                     && !projectedFace.loops[1]
-                            .coedgeEndpointChainContinuous
-                     && projectedFace.loops[1]
-                            .coedgeEndpointDiscontinuityCount == 1u
-                     && projectedFace.loops[1]
-                            .firstCoedgeEndpointDiscontinuityNodeIndex
-                        == root.coedge,
-                 "ACIS face-loop projection reports exact oriented endpoint discontinuities");
-        t.expect(projected.coedgeNextCycleCount == 2u
-                     && projected.coedgePartnerCycleCount == 1u,
-                 "ACIS rooted projection reports cyclic next and non-manifold partner rings");
-        t.expect(projected.report.unsupportedPatternNodeCount == 1u
-                     && projected.report.unsupportedWireNodeCount == 1u
-                     && projected.report.unsupportedSubshellNodeCount == 1u
-                     && projected.report.unsupportedPCurveNodeCount == 1u
-                     && projected.report.unsupportedCurveNodeCount == 1u
-                     && projected.report.unsupportedSurfaceNodeCount == 1u,
-                 "ACIS rooted projection counts unsupported branches by family");
-        t.expect(drw_acisProjectionCoverage(projected)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-                 "ACIS coverage reports a structurally projected body with unsupported branches as partial");
-        const auto parentEdgeMismatch = std::find_if(
-            projected.wireframe.edges.begin(), projected.wireframe.edges.end(),
-            [secondEdge](const DRW_AcisEdge& edge) {
-                return edge.nodeIndex == secondEdge;
-            });
-        t.expect(parentEdgeMismatch != projected.wireframe.edges.end()
-                     && parentEdgeMismatch->hasStart
-                     && acisCoordNear(parentEdgeMismatch->start, 3.0, 2.0, 3.0)
-                     && !projected.report.brepValidityChecked,
-                 "ACIS rooted projection accepts endpoint vertex parented to another edge without claiming validity");
-        t.expect(projected.report.facesWithoutSurfaceFlag == 1u,
-                 "ACIS rooted projection marks unsupported surface parameters unresolved");
-    }
-
-    const std::vector<std::uint8_t> complexSabBytes =
-        sab21800FromGraph(complexFixture.data);
-    const auto parseAndProject21800 = [](
-        const AcisGraphFixture& input, DRW_AcisModel& model,
-        std::vector<DRW_AcisBodyProjection>& projections,
-        DRW_AcisRootedProjectionReport& report) {
+bool parseAndProjectAcis21800(
+    const AcisGraphFixture& input, DRW_AcisModel& model,
+    std::vector<DRW_AcisBodyProjection>& projections,
+    DRW_AcisRootedProjectionReport& report) {
         const std::vector<std::uint8_t> bytes =
             sab21800FromGraph(input.data);
         DRW_SabData parsed;
@@ -3991,157 +2041,11 @@ void testAcisRootedBodyProjection(TestContext& t) {
             && drw_buildAcisModelWithLimits(
                 parsed, model, outcome, DRW_SabParseLimits())
             && drw_extractAcisBodyWireframes(model, projections, report);
-    };
-    AcisGraphFixture continuousEndpointFixture;
-    const SyntheticAcisBody continuousEndpointBody =
-        addSyntheticAcisBody(continuousEndpointFixture, 9.0);
-    continuousEndpointFixture.link(continuousEndpointBody.edge, 2u,
-                                   continuousEndpointBody.vertex0);
-    DRW_AcisModel continuousEndpointModel;
-    DRW_AcisRootedProjectionReport continuousEndpointReport;
-    std::vector<DRW_AcisBodyProjection> continuousEndpointProjections;
-    const bool continuousEndpointParsedAndProjected = parseAndProject21800(
-        continuousEndpointFixture, continuousEndpointModel,
-        continuousEndpointProjections, continuousEndpointReport);
-    const DRW_AcisFaceLoop* continuousEndpointLoop = nullptr;
-    if (continuousEndpointProjections.size() == 1u
-        && !continuousEndpointProjections.front().wireframe.faces.empty()
-        && !continuousEndpointProjections.front().wireframe.faces.front()
-                .loops.empty()) {
-        continuousEndpointLoop =
-            &continuousEndpointProjections.front().wireframe.faces.front()
-                 .loops.front();
-    }
-    t.expect(continuousEndpointParsedAndProjected
-                 && continuousEndpointLoop
-                 && continuousEndpointLoop
-                        ->hasCoedgeEndpointChainObservation
-                 && continuousEndpointLoop->coedgeEndpointChainContinuous
-                 && continuousEndpointLoop
-                        ->coedgeEndpointDiscontinuityCount == 0u
-                 && continuousEndpointLoop
-                        ->firstCoedgeEndpointDiscontinuityNodeIndex == -1,
-             "SAB 21800 rooted endpoint-chain observation recognizes a connected closed coedge cycle");
-    const auto parse21500CoedgeControl = [](
-        bool wrongNextTarget, DRW_AcisBrep& output,
-        bool firstCoedgeReversed = false,
-        bool secondCoedgeReversed = false) {
-        const std::vector<std::uint8_t> bytes =
-            twoCoedgeClosedSab21500(
-                wrongNextTarget, firstCoedgeReversed,
-                secondCoedgeReversed);
-        DRW_SabData sab;
-        DRW_AcisModel model;
-        if (bytes.empty() || !drw_parseSab(bytes.data(), bytes.size(), sab)
-            || sab.header.version != 21500) {
-            return false;
-        }
-        model = drw_buildAcisModel(sab);
-        return drw_extractAcisWireframe(model, output);
-    };
-    DRW_AcisBrep acis21500ClosedLoop;
-    const bool acis21500ClosedLoopParsed =
-        parse21500CoedgeControl(false, acis21500ClosedLoop);
-    const DRW_AcisFace* acis21500Face =
-        acis21500ClosedLoop.faces.empty()
-            ? nullptr : &acis21500ClosedLoop.faces.front();
-    const DRW_AcisFaceLoop* acis21500Loop =
-        !acis21500Face || acis21500Face->loops.empty()
-            ? nullptr : &acis21500Face->loops.front();
-    t.expect(acis21500ClosedLoopParsed && acis21500Face && acis21500Loop
-                 && acis21500Face->hasLoopChainObservation
-                 && acis21500Face->loopChainNullTerminated
-                 && acis21500Face->hasLoopUseIndexObservation
-                 && acis21500Face->loopUseIndexCoversParsedLoops
-                 && acis21500Face->faceLoopChainMatchesUseIndex
-                 && acis21500Loop->hasCoedgeRingClosure
-                 && acis21500Loop->coedgeRingClosed
-                 && acis21500Loop->coedgeLinksReciprocal
-                 && acis21500Loop->hasCoedgeEndpointChainObservation
-                 && acis21500Loop->coedgeEndpointChainContinuous
-                 && acis21500Loop->hasCoedgeUseIndexObservation
-                 && acis21500Loop->coedgeUseIndexCoversParsedCoedges
-                 && acis21500Loop->coedgeChainMatchesUseIndex,
-             "ACIS 21500 source-profile control closes loop, coedge, edge, and endpoint identities");
-    DRW_AcisBrep acis21500ReversedCoedges;
-    const bool acis21500ReversedCoedgesParsed =
-        parse21500CoedgeControl(
-            false, acis21500ReversedCoedges, true, true);
-    const DRW_AcisFaceLoop* acis21500ReversedLoop =
-        acis21500ReversedCoedges.faces.empty()
-            || acis21500ReversedCoedges.faces.front().loops.empty()
-            ? nullptr
-            : &acis21500ReversedCoedges.faces.front().loops.front();
-    t.expect(acis21500ReversedCoedgesParsed && acis21500ReversedLoop
-                 && acis21500ReversedLoop->coedgeSenseFlags
-                        == std::vector<std::int8_t>{1, 1}
-                 && acis21500ReversedLoop->coedgeEndpointChainContinuous
-                 && acis21500ReversedLoop
-                        ->coedgeOrientedStartVertexNodeIndices
-                        == std::vector<int>{7, 6}
-                 && acis21500ReversedLoop
-                        ->coedgeOrientedEndVertexNodeIndices
-                        == std::vector<int>{6, 7},
-             "ACIS 21500 true coedge booleans reverse both traversal endpoint pairs");
-    DRW_AcisBrep acis21500MixedCoedges;
-    const bool acis21500MixedCoedgesParsed =
-        parse21500CoedgeControl(false, acis21500MixedCoedges, false, true);
-    const DRW_AcisFaceLoop* acis21500MixedLoop =
-        acis21500MixedCoedges.faces.empty()
-            || acis21500MixedCoedges.faces.front().loops.empty()
-            ? nullptr : &acis21500MixedCoedges.faces.front().loops.front();
-    const std::vector<std::uint8_t> acis21500MixedBytes =
-        twoCoedgeClosedSab21500(false, false, true);
-    std::vector<std::uint8_t> acis21500MixedSat;
-    const bool acis21500MixedSatConverted =
-        drw_convertSabToSatV1(
-            acis21500MixedBytes.data(), acis21500MixedBytes.size(),
-            DRW::AC1024, acis21500MixedSat);
-    std::istringstream acis21500MixedSatStream(std::string(
-        acis21500MixedSat.begin(), acis21500MixedSat.end()));
-    std::string acis21500SatLine;
-    std::size_t acis21500ForwardCoedgeWords = 0u;
-    std::size_t acis21500ReversedCoedgeWords = 0u;
-    while (std::getline(acis21500MixedSatStream, acis21500SatLine)) {
-        if (acis21500SatLine.compare(0u, 7u, "coedge ") != 0)
-            continue;
-        if (acis21500SatLine.find(" F ") != std::string::npos)
-            ++acis21500ForwardCoedgeWords;
-        if (acis21500SatLine.find(" I ") != std::string::npos)
-            ++acis21500ReversedCoedgeWords;
-    }
-    t.expect(acis21500MixedCoedgesParsed && acis21500MixedLoop
-                 && acis21500MixedLoop->coedgeSenseFlags
-                        == std::vector<std::int8_t>{0, 1}
-                 && acis21500MixedLoop->coedgeEndpointChainContinuous
-                 && acis21500MixedLoop
-                        ->coedgeOrientedStartVertexNodeIndices
-                        == std::vector<int>{6, 7}
-                 && acis21500MixedLoop
-                        ->coedgeOrientedEndVertexNodeIndices
-                        == std::vector<int>{7, 6}
-                 && acis21500MixedSatConverted
-                 && acis21500ForwardCoedgeWords == 1u
-                 && acis21500ReversedCoedgeWords == 1u,
-             "ACIS 21500 mixed coedge senses preserve forward/reversed endpoints and F/I SAT words");
-    DRW_AcisBrep acis21500BrokenLoop;
-    const bool acis21500BrokenLoopParsed =
-        parse21500CoedgeControl(true, acis21500BrokenLoop);
-    t.expect(acis21500BrokenLoopParsed
-                 && !acis21500BrokenLoop.faces.empty()
-                 && !acis21500BrokenLoop.faces.front().loops.empty()
-                 && acis21500BrokenLoop.faces.front().loops.front()
-                        .hasCoedgeRingClosure
-                 && !acis21500BrokenLoop.faces.front().loops.front()
-                        .coedgeRingClosed
-                 && !acis21500BrokenLoop.faces.front().loops.front()
-                        .coedgeLinksReciprocal
-                 && !acis21500BrokenLoop.faces.front().loops.front()
-                        .coedgeEndpointChainContinuous,
-             "ACIS 21500 profile refuses closure when the exact next-coedge role targets a non-coedge");
-    const auto findProjectedEdge = [](
-        const std::vector<DRW_AcisBodyProjection>& projections,
-        int edgeIndex) -> const DRW_AcisEdge* {
+
+}
+
+const DRW_AcisEdge* findProjectedEdge(
+    const std::vector<DRW_AcisBodyProjection>& projections, int edgeIndex) {
         if (projections.size() != 1u)
             return nullptr;
         const auto& edges = projections.front().wireframe.edges;
@@ -4150,10 +2054,10 @@ void testAcisRootedBodyProjection(TestContext& t) {
                 return edge.nodeIndex == edgeIndex;
             });
         return found == edges.end() ? nullptr : &*found;
-    };
-    const auto findProjectedFace = [](
-        const std::vector<DRW_AcisBodyProjection>& projections,
-        int faceIndex) -> const DRW_AcisFace* {
+}
+
+const DRW_AcisFace* findProjectedFace(
+    const std::vector<DRW_AcisBodyProjection>& projections, int faceIndex) {
         if (projections.size() != 1u)
             return nullptr;
         const auto& faces = projections.front().wireframe.faces;
@@ -4162,10 +2066,10 @@ void testAcisRootedBodyProjection(TestContext& t) {
                 return face.nodeIndex == faceIndex;
             });
         return found == faces.end() ? nullptr : &*found;
-    };
-    const auto findProjectedLoop = [](
-        const std::vector<DRW_AcisBodyProjection>& projections,
-        int loopIndex) -> const DRW_AcisFaceLoop* {
+}
+
+const DRW_AcisFaceLoop* findProjectedLoop(
+    const std::vector<DRW_AcisBodyProjection>& projections, int loopIndex) {
         if (projections.size() != 1u)
             return nullptr;
         for (const DRW_AcisFace& face : projections.front().wireframe.faces) {
@@ -4178,10 +2082,10 @@ void testAcisRootedBodyProjection(TestContext& t) {
                 return &*found;
         }
         return nullptr;
-    };
-    const auto findProjectedShell = [](
-        const std::vector<DRW_AcisBodyProjection>& projections,
-        int shellIndex) -> const DRW_AcisShell* {
+}
+
+const DRW_AcisShell* findProjectedShell(
+    const std::vector<DRW_AcisBodyProjection>& projections, int shellIndex) {
         if (projections.size() != 1u)
             return nullptr;
         const auto& shells = projections.front().wireframe.shells;
@@ -4190,10 +2094,10 @@ void testAcisRootedBodyProjection(TestContext& t) {
                 return shell.nodeIndex == shellIndex;
             });
         return found == shells.end() ? nullptr : &*found;
-    };
-    const auto findProjectedLump = [](
-        const std::vector<DRW_AcisBodyProjection>& projections,
-        int lumpIndex) -> const DRW_AcisLump* {
+}
+
+const DRW_AcisLump* findProjectedLump(
+    const std::vector<DRW_AcisBodyProjection>& projections, int lumpIndex) {
         if (projections.size() != 1u)
             return nullptr;
         const auto& lumps = projections.front().wireframe.lumps;
@@ -4202,2535 +2106,10 @@ void testAcisRootedBodyProjection(TestContext& t) {
                 return lump.nodeIndex == lumpIndex;
             });
         return found == lumps.end() ? nullptr : &*found;
-    };
-    AcisGraphFixture loopCoedgeSourceOrderFixture;
-    const int earlierLoopCoedge =
-        loopCoedgeSourceOrderFixture.addNode("coedge", 7u);
-    const SyntheticAcisBody loopCoedgeOrderRoot =
-        addSyntheticAcisBody(loopCoedgeSourceOrderFixture, 29.0);
-    loopCoedgeSourceOrderFixture.link(
-        loopCoedgeOrderRoot.coedge, 1u, earlierLoopCoedge);
-    loopCoedgeSourceOrderFixture.link(
-        loopCoedgeOrderRoot.coedge, 2u, earlierLoopCoedge);
-    loopCoedgeSourceOrderFixture.link(
-        loopCoedgeOrderRoot.coedge, 3u, earlierLoopCoedge);
-    loopCoedgeSourceOrderFixture.link(
-        loopCoedgeOrderRoot.coedge, 4u, loopCoedgeOrderRoot.edge);
-    loopCoedgeSourceOrderFixture.link(
-        loopCoedgeOrderRoot.coedge, 5u, loopCoedgeOrderRoot.loop);
-    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 1u,
-                                      loopCoedgeOrderRoot.coedge);
-    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 2u,
-                                      loopCoedgeOrderRoot.coedge);
-    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 3u,
-                                      loopCoedgeOrderRoot.coedge);
-    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 4u,
-                                      loopCoedgeOrderRoot.edge);
-    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 5u,
-                                      loopCoedgeOrderRoot.loop);
-    loopCoedgeSourceOrderFixture.setBooleanFieldsAfterPointerCount(
-        earlierLoopCoedge, 5u, {false});
-    DRW_AcisModel loopCoedgeSourceOrderModel;
-    DRW_AcisRootedProjectionReport loopCoedgeSourceOrderReport;
-    std::vector<DRW_AcisBodyProjection> loopCoedgeSourceOrderProjections;
-    const bool loopCoedgeSourceOrderParsedAndProjected =
-        parseAndProject21800(
-            loopCoedgeSourceOrderFixture, loopCoedgeSourceOrderModel,
-            loopCoedgeSourceOrderProjections, loopCoedgeSourceOrderReport);
-    const DRW_AcisFace* loopCoedgeSourceOrderFace = findProjectedFace(
-        loopCoedgeSourceOrderProjections, loopCoedgeOrderRoot.face);
-    const DRW_AcisFaceLoop* loopCoedgeSourceOrderProjection =
-        loopCoedgeSourceOrderFace
-        && !loopCoedgeSourceOrderFace->loops.empty()
-        ? &loopCoedgeSourceOrderFace->loops.front() : nullptr;
-    t.expect(loopCoedgeSourceOrderParsedAndProjected
-                 && loopCoedgeSourceOrderProjection
-                 && loopCoedgeSourceOrderProjection
-                        ->hasCoedgeUseIndexObservation
-                 && loopCoedgeSourceOrderProjection
-                        ->coedgeUseIndexCoversParsedCoedges
-                 && loopCoedgeSourceOrderProjection
-                        ->coedgeUseIndexUnclassifiedCoedgeCount == 0u
-                 && loopCoedgeSourceOrderProjection
-                        ->firstUnclassifiedCoedgeOwnerNodeIndex == -1
-                 && loopCoedgeSourceOrderProjection->coedgeRingClosed
-                 && loopCoedgeSourceOrderProjection->coedgeLinksReciprocal
-                 && loopCoedgeSourceOrderProjection->coedgeNodeIndices
-                    == std::vector<int>{loopCoedgeOrderRoot.coedge,
-                                        earlierLoopCoedge}
-                 && loopCoedgeSourceOrderProjection->coedgeUseNodeIndices
-                    == std::vector<int>{earlierLoopCoedge,
-                                        loopCoedgeOrderRoot.coedge}
-                 && loopCoedgeSourceOrderProjection
-                        ->coedgeChainMatchesUseIndex,
-             "SAB 21800 loop coedge census matches identities when source and next-link order differ");
+}
 
-    AcisGraphFixture matchingPartnerEdgeFixture = complexFixture;
-    matchingPartnerEdgeFixture.link(thirdCoedge, 4u, root.edge);
-    DRW_AcisModel matchingPartnerEdgeModel;
-    DRW_AcisRootedProjectionReport matchingPartnerEdgeReport;
-    std::vector<DRW_AcisBodyProjection> matchingPartnerEdgeProjections;
-    const bool matchingPartnerEdgeParsedAndProjected = parseAndProject21800(
-        matchingPartnerEdgeFixture, matchingPartnerEdgeModel,
-        matchingPartnerEdgeProjections, matchingPartnerEdgeReport);
-    const DRW_AcisEdge* matchingPartnerEdge = findProjectedEdge(
-        matchingPartnerEdgeProjections, root.edge);
-    const DRW_AcisFace* matchingFaceLoopIndex = findProjectedFace(
-        matchingPartnerEdgeProjections, root.face);
-    t.expect(matchingPartnerEdgeParsedAndProjected
-                 && matchingPartnerEdge
-                 && matchingPartnerEdge->hasCoedgeEdgeUseIndexObservation
-                 && matchingPartnerEdge->coedgeEdgeUseIndexCoversParsedCoedges
-                 && matchingPartnerEdge
-                        ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 0u
-                 && matchingPartnerEdge
-                        ->firstUnclassifiedCoedgeEdgeUseNodeIndex == -1
-                 && matchingPartnerEdge->coedgePartnerRingClosed
-                 && matchingPartnerEdge->coedgePartnerRingMatchesEdgeUseIndex
-                 && matchingPartnerEdge->coedgePartnerRingNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        thirdCoedge, fourthCoedge}
-                 && matchingPartnerEdge->coedgeEdgeUseNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        thirdCoedge, fourthCoedge}
-                 && matchingFaceLoopIndex
-                 && matchingFaceLoopIndex->hasLoopUseIndexObservation
-                 && matchingFaceLoopIndex->loopUseIndexCoversParsedLoops
-                 && matchingFaceLoopIndex
-                        ->loopUseIndexUnclassifiedLoopCount == 0u
-                 && matchingFaceLoopIndex
-                        ->firstUnclassifiedLoopOwnerNodeIndex == -1
-                 && matchingFaceLoopIndex->faceLoopChainMatchesUseIndex
-                 && matchingFaceLoopIndex->loopUseNodeIndices
-                    == std::vector<int>{root.loop, secondLoop}
-                 && matchingFaceLoopIndex->hasLoopChainObservation
-                 && matchingFaceLoopIndex->loopChainNullTerminated
-                 && !matchingFaceLoopIndex->loopChainCycleDetected
-                 && matchingFaceLoopIndex
-                        ->loopChainUnclassifiedNextLinkCount == 0u
-                 && matchingFaceLoopIndex
-                        ->firstUnclassifiedLoopNextNodeIndex == -1
-                 && matchingFaceLoopIndex
-                        ->firstRepeatedLoopChainNodeIndex == -1
-                 && matchingFaceLoopIndex->loopNextNodeIndices
-                    == std::vector<int>{root.loop, -1}
-                 && matchingFaceLoopIndex->loops.size() == 2u
-                 && matchingFaceLoopIndex->loops[0].nodeIndex == secondLoop
-                 && matchingFaceLoopIndex->loops[1].nodeIndex == root.loop,
-             "SAB 21800 parser-fed partner ring matches the complete explicit edge-use index");
-
-    AcisGraphFixture cyclicFaceLoopFixture = matchingPartnerEdgeFixture;
-    cyclicFaceLoopFixture.link(root.loop, 1u, secondLoop);
-    DRW_AcisModel cyclicFaceLoopModel;
-    DRW_AcisRootedProjectionReport cyclicFaceLoopReport;
-    std::vector<DRW_AcisBodyProjection> cyclicFaceLoopProjections;
-    const bool cyclicFaceLoopParsedAndProjected = parseAndProject21800(
-        cyclicFaceLoopFixture, cyclicFaceLoopModel,
-        cyclicFaceLoopProjections, cyclicFaceLoopReport);
-    const DRW_AcisFace* cyclicFaceLoopProjection = findProjectedFace(
-        cyclicFaceLoopProjections, root.face);
-    t.expect(cyclicFaceLoopParsedAndProjected
-                 && cyclicFaceLoopProjection
-                 && cyclicFaceLoopProjection->loopUseIndexCoversParsedLoops
-                 && cyclicFaceLoopProjection->loopChainCycleDetected
-                 && !cyclicFaceLoopProjection->loopChainNullTerminated
-                 && cyclicFaceLoopProjection
-                        ->firstRepeatedLoopChainNodeIndex == secondLoop
-                 && cyclicFaceLoopProjection->loopNextNodeIndices
-                    == std::vector<int>{root.loop, secondLoop}
-                 && !cyclicFaceLoopProjection
-                        ->faceLoopChainMatchesUseIndex
-                 && drw_acisProjectionCoverage(
-                        cyclicFaceLoopProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed face-loop cycle cannot masquerade as a complete null-terminated chain");
-
-    AcisGraphFixture wrongTypeFaceLoopNextFixture =
-        matchingPartnerEdgeFixture;
-    wrongTypeFaceLoopNextFixture.link(root.loop, 1u, root.point0);
-    const std::vector<std::uint8_t> wrongTypeFaceLoopNextBytes =
-        sab21800FromGraph(wrongTypeFaceLoopNextFixture.data);
-    DRW_SabData wrongTypeFaceLoopNextSab;
-    DRW_AcisModel wrongTypeFaceLoopNextModel;
-    DRW_SabParseOutcome wrongTypeFaceLoopNextBuildOutcome;
-    DRW_AcisRootedProjectionReport wrongTypeFaceLoopNextReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeFaceLoopNextProjections;
-    const bool wrongTypeFaceLoopNextParsed =
-        !wrongTypeFaceLoopNextBytes.empty()
-        && drw_parseSab(wrongTypeFaceLoopNextBytes.data(),
-                        wrongTypeFaceLoopNextBytes.size(),
-                        wrongTypeFaceLoopNextSab)
-        && drw_buildAcisModelWithLimits(
-            wrongTypeFaceLoopNextSab, wrongTypeFaceLoopNextModel,
-            wrongTypeFaceLoopNextBuildOutcome, DRW_SabParseLimits());
-    const bool wrongTypeFaceLoopNextProjected = wrongTypeFaceLoopNextParsed
-        && drw_extractAcisBodyWireframes(
-            wrongTypeFaceLoopNextModel, wrongTypeFaceLoopNextProjections,
-            wrongTypeFaceLoopNextReport);
-    t.expect(wrongTypeFaceLoopNextParsed,
-             "SAB 21800 parser-fed wrong-type loop-next stream builds a model");
-    t.expect(!wrongTypeFaceLoopNextProjected
-                 && wrongTypeFaceLoopNextProjections.empty()
-                 && wrongTypeFaceLoopNextReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && wrongTypeFaceLoopNextReport.failedNodeIndex == root.loop
-                 && wrongTypeFaceLoopNextReport.failedPointerOrdinal == 1u,
-             "SAB 21800 wrong-type loop-next target is refused transactionally at its exact pointer slot");
-
-    const std::vector<std::uint8_t> missingFaceLoopNextBytes =
-        sab21800FromGraph(matchingPartnerEdgeFixture.data);
-    DRW_SabData missingFaceLoopNextData;
-    DRW_SabParseOutcome missingFaceLoopNextParseOutcome;
-    DRW_AcisModel missingFaceLoopNextModel;
-    DRW_SabParseOutcome missingFaceLoopNextBuildOutcome;
-    bool missingFaceLoopNextParsed =
-        !missingFaceLoopNextBytes.empty()
-        && drw_parseSab(missingFaceLoopNextBytes.data(),
-                        missingFaceLoopNextBytes.size(),
-                        missingFaceLoopNextData)
-        && drw_buildAcisModelWithLimits(
-            missingFaceLoopNextData, missingFaceLoopNextModel,
-            missingFaceLoopNextBuildOutcome, DRW_SabParseLimits());
-    if (missingFaceLoopNextParsed
-        && static_cast<std::size_t>(root.loop)
-            < missingFaceLoopNextModel.nodes.size()) {
-        missingFaceLoopNextModel.nodes[
-            static_cast<std::size_t>(root.loop)].refs.resize(1u);
-    } else {
-        missingFaceLoopNextParsed = false;
-    }
-    DRW_AcisRootedProjectionReport missingFaceLoopNextReport;
-    std::vector<DRW_AcisBodyProjection> missingFaceLoopNextProjections;
-    const bool missingFaceLoopNextProjected = missingFaceLoopNextParsed
-        && drw_extractAcisBodyWireframes(
-            missingFaceLoopNextModel, missingFaceLoopNextProjections,
-            missingFaceLoopNextReport);
-    t.expect(!missingFaceLoopNextProjected
-                 && missingFaceLoopNextProjections.empty()
-                 && missingFaceLoopNextReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && missingFaceLoopNextReport.failedNodeIndex == root.loop
-                 && missingFaceLoopNextReport.failedPointerOrdinal == 1u,
-             "SAB 21800 truncated resolved loop pointer row is refused at its exact missing slot");
-
-    AcisGraphFixture bodyLumpChainFixture;
-    const SyntheticAcisBody bodyLumpRoot =
-        addSyntheticAcisBody(bodyLumpChainFixture, 39.0);
-    const int laterBodyLump = bodyLumpChainFixture.addNode("lump", 4u);
-    const int laterBodyLumpShell = bodyLumpChainFixture.addNode("shell", 6u);
-    bodyLumpChainFixture.link(bodyLumpRoot.body, 1u, laterBodyLump);
-    bodyLumpChainFixture.link(laterBodyLump, 1u, bodyLumpRoot.lump);
-    bodyLumpChainFixture.link(laterBodyLump, 2u, laterBodyLumpShell);
-    bodyLumpChainFixture.link(laterBodyLump, 3u, bodyLumpRoot.body);
-    bodyLumpChainFixture.link(laterBodyLumpShell, 5u, laterBodyLump);
-    DRW_AcisModel bodyLumpChainModel;
-    DRW_AcisRootedProjectionReport bodyLumpChainReport;
-    std::vector<DRW_AcisBodyProjection> bodyLumpChainProjections;
-    const bool bodyLumpChainParsedAndProjected = parseAndProject21800(
-        bodyLumpChainFixture, bodyLumpChainModel,
-        bodyLumpChainProjections, bodyLumpChainReport);
-    const DRW_AcisBodyProjection* bodyLumpChain =
-        bodyLumpChainProjections.size() == 1u
-            ? &bodyLumpChainProjections.front() : nullptr;
-    t.expect(bodyLumpChainParsedAndProjected && bodyLumpChain
-                 && bodyLumpChain->hasLumpChainObservation
-                 && bodyLumpChain->lumpChainNullTerminated
-                 && !bodyLumpChain->lumpChainCycleDetected
-                 && bodyLumpChain->lumpNodeIndices
-                    == std::vector<int>{laterBodyLump,
-                                        bodyLumpRoot.lump}
-                 && bodyLumpChain->lumpNextNodeIndices
-                    == std::vector<int>{bodyLumpRoot.lump, -1}
-                 && bodyLumpChain->hasLumpUseIndexObservation
-                 && bodyLumpChain->lumpUseIndexCoversParsedLumps
-                 && bodyLumpChain->lumpUseIndexUnclassifiedLumpCount == 0u
-                 && bodyLumpChain->firstUnclassifiedLumpOwnerNodeIndex == -1
-                 && bodyLumpChain->lumpUseNodeIndices
-                    == std::vector<int>{bodyLumpRoot.lump, laterBodyLump}
-                 && bodyLumpChain->lumpNodeIndices
-                    != bodyLumpChain->lumpUseNodeIndices
-                 && bodyLumpChain->lumpChainMatchesUseIndex,
-             "SAB 21800 body lump chain matches source-ordered lump-owner census despite different traversal order");
-
-    AcisGraphFixture detachedBodyLumpFixture = bodyLumpChainFixture;
-    const int detachedBodyLump =
-        detachedBodyLumpFixture.addNode("lump", 4u);
-    detachedBodyLumpFixture.link(detachedBodyLump, 3u, bodyLumpRoot.body);
-    DRW_AcisModel detachedBodyLumpModel;
-    DRW_AcisRootedProjectionReport detachedBodyLumpReport;
-    std::vector<DRW_AcisBodyProjection> detachedBodyLumpProjections;
-    const bool detachedBodyLumpParsedAndProjected = parseAndProject21800(
-        detachedBodyLumpFixture, detachedBodyLumpModel,
-        detachedBodyLumpProjections, detachedBodyLumpReport);
-    t.expect(detachedBodyLumpParsedAndProjected
-                 && detachedBodyLumpProjections.size() == 1u
-                 && detachedBodyLumpProjections.front()
-                        .lumpUseIndexCoversParsedLumps
-                 && detachedBodyLumpProjections.front().lumpUseNodeIndices
-                    == std::vector<int>{bodyLumpRoot.lump,
-                                        laterBodyLump, detachedBodyLump}
-                 && !detachedBodyLumpProjections.front()
-                        .lumpChainMatchesUseIndex,
-             "SAB 21800 detached parsed lump naming a body prevents a false body-chain census match");
-
-    AcisGraphFixture missingBodyLumpOwnerFixture = bodyLumpChainFixture;
-    const int missingBodyLumpOwner =
-        missingBodyLumpOwnerFixture.addNode("lump", 4u);
-    DRW_AcisModel missingBodyLumpOwnerModel;
-    DRW_AcisRootedProjectionReport missingBodyLumpOwnerReport;
-    std::vector<DRW_AcisBodyProjection> missingBodyLumpOwnerProjections;
-    const bool missingBodyLumpOwnerParsedAndProjected = parseAndProject21800(
-        missingBodyLumpOwnerFixture, missingBodyLumpOwnerModel,
-        missingBodyLumpOwnerProjections, missingBodyLumpOwnerReport);
-    t.expect(missingBodyLumpOwnerParsedAndProjected
-                 && missingBodyLumpOwnerProjections.size() == 1u
-                 && !missingBodyLumpOwnerProjections.front()
-                        .lumpUseIndexCoversParsedLumps
-                 && missingBodyLumpOwnerProjections.front()
-                        .lumpUseIndexUnclassifiedLumpCount == 1u
-                 && missingBodyLumpOwnerProjections.front()
-                        .firstUnclassifiedLumpOwnerNodeIndex
-                    == missingBodyLumpOwner
-                 && !missingBodyLumpOwnerProjections.front()
-                        .lumpChainMatchesUseIndex,
-             "SAB 21800 missing parsed lump owner marks body census incomplete at the exact lump");
-
-    AcisGraphFixture wrongTypeBodyLumpOwnerFixture = bodyLumpChainFixture;
-    const int wrongTypeBodyLumpOwner =
-        wrongTypeBodyLumpOwnerFixture.addNode("lump", 4u);
-    wrongTypeBodyLumpOwnerFixture.link(
-        wrongTypeBodyLumpOwner, 3u, bodyLumpRoot.shell);
-    DRW_AcisModel wrongTypeBodyLumpOwnerModel;
-    DRW_AcisRootedProjectionReport wrongTypeBodyLumpOwnerReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeBodyLumpOwnerProjections;
-    const bool wrongTypeBodyLumpOwnerParsedAndProjected = parseAndProject21800(
-        wrongTypeBodyLumpOwnerFixture, wrongTypeBodyLumpOwnerModel,
-        wrongTypeBodyLumpOwnerProjections, wrongTypeBodyLumpOwnerReport);
-    t.expect(wrongTypeBodyLumpOwnerParsedAndProjected
-                 && wrongTypeBodyLumpOwnerProjections.size() == 1u
-                 && !wrongTypeBodyLumpOwnerProjections.front()
-                        .lumpUseIndexCoversParsedLumps
-                 && wrongTypeBodyLumpOwnerProjections.front()
-                        .lumpUseIndexUnclassifiedLumpCount == 1u
-                 && wrongTypeBodyLumpOwnerProjections.front()
-                        .firstUnclassifiedLumpOwnerNodeIndex
-                    == wrongTypeBodyLumpOwner
-                 && !wrongTypeBodyLumpOwnerProjections.front()
-                        .lumpChainMatchesUseIndex,
-             "SAB 21800 wrong-type parsed lump owner prevents a complete body census");
-
-    AcisGraphFixture cyclicBodyLumpFixture = bodyLumpChainFixture;
-    cyclicBodyLumpFixture.link(bodyLumpRoot.lump, 1u, laterBodyLump);
-    DRW_AcisModel cyclicBodyLumpModel;
-    DRW_AcisRootedProjectionReport cyclicBodyLumpReport;
-    std::vector<DRW_AcisBodyProjection> cyclicBodyLumpProjections;
-    const bool cyclicBodyLumpParsedAndProjected = parseAndProject21800(
-        cyclicBodyLumpFixture, cyclicBodyLumpModel,
-        cyclicBodyLumpProjections, cyclicBodyLumpReport);
-    t.expect(cyclicBodyLumpParsedAndProjected
-                 && cyclicBodyLumpProjections.size() == 1u
-                 && cyclicBodyLumpProjections.front().lumpChainCycleDetected
-                 && !cyclicBodyLumpProjections.front().lumpChainNullTerminated
-                 && cyclicBodyLumpProjections.front()
-                        .firstRepeatedLumpChainNodeIndex == laterBodyLump
-                 && cyclicBodyLumpProjections.front().lumpNextNodeIndices
-                    == std::vector<int>{bodyLumpRoot.lump, laterBodyLump}
-                 && !cyclicBodyLumpProjections.front()
-                        .lumpChainMatchesUseIndex,
-             "SAB 21800 body lump cycle remains distinct from a complete null-terminated chain");
-
-    AcisGraphFixture wrongTypeBodyLumpNextFixture = bodyLumpChainFixture;
-    wrongTypeBodyLumpNextFixture.link(laterBodyLump, 1u,
-                                      bodyLumpRoot.point0);
-    DRW_AcisModel wrongTypeBodyLumpNextModel;
-    DRW_AcisRootedProjectionReport wrongTypeBodyLumpNextReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeBodyLumpNextProjections;
-    const bool wrongTypeBodyLumpNextProjected = parseAndProject21800(
-        wrongTypeBodyLumpNextFixture, wrongTypeBodyLumpNextModel,
-        wrongTypeBodyLumpNextProjections, wrongTypeBodyLumpNextReport);
-    t.expect(!wrongTypeBodyLumpNextProjected
-                 && wrongTypeBodyLumpNextProjections.empty()
-                 && wrongTypeBodyLumpNextReport.failure
-                    == DRW_AcisProjectionFailure::InvalidReference
-                 && wrongTypeBodyLumpNextReport.failedNodeIndex == laterBodyLump
-                 && wrongTypeBodyLumpNextReport.failedPointerOrdinal == 1u,
-             "SAB 21800 wrong-type traversed body lump-next target is refused transactionally at its exact slot");
-
-    const auto exactBodyLumpBudgetBoundary = [&](bool outputBudget) {
-        std::size_t low = 0u;
-        std::size_t high = 1u;
-        bool highFits = false;
-        while (high <= 65536u) {
-            DRW_SabParseLimits limits;
-            if (outputBudget)
-                limits.maxOutputItems = high;
-            else
-                limits.maxExtractionWorkUnits = high;
-            std::vector<DRW_AcisBodyProjection> trial;
-            DRW_AcisRootedProjectionReport trialReport;
-            if (drw_extractAcisBodyWireframes(
-                    bodyLumpChainModel, trial, trialReport, limits)) {
-                highFits = true;
-                break;
-            }
-            low = high;
-            high *= 2u;
-        }
-        while (highFits && low + 1u < high) {
-            const std::size_t middle = low + (high - low) / 2u;
-            DRW_SabParseLimits limits;
-            if (outputBudget)
-                limits.maxOutputItems = middle;
-            else
-                limits.maxExtractionWorkUnits = middle;
-            std::vector<DRW_AcisBodyProjection> trial;
-            DRW_AcisRootedProjectionReport trialReport;
-            if (drw_extractAcisBodyWireframes(
-                    bodyLumpChainModel, trial, trialReport, limits))
-                high = middle;
-            else
-                low = middle;
-        }
-        DRW_SabParseLimits exactLimits;
-        if (outputBudget)
-            exactLimits.maxOutputItems = high;
-        else
-            exactLimits.maxExtractionWorkUnits = high;
-        std::vector<DRW_AcisBodyProjection> exact;
-        DRW_AcisRootedProjectionReport exactReport;
-        const bool exactFits = highFits
-            && drw_extractAcisBodyWireframes(
-                bodyLumpChainModel, exact, exactReport, exactLimits);
-        if (outputBudget)
-            --exactLimits.maxOutputItems;
-        else
-            --exactLimits.maxExtractionWorkUnits;
-        std::vector<DRW_AcisBodyProjection> under(1u);
-        DRW_AcisRootedProjectionReport underReport;
-        const bool underFits = drw_extractAcisBodyWireframes(
-            bodyLumpChainModel, under, underReport, exactLimits);
-        return exactFits && !underFits && under.empty()
-            && underReport.failure == DRW_AcisProjectionFailure::ResourceLimit;
-    };
-    t.expect(exactBodyLumpBudgetBoundary(true),
-             "SAB 21800 body lump census admits exact output budget and refuses one item under transactionally");
-    t.expect(exactBodyLumpBudgetBoundary(false),
-             "SAB 21800 body lump census admits exact extraction-work budget and refuses one unit under transactionally");
-
-    AcisGraphFixture shellFaceChainFixture;
-    const int earlierFaceBySource =
-        shellFaceChainFixture.addNode("face", 6u);
-    const SyntheticAcisBody shellFaceRoot =
-        addSyntheticAcisBody(shellFaceChainFixture, 41.0);
-    shellFaceChainFixture.link(shellFaceRoot.face, 1u, earlierFaceBySource);
-    shellFaceChainFixture.link(earlierFaceBySource, 3u, shellFaceRoot.shell);
-    DRW_AcisModel shellFaceChainModel;
-    DRW_AcisRootedProjectionReport shellFaceChainReport;
-    std::vector<DRW_AcisBodyProjection> shellFaceChainProjections;
-    const bool shellFaceChainParsedAndProjected = parseAndProject21800(
-        shellFaceChainFixture, shellFaceChainModel,
-        shellFaceChainProjections, shellFaceChainReport);
-    const DRW_AcisShell* shellFaceChain = findProjectedShell(
-        shellFaceChainProjections, shellFaceRoot.shell);
-    t.expect(shellFaceChainParsedAndProjected && shellFaceChain
-                 && shellFaceChain->lumpNodeIndex == shellFaceRoot.lump
-                 && shellFaceChain->hasFaceChainObservation
-                 && shellFaceChain->faceChainNullTerminated
-                 && !shellFaceChain->faceChainCycleDetected
-                 && shellFaceChain->faceNodeIndices
-                    == std::vector<int>{shellFaceRoot.face,
-                                         earlierFaceBySource}
-                 && shellFaceChain->faceNextNodeIndices
-                    == std::vector<int>{earlierFaceBySource, -1}
-                 && shellFaceChain->hasFaceUseIndexObservation
-                 && shellFaceChain->faceUseIndexCoversParsedFaces
-                 && shellFaceChain->faceUseIndexUnclassifiedFaceCount == 0u
-                 && shellFaceChain->firstUnclassifiedFaceOwnerNodeIndex == -1
-                 && shellFaceChain->faceUseNodeIndices
-                    == std::vector<int>{earlierFaceBySource,
-                                         shellFaceRoot.face}
-                 && shellFaceChain->faceNodeIndices
-                    != shellFaceChain->faceUseNodeIndices
-                 && shellFaceChain->faceChainMatchesUseIndex,
-             "SAB 21800 shell face chain exactly matches source-ordered face-owner census despite different traversal order");
-
-    AcisGraphFixture lumpShellChainFixture;
-    const int earlierShellBySource =
-        lumpShellChainFixture.addNode("shell", 6u);
-    const SyntheticAcisBody lumpShellRoot =
-        addSyntheticAcisBody(lumpShellChainFixture, 47.0);
-    lumpShellChainFixture.link(lumpShellRoot.shell, 1u,
-                               earlierShellBySource);
-    lumpShellChainFixture.link(earlierShellBySource, 5u,
-                               lumpShellRoot.lump);
-    DRW_AcisModel lumpShellChainModel;
-    DRW_AcisRootedProjectionReport lumpShellChainReport;
-    std::vector<DRW_AcisBodyProjection> lumpShellChainProjections;
-    const bool lumpShellChainParsedAndProjected = parseAndProject21800(
-        lumpShellChainFixture, lumpShellChainModel,
-        lumpShellChainProjections, lumpShellChainReport);
-    const DRW_AcisLump* lumpShellChain = findProjectedLump(
-        lumpShellChainProjections, lumpShellRoot.lump);
-    t.expect(lumpShellChainParsedAndProjected && lumpShellChain
-                 && lumpShellChain->bodyNodeIndex == lumpShellRoot.body
-                 && lumpShellChain->hasShellChainObservation
-                 && lumpShellChain->shellChainNullTerminated
-                 && !lumpShellChain->shellChainCycleDetected
-                 && lumpShellChain->shellNodeIndices
-                    == std::vector<int>{lumpShellRoot.shell,
-                                        earlierShellBySource}
-                 && lumpShellChain->shellNextNodeIndices
-                    == std::vector<int>{earlierShellBySource, -1}
-                 && lumpShellChain->hasShellUseIndexObservation
-                 && lumpShellChain->shellUseIndexCoversParsedShells
-                 && lumpShellChain->shellUseIndexUnclassifiedShellCount == 0u
-                 && lumpShellChain->firstUnclassifiedShellOwnerNodeIndex == -1
-                 && lumpShellChain->shellUseNodeIndices
-                    == std::vector<int>{earlierShellBySource,
-                                        lumpShellRoot.shell}
-                 && lumpShellChain->shellNodeIndices
-                    != lumpShellChain->shellUseNodeIndices
-                 && lumpShellChain->shellChainMatchesUseIndex,
-             "SAB 21800 lump shell chain matches source-ordered shell-owner census despite different traversal order");
-
-    AcisGraphFixture detachedLumpShellFixture = lumpShellChainFixture;
-    const int detachedLumpShell =
-        detachedLumpShellFixture.addNode("shell", 6u);
-    detachedLumpShellFixture.link(detachedLumpShell, 5u,
-                                  lumpShellRoot.lump);
-    DRW_AcisModel detachedLumpShellModel;
-    DRW_AcisRootedProjectionReport detachedLumpShellReport;
-    std::vector<DRW_AcisBodyProjection> detachedLumpShellProjections;
-    const bool detachedLumpShellParsedAndProjected = parseAndProject21800(
-        detachedLumpShellFixture, detachedLumpShellModel,
-        detachedLumpShellProjections, detachedLumpShellReport);
-    const DRW_AcisLump* detachedLumpShellProjection = findProjectedLump(
-        detachedLumpShellProjections, lumpShellRoot.lump);
-    t.expect(detachedLumpShellParsedAndProjected
-                 && detachedLumpShellProjection
-                 && detachedLumpShellProjection->shellUseIndexCoversParsedShells
-                 && detachedLumpShellProjection->shellUseNodeIndices
-                    == std::vector<int>{earlierShellBySource,
-                                        lumpShellRoot.shell,
-                                        detachedLumpShell}
-                 && !detachedLumpShellProjection->shellChainMatchesUseIndex
-                 && drw_acisProjectionCoverage(
-                        detachedLumpShellProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 detached parsed shell naming a lump prevents a false shell-chain census match");
-
-    AcisGraphFixture missingLumpShellOwnerFixture = lumpShellChainFixture;
-    const int missingLumpShellOwner =
-        missingLumpShellOwnerFixture.addNode("shell", 6u);
-    DRW_AcisModel missingLumpShellOwnerModel;
-    DRW_AcisRootedProjectionReport missingLumpShellOwnerReport;
-    std::vector<DRW_AcisBodyProjection> missingLumpShellOwnerProjections;
-    const bool missingLumpShellOwnerParsedAndProjected = parseAndProject21800(
-        missingLumpShellOwnerFixture, missingLumpShellOwnerModel,
-        missingLumpShellOwnerProjections, missingLumpShellOwnerReport);
-    const DRW_AcisLump* missingLumpShellOwnerProjection = findProjectedLump(
-        missingLumpShellOwnerProjections, lumpShellRoot.lump);
-    t.expect(missingLumpShellOwnerParsedAndProjected
-                 && missingLumpShellOwnerProjection
-                 && !missingLumpShellOwnerProjection
-                        ->shellUseIndexCoversParsedShells
-                 && missingLumpShellOwnerProjection
-                        ->shellUseIndexUnclassifiedShellCount == 1u
-                 && missingLumpShellOwnerProjection
-                        ->firstUnclassifiedShellOwnerNodeIndex
-                    == missingLumpShellOwner
-                 && !missingLumpShellOwnerProjection->shellChainMatchesUseIndex,
-             "SAB 21800 missing parsed shell owner marks the lump census incomplete at the exact shell");
-
-    AcisGraphFixture wrongTypeLumpShellOwnerFixture = lumpShellChainFixture;
-    const int wrongTypeLumpShellOwner =
-        wrongTypeLumpShellOwnerFixture.addNode("shell", 6u);
-    wrongTypeLumpShellOwnerFixture.link(
-        wrongTypeLumpShellOwner, 5u, lumpShellRoot.body);
-    DRW_AcisModel wrongTypeLumpShellOwnerModel;
-    DRW_AcisRootedProjectionReport wrongTypeLumpShellOwnerReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeLumpShellOwnerProjections;
-    const bool wrongTypeLumpShellOwnerParsedAndProjected = parseAndProject21800(
-        wrongTypeLumpShellOwnerFixture, wrongTypeLumpShellOwnerModel,
-        wrongTypeLumpShellOwnerProjections, wrongTypeLumpShellOwnerReport);
-    const DRW_AcisLump* wrongTypeLumpShellOwnerProjection = findProjectedLump(
-        wrongTypeLumpShellOwnerProjections, lumpShellRoot.lump);
-    t.expect(wrongTypeLumpShellOwnerParsedAndProjected
-                 && wrongTypeLumpShellOwnerProjection
-                 && !wrongTypeLumpShellOwnerProjection
-                        ->shellUseIndexCoversParsedShells
-                 && wrongTypeLumpShellOwnerProjection
-                        ->shellUseIndexUnclassifiedShellCount == 1u
-                 && wrongTypeLumpShellOwnerProjection
-                        ->firstUnclassifiedShellOwnerNodeIndex
-                    == wrongTypeLumpShellOwner
-                 && !wrongTypeLumpShellOwnerProjection->shellChainMatchesUseIndex,
-             "SAB 21800 wrong-type parsed shell owner prevents a complete lump shell census");
-
-    AcisGraphFixture cyclicLumpShellFixture = lumpShellChainFixture;
-    cyclicLumpShellFixture.link(earlierShellBySource, 1u,
-                                lumpShellRoot.shell);
-    DRW_AcisModel cyclicLumpShellModel;
-    DRW_AcisRootedProjectionReport cyclicLumpShellReport;
-    std::vector<DRW_AcisBodyProjection> cyclicLumpShellProjections;
-    const bool cyclicLumpShellParsedAndProjected = parseAndProject21800(
-        cyclicLumpShellFixture, cyclicLumpShellModel,
-        cyclicLumpShellProjections, cyclicLumpShellReport);
-    const DRW_AcisLump* cyclicLumpShellProjection = findProjectedLump(
-        cyclicLumpShellProjections, lumpShellRoot.lump);
-    t.expect(cyclicLumpShellParsedAndProjected && cyclicLumpShellProjection
-                 && cyclicLumpShellProjection->shellChainCycleDetected
-                 && !cyclicLumpShellProjection->shellChainNullTerminated
-                 && cyclicLumpShellProjection
-                        ->firstRepeatedShellChainNodeIndex
-                    == lumpShellRoot.shell
-                 && cyclicLumpShellProjection->shellNextNodeIndices
-                    == std::vector<int>{earlierShellBySource,
-                                        lumpShellRoot.shell}
-                 && !cyclicLumpShellProjection->shellChainMatchesUseIndex,
-             "SAB 21800 lump shell cycle remains distinct from a complete null-terminated chain");
-
-    AcisGraphFixture wrongTypeLumpShellNextFixture = lumpShellChainFixture;
-    wrongTypeLumpShellNextFixture.link(lumpShellRoot.shell, 1u,
-                                       lumpShellRoot.point0);
-    DRW_AcisModel wrongTypeLumpShellNextModel;
-    DRW_AcisRootedProjectionReport wrongTypeLumpShellNextReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeLumpShellNextProjections;
-    const bool wrongTypeLumpShellNextProjected = parseAndProject21800(
-        wrongTypeLumpShellNextFixture, wrongTypeLumpShellNextModel,
-        wrongTypeLumpShellNextProjections, wrongTypeLumpShellNextReport);
-    t.expect(!wrongTypeLumpShellNextProjected
-                 && wrongTypeLumpShellNextProjections.empty()
-                 && wrongTypeLumpShellNextReport.failure
-                    == DRW_AcisProjectionFailure::InvalidReference
-                 && wrongTypeLumpShellNextReport.failedNodeIndex
-                    == lumpShellRoot.shell
-                 && wrongTypeLumpShellNextReport.failedPointerOrdinal == 1u,
-             "SAB 21800 wrong-type traversed lump shell-next target is refused transactionally at its exact slot");
-
-    const auto exactBudgetBoundary = [&](bool outputBudget) {
-        std::size_t low = 0u;
-        std::size_t high = 1u;
-        bool highFits = false;
-        while (high <= 65536u) {
-            DRW_SabParseLimits limits;
-            if (outputBudget)
-                limits.maxOutputItems = high;
-            else
-                limits.maxExtractionWorkUnits = high;
-            std::vector<DRW_AcisBodyProjection> trial;
-            DRW_AcisRootedProjectionReport trialReport;
-            if (drw_extractAcisBodyWireframes(
-                    lumpShellChainModel, trial, trialReport, limits)) {
-                highFits = true;
-                break;
-            }
-            low = high;
-            high *= 2u;
-        }
-        while (highFits && low + 1u < high) {
-            const std::size_t middle = low + (high - low) / 2u;
-            DRW_SabParseLimits limits;
-            if (outputBudget)
-                limits.maxOutputItems = middle;
-            else
-                limits.maxExtractionWorkUnits = middle;
-            std::vector<DRW_AcisBodyProjection> trial;
-            DRW_AcisRootedProjectionReport trialReport;
-            if (drw_extractAcisBodyWireframes(
-                    lumpShellChainModel, trial, trialReport, limits))
-                high = middle;
-            else
-                low = middle;
-        }
-        DRW_SabParseLimits exactLimits;
-        if (outputBudget)
-            exactLimits.maxOutputItems = high;
-        else
-            exactLimits.maxExtractionWorkUnits = high;
-        std::vector<DRW_AcisBodyProjection> exact;
-        DRW_AcisRootedProjectionReport exactReport;
-        const bool exactFits = highFits
-            && drw_extractAcisBodyWireframes(
-                lumpShellChainModel, exact, exactReport, exactLimits);
-        if (outputBudget)
-            --exactLimits.maxOutputItems;
-        else
-            --exactLimits.maxExtractionWorkUnits;
-        std::vector<DRW_AcisBodyProjection> under(1u);
-        DRW_AcisRootedProjectionReport underReport;
-        const bool underFits = drw_extractAcisBodyWireframes(
-            lumpShellChainModel, under, underReport, exactLimits);
-        return exactFits && !underFits && under.empty()
-            && underReport.failure == DRW_AcisProjectionFailure::ResourceLimit;
-    };
-    t.expect(exactBudgetBoundary(true),
-             "SAB 21800 lump shell census admits exact output budget and refuses one item under transactionally");
-    t.expect(exactBudgetBoundary(false),
-             "SAB 21800 lump shell census admits exact extraction-work budget and refuses one unit under transactionally");
-
-    DRW_AcisBrep unrootedShellFaceWireframe;
-    t.expect(drw_extractAcisWireframe(
-                 shellFaceChainModel, unrootedShellFaceWireframe)
-                 && unrootedShellFaceWireframe.lumps.empty()
-                 && unrootedShellFaceWireframe.shells.empty(),
-             "generic unrooted SAB 21800 wireframe leaves rooted lump/shell census fields empty");
-
-    AcisGraphFixture detachedShellFaceFixture = shellFaceChainFixture;
-    const int detachedShellFace =
-        detachedShellFaceFixture.addNode("face", 6u);
-    detachedShellFaceFixture.link(
-        detachedShellFace, 3u, shellFaceRoot.shell);
-    DRW_AcisModel detachedShellFaceModel;
-    DRW_AcisRootedProjectionReport detachedShellFaceReport;
-    std::vector<DRW_AcisBodyProjection> detachedShellFaceProjections;
-    const bool detachedShellFaceParsedAndProjected = parseAndProject21800(
-        detachedShellFaceFixture, detachedShellFaceModel,
-        detachedShellFaceProjections, detachedShellFaceReport);
-    const DRW_AcisShell* detachedShellFaceProjection = findProjectedShell(
-        detachedShellFaceProjections, shellFaceRoot.shell);
-    t.expect(detachedShellFaceParsedAndProjected
-                 && detachedShellFaceProjection
-                 && detachedShellFaceProjection->faceUseIndexCoversParsedFaces
-                 && detachedShellFaceProjection->faceUseNodeIndices
-                    == std::vector<int>{earlierFaceBySource,
-                                         shellFaceRoot.face,
-                                         detachedShellFace}
-                 && !detachedShellFaceProjection->faceChainMatchesUseIndex
-                 && drw_acisProjectionCoverage(
-                        detachedShellFaceProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 detached parsed face naming a shell prevents a false face-chain census match");
-
-    AcisGraphFixture missingShellFaceOwnerFixture = shellFaceChainFixture;
-    const int missingShellFaceOwner =
-        missingShellFaceOwnerFixture.addNode("face", 6u);
-    DRW_AcisModel missingShellFaceOwnerModel;
-    DRW_AcisRootedProjectionReport missingShellFaceOwnerReport;
-    std::vector<DRW_AcisBodyProjection> missingShellFaceOwnerProjections;
-    const bool missingShellFaceOwnerParsedAndProjected = parseAndProject21800(
-        missingShellFaceOwnerFixture, missingShellFaceOwnerModel,
-        missingShellFaceOwnerProjections, missingShellFaceOwnerReport);
-    const DRW_AcisShell* missingShellFaceOwnerProjection = findProjectedShell(
-        missingShellFaceOwnerProjections, shellFaceRoot.shell);
-    t.expect(missingShellFaceOwnerParsedAndProjected
-                 && missingShellFaceOwnerProjection
-                 && !missingShellFaceOwnerProjection
-                        ->faceUseIndexCoversParsedFaces
-                 && missingShellFaceOwnerProjection
-                        ->faceUseIndexUnclassifiedFaceCount == 1u
-                 && missingShellFaceOwnerProjection
-                        ->firstUnclassifiedFaceOwnerNodeIndex
-                    == missingShellFaceOwner
-                 && !missingShellFaceOwnerProjection
-                        ->faceChainMatchesUseIndex,
-             "SAB 21800 missing parsed face owner marks the shell face census incomplete at the exact face");
-
-    AcisGraphFixture wrongTypeShellFaceOwnerFixture = shellFaceChainFixture;
-    const int wrongTypeShellFaceOwner =
-        wrongTypeShellFaceOwnerFixture.addNode("face", 6u);
-    wrongTypeShellFaceOwnerFixture.link(
-        wrongTypeShellFaceOwner, 3u, shellFaceRoot.point0);
-    DRW_AcisModel wrongTypeShellFaceOwnerModel;
-    DRW_AcisRootedProjectionReport wrongTypeShellFaceOwnerReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeShellFaceOwnerProjections;
-    const bool wrongTypeShellFaceOwnerParsedAndProjected = parseAndProject21800(
-        wrongTypeShellFaceOwnerFixture, wrongTypeShellFaceOwnerModel,
-        wrongTypeShellFaceOwnerProjections, wrongTypeShellFaceOwnerReport);
-    const DRW_AcisShell* wrongTypeShellFaceOwnerProjection = findProjectedShell(
-        wrongTypeShellFaceOwnerProjections, shellFaceRoot.shell);
-    t.expect(wrongTypeShellFaceOwnerParsedAndProjected
-                 && wrongTypeShellFaceOwnerProjection
-                 && !wrongTypeShellFaceOwnerProjection
-                        ->faceUseIndexCoversParsedFaces
-                 && wrongTypeShellFaceOwnerProjection
-                        ->faceUseIndexUnclassifiedFaceCount == 1u
-                 && wrongTypeShellFaceOwnerProjection
-                        ->firstUnclassifiedFaceOwnerNodeIndex
-                    == wrongTypeShellFaceOwner
-                 && !wrongTypeShellFaceOwnerProjection
-                        ->faceChainMatchesUseIndex,
-             "SAB 21800 wrong-type parsed face owner prevents a complete shell face census");
-
-    AcisGraphFixture cyclicShellFaceFixture = shellFaceChainFixture;
-    cyclicShellFaceFixture.link(earlierFaceBySource, 1u,
-                                shellFaceRoot.face);
-    DRW_AcisModel cyclicShellFaceModel;
-    DRW_AcisRootedProjectionReport cyclicShellFaceReport;
-    std::vector<DRW_AcisBodyProjection> cyclicShellFaceProjections;
-    const bool cyclicShellFaceParsedAndProjected = parseAndProject21800(
-        cyclicShellFaceFixture, cyclicShellFaceModel,
-        cyclicShellFaceProjections, cyclicShellFaceReport);
-    const DRW_AcisShell* cyclicShellFaceProjection = findProjectedShell(
-        cyclicShellFaceProjections, shellFaceRoot.shell);
-    t.expect(cyclicShellFaceParsedAndProjected && cyclicShellFaceProjection
-                 && cyclicShellFaceProjection->faceChainCycleDetected
-                 && !cyclicShellFaceProjection->faceChainNullTerminated
-                 && cyclicShellFaceProjection
-                        ->firstRepeatedFaceChainNodeIndex
-                    == shellFaceRoot.face
-                 && cyclicShellFaceProjection->faceNextNodeIndices
-                    == std::vector<int>{earlierFaceBySource,
-                                         shellFaceRoot.face}
-                 && !cyclicShellFaceProjection->faceChainMatchesUseIndex,
-             "SAB 21800 shell face cycle remains distinct from a complete null-terminated chain");
-
-    AcisGraphFixture wrongTypeShellFaceNextFixture = shellFaceChainFixture;
-    wrongTypeShellFaceNextFixture.link(
-        shellFaceRoot.face, 1u, shellFaceRoot.point0);
-    DRW_AcisModel wrongTypeShellFaceNextModel;
-    DRW_AcisRootedProjectionReport wrongTypeShellFaceNextReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeShellFaceNextProjections;
-    const bool wrongTypeShellFaceNextProjected = parseAndProject21800(
-        wrongTypeShellFaceNextFixture, wrongTypeShellFaceNextModel,
-        wrongTypeShellFaceNextProjections, wrongTypeShellFaceNextReport);
-    t.expect(!wrongTypeShellFaceNextProjected
-                 && wrongTypeShellFaceNextProjections.empty()
-                 && wrongTypeShellFaceNextReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && wrongTypeShellFaceNextReport.failedNodeIndex
-                    == shellFaceRoot.face
-                 && wrongTypeShellFaceNextReport.failedPointerOrdinal == 1u,
-             "SAB 21800 wrong-type traversed shell face-next target is refused transactionally at its exact slot");
-
-    DRW_SabParseLimits shellFaceBudget;
-    std::size_t lowShellFaceBudget = 0u;
-    std::size_t highShellFaceBudget = 1u;
-    bool highShellFaceBudgetFits = false;
-    while (highShellFaceBudget <= 8192u) {
-        shellFaceBudget.maxOutputItems = highShellFaceBudget;
-        std::vector<DRW_AcisBodyProjection> trialProjections;
-        DRW_AcisRootedProjectionReport trialReport;
-        if (drw_extractAcisBodyWireframes(
-                shellFaceChainModel, trialProjections, trialReport,
-                shellFaceBudget)) {
-            highShellFaceBudgetFits = true;
-            break;
-        }
-        lowShellFaceBudget = highShellFaceBudget;
-        highShellFaceBudget *= 2u;
-    }
-    while (highShellFaceBudgetFits
-           && lowShellFaceBudget + 1u < highShellFaceBudget) {
-        const std::size_t trialBudget = lowShellFaceBudget
-            + (highShellFaceBudget - lowShellFaceBudget) / 2u;
-        DRW_SabParseLimits trialLimits;
-        trialLimits.maxOutputItems = trialBudget;
-        std::vector<DRW_AcisBodyProjection> trialProjections;
-        DRW_AcisRootedProjectionReport trialReport;
-        if (drw_extractAcisBodyWireframes(
-                shellFaceChainModel, trialProjections, trialReport,
-                trialLimits))
-            highShellFaceBudget = trialBudget;
-        else
-            lowShellFaceBudget = trialBudget;
-    }
-    shellFaceBudget.maxOutputItems = highShellFaceBudget;
-    std::vector<DRW_AcisBodyProjection> exactShellFaceProjections;
-    DRW_AcisRootedProjectionReport exactShellFaceReport;
-    const bool exactShellFaceBudgetFits = highShellFaceBudgetFits
-        && drw_extractAcisBodyWireframes(
-            shellFaceChainModel, exactShellFaceProjections,
-            exactShellFaceReport, shellFaceBudget);
-    DRW_SabParseLimits underShellFaceBudget = shellFaceBudget;
-    if (underShellFaceBudget.maxOutputItems > 0u)
-        --underShellFaceBudget.maxOutputItems;
-    std::vector<DRW_AcisBodyProjection> rejectedShellFaceProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedShellFaceReport;
-    const bool underShellFaceBudgetFits = underShellFaceBudget.maxOutputItems > 0u
-        && drw_extractAcisBodyWireframes(
-            shellFaceChainModel, rejectedShellFaceProjections,
-            rejectedShellFaceReport, underShellFaceBudget);
-    const DRW_AcisShell* exactShellFace = findProjectedShell(
-        exactShellFaceProjections, shellFaceRoot.shell);
-    t.expect(exactShellFaceBudgetFits && exactShellFace
-                 && exactShellFace->faceChainMatchesUseIndex
-                 && !underShellFaceBudgetFits
-                 && rejectedShellFaceProjections.empty()
-                 && rejectedShellFaceReport.failure
-                    == DRW_AcisProjectionFailure::ResourceLimit,
-             "SAB 21800 shell face chain census admits its exact output budget and refuses one item under transactionally");
-
-    DRW_SabParseLimits shellFaceWorkLimits;
-    std::size_t lowShellFaceWork = 0u;
-    std::size_t highShellFaceWork = 1u;
-    bool highShellFaceWorkFits = false;
-    while (highShellFaceWork <= 65536u) {
-        shellFaceWorkLimits.maxExtractionWorkUnits = highShellFaceWork;
-        std::vector<DRW_AcisBodyProjection> trialProjections;
-        DRW_AcisRootedProjectionReport trialReport;
-        if (drw_extractAcisBodyWireframes(
-                shellFaceChainModel, trialProjections, trialReport,
-                shellFaceWorkLimits)) {
-            highShellFaceWorkFits = true;
-            break;
-        }
-        lowShellFaceWork = highShellFaceWork;
-        highShellFaceWork *= 2u;
-    }
-    while (highShellFaceWorkFits
-           && lowShellFaceWork + 1u < highShellFaceWork) {
-        const std::size_t trialWork = lowShellFaceWork
-            + (highShellFaceWork - lowShellFaceWork) / 2u;
-        DRW_SabParseLimits trialLimits;
-        trialLimits.maxExtractionWorkUnits = trialWork;
-        std::vector<DRW_AcisBodyProjection> trialProjections;
-        DRW_AcisRootedProjectionReport trialReport;
-        if (drw_extractAcisBodyWireframes(
-                shellFaceChainModel, trialProjections, trialReport,
-                trialLimits))
-            highShellFaceWork = trialWork;
-        else
-            lowShellFaceWork = trialWork;
-    }
-    shellFaceWorkLimits.maxExtractionWorkUnits = highShellFaceWork;
-    std::vector<DRW_AcisBodyProjection> exactShellFaceWorkProjections;
-    DRW_AcisRootedProjectionReport exactShellFaceWorkReport;
-    const bool exactShellFaceWorkFits = highShellFaceWorkFits
-        && drw_extractAcisBodyWireframes(
-            shellFaceChainModel, exactShellFaceWorkProjections,
-            exactShellFaceWorkReport, shellFaceWorkLimits);
-    DRW_SabParseLimits underShellFaceWorkLimits = shellFaceWorkLimits;
-    if (underShellFaceWorkLimits.maxExtractionWorkUnits > 0u)
-        --underShellFaceWorkLimits.maxExtractionWorkUnits;
-    std::vector<DRW_AcisBodyProjection> rejectedShellFaceWorkProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedShellFaceWorkReport;
-    const bool underShellFaceWorkFits =
-        underShellFaceWorkLimits.maxExtractionWorkUnits > 0u
-        && drw_extractAcisBodyWireframes(
-            shellFaceChainModel, rejectedShellFaceWorkProjections,
-            rejectedShellFaceWorkReport, underShellFaceWorkLimits);
-    t.expect(exactShellFaceWorkFits
-                 && !underShellFaceWorkFits
-                 && rejectedShellFaceWorkProjections.empty()
-                 && rejectedShellFaceWorkReport.failure
-                    == DRW_AcisProjectionFailure::ResourceLimit,
-             "SAB 21800 shell face census admits exact extraction work and refuses one unit under transactionally");
-
-    DRW_SabParseLimits exactFaceUseBudget;
-    std::size_t lowFaceUseBudget = 0u;
-    std::size_t highFaceUseBudget = 1u;
-    bool highFaceUseBudgetFits = false;
-    while (highFaceUseBudget <= 4096u) {
-        exactFaceUseBudget.maxOutputItems = highFaceUseBudget;
-        std::vector<DRW_AcisBodyProjection> trialFaceUseProjections;
-        DRW_AcisRootedProjectionReport trialFaceUseReport;
-        if (drw_extractAcisBodyWireframes(
-                matchingPartnerEdgeModel, trialFaceUseProjections,
-                trialFaceUseReport, exactFaceUseBudget)) {
-            highFaceUseBudgetFits = true;
-            break;
-        }
-        lowFaceUseBudget = highFaceUseBudget;
-        highFaceUseBudget *= 2u;
-    }
-    while (highFaceUseBudgetFits
-           && lowFaceUseBudget + 1u < highFaceUseBudget) {
-        const std::size_t trialBudget = lowFaceUseBudget
-            + (highFaceUseBudget - lowFaceUseBudget) / 2u;
-        DRW_SabParseLimits trialLimits;
-        trialLimits.maxOutputItems = trialBudget;
-        std::vector<DRW_AcisBodyProjection> trialFaceUseProjections;
-        DRW_AcisRootedProjectionReport trialFaceUseReport;
-        if (drw_extractAcisBodyWireframes(
-                matchingPartnerEdgeModel, trialFaceUseProjections,
-                trialFaceUseReport, trialLimits))
-            highFaceUseBudget = trialBudget;
-        else
-            lowFaceUseBudget = trialBudget;
-    }
-    exactFaceUseBudget.maxOutputItems = highFaceUseBudget;
-    std::vector<DRW_AcisBodyProjection> exactFaceUseProjections;
-    DRW_AcisRootedProjectionReport exactFaceUseReport;
-    const bool exactFaceUseFits = highFaceUseBudgetFits
-        && drw_extractAcisBodyWireframes(
-            matchingPartnerEdgeModel, exactFaceUseProjections,
-            exactFaceUseReport, exactFaceUseBudget);
-    DRW_SabParseLimits underFaceUseBudget = exactFaceUseBudget;
-    if (underFaceUseBudget.maxOutputItems > 0u)
-        --underFaceUseBudget.maxOutputItems;
-    std::vector<DRW_AcisBodyProjection> rejectedFaceUseProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedFaceUseReport;
-    const bool underFaceUseFits = underFaceUseBudget.maxOutputItems > 0u
-        && drw_extractAcisBodyWireframes(
-            matchingPartnerEdgeModel, rejectedFaceUseProjections,
-            rejectedFaceUseReport, underFaceUseBudget);
-    const DRW_AcisFace* exactFaceUseProjection = findProjectedFace(
-        exactFaceUseProjections, root.face);
-    t.expect(exactFaceUseFits && exactFaceUseProjection
-                 && exactFaceUseProjection->faceLoopChainMatchesUseIndex
-                 && exactFaceUseProjection->loopUseNodeIndices
-                    == std::vector<int>{root.loop, secondLoop},
-             "SAB 21800 face-loop use census fits its measured exact output budget");
-    t.expect(!underFaceUseFits && rejectedFaceUseProjections.empty()
-                 && rejectedFaceUseReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "SAB 21800 face-loop use census refuses one item below its exact output budget transactionally");
-
-    const auto minimumLoopCoedgeBudget = [&loopCoedgeSourceOrderModel](
-        bool outputBudget) {
-        std::size_t low = 0u;
-        std::size_t high = 1u;
-        bool highFits = false;
-        while (high <= 65536u) {
-            DRW_SabParseLimits limits;
-            if (outputBudget)
-                limits.maxOutputItems = high;
-            else
-                limits.maxExtractionWorkUnits = high;
-            std::vector<DRW_AcisBodyProjection> trialProjections;
-            DRW_AcisRootedProjectionReport trialReport;
-            if (drw_extractAcisBodyWireframes(
-                    loopCoedgeSourceOrderModel, trialProjections,
-                    trialReport, limits)) {
-                highFits = true;
-                break;
-            }
-            low = high;
-            high *= 2u;
-        }
-        if (!highFits)
-            return std::size_t{0u};
-        while (low + 1u < high) {
-            const std::size_t trialBudget =
-                low + (high - low) / 2u;
-            DRW_SabParseLimits limits;
-            if (outputBudget)
-                limits.maxOutputItems = trialBudget;
-            else
-                limits.maxExtractionWorkUnits = trialBudget;
-            std::vector<DRW_AcisBodyProjection> trialProjections;
-            DRW_AcisRootedProjectionReport trialReport;
-            if (drw_extractAcisBodyWireframes(
-                    loopCoedgeSourceOrderModel, trialProjections,
-                    trialReport, limits))
-                high = trialBudget;
-            else
-                low = trialBudget;
-        }
-        return high;
-    };
-    const std::size_t exactLoopCoedgeOutputBudget =
-        minimumLoopCoedgeBudget(true);
-    DRW_SabParseLimits exactLoopCoedgeOutputLimits;
-    exactLoopCoedgeOutputLimits.maxOutputItems =
-        exactLoopCoedgeOutputBudget;
-    std::vector<DRW_AcisBodyProjection> exactLoopCoedgeOutputProjections;
-    DRW_AcisRootedProjectionReport exactLoopCoedgeOutputReport;
-    const bool exactLoopCoedgeOutputFits = exactLoopCoedgeOutputBudget > 0u
-        && drw_extractAcisBodyWireframes(
-            loopCoedgeSourceOrderModel, exactLoopCoedgeOutputProjections,
-            exactLoopCoedgeOutputReport, exactLoopCoedgeOutputLimits);
-    DRW_SabParseLimits underLoopCoedgeOutputLimits =
-        exactLoopCoedgeOutputLimits;
-    if (underLoopCoedgeOutputLimits.maxOutputItems > 0u)
-        --underLoopCoedgeOutputLimits.maxOutputItems;
-    std::vector<DRW_AcisBodyProjection> rejectedLoopCoedgeOutputProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedLoopCoedgeOutputReport;
-    const bool underLoopCoedgeOutputFits =
-        underLoopCoedgeOutputLimits.maxOutputItems > 0u
-        && drw_extractAcisBodyWireframes(
-            loopCoedgeSourceOrderModel, rejectedLoopCoedgeOutputProjections,
-            rejectedLoopCoedgeOutputReport, underLoopCoedgeOutputLimits);
-    t.expect(exactLoopCoedgeOutputFits
-                 && !underLoopCoedgeOutputFits
-                 && rejectedLoopCoedgeOutputProjections.empty()
-                 && rejectedLoopCoedgeOutputReport.failure
-                    == DRW_AcisProjectionFailure::ResourceLimit,
-             "SAB 21800 loop coedge census admits its exact output budget and refuses one item under transactionally");
-
-    const std::size_t exactLoopCoedgeWorkBudget =
-        minimumLoopCoedgeBudget(false);
-    DRW_SabParseLimits exactLoopCoedgeWorkLimits;
-    exactLoopCoedgeWorkLimits.maxExtractionWorkUnits =
-        exactLoopCoedgeWorkBudget;
-    std::vector<DRW_AcisBodyProjection> exactLoopCoedgeWorkProjections;
-    DRW_AcisRootedProjectionReport exactLoopCoedgeWorkReport;
-    const bool exactLoopCoedgeWorkFits = exactLoopCoedgeWorkBudget > 0u
-        && drw_extractAcisBodyWireframes(
-            loopCoedgeSourceOrderModel, exactLoopCoedgeWorkProjections,
-            exactLoopCoedgeWorkReport, exactLoopCoedgeWorkLimits);
-    DRW_SabParseLimits underLoopCoedgeWorkLimits = exactLoopCoedgeWorkLimits;
-    if (underLoopCoedgeWorkLimits.maxExtractionWorkUnits > 0u)
-        --underLoopCoedgeWorkLimits.maxExtractionWorkUnits;
-    std::vector<DRW_AcisBodyProjection> rejectedLoopCoedgeWorkProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedLoopCoedgeWorkReport;
-    const bool underLoopCoedgeWorkFits =
-        underLoopCoedgeWorkLimits.maxExtractionWorkUnits > 0u
-        && drw_extractAcisBodyWireframes(
-            loopCoedgeSourceOrderModel, rejectedLoopCoedgeWorkProjections,
-            rejectedLoopCoedgeWorkReport, underLoopCoedgeWorkLimits);
-    t.expect(exactLoopCoedgeWorkFits && !underLoopCoedgeWorkFits
-                 && rejectedLoopCoedgeWorkProjections.empty()
-                 && rejectedLoopCoedgeWorkReport.failure
-                    == DRW_AcisProjectionFailure::ResourceLimit,
-             "SAB 21800 loop coedge census admits exact extraction work and refuses one unit under transactionally");
-
-    AcisGraphFixture detachedLoopCoedgeUseFixture =
-        matchingPartnerEdgeFixture;
-    const int detachedLoopCoedgeUse =
-        detachedLoopCoedgeUseFixture.addNode("coedge", 7u);
-    detachedLoopCoedgeUseFixture.link(detachedLoopCoedgeUse, 4u, root.edge);
-    detachedLoopCoedgeUseFixture.link(detachedLoopCoedgeUse, 5u, root.loop);
-    DRW_AcisModel detachedLoopCoedgeUseModel;
-    DRW_AcisRootedProjectionReport detachedLoopCoedgeUseReport;
-    std::vector<DRW_AcisBodyProjection> detachedLoopCoedgeUseProjections;
-    const bool detachedLoopCoedgeUseParsedAndProjected =
-        parseAndProject21800(
-            detachedLoopCoedgeUseFixture, detachedLoopCoedgeUseModel,
-            detachedLoopCoedgeUseProjections,
-            detachedLoopCoedgeUseReport);
-    const DRW_AcisFaceLoop* detachedLoopCoedgeUseProjection =
-        findProjectedLoop(detachedLoopCoedgeUseProjections, root.loop);
-    t.expect(detachedLoopCoedgeUseParsedAndProjected
-                 && detachedLoopCoedgeUseProjection
-                 && detachedLoopCoedgeUseProjection
-                        ->coedgeUseIndexCoversParsedCoedges
-                 && detachedLoopCoedgeUseProjection
-                        ->coedgeUseIndexUnclassifiedCoedgeCount == 0u
-                 && detachedLoopCoedgeUseProjection->coedgeUseNodeIndices
-                    == std::vector<int>{root.coedge, thirdCoedge, fourthCoedge,
-                                        detachedLoopCoedgeUse}
-                 && !detachedLoopCoedgeUseProjection
-                        ->coedgeChainMatchesUseIndex
-                 && drw_acisProjectionCoverage(
-                        detachedLoopCoedgeUseProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed loop coedge census exposes a detached coedge that names a loop but is absent from its next-chain");
-
-    const auto checkUnclassifiedLoopCoedgeOwner =
-        [&](AcisGraphFixture fixture, int coedgeNodeIndex,
-            const char* description) {
-            DRW_AcisModel model;
-            DRW_AcisRootedProjectionReport report;
-            std::vector<DRW_AcisBodyProjection> projections;
-            const bool parsedAndProjected = parseAndProject21800(
-                fixture, model, projections, report);
-            const DRW_AcisFaceLoop* loop =
-                findProjectedLoop(projections, root.loop);
-            t.expect(parsedAndProjected && loop
-                         && !loop->coedgeUseIndexCoversParsedCoedges
-                         && loop->coedgeUseIndexUnclassifiedCoedgeCount == 1u
-                         && loop->firstUnclassifiedCoedgeOwnerNodeIndex
-                            == coedgeNodeIndex
-                         && !loop->coedgeChainMatchesUseIndex
-                         && drw_acisProjectionCoverage(projections.front())
-                            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-                     description);
-        };
-
-    AcisGraphFixture missingLoopOwnerFixture = matchingPartnerEdgeFixture;
-    const int missingLoopOwnerCoedge =
-        missingLoopOwnerFixture.addNode("coedge", 5u);
-    missingLoopOwnerFixture.link(missingLoopOwnerCoedge, 4u, root.edge);
-    checkUnclassifiedLoopCoedgeOwner(
-        missingLoopOwnerFixture, missingLoopOwnerCoedge,
-        "SAB 21800 parser-fed missing ordinal-5 coedge owner prevents a complete loop coedge census");
-
-    AcisGraphFixture nullLoopOwnerFixture = matchingPartnerEdgeFixture;
-    const int nullLoopOwnerCoedge = nullLoopOwnerFixture.addNode("coedge", 6u);
-    nullLoopOwnerFixture.link(nullLoopOwnerCoedge, 4u, root.edge);
-    checkUnclassifiedLoopCoedgeOwner(
-        nullLoopOwnerFixture, nullLoopOwnerCoedge,
-        "SAB 21800 parser-fed null ordinal-5 coedge owner prevents a complete loop coedge census");
-
-    AcisGraphFixture wrongTypeLoopOwnerFixture = matchingPartnerEdgeFixture;
-    const int wrongTypeLoopOwnerCoedge =
-        wrongTypeLoopOwnerFixture.addNode("coedge", 6u);
-    wrongTypeLoopOwnerFixture.link(wrongTypeLoopOwnerCoedge, 4u, root.edge);
-    wrongTypeLoopOwnerFixture.link(wrongTypeLoopOwnerCoedge, 5u, root.point0);
-    checkUnclassifiedLoopCoedgeOwner(
-        wrongTypeLoopOwnerFixture, wrongTypeLoopOwnerCoedge,
-        "SAB 21800 parser-fed wrong-type ordinal-5 coedge owner prevents a complete loop coedge census");
-
-    AcisGraphFixture detachedFaceLoopFixture = matchingPartnerEdgeFixture;
-    const int detachedFaceLoop =
-        detachedFaceLoopFixture.addNode("loop", 4u);
-    detachedFaceLoopFixture.link(detachedFaceLoop, 3u, root.face);
-    DRW_AcisModel detachedFaceLoopModel;
-    DRW_AcisRootedProjectionReport detachedFaceLoopReport;
-    std::vector<DRW_AcisBodyProjection> detachedFaceLoopProjections;
-    const bool detachedFaceLoopParsedAndProjected = parseAndProject21800(
-        detachedFaceLoopFixture, detachedFaceLoopModel,
-        detachedFaceLoopProjections, detachedFaceLoopReport);
-    const DRW_AcisFace* detachedFaceLoopProjection = findProjectedFace(
-        detachedFaceLoopProjections, root.face);
-    t.expect(detachedFaceLoopParsedAndProjected
-                 && detachedFaceLoopProjection
-                 && detachedFaceLoopProjection->loopUseIndexCoversParsedLoops
-                 && detachedFaceLoopProjection->loopUseNodeIndices
-                    == std::vector<int>{root.loop, secondLoop,
-                                        detachedFaceLoop}
-                 && !detachedFaceLoopProjection
-                        ->faceLoopChainMatchesUseIndex
-                 && detachedFaceLoopProjection->loops.size() == 2u
-                 && drw_acisProjectionCoverage(
-                        detachedFaceLoopProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed face loop census exposes a detached loop that names the face but is absent from its next-chain");
-
-    AcisGraphFixture missingFaceLoopOwnerFixture =
-        matchingPartnerEdgeFixture;
-    const int missingFaceLoopOwner =
-        missingFaceLoopOwnerFixture.addNode("loop", 3u);
-    DRW_AcisModel missingFaceLoopOwnerModel;
-    DRW_AcisRootedProjectionReport missingFaceLoopOwnerReport;
-    std::vector<DRW_AcisBodyProjection> missingFaceLoopOwnerProjections;
-    const bool missingFaceLoopOwnerParsedAndProjected = parseAndProject21800(
-        missingFaceLoopOwnerFixture, missingFaceLoopOwnerModel,
-        missingFaceLoopOwnerProjections, missingFaceLoopOwnerReport);
-    const DRW_AcisFace* missingFaceLoopOwnerProjection = findProjectedFace(
-        missingFaceLoopOwnerProjections, root.face);
-    t.expect(missingFaceLoopOwnerParsedAndProjected
-                 && missingFaceLoopOwnerProjection
-                 && missingFaceLoopOwnerProjection
-                        ->loopUseIndexUnclassifiedLoopCount == 1u
-                 && !missingFaceLoopOwnerProjection
-                        ->loopUseIndexCoversParsedLoops
-                 && missingFaceLoopOwnerProjection
-                        ->firstUnclassifiedLoopOwnerNodeIndex
-                    == missingFaceLoopOwner
-                 && !missingFaceLoopOwnerProjection
-                        ->faceLoopChainMatchesUseIndex
-                 && drw_acisProjectionCoverage(
-                        missingFaceLoopOwnerProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed missing ordinal-3 loop owner prevents a complete face loop census");
-
-    AcisGraphFixture wrongTypeFaceLoopOwnerFixture =
-        matchingPartnerEdgeFixture;
-    const int wrongTypeFaceLoopOwner =
-        wrongTypeFaceLoopOwnerFixture.addNode("loop", 4u);
-    wrongTypeFaceLoopOwnerFixture.link(wrongTypeFaceLoopOwner, 3u,
-                                       root.point0);
-    DRW_AcisModel wrongTypeFaceLoopOwnerModel;
-    DRW_AcisRootedProjectionReport wrongTypeFaceLoopOwnerReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeFaceLoopOwnerProjections;
-    const bool wrongTypeFaceLoopOwnerParsedAndProjected =
-        parseAndProject21800(
-            wrongTypeFaceLoopOwnerFixture, wrongTypeFaceLoopOwnerModel,
-            wrongTypeFaceLoopOwnerProjections,
-            wrongTypeFaceLoopOwnerReport);
-    const DRW_AcisFace* wrongTypeFaceLoopOwnerProjection =
-        findProjectedFace(wrongTypeFaceLoopOwnerProjections, root.face);
-    t.expect(wrongTypeFaceLoopOwnerParsedAndProjected
-                 && wrongTypeFaceLoopOwnerProjection
-                 && wrongTypeFaceLoopOwnerProjection
-                        ->loopUseIndexUnclassifiedLoopCount == 1u
-                 && !wrongTypeFaceLoopOwnerProjection
-                        ->loopUseIndexCoversParsedLoops
-                 && wrongTypeFaceLoopOwnerProjection
-                        ->firstUnclassifiedLoopOwnerNodeIndex
-                    == wrongTypeFaceLoopOwner
-                 && !wrongTypeFaceLoopOwnerProjection
-                        ->faceLoopChainMatchesUseIndex
-                 && drw_acisProjectionCoverage(
-                        wrongTypeFaceLoopOwnerProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed wrong-type ordinal-3 loop owner prevents a complete face loop census");
-
-    AcisGraphFixture missingStartVertexFixture = complexFixture;
-    missingStartVertexFixture.link(root.edge, 1u, -1);
-    DRW_AcisModel missingStartVertexModel;
-    DRW_AcisRootedProjectionReport missingStartVertexReport;
-    std::vector<DRW_AcisBodyProjection> missingStartVertexProjections;
-    const bool missingStartVertexParsedAndProjected = parseAndProject21800(
-        missingStartVertexFixture, missingStartVertexModel,
-        missingStartVertexProjections, missingStartVertexReport);
-    const DRW_AcisEdge* missingStartVertexEdge = findProjectedEdge(
-        missingStartVertexProjections, root.edge);
-    t.expect(missingStartVertexParsedAndProjected && missingStartVertexEdge
-                 && missingStartVertexEdge->startVertexNodeIndex == -1
-                 && missingStartVertexEdge->endVertexNodeIndex
-                    == root.vertex1
-                 && !missingStartVertexEdge->hasStart
-                 && missingStartVertexEdge->hasEnd
-                 && acisCoordNear(missingStartVertexEdge->end, 7.0, 5.0, 6.0)
-                 && drw_acisProjectionCoverage(
-                        missingStartVertexProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "parser-fed null edge ordinal-1 preserves the ordinal-2 endpoint without shifting it to the start");
-
-    AcisGraphFixture missingEndVertexFixture = complexFixture;
-    missingEndVertexFixture.link(root.edge, 2u, -1);
-    DRW_AcisModel missingEndVertexModel;
-    DRW_AcisRootedProjectionReport missingEndVertexReport;
-    std::vector<DRW_AcisBodyProjection> missingEndVertexProjections;
-    const bool missingEndVertexParsedAndProjected = parseAndProject21800(
-        missingEndVertexFixture, missingEndVertexModel,
-        missingEndVertexProjections, missingEndVertexReport);
-    const DRW_AcisEdge* missingEndVertexEdge = findProjectedEdge(
-        missingEndVertexProjections, root.edge);
-    const bool missingEndVertexPreserved =
-        missingEndVertexParsedAndProjected && missingEndVertexEdge
-        && missingEndVertexEdge->startVertexNodeIndex == root.vertex0
-        && missingEndVertexEdge->endVertexNodeIndex == -1
-        && missingEndVertexEdge->hasStart
-        && !missingEndVertexEdge->hasEnd
-        && acisCoordNear(missingEndVertexEdge->start, 3.0, 2.0, 3.0)
-        && !missingEndVertexProjections.empty()
-        && !missingEndVertexProjections.front().wireframe.faces.empty()
-        && !missingEndVertexProjections.front().wireframe.faces.front()
-                .loops.empty()
-        && missingEndVertexProjections.front().wireframe.faces.front()
-                .loops.front().coedgeOrientedStartVertexNodeIndices
-            == std::vector<int>{root.vertex0}
-        && missingEndVertexProjections.front().wireframe.faces.front()
-                .loops.front().coedgeOrientedEndVertexNodeIndices
-            == std::vector<int>{-1}
-        && !missingEndVertexProjections.front().wireframe.faces.front()
-                .loops.front().hasCoedgeEndpointChainObservation
-        && drw_acisProjectionCoverage(missingEndVertexProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    if (!missingEndVertexPreserved) {
-        std::cerr << "missing end vertex detail: parsed/projected="
-                  << missingEndVertexParsedAndProjected
-                  << " edge=" << (missingEndVertexEdge != nullptr);
-        if (missingEndVertexEdge != nullptr) {
-            std::cerr << " startNode="
-                      << missingEndVertexEdge->startVertexNodeIndex
-                      << " expectedStart=" << root.vertex0
-                      << " endNode="
-                      << missingEndVertexEdge->endVertexNodeIndex
-                      << " hasStart=" << missingEndVertexEdge->hasStart
-                      << " hasEnd=" << missingEndVertexEdge->hasEnd
-                      << " start=" << missingEndVertexEdge->start.x << ','
-                      << missingEndVertexEdge->start.y << ','
-                      << missingEndVertexEdge->start.z;
-        }
-        if (!missingEndVertexProjections.empty())
-            std::cerr << " coverage=" << static_cast<int>(
-                drw_acisProjectionCoverage(
-                    missingEndVertexProjections.front()));
-        std::cerr << '\n';
-    }
-    t.expect(missingEndVertexPreserved,
-             "parser-fed null edge ordinal-2 preserves the ordinal-1 endpoint and marks only the end unresolved");
-
-    AcisGraphFixture missingOrdinalFourFixture = matchingPartnerEdgeFixture;
-    const int missingOrdinalFourCoedge =
-        missingOrdinalFourFixture.addNode("coedge", 4u);
-    DRW_AcisModel missingOrdinalFourModel;
-    DRW_AcisRootedProjectionReport missingOrdinalFourReport;
-    std::vector<DRW_AcisBodyProjection> missingOrdinalFourProjections;
-    const bool missingOrdinalFourParsedAndProjected = parseAndProject21800(
-        missingOrdinalFourFixture, missingOrdinalFourModel,
-        missingOrdinalFourProjections, missingOrdinalFourReport);
-    const DRW_AcisEdge* missingOrdinalFourEdge = findProjectedEdge(
-        missingOrdinalFourProjections, root.edge);
-    t.expect(missingOrdinalFourParsedAndProjected
-                 && missingOrdinalFourEdge
-                 && missingOrdinalFourEdge->coedgeEdgeUseNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        thirdCoedge, fourthCoedge}
-                 && !missingOrdinalFourEdge
-                        ->coedgeEdgeUseIndexCoversParsedCoedges
-                 && missingOrdinalFourEdge
-                        ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 1u
-                 && missingOrdinalFourEdge
-                        ->firstUnclassifiedCoedgeEdgeUseNodeIndex
-                    == missingOrdinalFourCoedge
-                 && !missingOrdinalFourEdge
-                        ->coedgePartnerRingMatchesEdgeUseIndex
-                 && drw_acisProjectionCoverage(
-                        missingOrdinalFourProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed missing ordinal-4 coedge target prevents a complete edge-use census");
-
-    AcisGraphFixture wrongTypeOrdinalFourFixture = matchingPartnerEdgeFixture;
-    const int wrongTypeOrdinalFourCoedge =
-        wrongTypeOrdinalFourFixture.addNode("coedge", 5u);
-    wrongTypeOrdinalFourFixture.link(wrongTypeOrdinalFourCoedge, 4u,
-                                     root.vertex0);
-    DRW_AcisModel wrongTypeOrdinalFourModel;
-    DRW_AcisRootedProjectionReport wrongTypeOrdinalFourReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeOrdinalFourProjections;
-    const bool wrongTypeOrdinalFourParsedAndProjected = parseAndProject21800(
-        wrongTypeOrdinalFourFixture, wrongTypeOrdinalFourModel,
-        wrongTypeOrdinalFourProjections, wrongTypeOrdinalFourReport);
-    const DRW_AcisEdge* wrongTypeOrdinalFourEdge = findProjectedEdge(
-        wrongTypeOrdinalFourProjections, root.edge);
-    t.expect(wrongTypeOrdinalFourParsedAndProjected
-                 && wrongTypeOrdinalFourEdge
-                 && wrongTypeOrdinalFourEdge->coedgeEdgeUseNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        thirdCoedge, fourthCoedge}
-                 && !wrongTypeOrdinalFourEdge
-                        ->coedgeEdgeUseIndexCoversParsedCoedges
-                 && wrongTypeOrdinalFourEdge
-                        ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 1u
-                 && wrongTypeOrdinalFourEdge
-                        ->firstUnclassifiedCoedgeEdgeUseNodeIndex
-                    == wrongTypeOrdinalFourCoedge
-                 && !wrongTypeOrdinalFourEdge
-                        ->coedgePartnerRingMatchesEdgeUseIndex
-                 && drw_acisProjectionCoverage(
-                        wrongTypeOrdinalFourProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed wrong-type ordinal-4 target prevents a complete edge-use census");
-
-    AcisGraphFixture detachedEdgeUseFixture = matchingPartnerEdgeFixture;
-    const int detachedEdgeUseCoedge =
-        detachedEdgeUseFixture.addNode("coedge", 7u);
-    detachedEdgeUseFixture.link(detachedEdgeUseCoedge, 4u, root.edge);
-    DRW_AcisModel detachedEdgeUseModel;
-    DRW_AcisRootedProjectionReport detachedEdgeUseReport;
-    std::vector<DRW_AcisBodyProjection> detachedEdgeUseProjections;
-    const bool detachedEdgeUseParsedAndProjected = parseAndProject21800(
-        detachedEdgeUseFixture, detachedEdgeUseModel,
-        detachedEdgeUseProjections, detachedEdgeUseReport);
-    const DRW_AcisEdge* detachedEdgeUse = findProjectedEdge(
-        detachedEdgeUseProjections, root.edge);
-    t.expect(detachedEdgeUseParsedAndProjected && detachedEdgeUse
-                 && detachedEdgeUse->coedgePartnerRingClosed
-                 && detachedEdgeUse->coedgeEdgeUseIndexCoversParsedCoedges
-                 && !detachedEdgeUse->coedgePartnerRingMatchesEdgeUseIndex
-                 && detachedEdgeUse->coedgeEdgeUseNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        thirdCoedge, fourthCoedge,
-                                        detachedEdgeUseCoedge}
-                 && drw_acisProjectionCoverage(
-                        detachedEdgeUseProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed edge-use indexing exposes a detached coedge omitted from the partner ring");
-
-    AcisGraphFixture missingEdgeCoedgeBacklink = complexFixture;
-    missingEdgeCoedgeBacklink.link(root.coedge, 4u, -1);
-    const std::vector<std::uint8_t> missingEdgeCoedgeBacklinkBytes =
-        sab21800FromGraph(missingEdgeCoedgeBacklink.data);
-    DRW_SabData missingEdgeCoedgeBacklinkSab;
-    const bool missingEdgeCoedgeBacklinkParsed =
-        !missingEdgeCoedgeBacklinkBytes.empty()
-        && drw_parseSab(missingEdgeCoedgeBacklinkBytes.data(),
-                        missingEdgeCoedgeBacklinkBytes.size(),
-                        missingEdgeCoedgeBacklinkSab);
-    const DRW_AcisModel missingEdgeCoedgeBacklinkModel =
-        drw_buildAcisModel(missingEdgeCoedgeBacklinkSab);
-    std::vector<DRW_AcisBodyProjection> missingEdgeCoedgeBacklinkProjections;
-    DRW_AcisRootedProjectionReport missingEdgeCoedgeBacklinkReport;
-    const bool missingEdgeCoedgeBacklinkProjected =
-        drw_extractAcisBodyWireframes(
-            missingEdgeCoedgeBacklinkModel,
-            missingEdgeCoedgeBacklinkProjections,
-            missingEdgeCoedgeBacklinkReport);
-    bool missingEdgeCoedgeBacklinkObserved = false;
-    if (missingEdgeCoedgeBacklinkProjections.size() == 1u) {
-        const DRW_AcisBrep& wireframe =
-            missingEdgeCoedgeBacklinkProjections.front().wireframe;
-        const auto found = std::find_if(
-            wireframe.edges.begin(), wireframe.edges.end(),
-            [root](const DRW_AcisEdge& edge) {
-                return edge.nodeIndex == root.edge;
-            });
-        missingEdgeCoedgeBacklinkObserved =
-            found != wireframe.edges.end()
-            && found->coedgeNodeIndex == root.coedge
-            && !found->hasReciprocalCoedgeLink
-            && drw_acisProjectionCoverage(
-                   missingEdgeCoedgeBacklinkProjections.front())
-                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    }
-    t.expect(missingEdgeCoedgeBacklinkParsed
-                 && missingEdgeCoedgeBacklinkProjected
-                 && missingEdgeCoedgeBacklinkObserved,
-             "SAB 21800 parser-fed missing coedge back-link remains a known projection gap");
-    AcisGraphFixture missingFaceShellFixture = complexFixture;
-    missingFaceShellFixture.link(root.face, 3u, -1);
-    const std::vector<std::uint8_t> missingFaceShellBytes =
-        sab21800FromGraph(missingFaceShellFixture.data);
-    DRW_SabData missingFaceShellSab;
-    DRW_AcisModel missingFaceShellModel;
-    DRW_SabParseOutcome missingFaceShellBuildOutcome;
-    DRW_AcisRootedProjectionReport missingFaceShellReport;
-    std::vector<DRW_AcisBodyProjection> missingFaceShellProjections;
-    const bool missingFaceShellParsed = !missingFaceShellBytes.empty()
-        && drw_parseSab(missingFaceShellBytes.data(),
-                        missingFaceShellBytes.size(), missingFaceShellSab)
-        && drw_buildAcisModelWithLimits(
-            missingFaceShellSab, missingFaceShellModel,
-            missingFaceShellBuildOutcome, DRW_SabParseLimits());
-    const bool missingFaceShellProjected = missingFaceShellParsed
-        && drw_extractAcisBodyWireframes(
-            missingFaceShellModel, missingFaceShellProjections,
-            missingFaceShellReport);
-    const bool missingFaceShellObserved = missingFaceShellProjected
-        && missingFaceShellProjections.size() == 1u
-        && missingFaceShellProjections.front().wireframe.faces.size() == 1u
-        && missingFaceShellProjections.front().wireframe.faces.front()
-                .shellNodeIndex == -1
-        && drw_acisProjectionCoverage(missingFaceShellProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    t.expect(missingFaceShellObserved,
-             "ACIS parser-fed rooted projection retains a missing face-shell association as a known gap");
-    AcisGraphFixture missingFaceSurfaceFixture = complexFixture;
-    missingFaceSurfaceFixture.link(root.face, 5u, -1);
-    const std::vector<std::uint8_t> missingFaceSurfaceBytes =
-        sab21800FromGraph(missingFaceSurfaceFixture.data);
-    DRW_SabData missingFaceSurfaceSab;
-    DRW_AcisModel missingFaceSurfaceModel;
-    DRW_SabParseOutcome missingFaceSurfaceBuildOutcome;
-    DRW_AcisRootedProjectionReport missingFaceSurfaceReport;
-    std::vector<DRW_AcisBodyProjection> missingFaceSurfaceProjections;
-    const bool missingFaceSurfaceParsed = !missingFaceSurfaceBytes.empty()
-        && drw_parseSab(missingFaceSurfaceBytes.data(),
-                        missingFaceSurfaceBytes.size(), missingFaceSurfaceSab)
-        && drw_buildAcisModelWithLimits(
-            missingFaceSurfaceSab, missingFaceSurfaceModel,
-            missingFaceSurfaceBuildOutcome, DRW_SabParseLimits());
-    const bool missingFaceSurfaceProjected = missingFaceSurfaceParsed
-        && drw_extractAcisBodyWireframes(
-            missingFaceSurfaceModel, missingFaceSurfaceProjections,
-            missingFaceSurfaceReport);
-    const bool missingFaceSurfaceObserved = missingFaceSurfaceProjected
-        && missingFaceSurfaceProjections.size() == 1u
-        && missingFaceSurfaceProjections.front().wireframe.faces.size() == 1u
-        && missingFaceSurfaceProjections.front().wireframe.faces.front()
-                .surfaceNodeIndex == -1
-        && drw_acisProjectionCoverage(missingFaceSurfaceProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    t.expect(missingFaceSurfaceObserved,
-             "ACIS parser-fed rooted projection preserves a missing exact face-surface slot as a known gap");
-    AcisGraphFixture missingEdgeEndpointFixture = complexFixture;
-    missingEdgeEndpointFixture.link(root.edge, 1u, -1);
-    const std::vector<std::uint8_t> missingEdgeEndpointBytes =
-        sab21800FromGraph(missingEdgeEndpointFixture.data);
-    DRW_SabData missingEdgeEndpointSab;
-    DRW_AcisModel missingEdgeEndpointModel;
-    DRW_SabParseOutcome missingEdgeEndpointBuildOutcome;
-    DRW_AcisRootedProjectionReport missingEdgeEndpointReport;
-    std::vector<DRW_AcisBodyProjection> missingEdgeEndpointProjections;
-    const bool missingEdgeEndpointParsed = !missingEdgeEndpointBytes.empty()
-        && drw_parseSab(missingEdgeEndpointBytes.data(),
-                        missingEdgeEndpointBytes.size(),
-                        missingEdgeEndpointSab)
-        && drw_buildAcisModelWithLimits(
-            missingEdgeEndpointSab, missingEdgeEndpointModel,
-            missingEdgeEndpointBuildOutcome, DRW_SabParseLimits());
-    const bool missingEdgeEndpointProjected = missingEdgeEndpointParsed
-        && drw_extractAcisBodyWireframes(
-            missingEdgeEndpointModel, missingEdgeEndpointProjections,
-            missingEdgeEndpointReport);
-    const bool missingEdgeEndpointObserved = missingEdgeEndpointProjected
-        && missingEdgeEndpointProjections.size() == 1u
-        && missingEdgeEndpointProjections.front().wireframe.faces.size() == 1u
-        && missingEdgeEndpointProjections.front().wireframe.faces.front()
-                .loops.size() == 2u
-        && missingEdgeEndpointProjections.front().wireframe.faces.front()
-                .loops[1u].coedgeEdgeStartVertexNodeIndices
-            == std::vector<int>{-1, root.vertex0, -1}
-        && missingEdgeEndpointProjections.front().wireframe.faces.front()
-                .loops[1u].coedgeEdgeEndVertexNodeIndices
-            == std::vector<int>{root.vertex1, root.vertex1, root.vertex1}
-        && missingEdgeEndpointProjections.front().wireframe.faces.front()
-                .loops[1u].coedgeOrientedStartVertexNodeIndices
-            == std::vector<int>{root.vertex1, root.vertex1, -1}
-        && missingEdgeEndpointProjections.front().wireframe.faces.front()
-                .loops[1u].coedgeOrientedEndVertexNodeIndices
-            == std::vector<int>{-1, root.vertex0, root.vertex1}
-        && !missingEdgeEndpointProjections.front().wireframe.faces.front()
-                .loops[1u].hasCoedgeEndpointChainObservation
-        && drw_acisProjectionCoverage(
-               missingEdgeEndpointProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    t.expect(missingEdgeEndpointObserved,
-             "ACIS parser-fed face-loop projection preserves an unresolved edge endpoint as a known gap");
-    AcisGraphFixture missingCoedgePreviousFixture = complexFixture;
-    missingCoedgePreviousFixture.link(root.coedge, 2u, -1);
-    const std::vector<std::uint8_t> missingCoedgePreviousBytes =
-        sab21800FromGraph(missingCoedgePreviousFixture.data);
-    DRW_SabData missingCoedgePreviousSab;
-    DRW_AcisModel missingCoedgePreviousModel;
-    DRW_SabParseOutcome missingCoedgePreviousBuildOutcome;
-    DRW_AcisRootedProjectionReport missingCoedgePreviousReport;
-    std::vector<DRW_AcisBodyProjection> missingCoedgePreviousProjections;
-    const bool missingCoedgePreviousParsed =
-        !missingCoedgePreviousBytes.empty()
-        && drw_parseSab(missingCoedgePreviousBytes.data(),
-                        missingCoedgePreviousBytes.size(),
-                        missingCoedgePreviousSab)
-        && drw_buildAcisModelWithLimits(
-            missingCoedgePreviousSab, missingCoedgePreviousModel,
-            missingCoedgePreviousBuildOutcome, DRW_SabParseLimits());
-    const bool missingCoedgePreviousProjected = missingCoedgePreviousParsed
-        && drw_extractAcisBodyWireframes(
-            missingCoedgePreviousModel, missingCoedgePreviousProjections,
-            missingCoedgePreviousReport);
-    const bool missingCoedgePreviousObserved = missingCoedgePreviousProjected
-        && missingCoedgePreviousProjections.size() == 1u
-        && missingCoedgePreviousProjections.front().wireframe.faces.size() == 1u
-        && missingCoedgePreviousProjections.front().wireframe.faces.front()
-                .loops[1u].coedgePreviousNodeIndices
-            == std::vector<int>{-1, root.coedge, thirdCoedge}
-        && drw_acisProjectionCoverage(
-               missingCoedgePreviousProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    t.expect(missingCoedgePreviousObserved,
-             "ACIS parser-fed projection preserves a null previous-link slot as an aligned known gap");
-
-    AcisGraphFixture missingCoedgePartnerFixture = complexFixture;
-    missingCoedgePartnerFixture.link(thirdCoedge, 3u, -1);
-    const std::vector<std::uint8_t> missingCoedgePartnerBytes =
-        sab21800FromGraph(missingCoedgePartnerFixture.data);
-    DRW_SabData missingCoedgePartnerSab;
-    DRW_AcisModel missingCoedgePartnerModel;
-    DRW_SabParseOutcome missingCoedgePartnerBuildOutcome;
-    DRW_AcisRootedProjectionReport missingCoedgePartnerReport;
-    std::vector<DRW_AcisBodyProjection> missingCoedgePartnerProjections;
-    const bool missingCoedgePartnerParsed =
-        !missingCoedgePartnerBytes.empty()
-        && drw_parseSab(missingCoedgePartnerBytes.data(),
-                        missingCoedgePartnerBytes.size(),
-                        missingCoedgePartnerSab)
-        && drw_buildAcisModelWithLimits(
-            missingCoedgePartnerSab, missingCoedgePartnerModel,
-            missingCoedgePartnerBuildOutcome, DRW_SabParseLimits());
-    const bool missingCoedgePartnerProjected = missingCoedgePartnerParsed
-        && drw_extractAcisBodyWireframes(
-            missingCoedgePartnerModel, missingCoedgePartnerProjections,
-            missingCoedgePartnerReport);
-    const bool missingCoedgePartnerObserved = missingCoedgePartnerProjected
-        && missingCoedgePartnerProjections.size() == 1u
-        && missingCoedgePartnerProjections.front().wireframe.faces.size() == 1u
-        && missingCoedgePartnerProjections.front().wireframe.faces.front()
-                .loops[1u].coedgePartnerNodeIndices
-            == std::vector<int>{secondCoedge, -1, root.coedge}
-        && !missingCoedgePartnerProjections.front().wireframe.edges.empty()
-        && missingCoedgePartnerProjections.front().wireframe.edges.front()
-                .coedgePartnerRingNodeIndices
-            == std::vector<int>{root.coedge, secondCoedge, thirdCoedge}
-        && missingCoedgePartnerProjections.front().wireframe.edges.front()
-                .coedgePartnerRingNextNodeIndices
-            == std::vector<int>{secondCoedge, thirdCoedge, -1}
-        && !missingCoedgePartnerProjections.front().wireframe.edges.front()
-                .coedgePartnerRingClosed
-        && drw_acisProjectionCoverage(
-               missingCoedgePartnerProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    t.expect(missingCoedgePartnerObserved,
-             "ACIS parser-fed projection preserves the exact open partner walk as a known gap");
-
-    AcisGraphFixture partnerCycleEntersOtherCoedgeFixture = complexFixture;
-    partnerCycleEntersOtherCoedgeFixture.link(secondCoedge, 3u, root.coedge);
-    const std::vector<std::uint8_t> partnerCycleEntersOtherCoedgeBytes =
-        sab21800FromGraph(partnerCycleEntersOtherCoedgeFixture.data);
-    DRW_SabData partnerCycleEntersOtherCoedgeSab;
-    DRW_AcisModel partnerCycleEntersOtherCoedgeModel;
-    DRW_SabParseOutcome partnerCycleEntersOtherCoedgeBuildOutcome;
-    DRW_AcisRootedProjectionReport partnerCycleEntersOtherCoedgeReport;
-    std::vector<DRW_AcisBodyProjection>
-        partnerCycleEntersOtherCoedgeProjections;
-    const bool partnerCycleEntersOtherCoedgeProjected =
-        !partnerCycleEntersOtherCoedgeBytes.empty()
-        && drw_parseSab(partnerCycleEntersOtherCoedgeBytes.data(),
-                        partnerCycleEntersOtherCoedgeBytes.size(),
-                        partnerCycleEntersOtherCoedgeSab)
-        && drw_buildAcisModelWithLimits(
-            partnerCycleEntersOtherCoedgeSab,
-            partnerCycleEntersOtherCoedgeModel,
-            partnerCycleEntersOtherCoedgeBuildOutcome,
-            DRW_SabParseLimits())
-        && drw_extractAcisBodyWireframes(
-            partnerCycleEntersOtherCoedgeModel,
-            partnerCycleEntersOtherCoedgeProjections,
-            partnerCycleEntersOtherCoedgeReport);
-    const DRW_AcisEdge* partnerCycleRootEdge = nullptr;
-    const DRW_AcisEdge* partnerCycleSecondEdge = nullptr;
-    if (partnerCycleEntersOtherCoedgeProjected
-        && partnerCycleEntersOtherCoedgeProjections.size() == 1u) {
-        const auto& edges = partnerCycleEntersOtherCoedgeProjections.front()
-                                .wireframe.edges;
-        const auto findEdge = [&edges](int nodeIndex) {
-            return std::find_if(
-                edges.begin(), edges.end(), [nodeIndex](const DRW_AcisEdge& edge) {
-                    return edge.nodeIndex == nodeIndex;
-                });
-        };
-        const auto rootFound = findEdge(root.edge);
-        const auto secondFound = findEdge(secondEdge);
-        if (rootFound != edges.end())
-            partnerCycleRootEdge = &*rootFound;
-        if (secondFound != edges.end())
-            partnerCycleSecondEdge = &*secondFound;
-    }
-    t.expect(partnerCycleEntersOtherCoedgeProjected
-                 && partnerCycleRootEdge
-                 && partnerCycleRootEdge->coedgePartnerRingClosed
-                 && partnerCycleRootEdge->coedgePartnerRingNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge}
-                 && partnerCycleRootEdge->coedgePartnerRingNextNodeIndices
-                    == std::vector<int>{secondCoedge, root.coedge}
-                 && partnerCycleSecondEdge
-                 && !partnerCycleSecondEdge->coedgePartnerRingClosed
-                 && partnerCycleSecondEdge->coedgePartnerRingNodeIndices
-                    == std::vector<int>{thirdCoedge, fourthCoedge, root.coedge,
-                                        secondCoedge}
-                 && partnerCycleSecondEdge->coedgePartnerRingNextNodeIndices
-                    == std::vector<int>{fourthCoedge, root.coedge,
-                                        secondCoedge, root.coedge}
-                 && drw_acisProjectionCoverage(
-                        partnerCycleEntersOtherCoedgeProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS parser-fed partner walk distinguishes a cycle returning to its own root from one entering another coedge");
-
-    AcisGraphFixture wrongTypeCoedgePartnerFixture = complexFixture;
-    wrongTypeCoedgePartnerFixture.link(thirdCoedge, 3u, root.edge);
-    const std::vector<std::uint8_t> wrongTypeCoedgePartnerBytes =
-        sab21800FromGraph(wrongTypeCoedgePartnerFixture.data);
-    DRW_SabData wrongTypeCoedgePartnerSab;
-    DRW_AcisModel wrongTypeCoedgePartnerModel;
-    DRW_SabParseOutcome wrongTypeCoedgePartnerBuildOutcome;
-    DRW_AcisRootedProjectionReport wrongTypeCoedgePartnerReport;
-    std::vector<DRW_AcisBodyProjection> wrongTypeCoedgePartnerProjections;
-    const bool wrongTypeCoedgePartnerParsed =
-        !wrongTypeCoedgePartnerBytes.empty()
-        && drw_parseSab(wrongTypeCoedgePartnerBytes.data(),
-                        wrongTypeCoedgePartnerBytes.size(),
-                        wrongTypeCoedgePartnerSab)
-        && drw_buildAcisModelWithLimits(
-            wrongTypeCoedgePartnerSab, wrongTypeCoedgePartnerModel,
-            wrongTypeCoedgePartnerBuildOutcome, DRW_SabParseLimits());
-    const bool wrongTypeCoedgePartnerProjected = wrongTypeCoedgePartnerParsed
-        && drw_extractAcisBodyWireframes(
-            wrongTypeCoedgePartnerModel, wrongTypeCoedgePartnerProjections,
-            wrongTypeCoedgePartnerReport);
-    t.expect(wrongTypeCoedgePartnerParsed,
-             "ACIS wrong-type partner SAB parses and builds a graph");
-    t.expect(!wrongTypeCoedgePartnerProjected
-                 && wrongTypeCoedgePartnerProjections.empty()
-                 && wrongTypeCoedgePartnerReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && wrongTypeCoedgePartnerReport.failedNodeIndex == thirdCoedge
-                 && wrongTypeCoedgePartnerReport.failedPointerOrdinal == 3u,
-             "ACIS rooted projection refuses a wrong-type partner reference transactionally at its exact pointer slot");
-
-    AcisGraphFixture interruptedCoedgeRingFixture = complexFixture;
-    interruptedCoedgeRingFixture.link(root.coedge, 1u, -1);
-    const std::vector<std::uint8_t> interruptedCoedgeRingBytes =
-        sab21800FromGraph(interruptedCoedgeRingFixture.data);
-    DRW_SabData interruptedCoedgeRingSab;
-    DRW_AcisModel interruptedCoedgeRingModel;
-    DRW_SabParseOutcome interruptedCoedgeRingBuildOutcome;
-    DRW_AcisRootedProjectionReport interruptedCoedgeRingReport;
-    std::vector<DRW_AcisBodyProjection> interruptedCoedgeRingProjections;
-    const bool interruptedCoedgeRingSabParsed =
-        !interruptedCoedgeRingBytes.empty()
-        && drw_parseSab(interruptedCoedgeRingBytes.data(),
-                        interruptedCoedgeRingBytes.size(),
-                        interruptedCoedgeRingSab);
-    t.expect(interruptedCoedgeRingSabParsed,
-             "ACIS incomplete coedge ring generated SAB parses");
-    const bool interruptedCoedgeRingModelBuilt = interruptedCoedgeRingSabParsed
-        && drw_buildAcisModelWithLimits(
-            interruptedCoedgeRingSab, interruptedCoedgeRingModel,
-            interruptedCoedgeRingBuildOutcome, DRW_SabParseLimits());
-    t.expect(interruptedCoedgeRingModelBuilt
-                 && static_cast<std::size_t>(root.coedge)
-                        < interruptedCoedgeRingModel.nodes.size()
-                 && interruptedCoedgeRingModel.nodes[
-                        static_cast<std::size_t>(root.coedge)].refs.size() > 3u
-                 && interruptedCoedgeRingModel.nodes[
-                        static_cast<std::size_t>(root.coedge)].refs[1] == -1,
-             "ACIS incomplete coedge ring preserves a null exact next pointer through model building");
-    const bool interruptedCoedgeRingProjected = interruptedCoedgeRingModelBuilt
-        && drw_extractAcisBodyWireframes(
-            interruptedCoedgeRingModel, interruptedCoedgeRingProjections,
-            interruptedCoedgeRingReport);
-    t.expect(interruptedCoedgeRingProjected,
-             "ACIS incomplete coedge ring remains a reportable rooted projection");
-    const DRW_AcisFaceLoop* interruptedCoedgeRingLoop = nullptr;
-    if (interruptedCoedgeRingProjected
-        && interruptedCoedgeRingProjections.size() == 1u
-        && !interruptedCoedgeRingProjections.front().wireframe.faces.empty()
-        && interruptedCoedgeRingProjections.front().wireframe.faces.front()
-                .loops.size() > 1u) {
-        interruptedCoedgeRingLoop =
-            &interruptedCoedgeRingProjections.front().wireframe.faces.front()
-                 .loops[1u];
-    }
-    const bool interruptedCoedgeRingObserved =
-        interruptedCoedgeRingLoop
-        && interruptedCoedgeRingLoop->coedgeNodeIndices
-            == std::vector<int>{root.coedge}
-        && interruptedCoedgeRingLoop->coedgeNextNodeIndices
-            == std::vector<int>{-1}
-        && interruptedCoedgeRingLoop->hasCoedgeRingClosure
-        && !interruptedCoedgeRingLoop->coedgeRingClosed
-        && !interruptedCoedgeRingLoop->coedgeLinksReciprocal
-        && drw_acisProjectionCoverage(
-               interruptedCoedgeRingProjections.front())
-            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
-    t.expect(interruptedCoedgeRingObserved,
-             "ACIS 21800 loop traversal does not borrow previous/partner links when next is null");
-
-    AcisGraphFixture openCoedgeChainFixture = complexFixture;
-    openCoedgeChainFixture.link(root.coedge, 2u, -1);
-    openCoedgeChainFixture.link(fourthCoedge, 1u, -1);
-    const std::vector<std::uint8_t> openCoedgeChainBytes =
-        sab21800FromGraph(openCoedgeChainFixture.data);
-    DRW_SabData openCoedgeChainSab;
-    DRW_AcisModel openCoedgeChainModel;
-    DRW_SabParseOutcome openCoedgeChainBuildOutcome;
-    DRW_AcisRootedProjectionReport openCoedgeChainReport;
-    std::vector<DRW_AcisBodyProjection> openCoedgeChainProjections;
-    const bool openCoedgeChainProjected = !openCoedgeChainBytes.empty()
-        && drw_parseSab(openCoedgeChainBytes.data(),
-                        openCoedgeChainBytes.size(), openCoedgeChainSab)
-        && drw_buildAcisModelWithLimits(
-            openCoedgeChainSab, openCoedgeChainModel,
-            openCoedgeChainBuildOutcome, DRW_SabParseLimits())
-        && drw_extractAcisBodyWireframes(
-            openCoedgeChainModel, openCoedgeChainProjections,
-            openCoedgeChainReport);
-    const DRW_AcisFaceLoop* openCoedgeLoop = nullptr;
-    if (openCoedgeChainProjected
-        && openCoedgeChainProjections.size() == 1u
-        && !openCoedgeChainProjections.front().wireframe.faces.empty()) {
-        const auto& loops =
-            openCoedgeChainProjections.front().wireframe.faces.front().loops;
-        const auto found = std::find_if(
-            loops.begin(), loops.end(), [root](const DRW_AcisFaceLoop& loop) {
-                return loop.nodeIndex == root.loop;
-            });
-        if (found != loops.end())
-            openCoedgeLoop = &*found;
-    }
-    t.expect(openCoedgeLoop
-                 && openCoedgeLoop->coedgeNodeIndices
-                    == std::vector<int>{root.coedge, thirdCoedge, fourthCoedge}
-                 && openCoedgeLoop->coedgeNextNodeIndices
-                    == std::vector<int>{thirdCoedge, fourthCoedge, -1}
-                 && openCoedgeLoop->coedgePreviousNodeIndices
-                    == std::vector<int>{-1, root.coedge, thirdCoedge}
-                 && openCoedgeLoop->hasCoedgeRingClosure
-                 && !openCoedgeLoop->coedgeRingClosed
-                 && openCoedgeLoop->coedgeRingOpen
-                 && openCoedgeLoop->coedgeLinksReciprocal,
-             "ACIS 21800 parser-fed loop distinguishes a reciprocal open chain from an incomplete ring");
-
-    AcisGraphFixture closedNonReciprocalFixture = complexFixture;
-    closedNonReciprocalFixture.link(thirdCoedge, 2u, thirdCoedge);
-    const std::vector<std::uint8_t> closedNonReciprocalBytes =
-        sab21800FromGraph(closedNonReciprocalFixture.data);
-    DRW_SabData closedNonReciprocalSab;
-    DRW_AcisModel closedNonReciprocalModel;
-    DRW_SabParseOutcome closedNonReciprocalBuildOutcome;
-    DRW_AcisRootedProjectionReport closedNonReciprocalReport;
-    std::vector<DRW_AcisBodyProjection> closedNonReciprocalProjections;
-    const bool closedNonReciprocalProjected = !closedNonReciprocalBytes.empty()
-        && drw_parseSab(closedNonReciprocalBytes.data(),
-                        closedNonReciprocalBytes.size(),
-                        closedNonReciprocalSab)
-        && drw_buildAcisModelWithLimits(
-            closedNonReciprocalSab, closedNonReciprocalModel,
-            closedNonReciprocalBuildOutcome, DRW_SabParseLimits())
-        && drw_extractAcisBodyWireframes(
-            closedNonReciprocalModel, closedNonReciprocalProjections,
-            closedNonReciprocalReport);
-    const DRW_AcisFaceLoop* closedNonReciprocalLoop = nullptr;
-    if (closedNonReciprocalProjected
-        && closedNonReciprocalProjections.size() == 1u
-        && !closedNonReciprocalProjections.front().wireframe.faces.empty()) {
-        const auto& loops = closedNonReciprocalProjections.front()
-                                .wireframe.faces.front().loops;
-        const auto found = std::find_if(
-            loops.begin(), loops.end(), [root](const DRW_AcisFaceLoop& loop) {
-                return loop.nodeIndex == root.loop;
-            });
-        if (found != loops.end())
-            closedNonReciprocalLoop = &*found;
-    }
-    t.expect(closedNonReciprocalLoop
-                 && closedNonReciprocalLoop->coedgeRingClosed
-                 && !closedNonReciprocalLoop->coedgeLinksReciprocal
-                 && drw_acisProjectionCoverage(
-                        closedNonReciprocalProjections.front())
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "SAB 21800 parser-fed closed ring with a mismatched previous link remains a known gap");
-    DRW_SabData parsedComplexSab;
-    const bool complexSabParsed = !complexSabBytes.empty()
-        && drw_parseSab(complexSabBytes.data(), complexSabBytes.size(),
-                        parsedComplexSab);
-    DRW_SabData countedComplexSab;
-    DRW_SabParseOutcome complexParseBaseline;
-    const bool complexParseBaselineValid = !complexSabBytes.empty()
-        && drw_parseSabWithOutcome(
-            complexSabBytes.data(), complexSabBytes.size(),
-            countedComplexSab, complexParseBaseline)
-        && complexParseBaseline.complete;
-    DRW_SabParseLimits exactComplexParseLimits;
-    exactComplexParseLimits.maxInputBytes = complexSabBytes.size();
-    exactComplexParseLimits.maxRecords =
-        complexParseBaseline.recordsProcessed;
-    exactComplexParseLimits.maxTags = complexParseBaseline.tagsProcessed;
-    exactComplexParseLimits.maxCumulativeStringBytes =
-        complexParseBaseline.stringBytesAccounted;
-    exactComplexParseLimits.maxTokenCapacityItems =
-        complexParseBaseline.tokenCapacityItemsAccounted;
-    exactComplexParseLimits.maxTypePartCapacityItems =
-        complexParseBaseline.typePartCapacityPeakItems;
-    DRW_SabData exactComplexParseSab;
-    DRW_SabParseOutcome exactComplexParseOutcome;
-    const bool exactComplexParseValid = complexParseBaselineValid
-        && drw_parseSabWithLimits(
-            complexSabBytes.data(), complexSabBytes.size(),
-            exactComplexParseSab, exactComplexParseOutcome,
-            exactComplexParseLimits);
-    t.expect(complexParseBaselineValid && exactComplexParseValid
-                 && exactComplexParseOutcome.complete
-                 && exactComplexParseOutcome.recordsProcessed
-                        == exactComplexParseLimits.maxRecords
-                 && exactComplexParseOutcome.tagsProcessed
-                        == exactComplexParseLimits.maxTags
-                 && exactComplexParseOutcome.stringBytesAccounted
-                        == exactComplexParseLimits.maxCumulativeStringBytes
-                 && exactComplexParseOutcome.tokenCapacityItemsAccounted
-                        == exactComplexParseLimits.maxTokenCapacityItems
-                 && exactComplexParseOutcome.typePartCapacityPeakItems
-                        == exactComplexParseLimits.maxTypePartCapacityItems,
-             "generated complex SAB graph parses at exact input and resource budgets");
-
-    DRW_SabParseLimits oneUnderComplexTagLimit = exactComplexParseLimits;
-    oneUnderComplexTagLimit.maxTags =
-        complexParseBaseline.tagsProcessed > 0u
-            ? complexParseBaseline.tagsProcessed - 1u : 0u;
-    DRW_SabData rejectedComplexParseSab;
-    rejectedComplexParseSab.header.signature = "STALE";
-    rejectedComplexParseSab.records.push_back(acisRecord("stale", {}));
-    DRW_SabParseOutcome oneUnderComplexTagOutcome;
-    const bool oneUnderComplexTagAccepted = drw_parseSabWithLimits(
-        complexSabBytes.data(), complexSabBytes.size(),
-        rejectedComplexParseSab, oneUnderComplexTagOutcome,
-        oneUnderComplexTagLimit);
-    t.expect(complexParseBaselineValid && !oneUnderComplexTagAccepted
-                 && rejectedComplexParseSab.records.empty()
-                 && rejectedComplexParseSab.header.signature.empty()
-                 && oneUnderComplexTagOutcome.resourceLimitExceeded
-                 && oneUnderComplexTagOutcome.tagsProcessed
-                        == oneUnderComplexTagLimit.maxTags,
-             "generated complex SAB graph clears output one tag below its exact parser budget");
-
-    const DRW_AcisModel parsedComplexModel =
-        drw_buildAcisModel(parsedComplexSab);
-    std::vector<DRW_AcisBodyProjection> parsedComplexProjections;
-    DRW_AcisRootedProjectionReport parsedComplexReport;
-    const bool parsedComplexProjected = drw_extractAcisBodyWireframes(
-        parsedComplexModel, parsedComplexProjections, parsedComplexReport);
-    bool sharedHeadersMatch = complexSabParsed
-        && parsedComplexSab.records.size()
-            == complexFixture.data.records.size() + 1u;
-    for (std::size_t index = 0;
-         sharedHeadersMatch && index < complexFixture.data.records.size();
-         ++index) {
-        const DRW_SabRecord& record = parsedComplexSab.records[index];
-        sharedHeadersMatch = record.tokens.size() >= 3u
-            && record.tokens[0].tag == DRW_SabTag::EntityType
-            && record.tokens[0].sval == record.type
-            && record.tokens[1].tag == DRW_SabTag::Pointer
-            && record.tokens[1].ival == -1
-            && record.tokens[2].tag == DRW_SabTag::Int
-            && record.tokens[2].ival == static_cast<long long>(index + 1u);
-    }
-    const DRW_AcisModel expectedComplexModel =
-        drw_buildAcisModel(complexFixture.data);
-    bool semanticReferenceRowsMatch = parsedComplexModel.nodes.size()
-            == expectedComplexModel.nodes.size() + 1u
-        && parsedComplexModel.nodes.back().type == "End-of-ASM-data";
-    for (std::size_t index = 0;
-         semanticReferenceRowsMatch && index < expectedComplexModel.nodes.size();
-         ++index) {
-        const bool rowMatches =
-            parsedComplexModel.nodes[index].record.type
-                == expectedComplexModel.nodes[index].record.type
-            && parsedComplexModel.nodes[index].refs
-                == expectedComplexModel.nodes[index].refs;
-        semanticReferenceRowsMatch = rowMatches;
-        if (!rowMatches) {
-            t.expect(false,
-                     "generated complex SAB reference row matches source node "
-                         + std::to_string(index));
-        }
-    }
-    bool wireProjectionMatches = complexProjections.size() == 1u
-        && parsedComplexProjections.size() == 1u
-        && parsedComplexReport.bodyCount == complexReport.bodyCount
-        && parsedComplexReport.verticesOutsideBodyRoots
-            == complexReport.verticesOutsideBodyRoots
-        && parsedComplexReport.edgesOutsideBodyRoots
-            == complexReport.edgesOutsideBodyRoots
-        && parsedComplexReport.facesOutsideBodyRoots
-            == complexReport.facesOutsideBodyRoots;
-    if (wireProjectionMatches) {
-        const DRW_AcisBodyProjection& expected = complexProjections.front();
-        const DRW_AcisBodyProjection& actual =
-            parsedComplexProjections.front();
-        wireProjectionMatches = actual.bodyNodeIndex == expected.bodyNodeIndex
-            && actual.hasLumpChainObservation
-                == expected.hasLumpChainObservation
-            && actual.lumpChainNullTerminated
-                == expected.lumpChainNullTerminated
-            && actual.lumpChainCycleDetected
-                == expected.lumpChainCycleDetected
-            && actual.firstRepeatedLumpChainNodeIndex
-                == expected.firstRepeatedLumpChainNodeIndex
-            && actual.lumpChainUnclassifiedLinkCount
-                == expected.lumpChainUnclassifiedLinkCount
-            && actual.firstUnclassifiedLumpLinkSourceNodeIndex
-                == expected.firstUnclassifiedLumpLinkSourceNodeIndex
-            && actual.lumpNodeIndices == expected.lumpNodeIndices
-            && actual.lumpNextNodeIndices == expected.lumpNextNodeIndices
-            && actual.hasLumpUseIndexObservation
-                == expected.hasLumpUseIndexObservation
-            && actual.lumpUseIndexCoversParsedLumps
-                == expected.lumpUseIndexCoversParsedLumps
-            && actual.lumpUseIndexUnclassifiedLumpCount
-                == expected.lumpUseIndexUnclassifiedLumpCount
-            && actual.firstUnclassifiedLumpOwnerNodeIndex
-                == expected.firstUnclassifiedLumpOwnerNodeIndex
-            && actual.lumpChainMatchesUseIndex
-                == expected.lumpChainMatchesUseIndex
-            && actual.lumpUseNodeIndices == expected.lumpUseNodeIndices
-            && actual.reachableNodeIndices == expected.reachableNodeIndices
-            && actual.graphLinks.size() == expected.graphLinks.size()
-            && actual.coedgeNextCycleCount == expected.coedgeNextCycleCount
-            && actual.coedgePartnerCycleCount
-                == expected.coedgePartnerCycleCount
-            && actual.report.unsupportedPatternNodeCount
-                == expected.report.unsupportedPatternNodeCount
-            && actual.report.unsupportedWireNodeCount
-                == expected.report.unsupportedWireNodeCount
-            && actual.report.unsupportedSubshellNodeCount
-                == expected.report.unsupportedSubshellNodeCount
-            && actual.report.unsupportedPCurveNodeCount
-                == expected.report.unsupportedPCurveNodeCount
-            && actual.report.unsupportedCurveNodeCount
-                == expected.report.unsupportedCurveNodeCount
-            && actual.report.unsupportedSurfaceNodeCount
-                == expected.report.unsupportedSurfaceNodeCount
-            && actual.wireframe.vertices.size()
-                == expected.wireframe.vertices.size()
-            && actual.wireframe.lumps.size()
-                == expected.wireframe.lumps.size()
-            && actual.wireframe.shells.size()
-                == expected.wireframe.shells.size()
-            && !actual.wireframe.faces.empty()
-            && !expected.wireframe.faces.empty()
-            && actual.wireframe.faces.size() == expected.wireframe.faces.size()
-            && actual.wireframe.faces.front().hasSense
-                == expected.wireframe.faces.front().hasSense
-            && actual.wireframe.faces.front().shellNodeIndex
-                == expected.wireframe.faces.front().shellNodeIndex
-            && actual.wireframe.faces.front().hasLoopChainObservation
-                == expected.wireframe.faces.front()
-                    .hasLoopChainObservation
-            && actual.wireframe.faces.front().loopChainNullTerminated
-                == expected.wireframe.faces.front()
-                    .loopChainNullTerminated
-            && actual.wireframe.faces.front().loopChainCycleDetected
-                == expected.wireframe.faces.front()
-                    .loopChainCycleDetected
-            && actual.wireframe.faces.front()
-                    .firstRepeatedLoopChainNodeIndex
-                == expected.wireframe.faces.front()
-                    .firstRepeatedLoopChainNodeIndex
-            && actual.wireframe.faces.front()
-                    .loopChainUnclassifiedNextLinkCount
-                == expected.wireframe.faces.front()
-                    .loopChainUnclassifiedNextLinkCount
-            && actual.wireframe.faces.front()
-                    .firstUnclassifiedLoopNextNodeIndex
-                == expected.wireframe.faces.front()
-                    .firstUnclassifiedLoopNextNodeIndex
-            && actual.wireframe.faces.front().loopNextNodeIndices
-                == expected.wireframe.faces.front().loopNextNodeIndices
-            && actual.wireframe.faces.front().hasLoopUseIndexObservation
-                == expected.wireframe.faces.front()
-                    .hasLoopUseIndexObservation
-            && actual.wireframe.faces.front().loopUseIndexCoversParsedLoops
-                == expected.wireframe.faces.front()
-                    .loopUseIndexCoversParsedLoops
-            && actual.wireframe.faces.front()
-                    .loopUseIndexUnclassifiedLoopCount
-                == expected.wireframe.faces.front()
-                    .loopUseIndexUnclassifiedLoopCount
-            && actual.wireframe.faces.front()
-                    .firstUnclassifiedLoopOwnerNodeIndex
-                == expected.wireframe.faces.front()
-                    .firstUnclassifiedLoopOwnerNodeIndex
-            && actual.wireframe.faces.front().faceLoopChainMatchesUseIndex
-                == expected.wireframe.faces.front()
-                    .faceLoopChainMatchesUseIndex
-            && actual.wireframe.faces.front().loopUseNodeIndices
-                == expected.wireframe.faces.front().loopUseNodeIndices
-            && actual.wireframe.faces.front().surfaceNodeIndex
-                == expected.wireframe.faces.front().surfaceNodeIndex
-            && actual.wireframe.faces.front().senseReversed
-                == expected.wireframe.faces.front().senseReversed
-            && actual.wireframe.faces.front().hasDoubleSided
-                == expected.wireframe.faces.front().hasDoubleSided
-            && actual.wireframe.faces.front().doubleSided
-                == expected.wireframe.faces.front().doubleSided
-            && actual.wireframe.faces.front().hasContainment
-                == expected.wireframe.faces.front().hasContainment
-            && actual.wireframe.faces.front().containmentIn
-                == expected.wireframe.faces.front().containmentIn
-            && actual.wireframe.faces.front().loops.size()
-                == expected.wireframe.faces.front().loops.size();
-        for (std::size_t index = 0;
-             wireProjectionMatches
-                 && index < expected.wireframe.vertices.size();
-             ++index) {
-            const DRW_AcisVertex& expectedVertex =
-                expected.wireframe.vertices[index];
-            const DRW_AcisVertex& actualVertex =
-                actual.wireframe.vertices[index];
-            wireProjectionMatches =
-                actualVertex.nodeIndex == expectedVertex.nodeIndex
-                && actualVertex.pointNodeIndex
-                    == expectedVertex.pointNodeIndex
-                && actualVertex.valid == expectedVertex.valid
-                && (!expectedVertex.valid
-                    || acisCoordNear(actualVertex.point,
-                                     expectedVertex.point.x,
-                                     expectedVertex.point.y,
-                                     expectedVertex.point.z));
-        }
-        for (std::size_t index = 0;
-             wireProjectionMatches && index < expected.graphLinks.size();
-             ++index) {
-            const DRW_AcisBodyGraphLink& expectedLink =
-                expected.graphLinks[index];
-            const DRW_AcisBodyGraphLink& actualLink =
-                actual.graphLinks[index];
-            wireProjectionMatches =
-                actualLink.sourceNodeIndex == expectedLink.sourceNodeIndex
-                && actualLink.pointerOrdinal == expectedLink.pointerOrdinal
-                && actualLink.targetNodeIndex == expectedLink.targetNodeIndex;
-        }
-        wireProjectionMatches = wireProjectionMatches
-            && actual.wireframe.edges.size() == expected.wireframe.edges.size();
-        for (std::size_t index = 0;
-             wireProjectionMatches
-                 && index < expected.wireframe.edges.size();
-             ++index) {
-            const DRW_AcisEdge& expectedEdge =
-                expected.wireframe.edges[index];
-            const DRW_AcisEdge& actualEdge =
-                actual.wireframe.edges[index];
-            wireProjectionMatches =
-                actualEdge.nodeIndex == expectedEdge.nodeIndex
-                && actualEdge.curveNodeIndex == expectedEdge.curveNodeIndex
-                && actualEdge.startVertexNodeIndex
-                    == expectedEdge.startVertexNodeIndex
-                && actualEdge.endVertexNodeIndex
-                    == expectedEdge.endVertexNodeIndex
-                && actualEdge.coedgeNodeIndex
-                    == expectedEdge.coedgeNodeIndex
-                && actualEdge.hasReciprocalCoedgeLink
-                    == expectedEdge.hasReciprocalCoedgeLink
-                && actualEdge.hasCoedgePartnerRingObservation
-                    == expectedEdge.hasCoedgePartnerRingObservation
-                && actualEdge.coedgePartnerRingClosed
-                    == expectedEdge.coedgePartnerRingClosed
-                && actualEdge.coedgePartnerRingNodeIndices
-                    == expectedEdge.coedgePartnerRingNodeIndices
-                && actualEdge.coedgePartnerRingNextNodeIndices
-                    == expectedEdge.coedgePartnerRingNextNodeIndices
-                && actualEdge.hasCoedgeEdgeUseIndexObservation
-                    == expectedEdge.hasCoedgeEdgeUseIndexObservation
-                && actualEdge.coedgeEdgeUseIndexCoversParsedCoedges
-                    == expectedEdge.coedgeEdgeUseIndexCoversParsedCoedges
-                && actualEdge.coedgeEdgeUseIndexUnclassifiedCoedgeCount
-                    == expectedEdge
-                        .coedgeEdgeUseIndexUnclassifiedCoedgeCount
-                && actualEdge.firstUnclassifiedCoedgeEdgeUseNodeIndex
-                    == expectedEdge
-                        .firstUnclassifiedCoedgeEdgeUseNodeIndex
-                && actualEdge.coedgePartnerRingMatchesEdgeUseIndex
-                    == expectedEdge.coedgePartnerRingMatchesEdgeUseIndex
-                && actualEdge.coedgeEdgeUseNodeIndices
-                    == expectedEdge.coedgeEdgeUseNodeIndices;
-        }
-        for (std::size_t index = 0;
-             wireProjectionMatches
-                 && index < expected.wireframe.lumps.size();
-             ++index) {
-            const DRW_AcisLump& expectedLump =
-                expected.wireframe.lumps[index];
-            const DRW_AcisLump& actualLump =
-                actual.wireframe.lumps[index];
-            wireProjectionMatches =
-                actualLump.nodeIndex == expectedLump.nodeIndex
-                && actualLump.bodyNodeIndex == expectedLump.bodyNodeIndex
-                && actualLump.hasShellChainObservation
-                    == expectedLump.hasShellChainObservation
-                && actualLump.shellChainNullTerminated
-                    == expectedLump.shellChainNullTerminated
-                && actualLump.shellChainCycleDetected
-                    == expectedLump.shellChainCycleDetected
-                && actualLump.firstRepeatedShellChainNodeIndex
-                    == expectedLump.firstRepeatedShellChainNodeIndex
-                && actualLump.shellChainUnclassifiedLinkCount
-                    == expectedLump.shellChainUnclassifiedLinkCount
-                && actualLump.firstUnclassifiedShellLinkSourceNodeIndex
-                    == expectedLump.firstUnclassifiedShellLinkSourceNodeIndex
-                && actualLump.shellNodeIndices
-                    == expectedLump.shellNodeIndices
-                && actualLump.shellNextNodeIndices
-                    == expectedLump.shellNextNodeIndices
-                && actualLump.hasShellUseIndexObservation
-                    == expectedLump.hasShellUseIndexObservation
-                && actualLump.shellUseIndexCoversParsedShells
-                    == expectedLump.shellUseIndexCoversParsedShells
-                && actualLump.shellUseIndexUnclassifiedShellCount
-                    == expectedLump.shellUseIndexUnclassifiedShellCount
-                && actualLump.firstUnclassifiedShellOwnerNodeIndex
-                    == expectedLump.firstUnclassifiedShellOwnerNodeIndex
-                && actualLump.shellChainMatchesUseIndex
-                    == expectedLump.shellChainMatchesUseIndex
-                && actualLump.shellUseNodeIndices
-                    == expectedLump.shellUseNodeIndices;
-        }
-        for (std::size_t index = 0;
-             wireProjectionMatches
-                 && index < expected.wireframe.shells.size();
-             ++index) {
-            const DRW_AcisShell& expectedShell =
-                expected.wireframe.shells[index];
-            const DRW_AcisShell& actualShell =
-                actual.wireframe.shells[index];
-            wireProjectionMatches =
-                actualShell.nodeIndex == expectedShell.nodeIndex
-                && actualShell.lumpNodeIndex == expectedShell.lumpNodeIndex
-                && actualShell.hasFaceChainObservation
-                    == expectedShell.hasFaceChainObservation
-                && actualShell.faceChainNullTerminated
-                    == expectedShell.faceChainNullTerminated
-                && actualShell.faceChainCycleDetected
-                    == expectedShell.faceChainCycleDetected
-                && actualShell.firstRepeatedFaceChainNodeIndex
-                    == expectedShell.firstRepeatedFaceChainNodeIndex
-                && actualShell.faceChainUnclassifiedLinkCount
-                    == expectedShell.faceChainUnclassifiedLinkCount
-                && actualShell.firstUnclassifiedFaceLinkSourceNodeIndex
-                    == expectedShell.firstUnclassifiedFaceLinkSourceNodeIndex
-                && actualShell.faceNodeIndices
-                    == expectedShell.faceNodeIndices
-                && actualShell.faceNextNodeIndices
-                    == expectedShell.faceNextNodeIndices
-                && actualShell.hasFaceUseIndexObservation
-                    == expectedShell.hasFaceUseIndexObservation
-                && actualShell.faceUseIndexCoversParsedFaces
-                    == expectedShell.faceUseIndexCoversParsedFaces
-                && actualShell.faceUseIndexUnclassifiedFaceCount
-                    == expectedShell.faceUseIndexUnclassifiedFaceCount
-                && actualShell.firstUnclassifiedFaceOwnerNodeIndex
-                    == expectedShell.firstUnclassifiedFaceOwnerNodeIndex
-                && actualShell.faceChainMatchesUseIndex
-                    == expectedShell.faceChainMatchesUseIndex
-                && actualShell.faceUseNodeIndices
-                    == expectedShell.faceUseNodeIndices;
-        }
-        for (std::size_t index = 0;
-             wireProjectionMatches
-                 && index < expected.wireframe.faces.front().loops.size();
-             ++index) {
-            const DRW_AcisFaceLoop& expectedLoop =
-                expected.wireframe.faces.front().loops[index];
-            const DRW_AcisFaceLoop& actualLoop =
-                actual.wireframe.faces.front().loops[index];
-            wireProjectionMatches = actualLoop.nodeIndex == expectedLoop.nodeIndex
-                && actualLoop.coedgeCount == expectedLoop.coedgeCount
-                && actualLoop.coedgeNodeIndices
-                    == expectedLoop.coedgeNodeIndices
-                && actualLoop.coedgeNextNodeIndices
-                    == expectedLoop.coedgeNextNodeIndices
-                && actualLoop.coedgePreviousNodeIndices
-                    == expectedLoop.coedgePreviousNodeIndices
-                && actualLoop.coedgePartnerNodeIndices
-                    == expectedLoop.coedgePartnerNodeIndices
-                && actualLoop.hasCoedgeRingClosure
-                    == expectedLoop.hasCoedgeRingClosure
-                && actualLoop.coedgeRingClosed
-                    == expectedLoop.coedgeRingClosed
-                && actualLoop.coedgeRingOpen
-                    == expectedLoop.coedgeRingOpen
-                && actualLoop.coedgeLinksReciprocal
-                    == expectedLoop.coedgeLinksReciprocal
-                && actualLoop.coedgeEdgeNodeIndices
-                    == expectedLoop.coedgeEdgeNodeIndices
-                && actualLoop.coedgeEdgeStartVertexNodeIndices
-                    == expectedLoop.coedgeEdgeStartVertexNodeIndices
-                && actualLoop.coedgeEdgeEndVertexNodeIndices
-                    == expectedLoop.coedgeEdgeEndVertexNodeIndices
-                && actualLoop.coedgeOrientedStartVertexNodeIndices
-                    == expectedLoop.coedgeOrientedStartVertexNodeIndices
-                && actualLoop.coedgeOrientedEndVertexNodeIndices
-                    == expectedLoop.coedgeOrientedEndVertexNodeIndices
-                && actualLoop.coedgeLoopNodeIndices
-                    == expectedLoop.coedgeLoopNodeIndices
-                && actualLoop.coedgePCurveNodeIndices
-                    == expectedLoop.coedgePCurveNodeIndices
-                && actualLoop.coedgeSenseFlags
-                    == expectedLoop.coedgeSenseFlags
-                && actualLoop.hasCoedgeEndpointChainObservation
-                    == expectedLoop.hasCoedgeEndpointChainObservation
-                && actualLoop.coedgeEndpointChainContinuous
-                    == expectedLoop.coedgeEndpointChainContinuous
-                && actualLoop.coedgeEndpointDiscontinuityCount
-                    == expectedLoop.coedgeEndpointDiscontinuityCount
-                && actualLoop.firstCoedgeEndpointDiscontinuityNodeIndex
-                    == expectedLoop.firstCoedgeEndpointDiscontinuityNodeIndex
-                && actualLoop.hasCoedgeUseIndexObservation
-                    == expectedLoop.hasCoedgeUseIndexObservation
-                && actualLoop.coedgeUseIndexCoversParsedCoedges
-                    == expectedLoop.coedgeUseIndexCoversParsedCoedges
-                && actualLoop.coedgeUseIndexUnclassifiedCoedgeCount
-                    == expectedLoop.coedgeUseIndexUnclassifiedCoedgeCount
-                && actualLoop.firstUnclassifiedCoedgeOwnerNodeIndex
-                    == expectedLoop.firstUnclassifiedCoedgeOwnerNodeIndex
-                && actualLoop.coedgeChainMatchesUseIndex
-                    == expectedLoop.coedgeChainMatchesUseIndex
-                && actualLoop.coedgeUseNodeIndices
-                    == expectedLoop.coedgeUseNodeIndices;
-        }
-    }
-    t.expect(complexSabParsed,
-             "generated complex SAB graph parses as a complete 21800 stream");
-    t.expect(sharedHeadersMatch,
-             "generated complex SAB graph preserves each shared record header");
-    t.expect(parsedComplexModel.nodes.size()
-                    == complexFixture.data.records.size() + 1u
-                 && semanticReferenceRowsMatch,
-             "generated complex SAB graph preserves semantic pointer rows and its explicit terminal node");
-    t.expect(parsedComplexProjected
-                 && parsedComplexReport.bodyCount == complexReport.bodyCount
-                 && parsedComplexProjections.size() == complexProjections.size(),
-             "parsed complex SAB graph reaches the same body projection outcome");
-    const DRW_AcisEdge* parsedUnsupportedCurveEdge = findProjectedEdge(
-        parsedComplexProjections, secondEdge);
-    t.expect(parsedComplexProjected && parsedUnsupportedCurveEdge
-                 && parsedUnsupportedCurveEdge->curveNodeIndex
-                    == unsupportedCurve
-                 && !parsedUnsupportedCurveEdge->hasCurve,
-             "parser-fed SAB 21800 retains the exact source identity of an unsupported edge curve without claiming curve support");
-    t.expect(wireProjectionMatches,
-             "SAB 21800 parser preserves multi-lump, ordered-loop, cyclic, and unsupported rooted graph structure");
-    std::size_t unsupportedCurveOutgoingLinkCount = 0u;
-    bool unsupportedCurveNullSlotRetained = false;
-    if (parsedComplexProjections.size() == 1u) {
-        for (const DRW_AcisBodyGraphLink& link :
-             parsedComplexProjections.front().graphLinks) {
-            if (link.sourceNodeIndex != unsupportedCurve)
-                continue;
-            ++unsupportedCurveOutgoingLinkCount;
-            unsupportedCurveNullSlotRetained =
-                unsupportedCurveNullSlotRetained
-                || (link.pointerOrdinal == 0u
-                    && link.targetNodeIndex == -1);
-        }
-    }
-    t.expect(parsedComplexProjected
-                 && unsupportedCurveOutgoingLinkCount == 1u
-                 && unsupportedCurveNullSlotRetained,
-             "SAB 21800 parser-fed unsupported parabola curve retains its outgoing null pointer row");
-
-    AcisGraphFixture orderedUnsupportedCurveFixture;
-    const SyntheticAcisBody orderedUnsupportedCurveBody =
-        addSyntheticAcisBody(orderedUnsupportedCurveFixture, 23.0);
-    const int rawOnlyPoint = orderedUnsupportedCurveFixture.addNode(
-        "point", 1u, {acisLocation(91.0, 92.0, 93.0)});
-    const int orderedUnsupportedCurve =
-        orderedUnsupportedCurveFixture.addNode("parabola-curve", 3u);
-    orderedUnsupportedCurveFixture.link(
-        orderedUnsupportedCurveBody.edge, 4u, orderedUnsupportedCurve);
-    orderedUnsupportedCurveFixture.link(
-        orderedUnsupportedCurve, 1u, rawOnlyPoint);
-    orderedUnsupportedCurveFixture.link(
-        orderedUnsupportedCurve, 2u, rawOnlyPoint);
-    const std::vector<std::uint8_t> orderedUnsupportedCurveBytes =
-        sab21800FromGraph(orderedUnsupportedCurveFixture.data);
-    DRW_SabData parsedOrderedUnsupportedCurve;
-    const bool orderedUnsupportedCurveParsed =
-        !orderedUnsupportedCurveBytes.empty()
-        && drw_parseSab(orderedUnsupportedCurveBytes.data(),
-                        orderedUnsupportedCurveBytes.size(),
-                        parsedOrderedUnsupportedCurve);
-    const DRW_AcisModel orderedUnsupportedCurveModel =
-        drw_buildAcisModel(parsedOrderedUnsupportedCurve);
-    std::vector<DRW_AcisBodyProjection> orderedUnsupportedCurveProjections;
-    DRW_AcisRootedProjectionReport orderedUnsupportedCurveReport;
-    const bool orderedUnsupportedCurveProjected =
-        drw_extractAcisBodyWireframes(
-            orderedUnsupportedCurveModel,
-            orderedUnsupportedCurveProjections,
-            orderedUnsupportedCurveReport);
-    std::vector<DRW_AcisBodyGraphLink> orderedUnsupportedCurveLinks;
-    bool rawOnlyPointWasNotTraversed = false;
-    if (orderedUnsupportedCurveProjections.size() == 1u) {
-        const DRW_AcisBodyProjection& projection =
-            orderedUnsupportedCurveProjections.front();
-        for (const DRW_AcisBodyGraphLink& link : projection.graphLinks) {
-            if (link.sourceNodeIndex == orderedUnsupportedCurve)
-                orderedUnsupportedCurveLinks.push_back(link);
-        }
-        rawOnlyPointWasNotTraversed = std::find(
-            projection.reachableNodeIndices.begin(),
-            projection.reachableNodeIndices.end(), rawOnlyPoint)
-            == projection.reachableNodeIndices.end();
-    }
-    const bool orderedUnsupportedCurveRowsMatch =
-        orderedUnsupportedCurveLinks.size() == 3u
-        && orderedUnsupportedCurveLinks[0].pointerOrdinal == 0u
-        && orderedUnsupportedCurveLinks[0].targetNodeIndex == -1
-        && orderedUnsupportedCurveLinks[1].pointerOrdinal == 1u
-        && orderedUnsupportedCurveLinks[1].targetNodeIndex == rawOnlyPoint
-        && orderedUnsupportedCurveLinks[2].pointerOrdinal == 2u
-        && orderedUnsupportedCurveLinks[2].targetNodeIndex == rawOnlyPoint;
-    t.expect(orderedUnsupportedCurveParsed
-                 && orderedUnsupportedCurveProjected
-                 && orderedUnsupportedCurveReport.bodyCount == 1u
-                 && orderedUnsupportedCurveProjections.size() == 1u
-                 && orderedUnsupportedCurveProjections.front()
-                        .report.unsupportedCurveNodeCount == 1u
-                 && orderedUnsupportedCurveRowsMatch
-                 && rawOnlyPointWasNotTraversed,
-             "SAB 21800 parser-fed unsupported curve preserves mixed null/reference slots in ordinal order without traversing raw-only targets");
-
-    AcisGraphFixture invalidUnsupportedCurveFixture = complexFixture;
-    invalidUnsupportedCurveFixture.link(
-        unsupportedCurve, 0u, std::numeric_limits<int>::max());
-    const std::vector<std::uint8_t> invalidUnsupportedCurveBytes =
-        sab21800FromGraph(invalidUnsupportedCurveFixture.data);
-    DRW_SabData parsedInvalidUnsupportedCurve;
-    const bool invalidUnsupportedCurveParsed =
-        !invalidUnsupportedCurveBytes.empty()
-        && drw_parseSab(invalidUnsupportedCurveBytes.data(),
-                        invalidUnsupportedCurveBytes.size(),
-                        parsedInvalidUnsupportedCurve);
-    const DRW_AcisModel invalidUnsupportedCurveModel =
-        drw_buildAcisModel(parsedInvalidUnsupportedCurve);
-    std::vector<DRW_AcisBodyProjection>
-        invalidUnsupportedCurveProjections(1u);
-    DRW_AcisRootedProjectionReport invalidUnsupportedCurveReport;
-    const bool invalidUnsupportedCurveProjected =
-        drw_extractAcisBodyWireframes(
-            invalidUnsupportedCurveModel,
-            invalidUnsupportedCurveProjections,
-            invalidUnsupportedCurveReport);
-    t.expect(invalidUnsupportedCurveParsed
-                 && !invalidUnsupportedCurveProjected
-                 && invalidUnsupportedCurveProjections.empty()
-                 && invalidUnsupportedCurveReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && invalidUnsupportedCurveReport.failedNodeIndex
-                        == unsupportedCurve
-                 && invalidUnsupportedCurveReport.failedPointerOrdinal == 0u,
-             "SAB 21800 parser-fed unsupported curve rejects an out-of-range raw outgoing pointer transactionally");
-
-    AcisGraphFixture sharedUnsupportedAcrossBodiesFixture;
-    const SyntheticAcisBody firstUnsupportedBody =
-        addSyntheticAcisBody(sharedUnsupportedAcrossBodiesFixture, 13.0);
-    const SyntheticAcisBody secondUnsupportedBody =
-        addSyntheticAcisBody(sharedUnsupportedAcrossBodiesFixture, 113.0);
-    const int sharedUnsupportedCurve =
-        sharedUnsupportedAcrossBodiesFixture.addNode("parabola-curve", 1u);
-    sharedUnsupportedAcrossBodiesFixture.link(
-        firstUnsupportedBody.edge, 4u, sharedUnsupportedCurve);
-    sharedUnsupportedAcrossBodiesFixture.link(
-        secondUnsupportedBody.edge, 4u, sharedUnsupportedCurve);
-    const std::vector<std::uint8_t> sharedUnsupportedAcrossBodiesBytes =
-        sab21800FromGraph(sharedUnsupportedAcrossBodiesFixture.data);
-    DRW_SabData parsedSharedUnsupportedAcrossBodies;
-    const bool sharedUnsupportedAcrossBodiesParsed =
-        !sharedUnsupportedAcrossBodiesBytes.empty()
-        && drw_parseSab(sharedUnsupportedAcrossBodiesBytes.data(),
-                        sharedUnsupportedAcrossBodiesBytes.size(),
-                        parsedSharedUnsupportedAcrossBodies);
-    const DRW_AcisModel sharedUnsupportedAcrossBodiesModel =
-        drw_buildAcisModel(parsedSharedUnsupportedAcrossBodies);
-    std::vector<DRW_AcisBodyProjection>
-        sharedUnsupportedAcrossBodiesProjections;
-    DRW_AcisRootedProjectionReport sharedUnsupportedAcrossBodiesReport;
-    const bool sharedUnsupportedAcrossBodiesProjected =
-        drw_extractAcisBodyWireframes(
-            sharedUnsupportedAcrossBodiesModel,
-            sharedUnsupportedAcrossBodiesProjections,
-            sharedUnsupportedAcrossBodiesReport);
-    bool sharedUnsupportedRowsAreBodyLocal =
-        sharedUnsupportedAcrossBodiesProjections.size() == 2u;
-    const std::array<int, 2> expectedUnsupportedBodyRoots = {{
-        firstUnsupportedBody.body, secondUnsupportedBody.body
-    }};
-    for (std::size_t bodyOrdinal = 0;
-         sharedUnsupportedRowsAreBodyLocal
-             && bodyOrdinal < expectedUnsupportedBodyRoots.size();
-         ++bodyOrdinal) {
-        const DRW_AcisBodyProjection& projection =
-            sharedUnsupportedAcrossBodiesProjections[bodyOrdinal];
-        std::size_t outgoingRows = 0u;
-        bool nullPointerRetained = false;
-        for (const DRW_AcisBodyGraphLink& link : projection.graphLinks) {
-            if (link.sourceNodeIndex != sharedUnsupportedCurve)
-                continue;
-            ++outgoingRows;
-            nullPointerRetained = link.pointerOrdinal == 0u
-                && link.targetNodeIndex == -1;
-        }
-        const bool curveIsReachable = std::find(
-            projection.reachableNodeIndices.begin(),
-            projection.reachableNodeIndices.end(), sharedUnsupportedCurve)
-            != projection.reachableNodeIndices.end();
-        sharedUnsupportedRowsAreBodyLocal =
-            projection.bodyNodeIndex == expectedUnsupportedBodyRoots[bodyOrdinal]
-            && projection.report.unsupportedCurveNodeCount == 1u
-            && curveIsReachable && outgoingRows == 1u
-            && nullPointerRetained;
-    }
-    t.expect(sharedUnsupportedAcrossBodiesParsed
-                 && sharedUnsupportedAcrossBodiesProjected
-                 && sharedUnsupportedAcrossBodiesReport.bodyCount == 2u
-                 && sharedUnsupportedAcrossBodiesReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && sharedUnsupportedRowsAreBodyLocal,
-             "SAB 21800 shared unsupported curve retains its raw pointer row once in each rooted body projection");
-
-    AcisGraphFixture invalidSecondRootUnsupportedCurveFixture;
-    const SyntheticAcisBody validFirstRoot =
-        addSyntheticAcisBody(invalidSecondRootUnsupportedCurveFixture, 17.0);
-    const SyntheticAcisBody invalidSecondRoot =
-        addSyntheticAcisBody(invalidSecondRootUnsupportedCurveFixture, 117.0);
-    const int invalidSecondRootCurve =
-        invalidSecondRootUnsupportedCurveFixture.addNode(
-            "parabola-curve", 1u);
-    invalidSecondRootUnsupportedCurveFixture.link(
-        invalidSecondRoot.edge, 4u, invalidSecondRootCurve);
-    invalidSecondRootUnsupportedCurveFixture.link(
-        invalidSecondRootCurve, 0u, std::numeric_limits<int>::max());
-    const std::vector<std::uint8_t> invalidSecondRootBytes =
-        sab21800FromGraph(invalidSecondRootUnsupportedCurveFixture.data);
-    DRW_SabData parsedInvalidSecondRoot;
-    const bool invalidSecondRootParsed = !invalidSecondRootBytes.empty()
-        && drw_parseSab(invalidSecondRootBytes.data(),
-                        invalidSecondRootBytes.size(), parsedInvalidSecondRoot);
-    const DRW_AcisModel invalidSecondRootModel =
-        drw_buildAcisModel(parsedInvalidSecondRoot);
-    std::vector<DRW_AcisBodyProjection> invalidSecondRootProjections(1u);
-    DRW_AcisRootedProjectionReport invalidSecondRootReport;
-    const bool invalidSecondRootProjected = drw_extractAcisBodyWireframes(
-        invalidSecondRootModel, invalidSecondRootProjections,
-        invalidSecondRootReport);
-    t.expect(validFirstRoot.body != invalidSecondRoot.body
-                 && invalidSecondRootParsed
-                 && !invalidSecondRootProjected
-                 && invalidSecondRootProjections.empty()
-                 && invalidSecondRootReport.failure
-                        == DRW_AcisProjectionFailure::InvalidReference
-                 && invalidSecondRootReport.failedNodeIndex
-                        == invalidSecondRootCurve
-                 && invalidSecondRootReport.failedPointerOrdinal == 0u,
-             "SAB 21800 invalid unsupported row in a later body clears earlier rooted projections transactionally");
-
-    AcisGraphFixture sphereSurfaceFixture = complexFixture;
+void testAcisRootedSphereSurfaceProfiles(TestContext& t, const AcisGraphFixture& complexFixture, int unsupportedSurface, AcisGraphFixture& sphereSurfaceFixture) {
+    sphereSurfaceFixture = complexFixture;
     DRW_SabRecord& sphereSurfaceRecord =
         sphereSurfaceFixture.data.records[
             static_cast<std::size_t>(unsupportedSurface)];
@@ -7067,6 +2446,9 @@ void testAcisRootedBodyProjection(TestContext& t) {
                  "sphere face normal rejects ambiguity, zero radius, missing sense, and outside tolerance while scaling overflowing deltas");
     }
 
+}
+
+void testAcisRootedPlaneSurfaceProfiles(TestContext& t, const AcisGraphFixture& complexFixture, int unsupportedSurface) {
     AcisGraphFixture planeSurfaceFixture = complexFixture;
     DRW_SabRecord& planeSurfaceRecord =
         planeSurfaceFixture.data.records[
@@ -7388,6 +2770,9 @@ void testAcisRootedBodyProjection(TestContext& t) {
                  "plane evaluation returns expected finite cancelled coordinates");
     }
 
+}
+
+void testAcisRootedTorusSurfaceProfiles(TestContext& t, const AcisGraphFixture& complexFixture, int unsupportedSurface) {
     AcisGraphFixture torusSurfaceFixture = complexFixture;
     DRW_SabRecord& torusSurfaceRecord =
         torusSurfaceFixture.data.records[
@@ -7889,6 +3274,9 @@ void testAcisRootedBodyProjection(TestContext& t) {
                  "torus projection retains a representable point when point-center subtraction overflows");
     }
 
+}
+
+void testAcisRootedCylinderSurfaceProfiles(TestContext& t, const AcisGraphFixture& complexFixture, int unsupportedSurface) {
     AcisGraphFixture cylinderSurfaceFixture = complexFixture;
     DRW_SabRecord& cylinderSurfaceRecord =
         cylinderSurfaceFixture.data.records[
@@ -8289,6 +3677,9 @@ void testAcisRootedBodyProjection(TestContext& t) {
                  "cylinder scaled general-axis path handles an oblique non-unit axis with analytic expectations");
     }
 
+}
+
+void testAcisRootedConeSurfaceProfiles(TestContext& t, const AcisGraphFixture& complexFixture, int unsupportedSurface) {
     AcisGraphFixture coneEvaluationFixture = complexFixture;
     DRW_SabRecord& coneEvaluationRecord =
         coneEvaluationFixture.data.records[
@@ -8995,2153 +4386,2303 @@ void testAcisRootedBodyProjection(TestContext& t) {
                  "elliptic-cone projection handles an oblique non-unit frame");
     }
 
-    AcisGraphFixture straightCurveFixture = complexFixture;
-    straightCurveFixture.data.records[
-        static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
-            "straight-curve",
-            {acisPointer(-1), acisLocation(3.0, 2.0, 3.0),
-             acisDirection(4.0, 3.0, 3.0)});
-    const std::vector<std::uint8_t> straightCurveBytes =
-        sab21800FromGraph(straightCurveFixture.data);
-    DRW_SabData parsedStraightCurve;
-    const bool straightCurveParsed = !straightCurveBytes.empty()
-        && drw_parseSab(straightCurveBytes.data(), straightCurveBytes.size(),
-                        parsedStraightCurve);
-    std::vector<DRW_AcisBodyProjection> straightCurveProjections;
-    DRW_AcisRootedProjectionReport straightCurveReport;
-    const bool straightCurveProjected = drw_extractAcisBodyWireframes(
-        drw_buildAcisModel(parsedStraightCurve), straightCurveProjections,
-        straightCurveReport);
-    const DRW_AcisEdge* projectedStraightCurve = nullptr;
-    if (straightCurveProjections.size() == 1u) {
-        const std::vector<DRW_AcisEdge>& edges =
-            straightCurveProjections.front().wireframe.edges;
-        const auto found = std::find_if(edges.begin(), edges.end(),
-            [secondEdge](const DRW_AcisEdge& edge) {
-                return edge.nodeIndex == secondEdge;
-            });
-        if (found != edges.end())
-            projectedStraightCurve = &*found;
-    }
-    DRW_Coord evaluatedProjectedStraight;
-    double projectedStartParameter = -1.0;
-    double projectedEndParameter = -1.0;
-    double withinStartParameter = -2.0;
-    double withinEndParameter = -3.0;
-    DRW_Coord projectedStartPoint;
-    DRW_Coord projectedEndPoint;
-    DRW_Coord evaluatedFiniteEdgeMidpoint;
-    const bool projectedStartOk = projectedStraightCurve
-        && drw_projectPointToAcisStraightCurve(
-            *projectedStraightCurve, projectedStraightCurve->start,
-            projectedStartParameter, projectedStartPoint);
-    const bool projectedEndOk = projectedStraightCurve
-        && drw_projectPointToAcisStraightCurve(
-            *projectedStraightCurve, projectedStraightCurve->end,
-            projectedEndParameter, projectedEndPoint);
-    const bool withinStartOk = projectedStraightCurve
-        && drw_pointWithinToleranceOfAcisStraightCurve(
-            *projectedStraightCurve, projectedStraightCurve->start, 0.0,
-            withinStartParameter);
-    const bool withinEndOk = projectedStraightCurve
-        && drw_pointWithinToleranceOfAcisStraightCurve(
-            *projectedStraightCurve, projectedStraightCurve->end, 0.0,
-            withinEndParameter);
-    double finiteStartParameter = -4.0;
-    double finiteEndParameter = -5.0;
-    DRW_Coord finiteStartProjection;
-    DRW_Coord finiteEndProjection;
-    const bool finiteStartProjectionOk = projectedStraightCurve
-        && drw_projectPointToAcisStraightEdge(
-            *projectedStraightCurve, DRW_Coord(-1.0, 2.0, 3.0), 0.0,
-            finiteStartParameter, finiteStartProjection);
-    const bool finiteEndProjectionOk = projectedStraightCurve
-        && drw_projectPointToAcisStraightEdge(
-            *projectedStraightCurve, DRW_Coord(15.0, 11.0, 12.0), 0.0,
-            finiteEndParameter, finiteEndProjection);
-    double finiteEndToleranceParameter = -6.0;
-    const bool finiteEndToleranceOk = projectedStraightCurve
-        && drw_pointWithinToleranceOfAcisStraightEdge(
-            *projectedStraightCurve, DRW_Coord(7.0, 5.5, 6.0),
-            0.0, 0.5, finiteEndToleranceParameter);
-    const bool parserFedFiniteEdgeEvaluation = projectedStraightCurve
-        && drw_evaluateAcisStraightEdge(
-            *projectedStraightCurve, 0.5, 0.0,
-            evaluatedFiniteEdgeMidpoint);
-    t.expect(straightCurveParsed && straightCurveProjected
-                 && straightCurveReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && projectedStraightCurve
-                 && projectedStraightCurve->curveNodeIndex == unsupportedCurve
-                 && projectedStraightCurve->hasCurve
-                 && projectedStraightCurve->curveType
-                        == DRW_AcisCurve::Straight
-                 && acisCoordNear(projectedStraightCurve->p0,
-                                 3.0, 2.0, 3.0)
-                 && acisCoordNear(projectedStraightCurve->p1,
-                                 4.0, 3.0, 3.0)
-                 && drw_evaluateAcisStraightCurve(
-                        *projectedStraightCurve, 1.0,
-                        evaluatedProjectedStraight)
-                 && acisCoordNear(evaluatedProjectedStraight,
-                                  7.0, 5.0, 6.0)
-                 && projectedStartOk && projectedStartParameter == 0.0
-                 && acisCoordNear(projectedStartPoint, 3.0, 2.0, 3.0)
-                 && projectedEndOk && projectedEndParameter == 1.0
-                 && acisCoordNear(projectedEndPoint, 7.0, 5.0, 6.0)
-                 && withinStartOk && withinStartParameter == 0.0
-                 && withinEndOk && withinEndParameter == 1.0
-                 && finiteStartProjectionOk && finiteStartParameter == 0.0
-                 && acisCoordNear(finiteStartProjection, 3.0, 2.0, 3.0)
-                 && finiteEndProjectionOk && finiteEndParameter == 1.0
-                 && acisCoordNear(finiteEndProjection, 7.0, 5.0, 6.0)
-                 && finiteEndToleranceOk
-                 && finiteEndToleranceParameter == 1.0
-                 && parserFedFiniteEdgeEvaluation
-                 && acisCoordNear(evaluatedFiniteEdgeMidpoint,
-                                  5.0, 3.5, 4.5),
-             "SAB 21800 straight edge clamps line projections to its decoded endpoint interval");
+}
 
-    AcisGraphFixture ellipseCurveFixture = complexFixture;
-    ellipseCurveFixture.data.records[
-        static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
-            "ellipse-curve",
-            {acisPointer(-1), acisLocation(14.0, 15.0, 16.0),
-             acisDirection(0.0, 0.0, 1.0),
-             acisDirection(4.0, 0.0, 0.0), acisDouble(0.25)});
-    const std::vector<std::uint8_t> ellipseCurveBytes =
-        sab21800FromGraph(ellipseCurveFixture.data);
-    DRW_SabData parsedEllipseCurve;
-    const bool ellipseCurveParsed = !ellipseCurveBytes.empty()
-        && drw_parseSab(ellipseCurveBytes.data(), ellipseCurveBytes.size(),
-                        parsedEllipseCurve);
-    std::vector<DRW_AcisBodyProjection> ellipseCurveProjections;
-    DRW_AcisRootedProjectionReport ellipseCurveReport;
-    const bool ellipseCurveProjected = drw_extractAcisBodyWireframes(
-        drw_buildAcisModel(parsedEllipseCurve), ellipseCurveProjections,
-        ellipseCurveReport);
-    const DRW_AcisEdge* projectedEllipseCurve = nullptr;
-    if (ellipseCurveProjections.size() == 1u) {
-        const std::vector<DRW_AcisEdge>& edges =
-            ellipseCurveProjections.front().wireframe.edges;
-        const auto found = std::find_if(edges.begin(), edges.end(),
-            [secondEdge](const DRW_AcisEdge& edge) {
-                return edge.nodeIndex == secondEdge;
-            });
-        if (found != edges.end())
-            projectedEllipseCurve = &*found;
-    }
-    t.expect(ellipseCurveParsed && ellipseCurveProjected
-                 && ellipseCurveReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && projectedEllipseCurve
-                 && projectedEllipseCurve->hasCurve
-                 && projectedEllipseCurve->curveType
-                        == DRW_AcisCurve::Ellipse
-                 && acisCoordNear(projectedEllipseCurve->p0,
-                                 14.0, 15.0, 16.0)
-                 && acisCoordNear(projectedEllipseCurve->p1,
-                                 0.0, 0.0, 1.0)
-                 && acisCoordNear(projectedEllipseCurve->p2,
-                                 4.0, 0.0, 0.0)
-                 && projectedEllipseCurve->ratio == 0.25,
-             "SAB 21800 ellipse curve consumes ordered center, frame, and ratio fields");
-
-    const double ellipseQuarterTurn = std::acos(-1.0) / 2.0;
-    DRW_Coord evaluatedEllipseStart;
-    DRW_Coord evaluatedEllipseQuarter;
-    DRW_Coord evaluatedEllipseHalf;
-    const bool parserFedEllipseStart = projectedEllipseCurve
-        && drw_evaluateAcisEllipseCurve(
-            *projectedEllipseCurve, 0.0, 0.0, evaluatedEllipseStart);
-    const bool parserFedEllipseQuarter = projectedEllipseCurve
-        && drw_evaluateAcisEllipseCurve(
-            *projectedEllipseCurve, ellipseQuarterTurn, 0.0,
-            evaluatedEllipseQuarter);
-    const bool parserFedEllipseHalf = projectedEllipseCurve
-        && drw_evaluateAcisEllipseCurve(
-            *projectedEllipseCurve, std::acos(-1.0), 0.0,
-            evaluatedEllipseHalf);
-    t.expect(parserFedEllipseStart && parserFedEllipseQuarter
-                 && parserFedEllipseHalf
-                 && acisCoordNear(evaluatedEllipseStart, 18.0, 15.0, 16.0)
-                 && acisCoordNear(evaluatedEllipseQuarter,
-                                  14.0, 16.0, 16.0)
-                 && acisCoordNear(evaluatedEllipseHalf,
-                                  10.0, 15.0, 16.0),
-             "Parser-fed ellipse evaluator follows center + major*cos + right-handed minor*sin");
-
-    DRW_Coord projectedEllipseMajor;
-    DRW_Coord projectedEllipseMinor;
-    DRW_Coord projectedEllipseInterior;
-    DRW_Coord projectedEllipseCusp;
-    DRW_Coord projectedEllipseBoundary;
-    const bool ellipseMajorProjection = projectedEllipseCurve
-        && drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(20.0, 15.0, 19.0), 0.0,
-            projectedEllipseMajor);
-    const bool ellipseMinorProjection = projectedEllipseCurve
-        && drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 17.0, 16.0), 0.0,
-            projectedEllipseMinor);
-    const bool ellipseInteriorProjection = projectedEllipseCurve
-        && drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 15.5, 16.0), 0.0,
-            projectedEllipseInterior);
-    const bool ellipseCuspProjection = projectedEllipseCurve
-        && drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(17.75, 15.0, 16.0), 0.0,
-            projectedEllipseCusp);
-    const bool ellipseBoundaryProjection = projectedEllipseCurve
-        && drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, evaluatedEllipseQuarter, 0.0,
-            projectedEllipseBoundary);
-    DRW_AcisEdge tinyEllipse;
-    tinyEllipse.hasCurve = true;
-    tinyEllipse.curveType = DRW_AcisCurve::Ellipse;
-    tinyEllipse.p0 = DRW_Coord(0.0, 0.0, 0.0);
-    tinyEllipse.p1 = DRW_Coord(0.0, 0.0, 1.0);
-    tinyEllipse.p2 = DRW_Coord(1e-100, 0.0, 0.0);
-    tinyEllipse.ratio = 1.0;
-    DRW_Coord projectedTinyEllipse;
-    const bool tinyEllipseProjection = drw_projectPointToAcisEllipseCurve(
-        tinyEllipse, DRW_Coord(1.0, 0.0, 0.0), 0.0,
-        projectedTinyEllipse);
-    DRW_Coord unchangedEllipseProjection(71.0, 72.0, 73.0);
-    const bool ellipseAmbiguityRefused = projectedEllipseCurve
-        && !drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(15.0, 15.0, 16.0), 0.0,
-            unchangedEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-            unchangedEllipseProjection)
-        && unchangedEllipseProjection.x == 71.0
-        && unchangedEllipseProjection.y == 72.0
-        && unchangedEllipseProjection.z == 73.0;
-    t.expect(ellipseMajorProjection && ellipseMinorProjection
-                 && ellipseInteriorProjection && ellipseCuspProjection
-                 && ellipseBoundaryProjection && tinyEllipseProjection
-                 && ellipseAmbiguityRefused
-                 && acisCoordNear(projectedEllipseMajor, 18.0, 15.0, 16.0)
-                 && acisCoordNear(projectedEllipseMinor, 14.0, 16.0, 16.0)
-                 && acisCoordNear(projectedEllipseInterior,
-                                  14.0, 16.0, 16.0)
-                 && acisCoordNear(projectedEllipseCusp, 18.0, 15.0, 16.0)
-                 && acisCoordNear(projectedEllipseBoundary,
-                                  evaluatedEllipseQuarter.x,
-                                  evaluatedEllipseQuarter.y,
-                                  evaluatedEllipseQuarter.z)
-                 && std::fabs(projectedTinyEllipse.x / 1e-100 - 1.0)
-                        < 1e-12
-                 && projectedTinyEllipse.y == 0.0
-                 && projectedTinyEllipse.z == 0.0,
-             "Parser-fed ellipse projection finds the closest full-locus point and refuses nonunique medial-axis cases atomically");
-
-    bool ellipseProjectionGridOk = projectedEllipseCurve != nullptr;
-    const double ellipseQueryX[] = {
-        -6.0, -3.9, -3.75, -3.0, -1.0, 0.0, 1.0, 3.0, 3.75, 3.9, 6.0};
-    const double ellipseQueryY[] = {-2.0, -0.5, 0.0, 0.5, 2.0};
-    const double fullTurn = 2.0 * std::acos(-1.0);
-    for (double queryX : ellipseQueryX) {
-        for (double queryY : ellipseQueryY) {
-            const DRW_Coord query(14.0 + queryX, 15.0 + queryY, 16.75);
-            DRW_Coord candidate(91.0, 92.0, 93.0);
-            const bool projected = projectedEllipseCurve
-                && drw_projectPointToAcisEllipseCurve(
-                    *projectedEllipseCurve, query, 0.0, candidate);
-            const bool medialAxisAmbiguity = queryY == 0.0
-                && std::fabs(queryX) < 3.75;
-            if (medialAxisAmbiguity) {
-                ellipseProjectionGridOk = ellipseProjectionGridOk
-                    && !projected && candidate.x == 91.0
-                    && candidate.y == 92.0 && candidate.z == 93.0;
-                continue;
-            }
-            if (!projected) {
-                ellipseProjectionGridOk = false;
-                continue;
-            }
-            const double candidateDx = candidate.x - query.x;
-            const double candidateDy = candidate.y - query.y;
-            const double candidateDz = candidate.z - query.z;
-            const double candidateDistanceSquared = candidateDx * candidateDx
-                + candidateDy * candidateDy + candidateDz * candidateDz;
-            double sampledDistanceSquared =
-                std::numeric_limits<double>::infinity();
-            for (unsigned int sample = 0u; sample < 1024u; ++sample) {
-                DRW_Coord sampledPoint;
-                const double parameter = fullTurn
-                    * static_cast<double>(sample) / 1024.0;
-                if (!drw_evaluateAcisEllipseCurve(
-                        *projectedEllipseCurve, parameter, 0.0,
-                        sampledPoint)) {
-                    ellipseProjectionGridOk = false;
-                    break;
-                }
-                const double dx = sampledPoint.x - query.x;
-                const double dy = sampledPoint.y - query.y;
-                const double dz = sampledPoint.z - query.z;
-                sampledDistanceSquared = std::min(
-                    sampledDistanceSquared,
-                    dx * dx + dy * dy + dz * dz);
-            }
-            ellipseProjectionGridOk = ellipseProjectionGridOk
-                && candidateDistanceSquared
-                    <= sampledDistanceSquared + 1e-10;
-        }
-    }
-    t.expect(ellipseProjectionGridOk,
-             "Ellipse projection agrees with a dense generated full-locus minimum grid and refuses the medial axis");
-
-    DRW_AcisEdge circularEllipse;
-    if (projectedEllipseCurve)
-        circularEllipse = *projectedEllipseCurve;
-    circularEllipse.ratio = 1.0;
-    DRW_AcisEdge invalidProximityEllipse = circularEllipse;
-    invalidProximityEllipse.curveType = DRW_AcisCurve::Straight;
-    const bool ellipseProximityOk = projectedEllipseCurve
-        && drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, evaluatedEllipseQuarter, 0.0, 0.0)
-        && drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 16.0, 19.0), 0.0, 3.0)
-        && !drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 16.0, 19.0), 0.0,
-            2.999)
-        && drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 15.0, 16.0), 0.0, 1.0)
-        && !drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-            0.999)
-        && drw_pointWithinToleranceOfAcisEllipseCurve(
-            circularEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0, 4.0)
-        && !drw_pointWithinToleranceOfAcisEllipseCurve(
-            circularEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0, 3.999)
-        && !drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, evaluatedEllipseQuarter, 0.0, -1.0)
-        && !drw_pointWithinToleranceOfAcisEllipseCurve(
-            *projectedEllipseCurve, evaluatedEllipseQuarter,
-            std::numeric_limits<double>::infinity(), 1.0)
-        && !drw_pointWithinToleranceOfAcisEllipseCurve(
-            invalidProximityEllipse, evaluatedEllipseQuarter, 0.0, 1.0);
-    t.expect(ellipseProximityOk,
-             "Ellipse proximity uses explicit inclusive tolerances and reports distance for tied closest points");
-
-    DRW_AcisEdge ellipseEdgeEndpoints;
-    if (projectedEllipseCurve)
-        ellipseEdgeEndpoints = *projectedEllipseCurve;
-    DRW_Coord ellipseEdgeStart;
-    DRW_Coord ellipseEdgeEnd;
-    const bool ellipseEdgeEndpointsEvaluated =
-        projectedEllipseCurve
-        && drw_evaluateAcisEllipseCurve(
-            ellipseEdgeEndpoints, 0.0, 0.0, ellipseEdgeStart)
-        && drw_evaluateAcisEllipseCurve(
-            ellipseEdgeEndpoints, ellipseQuarterTurn, 0.0,
-            ellipseEdgeEnd);
-    ellipseEdgeEndpoints.start = ellipseEdgeStart;
-    ellipseEdgeEndpoints.end = ellipseEdgeEnd;
-    ellipseEdgeEndpoints.hasStart = true;
-    ellipseEdgeEndpoints.hasEnd = true;
-    DRW_AcisEdge offCurveEllipseEdgeEndpoint = ellipseEdgeEndpoints;
-    offCurveEllipseEdgeEndpoint.end.z += 0.25;
-    DRW_AcisEdge missingEllipseEdgeEndpoint = ellipseEdgeEndpoints;
-    missingEllipseEdgeEndpoint.hasStart = false;
-    DRW_AcisEdge wrongTypeEllipseEdge = ellipseEdgeEndpoints;
-    wrongTypeEllipseEdge.curveType = DRW_AcisCurve::Straight;
-    t.expect(ellipseEdgeEndpointsEvaluated
-                 && drw_acisEllipseEdgeEndpointsWithinTolerance(
-                     ellipseEdgeEndpoints, 0.0, 0.0),
-             "Parser-fed ellipse edge endpoints on the analytic locus pass zero tolerance");
-    t.expect(drw_acisEllipseEdgeEndpointsWithinTolerance(
-                 offCurveEllipseEdgeEndpoint, 0.0, 0.25)
-                 && !drw_acisEllipseEdgeEndpointsWithinTolerance(
-                     offCurveEllipseEdgeEndpoint, 0.0, 0.249),
-             "Ellipse edge endpoint incidence honors its inclusive explicit distance boundary");
-    t.expect(!drw_acisEllipseEdgeEndpointsWithinTolerance(
-                 missingEllipseEdgeEndpoint, 0.0, 0.0)
-                 && !drw_acisEllipseEdgeEndpointsWithinTolerance(
-                     ellipseEdgeEndpoints, -1.0, 0.0)
-                 && !drw_acisEllipseEdgeEndpointsWithinTolerance(
-                     ellipseEdgeEndpoints, 0.0, -1.0)
-                 && !drw_acisEllipseEdgeEndpointsWithinTolerance(
-                     wrongTypeEllipseEdge, 0.0, 0.0),
-             "Ellipse edge endpoint incidence rejects absent endpoints, invalid tolerances, and non-ellipse profiles");
-
-    DRW_AcisEdge nonUnitNormalEllipse;
-    if (projectedEllipseCurve)
-        nonUnitNormalEllipse = *projectedEllipseCurve;
-    nonUnitNormalEllipse.p1 = DRW_Coord(0.0, 0.0, 17.0);
-    DRW_Coord evaluatedNonUnitEllipse;
-    const bool nonUnitNormalEllipseOk = drw_evaluateAcisEllipseCurve(
-        nonUnitNormalEllipse, ellipseQuarterTurn, 0.0,
-        evaluatedNonUnitEllipse);
-    DRW_AcisEdge alternateRatioEllipse = nonUnitNormalEllipse;
-    alternateRatioEllipse.ratio = 0.5;
-    DRW_Coord evaluatedAlternateRatioEllipse;
-    const bool alternateRatioEllipseOk = drw_evaluateAcisEllipseCurve(
-        alternateRatioEllipse, ellipseQuarterTurn, 0.0,
-        evaluatedAlternateRatioEllipse);
-    DRW_AcisEdge swappedAxisEllipse = nonUnitNormalEllipse;
-    swappedAxisEllipse.ratio = 2.0;
-    DRW_Coord projectedSwappedAxisEllipse;
-    const bool swappedAxisEllipseOk = drw_projectPointToAcisEllipseCurve(
-        swappedAxisEllipse, DRW_Coord(14.0, 25.0, 16.0), 0.0,
-        projectedSwappedAxisEllipse);
-    t.expect(nonUnitNormalEllipseOk && alternateRatioEllipseOk
-                 && swappedAxisEllipseOk
-                 && acisCoordNear(evaluatedNonUnitEllipse,
-                                  14.0, 16.0, 16.0)
-                 && acisCoordNear(evaluatedAlternateRatioEllipse,
-                                  14.0, 17.0, 16.0)
-                 && acisCoordNear(projectedSwappedAxisEllipse,
-                                  14.0, 23.0, 16.0),
-             "Ellipse operations normalize the frame, scale the minor radius, and sort axes when the ratio exceeds one");
-
-    DRW_AcisEdge obliqueEllipse = nonUnitNormalEllipse;
-    obliqueEllipse.p1 = DRW_Coord(5.0, 5.0, 5.0);
-    obliqueEllipse.p2 = DRW_Coord(3.0, -3.0, 0.0);
-    DRW_Coord evaluatedObliqueEllipse;
-    const bool obliqueEllipseOk = drw_evaluateAcisEllipseCurve(
-        obliqueEllipse, ellipseQuarterTurn, 1e-14,
-        evaluatedObliqueEllipse);
-    const double inverseSqrt2 = 1.0 / std::sqrt(2.0);
-    const double inverseSqrt3 = 1.0 / std::sqrt(3.0);
-    DRW_Coord projectedObliqueEllipse;
-    const bool obliqueEllipseProjectionOk =
-        drw_projectPointToAcisEllipseCurve(
-            obliqueEllipse,
-            DRW_Coord(14.0 + 6.0 * inverseSqrt2
-                              + 2.0 * inverseSqrt3,
-                      15.0 - 6.0 * inverseSqrt2
-                              + 2.0 * inverseSqrt3,
-                      16.0 + 2.0 * inverseSqrt3),
-            1e-14, projectedObliqueEllipse);
-    const double obliqueMinorComponent = std::sqrt(3.0) / 4.0;
-    t.expect(obliqueEllipseOk && obliqueEllipseProjectionOk
-                 && acisCoordNear(evaluatedObliqueEllipse,
-                                  14.0 + obliqueMinorComponent,
-                                  15.0 + obliqueMinorComponent,
-                                  16.0 - 2.0 * obliqueMinorComponent)
-                 && acisCoordNear(projectedObliqueEllipse,
-                                  17.0, 12.0, 16.0),
-             "Ellipse evaluation and projection handle an oblique non-unit normal and major axis");
-
-    DRW_AcisEdge toleratedEllipseFrame = nonUnitNormalEllipse;
-    toleratedEllipseFrame.p2 = DRW_Coord(4.0, 0.0, 1e-9);
-    DRW_Coord evaluatedToleratedEllipseFrame;
-    const bool toleratedEllipseFrameOk = drw_evaluateAcisEllipseCurve(
-        toleratedEllipseFrame, 0.0, 1e-8,
-        evaluatedToleratedEllipseFrame);
-    DRW_Coord unchangedEllipseOutput(31.0, 32.0, 33.0);
-    const DRW_Coord originalEllipseOutput = unchangedEllipseOutput;
-    DRW_AcisEdge zeroRatioEllipse = nonUnitNormalEllipse;
-    zeroRatioEllipse.ratio = 0.0;
-    DRW_AcisEdge wrongTypeEllipse = nonUnitNormalEllipse;
-    wrongTypeEllipse.curveType = DRW_AcisCurve::Straight;
-    DRW_AcisEdge parallelFrameEllipse = nonUnitNormalEllipse;
-    parallelFrameEllipse.p2 = DRW_Coord(0.0, 0.0, 4.0);
-    const bool rejectedEllipseFrame = !drw_evaluateAcisEllipseCurve(
-        toleratedEllipseFrame, 0.0, 0.0, unchangedEllipseOutput);
-    const bool rejectedInvalidEllipseInputs =
-        !drw_evaluateAcisEllipseCurve(
-            nonUnitNormalEllipse, std::numeric_limits<double>::quiet_NaN(),
-            0.0, unchangedEllipseOutput)
-        && !drw_evaluateAcisEllipseCurve(
-            nonUnitNormalEllipse, 0.0,
-            std::numeric_limits<double>::infinity(), unchangedEllipseOutput)
-        && !drw_evaluateAcisEllipseCurve(
-            nonUnitNormalEllipse, 0.0, -1.0, unchangedEllipseOutput)
-        && !drw_evaluateAcisEllipseCurve(
-            zeroRatioEllipse, 0.0, 0.0, unchangedEllipseOutput)
-        && !drw_evaluateAcisEllipseCurve(
-            wrongTypeEllipse, 0.0, 0.0, unchangedEllipseOutput)
-        && !drw_evaluateAcisEllipseCurve(
-            parallelFrameEllipse, 0.0, 1.0, unchangedEllipseOutput)
-        && unchangedEllipseOutput.x == originalEllipseOutput.x
-        && unchangedEllipseOutput.y == originalEllipseOutput.y
-        && unchangedEllipseOutput.z == originalEllipseOutput.z;
-    DRW_Coord unchangedInvalidEllipseProjection(81.0, 82.0, 83.0);
-    DRW_AcisEdge overflowDeltaEllipse = nonUnitNormalEllipse;
-    overflowDeltaEllipse.p0.x = -std::numeric_limits<double>::max();
-    const bool rejectedInvalidEllipseProjection =
-        !drw_projectPointToAcisEllipseCurve(
-            zeroRatioEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-            unchangedInvalidEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            wrongTypeEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-            unchangedInvalidEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            nonUnitNormalEllipse,
-            DRW_Coord(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0),
-            0.0, unchangedInvalidEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            toleratedEllipseFrame, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-            unchangedInvalidEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0),
-            std::numeric_limits<double>::infinity(),
-            unchangedInvalidEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0), -1.0,
-            unchangedInvalidEllipseProjection)
-        && !drw_projectPointToAcisEllipseCurve(
-            overflowDeltaEllipse,
-            DRW_Coord(std::numeric_limits<double>::max(), 0.0, 0.0), 0.0,
-            unchangedInvalidEllipseProjection)
-        && unchangedInvalidEllipseProjection.x == 81.0
-        && unchangedInvalidEllipseProjection.y == 82.0
-        && unchangedInvalidEllipseProjection.z == 83.0;
-    t.expect(toleratedEllipseFrameOk && rejectedEllipseFrame
-                 && rejectedInvalidEllipseInputs
-                 && rejectedInvalidEllipseProjection
-                 && acisCoordNear(evaluatedToleratedEllipseFrame,
-                                  18.0, 15.0, 16.0),
-             "Ellipse evaluation and projection apply only the explicit frame tolerance and refuse invalid inputs atomically");
-
-    DRW_AcisEdge unrepresentableEllipse;
-    if (projectedEllipseCurve)
-        unrepresentableEllipse = *projectedEllipseCurve;
-    unrepresentableEllipse.p0.x = std::numeric_limits<double>::max();
-    unrepresentableEllipse.p2.x = std::numeric_limits<double>::max();
-    DRW_Coord unchangedOverflowEllipse(41.0, 42.0, 43.0);
-    const bool rejectedUnrepresentableEllipse =
-        !drw_evaluateAcisEllipseCurve(
-            unrepresentableEllipse, 0.0, 0.0,
-            unchangedOverflowEllipse)
-        && unchangedOverflowEllipse.x == 41.0
-        && unchangedOverflowEllipse.y == 42.0
-        && unchangedOverflowEllipse.z == 43.0;
-    DRW_AcisEdge cancellingEllipse;
-    if (projectedEllipseCurve)
-        cancellingEllipse = *projectedEllipseCurve;
-    cancellingEllipse.p0.x = std::numeric_limits<double>::max();
-    cancellingEllipse.p2.x = -std::numeric_limits<double>::max();
-    DRW_Coord cancelledEllipsePoint;
-    const bool largeEllipseCancellation = drw_evaluateAcisEllipseCurve(
-        cancellingEllipse, 0.0, 0.0, cancelledEllipsePoint);
-    DRW_AcisEdge smallCenterEllipseCancellation;
-    if (projectedEllipseCurve)
-        smallCenterEllipseCancellation = *projectedEllipseCurve;
-    smallCenterEllipseCancellation.p0 = DRW_Coord(1.25, -3.5, 2.75);
-    smallCenterEllipseCancellation.p1 = DRW_Coord(0.0, 0.0, 1.0);
-    const double ellipseCancellationRadius = std::ldexp(1.0, 996);
-    smallCenterEllipseCancellation.p2 = DRW_Coord(
-        ellipseCancellationRadius, ellipseCancellationRadius, 0.0);
-    const double ellipseCancellationParameter = std::acos(-1.0) / 4.0;
-    const double ellipseCancellationCosine =
-        std::cos(ellipseCancellationParameter);
-    const double ellipseCancellationSine =
-        std::sin(ellipseCancellationParameter);
-    smallCenterEllipseCancellation.ratio = ellipseCancellationCosine
-        / ellipseCancellationSine;
-    DRW_Coord smallCenterEllipsePoint;
-    const bool smallCenterEllipseCancellationOk = projectedEllipseCurve
-        && drw_evaluateAcisEllipseCurve(
-            smallCenterEllipseCancellation, ellipseCancellationParameter, 0.0,
-            smallCenterEllipsePoint);
-    t.expect(smallCenterEllipseCancellationOk,
-             "Ellipse evaluator accepts parser-fed large-radius cancellation control");
-    t.expect(std::fabs(smallCenterEllipsePoint.x - 1.25) < 1e-14,
-             "Ellipse evaluator retains small x center after opposing offsets cancel");
-    t.expect(std::fabs(smallCenterEllipsePoint.z - 2.75) < 1e-14,
-             "Ellipse evaluator retains small z center after opposing offsets cancel");
-    const double expectedEllipseCancellationY =
-        2.0 * ellipseCancellationRadius * ellipseCancellationCosine;
-    t.expect(std::fabs(smallCenterEllipsePoint.y
-                       / expectedEllipseCancellationY - 1.0) < 1e-15,
-             "Ellipse evaluator retains the finite summed large coordinate");
-    DRW_AcisEdge zeroNormalEllipse = nonUnitNormalEllipse;
-    zeroNormalEllipse.p1 = DRW_Coord();
-    t.expect(rejectedUnrepresentableEllipse
-                 && largeEllipseCancellation
-                 && cancelledEllipsePoint.x == 0.0
-                 && !drw_evaluateAcisEllipseCurve(
-                     zeroNormalEllipse, 0.0, 0.0,
-                     unchangedOverflowEllipse)
-                 && unchangedOverflowEllipse.x == 41.0
-                 && unchangedOverflowEllipse.y == 42.0
-                 && unchangedOverflowEllipse.z == 43.0,
-             "Ellipse evaluation preserves small centers across exact large-offset cancellation and refuses degenerate or unrepresentable results atomically");
-
-    const auto refusesMalformedScalarCurve = [&](AcisGraphFixture fixture) {
-        const std::vector<std::uint8_t> bytes = sab21800FromGraph(fixture.data);
-        DRW_SabData parsed;
-        const bool parsedOk = !bytes.empty()
-            && drw_parseSab(bytes.data(), bytes.size(), parsed);
-        const DRW_AcisModel malformedModel = drw_buildAcisModel(parsed);
-        std::vector<DRW_AcisBodyProjection> projections(1u);
-        DRW_AcisRootedProjectionReport report;
-        const bool projected = drw_extractAcisBodyWireframes(
-            malformedModel, projections, report);
-        return parsedOk && !projected && projections.empty()
-            && report.failure == DRW_AcisProjectionFailure::InvalidModel
-            && report.failedNodeIndex == unsupportedCurve;
-    };
-    AcisGraphFixture malformedStraightCurveFixture = complexFixture;
-    malformedStraightCurveFixture.data.records[
-        static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
-            "straight-curve",
-            {acisPointer(-1), acisLiteral("unexpected-field"),
-             acisLocation(11.0, 12.0, 13.0),
-             acisDirection(0.0, 1.0, 0.0)});
-    t.expect(refusesMalformedScalarCurve(
-                 malformedStraightCurveFixture),
-             "SAB 21800 straight curve refuses a shifted location token transactionally");
-
-    AcisGraphFixture malformedEllipseCurveFixture = complexFixture;
-    malformedEllipseCurveFixture.data.records[
-        static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
-            "ellipse-curve",
-            {acisPointer(-1), acisLocation(14.0, 15.0, 16.0),
-             acisLiteral("unexpected-field"),
-             acisDirection(0.0, 0.0, 1.0),
-             acisDirection(4.0, 0.0, 0.0), acisDouble(0.25)});
-    t.expect(refusesMalformedScalarCurve(
-                 malformedEllipseCurveFixture),
-             "SAB 21800 ellipse curve refuses a shifted normal token transactionally");
-
-    const DRW_AcisModel handBuiltSphereModel =
-        drw_buildAcisModel(sphereSurfaceFixture.data);
-    std::vector<DRW_AcisBodyProjection> handBuiltSphereProjections;
-    DRW_AcisRootedProjectionReport handBuiltSphereReport;
-    const bool handBuiltSphereProjected = drw_extractAcisBodyWireframes(
-        handBuiltSphereModel, handBuiltSphereProjections,
-        handBuiltSphereReport);
-    t.expect(handBuiltSphereProjected
-                 && handBuiltSphereProjections.size() == 1u
-                 && handBuiltSphereProjections.front()
-                        .wireframe.faces.front().hasSurface
-                 && handBuiltSphereProjections.front()
-                        .wireframe.faces.front().majorRadius == -7.5,
-             "caller-built sphere record without the 21800 shared prefix retains offset-zero projection");
-
-    AcisGraphFixture malformedPlaneFixture = complexFixture;
-    DRW_SabRecord& malformedPlaneRecord =
-        malformedPlaneFixture.data.records[
-            static_cast<std::size_t>(unsupportedSurface)];
-    malformedPlaneRecord.type = "plane-surface";
-    malformedPlaneRecord.tokens = acisRecord(
-        "plane-surface",
-        {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
-         acisLiteral("unexpected-field"),
-         acisDirection(0.0, 0.0, 1.0),
-         acisDirection(1.0, 0.0, 0.0)}).tokens;
-    const std::vector<std::uint8_t> malformedPlaneBytes =
-        sab21800FromGraph(malformedPlaneFixture.data);
-    DRW_SabData parsedMalformedPlane;
-    const bool malformedPlaneParsed = !malformedPlaneBytes.empty()
-        && drw_parseSab(malformedPlaneBytes.data(), malformedPlaneBytes.size(),
-                        parsedMalformedPlane);
-    const DRW_AcisModel malformedPlaneModel =
-        drw_buildAcisModel(parsedMalformedPlane);
-    std::vector<DRW_AcisBodyProjection> malformedPlaneProjections(1u);
-    DRW_AcisRootedProjectionReport malformedPlaneReport;
-    const bool malformedPlaneProjected = drw_extractAcisBodyWireframes(
-        malformedPlaneModel, malformedPlaneProjections,
-        malformedPlaneReport);
-    t.expect(malformedPlaneParsed && !malformedPlaneProjected
-                 && malformedPlaneProjections.empty()
-                 && malformedPlaneReport.failure
-                        == DRW_AcisProjectionFailure::InvalidModel
-                 && malformedPlaneReport.failedNodeIndex == unsupportedSurface,
-             "SAB 21800 plane surface refuses a shifted normal field rather than scanning past the malformed token");
-
-    AcisGraphFixture malformedTorusFixture = complexFixture;
-    DRW_SabRecord& malformedTorusRecord =
-        malformedTorusFixture.data.records[
-            static_cast<std::size_t>(unsupportedSurface)];
-    malformedTorusRecord.type = "torus-surface";
-    malformedTorusRecord.tokens = acisRecord(
-        "torus-surface",
-        {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
-         acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0),
-         acisDouble(10.0), acisDouble(2.0)}).tokens;
-    const std::vector<std::uint8_t> malformedTorusBytes =
-        sab21800FromGraph(malformedTorusFixture.data);
-    DRW_SabData parsedMalformedTorus;
-    const bool malformedTorusParsed = !malformedTorusBytes.empty()
-        && drw_parseSab(malformedTorusBytes.data(),
-                        malformedTorusBytes.size(), parsedMalformedTorus);
-    const DRW_AcisModel malformedTorusModel =
-        drw_buildAcisModel(parsedMalformedTorus);
-    std::vector<DRW_AcisBodyProjection> malformedTorusProjections(1u);
-    DRW_AcisRootedProjectionReport malformedTorusReport;
-    const bool malformedTorusProjected = drw_extractAcisBodyWireframes(
-        malformedTorusModel, malformedTorusProjections,
-        malformedTorusReport);
-    t.expect(malformedTorusParsed && !malformedTorusProjected
-                 && malformedTorusProjections.empty()
-                 && malformedTorusReport.failure
-                        == DRW_AcisProjectionFailure::InvalidModel
-                 && malformedTorusReport.failedNodeIndex == unsupportedSurface,
-             "SAB 21800 torus surface refuses a U direction before its radius pair");
-
-    AcisGraphFixture shiftedSphereFieldFixture = sphereSurfaceFixture;
-    DRW_SabRecord& shiftedSphereFieldRecord =
-        shiftedSphereFieldFixture.data.records[
-            static_cast<std::size_t>(unsupportedSurface)];
-    shiftedSphereFieldRecord.tokens = acisRecord(
-        "sphere-surface",
-        {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
-         acisLiteral("unexpected-field"),
-         acisDirection(0.0, 1.0, 0.0),
-         acisDirection(0.0, 0.0, 1.0), acisDouble(123.0)}).tokens;
-    const std::vector<std::uint8_t> shiftedSphereFieldBytes =
-        sab21800FromGraph(shiftedSphereFieldFixture.data);
-    DRW_SabData parsedShiftedSphereField;
-    const bool shiftedSphereFieldParsed =
-        !shiftedSphereFieldBytes.empty()
-        && drw_parseSab(shiftedSphereFieldBytes.data(),
-                        shiftedSphereFieldBytes.size(),
-                        parsedShiftedSphereField);
-    const DRW_AcisModel shiftedSphereFieldModel =
-        drw_buildAcisModel(parsedShiftedSphereField);
-    std::vector<DRW_AcisBodyProjection> shiftedSphereFieldProjections(1u);
-    DRW_AcisRootedProjectionReport shiftedSphereFieldReport;
-    const bool shiftedSphereFieldProjected = drw_extractAcisBodyWireframes(
-        shiftedSphereFieldModel, shiftedSphereFieldProjections,
-        shiftedSphereFieldReport);
-    t.expect(shiftedSphereFieldParsed && !shiftedSphereFieldProjected
-                 && shiftedSphereFieldProjections.empty()
-                 && shiftedSphereFieldReport.failure
-                        == DRW_AcisProjectionFailure::InvalidModel,
-             "SAB 21800 sphere surface refuses a skipped malformed field instead of binding a later radius token");
-    t.expect(shiftedSphereFieldReport.failedNodeIndex == unsupportedSurface,
-             "SAB 21800 malformed sphere surface reports the exact failing surface node");
-
-    AcisGraphFixture truncatedSphereFixture = sphereSurfaceFixture;
-    DRW_SabRecord& truncatedSphereRecord =
-        truncatedSphereFixture.data.records[
-            static_cast<std::size_t>(unsupportedSurface)];
-    truncatedSphereRecord.tokens = acisRecord(
-        "sphere-surface",
-        {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
-         acisDouble(7.5), acisDirection(0.0, 1.0, 0.0)}).tokens;
-    const std::vector<std::uint8_t> truncatedSphereBytes =
-        sab21800FromGraph(truncatedSphereFixture.data);
-    DRW_SabData parsedTruncatedSphere;
-    const bool truncatedSphereParsed = !truncatedSphereBytes.empty()
-        && drw_parseSab(truncatedSphereBytes.data(), truncatedSphereBytes.size(),
-                        parsedTruncatedSphere);
-    const DRW_AcisModel truncatedSphereModel =
-        drw_buildAcisModel(parsedTruncatedSphere);
-    std::vector<DRW_AcisBodyProjection> truncatedSphereProjections(1u);
-    DRW_AcisRootedProjectionReport truncatedSphereReport;
-    const bool truncatedSphereProjected = drw_extractAcisBodyWireframes(
-        truncatedSphereModel, truncatedSphereProjections,
-        truncatedSphereReport);
-    t.expect(truncatedSphereParsed && !truncatedSphereProjected
-                 && truncatedSphereProjections.empty()
-                 && truncatedSphereReport.failure
-                        == DRW_AcisProjectionFailure::InvalidModel,
-             "SAB 21800 sphere surface refuses a missing pole vector transactionally");
-    t.expect(truncatedSphereReport.failedNodeIndex == unsupportedSurface,
-             "SAB 21800 truncated sphere surface reports the exact failing surface node");
-
-    struct SphereNonFiniteField {
-        const char* name;
-        std::size_t tokenIndex;
-        int component;
-    };
-    const std::array<SphereNonFiniteField, 10> sphereNonFiniteFields {{
-        {"center.x", 2u, 0}, {"center.y", 2u, 1}, {"center.z", 2u, 2},
-        {"radius", 3u, -1},
-        {"u-direction.x", 4u, 0}, {"u-direction.y", 4u, 1},
-        {"u-direction.z", 4u, 2},
-        {"pole-direction.x", 5u, 0}, {"pole-direction.y", 5u, 1},
-        {"pole-direction.z", 5u, 2}
+struct AcisRootedBodyProjectionBaseState {
+    SyntheticAcisBody first;
+    SyntheticAcisBody second;
+    DRW_AcisModel model;
+    std::vector<DRW_AcisBodyProjection> projections;
+    DRW_AcisRootedProjectionReport report;
+    std::array<double, 12> expectedTransformComponents {{
+        11.0, 22.0, 33.0, 44.0, 55.0, 66.0,
+        77.0, 88.0, 99.0, 111.0, 122.0, 133.0
     }};
-    const std::array<std::pair<const char*, double>, 3> nonFiniteValues {{
-        {"NaN", std::numeric_limits<double>::quiet_NaN()},
-        {"+infinity", std::numeric_limits<double>::infinity()},
-        {"-infinity", -std::numeric_limits<double>::infinity()}
-    }};
-    for (const SphereNonFiniteField& field : sphereNonFiniteFields) {
-        for (const auto& invalidValue : nonFiniteValues) {
-            AcisGraphFixture invalidSphereFixture = sphereSurfaceFixture;
-            DRW_SabRecord& invalidSphereRecord =
-                invalidSphereFixture.data.records[
-                    static_cast<std::size_t>(unsupportedSurface)];
-            bool fieldPresent = field.tokenIndex
-                < invalidSphereRecord.tokens.size();
-            if (fieldPresent) {
-                DRW_SabToken& token =
-                    invalidSphereRecord.tokens[field.tokenIndex];
-                if (field.component < 0) {
-                    fieldPresent = token.tag == DRW_SabTag::Double;
-                    if (fieldPresent)
-                        token.dval = invalidValue.second;
-                } else {
-                    fieldPresent = token.tag == DRW_SabTag::LocationVec
-                        || token.tag == DRW_SabTag::DirectionVec;
-                    if (fieldPresent) {
-                        double* components[] = {
-                            &token.vec.x, &token.vec.y, &token.vec.z
-                        };
-                        *components[field.component] = invalidValue.second;
-                    }
-                }
+};
+
+AcisRootedBodyProjectionBaseState makeAcisRootedBodyProjectionBase() {
+    AcisRootedBodyProjectionBaseState state;
+    AcisGraphFixture fixture;
+    state.first = addSyntheticAcisBody(fixture, 1.25);
+    state.second = addSyntheticAcisBody(fixture, 101.25);
+    fixture.addNode("vertex", 3u);
+    fixture.addNode("edge", 5u);
+    fixture.addNode("face", 6u);
+    state.model = drw_buildAcisModel(fixture.data);
+    return state;
+}
+
+bool testAcisRootedBodyProjectionBase(TestContext& t,
+                                      AcisRootedBodyProjectionBaseState& base) {
+    const SyntheticAcisBody& first = base.first;
+    const SyntheticAcisBody& second = base.second;
+    const DRW_AcisModel& model = base.model;
+    std::vector<DRW_AcisBodyProjection>& projections = base.projections;
+    DRW_AcisRootedProjectionReport& report = base.report;
+    const auto& expectedTransformComponents = base.expectedTransformComponents;
+    t.expect(drw_extractAcisBodyWireframes(model, projections, report)
+                 && report.failure == DRW_AcisProjectionFailure::NoFailure
+                 && report.bodyCount == 2u
+                 && report.multiplyRootedNodeCount == 0u
+                 && report.verticesOutsideBodyRoots == 1u
+                 && report.edgesOutsideBodyRoots == 1u
+                 && report.facesOutsideBodyRoots == 1u
+                 && projections.size() == 2u,
+             "ACIS rooted projection isolates two bodies and counts outside nodes");
+    if (projections.size() != 2u)
+        return false;
+
+    const DRW_AcisBodyProjection& firstProjection = projections[0];
+    const DRW_AcisBodyProjection& secondProjection = projections[1];
+    DRW_AcisModel nullCoedgeEdge = model;
+    setModelPointer(nullCoedgeEdge, first.coedge, 4u, -1);
+    std::vector<DRW_AcisBodyProjection> nullCoedgeEdgeProjections;
+    DRW_AcisRootedProjectionReport nullCoedgeEdgeReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 nullCoedgeEdge, nullCoedgeEdgeProjections,
+                 nullCoedgeEdgeReport)
+                 && nullCoedgeEdgeProjections.size() == 2u
+                 && !nullCoedgeEdgeProjections.front().wireframe.faces.empty()
+                 && !nullCoedgeEdgeProjections.front().wireframe.faces.front()
+                         .loops.empty()
+                 && nullCoedgeEdgeProjections.front().wireframe.faces.front()
+                         .loops.front().coedgeNodeIndices
+                    == std::vector<int>{first.coedge}
+                 && nullCoedgeEdgeProjections.front().wireframe.faces.front()
+                         .loops.front().coedgeEdgeNodeIndices
+                    == std::vector<int>{-1}
+                 && drw_acisProjectionCoverage(
+                        nullCoedgeEdgeProjections.front())
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS face-loop edge incidence preserves a null coedge edge slot");
+    DRW_AcisModel nullCoedgeLoop = model;
+    setModelPointer(nullCoedgeLoop, first.coedge, 5u, -1);
+    std::vector<DRW_AcisBodyProjection> nullCoedgeLoopProjections;
+    DRW_AcisRootedProjectionReport nullCoedgeLoopReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 nullCoedgeLoop, nullCoedgeLoopProjections,
+                 nullCoedgeLoopReport)
+                 && nullCoedgeLoopProjections.size() == 2u
+                 && !nullCoedgeLoopProjections.front().wireframe.faces.empty()
+                 && !nullCoedgeLoopProjections.front().wireframe.faces.front()
+                         .loops.empty()
+                 && nullCoedgeLoopProjections.front().wireframe.faces.front()
+                         .loops.front().coedgeLoopNodeIndices
+                    == std::vector<int>{-1}
+                 && drw_acisProjectionCoverage(
+                        nullCoedgeLoopProjections.front())
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS face-loop projection exposes a missing coedge owning-loop link");
+    t.expect(firstProjection.bodyNodeIndex == first.body
+                 && secondProjection.bodyNodeIndex == second.body
+                 && firstProjection.bodyGraphProjected
+                 && secondProjection.bodyGraphProjected
+                 && firstProjection.hasLumpChainObservation
+                 && firstProjection.lumpChainNullTerminated
+                 && firstProjection.lumpNodeIndices
+                    == std::vector<int>{first.lump}
+                 && firstProjection.lumpChainMatchesUseIndex
+                 && firstProjection.wireframe.vertices.size() == 2u
+                 && firstProjection.wireframe.edges.size() == 1u
+                 && firstProjection.wireframe.faces.size() == 1u
+                 && acisCoordNear(firstProjection.wireframe.vertices[0].point,
+                                  1.25, 2.0, 3.0)
+                 && acisCoordNear(secondProjection.wireframe.vertices[0].point,
+                                  101.25, 2.0, 3.0),
+             "ACIS rooted projections retain independent source identities and raw coordinates");
+    t.expect(firstProjection.wireframe.edges.size() == 1u
+                 && firstProjection.wireframe.edges.front().nodeIndex
+                        == first.edge
+                 && firstProjection.wireframe.edges.front()
+                        .startVertexNodeIndex == first.vertex0
+                 && firstProjection.wireframe.edges.front()
+                        .endVertexNodeIndex == first.vertex1
+                 && firstProjection.wireframe.edges.front().coedgeNodeIndex
+                        == first.coedge
+                 && firstProjection.wireframe.edges.front()
+                        .hasReciprocalCoedgeLink,
+             "ACIS rooted edge projection retains exact endpoint and reciprocal edge/coedge identities");
+    DRW_AcisModel nullEdgeCoedge = model;
+    setModelPointer(nullEdgeCoedge, first.edge, 3u, -1);
+    std::vector<DRW_AcisBodyProjection> nullEdgeCoedgeProjections;
+    DRW_AcisRootedProjectionReport nullEdgeCoedgeReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 nullEdgeCoedge, nullEdgeCoedgeProjections,
+                 nullEdgeCoedgeReport)
+                 && nullEdgeCoedgeProjections.size() == 2u
+                 && !nullEdgeCoedgeProjections.front().wireframe.edges.empty()
+                 && nullEdgeCoedgeProjections.front().wireframe.edges.front()
+                         .coedgeNodeIndex == -1
+                 && drw_acisProjectionCoverage(
+                        nullEdgeCoedgeProjections.front())
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted edge projection retains a null coedge pointer target as a known gap");
+    t.expect(firstProjection.bodyTransformNodeIndex == first.transform
+                 && firstProjection.report.bodyRootSelected
+                 && firstProjection.report.bodyTransformPresent
+                 && firstProjection.transform.sourceNodeIndex == first.transform
+                 && firstProjection.transform.pointerResolved
+                 && firstProjection.transform.state
+                        == DRW_AcisTransformState::ParsedUnapplied
+                 && firstProjection.transform.rawLiteralPresent
+                 && firstProjection.transform.rawLiteral
+                        == "11 22 33 44 55 66 77 88 99 111 122 133"
+                 && firstProjection.transform.rawLiteralTokenIndex == 1u
+                 && firstProjection.transform.rawTokens.size() == 5u
+                 && firstProjection.transform.rawTokens[2].ival == 7
+                 && std::fabs(
+                        firstProjection.transform.rawTokens[3].dval - 0.25)
+                        < 1e-9
+                 && firstProjection.transform.rawTokens[4].sval
+                        == "vendor-hint"
+                 && firstProjection.transform.candidateComponentsPresent
+                 && firstProjection.transform.candidateComponents
+                        == expectedTransformComponents
+                 && !firstProjection.report.bodyTransformsApplied
+                 && !firstProjection.report.sourceUnitScaleApplied
+                 && !firstProjection.report.brepValidityChecked
+                 && firstProjection.report.coordinateSpace
+                        == DRW_AcisCoordinateSpace::RawRecordValues,
+             "ACIS rooted projection reports transform presence without applying placement or units");
+    t.expect(firstProjection.coedgeNextCycleCount == 1u
+                 && firstProjection.coedgePartnerCycleCount == 1u
+                 && firstProjection.nextListCycleCount == 0u,
+             "ACIS rooted projection reports but preserves coedge cycles");
+    return true;
+}
+
+
+
+bool setProjectionGraphLinkTarget(
+        DRW_AcisBodyProjection& projection, int sourceNodeIndex,
+        std::size_t pointerOrdinal, int targetNodeIndex) {
+    for (DRW_AcisBodyGraphLink& link : projection.graphLinks) {
+        if (link.sourceNodeIndex == sourceNodeIndex
+            && link.pointerOrdinal == pointerOrdinal) {
+            link.targetNodeIndex = targetNodeIndex;
+            return true;
+        }
+    }
+    return false;
+}
+
+struct AcisRootedProjectionCoverageState {
+    bool projectionReady {false};
+    DRW_AcisBodyProjection noProjection;
+    DRW_AcisBodyProjection gapFreeSubset;
+};
+
+AcisRootedProjectionCoverageState makeAcisRootedProjectionCoverageState(
+        TestContext& t) {
+    AcisRootedProjectionCoverageState state;
+    AcisGraphFixture sourceLinkFixture;
+    const SyntheticAcisBody sourceLinkBody =
+        addSyntheticAcisBody(sourceLinkFixture, 1.25);
+    const int sourceLinkCurve = sourceLinkFixture.addNode(
+        "straight-curve", 1u,
+        {acisLocation(1.25, 2.0, 3.0), acisDirection(4.0, 3.0, 3.0)});
+    sourceLinkFixture.link(sourceLinkBody.edge, 4u, sourceLinkCurve);
+    const DRW_AcisModel sourceLinkModel =
+        drw_buildAcisModel(sourceLinkFixture.data);
+    std::vector<DRW_AcisBodyProjection> sourceLinkProjections;
+    DRW_AcisRootedProjectionReport sourceLinkReport;
+    const bool sourceLinkProjectionReady = drw_extractAcisBodyWireframes(
+        sourceLinkModel, sourceLinkProjections, sourceLinkReport)
+        && sourceLinkReport.failure == DRW_AcisProjectionFailure::NoFailure
+        && sourceLinkProjections.size() == 1u;
+    t.expect(sourceLinkProjectionReady,
+             "ACIS coverage positive control retains graph-linked analytic geometry");
+    DRW_AcisBodyProjection gapFreeSubset = sourceLinkProjectionReady
+        ? sourceLinkProjections.front() : DRW_AcisBodyProjection();
+    gapFreeSubset.report.edgesWithoutCurveFlag = 0u;
+    for (DRW_AcisFace& face : gapFreeSubset.wireframe.faces) {
+        for (DRW_AcisFaceLoop& loop : face.loops) {
+            for (std::size_t index = 0u;
+                 index < loop.coedgeNodeIndices.size(); ++index) {
+                loop.coedgeEdgeStartVertexNodeIndices[index] =
+                    sourceLinkBody.vertex0;
+                loop.coedgeEdgeEndVertexNodeIndices[index] =
+                    sourceLinkBody.vertex0;
+                loop.coedgeOrientedStartVertexNodeIndices[index] =
+                    sourceLinkBody.vertex0;
+                loop.coedgeOrientedEndVertexNodeIndices[index] =
+                    sourceLinkBody.vertex0;
             }
-
-            const std::vector<std::uint8_t> invalidSphereBytes =
-                sab21800FromGraph(invalidSphereFixture.data);
-            DRW_SabData parsedInvalidSphere;
-            const bool invalidSphereParsed = !invalidSphereBytes.empty()
-                && drw_parseSab(invalidSphereBytes.data(),
-                                invalidSphereBytes.size(), parsedInvalidSphere);
-            const DRW_AcisModel invalidSphereModel =
-                drw_buildAcisModel(parsedInvalidSphere);
-            std::vector<DRW_AcisBodyProjection> invalidSphereProjections(1u);
-            DRW_AcisRootedProjectionReport invalidSphereReport;
-            const bool invalidSphereProjected = drw_extractAcisBodyWireframes(
-                invalidSphereModel, invalidSphereProjections,
-                invalidSphereReport);
-            t.expect(fieldPresent && invalidSphereParsed
-                         && !invalidSphereProjected
-                         && invalidSphereProjections.empty()
-                         && invalidSphereReport.failure
-                                == DRW_AcisProjectionFailure::InvalidModel
-                         && invalidSphereReport.failedNodeIndex
-                                == unsupportedSurface,
-                     std::string("SAB 21800 sphere ") + field.name + "="
-                         + invalidValue.first
-                         + " is refused transactionally at its surface node");
+            loop.hasCoedgeEndpointChainObservation =
+                !loop.coedgeNodeIndices.empty()
+                && (loop.coedgeRingClosed || loop.coedgeRingOpen)
+                && loop.coedgeLinksReciprocal;
+            loop.coedgeEndpointChainContinuous =
+                loop.hasCoedgeEndpointChainObservation;
+            loop.coedgeEndpointDiscontinuityCount = 0u;
+            loop.firstCoedgeEndpointDiscontinuityNodeIndex = -1;
         }
     }
+    gapFreeSubset.hasLumpChainObservation = true;
+    gapFreeSubset.lumpChainNullTerminated = true;
+    gapFreeSubset.lumpChainCycleDetected = false;
+    gapFreeSubset.firstRepeatedLumpChainNodeIndex = -1;
+    gapFreeSubset.lumpChainUnclassifiedLinkCount = 0u;
+    gapFreeSubset.firstUnclassifiedLumpLinkSourceNodeIndex = -1;
+    gapFreeSubset.hasLumpUseIndexObservation = true;
+    gapFreeSubset.lumpUseIndexCoversParsedLumps = true;
+    gapFreeSubset.lumpUseIndexUnclassifiedLumpCount = 0u;
+    gapFreeSubset.firstUnclassifiedLumpOwnerNodeIndex = -1;
+    gapFreeSubset.lumpChainMatchesUseIndex = true;
+    for (DRW_AcisShell& shell : gapFreeSubset.wireframe.shells) {
+        // The fixture intentionally includes an unrelated face without a
+        // shell owner. Normalize that external-model census state here so the
+        // isolated coverage mutations start from a coherent positive shell.
+        shell.faceUseIndexCoversParsedFaces = true;
+        shell.faceUseIndexUnclassifiedFaceCount = 0u;
+        shell.firstUnclassifiedFaceOwnerNodeIndex = -1;
+        shell.faceChainMatchesUseIndex = true;
+    }
+    for (DRW_AcisLump& lump : gapFreeSubset.wireframe.lumps) {
+        lump.shellUseIndexCoversParsedShells = true;
+        lump.shellUseIndexUnclassifiedShellCount = 0u;
+        lump.firstUnclassifiedShellOwnerNodeIndex = -1;
+        lump.shellChainMatchesUseIndex = true;
+    }
+    state.projectionReady = sourceLinkProjectionReady;
+    state.gapFreeSubset = std::move(gapFreeSubset);
+    return state;
+}
 
-    AcisGraphFixture sharedUnsupportedSurfaceFixture = complexFixture;
-    const int sharedUnsupportedFace =
-        sharedUnsupportedSurfaceFixture.addNode("face", 6u);
-    const int sharedUnsupportedLoop =
-        sharedUnsupportedSurfaceFixture.addNode("loop", 4u);
-    sharedUnsupportedSurfaceFixture.link(
-        root.face, 1u, sharedUnsupportedFace);
-    sharedUnsupportedSurfaceFixture.link(
-        sharedUnsupportedFace, 2u, sharedUnsupportedLoop);
-    sharedUnsupportedSurfaceFixture.link(
-        sharedUnsupportedFace, 3u, root.shell);
-    sharedUnsupportedSurfaceFixture.link(
-        sharedUnsupportedFace, 5u, unsupportedSurface);
-    sharedUnsupportedSurfaceFixture.link(
-        sharedUnsupportedLoop, 3u, sharedUnsupportedFace);
-    const std::vector<std::uint8_t> sharedUnsupportedSurfaceBytes =
-        sab21800FromGraph(sharedUnsupportedSurfaceFixture.data);
-    DRW_SabData parsedSharedUnsupportedSurface;
-    const bool sharedUnsupportedSurfaceParsed =
-        !sharedUnsupportedSurfaceBytes.empty()
-        && drw_parseSab(sharedUnsupportedSurfaceBytes.data(),
-                        sharedUnsupportedSurfaceBytes.size(),
-                        parsedSharedUnsupportedSurface);
-    const DRW_AcisModel sharedUnsupportedSurfaceModel =
-        drw_buildAcisModel(parsedSharedUnsupportedSurface);
-    std::vector<DRW_AcisBodyProjection> sharedUnsupportedSurfaceProjections;
-    DRW_AcisRootedProjectionReport sharedUnsupportedSurfaceReport;
-    const bool sharedUnsupportedSurfaceProjected =
-        drw_extractAcisBodyWireframes(
-            sharedUnsupportedSurfaceModel,
-            sharedUnsupportedSurfaceProjections,
-            sharedUnsupportedSurfaceReport);
-    std::size_t sharedSurfaceReachableCount = 0u;
-    std::size_t sharedSurfaceFaceLinkCount = 0u;
-    bool sharedSurfaceFaceLinksMatch = true;
-    std::size_t sharedSurfaceOutgoingLinkCount = 0u;
-    bool sharedSurfaceNullSlotRetained = false;
-    if (sharedUnsupportedSurfaceProjections.size() == 1u) {
-        const DRW_AcisBodyProjection& projected =
-            sharedUnsupportedSurfaceProjections.front();
-        sharedSurfaceReachableCount = static_cast<std::size_t>(std::count(
-            projected.reachableNodeIndices.begin(),
-            projected.reachableNodeIndices.end(), unsupportedSurface));
-        for (const DRW_AcisBodyGraphLink& link : projected.graphLinks) {
-            if (link.pointerOrdinal != 5u
-                || link.targetNodeIndex != unsupportedSurface)
-                continue;
-            ++sharedSurfaceFaceLinkCount;
-            sharedSurfaceFaceLinksMatch = sharedSurfaceFaceLinksMatch
-                && (link.sourceNodeIndex == root.face
-                    || link.sourceNodeIndex == sharedUnsupportedFace);
+void testAcisRootedProjectionCoverageFlags(
+        TestContext& t, const AcisRootedBodyProjectionBaseState& base,
+        const AcisRootedProjectionCoverageState& state) {
+    const SyntheticAcisBody& first = base.first;
+    const DRW_AcisBodyProjection& firstProjection = base.projections.front();
+    const bool sourceLinkProjectionReady = state.projectionReady;
+    const DRW_AcisBodyProjection& noProjection = state.noProjection;
+    const DRW_AcisBodyProjection& gapFreeSubset = state.gapFreeSubset;
+    DRW_AcisBodyProjection reorderedGraphLinkGroups = gapFreeSubset;
+    std::stable_sort(
+        reorderedGraphLinkGroups.graphLinks.begin(),
+        reorderedGraphLinkGroups.graphLinks.end(),
+        [](const DRW_AcisBodyGraphLink& lhs,
+           const DRW_AcisBodyGraphLink& rhs) {
+            return lhs.sourceNodeIndex > rhs.sourceNodeIndex;
+        });
+    t.expect(sourceLinkProjectionReady
+                 && drw_acisProjectionCoverage(reorderedGraphLinkGroups)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps,
+             "ACIS coverage joins retained pointer rows by identity independent of source-group order");
+    const std::array<std::size_t DRW_AcisProjectionReport::*, 11>
+        knownGapCounters {{
+            &DRW_AcisProjectionReport::unsupportedPatternNodeCount,
+            &DRW_AcisProjectionReport::unsupportedWireNodeCount,
+            &DRW_AcisProjectionReport::unsupportedSubshellNodeCount,
+            &DRW_AcisProjectionReport::unsupportedPCurveNodeCount,
+            &DRW_AcisProjectionReport::unsupportedCurveNodeCount,
+            &DRW_AcisProjectionReport::unsupportedSurfaceNodeCount,
+            &DRW_AcisProjectionReport::verticesWithoutResolvedPoint,
+            &DRW_AcisProjectionReport::edgesWithoutResolvedEndpointPair,
+            &DRW_AcisProjectionReport::edgesWithoutCurveFlag,
+            &DRW_AcisProjectionReport::facesWithoutSurfaceFlag,
+            &DRW_AcisProjectionReport::facesWithoutLoop
+        }};
+    bool everyKnownGapDetected = true;
+    for (std::size_t DRW_AcisProjectionReport::*counter : knownGapCounters) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        candidate.report.*counter = 1u;
+        everyKnownGapDetected = everyKnownGapDetected
+            && drw_acisProjectionCoverage(candidate)
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+    }
+    t.expect(drw_acisProjectionCoverage(noProjection)
+                     == DRW_AcisProjectionCoverage::NotProjected
+                 && drw_acisProjectionCoverage(firstProjection)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(gapFreeSubset)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && everyKnownGapDetected
+                 && gapFreeSubset.report.bodyTransformPresent
+                 && !gapFreeSubset.report.bodyTransformsApplied
+                 && !gapFreeSubset.report.sourceUnitScaleApplied
+                 && !gapFreeSubset.report.brepValidityChecked,
+             "ACIS coverage classifies only known projection gaps, not transform, unit, or B-rep validity");
+    DRW_AcisBodyProjection missingBodyIdentity = gapFreeSubset;
+    missingBodyIdentity.bodyNodeIndex = -1;
+    DRW_AcisBodyProjection missingReachableBody = gapFreeSubset;
+    for (int& nodeIndex : missingReachableBody.reachableNodeIndices) {
+        if (nodeIndex == missingReachableBody.bodyNodeIndex)
+            nodeIndex = -1;
+    }
+    DRW_AcisBodyProjection staleModelNodeCount = gapFreeSubset;
+    ++staleModelNodeCount.report.modelNodeCount;
+    const std::array<std::size_t DRW_AcisProjectionReport::*, 3>
+        projectedGeometryCounts {{
+            &DRW_AcisProjectionReport::vertexCount,
+            &DRW_AcisProjectionReport::edgeCount,
+            &DRW_AcisProjectionReport::faceCount
+        }};
+    bool everyGeometryCountMismatchDetected = true;
+    for (std::size_t DRW_AcisProjectionReport::*count : projectedGeometryCounts) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        ++(candidate.report.*count);
+        everyGeometryCountMismatchDetected =
+            everyGeometryCountMismatchDetected
+            && drw_acisProjectionCoverage(candidate)
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+    }
+    DRW_AcisBodyProjection duplicateLumpRow = gapFreeSubset;
+    if (!duplicateLumpRow.wireframe.lumps.empty())
+        duplicateLumpRow.wireframe.lumps.push_back(
+            duplicateLumpRow.wireframe.lumps.front());
+    DRW_AcisBodyProjection duplicateShellRow = gapFreeSubset;
+    if (!duplicateShellRow.wireframe.shells.empty())
+        duplicateShellRow.wireframe.shells.push_back(
+            duplicateShellRow.wireframe.shells.front());
+    DRW_AcisBodyProjection duplicateFaceRow = gapFreeSubset;
+    if (!duplicateFaceRow.wireframe.faces.empty()) {
+        duplicateFaceRow.wireframe.faces.push_back(
+            duplicateFaceRow.wireframe.faces.front());
+        ++duplicateFaceRow.report.faceCount;
+    }
+    const bool hasRootedParentRows =
+        !gapFreeSubset.wireframe.lumps.empty()
+        && !gapFreeSubset.wireframe.shells.empty()
+        && !gapFreeSubset.wireframe.faces.empty();
+    DRW_AcisBodyProjection mismatchedLumpBody = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedShellLump = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedFaceShell = gapFreeSubset;
+    if (hasRootedParentRows) {
+        mismatchedLumpBody.wireframe.lumps.front().bodyNodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedShellLump.wireframe.shells.front().lumpNodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedFaceShell.wireframe.faces.front().shellNodeIndex =
+            std::numeric_limits<int>::max();
+    }
+    const bool hasRootedGeometryRows =
+        !gapFreeSubset.wireframe.vertices.empty()
+        && !gapFreeSubset.wireframe.edges.empty()
+        && !gapFreeSubset.wireframe.faces.empty()
+        && !gapFreeSubset.wireframe.faces.front().loops.empty();
+    bool hasTypedGraphLinkRows = false;
+    bool everyTypedGraphLinkMutationDetected = true;
+    if (hasRootedGeometryRows
+        && !gapFreeSubset.lumpNodeIndices.empty()
+        && !gapFreeSubset.wireframe.lumps.empty()
+        && !gapFreeSubset.wireframe.shells.empty()
+        && gapFreeSubset.bodyTransformNodeIndex >= 0
+        && !gapFreeSubset.wireframe.faces.front().loops.front()
+                .coedgeNodeIndices.empty()) {
+        const DRW_AcisFace& face = gapFreeSubset.wireframe.faces.front();
+        const DRW_AcisFaceLoop& loop = face.loops.front();
+        const DRW_AcisLump& lump = gapFreeSubset.wireframe.lumps.front();
+        const DRW_AcisShell& shell = gapFreeSubset.wireframe.shells.front();
+        const int bodyNodeIndex = gapFreeSubset.bodyNodeIndex;
+        const int coedgeNodeIndex = loop.coedgeNodeIndices.front();
+        const std::array<int, 21> linkSources {{
+            bodyNodeIndex, bodyNodeIndex,
+            lump.nodeIndex, lump.nodeIndex, lump.nodeIndex,
+            shell.nodeIndex, shell.nodeIndex, shell.nodeIndex,
+            face.nodeIndex, face.nodeIndex, face.nodeIndex, face.nodeIndex,
+            loop.nodeIndex, loop.nodeIndex, loop.nodeIndex,
+            coedgeNodeIndex, coedgeNodeIndex, coedgeNodeIndex,
+            coedgeNodeIndex, coedgeNodeIndex, coedgeNodeIndex
+        }};
+        const std::array<std::size_t, 21> linkOrdinals {{
+            1u, 3u,
+            1u, 2u, 3u,
+            1u, 3u, 5u,
+            1u, 2u, 3u, 5u,
+            1u, 2u, 3u,
+            1u, 2u, 3u, 4u, 5u, 6u
+        }};
+        hasTypedGraphLinkRows = true;
+        for (std::size_t index = 0u; index < linkSources.size(); ++index) {
+            DRW_AcisBodyProjection candidate = gapFreeSubset;
+            const bool changed = setProjectionGraphLinkTarget(
+                candidate, linkSources[index], linkOrdinals[index],
+                std::numeric_limits<int>::max());
+            hasTypedGraphLinkRows = hasTypedGraphLinkRows && changed;
+            everyTypedGraphLinkMutationDetected =
+                everyTypedGraphLinkMutationDetected && changed
+                && drw_acisProjectionCoverage(candidate)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
         }
-        for (const DRW_AcisBodyGraphLink& link : projected.graphLinks) {
-            if (link.sourceNodeIndex != unsupportedSurface)
-                continue;
-            ++sharedSurfaceOutgoingLinkCount;
-            sharedSurfaceNullSlotRetained =
-                sharedSurfaceNullSlotRetained
-                || (link.pointerOrdinal == 0u
-                    && link.targetNodeIndex == -1);
-        }
+    } else {
+        everyTypedGraphLinkMutationDetected = false;
     }
-    t.expect(sharedUnsupportedSurfaceParsed
-                 && sharedUnsupportedSurfaceProjected
-                 && sharedUnsupportedSurfaceReport.bodyCount == 1u
-                 && sharedUnsupportedSurfaceReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && sharedUnsupportedSurfaceProjections.size() == 1u
-                 && sharedUnsupportedSurfaceProjections.front()
-                        .wireframe.faces.size() == 2u
-                 && sharedUnsupportedSurfaceProjections.front()
-                        .report.unsupportedSurfaceNodeCount == 1u
-                 && sharedSurfaceReachableCount == 1u
-                 && sharedSurfaceFaceLinkCount == 2u
-                 && sharedSurfaceFaceLinksMatch
-                 && sharedSurfaceOutgoingLinkCount == 1u
-                 && sharedSurfaceNullSlotRetained
-                 && std::all_of(
-                     sharedUnsupportedSurfaceProjections.front()
-                         .wireframe.faces.begin(),
-                     sharedUnsupportedSurfaceProjections.front()
-                         .wireframe.faces.end(),
-                     [](const DRW_AcisFace& face) {
-                         return face.surfaceType == DRW_AcisSurface::Spline
-                             && !face.hasSurface;
-                     })
-                 && !sharedUnsupportedSurfaceProjections.front()
-                        .report.brepValidityChecked,
-             "SAB 21800 shared unsupported surface is counted once with incoming links and its raw null pointer row retained");
-
-    AcisGraphFixture noUnsupportedSurfaceRowFixture =
-        sharedUnsupportedSurfaceFixture;
-    DRW_SabRecord& noUnsupportedSurfaceRow =
-        noUnsupportedSurfaceRowFixture.data.records[
-            static_cast<std::size_t>(unsupportedSurface)];
-    const std::size_t surfacePointerCount = static_cast<std::size_t>(
-        std::count_if(noUnsupportedSurfaceRow.tokens.begin(),
-                      noUnsupportedSurfaceRow.tokens.end(),
-                      [](const DRW_SabToken& token) {
-                          return token.tag == DRW_SabTag::Pointer;
-                      }));
-    noUnsupportedSurfaceRow.tokens.erase(
-        std::remove_if(noUnsupportedSurfaceRow.tokens.begin(),
-                       noUnsupportedSurfaceRow.tokens.end(),
-                       [](const DRW_SabToken& token) {
-                           return token.tag == DRW_SabTag::Pointer;
-                       }),
-        noUnsupportedSurfaceRow.tokens.end());
-    const std::vector<std::uint8_t> noUnsupportedSurfaceRowBytes =
-        sab21800FromGraph(noUnsupportedSurfaceRowFixture.data);
-    DRW_SabData parsedNoUnsupportedSurfaceRow;
-    const bool noUnsupportedSurfaceRowParsed =
-        !noUnsupportedSurfaceRowBytes.empty()
-        && drw_parseSab(noUnsupportedSurfaceRowBytes.data(),
-                        noUnsupportedSurfaceRowBytes.size(),
-                        parsedNoUnsupportedSurfaceRow);
-    const DRW_AcisModel noUnsupportedSurfaceRowModel =
-        drw_buildAcisModel(parsedNoUnsupportedSurfaceRow);
-    const auto minimumOutputBudget = [](const DRW_AcisModel& model) {
-        const std::size_t invalidBudget =
-            std::numeric_limits<std::size_t>::max();
-        DRW_SabParseLimits defaults;
-        std::size_t low = 0u;
-        std::size_t high = defaults.maxOutputItems;
-        while (low < high) {
-            const std::size_t candidate = low + (high - low) / 2u;
-            DRW_SabParseLimits limits;
-            limits.maxOutputItems = candidate;
-            std::vector<DRW_AcisBodyProjection> projections;
-            DRW_AcisRootedProjectionReport report;
-            if (drw_extractAcisBodyWireframes(model, projections, report,
-                                              limits)) {
-                high = candidate;
-            } else if (report.failure
-                       == DRW_AcisProjectionFailure::ResourceLimit) {
-                low = candidate + 1u;
-            } else {
-                return invalidBudget;
-            }
-        }
-        DRW_SabParseLimits exactLimits;
-        exactLimits.maxOutputItems = low;
-        std::vector<DRW_AcisBodyProjection> exactProjections;
-        DRW_AcisRootedProjectionReport exactReport;
-        return drw_extractAcisBodyWireframes(
-                   model, exactProjections, exactReport, exactLimits)
-            ? low : invalidBudget;
-    };
-    const DRW_AcisModel complexCoedgeIdentityModel =
-        drw_buildAcisModel(complexFixture.data);
-    const std::size_t complexCoedgeIdentityBudget =
-        minimumOutputBudget(complexCoedgeIdentityModel);
-    DRW_SabParseLimits exactComplexCoedgeIdentityBudget;
-    exactComplexCoedgeIdentityBudget.maxOutputItems =
-        complexCoedgeIdentityBudget;
-    std::vector<DRW_AcisBodyProjection> exactComplexCoedgeIdentityProjections;
-    DRW_AcisRootedProjectionReport exactComplexCoedgeIdentityReport;
-    const bool exactComplexCoedgeIdentityProjected =
-        complexCoedgeIdentityBudget != std::numeric_limits<std::size_t>::max()
-        && drw_extractAcisBodyWireframes(
-            complexCoedgeIdentityModel,
-            exactComplexCoedgeIdentityProjections,
-            exactComplexCoedgeIdentityReport,
-            exactComplexCoedgeIdentityBudget);
-    DRW_SabParseLimits oneUnderComplexCoedgeIdentityBudget;
-    if (complexCoedgeIdentityBudget
-            != std::numeric_limits<std::size_t>::max()
-        && complexCoedgeIdentityBudget > 0u) {
-        oneUnderComplexCoedgeIdentityBudget.maxOutputItems =
-            complexCoedgeIdentityBudget - 1u;
-    }
-    std::vector<DRW_AcisBodyProjection>
-        rejectedComplexCoedgeIdentityProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedComplexCoedgeIdentityReport;
-    const bool oneUnderComplexCoedgeIdentityProjected =
-        drw_extractAcisBodyWireframes(
-            complexCoedgeIdentityModel,
-            rejectedComplexCoedgeIdentityProjections,
-            rejectedComplexCoedgeIdentityReport,
-            oneUnderComplexCoedgeIdentityBudget);
-    t.expect(exactComplexCoedgeIdentityProjected
-                 && exactComplexCoedgeIdentityProjections.size() == 1u
-                 && !exactComplexCoedgeIdentityProjections.front()
-                         .wireframe.faces.empty()
-                 && exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.faces.front().loops[1u]
-                        .coedgeNextNodeIndices
-                    == std::vector<int>{thirdCoedge, fourthCoedge,
-                                        root.coedge}
-                 && exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.faces.front().loops[1u]
-                        .coedgePreviousNodeIndices
-                    == std::vector<int>{fourthCoedge, root.coedge,
-                                        thirdCoedge}
-                 && exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.faces.front().loops[1u]
-                        .coedgePartnerNodeIndices
-                    == std::vector<int>{secondCoedge, fourthCoedge,
-                                        root.coedge}
-                 && !exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.edges.empty()
-                 && exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.edges.front()
-                        .coedgePartnerRingNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        thirdCoedge, fourthCoedge}
-                 && exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.edges.front()
-                        .coedgePartnerRingNextNodeIndices
-                    == std::vector<int>{secondCoedge, thirdCoedge,
-                                        fourthCoedge, root.coedge}
-                 && exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.edges.front()
-                        .coedgeEdgeUseNodeIndices
-                    == std::vector<int>{root.coedge, secondCoedge,
-                                        fourthCoedge}
-                 && !exactComplexCoedgeIdentityProjections.front()
-                        .wireframe.edges.front()
-                        .coedgePartnerRingMatchesEdgeUseIndex
-                 && !oneUnderComplexCoedgeIdentityProjected
-                 && rejectedComplexCoedgeIdentityProjections.empty()
-                 && rejectedComplexCoedgeIdentityReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS coedge next/previous/partner rows fit the exact output budget and refuse one item below it transactionally");
-    const std::size_t noUnsupportedSurfaceRowBudget =
-        minimumOutputBudget(noUnsupportedSurfaceRowModel);
-    const std::size_t sharedUnsupportedSurfaceBudget =
-        minimumOutputBudget(sharedUnsupportedSurfaceModel);
-    DRW_SabParseLimits oneUnderUnsupportedSurfaceBudget;
-    if (sharedUnsupportedSurfaceBudget
-        != std::numeric_limits<std::size_t>::max()
-        && sharedUnsupportedSurfaceBudget > 0u) {
-        oneUnderUnsupportedSurfaceBudget.maxOutputItems =
-            sharedUnsupportedSurfaceBudget - 1u;
-    }
-    std::vector<DRW_AcisBodyProjection>
-        rejectedUnsupportedSurfaceBudget(1u);
-    DRW_AcisRootedProjectionReport rejectedUnsupportedSurfaceBudgetReport;
-    const bool oneUnderUnsupportedSurfaceBudgetProjected =
-        drw_extractAcisBodyWireframes(
-            sharedUnsupportedSurfaceModel,
-            rejectedUnsupportedSurfaceBudget,
-            rejectedUnsupportedSurfaceBudgetReport,
-            oneUnderUnsupportedSurfaceBudget);
-    t.expect(surfacePointerCount == 1u
-                 && noUnsupportedSurfaceRowParsed
-                 && noUnsupportedSurfaceRowBudget
-                        != std::numeric_limits<std::size_t>::max()
-                 && sharedUnsupportedSurfaceBudget
-                        == noUnsupportedSurfaceRowBudget + 1u
-                 && !oneUnderUnsupportedSurfaceBudgetProjected
-                 && rejectedUnsupportedSurfaceBudget.empty()
-                 && rejectedUnsupportedSurfaceBudgetReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS rooted projection charges the retained unsupported-surface pointer row and refuses one output item below the exact bound");
-
-    AcisGraphFixture noSharedUnsupportedCurveRowFixture =
-        sharedUnsupportedAcrossBodiesFixture;
-    DRW_SabRecord& noSharedUnsupportedCurveRow =
-        noSharedUnsupportedCurveRowFixture.data.records[
-            static_cast<std::size_t>(sharedUnsupportedCurve)];
-    const std::size_t sharedCurvePointerCount = static_cast<std::size_t>(
-        std::count_if(noSharedUnsupportedCurveRow.tokens.begin(),
-                      noSharedUnsupportedCurveRow.tokens.end(),
-                      [](const DRW_SabToken& token) {
-                          return token.tag == DRW_SabTag::Pointer;
-                      }));
-    noSharedUnsupportedCurveRow.tokens.erase(
-        std::remove_if(noSharedUnsupportedCurveRow.tokens.begin(),
-                       noSharedUnsupportedCurveRow.tokens.end(),
-                       [](const DRW_SabToken& token) {
-                           return token.tag == DRW_SabTag::Pointer;
-                       }),
-        noSharedUnsupportedCurveRow.tokens.end());
-    const std::vector<std::uint8_t> noSharedUnsupportedCurveRowBytes =
-        sab21800FromGraph(noSharedUnsupportedCurveRowFixture.data);
-    DRW_SabData parsedNoSharedUnsupportedCurveRow;
-    const bool noSharedUnsupportedCurveRowParsed =
-        !noSharedUnsupportedCurveRowBytes.empty()
-        && drw_parseSab(noSharedUnsupportedCurveRowBytes.data(),
-                        noSharedUnsupportedCurveRowBytes.size(),
-                        parsedNoSharedUnsupportedCurveRow);
-    const DRW_AcisModel noSharedUnsupportedCurveRowModel =
-        drw_buildAcisModel(parsedNoSharedUnsupportedCurveRow);
-    const std::size_t noSharedUnsupportedCurveRowBudget =
-        minimumOutputBudget(noSharedUnsupportedCurveRowModel);
-    const std::size_t sharedUnsupportedAcrossBodiesBudget =
-        minimumOutputBudget(sharedUnsupportedAcrossBodiesModel);
-    DRW_SabParseLimits oneUnderSharedUnsupportedAcrossBodiesBudget;
-    if (sharedUnsupportedAcrossBodiesBudget
-        != std::numeric_limits<std::size_t>::max()
-        && sharedUnsupportedAcrossBodiesBudget > 0u) {
-        oneUnderSharedUnsupportedAcrossBodiesBudget.maxOutputItems =
-            sharedUnsupportedAcrossBodiesBudget - 1u;
-    }
-    std::vector<DRW_AcisBodyProjection>
-        rejectedSharedUnsupportedAcrossBodiesBudget(1u);
-    DRW_AcisRootedProjectionReport
-        rejectedSharedUnsupportedAcrossBodiesBudgetReport;
-    const bool sharedUnsupportedAcrossBodiesWithinOneUnderBudget =
-        drw_extractAcisBodyWireframes(
-            sharedUnsupportedAcrossBodiesModel,
-            rejectedSharedUnsupportedAcrossBodiesBudget,
-            rejectedSharedUnsupportedAcrossBodiesBudgetReport,
-            oneUnderSharedUnsupportedAcrossBodiesBudget);
-    t.expect(sharedCurvePointerCount == 1u
-                 && noSharedUnsupportedCurveRowParsed
-                 && noSharedUnsupportedCurveRowBudget
-                        != std::numeric_limits<std::size_t>::max()
-                 && sharedUnsupportedAcrossBodiesBudget
-                        == noSharedUnsupportedCurveRowBudget + 2u
-                 && !sharedUnsupportedAcrossBodiesWithinOneUnderBudget
-                 && rejectedSharedUnsupportedAcrossBodiesBudget.empty()
-                 && rejectedSharedUnsupportedAcrossBodiesBudgetReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS output budget charges one shared unsupported-curve pointer row per rooted body and refuses one item below the exact bound");
-
-    AcisGraphFixture noOrderedUnsupportedCurveRowFixture =
-        orderedUnsupportedCurveFixture;
-    DRW_SabRecord& noOrderedUnsupportedCurveRow =
-        noOrderedUnsupportedCurveRowFixture.data.records[
-            static_cast<std::size_t>(orderedUnsupportedCurve)];
-    const std::size_t orderedUnsupportedCurvePointerCount =
-        static_cast<std::size_t>(std::count_if(
-            noOrderedUnsupportedCurveRow.tokens.begin(),
-            noOrderedUnsupportedCurveRow.tokens.end(),
-            [](const DRW_SabToken& token) {
-                return token.tag == DRW_SabTag::Pointer;
-            }));
-    noOrderedUnsupportedCurveRow.tokens.erase(
-        std::remove_if(noOrderedUnsupportedCurveRow.tokens.begin(),
-                       noOrderedUnsupportedCurveRow.tokens.end(),
-                       [](const DRW_SabToken& token) {
-                           return token.tag == DRW_SabTag::Pointer;
-                       }),
-        noOrderedUnsupportedCurveRow.tokens.end());
-    const std::vector<std::uint8_t> noOrderedUnsupportedCurveRowBytes =
-        sab21800FromGraph(noOrderedUnsupportedCurveRowFixture.data);
-    DRW_SabData parsedNoOrderedUnsupportedCurveRow;
-    const bool noOrderedUnsupportedCurveRowParsed =
-        !noOrderedUnsupportedCurveRowBytes.empty()
-        && drw_parseSab(noOrderedUnsupportedCurveRowBytes.data(),
-                        noOrderedUnsupportedCurveRowBytes.size(),
-                        parsedNoOrderedUnsupportedCurveRow);
-    const DRW_AcisModel noOrderedUnsupportedCurveRowModel =
-        drw_buildAcisModel(parsedNoOrderedUnsupportedCurveRow);
-    const std::size_t noOrderedUnsupportedCurveRowBudget =
-        minimumOutputBudget(noOrderedUnsupportedCurveRowModel);
-    const std::size_t orderedUnsupportedCurveRowBudget =
-        minimumOutputBudget(orderedUnsupportedCurveModel);
-    DRW_SabParseLimits oneUnderOrderedUnsupportedCurveRowBudget;
-    if (orderedUnsupportedCurveRowBudget
-            != std::numeric_limits<std::size_t>::max()
-        && orderedUnsupportedCurveRowBudget > 0u) {
-        oneUnderOrderedUnsupportedCurveRowBudget.maxOutputItems =
-            orderedUnsupportedCurveRowBudget - 1u;
-    }
-    std::vector<DRW_AcisBodyProjection>
-        rejectedOrderedUnsupportedCurveRowBudget(1u);
-    DRW_AcisRootedProjectionReport
-        rejectedOrderedUnsupportedCurveRowBudgetReport;
-    const bool orderedUnsupportedCurveRowFitsOneUnderBudget =
-        drw_extractAcisBodyWireframes(
-            orderedUnsupportedCurveModel,
-            rejectedOrderedUnsupportedCurveRowBudget,
-            rejectedOrderedUnsupportedCurveRowBudgetReport,
-            oneUnderOrderedUnsupportedCurveRowBudget);
-    t.expect(orderedUnsupportedCurvePointerCount == 3u
-                 && noOrderedUnsupportedCurveRowParsed
-                 && noOrderedUnsupportedCurveRowBudget
-                        != std::numeric_limits<std::size_t>::max()
-                 && orderedUnsupportedCurveRowBudget
-                        == noOrderedUnsupportedCurveRowBudget + 3u
-                 && !orderedUnsupportedCurveRowFitsOneUnderBudget
-                 && rejectedOrderedUnsupportedCurveRowBudget.empty()
-                 && rejectedOrderedUnsupportedCurveRowBudgetReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS output budget charges every ordered unsupported-curve pointer slot and refuses one item below the exact bound");
-
-    const auto minimumExtractionWorkBudget = [](const DRW_AcisModel& model) {
-        const std::size_t invalidBudget =
-            std::numeric_limits<std::size_t>::max();
-        DRW_SabParseLimits defaults;
-        std::size_t low = 0u;
-        std::size_t high = defaults.maxExtractionWorkUnits;
-        while (low < high) {
-            const std::size_t candidate = low + (high - low) / 2u;
-            DRW_SabParseLimits limits;
-            limits.maxExtractionWorkUnits = candidate;
-            std::vector<DRW_AcisBodyProjection> projections;
-            DRW_AcisRootedProjectionReport report;
-            if (drw_extractAcisBodyWireframes(model, projections, report,
-                                              limits)) {
-                high = candidate;
-            } else if (report.failure
-                       == DRW_AcisProjectionFailure::ResourceLimit) {
-                low = candidate + 1u;
-            } else {
-                return invalidBudget;
-            }
-        }
-        DRW_SabParseLimits exactLimits;
-        exactLimits.maxExtractionWorkUnits = low;
-        std::vector<DRW_AcisBodyProjection> exactProjections;
-        DRW_AcisRootedProjectionReport exactReport;
-        return drw_extractAcisBodyWireframes(
-                   model, exactProjections, exactReport, exactLimits)
-            ? low : invalidBudget;
-    };
-    const std::size_t noOrderedUnsupportedCurveWorkBudget =
-        minimumExtractionWorkBudget(noOrderedUnsupportedCurveRowModel);
-    const std::size_t orderedUnsupportedCurveWorkBudget =
-        minimumExtractionWorkBudget(orderedUnsupportedCurveModel);
-    DRW_SabParseLimits oneUnderOrderedUnsupportedCurveWorkBudget;
-    if (orderedUnsupportedCurveWorkBudget
-            != std::numeric_limits<std::size_t>::max()
-        && orderedUnsupportedCurveWorkBudget > 0u) {
-        oneUnderOrderedUnsupportedCurveWorkBudget.maxExtractionWorkUnits =
-            orderedUnsupportedCurveWorkBudget - 1u;
-    }
-    std::vector<DRW_AcisBodyProjection>
-        rejectedOrderedUnsupportedCurveWorkBudget(1u);
-    DRW_AcisRootedProjectionReport
-        rejectedOrderedUnsupportedCurveWorkBudgetReport;
-    const bool orderedUnsupportedCurveWithinOneUnderWorkBudget =
-        drw_extractAcisBodyWireframes(
-            orderedUnsupportedCurveModel,
-            rejectedOrderedUnsupportedCurveWorkBudget,
-            rejectedOrderedUnsupportedCurveWorkBudgetReport,
-            oneUnderOrderedUnsupportedCurveWorkBudget);
-    t.expect(noOrderedUnsupportedCurveWorkBudget
-                    != std::numeric_limits<std::size_t>::max()
-                 && orderedUnsupportedCurveWorkBudget
-                        == noOrderedUnsupportedCurveWorkBudget + 3u
-                 && !orderedUnsupportedCurveWithinOneUnderWorkBudget
-                 && rejectedOrderedUnsupportedCurveWorkBudget.empty()
-                 && rejectedOrderedUnsupportedCurveWorkBudgetReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "ACIS extraction-work budget charges every ordered unsupported-curve pointer slot and refuses one unit below the exact bound");
-
-    DRW_SabParseLimits wireProjectionWorkLimit;
-    wireProjectionWorkLimit.maxExtractionWorkUnits = 0u;
-    std::vector<DRW_AcisBodyProjection> rejectedWireProjections(1u);
-    DRW_AcisRootedProjectionReport rejectedWireProjectionReport;
-    const bool wireProjectionWithinZeroBudget = drw_extractAcisBodyWireframes(
-        parsedComplexModel, rejectedWireProjections,
-        rejectedWireProjectionReport, wireProjectionWorkLimit);
-    t.expect(parsedComplexProjected && !wireProjectionWithinZeroBudget
-                 && rejectedWireProjections.empty()
-                 && rejectedWireProjectionReport.failure
-                        == DRW_AcisProjectionFailure::ResourceLimit,
-             "parsed complex SAB graph refuses rooted traversal at zero extraction-work budget");
-
-    struct WireNonFiniteLocationCase {
-        double value;
-        const char* label;
-    };
-    const std::array<WireNonFiniteLocationCase, 3> nonFiniteLocationCases {{
-        {std::numeric_limits<double>::quiet_NaN(), "NaN"},
-        {std::numeric_limits<double>::infinity(), "+infinity"},
-        {-std::numeric_limits<double>::infinity(), "-infinity"}
-    }};
-    const std::array<const char*, 3> coordinateNames {{"x", "y", "z"}};
-    for (const WireNonFiniteLocationCase& invalidLocation :
-         nonFiniteLocationCases) {
-        for (std::size_t component = 0u; component < coordinateNames.size();
-             ++component) {
-            AcisGraphFixture invalidLocationFixture = complexFixture;
-            bool locationChanged = false;
-            for (DRW_SabToken& token : invalidLocationFixture.data.records[
-                     static_cast<std::size_t>(root.point0)].tokens) {
-                if (token.tag != DRW_SabTag::LocationVec)
+    DRW_AcisBodyProjection mismatchedVertexEdgeIncidence = gapFreeSubset;
+    bool vertexEdgeIncidenceControlDetected = false;
+    if (gapFreeSubset.wireframe.vertices.size() >= 2u
+        && !gapFreeSubset.wireframe.edges.empty()
+        && !gapFreeSubset.reachableNodeIndices.empty()) {
+        const int vertex0 =
+            gapFreeSubset.wireframe.vertices[0].nodeIndex;
+        const int vertex1 =
+            gapFreeSubset.wireframe.vertices[1].nodeIndex;
+        const int edgeSource =
+            gapFreeSubset.wireframe.edges.front().nodeIndex;
+        const int maximumReachable = *std::max_element(
+            gapFreeSubset.reachableNodeIndices.begin(),
+            gapFreeSubset.reachableNodeIndices.end());
+        if (maximumReachable < std::numeric_limits<int>::max()) {
+            const int detachedEdgeSource = maximumReachable + 1;
+            std::vector<DRW_AcisBodyGraphLink> detachedEdgeLinks;
+            for (const DRW_AcisBodyGraphLink& link :
+                     mismatchedVertexEdgeIncidence.graphLinks) {
+                if (link.sourceNodeIndex != edgeSource)
                     continue;
-                if (component == 0u)
-                    token.vec.x = invalidLocation.value;
-                else if (component == 1u)
-                    token.vec.y = invalidLocation.value;
-                else
-                  token.vec.z = invalidLocation.value;
-                locationChanged = true;
+                DRW_AcisBodyGraphLink detachedLink = link;
+                detachedLink.sourceNodeIndex = detachedEdgeSource;
+                if (detachedLink.pointerOrdinal == 1u
+                    || detachedLink.pointerOrdinal == 2u)
+                    detachedLink.targetNodeIndex = vertex1;
+                detachedEdgeLinks.push_back(detachedLink);
+            }
+            if (detachedEdgeLinks.size() == 5u) {
+                mismatchedVertexEdgeIncidence.graphLinks.insert(
+                    mismatchedVertexEdgeIncidence.graphLinks.end(),
+                    detachedEdgeLinks.begin(), detachedEdgeLinks.end());
+                mismatchedVertexEdgeIncidence.reachableNodeIndices.push_back(
+                    detachedEdgeSource);
+                mismatchedVertexEdgeIncidence.report.modelNodeCount =
+                    mismatchedVertexEdgeIncidence.reachableNodeIndices.size();
+                const bool detachedRowIsOtherwiseCoherent =
+                    drw_acisProjectionCoverage(mismatchedVertexEdgeIncidence)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps;
+                const bool redirectedVertex = setProjectionGraphLinkTarget(
+                    mismatchedVertexEdgeIncidence, vertex0, 1u,
+                    detachedEdgeSource);
+                vertexEdgeIncidenceControlDetected =
+                    detachedRowIsOtherwiseCoherent && redirectedVertex
+                    && drw_acisProjectionCoverage(
+                           mismatchedVertexEdgeIncidence)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+            }
+        }
+    }
+    t.expect(vertexEdgeIncidenceControlDetected,
+             "ACIS coverage rejects a vertex-to-edge link that is not incident to that vertex");
+    DRW_AcisBodyProjection missingVertexSource = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedVertexPoint = gapFreeSubset;
+    DRW_AcisBodyProjection missingEdgeSource = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedEdgeEndpoint = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedEdgeCoedge = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedEdgeCurve = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedEdgeLinkOrdinal = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedEdgeLinkTarget = gapFreeSubset;
+    DRW_AcisBodyProjection negativeGraphLinkSource = gapFreeSubset;
+    DRW_AcisBodyProjection malformedNonGeometryLinkOrdinal = gapFreeSubset;
+    DRW_AcisBodyProjection duplicateGraphLinkSourceGroup = gapFreeSubset;
+    DRW_AcisBodyProjection unreachableVertexSource = gapFreeSubset;
+    DRW_AcisBodyProjection duplicateReachableNode = gapFreeSubset;
+    DRW_AcisBodyProjection malformedNegativeGraphLinkTarget = gapFreeSubset;
+    DRW_AcisBodyProjection missingFaceSource = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedFaceLoop = gapFreeSubset;
+    DRW_AcisBodyProjection mismatchedFaceSurface = gapFreeSubset;
+    if (hasRootedGeometryRows) {
+        missingVertexSource.wireframe.vertices.front().nodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedVertexPoint.wireframe.vertices.front().pointNodeIndex =
+            std::numeric_limits<int>::max();
+        missingEdgeSource.wireframe.edges.front().nodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedEdgeEndpoint.wireframe.edges.front().endVertexNodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedEdgeCoedge.wireframe.edges.front().coedgeNodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedEdgeCurve.wireframe.edges.front().curveNodeIndex =
+            std::numeric_limits<int>::max();
+        const int vertexSourceNode =
+            unreachableVertexSource.wireframe.vertices.front().nodeIndex;
+        const auto reachableVertex = std::find(
+            unreachableVertexSource.reachableNodeIndices.begin(),
+            unreachableVertexSource.reachableNodeIndices.end(),
+            vertexSourceNode);
+        if (reachableVertex != unreachableVertexSource.reachableNodeIndices.end()) {
+            unreachableVertexSource.reachableNodeIndices.erase(reachableVertex);
+            unreachableVertexSource.report.modelNodeCount =
+                unreachableVertexSource.reachableNodeIndices.size();
+        }
+        duplicateReachableNode.reachableNodeIndices.push_back(
+            duplicateReachableNode.bodyNodeIndex);
+        duplicateReachableNode.report.modelNodeCount =
+            duplicateReachableNode.reachableNodeIndices.size();
+        for (DRW_AcisBodyGraphLink& link :
+                 mismatchedEdgeLinkOrdinal.graphLinks) {
+            if (link.sourceNodeIndex
+                    == mismatchedEdgeLinkOrdinal.wireframe.edges.front().nodeIndex
+                && link.pointerOrdinal == 2u) {
+                link.pointerOrdinal = 1u;
                 break;
             }
-            const std::vector<std::uint8_t> invalidLocationBytes =
-                sab21800FromGraph(invalidLocationFixture.data);
-            DRW_SabData invalidLocationSab;
-            const bool invalidLocationParsed =
-                locationChanged && !invalidLocationBytes.empty() &&
-                drw_parseSab(invalidLocationBytes.data(),
-                             invalidLocationBytes.size(), invalidLocationSab);
-            const DRW_AcisModel invalidLocationModel =
-                drw_buildAcisModel(invalidLocationSab);
-            std::vector<DRW_AcisBodyProjection> invalidLocationProjections(1u);
-            DRW_AcisRootedProjectionReport invalidLocationReport;
-            const bool invalidLocationProjected = drw_extractAcisBodyWireframes(
-                invalidLocationModel, invalidLocationProjections,
-                invalidLocationReport);
-            t.expect(invalidLocationParsed && !invalidLocationProjected &&
-                         invalidLocationProjections.empty() &&
-                         invalidLocationReport.failure ==
-                             DRW_AcisProjectionFailure::InvalidModel &&
-                         invalidLocationReport.failedNodeIndex == root.point0,
-                     std::string("SAB 21800 parser-fed non-finite point ") +
-                         invalidLocation.label + " coordinate " +
-                         coordinateNames[component] +
-                         " refuses rooted projection transactionally");
         }
-    }
-
-    for (std::size_t component = 0u; component < coordinateNames.size();
-         ++component) {
-      for (const WireNonFiniteLocationCase &invalidSurfaceOrigin :
-           nonFiniteLocationCases) {
-        AcisGraphFixture invalidSurfaceFixture = complexFixture;
-        double originComponents[] = {0.0, 0.0, 0.0};
-        originComponents[component] = invalidSurfaceOrigin.value;
-        invalidSurfaceFixture.data
-            .records[static_cast<std::size_t>(unsupportedSurface)] = acisRecord(
-            "plane-surface",
-            {acisPointer(-1),
-             acisLocation(originComponents[0], originComponents[1],
-                          originComponents[2]),
-             acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0)});
-        const std::vector<std::uint8_t> invalidSurfaceBytes =
-            sab21800FromGraph(invalidSurfaceFixture.data);
-        DRW_SabData invalidSurfaceSab;
-        const bool invalidSurfaceParsed =
-            !invalidSurfaceBytes.empty() &&
-            drw_parseSab(invalidSurfaceBytes.data(), invalidSurfaceBytes.size(),
-                         invalidSurfaceSab);
-        const DRW_AcisModel invalidSurfaceModel =
-            drw_buildAcisModel(invalidSurfaceSab);
-        std::vector<DRW_AcisBodyProjection> invalidSurfaceProjections(1u);
-        DRW_AcisRootedProjectionReport invalidSurfaceReport;
-        const bool invalidSurfaceProjected = drw_extractAcisBodyWireframes(
-            invalidSurfaceModel, invalidSurfaceProjections,
-            invalidSurfaceReport);
-        t.expect(invalidSurfaceParsed && !invalidSurfaceProjected &&
-                     invalidSurfaceProjections.empty() &&
-                     invalidSurfaceReport.failure ==
-                         DRW_AcisProjectionFailure::InvalidModel &&
-                     invalidSurfaceReport.failedNodeIndex == unsupportedSurface,
-                 std::string("SAB 21800 parser-fed non-finite plane origin ") +
-                     coordinateNames[component] + " " +
-                     invalidSurfaceOrigin.label +
-                     " refuses at its surface node transactionally");
-      }
-    }
-
-    struct WireNonFinitePlaneVectorCase {
-      int tag;
-      std::size_t occurrence;
-      const char *field;
-      double value;
-      const char *label;
-    };
-    const std::array<WireNonFinitePlaneVectorCase, 6> nonFinitePlaneVectorCases{
-        {{DRW_SabTag::DirectionVec, 0u, "normal",
-          std::numeric_limits<double>::quiet_NaN(), "NaN"},
-         {DRW_SabTag::DirectionVec, 0u, "normal",
-          std::numeric_limits<double>::infinity(), "+infinity"},
-         {DRW_SabTag::DirectionVec, 0u, "normal",
-          -std::numeric_limits<double>::infinity(), "-infinity"},
-         {DRW_SabTag::DirectionVec, 1u, "U direction",
-          std::numeric_limits<double>::quiet_NaN(), "NaN"},
-         {DRW_SabTag::DirectionVec, 1u, "U direction",
-          std::numeric_limits<double>::infinity(), "+infinity"},
-         {DRW_SabTag::DirectionVec, 1u, "U direction",
-          -std::numeric_limits<double>::infinity(), "-infinity"}}};
-    for (std::size_t component = 0u; component < coordinateNames.size();
-         ++component) {
-      for (const WireNonFinitePlaneVectorCase &invalidPlaneVector :
-           nonFinitePlaneVectorCases) {
-        AcisGraphFixture invalidPlaneVectorFixture = complexFixture;
-        DRW_SabRecord &planeRecord =
-            invalidPlaneVectorFixture.data
-                .records[static_cast<std::size_t>(unsupportedSurface)];
-        planeRecord = acisRecord("plane-surface",
-                                 {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
-                                  acisDirection(0.0, 0.0, 1.0),
-                                  acisDirection(1.0, 0.0, 0.0)});
-        std::size_t matchingVectors = 0;
-        bool vectorChanged = false;
-        for (DRW_SabToken &token : planeRecord.tokens) {
-          if (token.tag != invalidPlaneVector.tag)
-            continue;
-          if (matchingVectors++ == invalidPlaneVector.occurrence) {
-            if (component == 0u)
-              token.vec.x = invalidPlaneVector.value;
-            else if (component == 1u)
-              token.vec.y = invalidPlaneVector.value;
-            else
-              token.vec.z = invalidPlaneVector.value;
-            vectorChanged = true;
-            break;
-          }
-        }
-        const std::vector<std::uint8_t> invalidPlaneVectorBytes =
-            sab21800FromGraph(invalidPlaneVectorFixture.data);
-        DRW_SabData invalidPlaneVectorSab;
-        const bool invalidPlaneVectorParsed =
-            vectorChanged && !invalidPlaneVectorBytes.empty() &&
-            drw_parseSab(invalidPlaneVectorBytes.data(),
-                         invalidPlaneVectorBytes.size(), invalidPlaneVectorSab);
-        const DRW_AcisModel invalidPlaneVectorModel =
-            drw_buildAcisModel(invalidPlaneVectorSab);
-        std::vector<DRW_AcisBodyProjection> invalidPlaneVectorProjections(1u);
-        DRW_AcisRootedProjectionReport invalidPlaneVectorReport;
-        const bool invalidPlaneVectorProjected = drw_extractAcisBodyWireframes(
-            invalidPlaneVectorModel, invalidPlaneVectorProjections,
-            invalidPlaneVectorReport);
-        t.expect(
-            invalidPlaneVectorParsed && !invalidPlaneVectorProjected &&
-                invalidPlaneVectorProjections.empty() &&
-                invalidPlaneVectorReport.failure ==
-                    DRW_AcisProjectionFailure::InvalidModel &&
-                invalidPlaneVectorReport.failedNodeIndex == unsupportedSurface,
-            std::string("SAB 21800 parser-fed non-finite plane ") +
-                invalidPlaneVector.field + " " + coordinateNames[component] +
-                " " + invalidPlaneVector.label +
-                " refuses at its surface node transactionally");
-      }
-    }
-
-    struct WireNonFiniteStraightCurveVectorCase {
-      int tag;
-      std::size_t occurrence;
-      const char *field;
-      double value;
-      const char *label;
-    };
-    const std::array<WireNonFiniteStraightCurveVectorCase, 6>
-        nonFiniteStraightCurveVectorCases{
-            {{DRW_SabTag::LocationVec, 0u, "origin",
-              std::numeric_limits<double>::quiet_NaN(), "NaN"},
-             {DRW_SabTag::LocationVec, 0u, "origin",
-              std::numeric_limits<double>::infinity(), "+infinity"},
-             {DRW_SabTag::LocationVec, 0u, "origin",
-              -std::numeric_limits<double>::infinity(), "-infinity"},
-             {DRW_SabTag::DirectionVec, 0u, "direction",
-              std::numeric_limits<double>::quiet_NaN(), "NaN"},
-             {DRW_SabTag::DirectionVec, 0u, "direction",
-              std::numeric_limits<double>::infinity(), "+infinity"},
-             {DRW_SabTag::DirectionVec, 0u, "direction",
-              -std::numeric_limits<double>::infinity(), "-infinity"}}};
-    for (std::size_t component = 0u; component < coordinateNames.size();
-         ++component) {
-      for (const WireNonFiniteStraightCurveVectorCase &invalidCurveVector :
-           nonFiniteStraightCurveVectorCases) {
-        AcisGraphFixture invalidCurveVectorFixture = complexFixture;
-        DRW_SabRecord &curveRecord =
-            invalidCurveVectorFixture.data
-                .records[static_cast<std::size_t>(unsupportedCurve)];
-        curveRecord = acisRecord(
-            "straight-curve", {acisPointer(-1), acisLocation(10.0, 20.0, 30.0),
-                               acisDirection(1.0, 0.0, 0.0)});
-        std::size_t matchingVectors = 0;
-        bool vectorChanged = false;
-        for (DRW_SabToken &token : curveRecord.tokens) {
-          if (token.tag != invalidCurveVector.tag)
-            continue;
-          if (matchingVectors++ == invalidCurveVector.occurrence) {
-            if (component == 0u)
-              token.vec.x = invalidCurveVector.value;
-            else if (component == 1u)
-              token.vec.y = invalidCurveVector.value;
-            else
-              token.vec.z = invalidCurveVector.value;
-            vectorChanged = true;
-            break;
-          }
-        }
-        const std::vector<std::uint8_t> invalidCurveVectorBytes =
-            sab21800FromGraph(invalidCurveVectorFixture.data);
-        DRW_SabData invalidCurveVectorSab;
-        const bool invalidCurveVectorParsed =
-            vectorChanged && !invalidCurveVectorBytes.empty() &&
-            drw_parseSab(invalidCurveVectorBytes.data(),
-                         invalidCurveVectorBytes.size(), invalidCurveVectorSab);
-        const DRW_AcisModel invalidCurveVectorModel =
-            drw_buildAcisModel(invalidCurveVectorSab);
-        std::vector<DRW_AcisBodyProjection> invalidCurveVectorProjections(1u);
-        DRW_AcisRootedProjectionReport invalidCurveVectorReport;
-        const bool invalidCurveVectorProjected = drw_extractAcisBodyWireframes(
-            invalidCurveVectorModel, invalidCurveVectorProjections,
-            invalidCurveVectorReport);
-        t.expect(
-            invalidCurveVectorParsed && !invalidCurveVectorProjected &&
-                invalidCurveVectorProjections.empty() &&
-                invalidCurveVectorReport.failure ==
-                    DRW_AcisProjectionFailure::InvalidModel &&
-                invalidCurveVectorReport.failedNodeIndex == unsupportedCurve,
-            std::string("SAB 21800 parser-fed non-finite straight-curve ") +
-                invalidCurveVector.field + " " + coordinateNames[component] +
-                " " + invalidCurveVector.label +
-                " refuses rooted projection transactionally");
-      }
-    }
-
-    struct WireEllipseFiniteField {
-      int tag;
-      std::size_t occurrence;
-      int component;
-      const char *name;
-    };
-    const std::array<WireEllipseFiniteField, 10> ellipseFiniteFields{
-        {{DRW_SabTag::LocationVec, 0u, 0, "center"},
-         {DRW_SabTag::LocationVec, 0u, 1, "center"},
-         {DRW_SabTag::LocationVec, 0u, 2, "center"},
-         {DRW_SabTag::DirectionVec, 0u, 0, "normal"},
-         {DRW_SabTag::DirectionVec, 0u, 1, "normal"},
-         {DRW_SabTag::DirectionVec, 0u, 2, "normal"},
-         {DRW_SabTag::DirectionVec, 1u, 0, "major axis"},
-         {DRW_SabTag::DirectionVec, 1u, 1, "major axis"},
-         {DRW_SabTag::DirectionVec, 1u, 2, "major axis"},
-         {DRW_SabTag::Double, 0u, -1, "ratio"}}};
-    for (const WireEllipseFiniteField &finiteField : ellipseFiniteFields) {
-      for (const WireNonFiniteLocationCase &invalidValue :
-           nonFiniteLocationCases) {
-        AcisGraphFixture invalidEllipseFixture = complexFixture;
-        DRW_SabRecord &ellipseRecord =
-            invalidEllipseFixture.data
-                .records[static_cast<std::size_t>(unsupportedCurve)];
-        ellipseRecord = acisRecord(
-            "ellipse-curve", {acisPointer(-1), acisLocation(0.0, 0.0, 5.0),
-                              acisDirection(0.0, 0.0, 1.0),
-                              acisDirection(3.0, 0.0, 0.0), acisDouble(0.5)});
-        std::size_t matchingFields = 0;
-        bool fieldChanged = false;
-        for (DRW_SabToken &token : ellipseRecord.tokens) {
-          if (token.tag != finiteField.tag)
-            continue;
-          if (matchingFields++ != finiteField.occurrence)
-            continue;
-          if (finiteField.component < 0) {
-            token.dval = invalidValue.value;
-          } else if (finiteField.component == 0) {
-            token.vec.x = invalidValue.value;
-          } else if (finiteField.component == 1) {
-            token.vec.y = invalidValue.value;
-          } else {
-            token.vec.z = invalidValue.value;
-          }
-          fieldChanged = true;
-          break;
-        }
-        const std::vector<std::uint8_t> invalidEllipseBytes =
-            sab21800FromGraph(invalidEllipseFixture.data);
-        DRW_SabData invalidEllipseSab;
-        const bool invalidEllipseParsed =
-            fieldChanged && !invalidEllipseBytes.empty() &&
-            drw_parseSab(invalidEllipseBytes.data(), invalidEllipseBytes.size(),
-                         invalidEllipseSab);
-        const DRW_AcisModel invalidEllipseModel =
-            drw_buildAcisModel(invalidEllipseSab);
-        std::vector<DRW_AcisBodyProjection> invalidEllipseProjections(1u);
-        DRW_AcisRootedProjectionReport invalidEllipseReport;
-        const bool invalidEllipseProjected = drw_extractAcisBodyWireframes(
-            invalidEllipseModel, invalidEllipseProjections,
-            invalidEllipseReport);
-        t.expect(invalidEllipseParsed && !invalidEllipseProjected &&
-                     invalidEllipseProjections.empty() &&
-                     invalidEllipseReport.failure ==
-                         DRW_AcisProjectionFailure::InvalidModel &&
-                     invalidEllipseReport.failedNodeIndex == unsupportedCurve,
-                 std::string("SAB 21800 parser-fed non-finite ellipse ") +
-                     finiteField.name + " " +
-                     (finiteField.component >= 0
-                          ? coordinateNames[static_cast<std::size_t>(
-                                finiteField.component)] +
-                                std::string(" ")
-                          : std::string()) +
-                     invalidValue.label +
-                     " refuses rooted projection transactionally");
-      }
-    }
-
-    struct WireSurfaceFiniteField {
-      const char *surfaceType;
-      int tag;
-      std::size_t occurrence;
-      bool vector;
-      const char *name;
-    };
-    const std::array<WireSurfaceFiniteField, 11> surfaceFiniteFields{
-        {{"cone-surface", DRW_SabTag::LocationVec, 0u, true, "origin"},
-         {"cone-surface", DRW_SabTag::DirectionVec, 0u, true, "axis"},
-         {"cone-surface", DRW_SabTag::DirectionVec, 1u, true, "major axis"},
-         {"cone-surface", DRW_SabTag::Double, 0u, false, "ratio"},
-         {"cone-surface", DRW_SabTag::Double, 1u, false, "sine angle"},
-         {"cone-surface", DRW_SabTag::Double, 2u, false, "cosine angle"},
-         {"torus-surface", DRW_SabTag::LocationVec, 0u, true, "center"},
-         {"torus-surface", DRW_SabTag::DirectionVec, 0u, true, "axis"},
-         {"torus-surface", DRW_SabTag::Double, 0u, false, "major radius"},
-         {"torus-surface", DRW_SabTag::Double, 1u, false, "minor radius"},
-         {"torus-surface", DRW_SabTag::DirectionVec, 1u, true, "U direction"}}};
-    for (const WireSurfaceFiniteField &finiteField : surfaceFiniteFields) {
-      const std::size_t componentCount =
-          finiteField.vector ? coordinateNames.size() : 1u;
-      for (std::size_t component = 0u; component < componentCount;
-           ++component) {
-        for (const WireNonFiniteLocationCase &invalidValue :
-             nonFiniteLocationCases) {
-          AcisGraphFixture invalidSurfaceFixture = complexFixture;
-          std::vector<DRW_SabToken> surfaceTokens{acisPointer(-1)};
-          if (std::string(finiteField.surfaceType) == "cone-surface") {
-            surfaceTokens.insert(surfaceTokens.end(),
-                                 {acisLocation(0.0, 0.0, 0.0),
-                                  acisDirection(0.0, 0.0, 1.0),
-                                  acisDirection(1.0, 0.0, 0.0), acisDouble(0.5),
-                                  acisDouble(0.3), acisDouble(0.95)});
-          } else if (std::string(finiteField.surfaceType) == "torus-surface") {
-            surfaceTokens.insert(surfaceTokens.end(),
-                                 {acisLocation(0.0, 0.0, 0.0),
-                                  acisDirection(0.0, 0.0, 1.0),
-                                  acisDouble(10.0), acisDouble(2.0),
-                                  acisDirection(1.0, 0.0, 0.0)});
-          } else {
-            surfaceTokens.insert(surfaceTokens.end(),
-                                 {acisLocation(0.0, 0.0, 0.0),
-                                  acisDirection(0.0, 0.0, 1.0),
-                                  acisDouble(10.0), acisDouble(2.0)});
-          }
-          DRW_SabRecord &surfaceRecord =
-              invalidSurfaceFixture.data
-                  .records[static_cast<std::size_t>(unsupportedSurface)];
-          surfaceRecord =
-              acisRecord(finiteField.surfaceType, std::move(surfaceTokens));
-          std::size_t matchingFields = 0;
-          bool fieldChanged = false;
-          for (DRW_SabToken &token : surfaceRecord.tokens) {
-            if (token.tag != finiteField.tag)
-              continue;
-            if (matchingFields++ != finiteField.occurrence)
-              continue;
-            if (!finiteField.vector)
-              token.dval = invalidValue.value;
-            else if (component == 0u)
-              token.vec.x = invalidValue.value;
-            else if (component == 1u)
-              token.vec.y = invalidValue.value;
-            else
-              token.vec.z = invalidValue.value;
-            fieldChanged = true;
-            break;
-          }
-          const std::vector<std::uint8_t> invalidSurfaceBytes =
-              sab21800FromGraph(invalidSurfaceFixture.data);
-          DRW_SabData invalidSurfaceSab;
-          const bool invalidSurfaceParsed =
-              fieldChanged && !invalidSurfaceBytes.empty() &&
-              drw_parseSab(invalidSurfaceBytes.data(),
-                           invalidSurfaceBytes.size(), invalidSurfaceSab);
-          const DRW_AcisModel invalidSurfaceModel =
-              drw_buildAcisModel(invalidSurfaceSab);
-          std::vector<DRW_AcisBodyProjection> invalidSurfaceProjections(1u);
-          DRW_AcisRootedProjectionReport invalidSurfaceReport;
-          const bool invalidSurfaceProjected = drw_extractAcisBodyWireframes(
-              invalidSurfaceModel, invalidSurfaceProjections,
-              invalidSurfaceReport);
-          t.expect(invalidSurfaceParsed && !invalidSurfaceProjected &&
-                       invalidSurfaceProjections.empty() &&
-                       invalidSurfaceReport.failure ==
-                           DRW_AcisProjectionFailure::InvalidModel &&
-                       invalidSurfaceReport.failedNodeIndex ==
-                           unsupportedSurface,
-                   std::string("SAB 21800 parser-fed non-finite ") +
-                       finiteField.surfaceType + " " + finiteField.name +
-                       (finiteField.vector
-                            ? std::string(" ") + coordinateNames[component]
-                            : std::string()) +
-                       " " + invalidValue.label +
-                       " refuses at its surface node transactionally");
-        }
-      }
-    }
-
-    for (std::size_t controlPointComponent = 0u; controlPointComponent < 6u;
-         ++controlPointComponent) {
-      for (const WireNonFiniteLocationCase &invalidValue :
-           nonFiniteLocationCases) {
-        AcisGraphFixture invalidIntcurveFixture = complexFixture;
-        DRW_SabRecord &intcurveRecord =
-            invalidIntcurveFixture.data
-                .records[static_cast<std::size_t>(unsupportedCurve)];
-        intcurveRecord =
-            acisRecord("intcurve-curve",
-                       {acisPointer(-1), acisEntityType("nubs"), acisInteger(2),
-                        acisDouble(0.0), acisDouble(1.0), acisDouble(7.0),
-                        acisDouble(8.0), acisDouble(9.0), acisDouble(10.0),
-                        acisDouble(11.0), acisDouble(12.0)});
-        std::size_t doubleOccurrence = 0u;
-        bool controlPointChanged = false;
-        for (DRW_SabToken &token : intcurveRecord.tokens) {
-          if (token.tag != DRW_SabTag::Double)
-            continue;
-          const std::size_t currentDouble = doubleOccurrence++;
-          if (currentDouble != controlPointComponent + 2u)
-            continue;
-          token.dval = invalidValue.value;
-          controlPointChanged = true;
-          break;
-        }
-        const std::vector<std::uint8_t> invalidIntcurveBytes =
-            sab21800FromGraph(invalidIntcurveFixture.data);
-        DRW_SabData invalidIntcurveSab;
-        const bool invalidIntcurveParsed =
-            controlPointChanged && !invalidIntcurveBytes.empty() &&
-            drw_parseSab(invalidIntcurveBytes.data(),
-                         invalidIntcurveBytes.size(), invalidIntcurveSab);
-        const DRW_AcisModel invalidIntcurveModel =
-            drw_buildAcisModel(invalidIntcurveSab);
-        std::vector<DRW_AcisBodyProjection> invalidIntcurveProjections(1u);
-        DRW_AcisRootedProjectionReport invalidIntcurveReport;
-        const bool invalidIntcurveProjected = drw_extractAcisBodyWireframes(
-            invalidIntcurveModel, invalidIntcurveProjections,
-            invalidIntcurveReport);
-        const std::string intcurveLabel =
-            std::string("SAB 21800 parser-fed non-finite intcurve ") +
-            "control point component " + std::to_string(controlPointComponent) +
-            " " + invalidValue.label;
-        t.expect(controlPointChanged,
-                 intcurveLabel + " targets a control-point token");
-        t.expect(invalidIntcurveParsed, intcurveLabel + " parses and builds");
-        t.expect(!invalidIntcurveProjected &&
-                     invalidIntcurveProjections.empty() &&
-                     invalidIntcurveReport.failure ==
-                         DRW_AcisProjectionFailure::InvalidModel &&
-                     invalidIntcurveReport.failedNodeIndex == unsupportedCurve,
-                 intcurveLabel + " refuses rooted projection transactionally");
-      }
-    }
-
-    struct WireNonFiniteTransformCase {
-        const char* value;
-        const char* label;
-    };
-    const std::array<WireNonFiniteTransformCase, 3> nonFiniteTransformCases {{
-        {"nan", "NaN"}, {"inf", "+infinity"}, {"-inf", "-infinity"}
-    }};
-    const auto checkNonFiniteTransformCandidate = [
-        &t, &complexFixture, &root](
-            std::size_t componentCount, std::size_t componentIndex,
-            const WireNonFiniteTransformCase& invalidTransform) {
-            AcisGraphFixture invalidTransformFixture = complexFixture;
-            std::string transformLiteral;
-            for (std::size_t index = 0u; index < componentCount; ++index) {
-                if (index != 0u)
-                    transformLiteral += ' ';
-                transformLiteral += index == componentIndex
-                    ? invalidTransform.value
-                    : std::to_string(index + 1u);
+        for (DRW_AcisBodyGraphLink& link :
+                 mismatchedEdgeLinkTarget.graphLinks) {
+            if (link.sourceNodeIndex
+                    == mismatchedEdgeLinkTarget.wireframe.edges.front().nodeIndex
+                && link.pointerOrdinal == 4u) {
+                link.targetNodeIndex = std::numeric_limits<int>::max();
+                break;
             }
-            bool transformLiteralChanged = false;
-            for (DRW_SabToken& token : invalidTransformFixture.data.records[
-                     static_cast<std::size_t>(root.transform)].tokens) {
-                if (token.tag == DRW_SabTag::LiteralStr) {
-                    token.sval = transformLiteral;
-                    transformLiteralChanged = true;
-                    break;
-                }
+        }
+        if (!negativeGraphLinkSource.graphLinks.empty()) {
+            negativeGraphLinkSource.graphLinks.front().sourceNodeIndex = -1;
+            malformedNonGeometryLinkOrdinal.graphLinks.front()
+                .pointerOrdinal = 1u;
+            malformedNegativeGraphLinkTarget.graphLinks.front()
+                .targetNodeIndex = -2;
+            std::size_t firstGroupCount = 1u;
+            while (firstGroupCount
+                       < duplicateGraphLinkSourceGroup.graphLinks.size()
+                   && duplicateGraphLinkSourceGroup
+                              .graphLinks[firstGroupCount].sourceNodeIndex
+                       == duplicateGraphLinkSourceGroup
+                              .graphLinks.front().sourceNodeIndex) {
+                ++firstGroupCount;
             }
-            const std::vector<std::uint8_t> invalidTransformBytes =
-                sab21800FromGraph(invalidTransformFixture.data);
-            DRW_SabData invalidTransformSab;
-            const bool invalidTransformParsed = transformLiteralChanged
-                && !invalidTransformBytes.empty()
-                && drw_parseSab(invalidTransformBytes.data(),
-                                invalidTransformBytes.size(),
-                                invalidTransformSab);
-            const DRW_AcisModel invalidTransformModel =
-                drw_buildAcisModel(invalidTransformSab);
-            std::vector<DRW_AcisBodyProjection> invalidTransformProjections;
-            DRW_AcisRootedProjectionReport invalidTransformReport;
-            const bool invalidTransformProjected = drw_extractAcisBodyWireframes(
-                invalidTransformModel, invalidTransformProjections,
-                invalidTransformReport);
-            const bool transformCandidateRefused = invalidTransformProjected
-                && invalidTransformProjections.size() == 1u
-                && invalidTransformProjections.front().transform.state
-                    == DRW_AcisTransformState::Invalid
-                && invalidTransformProjections.front().transform
-                    .rawLiteralPresent
-                && invalidTransformProjections.front().transform.rawLiteral
-                    == transformLiteral
-                && invalidTransformProjections.front().transform
-                    .rawLiteralTokenIndex == 3u
-                && !invalidTransformProjections.front().transform
-                    .candidateComponentsPresent
-                && !invalidTransformProjections.front().report
-                    .bodyTransformsApplied
-                && invalidTransformReport.failure
-                    == DRW_AcisProjectionFailure::NoFailure;
-            t.expect(invalidTransformParsed && transformCandidateRefused,
-                     std::string("SAB 21800 parser-fed non-finite transform ")
-                         + "component " + std::to_string(componentIndex + 1u)
-                         + " of " + std::to_string(componentCount) + " "
-                         + invalidTransform.label
-                         + " remains raw and unapplied with an invalid candidate state");
-    };
-    for (std::size_t componentIndex = 0u; componentIndex < 12u;
-         ++componentIndex) {
-        for (const WireNonFiniteTransformCase& invalidTransform :
-             nonFiniteTransformCases) {
-            checkNonFiniteTransformCandidate(
-                12u, componentIndex, invalidTransform);
+            for (std::size_t index = 0u; index < firstGroupCount; ++index) {
+                duplicateGraphLinkSourceGroup.graphLinks.push_back(
+                    duplicateGraphLinkSourceGroup.graphLinks[index]);
+            }
+        }
+        missingFaceSource.wireframe.faces.front().nodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedFaceLoop.wireframe.faces.front().loops.front().nodeIndex =
+            std::numeric_limits<int>::max();
+        mismatchedFaceSurface.wireframe.faces.front().surfaceNodeIndex =
+            std::numeric_limits<int>::max();
+    }
+    t.expect(drw_acisProjectionCoverage(missingBodyIdentity)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingReachableBody)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(staleModelNodeCount)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && everyGeometryCountMismatchDetected
+                 && drw_acisProjectionCoverage(duplicateLumpRow)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(duplicateShellRow)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(duplicateFaceRow)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && hasRootedParentRows
+                 && drw_acisProjectionCoverage(mismatchedLumpBody)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedShellLump)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedFaceShell)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS coverage rejects stale counts, hierarchy row counts, and mismatched retained parent identities");
+    t.expect(hasRootedGeometryRows
+                 && drw_acisProjectionCoverage(missingVertexSource)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedVertexPoint)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingEdgeSource)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedEdgeEndpoint)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedEdgeCoedge)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedEdgeCurve)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedEdgeLinkOrdinal)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedEdgeLinkTarget)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(negativeGraphLinkSource)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        malformedNonGeometryLinkOrdinal)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        duplicateGraphLinkSourceGroup)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(unreachableVertexSource)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(duplicateReachableNode)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        malformedNegativeGraphLinkTarget)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingFaceSource)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedFaceLoop)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(mismatchedFaceSurface)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && hasTypedGraphLinkRows
+                 && everyTypedGraphLinkMutationDetected,
+             "ACIS coverage reconciles body, hierarchy, geometry, loop, and coedge identities against graph-link rows");
+}
+
+void testAcisRootedProjectionGraphLinks(
+        TestContext& t, const AcisRootedBodyProjectionBaseState& base,
+        const AcisRootedProjectionCoverageState& state) {
+    const SyntheticAcisBody& first = base.first;
+    const DRW_AcisBodyProjection& firstProjection = base.projections.front();
+    const bool sourceLinkProjectionReady = state.projectionReady;
+    const DRW_AcisBodyProjection& noProjection = state.noProjection;
+    const DRW_AcisBodyProjection& gapFreeSubset = state.gapFreeSubset;
+    DRW_AcisBodyProjection missingShellFaceRows = gapFreeSubset;
+    missingShellFaceRows.wireframe.shells.clear();
+    DRW_AcisBodyProjection missingFaceSense = gapFreeSubset;
+    if (!missingFaceSense.wireframe.faces.empty())
+        missingFaceSense.wireframe.faces.front().hasSense = false;
+    DRW_AcisBodyProjection missingCoedgeSense = gapFreeSubset;
+    if (!missingCoedgeSense.wireframe.faces.empty()
+        && !missingCoedgeSense.wireframe.faces.front().loops.empty()
+        && !missingCoedgeSense.wireframe.faces.front().loops.front()
+                .coedgeSenseFlags.empty())
+        missingCoedgeSense.wireframe.faces.front().loops.front()
+            .coedgeSenseFlags.front() = -1;
+    DRW_AcisBodyProjection inconsistentCoedgeOrientedEndpoint =
+        gapFreeSubset;
+    if (!inconsistentCoedgeOrientedEndpoint.wireframe.faces.empty()
+        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
+                .loops.empty()
+        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
+                .loops.front().coedgeOrientedStartVertexNodeIndices.empty()) {
+        inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
+            .loops.front().coedgeOrientedStartVertexNodeIndices.front() += 1;
+    }
+    DRW_AcisBodyProjection inconsistentCoedgeEndpointChainObservation =
+        gapFreeSubset;
+    if (!inconsistentCoedgeEndpointChainObservation.wireframe.faces.empty()
+        && !inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
+                .loops.empty()) {
+        ++inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
+              .loops.front().coedgeEndpointDiscontinuityCount;
+    }
+    DRW_AcisBodyProjection disconnectedCoedgeEndpointChain = gapFreeSubset;
+    if (!disconnectedCoedgeEndpointChain.wireframe.faces.empty()
+        && !disconnectedCoedgeEndpointChain.wireframe.faces.front()
+                .loops.empty()
+        && !disconnectedCoedgeEndpointChain.wireframe.edges.empty()) {
+        DRW_AcisFaceLoop& loop = disconnectedCoedgeEndpointChain.wireframe
+                                     .faces.front().loops.front();
+        loop.coedgeEdgeEndVertexNodeIndices.front() = first.vertex1;
+        loop.coedgeOrientedEndVertexNodeIndices.front() = first.vertex1;
+        loop.coedgeEndpointChainContinuous = false;
+        loop.coedgeEndpointDiscontinuityCount = 1u;
+        loop.firstCoedgeEndpointDiscontinuityNodeIndex =
+            loop.coedgeNodeIndices.front();
+        disconnectedCoedgeEndpointChain.wireframe.edges.front()
+            .endVertexNodeIndex = first.vertex1;
+    }
+    DRW_AcisBodyProjection misalignedCoedgeNext = gapFreeSubset;
+    if (!misalignedCoedgeNext.wireframe.faces.empty()
+        && !misalignedCoedgeNext.wireframe.faces.front().loops.empty()) {
+        auto& next = misalignedCoedgeNext.wireframe.faces.front()
+                         .loops.front().coedgeNextNodeIndices;
+        if (!next.empty())
+            next.pop_back();
+    }
+    DRW_AcisBodyProjection misalignedCoedgePrevious = gapFreeSubset;
+    if (!misalignedCoedgePrevious.wireframe.faces.empty()
+        && !misalignedCoedgePrevious.wireframe.faces.front().loops.empty()) {
+        auto& previous = misalignedCoedgePrevious.wireframe.faces.front()
+                             .loops.front().coedgePreviousNodeIndices;
+        if (!previous.empty())
+            previous.pop_back();
+    }
+    DRW_AcisBodyProjection misalignedCoedgePartner = gapFreeSubset;
+    if (!misalignedCoedgePartner.wireframe.faces.empty()
+        && !misalignedCoedgePartner.wireframe.faces.front().loops.empty()) {
+        auto& partner = misalignedCoedgePartner.wireframe.faces.front()
+                            .loops.front().coedgePartnerNodeIndices;
+        if (!partner.empty())
+            partner.pop_back();
+    }
+    DRW_AcisBodyProjection unclosedEdgePartnerRing = gapFreeSubset;
+    if (!unclosedEdgePartnerRing.wireframe.edges.empty())
+        unclosedEdgePartnerRing.wireframe.edges.front()
+            .coedgePartnerRingClosed = false;
+    DRW_AcisBodyProjection misalignedEdgePartnerRing = gapFreeSubset;
+    if (!misalignedEdgePartnerRing.wireframe.edges.empty()) {
+        auto& targets = misalignedEdgePartnerRing.wireframe.edges.front()
+                            .coedgePartnerRingNextNodeIndices;
+        if (!targets.empty())
+            targets.pop_back();
+    }
+    DRW_AcisBodyProjection inconsistentEdgePartnerRing = gapFreeSubset;
+    if (!inconsistentEdgePartnerRing.wireframe.edges.empty()) {
+        auto& targets = inconsistentEdgePartnerRing.wireframe.edges.front()
+                            .coedgePartnerRingNextNodeIndices;
+        if (!targets.empty())
+            targets.back() = -1;
+    }
+    DRW_AcisBodyProjection missingEdgeUseIndex = gapFreeSubset;
+    if (!missingEdgeUseIndex.wireframe.edges.empty())
+        missingEdgeUseIndex.wireframe.edges.front()
+            .coedgeEdgeUseNodeIndices.clear();
+    DRW_AcisBodyProjection falseEdgeUseIndexClaim = gapFreeSubset;
+    if (!falseEdgeUseIndexClaim.wireframe.edges.empty()) {
+        DRW_AcisEdge& edge = falseEdgeUseIndexClaim.wireframe.edges.front();
+        if (!edge.coedgeEdgeUseNodeIndices.empty())
+            edge.coedgeEdgeUseNodeIndices.front() += 100;
+    }
+    DRW_AcisBodyProjection edgeUseIndexWithoutObservation = gapFreeSubset;
+    if (!edgeUseIndexWithoutObservation.wireframe.edges.empty())
+        edgeUseIndexWithoutObservation.wireframe.edges.front()
+            .hasCoedgeEdgeUseIndexObservation = false;
+    DRW_AcisBodyProjection incompleteFaceLoopIndex = gapFreeSubset;
+    if (!incompleteFaceLoopIndex.wireframe.faces.empty()) {
+        DRW_AcisFace& face = incompleteFaceLoopIndex.wireframe.faces.front();
+        face.loopUseIndexCoversParsedLoops = false;
+        face.loopUseIndexUnclassifiedLoopCount = 1u;
+        face.firstUnclassifiedLoopOwnerNodeIndex = 123;
+    }
+    DRW_AcisBodyProjection falseFaceLoopIndexClaim = gapFreeSubset;
+    if (!falseFaceLoopIndexClaim.wireframe.faces.empty()) {
+        DRW_AcisFace& face = falseFaceLoopIndexClaim.wireframe.faces.front();
+        if (!face.loopUseNodeIndices.empty())
+            face.loopUseNodeIndices.front() += 100;
+    }
+    DRW_AcisBodyProjection faceLoopIndexWithoutObservation = gapFreeSubset;
+    if (!faceLoopIndexWithoutObservation.wireframe.faces.empty())
+        faceLoopIndexWithoutObservation.wireframe.faces.front()
+            .hasLoopUseIndexObservation = false;
+    DRW_AcisBodyProjection unterminatedFaceLoopChain = gapFreeSubset;
+    if (!unterminatedFaceLoopChain.wireframe.faces.empty())
+        unterminatedFaceLoopChain.wireframe.faces.front()
+            .loopChainNullTerminated = false;
+    DRW_AcisBodyProjection cyclicFaceLoopChain = gapFreeSubset;
+    if (!cyclicFaceLoopChain.wireframe.faces.empty()) {
+        DRW_AcisFace& face = cyclicFaceLoopChain.wireframe.faces.front();
+        face.loopChainNullTerminated = false;
+        face.loopChainCycleDetected = true;
+        face.firstRepeatedLoopChainNodeIndex = face.loops.front().nodeIndex;
+        if (!face.loopNextNodeIndices.empty())
+            face.loopNextNodeIndices.back() = face.loops.front().nodeIndex;
+    }
+    DRW_AcisBodyProjection falseFaceLoopNextTarget = gapFreeSubset;
+    if (!falseFaceLoopNextTarget.wireframe.faces.empty()) {
+        DRW_AcisFace& face = falseFaceLoopNextTarget.wireframe.faces.front();
+        if (!face.loopNextNodeIndices.empty())
+            face.loopNextNodeIndices.front() = 123;
+    }
+    DRW_AcisBodyProjection faceLoopChainWithoutObservation = gapFreeSubset;
+    if (!faceLoopChainWithoutObservation.wireframe.faces.empty())
+        faceLoopChainWithoutObservation.wireframe.faces.front()
+            .hasLoopChainObservation = false;
+    DRW_AcisBodyProjection incompleteShellFaceUseIndex = gapFreeSubset;
+    if (!incompleteShellFaceUseIndex.wireframe.shells.empty()) {
+        DRW_AcisShell& shell =
+            incompleteShellFaceUseIndex.wireframe.shells.front();
+        shell.faceUseIndexCoversParsedFaces = false;
+        shell.faceUseIndexUnclassifiedFaceCount = 1u;
+        shell.firstUnclassifiedFaceOwnerNodeIndex = 123;
+        shell.faceChainMatchesUseIndex = false;
+    }
+    DRW_AcisBodyProjection falseShellFaceUseIndex = gapFreeSubset;
+    if (!falseShellFaceUseIndex.wireframe.shells.empty()) {
+        DRW_AcisShell& shell = falseShellFaceUseIndex.wireframe.shells.front();
+        if (!shell.faceUseNodeIndices.empty())
+            shell.faceUseNodeIndices.front() += 100;
+    }
+    DRW_AcisBodyProjection shellFaceChainWithoutObservation = gapFreeSubset;
+    if (!shellFaceChainWithoutObservation.wireframe.shells.empty())
+        shellFaceChainWithoutObservation.wireframe.shells.front()
+            .hasFaceChainObservation = false;
+    DRW_AcisBodyProjection misalignedShellFaceNext = gapFreeSubset;
+    if (!misalignedShellFaceNext.wireframe.shells.empty()) {
+        auto& next = misalignedShellFaceNext.wireframe.shells.front()
+                         .faceNextNodeIndices;
+        if (!next.empty())
+            next.pop_back();
+    }
+    DRW_AcisBodyProjection incompleteLumpShellUseIndex = gapFreeSubset;
+    if (!incompleteLumpShellUseIndex.wireframe.lumps.empty()) {
+        DRW_AcisLump& lump =
+            incompleteLumpShellUseIndex.wireframe.lumps.front();
+        lump.shellUseIndexCoversParsedShells = false;
+        lump.shellUseIndexUnclassifiedShellCount = 1u;
+        lump.firstUnclassifiedShellOwnerNodeIndex = 123;
+        lump.shellChainMatchesUseIndex = false;
+    }
+    DRW_AcisBodyProjection falseLumpShellUseIndex = gapFreeSubset;
+    if (!falseLumpShellUseIndex.wireframe.lumps.empty()) {
+        DRW_AcisLump& lump = falseLumpShellUseIndex.wireframe.lumps.front();
+        if (!lump.shellUseNodeIndices.empty())
+            lump.shellUseNodeIndices.front() += 100;
+    }
+    DRW_AcisBodyProjection lumpShellChainWithoutObservation = gapFreeSubset;
+    if (!lumpShellChainWithoutObservation.wireframe.lumps.empty())
+        lumpShellChainWithoutObservation.wireframe.lumps.front()
+            .hasShellChainObservation = false;
+    DRW_AcisBodyProjection misalignedLumpShellNext = gapFreeSubset;
+    if (!misalignedLumpShellNext.wireframe.lumps.empty()) {
+        auto& next = misalignedLumpShellNext.wireframe.lumps.front()
+                         .shellNextNodeIndices;
+        if (!next.empty())
+            next.pop_back();
+    }
+    DRW_AcisBodyProjection missingBodyLumpRows = gapFreeSubset;
+    missingBodyLumpRows.hasLumpChainObservation = false;
+    DRW_AcisBodyProjection incompleteBodyLumpUseIndex = gapFreeSubset;
+    incompleteBodyLumpUseIndex.lumpUseIndexCoversParsedLumps = false;
+    incompleteBodyLumpUseIndex.lumpUseIndexUnclassifiedLumpCount = 1u;
+    incompleteBodyLumpUseIndex.firstUnclassifiedLumpOwnerNodeIndex = 123;
+    incompleteBodyLumpUseIndex.lumpChainMatchesUseIndex = false;
+    DRW_AcisBodyProjection falseBodyLumpUseIndex = gapFreeSubset;
+    if (!falseBodyLumpUseIndex.lumpUseNodeIndices.empty())
+        falseBodyLumpUseIndex.lumpUseNodeIndices.front() += 100;
+    DRW_AcisBodyProjection misalignedBodyLumpNext = gapFreeSubset;
+    if (!misalignedBodyLumpNext.lumpNextNodeIndices.empty())
+        misalignedBodyLumpNext.lumpNextNodeIndices.pop_back();
+    DRW_AcisBodyProjection incompleteEdgeUseIndex = gapFreeSubset;
+    if (!incompleteEdgeUseIndex.wireframe.edges.empty()) {
+        DRW_AcisEdge& edge = incompleteEdgeUseIndex.wireframe.edges.front();
+        edge.coedgeEdgeUseIndexCoversParsedCoedges = false;
+        edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
+        edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
+    }
+    DRW_AcisBodyProjection inconsistentEdgeUseIndexCompleteness = gapFreeSubset;
+    if (!inconsistentEdgeUseIndexCompleteness.wireframe.edges.empty()) {
+        DRW_AcisEdge& edge =
+            inconsistentEdgeUseIndexCompleteness.wireframe.edges.front();
+        edge.coedgeEdgeUseIndexCoversParsedCoedges = true;
+        edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
+        edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
+    }
+    DRW_AcisBodyProjection incompleteLoopCoedgeUseIndex = gapFreeSubset;
+    if (!incompleteLoopCoedgeUseIndex.wireframe.faces.empty()
+        && !incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
+        DRW_AcisFaceLoop& loop =
+            incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
+        loop.coedgeUseIndexCoversParsedCoedges = false;
+        loop.coedgeUseIndexUnclassifiedCoedgeCount = 1u;
+        loop.firstUnclassifiedCoedgeOwnerNodeIndex = 123;
+        loop.coedgeChainMatchesUseIndex = false;
+    }
+    DRW_AcisBodyProjection missingVertexPointIdentity = gapFreeSubset;
+    if (!missingVertexPointIdentity.wireframe.vertices.empty())
+        missingVertexPointIdentity.wireframe.vertices.front().pointNodeIndex = -1;
+    DRW_AcisBodyProjection missingCurveNodeIdentity = gapFreeSubset;
+    if (!missingCurveNodeIdentity.wireframe.edges.empty())
+        missingCurveNodeIdentity.wireframe.edges.front().curveNodeIndex = -1;
+    DRW_AcisBodyProjection missingEdgeStartVertexIdentity = gapFreeSubset;
+    if (!missingEdgeStartVertexIdentity.wireframe.edges.empty())
+        missingEdgeStartVertexIdentity.wireframe.edges.front()
+            .startVertexNodeIndex = -1;
+    DRW_AcisBodyProjection missingEdgeEndVertexIdentity = gapFreeSubset;
+    if (!missingEdgeEndVertexIdentity.wireframe.edges.empty())
+        missingEdgeEndVertexIdentity.wireframe.edges.front()
+            .endVertexNodeIndex = -1;
+    DRW_AcisBodyProjection falseLoopCoedgeUseIndex = gapFreeSubset;
+    if (!falseLoopCoedgeUseIndex.wireframe.faces.empty()
+        && !falseLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
+        DRW_AcisFaceLoop& loop =
+            falseLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
+        if (!loop.coedgeUseNodeIndices.empty())
+            loop.coedgeUseNodeIndices.front() += 100;
+    }
+    DRW_AcisBodyProjection misalignedLoopCoedgeUseIndex = gapFreeSubset;
+    if (!misalignedLoopCoedgeUseIndex.wireframe.faces.empty()
+        && !misalignedLoopCoedgeUseIndex
+                .wireframe.faces.front().loops.empty()) {
+        auto& uses = misalignedLoopCoedgeUseIndex.wireframe.faces.front()
+                         .loops.front().coedgeUseNodeIndices;
+        if (!uses.empty())
+            uses.pop_back();
+    }
+    DRW_AcisBodyProjection loopCoedgeUseIndexWithoutObservation =
+        gapFreeSubset;
+    if (!loopCoedgeUseIndexWithoutObservation.wireframe.faces.empty()
+        && !loopCoedgeUseIndexWithoutObservation
+                .wireframe.faces.front().loops.empty())
+        loopCoedgeUseIndexWithoutObservation.wireframe.faces.front()
+            .loops.front().hasCoedgeUseIndexObservation = false;
+    DRW_AcisBodyProjection observedOpenLoopSubset = gapFreeSubset;
+    if (!observedOpenLoopSubset.wireframe.faces.empty()
+        && !observedOpenLoopSubset.wireframe.faces.front().loops.empty()) {
+        DRW_AcisFaceLoop& loop =
+            observedOpenLoopSubset.wireframe.faces.front().loops.front();
+        loop.coedgeRingClosed = false;
+        loop.coedgeRingOpen = true;
+        if (!loop.coedgeNextNodeIndices.empty())
+            loop.coedgeNextNodeIndices.back() = -1;
+        if (!loop.coedgePreviousNodeIndices.empty())
+            loop.coedgePreviousNodeIndices.front() = -1;
+        if (!loop.coedgeNodeIndices.empty()) {
+            setProjectionGraphLinkTarget(
+                observedOpenLoopSubset, loop.coedgeNodeIndices.back(), 1u, -1);
+            setProjectionGraphLinkTarget(
+                observedOpenLoopSubset, loop.coedgeNodeIndices.front(), 2u, -1);
         }
     }
-    for (const WireNonFiniteTransformCase& invalidTransform :
-         nonFiniteTransformCases) {
-        checkNonFiniteTransformCandidate(13u, 12u, invalidTransform);
+    DRW_AcisBodyProjection inconsistentOpenLoopSubset = gapFreeSubset;
+    if (!inconsistentOpenLoopSubset.wireframe.faces.empty()
+        && !inconsistentOpenLoopSubset.wireframe.faces.front().loops.empty()) {
+        DRW_AcisFaceLoop& loop =
+            inconsistentOpenLoopSubset.wireframe.faces.front().loops.front();
+        loop.coedgeRingClosed = false;
+        loop.coedgeRingOpen = true;
     }
-
-    AcisGraphFixture overlongTransformFixture = complexFixture;
-    std::string overlongTransformLiteral;
-    for (std::size_t index = 0u; index < 14u; ++index) {
-        if (index != 0u)
-            overlongTransformLiteral += ' ';
-        overlongTransformLiteral += std::to_string(index + 1u);
+    DRW_AcisBodyProjection missingContainment = gapFreeSubset;
+    if (!missingContainment.wireframe.faces.empty()) {
+        DRW_AcisFace& face = missingContainment.wireframe.faces.front();
+        face.doubleSided = true;
+        face.hasContainment = false;
     }
-    bool overlongTransformLiteralChanged = false;
-    for (DRW_SabToken& token : overlongTransformFixture.data.records[
-             static_cast<std::size_t>(root.transform)].tokens) {
-        if (token.tag == DRW_SabTag::LiteralStr) {
-            token.sval = overlongTransformLiteral;
-            overlongTransformLiteralChanged = true;
+    DRW_AcisBodyProjection zeroDirectionStraightCurve = gapFreeSubset;
+    bool zeroDirectionStraightCurveFound = false;
+    for (DRW_AcisEdge& edge : zeroDirectionStraightCurve.wireframe.edges) {
+        if (edge.nodeIndex >= 0) {
+            edge.hasCurve = true;
+            edge.curveType = DRW_AcisCurve::Straight;
+            edge.p1 = DRW_Coord(0.0, 0.0, 0.0);
+            zeroDirectionStraightCurveFound = true;
             break;
         }
     }
-    const std::vector<std::uint8_t> overlongTransformBytes =
-        sab21800FromGraph(overlongTransformFixture.data);
-    DRW_SabData overlongTransformSab;
-    const bool overlongTransformParsed = overlongTransformLiteralChanged
-        && !overlongTransformBytes.empty()
-        && drw_parseSab(overlongTransformBytes.data(),
-                        overlongTransformBytes.size(), overlongTransformSab);
-    const DRW_AcisModel overlongTransformModel =
-        drw_buildAcisModel(overlongTransformSab);
-    std::vector<DRW_AcisBodyProjection> overlongTransformProjections;
-    DRW_AcisRootedProjectionReport overlongTransformReport;
-    const bool overlongTransformProjected = drw_extractAcisBodyWireframes(
-        overlongTransformModel, overlongTransformProjections,
-        overlongTransformReport);
-    t.expect(overlongTransformParsed && overlongTransformProjected
-                 && overlongTransformProjections.size() == 1u
-                 && overlongTransformReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && overlongTransformProjections.front().transform.state
+    t.expect(drw_acisProjectionCoverage(missingFaceSense)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingVertexPointIdentity)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingCurveNodeIdentity)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        missingEdgeStartVertexIdentity)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        missingEdgeEndVertexIdentity)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingCoedgeSense)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        inconsistentCoedgeOrientedEndpoint)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        inconsistentCoedgeEndpointChainObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        disconnectedCoedgeEndpointChain)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedCoedgeNext)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedCoedgePrevious)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedCoedgePartner)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(unclosedEdgePartnerRing)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedEdgePartnerRing)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(inconsistentEdgePartnerRing)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingEdgeUseIndex)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseEdgeUseIndexClaim)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        edgeUseIndexWithoutObservation)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(incompleteEdgeUseIndex)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        inconsistentEdgeUseIndexCompleteness)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        incompleteLoopCoedgeUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseLoopCoedgeUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        misalignedLoopCoedgeUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        loopCoedgeUseIndexWithoutObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(incompleteFaceLoopIndex)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseFaceLoopIndexClaim)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        faceLoopIndexWithoutObservation)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(unterminatedFaceLoopChain)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(cyclicFaceLoopChain)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseFaceLoopNextTarget)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        faceLoopChainWithoutObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(incompleteShellFaceUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseShellFaceUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        shellFaceChainWithoutObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingShellFaceRows)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedShellFaceNext)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        incompleteLumpShellUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseLumpShellUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(
+                        lumpShellChainWithoutObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedLumpShellNext)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingBodyLumpRows)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(incompleteBodyLumpUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(falseBodyLumpUseIndex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(misalignedBodyLumpNext)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(observedOpenLoopSubset)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && drw_acisProjectionCoverage(inconsistentOpenLoopSubset)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && drw_acisProjectionCoverage(missingContainment)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS coverage marks missing face/coedge orientation, misaligned incidence rows, and conditional containment as gaps");
+    t.expect(zeroDirectionStraightCurveFound
+                 && drw_acisProjectionCoverage(zeroDirectionStraightCurve)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage classifies a degenerate straight-curve direction as a known gap");
+    DRW_AcisBodyProjection missingEdgeStartObservation = gapFreeSubset;
+    if (!missingEdgeStartObservation.wireframe.edges.empty())
+        missingEdgeStartObservation.wireframe.edges.front().hasStart = false;
+    DRW_AcisBodyProjection missingEdgeEndObservation = gapFreeSubset;
+    if (!missingEdgeEndObservation.wireframe.edges.empty())
+        missingEdgeEndObservation.wireframe.edges.front().hasEnd = false;
+    DRW_AcisBodyProjection missingEdgeCurveObservation = gapFreeSubset;
+    if (!missingEdgeCurveObservation.wireframe.edges.empty())
+        missingEdgeCurveObservation.wireframe.edges.front().hasCurve = false;
+    DRW_AcisBodyProjection missingFaceSurfaceObservation = gapFreeSubset;
+    if (!missingFaceSurfaceObservation.wireframe.faces.empty())
+        missingFaceSurfaceObservation.wireframe.faces.front().hasSurface = false;
+    DRW_AcisBodyProjection missingFaceLoopObservation = gapFreeSubset;
+    if (!missingFaceLoopObservation.wireframe.faces.empty()) {
+        DRW_AcisFace& face = missingFaceLoopObservation.wireframe.faces.front();
+        face.loops.clear();
+        face.loopNextNodeIndices.clear();
+    }
+    t.expect(!missingEdgeStartObservation.wireframe.edges.empty()
+                 && drw_acisProjectionCoverage(missingEdgeStartObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !missingEdgeEndObservation.wireframe.edges.empty()
+                 && drw_acisProjectionCoverage(missingEdgeEndObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !missingEdgeCurveObservation.wireframe.edges.empty()
+                 && drw_acisProjectionCoverage(missingEdgeCurveObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !missingFaceSurfaceObservation.wireframe.faces.empty()
+                 && drw_acisProjectionCoverage(missingFaceSurfaceObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !missingFaceLoopObservation.wireframe.faces.empty()
+                 && drw_acisProjectionCoverage(missingFaceLoopObservation)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage detects missing geometry observations even when counters are zero");
+    const auto ellipseCoverageFor = [&gapFreeSubset](
+        const DRW_Coord& normal, const DRW_Coord& majorAxis,
+        double ratio) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        if (candidate.wireframe.edges.empty())
+            return DRW_AcisProjectionCoverage::NotProjected;
+        DRW_AcisEdge& edge = candidate.wireframe.edges.front();
+        edge.hasCurve = true;
+        edge.curveType = DRW_AcisCurve::Ellipse;
+        edge.p1 = normal;
+        edge.p2 = majorAxis;
+        edge.ratio = ratio;
+        return drw_acisProjectionCoverage(candidate);
+    };
+    t.expect(ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                DRW_Coord(1.0, 0.0, 0.0), 0.5)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 0.0),
+                                       DRW_Coord(1.0, 0.0, 0.0), 0.5)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                       DRW_Coord(0.0, 0.0, 0.0), 0.5)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                       DRW_Coord(1.0, 0.0, 0.0), 0.0)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                       DRW_Coord(1.0, 0.0, 0.0), -0.5)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                       DRW_Coord(1.0, 0.0, 0.0),
+                                       std::numeric_limits<double>::quiet_NaN())
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && ellipseCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                       DRW_Coord(1.0, 0.0, 0.0),
+                                       std::numeric_limits<double>::infinity())
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage requires a nondegenerate ellipse frame and a finite positive ratio without assuming its direction");
+    const auto planeCoverageFor = [&gapFreeSubset](
+        const DRW_Coord& normal) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        if (candidate.wireframe.faces.empty())
+            return DRW_AcisProjectionCoverage::NotProjected;
+        DRW_AcisFace& face = candidate.wireframe.faces.front();
+        face.hasSurface = true;
+        face.surfaceType = DRW_AcisSurface::Plane;
+        face.p1 = normal;
+        return drw_acisProjectionCoverage(candidate);
+    };
+    t.expect(planeCoverageFor(DRW_Coord(0.0, 0.0, 2.0))
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && planeCoverageFor(DRW_Coord(0.0, 0.0, 0.0))
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && planeCoverageFor(DRW_Coord(
+                        0.0, std::numeric_limits<double>::infinity(), 1.0))
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage requires a finite nonzero plane normal without requiring unit length");
+    const auto sphereCoverageFor = [&gapFreeSubset](double radius) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        if (candidate.wireframe.faces.empty())
+            return DRW_AcisProjectionCoverage::NotProjected;
+        DRW_AcisFace& face = candidate.wireframe.faces.front();
+        face.hasSurface = true;
+        face.surfaceType = DRW_AcisSurface::Sphere;
+        face.majorRadius = radius;
+        return drw_acisProjectionCoverage(candidate);
+    };
+    t.expect(sphereCoverageFor(-7.5)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && sphereCoverageFor(0.0)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && sphereCoverageFor(
+                        std::numeric_limits<double>::infinity())
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage requires a finite nonzero signed sphere radius");
+    const auto coneCoverageFor = [&gapFreeSubset](
+        const DRW_Coord& axis, const DRW_Coord& majorAxis,
+        double ratio, double sineAngle, double cosineAngle) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        if (candidate.wireframe.faces.empty())
+            return DRW_AcisProjectionCoverage::NotProjected;
+        DRW_AcisFace& face = candidate.wireframe.faces.front();
+        face.hasSurface = true;
+        face.surfaceType = DRW_AcisSurface::Cone;
+        face.p0 = DRW_Coord(1.0, 2.0, 3.0);
+        face.p1 = axis;
+        face.p2 = majorAxis;
+        face.ratio = ratio;
+        face.sineAngle = sineAngle;
+        face.cosineAngle = cosineAngle;
+        return drw_acisProjectionCoverage(candidate);
+    };
+    t.expect(coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                             DRW_Coord(2.0, 0.0, 0.0), 0.5, 0.6, 0.8)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 0.0),
+                                    DRW_Coord(2.0, 0.0, 0.0),
+                                    0.5, 0.6, 0.8)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                    DRW_Coord(0.0, 0.0, 0.0),
+                                    0.5, 0.6, 0.8)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                    DRW_Coord(2.0, 0.0, 0.0),
+                                    0.0, 0.6, 0.8)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                    DRW_Coord(2.0, 0.0, 0.0),
+                                    0.5, 0.0, 0.0)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && coneCoverageFor(DRW_Coord(0.0, 0.0, 1.0),
+                                    DRW_Coord(2.0, 0.0, 0.0),
+                                    0.5, 0.6,
+                                    std::numeric_limits<double>::infinity())
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage requires finite nondegenerate cone fields");
+    const auto torusCoverageFor = [&gapFreeSubset](
+        const DRW_Coord& axis, double majorRadius, double minorRadius) {
+        DRW_AcisBodyProjection candidate = gapFreeSubset;
+        if (candidate.wireframe.faces.empty())
+            return DRW_AcisProjectionCoverage::NotProjected;
+        DRW_AcisFace& face = candidate.wireframe.faces.front();
+        face.hasSurface = true;
+        face.surfaceType = DRW_AcisSurface::Torus;
+        face.p0 = DRW_Coord(1.0, 2.0, 3.0);
+        face.p1 = axis;
+        face.majorRadius = majorRadius;
+        face.minorRadius = minorRadius;
+        return drw_acisProjectionCoverage(candidate);
+    };
+    t.expect(torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0), 12.0, 2.5)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 0.0),
+                                     12.0, 2.5)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0),
+                                     0.0, 2.5)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0),
+                                     12.0, -2.5)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && torusCoverageFor(DRW_Coord(0.0, 0.0, 2.0),
+                                     12.0,
+                                     std::numeric_limits<double>::quiet_NaN())
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage requires a finite nondegenerate torus axis and radii");
+    DRW_AcisBodyProjection nonFiniteVertex = gapFreeSubset;
+    const bool hasCoverageVertex = !nonFiniteVertex.wireframe.vertices.empty();
+    if (hasCoverageVertex) {
+        nonFiniteVertex.wireframe.vertices.front().valid = true;
+        nonFiniteVertex.wireframe.vertices.front().point.x =
+            std::numeric_limits<double>::quiet_NaN();
+    }
+    t.expect(hasCoverageVertex
+                 && drw_acisProjectionCoverage(nonFiniteVertex)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage refuses a valid-marked vertex with a non-finite point");
+    DRW_AcisBodyProjection nonFiniteEdgeEndpoint = gapFreeSubset;
+    const bool hasCoverageEdge = !nonFiniteEdgeEndpoint.wireframe.edges.empty();
+    if (hasCoverageEdge) {
+        DRW_AcisEdge& edge = nonFiniteEdgeEndpoint.wireframe.edges.front();
+        edge.hasStart = true;
+        edge.start.y = std::numeric_limits<double>::infinity();
+    }
+    DRW_AcisBodyProjection nonFiniteStraightOrigin = gapFreeSubset;
+    if (!nonFiniteStraightOrigin.wireframe.edges.empty()) {
+        DRW_AcisEdge& edge = nonFiniteStraightOrigin.wireframe.edges.front();
+        edge.hasCurve = true;
+        edge.curveType = DRW_AcisCurve::Straight;
+        edge.p0.x = std::numeric_limits<double>::quiet_NaN();
+        edge.p1 = DRW_Coord(1.0, 0.0, 0.0);
+    }
+    DRW_AcisBodyProjection nonFiniteEllipseCenter = gapFreeSubset;
+    if (!nonFiniteEllipseCenter.wireframe.edges.empty()) {
+        DRW_AcisEdge& edge = nonFiniteEllipseCenter.wireframe.edges.front();
+        edge.hasCurve = true;
+        edge.curveType = DRW_AcisCurve::Ellipse;
+        edge.p0.z = std::numeric_limits<double>::infinity();
+        edge.p1 = DRW_Coord(0.0, 0.0, 1.0);
+        edge.p2 = DRW_Coord(1.0, 0.0, 0.0);
+        edge.ratio = 0.5;
+    }
+    DRW_AcisBodyProjection emptyIntcurveData = gapFreeSubset;
+    if (!emptyIntcurveData.wireframe.edges.empty()) {
+        DRW_AcisEdge& edge = emptyIntcurveData.wireframe.edges.front();
+        edge.hasCurve = true;
+        edge.curveType = DRW_AcisCurve::Intcurve;
+        edge.controlPoints.clear();
+    }
+    DRW_AcisBodyProjection nonFinitePlaneOrigin = gapFreeSubset;
+    if (!nonFinitePlaneOrigin.wireframe.faces.empty()) {
+        DRW_AcisFace& face = nonFinitePlaneOrigin.wireframe.faces.front();
+        face.hasSurface = true;
+        face.surfaceType = DRW_AcisSurface::Plane;
+        face.p0.x = std::numeric_limits<double>::quiet_NaN();
+        face.p1 = DRW_Coord(0.0, 0.0, 1.0);
+    }
+    DRW_AcisBodyProjection nonFiniteSphereCenter = gapFreeSubset;
+    if (!nonFiniteSphereCenter.wireframe.faces.empty()) {
+        DRW_AcisFace& face = nonFiniteSphereCenter.wireframe.faces.front();
+        face.hasSurface = true;
+        face.surfaceType = DRW_AcisSurface::Sphere;
+        face.p0.y = std::numeric_limits<double>::infinity();
+        face.majorRadius = 2.0;
+    }
+    t.expect(hasCoverageEdge
+                 && drw_acisProjectionCoverage(nonFiniteEdgeEndpoint)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !nonFiniteStraightOrigin.wireframe.edges.empty()
+                 && drw_acisProjectionCoverage(nonFiniteStraightOrigin)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !nonFiniteEllipseCenter.wireframe.edges.empty()
+                 && drw_acisProjectionCoverage(nonFiniteEllipseCenter)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !emptyIntcurveData.wireframe.edges.empty()
+                 && drw_acisProjectionCoverage(emptyIntcurveData)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !nonFinitePlaneOrigin.wireframe.faces.empty()
+                 && drw_acisProjectionCoverage(nonFinitePlaneOrigin)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                 && !nonFiniteSphereCenter.wireframe.faces.empty()
+                 && drw_acisProjectionCoverage(nonFiniteSphereCenter)
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "ACIS rooted coverage classifies non-finite endpoint and analytic geometry fields");
+    std::size_t bodyPointerLinks = 0;
+    bool retainedNullPointer = false;
+    bool retainedLumpPointer = false;
+    bool retainedTransformPointer = false;
+    for (const DRW_AcisBodyGraphLink& link : firstProjection.graphLinks) {
+        if (link.sourceNodeIndex != first.body)
+            continue;
+        ++bodyPointerLinks;
+        if (link.pointerOrdinal == 0u && link.targetNodeIndex == -1)
+            retainedNullPointer = true;
+        if (link.pointerOrdinal == 1u && link.targetNodeIndex == first.lump)
+            retainedLumpPointer = true;
+        if (link.pointerOrdinal == 3u
+            && link.targetNodeIndex == first.transform)
+            retainedTransformPointer = true;
+    }
+    t.expect(bodyPointerLinks == 4u && retainedNullPointer
+                 && retainedLumpPointer && retainedTransformPointer,
+             "ACIS rooted graph links preserve pointer ordinals and null slots");
+}
+
+void testAcisRootedBodyProjectionTransforms(
+        TestContext& t, const AcisRootedBodyProjectionBaseState& base) {
+    const SyntheticAcisBody& first = base.first;
+    const DRW_AcisModel& model = base.model;
+    const auto& expectedTransformComponents = base.expectedTransformComponents;
+    DRW_AcisModel noTransform = model;
+    setModelPointer(noTransform, first.body, 3u, -1);
+    std::vector<DRW_AcisBodyProjection> noTransformProjection;
+    DRW_AcisRootedProjectionReport noTransformReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 noTransform, noTransformProjection, noTransformReport)
+                 && noTransformProjection.size() == 2u
+                 && noTransformProjection.front().transform.state
+                        == DRW_AcisTransformState::Absent
+                 && !noTransformProjection.front().transform.pointerResolved
+                 && noTransformProjection.front().transform.rawTokens.empty()
+                 && !noTransformProjection.front().report.bodyTransformPresent,
+             "ACIS rooted projection distinguishes absent transform from resolved transform tokens");
+
+    DRW_AcisModel transformWithoutLiteral = model;
+    std::vector<DRW_SabToken>& transformTokens =
+        transformWithoutLiteral.nodes[
+            static_cast<std::size_t>(first.transform)].record.tokens;
+    transformTokens.erase(
+        std::remove_if(transformTokens.begin(), transformTokens.end(),
+                       [](const DRW_SabToken& token) {
+                           return token.tag == DRW_SabTag::LiteralStr;
+                       }),
+        transformTokens.end());
+    std::vector<DRW_AcisBodyProjection> rawOnlyTransformProjection;
+    DRW_AcisRootedProjectionReport rawOnlyTransformReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 transformWithoutLiteral, rawOnlyTransformProjection,
+                 rawOnlyTransformReport)
+                 && rawOnlyTransformProjection.size() == 2u
+                 && rawOnlyTransformProjection.front().transform.state
+                        == DRW_AcisTransformState::UnsupportedVariant
+                 && !rawOnlyTransformProjection.front()
+                        .transform.rawLiteralPresent
+                 && !rawOnlyTransformProjection.front()
+                        .transform.candidateComponentsPresent
+                 && rawOnlyTransformProjection.front()
+                        .transform.rawTokens.size() == 3u,
+             "ACIS rooted projection preserves bounded non-literal transform tokens as unsupported");
+
+    DRW_AcisModel emptyTransform = model;
+    emptyTransform.nodes[static_cast<std::size_t>(first.transform)]
+        .record.tokens.clear();
+    std::vector<DRW_AcisBodyProjection> emptyTransformProjection;
+    DRW_AcisRootedProjectionReport emptyTransformReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 emptyTransform, emptyTransformProjection,
+                 emptyTransformReport)
+                 && emptyTransformProjection.size() == 2u
+                 && emptyTransformProjection.front().transform.state
                         == DRW_AcisTransformState::Invalid
-                 && overlongTransformProjections.front().transform
-                        .rawLiteralPresent
-                 && overlongTransformProjections.front().transform.rawLiteral
-                        == overlongTransformLiteral
-                 && overlongTransformProjections.front().transform
-                        .rawLiteralTokenIndex == 3u
-                 && !overlongTransformProjections.front().transform
-                        .candidateComponentsPresent
-                 && !overlongTransformProjections.front().report
-                        .bodyTransformsApplied,
-             "SAB 21800 parser-fed 14-value transform candidate remains raw and invalid");
+                 && emptyTransformProjection.front()
+                        .transform.rawTokens.empty(),
+             "ACIS rooted projection distinguishes an empty transform record from a bounded alternate grammar");
 
-    AcisGraphFixture vectorTransformFixture = complexFixture;
-    vectorTransformFixture.data.records[
-        static_cast<std::size_t>(root.transform)].tokens = {
-            acisEntityType("transform"),
-            acisLocation(1.0, 0.0, 0.0),
-            acisLocation(0.0, 1.0, 0.0),
-            acisLocation(0.0, 0.0, 1.0),
-            acisLocation(11.0, 12.0, 13.0),
-            acisDouble(0.5), acisLiteral("rotation-hint")};
-    const std::vector<std::uint8_t> vectorTransformBytes =
-        sab21800FromGraph(vectorTransformFixture.data);
-    DRW_SabData vectorTransformSab;
-    const bool vectorTransformParsed = !vectorTransformBytes.empty()
-        && drw_parseSab(vectorTransformBytes.data(),
-                        vectorTransformBytes.size(), vectorTransformSab);
-    const DRW_AcisModel vectorTransformModel =
-        drw_buildAcisModel(vectorTransformSab);
-    std::vector<DRW_AcisBodyProjection> vectorTransformProjections;
-    DRW_AcisRootedProjectionReport vectorTransformReport;
-    const bool vectorTransformProjected = drw_extractAcisBodyWireframes(
-        vectorTransformModel, vectorTransformProjections,
-        vectorTransformReport);
-    const DRW_AcisTransformObservation* parsedVectorTransform =
-        vectorTransformProjections.size() == 1u
-            ? &vectorTransformProjections.front().transform : nullptr;
-    t.expect(vectorTransformParsed,
-             "SAB 21800 parser accepts generated vector transform grammar");
-    t.expect(vectorTransformProjected && parsedVectorTransform != nullptr
-                 && vectorTransformReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && !vectorTransformProjections.front()
-                        .report.bodyTransformsApplied,
-             "SAB 21800 vector transform remains an unapplied structural projection");
-    t.expect(parsedVectorTransform != nullptr
-                 && parsedVectorTransform->state
-                        == DRW_AcisTransformState::UnsupportedVariant
-                 && parsedVectorTransform->rawLiteralPresent
-                 && parsedVectorTransform->rawLiteral == "rotation-hint"
-                 && parsedVectorTransform->rawLiteralTokenIndex == 8u
-                 && !parsedVectorTransform->candidateComponentsPresent,
-             "SAB 21800 vector transform classifies the raw hint as unsupported without a numeric candidate");
-    t.expect(parsedVectorTransform != nullptr
-                 && parsedVectorTransform->rawTokens.size() == 9u
-                 && parsedVectorTransform->rawTokens[0].tag
-                        == DRW_SabTag::EntityType
-                 && parsedVectorTransform->rawTokens[1].tag
-                        == DRW_SabTag::Pointer
-                 && parsedVectorTransform->rawTokens[2].tag == DRW_SabTag::Int
-                 && parsedVectorTransform->rawTokens[3].tag
-                        == DRW_SabTag::LocationVec
-                 && parsedVectorTransform->rawTokens[4].tag
-                        == DRW_SabTag::LocationVec
-                 && parsedVectorTransform->rawTokens[5].tag
-                        == DRW_SabTag::LocationVec
-                 && parsedVectorTransform->rawTokens[6].tag
-                        == DRW_SabTag::LocationVec
-                 && parsedVectorTransform->rawTokens[7].tag
-                        == DRW_SabTag::Double
-                 && parsedVectorTransform->rawTokens[8].tag
-                        == DRW_SabTag::LiteralStr
-                 && acisCoordNear(parsedVectorTransform->rawTokens[6].vec,
-                                  11.0, 12.0, 13.0)
-                 && std::fabs(parsedVectorTransform->rawTokens[7].dval - 0.5)
-                        < 1e-9,
-             "SAB 21800 vector transform preserves common header and semantic token order");
-
-    AcisGraphFixture nonFiniteVectorTransformFixture = vectorTransformFixture;
-    std::vector<DRW_SabToken>& nonFiniteVectorTransformTokens =
-        nonFiniteVectorTransformFixture.data.records[
-            static_cast<std::size_t>(root.transform)].tokens;
-    nonFiniteVectorTransformTokens[1].vec.x =
-        std::numeric_limits<double>::quiet_NaN();
-    nonFiniteVectorTransformTokens[5].dval =
-        std::numeric_limits<double>::infinity();
-    const std::vector<std::uint8_t> nonFiniteVectorTransformBytes =
-        sab21800FromGraph(nonFiniteVectorTransformFixture.data);
-    DRW_SabData nonFiniteVectorTransformSab;
-    const bool nonFiniteVectorTransformParsed =
-        !nonFiniteVectorTransformBytes.empty()
-        && drw_parseSab(nonFiniteVectorTransformBytes.data(),
-                        nonFiniteVectorTransformBytes.size(),
-                        nonFiniteVectorTransformSab);
-    const DRW_AcisModel nonFiniteVectorTransformModel =
-        drw_buildAcisModel(nonFiniteVectorTransformSab);
-    std::vector<DRW_AcisBodyProjection> nonFiniteVectorTransformProjections;
-    DRW_AcisRootedProjectionReport nonFiniteVectorTransformReport;
-    const bool nonFiniteVectorTransformProjected = drw_extractAcisBodyWireframes(
-        nonFiniteVectorTransformModel,
-        nonFiniteVectorTransformProjections,
-        nonFiniteVectorTransformReport);
-    const DRW_AcisTransformObservation* parsedNonFiniteVectorTransform =
-        nonFiniteVectorTransformProjections.size() == 1u
-            ? &nonFiniteVectorTransformProjections.front().transform : nullptr;
-    t.expect(nonFiniteVectorTransformParsed
-                 && nonFiniteVectorTransformProjected
-                 && parsedNonFiniteVectorTransform != nullptr
-                 && nonFiniteVectorTransformReport.failure
-                        == DRW_AcisProjectionFailure::NoFailure
-                 && parsedNonFiniteVectorTransform->state
-                        == DRW_AcisTransformState::UnsupportedVariant
-                 && parsedNonFiniteVectorTransform->rawTokens.size() == 9u
-                 && parsedNonFiniteVectorTransform->rawLiteralPresent
-                 && parsedNonFiniteVectorTransform->rawLiteral
-                        == "rotation-hint"
-                 && std::isnan(parsedNonFiniteVectorTransform
-                                   ->rawTokens[3].vec.x)
-                 && std::isinf(parsedNonFiniteVectorTransform
-                                   ->rawTokens[7].dval)
-                 && !parsedNonFiniteVectorTransform
-                        ->candidateComponentsPresent
-                 && !nonFiniteVectorTransformProjections.front()
-                        .report.bodyTransformsApplied,
-             "SAB 21800 parser-fed non-finite vector-transform tokens remain raw and unapplied as an unsupported grammar");
-
-    AcisGraphFixture wrongOwnerBase = complexFixture;
-    const int wrongOwnerBody = wrongOwnerBase.addNode("body", 4u);
-    struct WireOwnerMismatchCase {
-        int sourceNode;
-        std::size_t pointerOrdinal;
-        int wrongOwner;
-        const char* label;
-    };
-    const std::array<WireOwnerMismatchCase, 6> ownerMismatchCases {{
-        {root.lump, 3u, wrongOwnerBody,
-         "lump.body"},
-        {root.shell, 5u, secondLump,
-         "shell.lump"},
-        {root.face, 3u, secondShell,
-         "face.shell"},
-        {root.loop, 3u, outsideFace,
-         "loop.face"},
-        {root.coedge, 5u, secondLoop,
-         "coedge.loop"},
-        {root.coedge, 4u, secondEdge,
-         "edge.coedge reciprocity"}
-    }};
-    for (const WireOwnerMismatchCase& mismatch : ownerMismatchCases) {
-        AcisGraphFixture wrongOwnerFixture = wrongOwnerBase;
-        wrongOwnerFixture.link(mismatch.sourceNode, mismatch.pointerOrdinal,
-                               mismatch.wrongOwner);
-        const std::vector<std::uint8_t> wrongOwnerSabBytes =
-            sab21800FromGraph(wrongOwnerFixture.data);
-        DRW_SabData wrongOwnerSab;
-        const bool wrongOwnerSabParsed = !wrongOwnerSabBytes.empty()
-            && drw_parseSab(wrongOwnerSabBytes.data(),
-                            wrongOwnerSabBytes.size(), wrongOwnerSab);
-        const DRW_AcisModel wrongOwnerModel =
-            drw_buildAcisModel(wrongOwnerSab);
-        std::vector<DRW_AcisBodyProjection> wrongOwnerProjections(1u);
-        DRW_AcisRootedProjectionReport wrongOwnerReport;
-        const bool wrongOwnerProjected = drw_extractAcisBodyWireframes(
-            wrongOwnerModel, wrongOwnerProjections, wrongOwnerReport);
-        t.expect(wrongOwnerSabParsed && !wrongOwnerProjected
-                     && wrongOwnerProjections.empty()
-                     && wrongOwnerReport.failure
-                            == DRW_AcisProjectionFailure::OwnerMismatch
-                     && wrongOwnerReport.failedNodeIndex == mismatch.sourceNode
-                     && wrongOwnerReport.failedPointerOrdinal
-                            == mismatch.pointerOrdinal,
-                 std::string("SAB 21800 parser-fed ") + mismatch.label
-                     + " owner mismatch refuses transactionally with exact diagnostics");
-    }
-
-    AcisGraphFixture invalidReferenceBase = complexFixture;
-    const int beyondWireTable = static_cast<int>(
-        invalidReferenceBase.data.records.size() + 100u);
-    struct WireInvalidReferenceCase {
-        int sourceNode;
-        std::size_t pointerOrdinal;
-        int targetNode;
-        const char* label;
-    };
-    const std::array<WireInvalidReferenceCase, 37> invalidReferenceCases {{
-        {root.body, 0u, root.point0, "body-pattern"},
-        {root.body, 1u, root.point0, "body-lump"},
-        {root.body, 2u, root.point0, "body-wire"},
-        {root.body, 3u, root.point0, "body-transform"},
-        {root.lump, 0u, root.point0, "lump-pattern"},
-        {root.lump, 1u, root.point0, "lump-next"},
-        {root.lump, 2u, root.point0, "lump-shell"},
-        {root.shell, 0u, root.point0, "shell-pattern"},
-        {root.shell, 1u, root.point0, "shell-next"},
-        {root.shell, 2u, root.point0, "shell-subshell"},
-        {root.shell, 3u, root.point0, "shell-face"},
-        {root.shell, 4u, root.point0, "shell-wire"},
-        {root.face, 0u, root.point0, "face-pattern"},
-        {root.face, 1u, root.point0, "face-next"},
-        {root.face, 2u, root.point0, "face-loop"},
-        {root.face, 4u, root.point0, "face-subshell"},
-        {root.face, 5u, root.point0, "face-surface"},
-        {root.loop, 0u, root.point0, "loop-pattern"},
-        {root.loop, 1u, root.point0, "loop-next"},
-        {root.loop, 2u, root.point0, "loop-coedge"},
-        {root.coedge, 0u, root.point0, "coedge-pattern"},
-        {root.coedge, 1u, root.point0, "coedge-next"},
-        {root.coedge, 2u, root.point0, "coedge-previous"},
-        {root.coedge, 3u, root.point0, "coedge-partner"},
-        {root.coedge, 4u, root.point0, "coedge-edge"},
-        {root.coedge, 6u, root.point0, "coedge-pcurve"},
-        {root.edge, 0u, root.point0, "edge-pattern"},
-        {root.edge, 1u, root.point0, "edge-start-vertex"},
-        {root.edge, 2u, root.point0, "edge-end-vertex"},
-        {root.edge, 3u, root.point0, "edge-owner-coedge"},
-        {root.edge, 4u, root.point0, "edge-curve"},
-        {root.vertex0, 0u, root.point0, "vertex-pattern"},
-        {root.vertex0, 1u, root.point0, "vertex-edge"},
-        {root.vertex0, 2u, root.edge, "vertex-point"},
-        {root.point0, 0u, root.edge, "point-pattern"},
-        {root.body, 3u, beyondWireTable, "out-of-table"},
-        {root.body, 3u, -2, "invalid-negative"}
-    }};
-    for (const WireInvalidReferenceCase& invalidReference :
-         invalidReferenceCases) {
-        AcisGraphFixture invalidReferenceFixture = invalidReferenceBase;
-        invalidReferenceFixture.link(invalidReference.sourceNode,
-                                     invalidReference.pointerOrdinal,
-                                     invalidReference.targetNode);
-        const std::vector<std::uint8_t> invalidReferenceSabBytes =
-            sab21800FromGraph(invalidReferenceFixture.data);
-        DRW_SabData invalidReferenceSab;
-        const bool invalidReferenceSabParsed =
-            !invalidReferenceSabBytes.empty()
-            && drw_parseSab(invalidReferenceSabBytes.data(),
-                            invalidReferenceSabBytes.size(),
-                            invalidReferenceSab);
-        const DRW_AcisModel invalidReferenceModel =
-            drw_buildAcisModel(invalidReferenceSab);
-        std::vector<DRW_AcisBodyProjection> invalidReferenceProjections(1u);
-        DRW_AcisRootedProjectionReport invalidReferenceReport;
-        const bool invalidReferenceProjected = drw_extractAcisBodyWireframes(
-            invalidReferenceModel, invalidReferenceProjections,
-            invalidReferenceReport);
-        t.expect(invalidReferenceSabParsed && !invalidReferenceProjected
-                     && invalidReferenceProjections.empty()
-                     && invalidReferenceReport.failure
-                            == DRW_AcisProjectionFailure::InvalidReference
-                     && invalidReferenceReport.failedNodeIndex
-                            == invalidReference.sourceNode
-                     && invalidReferenceReport.failedPointerOrdinal
-                            == invalidReference.pointerOrdinal,
-                 std::string("SAB 21800 parser-fed ")
-                     + invalidReference.label
-                     + " reference refuses transactionally with exact diagnostics");
-    }
-
-    for (const std::uint32_t unsupportedVersion : {
-             20800u, 22300u, 23200u}) {
-        std::vector<std::uint8_t> unsupportedVersionBytes =
-            rootedVertexBodySab();
-        for (std::size_t byteIndex = 0; byteIndex < 4u; ++byteIndex) {
-            unsupportedVersionBytes[15u + byteIndex] =
-                static_cast<std::uint8_t>(
-                    unsupportedVersion >> (byteIndex * 8u));
+    const auto rejectsTransformLiteral = [&t, &model, &first](
+        const std::string& literal, const std::string& label) {
+        DRW_AcisModel invalidTransform = model;
+        bool replaced = false;
+        for (DRW_SabToken& token : invalidTransform.nodes[
+                 static_cast<std::size_t>(first.transform)].record.tokens) {
+            if (token.tag == DRW_SabTag::LiteralStr) {
+                token.sval = literal;
+                replaced = true;
+                break;
+            }
         }
-        DRW_SabData unsupportedVersionSab;
-        const bool unsupportedVersionParsed = drw_parseSab(
-            unsupportedVersionBytes.data(), unsupportedVersionBytes.size(),
-            unsupportedVersionSab);
-        const DRW_AcisModel unsupportedVersionModel =
-            drw_buildAcisModel(unsupportedVersionSab);
-        std::vector<DRW_AcisBodyProjection> unsupportedVersionProjections(1u);
-        DRW_AcisRootedProjectionReport unsupportedVersionReport;
-        const bool unsupportedVersionProjected = drw_extractAcisBodyWireframes(
-            unsupportedVersionModel, unsupportedVersionProjections,
-            unsupportedVersionReport);
-        t.expect(unsupportedVersionParsed && !unsupportedVersionProjected
-                     && unsupportedVersionProjections.empty()
-                     && unsupportedVersionReport.failure
-                            == DRW_AcisProjectionFailure::UnsupportedProfile,
-                 "SAB rooted projection refuses an unreviewed wire save version "
-                     + std::to_string(unsupportedVersion));
+        std::vector<DRW_AcisBodyProjection> invalidProjection;
+        DRW_AcisRootedProjectionReport invalidReport;
+        const bool extracted = drw_extractAcisBodyWireframes(
+            invalidTransform, invalidProjection, invalidReport);
+        t.expect(replaced && extracted && invalidProjection.size() == 2u
+                     && invalidProjection.front().transform.state
+                            == DRW_AcisTransformState::Invalid
+                     && invalidProjection.front().transform.rawLiteralPresent
+                     && invalidProjection.front().transform.rawLiteral == literal
+                     && !invalidProjection.front().transform
+                            .candidateComponentsPresent
+                     && !invalidProjection.front().report.bodyTransformsApplied,
+                 label);
+    };
+    rejectsTransformLiteral(
+        "11 22 33",
+        "ACIS transform parser rejects truncated candidate but preserves it");
+    const std::string thirteenValueTransform =
+        "1 2 3 4 5 6 7 8 9 10 11 12 13";
+    DRW_AcisModel alternateLiteralTransform = model;
+    bool replacedAlternateLiteral = false;
+    for (DRW_SabToken& token : alternateLiteralTransform.nodes[
+             static_cast<std::size_t>(first.transform)].record.tokens) {
+        if (token.tag == DRW_SabTag::LiteralStr) {
+            token.sval = thirteenValueTransform;
+            replacedAlternateLiteral = true;
+            break;
+        }
     }
+    std::vector<DRW_AcisBodyProjection> alternateLiteralProjection;
+    DRW_AcisRootedProjectionReport alternateLiteralReport;
+    t.expect(replacedAlternateLiteral && drw_extractAcisBodyWireframes(
+                 alternateLiteralTransform, alternateLiteralProjection,
+                 alternateLiteralReport)
+                 && alternateLiteralProjection.size() == 2u
+                 && alternateLiteralProjection.front().transform.state
+                        == DRW_AcisTransformState::UnsupportedVariant
+                 && alternateLiteralProjection.front().transform.rawLiteral
+                        == thirteenValueTransform
+                 && !alternateLiteralProjection.front().transform
+                        .candidateComponentsPresent
+                 && alternateLiteralProjection.front().transform.rawTokens.size()
+                        == 5u,
+             "ACIS transform parser preserves a bounded thirteen-value profile without treating it as malformed or applying it");
+    rejectsTransformLiteral("1 2 3 4 5 6 7 8 9 10 11 inf",
+                            "ACIS transform parser rejects non-finite candidate values");
+    rejectsTransformLiteral("1 2 3 4 5 6 7 8 9 10 x 12",
+                            "ACIS transform parser rejects malformed candidate values");
+    rejectsTransformLiteral("1 2 3 4 5 6 7 8 9 10 11 12 13 14",
+                            "ACIS transform parser rejects values beyond the characterized alternate profile");
 
+    DRW_AcisModel tripletTransform = model;
+    std::vector<DRW_SabToken>& tripletTokens = tripletTransform.nodes[
+        static_cast<std::size_t>(first.transform)].record.tokens;
+    tripletTokens = {acisLocation(1.0, 0.0, 0.0),
+                     acisLocation(0.0, 1.0, 0.0),
+                     acisLocation(0.0, 0.0, 1.0),
+                     acisLocation(11.0, 12.0, 13.0), acisDouble(0.5),
+                     acisLiteral("rotation-hint")};
+    std::vector<DRW_AcisBodyProjection> tripletProjection;
+    DRW_AcisRootedProjectionReport tripletReport;
+    t.expect(drw_extractAcisBodyWireframes(
+                 tripletTransform, tripletProjection, tripletReport)
+                 && tripletProjection.size() == 2u
+                 && tripletProjection.front().transform.state
+                        == DRW_AcisTransformState::UnsupportedVariant
+                 && tripletProjection.front().transform.rawLiteralPresent
+                 && tripletProjection.front().transform.rawLiteral
+                        == "rotation-hint"
+                 && tripletProjection.front().transform.rawLiteralTokenIndex
+                        == 5u
+                 && tripletProjection.front().transform.rawTokens.size() == 6u
+                 && tripletProjection.front().transform.rawTokens[0].tag
+                        == DRW_SabTag::LocationVec
+                 && acisCoordNear(
+                        tripletProjection.front().transform.rawTokens[3].vec,
+                        11.0, 12.0, 13.0)
+                 && tripletProjection.front().transform.rawTokens[4].tag
+                        == DRW_SabTag::Double
+                 && std::fabs(
+                        tripletProjection.front().transform.rawTokens[4].dval
+                        - 0.5) < 1e-9
+                 && tripletProjection.front().transform.rawTokens[5].sval
+                        == "rotation-hint"
+                 && !tripletProjection.front().transform
+                        .candidateComponentsPresent
+                 && !tripletProjection.front().report.bodyTransformsApplied,
+             "ACIS rooted projection preserves triplet-plus-scalar transform tokens as an unapplied alternate grammar");
+
+    DRW_AcisModel unresolvedTransform = model;
+    unresolvedTransform.nodes[static_cast<std::size_t>(first.body)]
+        .refs[3] = -1;
+    std::vector<DRW_AcisBodyProjection> unresolvedTransformProjection;
+    DRW_AcisRootedProjectionReport unresolvedTransformReport;
+    t.expect(!drw_extractAcisBodyWireframes(
+                 unresolvedTransform, unresolvedTransformProjection,
+                 unresolvedTransformReport)
+                 && unresolvedTransformProjection.empty()
+                 && unresolvedTransformReport.failure
+                        == DRW_AcisProjectionFailure::InvalidReference
+                 && unresolvedTransformReport.failedNodeIndex == first.body
+                 && unresolvedTransformReport.failedPointerOrdinal == 3u,
+             "ACIS rooted projection rejects an unresolved transform pointer");
+
+    DRW_AcisModel wrongTypeTransform = model;
+    setModelPointer(wrongTypeTransform, first.body, 3u, first.point0);
+    std::vector<DRW_AcisBodyProjection> wrongTypeTransformProjection;
+    DRW_AcisRootedProjectionReport wrongTypeTransformReport;
+    t.expect(!drw_extractAcisBodyWireframes(
+                 wrongTypeTransform, wrongTypeTransformProjection,
+                 wrongTypeTransformReport)
+                 && wrongTypeTransformProjection.empty()
+                 && wrongTypeTransformReport.failure
+                        == DRW_AcisProjectionFailure::InvalidReference
+                 && wrongTypeTransformReport.failedNodeIndex == first.body
+                 && wrongTypeTransformReport.failedPointerOrdinal == 3u,
+             "ACIS rooted projection rejects a wrong-type transform pointer");
+
+    DRW_AcisModel whitespaceTransform = model;
+    const std::string whitespaceLiteral =
+        "11 22 33 44 55 66 77 88 99 111 122 133 \t\n";
+    bool replacedTransformLiteral = false;
+    for (DRW_SabToken& token : whitespaceTransform.nodes[
+             static_cast<std::size_t>(first.transform)].record.tokens) {
+        if (token.tag == DRW_SabTag::LiteralStr) {
+            token.sval = whitespaceLiteral;
+            replacedTransformLiteral = true;
+            break;
+        }
+    }
+    std::vector<DRW_AcisBodyProjection> whitespaceProjection;
+    DRW_AcisRootedProjectionReport whitespaceReport;
+    const bool whitespaceExtracted = drw_extractAcisBodyWireframes(
+        whitespaceTransform, whitespaceProjection, whitespaceReport);
+    t.expect(replacedTransformLiteral && whitespaceExtracted
+                 && whitespaceProjection.size() == 2u
+                 && whitespaceProjection.front().transform.state
+                        == DRW_AcisTransformState::ParsedUnapplied
+                 && whitespaceProjection.front().transform.rawLiteral
+                        == whitespaceLiteral
+                 && whitespaceProjection.front().transform
+                        .candidateComponentsPresent
+                 && whitespaceProjection.front().transform.candidateComponents
+                        == expectedTransformComponents
+                 && !whitespaceProjection.front().report.bodyTransformsApplied,
+             "ACIS transform parser accepts exact finite tuple with trailing whitespace without applying it");
+
+    DRW_AcisModel oversizedTransform = model;
+    const std::string oversizedLiteral = "0123456789abcdefg";
+    bool replacedOversizedLiteral = false;
+    for (DRW_SabToken& token : oversizedTransform.nodes[
+             static_cast<std::size_t>(first.transform)].record.tokens) {
+        if (token.tag == DRW_SabTag::LiteralStr) {
+            token.sval = oversizedLiteral;
+            replacedOversizedLiteral = true;
+            break;
+        }
+    }
+    DRW_SabParseLimits transformStringLimit;
+    transformStringLimit.maxStringBytes = oversizedLiteral.size() - 1u;
+    std::vector<DRW_AcisBodyProjection> oversizedTransformProjection(1u);
+    DRW_AcisRootedProjectionReport oversizedTransformReport;
+    oversizedTransformReport.bodyCount = 999u;
+    const bool oversizedTransformExtracted = drw_extractAcisBodyWireframes(
+        oversizedTransform, oversizedTransformProjection,
+        oversizedTransformReport, transformStringLimit);
+    t.expect(replacedOversizedLiteral && !oversizedTransformExtracted
+                 && oversizedTransformProjection.empty()
+                 && oversizedTransformReport.failure
+                        == DRW_AcisProjectionFailure::ResourceLimit,
+             "ACIS rooted projection rejects and clears an over-limit transform token string");
+
+    DRW_SabParseLimits transformCumulativeStringLimit;
+    transformCumulativeStringLimit.maxStringBytes = oversizedLiteral.size();
+    transformCumulativeStringLimit.maxCumulativeStringBytes =
+        oversizedLiteral.size();
+    std::vector<DRW_AcisBodyProjection> cumulativeStringProjection(1u);
+    DRW_AcisRootedProjectionReport cumulativeStringReport;
+    const bool cumulativeStringExtracted = drw_extractAcisBodyWireframes(
+        oversizedTransform, cumulativeStringProjection,
+        cumulativeStringReport, transformCumulativeStringLimit);
+    t.expect(!cumulativeStringExtracted
+                 && cumulativeStringProjection.empty()
+                 && cumulativeStringReport.failure
+                        == DRW_AcisProjectionFailure::ResourceLimit,
+             "ACIS rooted projection charges duplicated transform literal copies to the cumulative string budget");
+
+}
+
+void testAcisRootedComplexProjectionGraph(TestContext& t,
+        const std::vector<DRW_AcisBodyProjection>& complexProjections,
+        const SyntheticAcisBody& root, int secondLump, int secondShell,
+        int thirdShell, int secondLoop, int secondCoedge, int thirdCoedge,
+        int fourthCoedge, int secondEdge, int pcurve, int unsupportedCurve,
+        int unsupportedSurface) {
+    if (complexProjections.size() == 1u) {
+        const DRW_AcisBodyProjection& projected = complexProjections.front();
+        t.expect(projected.wireframe.vertices.size() == 2u
+                     && projected.wireframe.vertices[0].nodeIndex
+                        == root.vertex0
+                     && projected.wireframe.vertices[0].pointNodeIndex
+                        == root.point0
+                     && projected.wireframe.vertices[0].valid
+                     && projected.wireframe.vertices[1].nodeIndex
+                        == root.vertex1
+                     && projected.wireframe.vertices[1].pointNodeIndex
+                        == root.point1
+                     && projected.wireframe.vertices[1].valid,
+                 "ACIS rooted vertices retain their exact ordinal-2 point-record identities");
+        const auto includes = [&projected](int index) {
+            return std::find(projected.reachableNodeIndices.begin(),
+                             projected.reachableNodeIndices.end(), index)
+                != projected.reachableNodeIndices.end();
+        };
+        t.expect(includes(secondLump) && includes(secondShell)
+                     && includes(thirdShell) && includes(secondLoop)
+                     && projected.wireframe.faces.size() == 1u
+                     && projected.wireframe.faces.front().loops.size() == 2u
+                     && projected.wireframe.faces.front().loops[0].nodeIndex
+                            == secondLoop
+                     && projected.wireframe.faces.front().loops[1].nodeIndex
+                            == root.loop
+                     && projected.wireframe.faces.front().loops[0].coedgeCount
+                            == 1
+                     && projected.wireframe.faces.front().loops[1].coedgeCount
+                            == 3,
+                 "ACIS rooted projection preserves multi-lump/shell and unsorted face-loop/coedge order");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgeNodeIndices == std::vector<int>{secondCoedge}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeNodeIndices
+                            == std::vector<int>{root.coedge, thirdCoedge,
+                                                fourthCoedge},
+                 "ACIS face loops retain exact coedge identities in next-link order");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgeNextNodeIndices == std::vector<int>{secondCoedge}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeNextNodeIndices
+                            == std::vector<int>{thirdCoedge, fourthCoedge,
+                                                root.coedge},
+                 "ACIS face loops retain exact next-link targets in coedge order");
+        t.expect(projected.wireframe.faces.front()
+                         .hasLoopChainObservation
+                     && projected.wireframe.faces.front()
+                            .loopChainNullTerminated
+                     && !projected.wireframe.faces.front()
+                            .loopChainCycleDetected
+                     && projected.wireframe.faces.front()
+                            .loopNextNodeIndices
+                        == std::vector<int>{root.loop, -1},
+                 "ACIS face projection retains exact next-loop targets and null termination");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgePreviousNodeIndices
+                         == std::vector<int>{secondCoedge}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgePreviousNodeIndices
+                            == std::vector<int>{fourthCoedge, root.coedge,
+                                                thirdCoedge}
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgePartnerNodeIndices
+                         == std::vector<int>{thirdCoedge}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgePartnerNodeIndices
+                            == std::vector<int>{secondCoedge, fourthCoedge,
+                                                root.coedge},
+                 "ACIS face loops retain exact previous and partner pointer targets in coedge order");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .hasCoedgeRingClosure
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeRingClosed
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeLinksReciprocal
+                     && projected.wireframe.faces.front().loops[1]
+                         .hasCoedgeRingClosure
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeRingClosed
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeLinksReciprocal,
+                 "ACIS 21800 face-loop projection confirms closed rings have reciprocal next/previous links");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgeEdgeNodeIndices == std::vector<int>{root.edge}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeEdgeNodeIndices
+                            == std::vector<int>{root.edge, secondEdge,
+                                                root.edge},
+                 "ACIS face-loop coedges retain exact edge-node incidence");
+        const auto edgeCoedgeTarget = [&projected](int edgeIndex) {
+            const auto found = std::find_if(
+                projected.wireframe.edges.begin(),
+                projected.wireframe.edges.end(),
+                [edgeIndex](const DRW_AcisEdge& edge) {
+                    return edge.nodeIndex == edgeIndex;
+                });
+            return found == projected.wireframe.edges.end()
+                ? -1 : found->coedgeNodeIndex;
+        };
+        const auto edgeCoedgeReciprocal = [&projected](int edgeIndex) {
+            const auto found = std::find_if(
+                projected.wireframe.edges.begin(),
+                projected.wireframe.edges.end(),
+                [edgeIndex](const DRW_AcisEdge& edge) {
+                    return edge.nodeIndex == edgeIndex;
+                });
+            return found != projected.wireframe.edges.end()
+                && found->hasReciprocalCoedgeLink;
+        };
+        const auto edgeByIndex = [&projected](int edgeIndex)
+            -> const DRW_AcisEdge* {
+            const auto found = std::find_if(
+                projected.wireframe.edges.begin(),
+                projected.wireframe.edges.end(),
+                [edgeIndex](const DRW_AcisEdge& edge) {
+                    return edge.nodeIndex == edgeIndex;
+                });
+            return found == projected.wireframe.edges.end()
+                ? nullptr : &*found;
+        };
+        t.expect(edgeCoedgeTarget(root.edge) == root.coedge
+                     && edgeCoedgeTarget(secondEdge) == thirdCoedge
+                     && edgeCoedgeReciprocal(root.edge)
+                     && edgeCoedgeReciprocal(secondEdge),
+                 "ACIS rooted edges retain ordinal-3 targets with reciprocal coedge edge links");
+        const DRW_AcisEdge* rootEdge = edgeByIndex(root.edge);
+        const DRW_AcisEdge* secondRootEdge = edgeByIndex(secondEdge);
+        t.expect(rootEdge && rootEdge->hasCoedgePartnerRingObservation
+                     && rootEdge->coedgePartnerRingClosed
+                     && rootEdge->coedgePartnerRingNodeIndices
+                        == std::vector<int>{root.coedge, secondCoedge,
+                                            thirdCoedge, fourthCoedge}
+                     && rootEdge->coedgePartnerRingNextNodeIndices
+                        == std::vector<int>{secondCoedge, thirdCoedge,
+                                            fourthCoedge, root.coedge}
+                     && rootEdge->hasCoedgeEdgeUseIndexObservation
+                     && !rootEdge->coedgePartnerRingMatchesEdgeUseIndex
+                     && rootEdge->coedgeEdgeUseNodeIndices
+                        == std::vector<int>{root.coedge, secondCoedge,
+                                            fourthCoedge}
+                     && secondRootEdge
+                     && secondRootEdge->coedgePartnerRingClosed
+                     && secondRootEdge->coedgePartnerRingNodeIndices
+                        == std::vector<int>{thirdCoedge, fourthCoedge,
+                                            root.coedge, secondCoedge}
+                     && secondRootEdge->coedgePartnerRingNextNodeIndices
+                        == std::vector<int>{fourthCoedge, root.coedge,
+                                            secondCoedge, thirdCoedge}
+                     && !secondRootEdge->coedgePartnerRingMatchesEdgeUseIndex
+                     && secondRootEdge->coedgeEdgeUseNodeIndices
+                        == std::vector<int>{thirdCoedge},
+                 "ACIS edges retain partner cycles and classify disagreement with exact edge-use back references");
+        t.expect(rootEdge
+                     && rootEdge->startVertexNodeIndex == root.vertex0
+                     && rootEdge->endVertexNodeIndex == root.vertex1
+                     && secondRootEdge
+                     && secondRootEdge->startVertexNodeIndex == root.vertex0
+                     && secondRootEdge->endVertexNodeIndex == root.vertex1,
+                 "ACIS rooted edges retain exact ordinal-1/2 endpoint vertex identities");
+        t.expect(rootEdge && rootEdge->curveNodeIndex == -1
+                     && secondRootEdge
+                     && secondRootEdge->curveNodeIndex == unsupportedCurve,
+                 "ACIS rooted edges retain the exact ordinal-4 curve identity, including unsupported curves and null slots");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgeEdgeStartVertexNodeIndices
+                        == std::vector<int>{root.vertex0}
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeEdgeEndVertexNodeIndices
+                        == std::vector<int>{root.vertex1}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeEdgeStartVertexNodeIndices
+                        == std::vector<int>{root.vertex0, root.vertex0,
+                                            root.vertex0}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeEdgeEndVertexNodeIndices
+                        == std::vector<int>{root.vertex1, root.vertex1,
+                                            root.vertex1},
+                 "ACIS face-loop coedges retain edge endpoint identities in raw edge order");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgeOrientedStartVertexNodeIndices
+                        == std::vector<int>{root.vertex0}
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeOrientedEndVertexNodeIndices
+                        == std::vector<int>{root.vertex1}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeOrientedStartVertexNodeIndices
+                        == std::vector<int>{root.vertex1, root.vertex1,
+                                            root.vertex0}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeOrientedEndVertexNodeIndices
+                        == std::vector<int>{root.vertex0, root.vertex0,
+                                            root.vertex1},
+                 "ACIS face-loop coedge sense derives traversal endpoint identities without changing raw edge order");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgeLoopNodeIndices == std::vector<int>{secondLoop}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeLoopNodeIndices
+                            == std::vector<int>{root.loop, root.loop, root.loop},
+                 "ACIS face-loop coedges retain exact owning-loop links");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .hasCoedgeUseIndexObservation
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeUseIndexCoversParsedCoedges
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeChainMatchesUseIndex
+                     && projected.wireframe.faces.front().loops[0]
+                         .coedgeUseNodeIndices
+                            == std::vector<int>{secondCoedge}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeUseIndexCoversParsedCoedges
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeChainMatchesUseIndex
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgeUseNodeIndices
+                            == std::vector<int>{root.coedge, thirdCoedge,
+                                                fourthCoedge},
+                 "ACIS face loops compare their coedge chains with the source-ordered owner census");
+        t.expect(projected.wireframe.faces.front().loops[0]
+                         .coedgePCurveNodeIndices == std::vector<int>{pcurve}
+                     && projected.wireframe.faces.front().loops[1]
+                         .coedgePCurveNodeIndices
+                            == std::vector<int>{-1, -1, -1},
+                 "ACIS face-loop coedges retain exact optional pcurve links");
+        const DRW_AcisFace& projectedFace =
+            projected.wireframe.faces.front();
+        t.expect(projectedFace.shellNodeIndex == root.shell,
+                 "ACIS 21800 face projection retains exact parent-shell identity");
+        t.expect(projectedFace.surfaceNodeIndex == unsupportedSurface,
+                 "ACIS 21800 face projection retains exact source-surface identity");
+        t.expect(projectedFace.hasSense && projectedFace.senseReversed
+                     && projectedFace.hasDoubleSided
+                     && projectedFace.doubleSided
+                     && projectedFace.hasContainment
+                     && !projectedFace.containmentIn,
+                 "ACIS 21800 projection retains face sense and containment flags");
+        DRW_Coord orientedFaceNormal(7.0, 8.0, 9.0);
+        const bool reversedFaceNormalOk = drw_orientAcisFaceNormal(
+            projectedFace, DRW_Coord(0.0, 0.0, 8.0), orientedFaceNormal);
+        DRW_AcisFace forwardSenseFace = projectedFace;
+        forwardSenseFace.senseReversed = false;
+        DRW_Coord forwardFaceNormal(7.0, 8.0, 9.0);
+        const bool forwardFaceNormalOk = drw_orientAcisFaceNormal(
+            forwardSenseFace, DRW_Coord(3.0, 4.0, 0.0), forwardFaceNormal);
+        DRW_Coord scaledFaceNormal(7.0, 8.0, 9.0);
+        const bool scaledFaceNormalOk = drw_orientAcisFaceNormal(
+            forwardSenseFace,
+            DRW_Coord(std::numeric_limits<double>::max(),
+                      std::numeric_limits<double>::max(),
+                      std::numeric_limits<double>::max()),
+            scaledFaceNormal);
+        DRW_Coord tinyFaceNormal(7.0, 8.0, 9.0);
+        const bool tinyFaceNormalOk = drw_orientAcisFaceNormal(
+            forwardSenseFace,
+            DRW_Coord(0.0, std::numeric_limits<double>::denorm_min(), 0.0),
+            tinyFaceNormal);
+        DRW_Coord unchangedFaceNormal(7.0, 8.0, 9.0);
+        DRW_AcisFace unknownFaceSense = forwardSenseFace;
+        unknownFaceSense.hasSense = false;
+        t.expect(reversedFaceNormalOk && orientedFaceNormal.x == 0.0
+                     && orientedFaceNormal.y == 0.0
+                     && orientedFaceNormal.z == -1.0
+                     && forwardFaceNormalOk
+                     && std::fabs(forwardFaceNormal.x - 0.6) < 1e-15
+                     && std::fabs(forwardFaceNormal.y - 0.8) < 1e-15
+                     && forwardFaceNormal.z == 0.0
+                     && scaledFaceNormalOk
+                     && std::fabs(scaledFaceNormal.x
+                                  - 1.0 / std::sqrt(3.0)) < 1e-15
+                     && std::fabs(scaledFaceNormal.y
+                                  - 1.0 / std::sqrt(3.0)) < 1e-15
+                     && std::fabs(scaledFaceNormal.z
+                                  - 1.0 / std::sqrt(3.0)) < 1e-15
+                     && tinyFaceNormalOk && tinyFaceNormal.x == 0.0
+                     && tinyFaceNormal.y == 1.0 && tinyFaceNormal.z == 0.0,
+                 "ACIS face sense orients caller-provided normals with scale-safe unit normalization");
+        t.expect(!drw_orientAcisFaceNormal(
+                         unknownFaceSense, DRW_Coord(0.0, 0.0, 1.0),
+                         unchangedFaceNormal)
+                     && !drw_orientAcisFaceNormal(
+                         forwardSenseFace, DRW_Coord(0.0, 0.0, 0.0),
+                         unchangedFaceNormal)
+                     && !drw_orientAcisFaceNormal(
+                         forwardSenseFace,
+                         DRW_Coord(std::numeric_limits<double>::quiet_NaN(),
+                                   0.0, 1.0),
+                         unchangedFaceNormal)
+                     && unchangedFaceNormal.x == 7.0
+                     && unchangedFaceNormal.y == 8.0
+                     && unchangedFaceNormal.z == 9.0,
+                 "ACIS face-normal orientation rejects unknown, zero, or non-finite input atomically");
+        t.expect(projectedFace.loops[0].coedgeSenseFlags
+                     == std::vector<std::int8_t>{0},
+                 "ACIS 21800 projection retains first-loop coedge sense");
+        t.expect(projectedFace.loops[1].coedgeSenseFlags
+                     == std::vector<std::int8_t>{1, 1, 0},
+                 "ACIS 21800 projection retains multi-coedge loop sense order");
+        t.expect(projectedFace.loops[0]
+                         .hasCoedgeEndpointChainObservation
+                     && !projectedFace.loops[0]
+                            .coedgeEndpointChainContinuous
+                     && projectedFace.loops[0]
+                            .coedgeEndpointDiscontinuityCount == 1u
+                     && projectedFace.loops[0]
+                            .firstCoedgeEndpointDiscontinuityNodeIndex
+                        == secondCoedge
+                     && projectedFace.loops[1]
+                            .hasCoedgeEndpointChainObservation
+                     && !projectedFace.loops[1]
+                            .coedgeEndpointChainContinuous
+                     && projectedFace.loops[1]
+                            .coedgeEndpointDiscontinuityCount == 1u
+                     && projectedFace.loops[1]
+                            .firstCoedgeEndpointDiscontinuityNodeIndex
+                        == root.coedge,
+                 "ACIS face-loop projection reports exact oriented endpoint discontinuities");
+        t.expect(projected.coedgeNextCycleCount == 2u
+                     && projected.coedgePartnerCycleCount == 1u,
+                 "ACIS rooted projection reports cyclic next and non-manifold partner rings");
+        t.expect(projected.report.unsupportedPatternNodeCount == 1u
+                     && projected.report.unsupportedWireNodeCount == 1u
+                     && projected.report.unsupportedSubshellNodeCount == 1u
+                     && projected.report.unsupportedPCurveNodeCount == 1u
+                     && projected.report.unsupportedCurveNodeCount == 1u
+                     && projected.report.unsupportedSurfaceNodeCount == 1u,
+                 "ACIS rooted projection counts unsupported branches by family");
+        t.expect(drw_acisProjectionCoverage(projected)
+                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+                 "ACIS coverage reports a structurally projected body with unsupported branches as partial");
+        const auto parentEdgeMismatch = std::find_if(
+            projected.wireframe.edges.begin(), projected.wireframe.edges.end(),
+            [secondEdge](const DRW_AcisEdge& edge) {
+                return edge.nodeIndex == secondEdge;
+            });
+        t.expect(parentEdgeMismatch != projected.wireframe.edges.end()
+                     && parentEdgeMismatch->hasStart
+                     && acisCoordNear(parentEdgeMismatch->start, 3.0, 2.0, 3.0)
+                     && !projected.report.brepValidityChecked,
+                 "ACIS rooted projection accepts endpoint vertex parented to another edge without claiming validity");
+        t.expect(projected.report.facesWithoutSurfaceFlag == 1u,
+                 "ACIS rooted projection marks unsupported surface parameters unresolved");
+    }
+}
+
+void testAcisRootedComplexSabProjection(TestContext& t,
+        bool wireProjectionMatches,
+        const std::vector<DRW_AcisBodyProjection>& parsedComplexProjections,
+        const std::vector<DRW_AcisBodyProjection>& complexProjections) {
+    if (wireProjectionMatches) {
+        const DRW_AcisBodyProjection& expected = complexProjections.front();
+        const DRW_AcisBodyProjection& actual =
+            parsedComplexProjections.front();
+        wireProjectionMatches = actual.bodyNodeIndex == expected.bodyNodeIndex
+            && actual.hasLumpChainObservation
+                == expected.hasLumpChainObservation
+            && actual.lumpChainNullTerminated
+                == expected.lumpChainNullTerminated
+            && actual.lumpChainCycleDetected
+                == expected.lumpChainCycleDetected
+            && actual.firstRepeatedLumpChainNodeIndex
+                == expected.firstRepeatedLumpChainNodeIndex
+            && actual.lumpChainUnclassifiedLinkCount
+                == expected.lumpChainUnclassifiedLinkCount
+            && actual.firstUnclassifiedLumpLinkSourceNodeIndex
+                == expected.firstUnclassifiedLumpLinkSourceNodeIndex
+            && actual.lumpNodeIndices == expected.lumpNodeIndices
+            && actual.lumpNextNodeIndices == expected.lumpNextNodeIndices
+            && actual.hasLumpUseIndexObservation
+                == expected.hasLumpUseIndexObservation
+            && actual.lumpUseIndexCoversParsedLumps
+                == expected.lumpUseIndexCoversParsedLumps
+            && actual.lumpUseIndexUnclassifiedLumpCount
+                == expected.lumpUseIndexUnclassifiedLumpCount
+            && actual.firstUnclassifiedLumpOwnerNodeIndex
+                == expected.firstUnclassifiedLumpOwnerNodeIndex
+            && actual.lumpChainMatchesUseIndex
+                == expected.lumpChainMatchesUseIndex
+            && actual.lumpUseNodeIndices == expected.lumpUseNodeIndices
+            && actual.reachableNodeIndices == expected.reachableNodeIndices
+            && actual.graphLinks.size() == expected.graphLinks.size()
+            && actual.coedgeNextCycleCount == expected.coedgeNextCycleCount
+            && actual.coedgePartnerCycleCount
+                == expected.coedgePartnerCycleCount
+            && actual.report.unsupportedPatternNodeCount
+                == expected.report.unsupportedPatternNodeCount
+            && actual.report.unsupportedWireNodeCount
+                == expected.report.unsupportedWireNodeCount
+            && actual.report.unsupportedSubshellNodeCount
+                == expected.report.unsupportedSubshellNodeCount
+            && actual.report.unsupportedPCurveNodeCount
+                == expected.report.unsupportedPCurveNodeCount
+            && actual.report.unsupportedCurveNodeCount
+                == expected.report.unsupportedCurveNodeCount
+            && actual.report.unsupportedSurfaceNodeCount
+                == expected.report.unsupportedSurfaceNodeCount
+            && actual.wireframe.vertices.size()
+                == expected.wireframe.vertices.size()
+            && actual.wireframe.lumps.size()
+                == expected.wireframe.lumps.size()
+            && actual.wireframe.shells.size()
+                == expected.wireframe.shells.size()
+            && !actual.wireframe.faces.empty()
+            && !expected.wireframe.faces.empty()
+            && actual.wireframe.faces.size() == expected.wireframe.faces.size()
+            && actual.wireframe.faces.front().hasSense
+                == expected.wireframe.faces.front().hasSense
+            && actual.wireframe.faces.front().shellNodeIndex
+                == expected.wireframe.faces.front().shellNodeIndex
+            && actual.wireframe.faces.front().hasLoopChainObservation
+                == expected.wireframe.faces.front()
+                    .hasLoopChainObservation
+            && actual.wireframe.faces.front().loopChainNullTerminated
+                == expected.wireframe.faces.front()
+                    .loopChainNullTerminated
+            && actual.wireframe.faces.front().loopChainCycleDetected
+                == expected.wireframe.faces.front()
+                    .loopChainCycleDetected
+            && actual.wireframe.faces.front()
+                    .firstRepeatedLoopChainNodeIndex
+                == expected.wireframe.faces.front()
+                    .firstRepeatedLoopChainNodeIndex
+            && actual.wireframe.faces.front()
+                    .loopChainUnclassifiedNextLinkCount
+                == expected.wireframe.faces.front()
+                    .loopChainUnclassifiedNextLinkCount
+            && actual.wireframe.faces.front()
+                    .firstUnclassifiedLoopNextNodeIndex
+                == expected.wireframe.faces.front()
+                    .firstUnclassifiedLoopNextNodeIndex
+            && actual.wireframe.faces.front().loopNextNodeIndices
+                == expected.wireframe.faces.front().loopNextNodeIndices
+            && actual.wireframe.faces.front().hasLoopUseIndexObservation
+                == expected.wireframe.faces.front()
+                    .hasLoopUseIndexObservation
+            && actual.wireframe.faces.front().loopUseIndexCoversParsedLoops
+                == expected.wireframe.faces.front()
+                    .loopUseIndexCoversParsedLoops
+            && actual.wireframe.faces.front()
+                    .loopUseIndexUnclassifiedLoopCount
+                == expected.wireframe.faces.front()
+                    .loopUseIndexUnclassifiedLoopCount
+            && actual.wireframe.faces.front()
+                    .firstUnclassifiedLoopOwnerNodeIndex
+                == expected.wireframe.faces.front()
+                    .firstUnclassifiedLoopOwnerNodeIndex
+            && actual.wireframe.faces.front().faceLoopChainMatchesUseIndex
+                == expected.wireframe.faces.front()
+                    .faceLoopChainMatchesUseIndex
+            && actual.wireframe.faces.front().loopUseNodeIndices
+                == expected.wireframe.faces.front().loopUseNodeIndices
+            && actual.wireframe.faces.front().surfaceNodeIndex
+                == expected.wireframe.faces.front().surfaceNodeIndex
+            && actual.wireframe.faces.front().senseReversed
+                == expected.wireframe.faces.front().senseReversed
+            && actual.wireframe.faces.front().hasDoubleSided
+                == expected.wireframe.faces.front().hasDoubleSided
+            && actual.wireframe.faces.front().doubleSided
+                == expected.wireframe.faces.front().doubleSided
+            && actual.wireframe.faces.front().hasContainment
+                == expected.wireframe.faces.front().hasContainment
+            && actual.wireframe.faces.front().containmentIn
+                == expected.wireframe.faces.front().containmentIn
+            && actual.wireframe.faces.front().loops.size()
+                == expected.wireframe.faces.front().loops.size();
+        for (std::size_t index = 0;
+             wireProjectionMatches
+                 && index < expected.wireframe.vertices.size();
+             ++index) {
+            const DRW_AcisVertex& expectedVertex =
+                expected.wireframe.vertices[index];
+            const DRW_AcisVertex& actualVertex =
+                actual.wireframe.vertices[index];
+            wireProjectionMatches =
+                actualVertex.nodeIndex == expectedVertex.nodeIndex
+                && actualVertex.pointNodeIndex
+                    == expectedVertex.pointNodeIndex
+                && actualVertex.valid == expectedVertex.valid
+                && (!expectedVertex.valid
+                    || acisCoordNear(actualVertex.point,
+                                     expectedVertex.point.x,
+                                     expectedVertex.point.y,
+                                     expectedVertex.point.z));
+        }
+        for (std::size_t index = 0;
+             wireProjectionMatches && index < expected.graphLinks.size();
+             ++index) {
+            const DRW_AcisBodyGraphLink& expectedLink =
+                expected.graphLinks[index];
+            const DRW_AcisBodyGraphLink& actualLink =
+                actual.graphLinks[index];
+            wireProjectionMatches =
+                actualLink.sourceNodeIndex == expectedLink.sourceNodeIndex
+                && actualLink.pointerOrdinal == expectedLink.pointerOrdinal
+                && actualLink.targetNodeIndex == expectedLink.targetNodeIndex;
+        }
+        wireProjectionMatches = wireProjectionMatches
+            && actual.wireframe.edges.size() == expected.wireframe.edges.size();
+        for (std::size_t index = 0;
+             wireProjectionMatches
+                 && index < expected.wireframe.edges.size();
+             ++index) {
+            const DRW_AcisEdge& expectedEdge =
+                expected.wireframe.edges[index];
+            const DRW_AcisEdge& actualEdge =
+                actual.wireframe.edges[index];
+            wireProjectionMatches =
+                actualEdge.nodeIndex == expectedEdge.nodeIndex
+                && actualEdge.curveNodeIndex == expectedEdge.curveNodeIndex
+                && actualEdge.startVertexNodeIndex
+                    == expectedEdge.startVertexNodeIndex
+                && actualEdge.endVertexNodeIndex
+                    == expectedEdge.endVertexNodeIndex
+                && actualEdge.coedgeNodeIndex
+                    == expectedEdge.coedgeNodeIndex
+                && actualEdge.hasReciprocalCoedgeLink
+                    == expectedEdge.hasReciprocalCoedgeLink
+                && actualEdge.hasCoedgePartnerRingObservation
+                    == expectedEdge.hasCoedgePartnerRingObservation
+                && actualEdge.coedgePartnerRingClosed
+                    == expectedEdge.coedgePartnerRingClosed
+                && actualEdge.coedgePartnerRingNodeIndices
+                    == expectedEdge.coedgePartnerRingNodeIndices
+                && actualEdge.coedgePartnerRingNextNodeIndices
+                    == expectedEdge.coedgePartnerRingNextNodeIndices
+                && actualEdge.hasCoedgeEdgeUseIndexObservation
+                    == expectedEdge.hasCoedgeEdgeUseIndexObservation
+                && actualEdge.coedgeEdgeUseIndexCoversParsedCoedges
+                    == expectedEdge.coedgeEdgeUseIndexCoversParsedCoedges
+                && actualEdge.coedgeEdgeUseIndexUnclassifiedCoedgeCount
+                    == expectedEdge
+                        .coedgeEdgeUseIndexUnclassifiedCoedgeCount
+                && actualEdge.firstUnclassifiedCoedgeEdgeUseNodeIndex
+                    == expectedEdge
+                        .firstUnclassifiedCoedgeEdgeUseNodeIndex
+                && actualEdge.coedgePartnerRingMatchesEdgeUseIndex
+                    == expectedEdge.coedgePartnerRingMatchesEdgeUseIndex
+                && actualEdge.coedgeEdgeUseNodeIndices
+                    == expectedEdge.coedgeEdgeUseNodeIndices;
+        }
+        for (std::size_t index = 0;
+             wireProjectionMatches
+                 && index < expected.wireframe.lumps.size();
+             ++index) {
+            const DRW_AcisLump& expectedLump =
+                expected.wireframe.lumps[index];
+            const DRW_AcisLump& actualLump =
+                actual.wireframe.lumps[index];
+            wireProjectionMatches =
+                actualLump.nodeIndex == expectedLump.nodeIndex
+                && actualLump.bodyNodeIndex == expectedLump.bodyNodeIndex
+                && actualLump.hasShellChainObservation
+                    == expectedLump.hasShellChainObservation
+                && actualLump.shellChainNullTerminated
+                    == expectedLump.shellChainNullTerminated
+                && actualLump.shellChainCycleDetected
+                    == expectedLump.shellChainCycleDetected
+                && actualLump.firstRepeatedShellChainNodeIndex
+                    == expectedLump.firstRepeatedShellChainNodeIndex
+                && actualLump.shellChainUnclassifiedLinkCount
+                    == expectedLump.shellChainUnclassifiedLinkCount
+                && actualLump.firstUnclassifiedShellLinkSourceNodeIndex
+                    == expectedLump.firstUnclassifiedShellLinkSourceNodeIndex
+                && actualLump.shellNodeIndices
+                    == expectedLump.shellNodeIndices
+                && actualLump.shellNextNodeIndices
+                    == expectedLump.shellNextNodeIndices
+                && actualLump.hasShellUseIndexObservation
+                    == expectedLump.hasShellUseIndexObservation
+                && actualLump.shellUseIndexCoversParsedShells
+                    == expectedLump.shellUseIndexCoversParsedShells
+                && actualLump.shellUseIndexUnclassifiedShellCount
+                    == expectedLump.shellUseIndexUnclassifiedShellCount
+                && actualLump.firstUnclassifiedShellOwnerNodeIndex
+                    == expectedLump.firstUnclassifiedShellOwnerNodeIndex
+                && actualLump.shellChainMatchesUseIndex
+                    == expectedLump.shellChainMatchesUseIndex
+                && actualLump.shellUseNodeIndices
+                    == expectedLump.shellUseNodeIndices;
+        }
+        for (std::size_t index = 0;
+             wireProjectionMatches
+                 && index < expected.wireframe.shells.size();
+             ++index) {
+            const DRW_AcisShell& expectedShell =
+                expected.wireframe.shells[index];
+            const DRW_AcisShell& actualShell =
+                actual.wireframe.shells[index];
+            wireProjectionMatches =
+                actualShell.nodeIndex == expectedShell.nodeIndex
+                && actualShell.lumpNodeIndex == expectedShell.lumpNodeIndex
+                && actualShell.hasFaceChainObservation
+                    == expectedShell.hasFaceChainObservation
+                && actualShell.faceChainNullTerminated
+                    == expectedShell.faceChainNullTerminated
+                && actualShell.faceChainCycleDetected
+                    == expectedShell.faceChainCycleDetected
+                && actualShell.firstRepeatedFaceChainNodeIndex
+                    == expectedShell.firstRepeatedFaceChainNodeIndex
+                && actualShell.faceChainUnclassifiedLinkCount
+                    == expectedShell.faceChainUnclassifiedLinkCount
+                && actualShell.firstUnclassifiedFaceLinkSourceNodeIndex
+                    == expectedShell.firstUnclassifiedFaceLinkSourceNodeIndex
+                && actualShell.faceNodeIndices
+                    == expectedShell.faceNodeIndices
+                && actualShell.faceNextNodeIndices
+                    == expectedShell.faceNextNodeIndices
+                && actualShell.hasFaceUseIndexObservation
+                    == expectedShell.hasFaceUseIndexObservation
+                && actualShell.faceUseIndexCoversParsedFaces
+                    == expectedShell.faceUseIndexCoversParsedFaces
+                && actualShell.faceUseIndexUnclassifiedFaceCount
+                    == expectedShell.faceUseIndexUnclassifiedFaceCount
+                && actualShell.firstUnclassifiedFaceOwnerNodeIndex
+                    == expectedShell.firstUnclassifiedFaceOwnerNodeIndex
+                && actualShell.faceChainMatchesUseIndex
+                    == expectedShell.faceChainMatchesUseIndex
+                && actualShell.faceUseNodeIndices
+                    == expectedShell.faceUseNodeIndices;
+        }
+        for (std::size_t index = 0;
+             wireProjectionMatches
+                 && index < expected.wireframe.faces.front().loops.size();
+             ++index) {
+            const DRW_AcisFaceLoop& expectedLoop =
+                expected.wireframe.faces.front().loops[index];
+            const DRW_AcisFaceLoop& actualLoop =
+                actual.wireframe.faces.front().loops[index];
+            wireProjectionMatches = actualLoop.nodeIndex == expectedLoop.nodeIndex
+                && actualLoop.coedgeCount == expectedLoop.coedgeCount
+                && actualLoop.coedgeNodeIndices
+                    == expectedLoop.coedgeNodeIndices
+                && actualLoop.coedgeNextNodeIndices
+                    == expectedLoop.coedgeNextNodeIndices
+                && actualLoop.coedgePreviousNodeIndices
+                    == expectedLoop.coedgePreviousNodeIndices
+                && actualLoop.coedgePartnerNodeIndices
+                    == expectedLoop.coedgePartnerNodeIndices
+                && actualLoop.hasCoedgeRingClosure
+                    == expectedLoop.hasCoedgeRingClosure
+                && actualLoop.coedgeRingClosed
+                    == expectedLoop.coedgeRingClosed
+                && actualLoop.coedgeRingOpen
+                    == expectedLoop.coedgeRingOpen
+                && actualLoop.coedgeLinksReciprocal
+                    == expectedLoop.coedgeLinksReciprocal
+                && actualLoop.coedgeEdgeNodeIndices
+                    == expectedLoop.coedgeEdgeNodeIndices
+                && actualLoop.coedgeEdgeStartVertexNodeIndices
+                    == expectedLoop.coedgeEdgeStartVertexNodeIndices
+                && actualLoop.coedgeEdgeEndVertexNodeIndices
+                    == expectedLoop.coedgeEdgeEndVertexNodeIndices
+                && actualLoop.coedgeOrientedStartVertexNodeIndices
+                    == expectedLoop.coedgeOrientedStartVertexNodeIndices
+                && actualLoop.coedgeOrientedEndVertexNodeIndices
+                    == expectedLoop.coedgeOrientedEndVertexNodeIndices
+                && actualLoop.coedgeLoopNodeIndices
+                    == expectedLoop.coedgeLoopNodeIndices
+                && actualLoop.coedgePCurveNodeIndices
+                    == expectedLoop.coedgePCurveNodeIndices
+                && actualLoop.coedgeSenseFlags
+                    == expectedLoop.coedgeSenseFlags
+                && actualLoop.hasCoedgeEndpointChainObservation
+                    == expectedLoop.hasCoedgeEndpointChainObservation
+                && actualLoop.coedgeEndpointChainContinuous
+                    == expectedLoop.coedgeEndpointChainContinuous
+                && actualLoop.coedgeEndpointDiscontinuityCount
+                    == expectedLoop.coedgeEndpointDiscontinuityCount
+                && actualLoop.firstCoedgeEndpointDiscontinuityNodeIndex
+                    == expectedLoop.firstCoedgeEndpointDiscontinuityNodeIndex
+                && actualLoop.hasCoedgeUseIndexObservation
+                    == expectedLoop.hasCoedgeUseIndexObservation
+                && actualLoop.coedgeUseIndexCoversParsedCoedges
+                    == expectedLoop.coedgeUseIndexCoversParsedCoedges
+                && actualLoop.coedgeUseIndexUnclassifiedCoedgeCount
+                    == expectedLoop.coedgeUseIndexUnclassifiedCoedgeCount
+                && actualLoop.firstUnclassifiedCoedgeOwnerNodeIndex
+                    == expectedLoop.firstUnclassifiedCoedgeOwnerNodeIndex
+                && actualLoop.coedgeChainMatchesUseIndex
+                    == expectedLoop.coedgeChainMatchesUseIndex
+                && actualLoop.coedgeUseNodeIndices
+                    == expectedLoop.coedgeUseNodeIndices;
+        }
+    }
+}
+
+void testAcisRootedBodyProjectionTerminalControls(TestContext& t) {
     AcisGraphFixture emptyFixture;
     emptyFixture.addNode("body", 4u);
     DRW_AcisRootedProjectionReport emptyReport;
@@ -11414,7 +6955,5160 @@ void testAcisOrientationFlagsRequireExactPointerPrefix(TestContext& t) {
     t.expect(rejectsMisorderedFlags(true),
              "SAB 21800 face flags before the sixth pointer remain unknown");
     t.expect(rejectsMisorderedFlags(false),
-             "SAB 21800 coedge sense before the edge pointer remains unknown");
+             "SAB 21800 coedge sense before the edge pointer remains unknown");}
+
+void testAcisRootedBodyProjectionLoopCases(TestContext& t, AcisRootedBodyProjectionContext& context) {
+    std::vector<std::uint8_t>& complexSabBytes = context.complexSabBytes;
+    DRW_AcisModel& loopCoedgeSourceOrderModel = context.loopCoedgeSourceOrderModel;
+    DRW_AcisModel& matchingPartnerEdgeModel = context.matchingPartnerEdgeModel;
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+    const int secondLoop = context.secondLoop;
+    const int secondCoedge = context.secondCoedge;
+    const int thirdCoedge = context.thirdCoedge;
+    const int fourthCoedge = context.fourthCoedge;
+    AcisGraphFixture& matchingPartnerEdgeFixture = context.matchingPartnerEdgeFixture;
+complexSabBytes = sab21800FromGraph(complexFixture.data);
+AcisGraphFixture continuousEndpointFixture;
+const SyntheticAcisBody continuousEndpointBody =
+    addSyntheticAcisBody(continuousEndpointFixture, 9.0);
+continuousEndpointFixture.link(continuousEndpointBody.edge, 2u,
+                               continuousEndpointBody.vertex0);
+DRW_AcisModel continuousEndpointModel;
+DRW_AcisRootedProjectionReport continuousEndpointReport;
+std::vector<DRW_AcisBodyProjection> continuousEndpointProjections;
+const bool continuousEndpointParsedAndProjected = parseAndProjectAcis21800(
+    continuousEndpointFixture, continuousEndpointModel,
+    continuousEndpointProjections, continuousEndpointReport);
+const DRW_AcisFaceLoop* continuousEndpointLoop = nullptr;
+if (continuousEndpointProjections.size() == 1u
+    && !continuousEndpointProjections.front().wireframe.faces.empty()
+    && !continuousEndpointProjections.front().wireframe.faces.front()
+            .loops.empty()) {
+    continuousEndpointLoop =
+        &continuousEndpointProjections.front().wireframe.faces.front()
+             .loops.front();
+}
+t.expect(continuousEndpointParsedAndProjected
+             && continuousEndpointLoop
+             && continuousEndpointLoop
+                    ->hasCoedgeEndpointChainObservation
+             && continuousEndpointLoop->coedgeEndpointChainContinuous
+             && continuousEndpointLoop
+                    ->coedgeEndpointDiscontinuityCount == 0u
+             && continuousEndpointLoop
+                    ->firstCoedgeEndpointDiscontinuityNodeIndex == -1,
+         "SAB 21800 rooted endpoint-chain observation recognizes a connected closed coedge cycle");
+const auto parse21500CoedgeControl = [](
+    bool wrongNextTarget, DRW_AcisBrep& output,
+    bool firstCoedgeReversed = false,
+    bool secondCoedgeReversed = false) {
+    const std::vector<std::uint8_t> bytes =
+        twoCoedgeClosedSab21500(
+            wrongNextTarget, firstCoedgeReversed,
+            secondCoedgeReversed);
+    DRW_SabData sab;
+    DRW_AcisModel model;
+    if (bytes.empty() || !drw_parseSab(bytes.data(), bytes.size(), sab)
+        || sab.header.version != 21500) {
+        return false;
+    }
+    model = drw_buildAcisModel(sab);
+    return drw_extractAcisWireframe(model, output);
+};
+DRW_AcisBrep acis21500ClosedLoop;
+const bool acis21500ClosedLoopParsed =
+    parse21500CoedgeControl(false, acis21500ClosedLoop);
+const DRW_AcisFace* acis21500Face =
+    acis21500ClosedLoop.faces.empty()
+        ? nullptr : &acis21500ClosedLoop.faces.front();
+const DRW_AcisFaceLoop* acis21500Loop =
+    !acis21500Face || acis21500Face->loops.empty()
+        ? nullptr : &acis21500Face->loops.front();
+t.expect(acis21500ClosedLoopParsed && acis21500Face && acis21500Loop
+             && acis21500Face->hasLoopChainObservation
+             && acis21500Face->loopChainNullTerminated
+             && acis21500Face->hasLoopUseIndexObservation
+             && acis21500Face->loopUseIndexCoversParsedLoops
+             && acis21500Face->faceLoopChainMatchesUseIndex
+             && acis21500Loop->hasCoedgeRingClosure
+             && acis21500Loop->coedgeRingClosed
+             && acis21500Loop->coedgeLinksReciprocal
+             && acis21500Loop->hasCoedgeEndpointChainObservation
+             && acis21500Loop->coedgeEndpointChainContinuous
+             && acis21500Loop->hasCoedgeUseIndexObservation
+             && acis21500Loop->coedgeUseIndexCoversParsedCoedges
+             && acis21500Loop->coedgeChainMatchesUseIndex,
+         "ACIS 21500 source-profile control closes loop, coedge, edge, and endpoint identities");
+DRW_AcisBrep acis21500ReversedCoedges;
+const bool acis21500ReversedCoedgesParsed =
+    parse21500CoedgeControl(
+        false, acis21500ReversedCoedges, true, true);
+const DRW_AcisFaceLoop* acis21500ReversedLoop =
+    acis21500ReversedCoedges.faces.empty()
+        || acis21500ReversedCoedges.faces.front().loops.empty()
+        ? nullptr
+        : &acis21500ReversedCoedges.faces.front().loops.front();
+t.expect(acis21500ReversedCoedgesParsed && acis21500ReversedLoop
+             && acis21500ReversedLoop->coedgeSenseFlags
+                    == std::vector<std::int8_t>{1, 1}
+             && acis21500ReversedLoop->coedgeEndpointChainContinuous
+             && acis21500ReversedLoop
+                    ->coedgeOrientedStartVertexNodeIndices
+                    == std::vector<int>{7, 6}
+             && acis21500ReversedLoop
+                    ->coedgeOrientedEndVertexNodeIndices
+                    == std::vector<int>{6, 7},
+         "ACIS 21500 true coedge booleans reverse both traversal endpoint pairs");
+DRW_AcisBrep acis21500MixedCoedges;
+const bool acis21500MixedCoedgesParsed =
+    parse21500CoedgeControl(false, acis21500MixedCoedges, false, true);
+const DRW_AcisFaceLoop* acis21500MixedLoop =
+    acis21500MixedCoedges.faces.empty()
+        || acis21500MixedCoedges.faces.front().loops.empty()
+        ? nullptr : &acis21500MixedCoedges.faces.front().loops.front();
+const std::vector<std::uint8_t> acis21500MixedBytes =
+    twoCoedgeClosedSab21500(false, false, true);
+std::vector<std::uint8_t> acis21500MixedSat;
+const bool acis21500MixedSatConverted =
+    drw_convertSabToSatV1(
+        acis21500MixedBytes.data(), acis21500MixedBytes.size(),
+        DRW::AC1024, acis21500MixedSat);
+std::istringstream acis21500MixedSatStream(std::string(
+    acis21500MixedSat.begin(), acis21500MixedSat.end()));
+std::string acis21500SatLine;
+std::size_t acis21500ForwardCoedgeWords = 0u;
+std::size_t acis21500ReversedCoedgeWords = 0u;
+while (std::getline(acis21500MixedSatStream, acis21500SatLine)) {
+    if (acis21500SatLine.compare(0u, 7u, "coedge ") != 0)
+        continue;
+    if (acis21500SatLine.find(" F ") != std::string::npos)
+        ++acis21500ForwardCoedgeWords;
+    if (acis21500SatLine.find(" I ") != std::string::npos)
+        ++acis21500ReversedCoedgeWords;
+}
+t.expect(acis21500MixedCoedgesParsed && acis21500MixedLoop
+             && acis21500MixedLoop->coedgeSenseFlags
+                    == std::vector<std::int8_t>{0, 1}
+             && acis21500MixedLoop->coedgeEndpointChainContinuous
+             && acis21500MixedLoop
+                    ->coedgeOrientedStartVertexNodeIndices
+                    == std::vector<int>{6, 7}
+             && acis21500MixedLoop
+                    ->coedgeOrientedEndVertexNodeIndices
+                    == std::vector<int>{7, 6}
+             && acis21500MixedSatConverted
+             && acis21500ForwardCoedgeWords == 1u
+             && acis21500ReversedCoedgeWords == 1u,
+         "ACIS 21500 mixed coedge senses preserve forward/reversed endpoints and F/I SAT words");
+DRW_AcisBrep acis21500BrokenLoop;
+const bool acis21500BrokenLoopParsed =
+    parse21500CoedgeControl(true, acis21500BrokenLoop);
+t.expect(acis21500BrokenLoopParsed
+             && !acis21500BrokenLoop.faces.empty()
+             && !acis21500BrokenLoop.faces.front().loops.empty()
+             && acis21500BrokenLoop.faces.front().loops.front()
+                    .hasCoedgeRingClosure
+             && !acis21500BrokenLoop.faces.front().loops.front()
+                    .coedgeRingClosed
+             && !acis21500BrokenLoop.faces.front().loops.front()
+                    .coedgeLinksReciprocal
+             && !acis21500BrokenLoop.faces.front().loops.front()
+                    .coedgeEndpointChainContinuous,
+         "ACIS 21500 profile refuses closure when the exact next-coedge role targets a non-coedge");
+AcisGraphFixture loopCoedgeSourceOrderFixture;
+const int earlierLoopCoedge =
+    loopCoedgeSourceOrderFixture.addNode("coedge", 7u);
+const SyntheticAcisBody loopCoedgeOrderRoot =
+    addSyntheticAcisBody(loopCoedgeSourceOrderFixture, 29.0);
+loopCoedgeSourceOrderFixture.link(
+    loopCoedgeOrderRoot.coedge, 1u, earlierLoopCoedge);
+loopCoedgeSourceOrderFixture.link(
+    loopCoedgeOrderRoot.coedge, 2u, earlierLoopCoedge);
+loopCoedgeSourceOrderFixture.link(
+    loopCoedgeOrderRoot.coedge, 3u, earlierLoopCoedge);
+loopCoedgeSourceOrderFixture.link(
+    loopCoedgeOrderRoot.coedge, 4u, loopCoedgeOrderRoot.edge);
+loopCoedgeSourceOrderFixture.link(
+    loopCoedgeOrderRoot.coedge, 5u, loopCoedgeOrderRoot.loop);
+loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 1u,
+                                  loopCoedgeOrderRoot.coedge);
+loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 2u,
+                                  loopCoedgeOrderRoot.coedge);
+loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 3u,
+                                  loopCoedgeOrderRoot.coedge);
+loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 4u,
+                                  loopCoedgeOrderRoot.edge);
+loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 5u,
+                                  loopCoedgeOrderRoot.loop);
+loopCoedgeSourceOrderFixture.setBooleanFieldsAfterPointerCount(
+    earlierLoopCoedge, 5u, {false});
+loopCoedgeSourceOrderModel = DRW_AcisModel();
+DRW_AcisRootedProjectionReport loopCoedgeSourceOrderReport;
+std::vector<DRW_AcisBodyProjection> loopCoedgeSourceOrderProjections;
+const bool loopCoedgeSourceOrderParsedAndProjected =
+    parseAndProjectAcis21800(
+        loopCoedgeSourceOrderFixture, loopCoedgeSourceOrderModel,
+        loopCoedgeSourceOrderProjections, loopCoedgeSourceOrderReport);
+const DRW_AcisFace* loopCoedgeSourceOrderFace = findProjectedFace(
+    loopCoedgeSourceOrderProjections, loopCoedgeOrderRoot.face);
+const DRW_AcisFaceLoop* loopCoedgeSourceOrderProjection =
+    loopCoedgeSourceOrderFace
+    && !loopCoedgeSourceOrderFace->loops.empty()
+    ? &loopCoedgeSourceOrderFace->loops.front() : nullptr;
+t.expect(loopCoedgeSourceOrderParsedAndProjected
+             && loopCoedgeSourceOrderProjection
+             && loopCoedgeSourceOrderProjection
+                    ->hasCoedgeUseIndexObservation
+             && loopCoedgeSourceOrderProjection
+                    ->coedgeUseIndexCoversParsedCoedges
+             && loopCoedgeSourceOrderProjection
+                    ->coedgeUseIndexUnclassifiedCoedgeCount == 0u
+             && loopCoedgeSourceOrderProjection
+                    ->firstUnclassifiedCoedgeOwnerNodeIndex == -1
+             && loopCoedgeSourceOrderProjection->coedgeRingClosed
+             && loopCoedgeSourceOrderProjection->coedgeLinksReciprocal
+             && loopCoedgeSourceOrderProjection->coedgeNodeIndices
+                == std::vector<int>{loopCoedgeOrderRoot.coedge,
+                                    earlierLoopCoedge}
+             && loopCoedgeSourceOrderProjection->coedgeUseNodeIndices
+                == std::vector<int>{earlierLoopCoedge,
+                                    loopCoedgeOrderRoot.coedge}
+             && loopCoedgeSourceOrderProjection
+                    ->coedgeChainMatchesUseIndex,
+         "SAB 21800 loop coedge census matches identities when source and next-link order differ");
+
+matchingPartnerEdgeFixture = complexFixture;
+matchingPartnerEdgeFixture.link(thirdCoedge, 4u, root.edge);
+matchingPartnerEdgeModel = DRW_AcisModel();
+DRW_AcisRootedProjectionReport matchingPartnerEdgeReport;
+std::vector<DRW_AcisBodyProjection> matchingPartnerEdgeProjections;
+const bool matchingPartnerEdgeParsedAndProjected = parseAndProjectAcis21800(
+    matchingPartnerEdgeFixture, matchingPartnerEdgeModel,
+    matchingPartnerEdgeProjections, matchingPartnerEdgeReport);
+const DRW_AcisEdge* matchingPartnerEdge = findProjectedEdge(
+    matchingPartnerEdgeProjections, root.edge);
+const DRW_AcisFace* matchingFaceLoopIndex = findProjectedFace(
+    matchingPartnerEdgeProjections, root.face);
+t.expect(matchingPartnerEdgeParsedAndProjected
+             && matchingPartnerEdge
+             && matchingPartnerEdge->hasCoedgeEdgeUseIndexObservation
+             && matchingPartnerEdge->coedgeEdgeUseIndexCoversParsedCoedges
+             && matchingPartnerEdge
+                    ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 0u
+             && matchingPartnerEdge
+                    ->firstUnclassifiedCoedgeEdgeUseNodeIndex == -1
+             && matchingPartnerEdge->coedgePartnerRingClosed
+             && matchingPartnerEdge->coedgePartnerRingMatchesEdgeUseIndex
+             && matchingPartnerEdge->coedgePartnerRingNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    thirdCoedge, fourthCoedge}
+             && matchingPartnerEdge->coedgeEdgeUseNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    thirdCoedge, fourthCoedge}
+             && matchingFaceLoopIndex
+             && matchingFaceLoopIndex->hasLoopUseIndexObservation
+             && matchingFaceLoopIndex->loopUseIndexCoversParsedLoops
+             && matchingFaceLoopIndex
+                    ->loopUseIndexUnclassifiedLoopCount == 0u
+             && matchingFaceLoopIndex
+                    ->firstUnclassifiedLoopOwnerNodeIndex == -1
+             && matchingFaceLoopIndex->faceLoopChainMatchesUseIndex
+             && matchingFaceLoopIndex->loopUseNodeIndices
+                == std::vector<int>{root.loop, secondLoop}
+             && matchingFaceLoopIndex->hasLoopChainObservation
+             && matchingFaceLoopIndex->loopChainNullTerminated
+             && !matchingFaceLoopIndex->loopChainCycleDetected
+             && matchingFaceLoopIndex
+                    ->loopChainUnclassifiedNextLinkCount == 0u
+             && matchingFaceLoopIndex
+                    ->firstUnclassifiedLoopNextNodeIndex == -1
+             && matchingFaceLoopIndex
+                    ->firstRepeatedLoopChainNodeIndex == -1
+             && matchingFaceLoopIndex->loopNextNodeIndices
+                == std::vector<int>{root.loop, -1}
+             && matchingFaceLoopIndex->loops.size() == 2u
+             && matchingFaceLoopIndex->loops[0].nodeIndex == secondLoop
+             && matchingFaceLoopIndex->loops[1].nodeIndex == root.loop,
+         "SAB 21800 parser-fed partner ring matches the complete explicit edge-use index");
+
+AcisGraphFixture cyclicFaceLoopFixture = matchingPartnerEdgeFixture;
+cyclicFaceLoopFixture.link(root.loop, 1u, secondLoop);
+DRW_AcisModel cyclicFaceLoopModel;
+DRW_AcisRootedProjectionReport cyclicFaceLoopReport;
+std::vector<DRW_AcisBodyProjection> cyclicFaceLoopProjections;
+const bool cyclicFaceLoopParsedAndProjected = parseAndProjectAcis21800(
+    cyclicFaceLoopFixture, cyclicFaceLoopModel,
+    cyclicFaceLoopProjections, cyclicFaceLoopReport);
+const DRW_AcisFace* cyclicFaceLoopProjection = findProjectedFace(
+    cyclicFaceLoopProjections, root.face);
+t.expect(cyclicFaceLoopParsedAndProjected
+             && cyclicFaceLoopProjection
+             && cyclicFaceLoopProjection->loopUseIndexCoversParsedLoops
+             && cyclicFaceLoopProjection->loopChainCycleDetected
+             && !cyclicFaceLoopProjection->loopChainNullTerminated
+             && cyclicFaceLoopProjection
+                    ->firstRepeatedLoopChainNodeIndex == secondLoop
+             && cyclicFaceLoopProjection->loopNextNodeIndices
+                == std::vector<int>{root.loop, secondLoop}
+             && !cyclicFaceLoopProjection
+                    ->faceLoopChainMatchesUseIndex
+             && drw_acisProjectionCoverage(
+                    cyclicFaceLoopProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed face-loop cycle cannot masquerade as a complete null-terminated chain");
+
+AcisGraphFixture wrongTypeFaceLoopNextFixture =
+    matchingPartnerEdgeFixture;
+wrongTypeFaceLoopNextFixture.link(root.loop, 1u, root.point0);
+const std::vector<std::uint8_t> wrongTypeFaceLoopNextBytes =
+    sab21800FromGraph(wrongTypeFaceLoopNextFixture.data);
+DRW_SabData wrongTypeFaceLoopNextSab;
+DRW_AcisModel wrongTypeFaceLoopNextModel;
+DRW_SabParseOutcome wrongTypeFaceLoopNextBuildOutcome;
+DRW_AcisRootedProjectionReport wrongTypeFaceLoopNextReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeFaceLoopNextProjections;
+const bool wrongTypeFaceLoopNextParsed =
+    !wrongTypeFaceLoopNextBytes.empty()
+    && drw_parseSab(wrongTypeFaceLoopNextBytes.data(),
+                    wrongTypeFaceLoopNextBytes.size(),
+                    wrongTypeFaceLoopNextSab)
+    && drw_buildAcisModelWithLimits(
+        wrongTypeFaceLoopNextSab, wrongTypeFaceLoopNextModel,
+        wrongTypeFaceLoopNextBuildOutcome, DRW_SabParseLimits());
+const bool wrongTypeFaceLoopNextProjected = wrongTypeFaceLoopNextParsed
+    && drw_extractAcisBodyWireframes(
+        wrongTypeFaceLoopNextModel, wrongTypeFaceLoopNextProjections,
+        wrongTypeFaceLoopNextReport);
+t.expect(wrongTypeFaceLoopNextParsed,
+         "SAB 21800 parser-fed wrong-type loop-next stream builds a model");
+t.expect(!wrongTypeFaceLoopNextProjected
+             && wrongTypeFaceLoopNextProjections.empty()
+             && wrongTypeFaceLoopNextReport.failure
+                    == DRW_AcisProjectionFailure::InvalidReference
+             && wrongTypeFaceLoopNextReport.failedNodeIndex == root.loop
+             && wrongTypeFaceLoopNextReport.failedPointerOrdinal == 1u,
+         "SAB 21800 wrong-type loop-next target is refused transactionally at its exact pointer slot");
+
+const std::vector<std::uint8_t> missingFaceLoopNextBytes =
+    sab21800FromGraph(matchingPartnerEdgeFixture.data);
+DRW_SabData missingFaceLoopNextData;
+DRW_SabParseOutcome missingFaceLoopNextParseOutcome;
+DRW_AcisModel missingFaceLoopNextModel;
+DRW_SabParseOutcome missingFaceLoopNextBuildOutcome;
+bool missingFaceLoopNextParsed =
+    !missingFaceLoopNextBytes.empty()
+    && drw_parseSab(missingFaceLoopNextBytes.data(),
+                    missingFaceLoopNextBytes.size(),
+                    missingFaceLoopNextData)
+    && drw_buildAcisModelWithLimits(
+        missingFaceLoopNextData, missingFaceLoopNextModel,
+        missingFaceLoopNextBuildOutcome, DRW_SabParseLimits());
+if (missingFaceLoopNextParsed
+    && static_cast<std::size_t>(root.loop)
+        < missingFaceLoopNextModel.nodes.size()) {
+    missingFaceLoopNextModel.nodes[
+        static_cast<std::size_t>(root.loop)].refs.resize(1u);
+} else {
+    missingFaceLoopNextParsed = false;
+}
+DRW_AcisRootedProjectionReport missingFaceLoopNextReport;
+std::vector<DRW_AcisBodyProjection> missingFaceLoopNextProjections;
+const bool missingFaceLoopNextProjected = missingFaceLoopNextParsed
+    && drw_extractAcisBodyWireframes(
+        missingFaceLoopNextModel, missingFaceLoopNextProjections,
+        missingFaceLoopNextReport);
+t.expect(!missingFaceLoopNextProjected
+             && missingFaceLoopNextProjections.empty()
+             && missingFaceLoopNextReport.failure
+                    == DRW_AcisProjectionFailure::InvalidReference
+             && missingFaceLoopNextReport.failedNodeIndex == root.loop
+             && missingFaceLoopNextReport.failedPointerOrdinal == 1u,
+         "SAB 21800 truncated resolved loop pointer row is refused at its exact missing slot");
+
+}
+
+void testAcisRootedBodyProjectionBodyLumpCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+AcisGraphFixture bodyLumpChainFixture;
+const SyntheticAcisBody bodyLumpRoot =
+    addSyntheticAcisBody(bodyLumpChainFixture, 39.0);
+const int laterBodyLump = bodyLumpChainFixture.addNode("lump", 4u);
+const int laterBodyLumpShell = bodyLumpChainFixture.addNode("shell", 6u);
+bodyLumpChainFixture.link(bodyLumpRoot.body, 1u, laterBodyLump);
+bodyLumpChainFixture.link(laterBodyLump, 1u, bodyLumpRoot.lump);
+bodyLumpChainFixture.link(laterBodyLump, 2u, laterBodyLumpShell);
+bodyLumpChainFixture.link(laterBodyLump, 3u, bodyLumpRoot.body);
+bodyLumpChainFixture.link(laterBodyLumpShell, 5u, laterBodyLump);
+DRW_AcisModel bodyLumpChainModel;
+DRW_AcisRootedProjectionReport bodyLumpChainReport;
+std::vector<DRW_AcisBodyProjection> bodyLumpChainProjections;
+const bool bodyLumpChainParsedAndProjected = parseAndProjectAcis21800(
+    bodyLumpChainFixture, bodyLumpChainModel,
+    bodyLumpChainProjections, bodyLumpChainReport);
+const DRW_AcisBodyProjection* bodyLumpChain =
+    bodyLumpChainProjections.size() == 1u
+        ? &bodyLumpChainProjections.front() : nullptr;
+t.expect(bodyLumpChainParsedAndProjected && bodyLumpChain
+             && bodyLumpChain->hasLumpChainObservation
+             && bodyLumpChain->lumpChainNullTerminated
+             && !bodyLumpChain->lumpChainCycleDetected
+             && bodyLumpChain->lumpNodeIndices
+                == std::vector<int>{laterBodyLump,
+                                    bodyLumpRoot.lump}
+             && bodyLumpChain->lumpNextNodeIndices
+                == std::vector<int>{bodyLumpRoot.lump, -1}
+             && bodyLumpChain->hasLumpUseIndexObservation
+             && bodyLumpChain->lumpUseIndexCoversParsedLumps
+             && bodyLumpChain->lumpUseIndexUnclassifiedLumpCount == 0u
+             && bodyLumpChain->firstUnclassifiedLumpOwnerNodeIndex == -1
+             && bodyLumpChain->lumpUseNodeIndices
+                == std::vector<int>{bodyLumpRoot.lump, laterBodyLump}
+             && bodyLumpChain->lumpNodeIndices
+                != bodyLumpChain->lumpUseNodeIndices
+             && bodyLumpChain->lumpChainMatchesUseIndex,
+         "SAB 21800 body lump chain matches source-ordered lump-owner census despite different traversal order");
+
+AcisGraphFixture detachedBodyLumpFixture = bodyLumpChainFixture;
+const int detachedBodyLump =
+    detachedBodyLumpFixture.addNode("lump", 4u);
+detachedBodyLumpFixture.link(detachedBodyLump, 3u, bodyLumpRoot.body);
+DRW_AcisModel detachedBodyLumpModel;
+DRW_AcisRootedProjectionReport detachedBodyLumpReport;
+std::vector<DRW_AcisBodyProjection> detachedBodyLumpProjections;
+const bool detachedBodyLumpParsedAndProjected = parseAndProjectAcis21800(
+    detachedBodyLumpFixture, detachedBodyLumpModel,
+    detachedBodyLumpProjections, detachedBodyLumpReport);
+t.expect(detachedBodyLumpParsedAndProjected
+             && detachedBodyLumpProjections.size() == 1u
+             && detachedBodyLumpProjections.front()
+                    .lumpUseIndexCoversParsedLumps
+             && detachedBodyLumpProjections.front().lumpUseNodeIndices
+                == std::vector<int>{bodyLumpRoot.lump,
+                                    laterBodyLump, detachedBodyLump}
+             && !detachedBodyLumpProjections.front()
+                    .lumpChainMatchesUseIndex,
+         "SAB 21800 detached parsed lump naming a body prevents a false body-chain census match");
+
+AcisGraphFixture missingBodyLumpOwnerFixture = bodyLumpChainFixture;
+const int missingBodyLumpOwner =
+    missingBodyLumpOwnerFixture.addNode("lump", 4u);
+DRW_AcisModel missingBodyLumpOwnerModel;
+DRW_AcisRootedProjectionReport missingBodyLumpOwnerReport;
+std::vector<DRW_AcisBodyProjection> missingBodyLumpOwnerProjections;
+const bool missingBodyLumpOwnerParsedAndProjected = parseAndProjectAcis21800(
+    missingBodyLumpOwnerFixture, missingBodyLumpOwnerModel,
+    missingBodyLumpOwnerProjections, missingBodyLumpOwnerReport);
+t.expect(missingBodyLumpOwnerParsedAndProjected
+             && missingBodyLumpOwnerProjections.size() == 1u
+             && !missingBodyLumpOwnerProjections.front()
+                    .lumpUseIndexCoversParsedLumps
+             && missingBodyLumpOwnerProjections.front()
+                    .lumpUseIndexUnclassifiedLumpCount == 1u
+             && missingBodyLumpOwnerProjections.front()
+                    .firstUnclassifiedLumpOwnerNodeIndex
+                == missingBodyLumpOwner
+             && !missingBodyLumpOwnerProjections.front()
+                    .lumpChainMatchesUseIndex,
+         "SAB 21800 missing parsed lump owner marks body census incomplete at the exact lump");
+
+AcisGraphFixture wrongTypeBodyLumpOwnerFixture = bodyLumpChainFixture;
+const int wrongTypeBodyLumpOwner =
+    wrongTypeBodyLumpOwnerFixture.addNode("lump", 4u);
+wrongTypeBodyLumpOwnerFixture.link(
+    wrongTypeBodyLumpOwner, 3u, bodyLumpRoot.shell);
+DRW_AcisModel wrongTypeBodyLumpOwnerModel;
+DRW_AcisRootedProjectionReport wrongTypeBodyLumpOwnerReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeBodyLumpOwnerProjections;
+const bool wrongTypeBodyLumpOwnerParsedAndProjected = parseAndProjectAcis21800(
+    wrongTypeBodyLumpOwnerFixture, wrongTypeBodyLumpOwnerModel,
+    wrongTypeBodyLumpOwnerProjections, wrongTypeBodyLumpOwnerReport);
+t.expect(wrongTypeBodyLumpOwnerParsedAndProjected
+             && wrongTypeBodyLumpOwnerProjections.size() == 1u
+             && !wrongTypeBodyLumpOwnerProjections.front()
+                    .lumpUseIndexCoversParsedLumps
+             && wrongTypeBodyLumpOwnerProjections.front()
+                    .lumpUseIndexUnclassifiedLumpCount == 1u
+             && wrongTypeBodyLumpOwnerProjections.front()
+                    .firstUnclassifiedLumpOwnerNodeIndex
+                == wrongTypeBodyLumpOwner
+             && !wrongTypeBodyLumpOwnerProjections.front()
+                    .lumpChainMatchesUseIndex,
+         "SAB 21800 wrong-type parsed lump owner prevents a complete body census");
+
+AcisGraphFixture cyclicBodyLumpFixture = bodyLumpChainFixture;
+cyclicBodyLumpFixture.link(bodyLumpRoot.lump, 1u, laterBodyLump);
+DRW_AcisModel cyclicBodyLumpModel;
+DRW_AcisRootedProjectionReport cyclicBodyLumpReport;
+std::vector<DRW_AcisBodyProjection> cyclicBodyLumpProjections;
+const bool cyclicBodyLumpParsedAndProjected = parseAndProjectAcis21800(
+    cyclicBodyLumpFixture, cyclicBodyLumpModel,
+    cyclicBodyLumpProjections, cyclicBodyLumpReport);
+t.expect(cyclicBodyLumpParsedAndProjected
+             && cyclicBodyLumpProjections.size() == 1u
+             && cyclicBodyLumpProjections.front().lumpChainCycleDetected
+             && !cyclicBodyLumpProjections.front().lumpChainNullTerminated
+             && cyclicBodyLumpProjections.front()
+                    .firstRepeatedLumpChainNodeIndex == laterBodyLump
+             && cyclicBodyLumpProjections.front().lumpNextNodeIndices
+                == std::vector<int>{bodyLumpRoot.lump, laterBodyLump}
+             && !cyclicBodyLumpProjections.front()
+                    .lumpChainMatchesUseIndex,
+         "SAB 21800 body lump cycle remains distinct from a complete null-terminated chain");
+
+AcisGraphFixture wrongTypeBodyLumpNextFixture = bodyLumpChainFixture;
+wrongTypeBodyLumpNextFixture.link(laterBodyLump, 1u,
+                                  bodyLumpRoot.point0);
+DRW_AcisModel wrongTypeBodyLumpNextModel;
+DRW_AcisRootedProjectionReport wrongTypeBodyLumpNextReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeBodyLumpNextProjections;
+const bool wrongTypeBodyLumpNextProjected = parseAndProjectAcis21800(
+    wrongTypeBodyLumpNextFixture, wrongTypeBodyLumpNextModel,
+    wrongTypeBodyLumpNextProjections, wrongTypeBodyLumpNextReport);
+t.expect(!wrongTypeBodyLumpNextProjected
+             && wrongTypeBodyLumpNextProjections.empty()
+             && wrongTypeBodyLumpNextReport.failure
+                == DRW_AcisProjectionFailure::InvalidReference
+             && wrongTypeBodyLumpNextReport.failedNodeIndex == laterBodyLump
+             && wrongTypeBodyLumpNextReport.failedPointerOrdinal == 1u,
+         "SAB 21800 wrong-type traversed body lump-next target is refused transactionally at its exact slot");
+
+const auto exactBodyLumpBudgetBoundary = [&](bool outputBudget) {
+    std::size_t low = 0u;
+    std::size_t high = 1u;
+    bool highFits = false;
+    while (high <= 65536u) {
+        DRW_SabParseLimits limits;
+        if (outputBudget)
+            limits.maxOutputItems = high;
+        else
+            limits.maxExtractionWorkUnits = high;
+        std::vector<DRW_AcisBodyProjection> trial;
+        DRW_AcisRootedProjectionReport trialReport;
+        if (drw_extractAcisBodyWireframes(
+                bodyLumpChainModel, trial, trialReport, limits)) {
+            highFits = true;
+            break;
+        }
+        low = high;
+        high *= 2u;
+    }
+    while (highFits && low + 1u < high) {
+        const std::size_t middle = low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        if (outputBudget)
+            limits.maxOutputItems = middle;
+        else
+            limits.maxExtractionWorkUnits = middle;
+        std::vector<DRW_AcisBodyProjection> trial;
+        DRW_AcisRootedProjectionReport trialReport;
+        if (drw_extractAcisBodyWireframes(
+                bodyLumpChainModel, trial, trialReport, limits))
+            high = middle;
+        else
+            low = middle;
+    }
+    DRW_SabParseLimits exactLimits;
+    if (outputBudget)
+        exactLimits.maxOutputItems = high;
+    else
+        exactLimits.maxExtractionWorkUnits = high;
+    std::vector<DRW_AcisBodyProjection> exact;
+    DRW_AcisRootedProjectionReport exactReport;
+    const bool exactFits = highFits
+        && drw_extractAcisBodyWireframes(
+            bodyLumpChainModel, exact, exactReport, exactLimits);
+    if (outputBudget)
+        --exactLimits.maxOutputItems;
+    else
+        --exactLimits.maxExtractionWorkUnits;
+    std::vector<DRW_AcisBodyProjection> under(1u);
+    DRW_AcisRootedProjectionReport underReport;
+    const bool underFits = drw_extractAcisBodyWireframes(
+        bodyLumpChainModel, under, underReport, exactLimits);
+    return exactFits && !underFits && under.empty()
+        && underReport.failure == DRW_AcisProjectionFailure::ResourceLimit;
+};
+t.expect(exactBodyLumpBudgetBoundary(true),
+         "SAB 21800 body lump census admits exact output budget and refuses one item under transactionally");
+t.expect(exactBodyLumpBudgetBoundary(false),
+         "SAB 21800 body lump census admits exact extraction-work budget and refuses one unit under transactionally");
+
+}
+
+void testAcisRootedBodyProjectionShellLumpCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const DRW_AcisModel& loopCoedgeSourceOrderModel = context.loopCoedgeSourceOrderModel;
+    const DRW_AcisModel& matchingPartnerEdgeModel = context.matchingPartnerEdgeModel;
+    const SyntheticAcisBody& root = context.root;
+    const int secondLoop = context.secondLoop;
+    const int thirdCoedge = context.thirdCoedge;
+    const int fourthCoedge = context.fourthCoedge;
+    const AcisGraphFixture& matchingPartnerEdgeFixture = context.matchingPartnerEdgeFixture;
+AcisGraphFixture shellFaceChainFixture;
+const int earlierFaceBySource =
+    shellFaceChainFixture.addNode("face", 6u);
+const SyntheticAcisBody shellFaceRoot =
+    addSyntheticAcisBody(shellFaceChainFixture, 41.0);
+shellFaceChainFixture.link(shellFaceRoot.face, 1u, earlierFaceBySource);
+shellFaceChainFixture.link(earlierFaceBySource, 3u, shellFaceRoot.shell);
+DRW_AcisModel shellFaceChainModel;
+DRW_AcisRootedProjectionReport shellFaceChainReport;
+std::vector<DRW_AcisBodyProjection> shellFaceChainProjections;
+const bool shellFaceChainParsedAndProjected = parseAndProjectAcis21800(
+    shellFaceChainFixture, shellFaceChainModel,
+    shellFaceChainProjections, shellFaceChainReport);
+const DRW_AcisShell* shellFaceChain = findProjectedShell(
+    shellFaceChainProjections, shellFaceRoot.shell);
+t.expect(shellFaceChainParsedAndProjected && shellFaceChain
+             && shellFaceChain->lumpNodeIndex == shellFaceRoot.lump
+             && shellFaceChain->hasFaceChainObservation
+             && shellFaceChain->faceChainNullTerminated
+             && !shellFaceChain->faceChainCycleDetected
+             && shellFaceChain->faceNodeIndices
+                == std::vector<int>{shellFaceRoot.face,
+                                     earlierFaceBySource}
+             && shellFaceChain->faceNextNodeIndices
+                == std::vector<int>{earlierFaceBySource, -1}
+             && shellFaceChain->hasFaceUseIndexObservation
+             && shellFaceChain->faceUseIndexCoversParsedFaces
+             && shellFaceChain->faceUseIndexUnclassifiedFaceCount == 0u
+             && shellFaceChain->firstUnclassifiedFaceOwnerNodeIndex == -1
+             && shellFaceChain->faceUseNodeIndices
+                == std::vector<int>{earlierFaceBySource,
+                                     shellFaceRoot.face}
+             && shellFaceChain->faceNodeIndices
+                != shellFaceChain->faceUseNodeIndices
+             && shellFaceChain->faceChainMatchesUseIndex,
+         "SAB 21800 shell face chain exactly matches source-ordered face-owner census despite different traversal order");
+
+AcisGraphFixture lumpShellChainFixture;
+const int earlierShellBySource =
+    lumpShellChainFixture.addNode("shell", 6u);
+const SyntheticAcisBody lumpShellRoot =
+    addSyntheticAcisBody(lumpShellChainFixture, 47.0);
+lumpShellChainFixture.link(lumpShellRoot.shell, 1u,
+                           earlierShellBySource);
+lumpShellChainFixture.link(earlierShellBySource, 5u,
+                           lumpShellRoot.lump);
+DRW_AcisModel lumpShellChainModel;
+DRW_AcisRootedProjectionReport lumpShellChainReport;
+std::vector<DRW_AcisBodyProjection> lumpShellChainProjections;
+const bool lumpShellChainParsedAndProjected = parseAndProjectAcis21800(
+    lumpShellChainFixture, lumpShellChainModel,
+    lumpShellChainProjections, lumpShellChainReport);
+const DRW_AcisLump* lumpShellChain = findProjectedLump(
+    lumpShellChainProjections, lumpShellRoot.lump);
+t.expect(lumpShellChainParsedAndProjected && lumpShellChain
+             && lumpShellChain->bodyNodeIndex == lumpShellRoot.body
+             && lumpShellChain->hasShellChainObservation
+             && lumpShellChain->shellChainNullTerminated
+             && !lumpShellChain->shellChainCycleDetected
+             && lumpShellChain->shellNodeIndices
+                == std::vector<int>{lumpShellRoot.shell,
+                                    earlierShellBySource}
+             && lumpShellChain->shellNextNodeIndices
+                == std::vector<int>{earlierShellBySource, -1}
+             && lumpShellChain->hasShellUseIndexObservation
+             && lumpShellChain->shellUseIndexCoversParsedShells
+             && lumpShellChain->shellUseIndexUnclassifiedShellCount == 0u
+             && lumpShellChain->firstUnclassifiedShellOwnerNodeIndex == -1
+             && lumpShellChain->shellUseNodeIndices
+                == std::vector<int>{earlierShellBySource,
+                                    lumpShellRoot.shell}
+             && lumpShellChain->shellNodeIndices
+                != lumpShellChain->shellUseNodeIndices
+             && lumpShellChain->shellChainMatchesUseIndex,
+         "SAB 21800 lump shell chain matches source-ordered shell-owner census despite different traversal order");
+
+AcisGraphFixture detachedLumpShellFixture = lumpShellChainFixture;
+const int detachedLumpShell =
+    detachedLumpShellFixture.addNode("shell", 6u);
+detachedLumpShellFixture.link(detachedLumpShell, 5u,
+                              lumpShellRoot.lump);
+DRW_AcisModel detachedLumpShellModel;
+DRW_AcisRootedProjectionReport detachedLumpShellReport;
+std::vector<DRW_AcisBodyProjection> detachedLumpShellProjections;
+const bool detachedLumpShellParsedAndProjected = parseAndProjectAcis21800(
+    detachedLumpShellFixture, detachedLumpShellModel,
+    detachedLumpShellProjections, detachedLumpShellReport);
+const DRW_AcisLump* detachedLumpShellProjection = findProjectedLump(
+    detachedLumpShellProjections, lumpShellRoot.lump);
+t.expect(detachedLumpShellParsedAndProjected
+             && detachedLumpShellProjection
+             && detachedLumpShellProjection->shellUseIndexCoversParsedShells
+             && detachedLumpShellProjection->shellUseNodeIndices
+                == std::vector<int>{earlierShellBySource,
+                                    lumpShellRoot.shell,
+                                    detachedLumpShell}
+             && !detachedLumpShellProjection->shellChainMatchesUseIndex
+             && drw_acisProjectionCoverage(
+                    detachedLumpShellProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 detached parsed shell naming a lump prevents a false shell-chain census match");
+
+AcisGraphFixture missingLumpShellOwnerFixture = lumpShellChainFixture;
+const int missingLumpShellOwner =
+    missingLumpShellOwnerFixture.addNode("shell", 6u);
+DRW_AcisModel missingLumpShellOwnerModel;
+DRW_AcisRootedProjectionReport missingLumpShellOwnerReport;
+std::vector<DRW_AcisBodyProjection> missingLumpShellOwnerProjections;
+const bool missingLumpShellOwnerParsedAndProjected = parseAndProjectAcis21800(
+    missingLumpShellOwnerFixture, missingLumpShellOwnerModel,
+    missingLumpShellOwnerProjections, missingLumpShellOwnerReport);
+const DRW_AcisLump* missingLumpShellOwnerProjection = findProjectedLump(
+    missingLumpShellOwnerProjections, lumpShellRoot.lump);
+t.expect(missingLumpShellOwnerParsedAndProjected
+             && missingLumpShellOwnerProjection
+             && !missingLumpShellOwnerProjection
+                    ->shellUseIndexCoversParsedShells
+             && missingLumpShellOwnerProjection
+                    ->shellUseIndexUnclassifiedShellCount == 1u
+             && missingLumpShellOwnerProjection
+                    ->firstUnclassifiedShellOwnerNodeIndex
+                == missingLumpShellOwner
+             && !missingLumpShellOwnerProjection->shellChainMatchesUseIndex,
+         "SAB 21800 missing parsed shell owner marks the lump census incomplete at the exact shell");
+
+AcisGraphFixture wrongTypeLumpShellOwnerFixture = lumpShellChainFixture;
+const int wrongTypeLumpShellOwner =
+    wrongTypeLumpShellOwnerFixture.addNode("shell", 6u);
+wrongTypeLumpShellOwnerFixture.link(
+    wrongTypeLumpShellOwner, 5u, lumpShellRoot.body);
+DRW_AcisModel wrongTypeLumpShellOwnerModel;
+DRW_AcisRootedProjectionReport wrongTypeLumpShellOwnerReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeLumpShellOwnerProjections;
+const bool wrongTypeLumpShellOwnerParsedAndProjected = parseAndProjectAcis21800(
+    wrongTypeLumpShellOwnerFixture, wrongTypeLumpShellOwnerModel,
+    wrongTypeLumpShellOwnerProjections, wrongTypeLumpShellOwnerReport);
+const DRW_AcisLump* wrongTypeLumpShellOwnerProjection = findProjectedLump(
+    wrongTypeLumpShellOwnerProjections, lumpShellRoot.lump);
+t.expect(wrongTypeLumpShellOwnerParsedAndProjected
+             && wrongTypeLumpShellOwnerProjection
+             && !wrongTypeLumpShellOwnerProjection
+                    ->shellUseIndexCoversParsedShells
+             && wrongTypeLumpShellOwnerProjection
+                    ->shellUseIndexUnclassifiedShellCount == 1u
+             && wrongTypeLumpShellOwnerProjection
+                    ->firstUnclassifiedShellOwnerNodeIndex
+                == wrongTypeLumpShellOwner
+             && !wrongTypeLumpShellOwnerProjection->shellChainMatchesUseIndex,
+         "SAB 21800 wrong-type parsed shell owner prevents a complete lump shell census");
+
+AcisGraphFixture cyclicLumpShellFixture = lumpShellChainFixture;
+cyclicLumpShellFixture.link(earlierShellBySource, 1u,
+                            lumpShellRoot.shell);
+DRW_AcisModel cyclicLumpShellModel;
+DRW_AcisRootedProjectionReport cyclicLumpShellReport;
+std::vector<DRW_AcisBodyProjection> cyclicLumpShellProjections;
+const bool cyclicLumpShellParsedAndProjected = parseAndProjectAcis21800(
+    cyclicLumpShellFixture, cyclicLumpShellModel,
+    cyclicLumpShellProjections, cyclicLumpShellReport);
+const DRW_AcisLump* cyclicLumpShellProjection = findProjectedLump(
+    cyclicLumpShellProjections, lumpShellRoot.lump);
+t.expect(cyclicLumpShellParsedAndProjected && cyclicLumpShellProjection
+             && cyclicLumpShellProjection->shellChainCycleDetected
+             && !cyclicLumpShellProjection->shellChainNullTerminated
+             && cyclicLumpShellProjection
+                    ->firstRepeatedShellChainNodeIndex
+                == lumpShellRoot.shell
+             && cyclicLumpShellProjection->shellNextNodeIndices
+                == std::vector<int>{earlierShellBySource,
+                                    lumpShellRoot.shell}
+             && !cyclicLumpShellProjection->shellChainMatchesUseIndex,
+         "SAB 21800 lump shell cycle remains distinct from a complete null-terminated chain");
+
+AcisGraphFixture wrongTypeLumpShellNextFixture = lumpShellChainFixture;
+wrongTypeLumpShellNextFixture.link(lumpShellRoot.shell, 1u,
+                                   lumpShellRoot.point0);
+DRW_AcisModel wrongTypeLumpShellNextModel;
+DRW_AcisRootedProjectionReport wrongTypeLumpShellNextReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeLumpShellNextProjections;
+const bool wrongTypeLumpShellNextProjected = parseAndProjectAcis21800(
+    wrongTypeLumpShellNextFixture, wrongTypeLumpShellNextModel,
+    wrongTypeLumpShellNextProjections, wrongTypeLumpShellNextReport);
+t.expect(!wrongTypeLumpShellNextProjected
+             && wrongTypeLumpShellNextProjections.empty()
+             && wrongTypeLumpShellNextReport.failure
+                == DRW_AcisProjectionFailure::InvalidReference
+             && wrongTypeLumpShellNextReport.failedNodeIndex
+                == lumpShellRoot.shell
+             && wrongTypeLumpShellNextReport.failedPointerOrdinal == 1u,
+         "SAB 21800 wrong-type traversed lump shell-next target is refused transactionally at its exact slot");
+
+const auto exactBudgetBoundary = [&](bool outputBudget) {
+    std::size_t low = 0u;
+    std::size_t high = 1u;
+    bool highFits = false;
+    while (high <= 65536u) {
+        DRW_SabParseLimits limits;
+        if (outputBudget)
+            limits.maxOutputItems = high;
+        else
+            limits.maxExtractionWorkUnits = high;
+        std::vector<DRW_AcisBodyProjection> trial;
+        DRW_AcisRootedProjectionReport trialReport;
+        if (drw_extractAcisBodyWireframes(
+                lumpShellChainModel, trial, trialReport, limits)) {
+            highFits = true;
+            break;
+        }
+        low = high;
+        high *= 2u;
+    }
+    while (highFits && low + 1u < high) {
+        const std::size_t middle = low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        if (outputBudget)
+            limits.maxOutputItems = middle;
+        else
+            limits.maxExtractionWorkUnits = middle;
+        std::vector<DRW_AcisBodyProjection> trial;
+        DRW_AcisRootedProjectionReport trialReport;
+        if (drw_extractAcisBodyWireframes(
+                lumpShellChainModel, trial, trialReport, limits))
+            high = middle;
+        else
+            low = middle;
+    }
+    DRW_SabParseLimits exactLimits;
+    if (outputBudget)
+        exactLimits.maxOutputItems = high;
+    else
+        exactLimits.maxExtractionWorkUnits = high;
+    std::vector<DRW_AcisBodyProjection> exact;
+    DRW_AcisRootedProjectionReport exactReport;
+    const bool exactFits = highFits
+        && drw_extractAcisBodyWireframes(
+            lumpShellChainModel, exact, exactReport, exactLimits);
+    if (outputBudget)
+        --exactLimits.maxOutputItems;
+    else
+        --exactLimits.maxExtractionWorkUnits;
+    std::vector<DRW_AcisBodyProjection> under(1u);
+    DRW_AcisRootedProjectionReport underReport;
+    const bool underFits = drw_extractAcisBodyWireframes(
+        lumpShellChainModel, under, underReport, exactLimits);
+    return exactFits && !underFits && under.empty()
+        && underReport.failure == DRW_AcisProjectionFailure::ResourceLimit;
+};
+t.expect(exactBudgetBoundary(true),
+         "SAB 21800 lump shell census admits exact output budget and refuses one item under transactionally");
+t.expect(exactBudgetBoundary(false),
+         "SAB 21800 lump shell census admits exact extraction-work budget and refuses one unit under transactionally");
+
+DRW_AcisBrep unrootedShellFaceWireframe;
+t.expect(drw_extractAcisWireframe(
+             shellFaceChainModel, unrootedShellFaceWireframe)
+             && unrootedShellFaceWireframe.lumps.empty()
+             && unrootedShellFaceWireframe.shells.empty(),
+         "generic unrooted SAB 21800 wireframe leaves rooted lump/shell census fields empty");
+
+AcisGraphFixture detachedShellFaceFixture = shellFaceChainFixture;
+const int detachedShellFace =
+    detachedShellFaceFixture.addNode("face", 6u);
+detachedShellFaceFixture.link(
+    detachedShellFace, 3u, shellFaceRoot.shell);
+DRW_AcisModel detachedShellFaceModel;
+DRW_AcisRootedProjectionReport detachedShellFaceReport;
+std::vector<DRW_AcisBodyProjection> detachedShellFaceProjections;
+const bool detachedShellFaceParsedAndProjected = parseAndProjectAcis21800(
+    detachedShellFaceFixture, detachedShellFaceModel,
+    detachedShellFaceProjections, detachedShellFaceReport);
+const DRW_AcisShell* detachedShellFaceProjection = findProjectedShell(
+    detachedShellFaceProjections, shellFaceRoot.shell);
+t.expect(detachedShellFaceParsedAndProjected
+             && detachedShellFaceProjection
+             && detachedShellFaceProjection->faceUseIndexCoversParsedFaces
+             && detachedShellFaceProjection->faceUseNodeIndices
+                == std::vector<int>{earlierFaceBySource,
+                                     shellFaceRoot.face,
+                                     detachedShellFace}
+             && !detachedShellFaceProjection->faceChainMatchesUseIndex
+             && drw_acisProjectionCoverage(
+                    detachedShellFaceProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 detached parsed face naming a shell prevents a false face-chain census match");
+
+AcisGraphFixture missingShellFaceOwnerFixture = shellFaceChainFixture;
+const int missingShellFaceOwner =
+    missingShellFaceOwnerFixture.addNode("face", 6u);
+DRW_AcisModel missingShellFaceOwnerModel;
+DRW_AcisRootedProjectionReport missingShellFaceOwnerReport;
+std::vector<DRW_AcisBodyProjection> missingShellFaceOwnerProjections;
+const bool missingShellFaceOwnerParsedAndProjected = parseAndProjectAcis21800(
+    missingShellFaceOwnerFixture, missingShellFaceOwnerModel,
+    missingShellFaceOwnerProjections, missingShellFaceOwnerReport);
+const DRW_AcisShell* missingShellFaceOwnerProjection = findProjectedShell(
+    missingShellFaceOwnerProjections, shellFaceRoot.shell);
+t.expect(missingShellFaceOwnerParsedAndProjected
+             && missingShellFaceOwnerProjection
+             && !missingShellFaceOwnerProjection
+                    ->faceUseIndexCoversParsedFaces
+             && missingShellFaceOwnerProjection
+                    ->faceUseIndexUnclassifiedFaceCount == 1u
+             && missingShellFaceOwnerProjection
+                    ->firstUnclassifiedFaceOwnerNodeIndex
+                == missingShellFaceOwner
+             && !missingShellFaceOwnerProjection
+                    ->faceChainMatchesUseIndex,
+         "SAB 21800 missing parsed face owner marks the shell face census incomplete at the exact face");
+
+AcisGraphFixture wrongTypeShellFaceOwnerFixture = shellFaceChainFixture;
+const int wrongTypeShellFaceOwner =
+    wrongTypeShellFaceOwnerFixture.addNode("face", 6u);
+wrongTypeShellFaceOwnerFixture.link(
+    wrongTypeShellFaceOwner, 3u, shellFaceRoot.point0);
+DRW_AcisModel wrongTypeShellFaceOwnerModel;
+DRW_AcisRootedProjectionReport wrongTypeShellFaceOwnerReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeShellFaceOwnerProjections;
+const bool wrongTypeShellFaceOwnerParsedAndProjected = parseAndProjectAcis21800(
+    wrongTypeShellFaceOwnerFixture, wrongTypeShellFaceOwnerModel,
+    wrongTypeShellFaceOwnerProjections, wrongTypeShellFaceOwnerReport);
+const DRW_AcisShell* wrongTypeShellFaceOwnerProjection = findProjectedShell(
+    wrongTypeShellFaceOwnerProjections, shellFaceRoot.shell);
+t.expect(wrongTypeShellFaceOwnerParsedAndProjected
+             && wrongTypeShellFaceOwnerProjection
+             && !wrongTypeShellFaceOwnerProjection
+                    ->faceUseIndexCoversParsedFaces
+             && wrongTypeShellFaceOwnerProjection
+                    ->faceUseIndexUnclassifiedFaceCount == 1u
+             && wrongTypeShellFaceOwnerProjection
+                    ->firstUnclassifiedFaceOwnerNodeIndex
+                == wrongTypeShellFaceOwner
+             && !wrongTypeShellFaceOwnerProjection
+                    ->faceChainMatchesUseIndex,
+         "SAB 21800 wrong-type parsed face owner prevents a complete shell face census");
+
+AcisGraphFixture cyclicShellFaceFixture = shellFaceChainFixture;
+cyclicShellFaceFixture.link(earlierFaceBySource, 1u,
+                            shellFaceRoot.face);
+DRW_AcisModel cyclicShellFaceModel;
+DRW_AcisRootedProjectionReport cyclicShellFaceReport;
+std::vector<DRW_AcisBodyProjection> cyclicShellFaceProjections;
+const bool cyclicShellFaceParsedAndProjected = parseAndProjectAcis21800(
+    cyclicShellFaceFixture, cyclicShellFaceModel,
+    cyclicShellFaceProjections, cyclicShellFaceReport);
+const DRW_AcisShell* cyclicShellFaceProjection = findProjectedShell(
+    cyclicShellFaceProjections, shellFaceRoot.shell);
+t.expect(cyclicShellFaceParsedAndProjected && cyclicShellFaceProjection
+             && cyclicShellFaceProjection->faceChainCycleDetected
+             && !cyclicShellFaceProjection->faceChainNullTerminated
+             && cyclicShellFaceProjection
+                    ->firstRepeatedFaceChainNodeIndex
+                == shellFaceRoot.face
+             && cyclicShellFaceProjection->faceNextNodeIndices
+                == std::vector<int>{earlierFaceBySource,
+                                     shellFaceRoot.face}
+             && !cyclicShellFaceProjection->faceChainMatchesUseIndex,
+         "SAB 21800 shell face cycle remains distinct from a complete null-terminated chain");
+
+AcisGraphFixture wrongTypeShellFaceNextFixture = shellFaceChainFixture;
+wrongTypeShellFaceNextFixture.link(
+    shellFaceRoot.face, 1u, shellFaceRoot.point0);
+DRW_AcisModel wrongTypeShellFaceNextModel;
+DRW_AcisRootedProjectionReport wrongTypeShellFaceNextReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeShellFaceNextProjections;
+const bool wrongTypeShellFaceNextProjected = parseAndProjectAcis21800(
+    wrongTypeShellFaceNextFixture, wrongTypeShellFaceNextModel,
+    wrongTypeShellFaceNextProjections, wrongTypeShellFaceNextReport);
+t.expect(!wrongTypeShellFaceNextProjected
+             && wrongTypeShellFaceNextProjections.empty()
+             && wrongTypeShellFaceNextReport.failure
+                    == DRW_AcisProjectionFailure::InvalidReference
+             && wrongTypeShellFaceNextReport.failedNodeIndex
+                == shellFaceRoot.face
+             && wrongTypeShellFaceNextReport.failedPointerOrdinal == 1u,
+         "SAB 21800 wrong-type traversed shell face-next target is refused transactionally at its exact slot");
+
+DRW_SabParseLimits shellFaceBudget;
+std::size_t lowShellFaceBudget = 0u;
+std::size_t highShellFaceBudget = 1u;
+bool highShellFaceBudgetFits = false;
+while (highShellFaceBudget <= 8192u) {
+    shellFaceBudget.maxOutputItems = highShellFaceBudget;
+    std::vector<DRW_AcisBodyProjection> trialProjections;
+    DRW_AcisRootedProjectionReport trialReport;
+    if (drw_extractAcisBodyWireframes(
+            shellFaceChainModel, trialProjections, trialReport,
+            shellFaceBudget)) {
+        highShellFaceBudgetFits = true;
+        break;
+    }
+    lowShellFaceBudget = highShellFaceBudget;
+    highShellFaceBudget *= 2u;
+}
+while (highShellFaceBudgetFits
+       && lowShellFaceBudget + 1u < highShellFaceBudget) {
+    const std::size_t trialBudget = lowShellFaceBudget
+        + (highShellFaceBudget - lowShellFaceBudget) / 2u;
+    DRW_SabParseLimits trialLimits;
+    trialLimits.maxOutputItems = trialBudget;
+    std::vector<DRW_AcisBodyProjection> trialProjections;
+    DRW_AcisRootedProjectionReport trialReport;
+    if (drw_extractAcisBodyWireframes(
+            shellFaceChainModel, trialProjections, trialReport,
+            trialLimits))
+        highShellFaceBudget = trialBudget;
+    else
+        lowShellFaceBudget = trialBudget;
+}
+shellFaceBudget.maxOutputItems = highShellFaceBudget;
+std::vector<DRW_AcisBodyProjection> exactShellFaceProjections;
+DRW_AcisRootedProjectionReport exactShellFaceReport;
+const bool exactShellFaceBudgetFits = highShellFaceBudgetFits
+    && drw_extractAcisBodyWireframes(
+        shellFaceChainModel, exactShellFaceProjections,
+        exactShellFaceReport, shellFaceBudget);
+DRW_SabParseLimits underShellFaceBudget = shellFaceBudget;
+if (underShellFaceBudget.maxOutputItems > 0u)
+    --underShellFaceBudget.maxOutputItems;
+std::vector<DRW_AcisBodyProjection> rejectedShellFaceProjections(1u);
+DRW_AcisRootedProjectionReport rejectedShellFaceReport;
+const bool underShellFaceBudgetFits = underShellFaceBudget.maxOutputItems > 0u
+    && drw_extractAcisBodyWireframes(
+        shellFaceChainModel, rejectedShellFaceProjections,
+        rejectedShellFaceReport, underShellFaceBudget);
+const DRW_AcisShell* exactShellFace = findProjectedShell(
+    exactShellFaceProjections, shellFaceRoot.shell);
+t.expect(exactShellFaceBudgetFits && exactShellFace
+             && exactShellFace->faceChainMatchesUseIndex
+             && !underShellFaceBudgetFits
+             && rejectedShellFaceProjections.empty()
+             && rejectedShellFaceReport.failure
+                == DRW_AcisProjectionFailure::ResourceLimit,
+         "SAB 21800 shell face chain census admits its exact output budget and refuses one item under transactionally");
+
+DRW_SabParseLimits shellFaceWorkLimits;
+std::size_t lowShellFaceWork = 0u;
+std::size_t highShellFaceWork = 1u;
+bool highShellFaceWorkFits = false;
+while (highShellFaceWork <= 65536u) {
+    shellFaceWorkLimits.maxExtractionWorkUnits = highShellFaceWork;
+    std::vector<DRW_AcisBodyProjection> trialProjections;
+    DRW_AcisRootedProjectionReport trialReport;
+    if (drw_extractAcisBodyWireframes(
+            shellFaceChainModel, trialProjections, trialReport,
+            shellFaceWorkLimits)) {
+        highShellFaceWorkFits = true;
+        break;
+    }
+    lowShellFaceWork = highShellFaceWork;
+    highShellFaceWork *= 2u;
+}
+while (highShellFaceWorkFits
+       && lowShellFaceWork + 1u < highShellFaceWork) {
+    const std::size_t trialWork = lowShellFaceWork
+        + (highShellFaceWork - lowShellFaceWork) / 2u;
+    DRW_SabParseLimits trialLimits;
+    trialLimits.maxExtractionWorkUnits = trialWork;
+    std::vector<DRW_AcisBodyProjection> trialProjections;
+    DRW_AcisRootedProjectionReport trialReport;
+    if (drw_extractAcisBodyWireframes(
+            shellFaceChainModel, trialProjections, trialReport,
+            trialLimits))
+        highShellFaceWork = trialWork;
+    else
+        lowShellFaceWork = trialWork;
+}
+shellFaceWorkLimits.maxExtractionWorkUnits = highShellFaceWork;
+std::vector<DRW_AcisBodyProjection> exactShellFaceWorkProjections;
+DRW_AcisRootedProjectionReport exactShellFaceWorkReport;
+const bool exactShellFaceWorkFits = highShellFaceWorkFits
+    && drw_extractAcisBodyWireframes(
+        shellFaceChainModel, exactShellFaceWorkProjections,
+        exactShellFaceWorkReport, shellFaceWorkLimits);
+DRW_SabParseLimits underShellFaceWorkLimits = shellFaceWorkLimits;
+if (underShellFaceWorkLimits.maxExtractionWorkUnits > 0u)
+    --underShellFaceWorkLimits.maxExtractionWorkUnits;
+std::vector<DRW_AcisBodyProjection> rejectedShellFaceWorkProjections(1u);
+DRW_AcisRootedProjectionReport rejectedShellFaceWorkReport;
+const bool underShellFaceWorkFits =
+    underShellFaceWorkLimits.maxExtractionWorkUnits > 0u
+    && drw_extractAcisBodyWireframes(
+        shellFaceChainModel, rejectedShellFaceWorkProjections,
+        rejectedShellFaceWorkReport, underShellFaceWorkLimits);
+t.expect(exactShellFaceWorkFits
+             && !underShellFaceWorkFits
+             && rejectedShellFaceWorkProjections.empty()
+             && rejectedShellFaceWorkReport.failure
+                == DRW_AcisProjectionFailure::ResourceLimit,
+         "SAB 21800 shell face census admits exact extraction work and refuses one unit under transactionally");
+
+DRW_SabParseLimits exactFaceUseBudget;
+std::size_t lowFaceUseBudget = 0u;
+std::size_t highFaceUseBudget = 1u;
+bool highFaceUseBudgetFits = false;
+while (highFaceUseBudget <= 4096u) {
+    exactFaceUseBudget.maxOutputItems = highFaceUseBudget;
+    std::vector<DRW_AcisBodyProjection> trialFaceUseProjections;
+    DRW_AcisRootedProjectionReport trialFaceUseReport;
+    if (drw_extractAcisBodyWireframes(
+            matchingPartnerEdgeModel, trialFaceUseProjections,
+            trialFaceUseReport, exactFaceUseBudget)) {
+        highFaceUseBudgetFits = true;
+        break;
+    }
+    lowFaceUseBudget = highFaceUseBudget;
+    highFaceUseBudget *= 2u;
+}
+while (highFaceUseBudgetFits
+       && lowFaceUseBudget + 1u < highFaceUseBudget) {
+    const std::size_t trialBudget = lowFaceUseBudget
+        + (highFaceUseBudget - lowFaceUseBudget) / 2u;
+    DRW_SabParseLimits trialLimits;
+    trialLimits.maxOutputItems = trialBudget;
+    std::vector<DRW_AcisBodyProjection> trialFaceUseProjections;
+    DRW_AcisRootedProjectionReport trialFaceUseReport;
+    if (drw_extractAcisBodyWireframes(
+            matchingPartnerEdgeModel, trialFaceUseProjections,
+            trialFaceUseReport, trialLimits))
+        highFaceUseBudget = trialBudget;
+    else
+        lowFaceUseBudget = trialBudget;
+}
+exactFaceUseBudget.maxOutputItems = highFaceUseBudget;
+std::vector<DRW_AcisBodyProjection> exactFaceUseProjections;
+DRW_AcisRootedProjectionReport exactFaceUseReport;
+const bool exactFaceUseFits = highFaceUseBudgetFits
+    && drw_extractAcisBodyWireframes(
+        matchingPartnerEdgeModel, exactFaceUseProjections,
+        exactFaceUseReport, exactFaceUseBudget);
+DRW_SabParseLimits underFaceUseBudget = exactFaceUseBudget;
+if (underFaceUseBudget.maxOutputItems > 0u)
+    --underFaceUseBudget.maxOutputItems;
+std::vector<DRW_AcisBodyProjection> rejectedFaceUseProjections(1u);
+DRW_AcisRootedProjectionReport rejectedFaceUseReport;
+const bool underFaceUseFits = underFaceUseBudget.maxOutputItems > 0u
+    && drw_extractAcisBodyWireframes(
+        matchingPartnerEdgeModel, rejectedFaceUseProjections,
+        rejectedFaceUseReport, underFaceUseBudget);
+const DRW_AcisFace* exactFaceUseProjection = findProjectedFace(
+    exactFaceUseProjections, root.face);
+t.expect(exactFaceUseFits && exactFaceUseProjection
+             && exactFaceUseProjection->faceLoopChainMatchesUseIndex
+             && exactFaceUseProjection->loopUseNodeIndices
+                == std::vector<int>{root.loop, secondLoop},
+         "SAB 21800 face-loop use census fits its measured exact output budget");
+t.expect(!underFaceUseFits && rejectedFaceUseProjections.empty()
+             && rejectedFaceUseReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "SAB 21800 face-loop use census refuses one item below its exact output budget transactionally");
+
+const auto minimumLoopCoedgeBudget = [&loopCoedgeSourceOrderModel](
+    bool outputBudget) {
+    std::size_t low = 0u;
+    std::size_t high = 1u;
+    bool highFits = false;
+    while (high <= 65536u) {
+        DRW_SabParseLimits limits;
+        if (outputBudget)
+            limits.maxOutputItems = high;
+        else
+            limits.maxExtractionWorkUnits = high;
+        std::vector<DRW_AcisBodyProjection> trialProjections;
+        DRW_AcisRootedProjectionReport trialReport;
+        if (drw_extractAcisBodyWireframes(
+                loopCoedgeSourceOrderModel, trialProjections,
+                trialReport, limits)) {
+            highFits = true;
+            break;
+        }
+        low = high;
+        high *= 2u;
+    }
+    if (!highFits)
+        return std::size_t{0u};
+    while (low + 1u < high) {
+        const std::size_t trialBudget =
+            low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        if (outputBudget)
+            limits.maxOutputItems = trialBudget;
+        else
+            limits.maxExtractionWorkUnits = trialBudget;
+        std::vector<DRW_AcisBodyProjection> trialProjections;
+        DRW_AcisRootedProjectionReport trialReport;
+        if (drw_extractAcisBodyWireframes(
+                loopCoedgeSourceOrderModel, trialProjections,
+                trialReport, limits))
+            high = trialBudget;
+        else
+            low = trialBudget;
+    }
+    return high;
+};
+const std::size_t exactLoopCoedgeOutputBudget =
+    minimumLoopCoedgeBudget(true);
+DRW_SabParseLimits exactLoopCoedgeOutputLimits;
+exactLoopCoedgeOutputLimits.maxOutputItems =
+    exactLoopCoedgeOutputBudget;
+std::vector<DRW_AcisBodyProjection> exactLoopCoedgeOutputProjections;
+DRW_AcisRootedProjectionReport exactLoopCoedgeOutputReport;
+const bool exactLoopCoedgeOutputFits = exactLoopCoedgeOutputBudget > 0u
+    && drw_extractAcisBodyWireframes(
+        loopCoedgeSourceOrderModel, exactLoopCoedgeOutputProjections,
+        exactLoopCoedgeOutputReport, exactLoopCoedgeOutputLimits);
+DRW_SabParseLimits underLoopCoedgeOutputLimits =
+    exactLoopCoedgeOutputLimits;
+if (underLoopCoedgeOutputLimits.maxOutputItems > 0u)
+    --underLoopCoedgeOutputLimits.maxOutputItems;
+std::vector<DRW_AcisBodyProjection> rejectedLoopCoedgeOutputProjections(1u);
+DRW_AcisRootedProjectionReport rejectedLoopCoedgeOutputReport;
+const bool underLoopCoedgeOutputFits =
+    underLoopCoedgeOutputLimits.maxOutputItems > 0u
+    && drw_extractAcisBodyWireframes(
+        loopCoedgeSourceOrderModel, rejectedLoopCoedgeOutputProjections,
+        rejectedLoopCoedgeOutputReport, underLoopCoedgeOutputLimits);
+t.expect(exactLoopCoedgeOutputFits
+             && !underLoopCoedgeOutputFits
+             && rejectedLoopCoedgeOutputProjections.empty()
+             && rejectedLoopCoedgeOutputReport.failure
+                == DRW_AcisProjectionFailure::ResourceLimit,
+         "SAB 21800 loop coedge census admits its exact output budget and refuses one item under transactionally");
+
+const std::size_t exactLoopCoedgeWorkBudget =
+    minimumLoopCoedgeBudget(false);
+DRW_SabParseLimits exactLoopCoedgeWorkLimits;
+exactLoopCoedgeWorkLimits.maxExtractionWorkUnits =
+    exactLoopCoedgeWorkBudget;
+std::vector<DRW_AcisBodyProjection> exactLoopCoedgeWorkProjections;
+DRW_AcisRootedProjectionReport exactLoopCoedgeWorkReport;
+const bool exactLoopCoedgeWorkFits = exactLoopCoedgeWorkBudget > 0u
+    && drw_extractAcisBodyWireframes(
+        loopCoedgeSourceOrderModel, exactLoopCoedgeWorkProjections,
+        exactLoopCoedgeWorkReport, exactLoopCoedgeWorkLimits);
+DRW_SabParseLimits underLoopCoedgeWorkLimits = exactLoopCoedgeWorkLimits;
+if (underLoopCoedgeWorkLimits.maxExtractionWorkUnits > 0u)
+    --underLoopCoedgeWorkLimits.maxExtractionWorkUnits;
+std::vector<DRW_AcisBodyProjection> rejectedLoopCoedgeWorkProjections(1u);
+DRW_AcisRootedProjectionReport rejectedLoopCoedgeWorkReport;
+const bool underLoopCoedgeWorkFits =
+    underLoopCoedgeWorkLimits.maxExtractionWorkUnits > 0u
+    && drw_extractAcisBodyWireframes(
+        loopCoedgeSourceOrderModel, rejectedLoopCoedgeWorkProjections,
+        rejectedLoopCoedgeWorkReport, underLoopCoedgeWorkLimits);
+t.expect(exactLoopCoedgeWorkFits && !underLoopCoedgeWorkFits
+             && rejectedLoopCoedgeWorkProjections.empty()
+             && rejectedLoopCoedgeWorkReport.failure
+                == DRW_AcisProjectionFailure::ResourceLimit,
+         "SAB 21800 loop coedge census admits exact extraction work and refuses one unit under transactionally");
+
+AcisGraphFixture detachedLoopCoedgeUseFixture =
+    matchingPartnerEdgeFixture;
+const int detachedLoopCoedgeUse =
+    detachedLoopCoedgeUseFixture.addNode("coedge", 7u);
+detachedLoopCoedgeUseFixture.link(detachedLoopCoedgeUse, 4u, root.edge);
+detachedLoopCoedgeUseFixture.link(detachedLoopCoedgeUse, 5u, root.loop);
+DRW_AcisModel detachedLoopCoedgeUseModel;
+DRW_AcisRootedProjectionReport detachedLoopCoedgeUseReport;
+std::vector<DRW_AcisBodyProjection> detachedLoopCoedgeUseProjections;
+const bool detachedLoopCoedgeUseParsedAndProjected =
+    parseAndProjectAcis21800(
+        detachedLoopCoedgeUseFixture, detachedLoopCoedgeUseModel,
+        detachedLoopCoedgeUseProjections,
+        detachedLoopCoedgeUseReport);
+const DRW_AcisFaceLoop* detachedLoopCoedgeUseProjection =
+    findProjectedLoop(detachedLoopCoedgeUseProjections, root.loop);
+t.expect(detachedLoopCoedgeUseParsedAndProjected
+             && detachedLoopCoedgeUseProjection
+             && detachedLoopCoedgeUseProjection
+                    ->coedgeUseIndexCoversParsedCoedges
+             && detachedLoopCoedgeUseProjection
+                    ->coedgeUseIndexUnclassifiedCoedgeCount == 0u
+             && detachedLoopCoedgeUseProjection->coedgeUseNodeIndices
+                == std::vector<int>{root.coedge, thirdCoedge, fourthCoedge,
+                                    detachedLoopCoedgeUse}
+             && !detachedLoopCoedgeUseProjection
+                    ->coedgeChainMatchesUseIndex
+             && drw_acisProjectionCoverage(
+                    detachedLoopCoedgeUseProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed loop coedge census exposes a detached coedge that names a loop but is absent from its next-chain");
+
+const auto checkUnclassifiedLoopCoedgeOwner =
+    [&](AcisGraphFixture fixture, int coedgeNodeIndex,
+        const char* description) {
+        DRW_AcisModel model;
+        DRW_AcisRootedProjectionReport report;
+        std::vector<DRW_AcisBodyProjection> projections;
+        const bool parsedAndProjected = parseAndProjectAcis21800(
+            fixture, model, projections, report);
+        const DRW_AcisFaceLoop* loop =
+            findProjectedLoop(projections, root.loop);
+        t.expect(parsedAndProjected && loop
+                     && !loop->coedgeUseIndexCoversParsedCoedges
+                     && loop->coedgeUseIndexUnclassifiedCoedgeCount == 1u
+                     && loop->firstUnclassifiedCoedgeOwnerNodeIndex
+                        == coedgeNodeIndex
+                     && !loop->coedgeChainMatchesUseIndex
+                     && drw_acisProjectionCoverage(projections.front())
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+                 description);
+    };
+
+AcisGraphFixture missingLoopOwnerFixture = matchingPartnerEdgeFixture;
+const int missingLoopOwnerCoedge =
+    missingLoopOwnerFixture.addNode("coedge", 5u);
+missingLoopOwnerFixture.link(missingLoopOwnerCoedge, 4u, root.edge);
+checkUnclassifiedLoopCoedgeOwner(
+    missingLoopOwnerFixture, missingLoopOwnerCoedge,
+    "SAB 21800 parser-fed missing ordinal-5 coedge owner prevents a complete loop coedge census");
+
+AcisGraphFixture nullLoopOwnerFixture = matchingPartnerEdgeFixture;
+const int nullLoopOwnerCoedge = nullLoopOwnerFixture.addNode("coedge", 6u);
+nullLoopOwnerFixture.link(nullLoopOwnerCoedge, 4u, root.edge);
+checkUnclassifiedLoopCoedgeOwner(
+    nullLoopOwnerFixture, nullLoopOwnerCoedge,
+    "SAB 21800 parser-fed null ordinal-5 coedge owner prevents a complete loop coedge census");
+
+AcisGraphFixture wrongTypeLoopOwnerFixture = matchingPartnerEdgeFixture;
+const int wrongTypeLoopOwnerCoedge =
+    wrongTypeLoopOwnerFixture.addNode("coedge", 6u);
+wrongTypeLoopOwnerFixture.link(wrongTypeLoopOwnerCoedge, 4u, root.edge);
+wrongTypeLoopOwnerFixture.link(wrongTypeLoopOwnerCoedge, 5u, root.point0);
+checkUnclassifiedLoopCoedgeOwner(
+    wrongTypeLoopOwnerFixture, wrongTypeLoopOwnerCoedge,
+    "SAB 21800 parser-fed wrong-type ordinal-5 coedge owner prevents a complete loop coedge census");
+
+AcisGraphFixture detachedFaceLoopFixture = matchingPartnerEdgeFixture;
+const int detachedFaceLoop =
+    detachedFaceLoopFixture.addNode("loop", 4u);
+detachedFaceLoopFixture.link(detachedFaceLoop, 3u, root.face);
+DRW_AcisModel detachedFaceLoopModel;
+DRW_AcisRootedProjectionReport detachedFaceLoopReport;
+std::vector<DRW_AcisBodyProjection> detachedFaceLoopProjections;
+const bool detachedFaceLoopParsedAndProjected = parseAndProjectAcis21800(
+    detachedFaceLoopFixture, detachedFaceLoopModel,
+    detachedFaceLoopProjections, detachedFaceLoopReport);
+const DRW_AcisFace* detachedFaceLoopProjection = findProjectedFace(
+    detachedFaceLoopProjections, root.face);
+t.expect(detachedFaceLoopParsedAndProjected
+             && detachedFaceLoopProjection
+             && detachedFaceLoopProjection->loopUseIndexCoversParsedLoops
+             && detachedFaceLoopProjection->loopUseNodeIndices
+                == std::vector<int>{root.loop, secondLoop,
+                                    detachedFaceLoop}
+             && !detachedFaceLoopProjection
+                    ->faceLoopChainMatchesUseIndex
+             && detachedFaceLoopProjection->loops.size() == 2u
+             && drw_acisProjectionCoverage(
+                    detachedFaceLoopProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed face loop census exposes a detached loop that names the face but is absent from its next-chain");
+
+AcisGraphFixture missingFaceLoopOwnerFixture =
+    matchingPartnerEdgeFixture;
+const int missingFaceLoopOwner =
+    missingFaceLoopOwnerFixture.addNode("loop", 3u);
+DRW_AcisModel missingFaceLoopOwnerModel;
+DRW_AcisRootedProjectionReport missingFaceLoopOwnerReport;
+std::vector<DRW_AcisBodyProjection> missingFaceLoopOwnerProjections;
+const bool missingFaceLoopOwnerParsedAndProjected = parseAndProjectAcis21800(
+    missingFaceLoopOwnerFixture, missingFaceLoopOwnerModel,
+    missingFaceLoopOwnerProjections, missingFaceLoopOwnerReport);
+const DRW_AcisFace* missingFaceLoopOwnerProjection = findProjectedFace(
+    missingFaceLoopOwnerProjections, root.face);
+t.expect(missingFaceLoopOwnerParsedAndProjected
+             && missingFaceLoopOwnerProjection
+             && missingFaceLoopOwnerProjection
+                    ->loopUseIndexUnclassifiedLoopCount == 1u
+             && !missingFaceLoopOwnerProjection
+                    ->loopUseIndexCoversParsedLoops
+             && missingFaceLoopOwnerProjection
+                    ->firstUnclassifiedLoopOwnerNodeIndex
+                == missingFaceLoopOwner
+             && !missingFaceLoopOwnerProjection
+                    ->faceLoopChainMatchesUseIndex
+             && drw_acisProjectionCoverage(
+                    missingFaceLoopOwnerProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed missing ordinal-3 loop owner prevents a complete face loop census");
+
+AcisGraphFixture wrongTypeFaceLoopOwnerFixture =
+    matchingPartnerEdgeFixture;
+const int wrongTypeFaceLoopOwner =
+    wrongTypeFaceLoopOwnerFixture.addNode("loop", 4u);
+wrongTypeFaceLoopOwnerFixture.link(wrongTypeFaceLoopOwner, 3u,
+                                   root.point0);
+DRW_AcisModel wrongTypeFaceLoopOwnerModel;
+DRW_AcisRootedProjectionReport wrongTypeFaceLoopOwnerReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeFaceLoopOwnerProjections;
+const bool wrongTypeFaceLoopOwnerParsedAndProjected =
+    parseAndProjectAcis21800(
+        wrongTypeFaceLoopOwnerFixture, wrongTypeFaceLoopOwnerModel,
+        wrongTypeFaceLoopOwnerProjections,
+        wrongTypeFaceLoopOwnerReport);
+const DRW_AcisFace* wrongTypeFaceLoopOwnerProjection =
+    findProjectedFace(wrongTypeFaceLoopOwnerProjections, root.face);
+t.expect(wrongTypeFaceLoopOwnerParsedAndProjected
+             && wrongTypeFaceLoopOwnerProjection
+             && wrongTypeFaceLoopOwnerProjection
+                    ->loopUseIndexUnclassifiedLoopCount == 1u
+             && !wrongTypeFaceLoopOwnerProjection
+                    ->loopUseIndexCoversParsedLoops
+             && wrongTypeFaceLoopOwnerProjection
+                    ->firstUnclassifiedLoopOwnerNodeIndex
+                == wrongTypeFaceLoopOwner
+             && !wrongTypeFaceLoopOwnerProjection
+                    ->faceLoopChainMatchesUseIndex
+             && drw_acisProjectionCoverage(
+                    wrongTypeFaceLoopOwnerProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed wrong-type ordinal-3 loop owner prevents a complete face loop census");
+
+}
+
+void testAcisRootedBodyProjectionCoedgeCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+    const int secondCoedge = context.secondCoedge;
+    const int thirdCoedge = context.thirdCoedge;
+    const int fourthCoedge = context.fourthCoedge;
+    const int secondEdge = context.secondEdge;
+    const AcisGraphFixture& matchingPartnerEdgeFixture = context.matchingPartnerEdgeFixture;
+AcisGraphFixture missingStartVertexFixture = complexFixture;
+missingStartVertexFixture.link(root.edge, 1u, -1);
+DRW_AcisModel missingStartVertexModel;
+DRW_AcisRootedProjectionReport missingStartVertexReport;
+std::vector<DRW_AcisBodyProjection> missingStartVertexProjections;
+const bool missingStartVertexParsedAndProjected = parseAndProjectAcis21800(
+    missingStartVertexFixture, missingStartVertexModel,
+    missingStartVertexProjections, missingStartVertexReport);
+const DRW_AcisEdge* missingStartVertexEdge = findProjectedEdge(
+    missingStartVertexProjections, root.edge);
+t.expect(missingStartVertexParsedAndProjected && missingStartVertexEdge
+             && missingStartVertexEdge->startVertexNodeIndex == -1
+             && missingStartVertexEdge->endVertexNodeIndex
+                == root.vertex1
+             && !missingStartVertexEdge->hasStart
+             && missingStartVertexEdge->hasEnd
+             && acisCoordNear(missingStartVertexEdge->end, 7.0, 5.0, 6.0)
+             && drw_acisProjectionCoverage(
+                    missingStartVertexProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "parser-fed null edge ordinal-1 preserves the ordinal-2 endpoint without shifting it to the start");
+
+AcisGraphFixture missingEndVertexFixture = complexFixture;
+missingEndVertexFixture.link(root.edge, 2u, -1);
+DRW_AcisModel missingEndVertexModel;
+DRW_AcisRootedProjectionReport missingEndVertexReport;
+std::vector<DRW_AcisBodyProjection> missingEndVertexProjections;
+const bool missingEndVertexParsedAndProjected = parseAndProjectAcis21800(
+    missingEndVertexFixture, missingEndVertexModel,
+    missingEndVertexProjections, missingEndVertexReport);
+const DRW_AcisEdge* missingEndVertexEdge = findProjectedEdge(
+    missingEndVertexProjections, root.edge);
+const bool missingEndVertexPreserved =
+    missingEndVertexParsedAndProjected && missingEndVertexEdge
+    && missingEndVertexEdge->startVertexNodeIndex == root.vertex0
+    && missingEndVertexEdge->endVertexNodeIndex == -1
+    && missingEndVertexEdge->hasStart
+    && !missingEndVertexEdge->hasEnd
+    && acisCoordNear(missingEndVertexEdge->start, 3.0, 2.0, 3.0)
+    && !missingEndVertexProjections.empty()
+    && !missingEndVertexProjections.front().wireframe.faces.empty()
+    && !missingEndVertexProjections.front().wireframe.faces.front()
+            .loops.empty()
+    && missingEndVertexProjections.front().wireframe.faces.front()
+            .loops.front().coedgeOrientedStartVertexNodeIndices
+        == std::vector<int>{root.vertex0}
+    && missingEndVertexProjections.front().wireframe.faces.front()
+            .loops.front().coedgeOrientedEndVertexNodeIndices
+        == std::vector<int>{-1}
+    && !missingEndVertexProjections.front().wireframe.faces.front()
+            .loops.front().hasCoedgeEndpointChainObservation
+    && drw_acisProjectionCoverage(missingEndVertexProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+if (!missingEndVertexPreserved) {
+    std::cerr << "missing end vertex detail: parsed/projected="
+              << missingEndVertexParsedAndProjected
+              << " edge=" << (missingEndVertexEdge != nullptr);
+    if (missingEndVertexEdge != nullptr) {
+        std::cerr << " startNode="
+                  << missingEndVertexEdge->startVertexNodeIndex
+                  << " expectedStart=" << root.vertex0
+                  << " endNode="
+                  << missingEndVertexEdge->endVertexNodeIndex
+                  << " hasStart=" << missingEndVertexEdge->hasStart
+                  << " hasEnd=" << missingEndVertexEdge->hasEnd
+                  << " start=" << missingEndVertexEdge->start.x << ','
+                  << missingEndVertexEdge->start.y << ','
+                  << missingEndVertexEdge->start.z;
+    }
+    if (!missingEndVertexProjections.empty())
+        std::cerr << " coverage=" << static_cast<int>(
+            drw_acisProjectionCoverage(
+                missingEndVertexProjections.front()));
+    std::cerr << '\n';
+}
+t.expect(missingEndVertexPreserved,
+         "parser-fed null edge ordinal-2 preserves the ordinal-1 endpoint and marks only the end unresolved");
+
+AcisGraphFixture missingOrdinalFourFixture = matchingPartnerEdgeFixture;
+const int missingOrdinalFourCoedge =
+    missingOrdinalFourFixture.addNode("coedge", 4u);
+DRW_AcisModel missingOrdinalFourModel;
+DRW_AcisRootedProjectionReport missingOrdinalFourReport;
+std::vector<DRW_AcisBodyProjection> missingOrdinalFourProjections;
+const bool missingOrdinalFourParsedAndProjected = parseAndProjectAcis21800(
+    missingOrdinalFourFixture, missingOrdinalFourModel,
+    missingOrdinalFourProjections, missingOrdinalFourReport);
+const DRW_AcisEdge* missingOrdinalFourEdge = findProjectedEdge(
+    missingOrdinalFourProjections, root.edge);
+t.expect(missingOrdinalFourParsedAndProjected
+             && missingOrdinalFourEdge
+             && missingOrdinalFourEdge->coedgeEdgeUseNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    thirdCoedge, fourthCoedge}
+             && !missingOrdinalFourEdge
+                    ->coedgeEdgeUseIndexCoversParsedCoedges
+             && missingOrdinalFourEdge
+                    ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 1u
+             && missingOrdinalFourEdge
+                    ->firstUnclassifiedCoedgeEdgeUseNodeIndex
+                == missingOrdinalFourCoedge
+             && !missingOrdinalFourEdge
+                    ->coedgePartnerRingMatchesEdgeUseIndex
+             && drw_acisProjectionCoverage(
+                    missingOrdinalFourProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed missing ordinal-4 coedge target prevents a complete edge-use census");
+
+AcisGraphFixture wrongTypeOrdinalFourFixture = matchingPartnerEdgeFixture;
+const int wrongTypeOrdinalFourCoedge =
+    wrongTypeOrdinalFourFixture.addNode("coedge", 5u);
+wrongTypeOrdinalFourFixture.link(wrongTypeOrdinalFourCoedge, 4u,
+                                 root.vertex0);
+DRW_AcisModel wrongTypeOrdinalFourModel;
+DRW_AcisRootedProjectionReport wrongTypeOrdinalFourReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeOrdinalFourProjections;
+const bool wrongTypeOrdinalFourParsedAndProjected = parseAndProjectAcis21800(
+    wrongTypeOrdinalFourFixture, wrongTypeOrdinalFourModel,
+    wrongTypeOrdinalFourProjections, wrongTypeOrdinalFourReport);
+const DRW_AcisEdge* wrongTypeOrdinalFourEdge = findProjectedEdge(
+    wrongTypeOrdinalFourProjections, root.edge);
+t.expect(wrongTypeOrdinalFourParsedAndProjected
+             && wrongTypeOrdinalFourEdge
+             && wrongTypeOrdinalFourEdge->coedgeEdgeUseNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    thirdCoedge, fourthCoedge}
+             && !wrongTypeOrdinalFourEdge
+                    ->coedgeEdgeUseIndexCoversParsedCoedges
+             && wrongTypeOrdinalFourEdge
+                    ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 1u
+             && wrongTypeOrdinalFourEdge
+                    ->firstUnclassifiedCoedgeEdgeUseNodeIndex
+                == wrongTypeOrdinalFourCoedge
+             && !wrongTypeOrdinalFourEdge
+                    ->coedgePartnerRingMatchesEdgeUseIndex
+             && drw_acisProjectionCoverage(
+                    wrongTypeOrdinalFourProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed wrong-type ordinal-4 target prevents a complete edge-use census");
+
+AcisGraphFixture detachedEdgeUseFixture = matchingPartnerEdgeFixture;
+const int detachedEdgeUseCoedge =
+    detachedEdgeUseFixture.addNode("coedge", 7u);
+detachedEdgeUseFixture.link(detachedEdgeUseCoedge, 4u, root.edge);
+DRW_AcisModel detachedEdgeUseModel;
+DRW_AcisRootedProjectionReport detachedEdgeUseReport;
+std::vector<DRW_AcisBodyProjection> detachedEdgeUseProjections;
+const bool detachedEdgeUseParsedAndProjected = parseAndProjectAcis21800(
+    detachedEdgeUseFixture, detachedEdgeUseModel,
+    detachedEdgeUseProjections, detachedEdgeUseReport);
+const DRW_AcisEdge* detachedEdgeUse = findProjectedEdge(
+    detachedEdgeUseProjections, root.edge);
+t.expect(detachedEdgeUseParsedAndProjected && detachedEdgeUse
+             && detachedEdgeUse->coedgePartnerRingClosed
+             && detachedEdgeUse->coedgeEdgeUseIndexCoversParsedCoedges
+             && !detachedEdgeUse->coedgePartnerRingMatchesEdgeUseIndex
+             && detachedEdgeUse->coedgeEdgeUseNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    thirdCoedge, fourthCoedge,
+                                    detachedEdgeUseCoedge}
+             && drw_acisProjectionCoverage(
+                    detachedEdgeUseProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed edge-use indexing exposes a detached coedge omitted from the partner ring");
+
+AcisGraphFixture missingEdgeCoedgeBacklink = complexFixture;
+missingEdgeCoedgeBacklink.link(root.coedge, 4u, -1);
+const std::vector<std::uint8_t> missingEdgeCoedgeBacklinkBytes =
+    sab21800FromGraph(missingEdgeCoedgeBacklink.data);
+DRW_SabData missingEdgeCoedgeBacklinkSab;
+const bool missingEdgeCoedgeBacklinkParsed =
+    !missingEdgeCoedgeBacklinkBytes.empty()
+    && drw_parseSab(missingEdgeCoedgeBacklinkBytes.data(),
+                    missingEdgeCoedgeBacklinkBytes.size(),
+                    missingEdgeCoedgeBacklinkSab);
+const DRW_AcisModel missingEdgeCoedgeBacklinkModel =
+    drw_buildAcisModel(missingEdgeCoedgeBacklinkSab);
+std::vector<DRW_AcisBodyProjection> missingEdgeCoedgeBacklinkProjections;
+DRW_AcisRootedProjectionReport missingEdgeCoedgeBacklinkReport;
+const bool missingEdgeCoedgeBacklinkProjected =
+    drw_extractAcisBodyWireframes(
+        missingEdgeCoedgeBacklinkModel,
+        missingEdgeCoedgeBacklinkProjections,
+        missingEdgeCoedgeBacklinkReport);
+bool missingEdgeCoedgeBacklinkObserved = false;
+if (missingEdgeCoedgeBacklinkProjections.size() == 1u) {
+    const DRW_AcisBrep& wireframe =
+        missingEdgeCoedgeBacklinkProjections.front().wireframe;
+    const auto found = std::find_if(
+        wireframe.edges.begin(), wireframe.edges.end(),
+        [root](const DRW_AcisEdge& edge) {
+            return edge.nodeIndex == root.edge;
+        });
+    missingEdgeCoedgeBacklinkObserved =
+        found != wireframe.edges.end()
+        && found->coedgeNodeIndex == root.coedge
+        && !found->hasReciprocalCoedgeLink
+        && drw_acisProjectionCoverage(
+               missingEdgeCoedgeBacklinkProjections.front())
+            == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+}
+t.expect(missingEdgeCoedgeBacklinkParsed
+             && missingEdgeCoedgeBacklinkProjected
+             && missingEdgeCoedgeBacklinkObserved,
+         "SAB 21800 parser-fed missing coedge back-link remains a known projection gap");
+AcisGraphFixture missingFaceShellFixture = complexFixture;
+missingFaceShellFixture.link(root.face, 3u, -1);
+const std::vector<std::uint8_t> missingFaceShellBytes =
+    sab21800FromGraph(missingFaceShellFixture.data);
+DRW_SabData missingFaceShellSab;
+DRW_AcisModel missingFaceShellModel;
+DRW_SabParseOutcome missingFaceShellBuildOutcome;
+DRW_AcisRootedProjectionReport missingFaceShellReport;
+std::vector<DRW_AcisBodyProjection> missingFaceShellProjections;
+const bool missingFaceShellParsed = !missingFaceShellBytes.empty()
+    && drw_parseSab(missingFaceShellBytes.data(),
+                    missingFaceShellBytes.size(), missingFaceShellSab)
+    && drw_buildAcisModelWithLimits(
+        missingFaceShellSab, missingFaceShellModel,
+        missingFaceShellBuildOutcome, DRW_SabParseLimits());
+const bool missingFaceShellProjected = missingFaceShellParsed
+    && drw_extractAcisBodyWireframes(
+        missingFaceShellModel, missingFaceShellProjections,
+        missingFaceShellReport);
+const bool missingFaceShellObserved = missingFaceShellProjected
+    && missingFaceShellProjections.size() == 1u
+    && missingFaceShellProjections.front().wireframe.faces.size() == 1u
+    && missingFaceShellProjections.front().wireframe.faces.front()
+            .shellNodeIndex == -1
+    && drw_acisProjectionCoverage(missingFaceShellProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+t.expect(missingFaceShellObserved,
+         "ACIS parser-fed rooted projection retains a missing face-shell association as a known gap");
+AcisGraphFixture missingFaceSurfaceFixture = complexFixture;
+missingFaceSurfaceFixture.link(root.face, 5u, -1);
+const std::vector<std::uint8_t> missingFaceSurfaceBytes =
+    sab21800FromGraph(missingFaceSurfaceFixture.data);
+DRW_SabData missingFaceSurfaceSab;
+DRW_AcisModel missingFaceSurfaceModel;
+DRW_SabParseOutcome missingFaceSurfaceBuildOutcome;
+DRW_AcisRootedProjectionReport missingFaceSurfaceReport;
+std::vector<DRW_AcisBodyProjection> missingFaceSurfaceProjections;
+const bool missingFaceSurfaceParsed = !missingFaceSurfaceBytes.empty()
+    && drw_parseSab(missingFaceSurfaceBytes.data(),
+                    missingFaceSurfaceBytes.size(), missingFaceSurfaceSab)
+    && drw_buildAcisModelWithLimits(
+        missingFaceSurfaceSab, missingFaceSurfaceModel,
+        missingFaceSurfaceBuildOutcome, DRW_SabParseLimits());
+const bool missingFaceSurfaceProjected = missingFaceSurfaceParsed
+    && drw_extractAcisBodyWireframes(
+        missingFaceSurfaceModel, missingFaceSurfaceProjections,
+        missingFaceSurfaceReport);
+const bool missingFaceSurfaceObserved = missingFaceSurfaceProjected
+    && missingFaceSurfaceProjections.size() == 1u
+    && missingFaceSurfaceProjections.front().wireframe.faces.size() == 1u
+    && missingFaceSurfaceProjections.front().wireframe.faces.front()
+            .surfaceNodeIndex == -1
+    && drw_acisProjectionCoverage(missingFaceSurfaceProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+t.expect(missingFaceSurfaceObserved,
+         "ACIS parser-fed rooted projection preserves a missing exact face-surface slot as a known gap");
+AcisGraphFixture missingEdgeEndpointFixture = complexFixture;
+missingEdgeEndpointFixture.link(root.edge, 1u, -1);
+const std::vector<std::uint8_t> missingEdgeEndpointBytes =
+    sab21800FromGraph(missingEdgeEndpointFixture.data);
+DRW_SabData missingEdgeEndpointSab;
+DRW_AcisModel missingEdgeEndpointModel;
+DRW_SabParseOutcome missingEdgeEndpointBuildOutcome;
+DRW_AcisRootedProjectionReport missingEdgeEndpointReport;
+std::vector<DRW_AcisBodyProjection> missingEdgeEndpointProjections;
+const bool missingEdgeEndpointParsed = !missingEdgeEndpointBytes.empty()
+    && drw_parseSab(missingEdgeEndpointBytes.data(),
+                    missingEdgeEndpointBytes.size(),
+                    missingEdgeEndpointSab)
+    && drw_buildAcisModelWithLimits(
+        missingEdgeEndpointSab, missingEdgeEndpointModel,
+        missingEdgeEndpointBuildOutcome, DRW_SabParseLimits());
+const bool missingEdgeEndpointProjected = missingEdgeEndpointParsed
+    && drw_extractAcisBodyWireframes(
+        missingEdgeEndpointModel, missingEdgeEndpointProjections,
+        missingEdgeEndpointReport);
+const bool missingEdgeEndpointObserved = missingEdgeEndpointProjected
+    && missingEdgeEndpointProjections.size() == 1u
+    && missingEdgeEndpointProjections.front().wireframe.faces.size() == 1u
+    && missingEdgeEndpointProjections.front().wireframe.faces.front()
+            .loops.size() == 2u
+    && missingEdgeEndpointProjections.front().wireframe.faces.front()
+            .loops[1u].coedgeEdgeStartVertexNodeIndices
+        == std::vector<int>{-1, root.vertex0, -1}
+    && missingEdgeEndpointProjections.front().wireframe.faces.front()
+            .loops[1u].coedgeEdgeEndVertexNodeIndices
+        == std::vector<int>{root.vertex1, root.vertex1, root.vertex1}
+    && missingEdgeEndpointProjections.front().wireframe.faces.front()
+            .loops[1u].coedgeOrientedStartVertexNodeIndices
+        == std::vector<int>{root.vertex1, root.vertex1, -1}
+    && missingEdgeEndpointProjections.front().wireframe.faces.front()
+            .loops[1u].coedgeOrientedEndVertexNodeIndices
+        == std::vector<int>{-1, root.vertex0, root.vertex1}
+    && !missingEdgeEndpointProjections.front().wireframe.faces.front()
+            .loops[1u].hasCoedgeEndpointChainObservation
+    && drw_acisProjectionCoverage(
+           missingEdgeEndpointProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+t.expect(missingEdgeEndpointObserved,
+         "ACIS parser-fed face-loop projection preserves an unresolved edge endpoint as a known gap");
+AcisGraphFixture missingCoedgePreviousFixture = complexFixture;
+missingCoedgePreviousFixture.link(root.coedge, 2u, -1);
+const std::vector<std::uint8_t> missingCoedgePreviousBytes =
+    sab21800FromGraph(missingCoedgePreviousFixture.data);
+DRW_SabData missingCoedgePreviousSab;
+DRW_AcisModel missingCoedgePreviousModel;
+DRW_SabParseOutcome missingCoedgePreviousBuildOutcome;
+DRW_AcisRootedProjectionReport missingCoedgePreviousReport;
+std::vector<DRW_AcisBodyProjection> missingCoedgePreviousProjections;
+const bool missingCoedgePreviousParsed =
+    !missingCoedgePreviousBytes.empty()
+    && drw_parseSab(missingCoedgePreviousBytes.data(),
+                    missingCoedgePreviousBytes.size(),
+                    missingCoedgePreviousSab)
+    && drw_buildAcisModelWithLimits(
+        missingCoedgePreviousSab, missingCoedgePreviousModel,
+        missingCoedgePreviousBuildOutcome, DRW_SabParseLimits());
+const bool missingCoedgePreviousProjected = missingCoedgePreviousParsed
+    && drw_extractAcisBodyWireframes(
+        missingCoedgePreviousModel, missingCoedgePreviousProjections,
+        missingCoedgePreviousReport);
+const bool missingCoedgePreviousObserved = missingCoedgePreviousProjected
+    && missingCoedgePreviousProjections.size() == 1u
+    && missingCoedgePreviousProjections.front().wireframe.faces.size() == 1u
+    && missingCoedgePreviousProjections.front().wireframe.faces.front()
+            .loops[1u].coedgePreviousNodeIndices
+        == std::vector<int>{-1, root.coedge, thirdCoedge}
+    && drw_acisProjectionCoverage(
+           missingCoedgePreviousProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+t.expect(missingCoedgePreviousObserved,
+         "ACIS parser-fed projection preserves a null previous-link slot as an aligned known gap");
+
+AcisGraphFixture missingCoedgePartnerFixture = complexFixture;
+missingCoedgePartnerFixture.link(thirdCoedge, 3u, -1);
+const std::vector<std::uint8_t> missingCoedgePartnerBytes =
+    sab21800FromGraph(missingCoedgePartnerFixture.data);
+DRW_SabData missingCoedgePartnerSab;
+DRW_AcisModel missingCoedgePartnerModel;
+DRW_SabParseOutcome missingCoedgePartnerBuildOutcome;
+DRW_AcisRootedProjectionReport missingCoedgePartnerReport;
+std::vector<DRW_AcisBodyProjection> missingCoedgePartnerProjections;
+const bool missingCoedgePartnerParsed =
+    !missingCoedgePartnerBytes.empty()
+    && drw_parseSab(missingCoedgePartnerBytes.data(),
+                    missingCoedgePartnerBytes.size(),
+                    missingCoedgePartnerSab)
+    && drw_buildAcisModelWithLimits(
+        missingCoedgePartnerSab, missingCoedgePartnerModel,
+        missingCoedgePartnerBuildOutcome, DRW_SabParseLimits());
+const bool missingCoedgePartnerProjected = missingCoedgePartnerParsed
+    && drw_extractAcisBodyWireframes(
+        missingCoedgePartnerModel, missingCoedgePartnerProjections,
+        missingCoedgePartnerReport);
+const bool missingCoedgePartnerObserved = missingCoedgePartnerProjected
+    && missingCoedgePartnerProjections.size() == 1u
+    && missingCoedgePartnerProjections.front().wireframe.faces.size() == 1u
+    && missingCoedgePartnerProjections.front().wireframe.faces.front()
+            .loops[1u].coedgePartnerNodeIndices
+        == std::vector<int>{secondCoedge, -1, root.coedge}
+    && !missingCoedgePartnerProjections.front().wireframe.edges.empty()
+    && missingCoedgePartnerProjections.front().wireframe.edges.front()
+            .coedgePartnerRingNodeIndices
+        == std::vector<int>{root.coedge, secondCoedge, thirdCoedge}
+    && missingCoedgePartnerProjections.front().wireframe.edges.front()
+            .coedgePartnerRingNextNodeIndices
+        == std::vector<int>{secondCoedge, thirdCoedge, -1}
+    && !missingCoedgePartnerProjections.front().wireframe.edges.front()
+            .coedgePartnerRingClosed
+    && drw_acisProjectionCoverage(
+           missingCoedgePartnerProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+t.expect(missingCoedgePartnerObserved,
+         "ACIS parser-fed projection preserves the exact open partner walk as a known gap");
+
+AcisGraphFixture partnerCycleEntersOtherCoedgeFixture = complexFixture;
+partnerCycleEntersOtherCoedgeFixture.link(secondCoedge, 3u, root.coedge);
+const std::vector<std::uint8_t> partnerCycleEntersOtherCoedgeBytes =
+    sab21800FromGraph(partnerCycleEntersOtherCoedgeFixture.data);
+DRW_SabData partnerCycleEntersOtherCoedgeSab;
+DRW_AcisModel partnerCycleEntersOtherCoedgeModel;
+DRW_SabParseOutcome partnerCycleEntersOtherCoedgeBuildOutcome;
+DRW_AcisRootedProjectionReport partnerCycleEntersOtherCoedgeReport;
+std::vector<DRW_AcisBodyProjection>
+    partnerCycleEntersOtherCoedgeProjections;
+const bool partnerCycleEntersOtherCoedgeProjected =
+    !partnerCycleEntersOtherCoedgeBytes.empty()
+    && drw_parseSab(partnerCycleEntersOtherCoedgeBytes.data(),
+                    partnerCycleEntersOtherCoedgeBytes.size(),
+                    partnerCycleEntersOtherCoedgeSab)
+    && drw_buildAcisModelWithLimits(
+        partnerCycleEntersOtherCoedgeSab,
+        partnerCycleEntersOtherCoedgeModel,
+        partnerCycleEntersOtherCoedgeBuildOutcome,
+        DRW_SabParseLimits())
+    && drw_extractAcisBodyWireframes(
+        partnerCycleEntersOtherCoedgeModel,
+        partnerCycleEntersOtherCoedgeProjections,
+        partnerCycleEntersOtherCoedgeReport);
+const DRW_AcisEdge* partnerCycleRootEdge = nullptr;
+const DRW_AcisEdge* partnerCycleSecondEdge = nullptr;
+if (partnerCycleEntersOtherCoedgeProjected
+    && partnerCycleEntersOtherCoedgeProjections.size() == 1u) {
+    const auto& edges = partnerCycleEntersOtherCoedgeProjections.front()
+                            .wireframe.edges;
+    const auto findEdge = [&edges](int nodeIndex) {
+        return std::find_if(
+            edges.begin(), edges.end(), [nodeIndex](const DRW_AcisEdge& edge) {
+                return edge.nodeIndex == nodeIndex;
+            });
+    };
+    const auto rootFound = findEdge(root.edge);
+    const auto secondFound = findEdge(secondEdge);
+    if (rootFound != edges.end())
+        partnerCycleRootEdge = &*rootFound;
+    if (secondFound != edges.end())
+        partnerCycleSecondEdge = &*secondFound;
+}
+t.expect(partnerCycleEntersOtherCoedgeProjected
+             && partnerCycleRootEdge
+             && partnerCycleRootEdge->coedgePartnerRingClosed
+             && partnerCycleRootEdge->coedgePartnerRingNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge}
+             && partnerCycleRootEdge->coedgePartnerRingNextNodeIndices
+                == std::vector<int>{secondCoedge, root.coedge}
+             && partnerCycleSecondEdge
+             && !partnerCycleSecondEdge->coedgePartnerRingClosed
+             && partnerCycleSecondEdge->coedgePartnerRingNodeIndices
+                == std::vector<int>{thirdCoedge, fourthCoedge, root.coedge,
+                                    secondCoedge}
+             && partnerCycleSecondEdge->coedgePartnerRingNextNodeIndices
+                == std::vector<int>{fourthCoedge, root.coedge,
+                                    secondCoedge, root.coedge}
+             && drw_acisProjectionCoverage(
+                    partnerCycleEntersOtherCoedgeProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "ACIS parser-fed partner walk distinguishes a cycle returning to its own root from one entering another coedge");
+
+AcisGraphFixture wrongTypeCoedgePartnerFixture = complexFixture;
+wrongTypeCoedgePartnerFixture.link(thirdCoedge, 3u, root.edge);
+const std::vector<std::uint8_t> wrongTypeCoedgePartnerBytes =
+    sab21800FromGraph(wrongTypeCoedgePartnerFixture.data);
+DRW_SabData wrongTypeCoedgePartnerSab;
+DRW_AcisModel wrongTypeCoedgePartnerModel;
+DRW_SabParseOutcome wrongTypeCoedgePartnerBuildOutcome;
+DRW_AcisRootedProjectionReport wrongTypeCoedgePartnerReport;
+std::vector<DRW_AcisBodyProjection> wrongTypeCoedgePartnerProjections;
+const bool wrongTypeCoedgePartnerParsed =
+    !wrongTypeCoedgePartnerBytes.empty()
+    && drw_parseSab(wrongTypeCoedgePartnerBytes.data(),
+                    wrongTypeCoedgePartnerBytes.size(),
+                    wrongTypeCoedgePartnerSab)
+    && drw_buildAcisModelWithLimits(
+        wrongTypeCoedgePartnerSab, wrongTypeCoedgePartnerModel,
+        wrongTypeCoedgePartnerBuildOutcome, DRW_SabParseLimits());
+const bool wrongTypeCoedgePartnerProjected = wrongTypeCoedgePartnerParsed
+    && drw_extractAcisBodyWireframes(
+        wrongTypeCoedgePartnerModel, wrongTypeCoedgePartnerProjections,
+        wrongTypeCoedgePartnerReport);
+t.expect(wrongTypeCoedgePartnerParsed,
+         "ACIS wrong-type partner SAB parses and builds a graph");
+t.expect(!wrongTypeCoedgePartnerProjected
+             && wrongTypeCoedgePartnerProjections.empty()
+             && wrongTypeCoedgePartnerReport.failure
+                    == DRW_AcisProjectionFailure::InvalidReference
+             && wrongTypeCoedgePartnerReport.failedNodeIndex == thirdCoedge
+             && wrongTypeCoedgePartnerReport.failedPointerOrdinal == 3u,
+         "ACIS rooted projection refuses a wrong-type partner reference transactionally at its exact pointer slot");
+
+AcisGraphFixture interruptedCoedgeRingFixture = complexFixture;
+interruptedCoedgeRingFixture.link(root.coedge, 1u, -1);
+const std::vector<std::uint8_t> interruptedCoedgeRingBytes =
+    sab21800FromGraph(interruptedCoedgeRingFixture.data);
+DRW_SabData interruptedCoedgeRingSab;
+DRW_AcisModel interruptedCoedgeRingModel;
+DRW_SabParseOutcome interruptedCoedgeRingBuildOutcome;
+DRW_AcisRootedProjectionReport interruptedCoedgeRingReport;
+std::vector<DRW_AcisBodyProjection> interruptedCoedgeRingProjections;
+const bool interruptedCoedgeRingSabParsed =
+    !interruptedCoedgeRingBytes.empty()
+    && drw_parseSab(interruptedCoedgeRingBytes.data(),
+                    interruptedCoedgeRingBytes.size(),
+                    interruptedCoedgeRingSab);
+t.expect(interruptedCoedgeRingSabParsed,
+         "ACIS incomplete coedge ring generated SAB parses");
+const bool interruptedCoedgeRingModelBuilt = interruptedCoedgeRingSabParsed
+    && drw_buildAcisModelWithLimits(
+        interruptedCoedgeRingSab, interruptedCoedgeRingModel,
+        interruptedCoedgeRingBuildOutcome, DRW_SabParseLimits());
+t.expect(interruptedCoedgeRingModelBuilt
+             && static_cast<std::size_t>(root.coedge)
+                    < interruptedCoedgeRingModel.nodes.size()
+             && interruptedCoedgeRingModel.nodes[
+                    static_cast<std::size_t>(root.coedge)].refs.size() > 3u
+             && interruptedCoedgeRingModel.nodes[
+                    static_cast<std::size_t>(root.coedge)].refs[1] == -1,
+         "ACIS incomplete coedge ring preserves a null exact next pointer through model building");
+const bool interruptedCoedgeRingProjected = interruptedCoedgeRingModelBuilt
+    && drw_extractAcisBodyWireframes(
+        interruptedCoedgeRingModel, interruptedCoedgeRingProjections,
+        interruptedCoedgeRingReport);
+t.expect(interruptedCoedgeRingProjected,
+         "ACIS incomplete coedge ring remains a reportable rooted projection");
+const DRW_AcisFaceLoop* interruptedCoedgeRingLoop = nullptr;
+if (interruptedCoedgeRingProjected
+    && interruptedCoedgeRingProjections.size() == 1u
+    && !interruptedCoedgeRingProjections.front().wireframe.faces.empty()
+    && interruptedCoedgeRingProjections.front().wireframe.faces.front()
+            .loops.size() > 1u) {
+    interruptedCoedgeRingLoop =
+        &interruptedCoedgeRingProjections.front().wireframe.faces.front()
+             .loops[1u];
+}
+const bool interruptedCoedgeRingObserved =
+    interruptedCoedgeRingLoop
+    && interruptedCoedgeRingLoop->coedgeNodeIndices
+        == std::vector<int>{root.coedge}
+    && interruptedCoedgeRingLoop->coedgeNextNodeIndices
+        == std::vector<int>{-1}
+    && interruptedCoedgeRingLoop->hasCoedgeRingClosure
+    && !interruptedCoedgeRingLoop->coedgeRingClosed
+    && !interruptedCoedgeRingLoop->coedgeLinksReciprocal
+    && drw_acisProjectionCoverage(
+           interruptedCoedgeRingProjections.front())
+        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
+t.expect(interruptedCoedgeRingObserved,
+         "ACIS 21800 loop traversal does not borrow previous/partner links when next is null");
+
+AcisGraphFixture openCoedgeChainFixture = complexFixture;
+openCoedgeChainFixture.link(root.coedge, 2u, -1);
+openCoedgeChainFixture.link(fourthCoedge, 1u, -1);
+const std::vector<std::uint8_t> openCoedgeChainBytes =
+    sab21800FromGraph(openCoedgeChainFixture.data);
+DRW_SabData openCoedgeChainSab;
+DRW_AcisModel openCoedgeChainModel;
+DRW_SabParseOutcome openCoedgeChainBuildOutcome;
+DRW_AcisRootedProjectionReport openCoedgeChainReport;
+std::vector<DRW_AcisBodyProjection> openCoedgeChainProjections;
+const bool openCoedgeChainProjected = !openCoedgeChainBytes.empty()
+    && drw_parseSab(openCoedgeChainBytes.data(),
+                    openCoedgeChainBytes.size(), openCoedgeChainSab)
+    && drw_buildAcisModelWithLimits(
+        openCoedgeChainSab, openCoedgeChainModel,
+        openCoedgeChainBuildOutcome, DRW_SabParseLimits())
+    && drw_extractAcisBodyWireframes(
+        openCoedgeChainModel, openCoedgeChainProjections,
+        openCoedgeChainReport);
+const DRW_AcisFaceLoop* openCoedgeLoop = nullptr;
+if (openCoedgeChainProjected
+    && openCoedgeChainProjections.size() == 1u
+    && !openCoedgeChainProjections.front().wireframe.faces.empty()) {
+    const auto& loops =
+        openCoedgeChainProjections.front().wireframe.faces.front().loops;
+    const auto found = std::find_if(
+        loops.begin(), loops.end(), [root](const DRW_AcisFaceLoop& loop) {
+            return loop.nodeIndex == root.loop;
+        });
+    if (found != loops.end())
+        openCoedgeLoop = &*found;
+}
+t.expect(openCoedgeLoop
+             && openCoedgeLoop->coedgeNodeIndices
+                == std::vector<int>{root.coedge, thirdCoedge, fourthCoedge}
+             && openCoedgeLoop->coedgeNextNodeIndices
+                == std::vector<int>{thirdCoedge, fourthCoedge, -1}
+             && openCoedgeLoop->coedgePreviousNodeIndices
+                == std::vector<int>{-1, root.coedge, thirdCoedge}
+             && openCoedgeLoop->hasCoedgeRingClosure
+             && !openCoedgeLoop->coedgeRingClosed
+             && openCoedgeLoop->coedgeRingOpen
+             && openCoedgeLoop->coedgeLinksReciprocal,
+         "ACIS 21800 parser-fed loop distinguishes a reciprocal open chain from an incomplete ring");
+
+AcisGraphFixture closedNonReciprocalFixture = complexFixture;
+closedNonReciprocalFixture.link(thirdCoedge, 2u, thirdCoedge);
+const std::vector<std::uint8_t> closedNonReciprocalBytes =
+    sab21800FromGraph(closedNonReciprocalFixture.data);
+DRW_SabData closedNonReciprocalSab;
+DRW_AcisModel closedNonReciprocalModel;
+DRW_SabParseOutcome closedNonReciprocalBuildOutcome;
+DRW_AcisRootedProjectionReport closedNonReciprocalReport;
+std::vector<DRW_AcisBodyProjection> closedNonReciprocalProjections;
+const bool closedNonReciprocalProjected = !closedNonReciprocalBytes.empty()
+    && drw_parseSab(closedNonReciprocalBytes.data(),
+                    closedNonReciprocalBytes.size(),
+                    closedNonReciprocalSab)
+    && drw_buildAcisModelWithLimits(
+        closedNonReciprocalSab, closedNonReciprocalModel,
+        closedNonReciprocalBuildOutcome, DRW_SabParseLimits())
+    && drw_extractAcisBodyWireframes(
+        closedNonReciprocalModel, closedNonReciprocalProjections,
+        closedNonReciprocalReport);
+const DRW_AcisFaceLoop* closedNonReciprocalLoop = nullptr;
+if (closedNonReciprocalProjected
+    && closedNonReciprocalProjections.size() == 1u
+    && !closedNonReciprocalProjections.front().wireframe.faces.empty()) {
+    const auto& loops = closedNonReciprocalProjections.front()
+                            .wireframe.faces.front().loops;
+    const auto found = std::find_if(
+        loops.begin(), loops.end(), [root](const DRW_AcisFaceLoop& loop) {
+            return loop.nodeIndex == root.loop;
+        });
+    if (found != loops.end())
+        closedNonReciprocalLoop = &*found;
+}
+t.expect(closedNonReciprocalLoop
+             && closedNonReciprocalLoop->coedgeRingClosed
+             && !closedNonReciprocalLoop->coedgeLinksReciprocal
+             && drw_acisProjectionCoverage(
+                    closedNonReciprocalProjections.front())
+                == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+         "SAB 21800 parser-fed closed ring with a mismatched previous link remains a known gap");
+}
+
+void testAcisRootedBodyProjectionSabParseCases(TestContext& t, AcisRootedBodyProjectionContext& context,
+    const DRW_AcisRootedProjectionReport& complexReport,
+    const std::vector<DRW_AcisBodyProjection>& complexProjections) {
+    std::vector<std::uint8_t>& complexSabBytes = context.complexSabBytes;
+    DRW_AcisModel& parsedComplexModel = context.parsedComplexModel;
+    bool& parsedComplexProjected = context.parsedComplexProjected;
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const int secondEdge = context.secondEdge;
+    const int unsupportedCurve = context.unsupportedCurve;
+DRW_SabData parsedComplexSab;
+const bool complexSabParsed = !complexSabBytes.empty()
+    && drw_parseSab(complexSabBytes.data(), complexSabBytes.size(),
+                    parsedComplexSab);
+DRW_SabData countedComplexSab;
+DRW_SabParseOutcome complexParseBaseline;
+const bool complexParseBaselineValid = !complexSabBytes.empty()
+    && drw_parseSabWithOutcome(
+        complexSabBytes.data(), complexSabBytes.size(),
+        countedComplexSab, complexParseBaseline)
+    && complexParseBaseline.complete;
+DRW_SabParseLimits exactComplexParseLimits;
+exactComplexParseLimits.maxInputBytes = complexSabBytes.size();
+exactComplexParseLimits.maxRecords =
+    complexParseBaseline.recordsProcessed;
+exactComplexParseLimits.maxTags = complexParseBaseline.tagsProcessed;
+exactComplexParseLimits.maxCumulativeStringBytes =
+    complexParseBaseline.stringBytesAccounted;
+exactComplexParseLimits.maxTokenCapacityItems =
+    complexParseBaseline.tokenCapacityItemsAccounted;
+exactComplexParseLimits.maxTypePartCapacityItems =
+    complexParseBaseline.typePartCapacityPeakItems;
+DRW_SabData exactComplexParseSab;
+DRW_SabParseOutcome exactComplexParseOutcome;
+const bool exactComplexParseValid = complexParseBaselineValid
+    && drw_parseSabWithLimits(
+        complexSabBytes.data(), complexSabBytes.size(),
+        exactComplexParseSab, exactComplexParseOutcome,
+        exactComplexParseLimits);
+t.expect(complexParseBaselineValid && exactComplexParseValid
+             && exactComplexParseOutcome.complete
+             && exactComplexParseOutcome.recordsProcessed
+                    == exactComplexParseLimits.maxRecords
+             && exactComplexParseOutcome.tagsProcessed
+                    == exactComplexParseLimits.maxTags
+             && exactComplexParseOutcome.stringBytesAccounted
+                    == exactComplexParseLimits.maxCumulativeStringBytes
+             && exactComplexParseOutcome.tokenCapacityItemsAccounted
+                    == exactComplexParseLimits.maxTokenCapacityItems
+             && exactComplexParseOutcome.typePartCapacityPeakItems
+                    == exactComplexParseLimits.maxTypePartCapacityItems,
+         "generated complex SAB graph parses at exact input and resource budgets");
+
+DRW_SabParseLimits oneUnderComplexTagLimit = exactComplexParseLimits;
+oneUnderComplexTagLimit.maxTags =
+    complexParseBaseline.tagsProcessed > 0u
+        ? complexParseBaseline.tagsProcessed - 1u : 0u;
+DRW_SabData rejectedComplexParseSab;
+rejectedComplexParseSab.header.signature = "STALE";
+rejectedComplexParseSab.records.push_back(acisRecord("stale", {}));
+DRW_SabParseOutcome oneUnderComplexTagOutcome;
+const bool oneUnderComplexTagAccepted = drw_parseSabWithLimits(
+    complexSabBytes.data(), complexSabBytes.size(),
+    rejectedComplexParseSab, oneUnderComplexTagOutcome,
+    oneUnderComplexTagLimit);
+t.expect(complexParseBaselineValid && !oneUnderComplexTagAccepted
+             && rejectedComplexParseSab.records.empty()
+             && rejectedComplexParseSab.header.signature.empty()
+             && oneUnderComplexTagOutcome.resourceLimitExceeded
+             && oneUnderComplexTagOutcome.tagsProcessed
+                    == oneUnderComplexTagLimit.maxTags,
+         "generated complex SAB graph clears output one tag below its exact parser budget");
+
+parsedComplexModel = drw_buildAcisModel(parsedComplexSab);
+std::vector<DRW_AcisBodyProjection> parsedComplexProjections;
+DRW_AcisRootedProjectionReport parsedComplexReport;
+parsedComplexProjected = drw_extractAcisBodyWireframes(
+    parsedComplexModel, parsedComplexProjections, parsedComplexReport);
+bool sharedHeadersMatch = complexSabParsed
+    && parsedComplexSab.records.size()
+        == complexFixture.data.records.size() + 1u;
+for (std::size_t index = 0;
+     sharedHeadersMatch && index < complexFixture.data.records.size();
+     ++index) {
+    const DRW_SabRecord& record = parsedComplexSab.records[index];
+    sharedHeadersMatch = record.tokens.size() >= 3u
+        && record.tokens[0].tag == DRW_SabTag::EntityType
+        && record.tokens[0].sval == record.type
+        && record.tokens[1].tag == DRW_SabTag::Pointer
+        && record.tokens[1].ival == -1
+        && record.tokens[2].tag == DRW_SabTag::Int
+        && record.tokens[2].ival == static_cast<long long>(index + 1u);
+}
+const DRW_AcisModel expectedComplexModel =
+    drw_buildAcisModel(complexFixture.data);
+bool semanticReferenceRowsMatch = parsedComplexModel.nodes.size()
+        == expectedComplexModel.nodes.size() + 1u
+    && parsedComplexModel.nodes.back().type == "End-of-ASM-data";
+for (std::size_t index = 0;
+     semanticReferenceRowsMatch && index < expectedComplexModel.nodes.size();
+     ++index) {
+    const bool rowMatches =
+        parsedComplexModel.nodes[index].record.type
+            == expectedComplexModel.nodes[index].record.type
+        && parsedComplexModel.nodes[index].refs
+            == expectedComplexModel.nodes[index].refs;
+    semanticReferenceRowsMatch = rowMatches;
+    if (!rowMatches) {
+        t.expect(false,
+                 "generated complex SAB reference row matches source node "
+                     + std::to_string(index));
+    }
+}
+bool wireProjectionMatches = complexProjections.size() == 1u
+    && parsedComplexProjections.size() == 1u
+    && parsedComplexReport.bodyCount == complexReport.bodyCount
+    && parsedComplexReport.verticesOutsideBodyRoots
+        == complexReport.verticesOutsideBodyRoots
+    && parsedComplexReport.edgesOutsideBodyRoots
+        == complexReport.edgesOutsideBodyRoots
+    && parsedComplexReport.facesOutsideBodyRoots
+        == complexReport.facesOutsideBodyRoots;
+testAcisRootedComplexSabProjection(t, wireProjectionMatches, parsedComplexProjections, complexProjections);
+t.expect(complexSabParsed,
+         "generated complex SAB graph parses as a complete 21800 stream");
+t.expect(sharedHeadersMatch,
+         "generated complex SAB graph preserves each shared record header");
+t.expect(parsedComplexModel.nodes.size()
+                == complexFixture.data.records.size() + 1u
+             && semanticReferenceRowsMatch,
+         "generated complex SAB graph preserves semantic pointer rows and its explicit terminal node");
+t.expect(parsedComplexProjected
+             && parsedComplexReport.bodyCount == complexReport.bodyCount
+             && parsedComplexProjections.size() == complexProjections.size(),
+         "parsed complex SAB graph reaches the same body projection outcome");
+const DRW_AcisEdge* parsedUnsupportedCurveEdge = findProjectedEdge(
+    parsedComplexProjections, secondEdge);
+t.expect(parsedComplexProjected && parsedUnsupportedCurveEdge
+             && parsedUnsupportedCurveEdge->curveNodeIndex
+                == unsupportedCurve
+             && !parsedUnsupportedCurveEdge->hasCurve,
+         "parser-fed SAB 21800 retains the exact source identity of an unsupported edge curve without claiming curve support");
+t.expect(wireProjectionMatches,
+         "SAB 21800 parser preserves multi-lump, ordered-loop, cyclic, and unsupported rooted graph structure");
+std::size_t unsupportedCurveOutgoingLinkCount = 0u;
+bool unsupportedCurveNullSlotRetained = false;
+if (parsedComplexProjections.size() == 1u) {
+    for (const DRW_AcisBodyGraphLink& link :
+         parsedComplexProjections.front().graphLinks) {
+        if (link.sourceNodeIndex != unsupportedCurve)
+            continue;
+        ++unsupportedCurveOutgoingLinkCount;
+        unsupportedCurveNullSlotRetained =
+            unsupportedCurveNullSlotRetained
+            || (link.pointerOrdinal == 0u
+                && link.targetNodeIndex == -1);
+    }
+}
+t.expect(parsedComplexProjected
+             && unsupportedCurveOutgoingLinkCount == 1u
+             && unsupportedCurveNullSlotRetained,
+         "SAB 21800 parser-fed unsupported parabola curve retains its outgoing null pointer row");
+
+}
+
+void testAcisRootedBodyProjectionUnsupportedCurveCases(TestContext& t, AcisRootedBodyProjectionContext& context) {
+    AcisGraphFixture& orderedUnsupportedCurveFixture = context.orderedUnsupportedCurveFixture;
+    int& orderedUnsupportedCurve = context.orderedUnsupportedCurve;
+    DRW_AcisModel& orderedUnsupportedCurveModel = context.orderedUnsupportedCurveModel;
+    AcisGraphFixture& sharedUnsupportedAcrossBodiesFixture = context.sharedUnsupportedAcrossBodiesFixture;
+    int& sharedUnsupportedCurve = context.sharedUnsupportedCurve;
+    DRW_AcisModel& sharedUnsupportedAcrossBodiesModel = context.sharedUnsupportedAcrossBodiesModel;
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const int unsupportedCurve = context.unsupportedCurve;
+orderedUnsupportedCurveFixture = AcisGraphFixture();
+const SyntheticAcisBody orderedUnsupportedCurveBody =
+    addSyntheticAcisBody(orderedUnsupportedCurveFixture, 23.0);
+const int rawOnlyPoint = orderedUnsupportedCurveFixture.addNode(
+    "point", 1u, {acisLocation(91.0, 92.0, 93.0)});
+orderedUnsupportedCurve =
+    orderedUnsupportedCurveFixture.addNode("parabola-curve", 3u);
+orderedUnsupportedCurveFixture.link(
+    orderedUnsupportedCurveBody.edge, 4u, orderedUnsupportedCurve);
+orderedUnsupportedCurveFixture.link(
+    orderedUnsupportedCurve, 1u, rawOnlyPoint);
+orderedUnsupportedCurveFixture.link(
+    orderedUnsupportedCurve, 2u, rawOnlyPoint);
+const std::vector<std::uint8_t> orderedUnsupportedCurveBytes =
+    sab21800FromGraph(orderedUnsupportedCurveFixture.data);
+DRW_SabData parsedOrderedUnsupportedCurve;
+const bool orderedUnsupportedCurveParsed =
+    !orderedUnsupportedCurveBytes.empty()
+    && drw_parseSab(orderedUnsupportedCurveBytes.data(),
+                    orderedUnsupportedCurveBytes.size(),
+                    parsedOrderedUnsupportedCurve);
+orderedUnsupportedCurveModel =
+    drw_buildAcisModel(parsedOrderedUnsupportedCurve);
+std::vector<DRW_AcisBodyProjection> orderedUnsupportedCurveProjections;
+DRW_AcisRootedProjectionReport orderedUnsupportedCurveReport;
+const bool orderedUnsupportedCurveProjected =
+    drw_extractAcisBodyWireframes(
+        orderedUnsupportedCurveModel,
+        orderedUnsupportedCurveProjections,
+        orderedUnsupportedCurveReport);
+std::vector<DRW_AcisBodyGraphLink> orderedUnsupportedCurveLinks;
+bool rawOnlyPointWasNotTraversed = false;
+if (orderedUnsupportedCurveProjections.size() == 1u) {
+    const DRW_AcisBodyProjection& projection =
+        orderedUnsupportedCurveProjections.front();
+    for (const DRW_AcisBodyGraphLink& link : projection.graphLinks) {
+        if (link.sourceNodeIndex == orderedUnsupportedCurve)
+            orderedUnsupportedCurveLinks.push_back(link);
+    }
+    rawOnlyPointWasNotTraversed = std::find(
+        projection.reachableNodeIndices.begin(),
+        projection.reachableNodeIndices.end(), rawOnlyPoint)
+        == projection.reachableNodeIndices.end();
+}
+const bool orderedUnsupportedCurveRowsMatch =
+    orderedUnsupportedCurveLinks.size() == 3u
+    && orderedUnsupportedCurveLinks[0].pointerOrdinal == 0u
+    && orderedUnsupportedCurveLinks[0].targetNodeIndex == -1
+    && orderedUnsupportedCurveLinks[1].pointerOrdinal == 1u
+    && orderedUnsupportedCurveLinks[1].targetNodeIndex == rawOnlyPoint
+    && orderedUnsupportedCurveLinks[2].pointerOrdinal == 2u
+    && orderedUnsupportedCurveLinks[2].targetNodeIndex == rawOnlyPoint;
+t.expect(orderedUnsupportedCurveParsed
+             && orderedUnsupportedCurveProjected
+             && orderedUnsupportedCurveReport.bodyCount == 1u
+             && orderedUnsupportedCurveProjections.size() == 1u
+             && orderedUnsupportedCurveProjections.front()
+                    .report.unsupportedCurveNodeCount == 1u
+             && orderedUnsupportedCurveRowsMatch
+             && rawOnlyPointWasNotTraversed,
+         "SAB 21800 parser-fed unsupported curve preserves mixed null/reference slots in ordinal order without traversing raw-only targets");
+
+AcisGraphFixture invalidUnsupportedCurveFixture = complexFixture;
+invalidUnsupportedCurveFixture.link(
+    unsupportedCurve, 0u, std::numeric_limits<int>::max());
+const std::vector<std::uint8_t> invalidUnsupportedCurveBytes =
+    sab21800FromGraph(invalidUnsupportedCurveFixture.data);
+DRW_SabData parsedInvalidUnsupportedCurve;
+const bool invalidUnsupportedCurveParsed =
+    !invalidUnsupportedCurveBytes.empty()
+    && drw_parseSab(invalidUnsupportedCurveBytes.data(),
+                    invalidUnsupportedCurveBytes.size(),
+                    parsedInvalidUnsupportedCurve);
+const DRW_AcisModel invalidUnsupportedCurveModel =
+    drw_buildAcisModel(parsedInvalidUnsupportedCurve);
+std::vector<DRW_AcisBodyProjection>
+    invalidUnsupportedCurveProjections(1u);
+DRW_AcisRootedProjectionReport invalidUnsupportedCurveReport;
+const bool invalidUnsupportedCurveProjected =
+    drw_extractAcisBodyWireframes(
+        invalidUnsupportedCurveModel,
+        invalidUnsupportedCurveProjections,
+        invalidUnsupportedCurveReport);
+t.expect(invalidUnsupportedCurveParsed
+             && !invalidUnsupportedCurveProjected
+             && invalidUnsupportedCurveProjections.empty()
+             && invalidUnsupportedCurveReport.failure
+                    == DRW_AcisProjectionFailure::InvalidReference
+             && invalidUnsupportedCurveReport.failedNodeIndex
+                    == unsupportedCurve
+             && invalidUnsupportedCurveReport.failedPointerOrdinal == 0u,
+         "SAB 21800 parser-fed unsupported curve rejects an out-of-range raw outgoing pointer transactionally");
+
+sharedUnsupportedAcrossBodiesFixture = AcisGraphFixture();
+const SyntheticAcisBody firstUnsupportedBody =
+    addSyntheticAcisBody(sharedUnsupportedAcrossBodiesFixture, 13.0);
+const SyntheticAcisBody secondUnsupportedBody =
+    addSyntheticAcisBody(sharedUnsupportedAcrossBodiesFixture, 113.0);
+sharedUnsupportedCurve =
+    sharedUnsupportedAcrossBodiesFixture.addNode("parabola-curve", 1u);
+sharedUnsupportedAcrossBodiesFixture.link(
+    firstUnsupportedBody.edge, 4u, sharedUnsupportedCurve);
+sharedUnsupportedAcrossBodiesFixture.link(
+    secondUnsupportedBody.edge, 4u, sharedUnsupportedCurve);
+const std::vector<std::uint8_t> sharedUnsupportedAcrossBodiesBytes =
+    sab21800FromGraph(sharedUnsupportedAcrossBodiesFixture.data);
+DRW_SabData parsedSharedUnsupportedAcrossBodies;
+const bool sharedUnsupportedAcrossBodiesParsed =
+    !sharedUnsupportedAcrossBodiesBytes.empty()
+    && drw_parseSab(sharedUnsupportedAcrossBodiesBytes.data(),
+                    sharedUnsupportedAcrossBodiesBytes.size(),
+                    parsedSharedUnsupportedAcrossBodies);
+sharedUnsupportedAcrossBodiesModel =
+    drw_buildAcisModel(parsedSharedUnsupportedAcrossBodies);
+std::vector<DRW_AcisBodyProjection>
+    sharedUnsupportedAcrossBodiesProjections;
+DRW_AcisRootedProjectionReport sharedUnsupportedAcrossBodiesReport;
+const bool sharedUnsupportedAcrossBodiesProjected =
+    drw_extractAcisBodyWireframes(
+        sharedUnsupportedAcrossBodiesModel,
+        sharedUnsupportedAcrossBodiesProjections,
+        sharedUnsupportedAcrossBodiesReport);
+bool sharedUnsupportedRowsAreBodyLocal =
+    sharedUnsupportedAcrossBodiesProjections.size() == 2u;
+const std::array<int, 2> expectedUnsupportedBodyRoots = {{
+    firstUnsupportedBody.body, secondUnsupportedBody.body
+}};
+for (std::size_t bodyOrdinal = 0;
+     sharedUnsupportedRowsAreBodyLocal
+         && bodyOrdinal < expectedUnsupportedBodyRoots.size();
+     ++bodyOrdinal) {
+    const DRW_AcisBodyProjection& projection =
+        sharedUnsupportedAcrossBodiesProjections[bodyOrdinal];
+    std::size_t outgoingRows = 0u;
+    bool nullPointerRetained = false;
+    for (const DRW_AcisBodyGraphLink& link : projection.graphLinks) {
+        if (link.sourceNodeIndex != sharedUnsupportedCurve)
+            continue;
+        ++outgoingRows;
+        nullPointerRetained = link.pointerOrdinal == 0u
+            && link.targetNodeIndex == -1;
+    }
+    const bool curveIsReachable = std::find(
+        projection.reachableNodeIndices.begin(),
+        projection.reachableNodeIndices.end(), sharedUnsupportedCurve)
+        != projection.reachableNodeIndices.end();
+    sharedUnsupportedRowsAreBodyLocal =
+        projection.bodyNodeIndex == expectedUnsupportedBodyRoots[bodyOrdinal]
+        && projection.report.unsupportedCurveNodeCount == 1u
+        && curveIsReachable && outgoingRows == 1u
+        && nullPointerRetained;
+}
+t.expect(sharedUnsupportedAcrossBodiesParsed
+             && sharedUnsupportedAcrossBodiesProjected
+             && sharedUnsupportedAcrossBodiesReport.bodyCount == 2u
+             && sharedUnsupportedAcrossBodiesReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && sharedUnsupportedRowsAreBodyLocal,
+         "SAB 21800 shared unsupported curve retains its raw pointer row once in each rooted body projection");
+
+AcisGraphFixture invalidSecondRootUnsupportedCurveFixture;
+const SyntheticAcisBody validFirstRoot =
+    addSyntheticAcisBody(invalidSecondRootUnsupportedCurveFixture, 17.0);
+const SyntheticAcisBody invalidSecondRoot =
+    addSyntheticAcisBody(invalidSecondRootUnsupportedCurveFixture, 117.0);
+const int invalidSecondRootCurve =
+    invalidSecondRootUnsupportedCurveFixture.addNode(
+        "parabola-curve", 1u);
+invalidSecondRootUnsupportedCurveFixture.link(
+    invalidSecondRoot.edge, 4u, invalidSecondRootCurve);
+invalidSecondRootUnsupportedCurveFixture.link(
+    invalidSecondRootCurve, 0u, std::numeric_limits<int>::max());
+const std::vector<std::uint8_t> invalidSecondRootBytes =
+    sab21800FromGraph(invalidSecondRootUnsupportedCurveFixture.data);
+DRW_SabData parsedInvalidSecondRoot;
+const bool invalidSecondRootParsed = !invalidSecondRootBytes.empty()
+    && drw_parseSab(invalidSecondRootBytes.data(),
+                    invalidSecondRootBytes.size(), parsedInvalidSecondRoot);
+const DRW_AcisModel invalidSecondRootModel =
+    drw_buildAcisModel(parsedInvalidSecondRoot);
+std::vector<DRW_AcisBodyProjection> invalidSecondRootProjections(1u);
+DRW_AcisRootedProjectionReport invalidSecondRootReport;
+const bool invalidSecondRootProjected = drw_extractAcisBodyWireframes(
+    invalidSecondRootModel, invalidSecondRootProjections,
+    invalidSecondRootReport);
+t.expect(validFirstRoot.body != invalidSecondRoot.body
+             && invalidSecondRootParsed
+             && !invalidSecondRootProjected
+             && invalidSecondRootProjections.empty()
+             && invalidSecondRootReport.failure
+                    == DRW_AcisProjectionFailure::InvalidReference
+             && invalidSecondRootReport.failedNodeIndex
+                    == invalidSecondRootCurve
+             && invalidSecondRootReport.failedPointerOrdinal == 0u,
+         "SAB 21800 invalid unsupported row in a later body clears earlier rooted projections transactionally");
+
+}
+
+void testAcisRootedBodyProjectionSurfaceAndCurveCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const int secondEdge = context.secondEdge;
+    const int unsupportedCurve = context.unsupportedCurve;
+    const int unsupportedSurface = context.unsupportedSurface;
+AcisGraphFixture sphereSurfaceFixture;
+testAcisRootedSphereSurfaceProfiles(t, complexFixture, unsupportedSurface, sphereSurfaceFixture);
+testAcisRootedPlaneSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisRootedTorusSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisRootedCylinderSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisRootedConeSurfaceProfiles(t, complexFixture, unsupportedSurface);
+AcisGraphFixture straightCurveFixture = complexFixture;
+straightCurveFixture.data.records[
+    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
+        "straight-curve",
+        {acisPointer(-1), acisLocation(3.0, 2.0, 3.0),
+         acisDirection(4.0, 3.0, 3.0)});
+const std::vector<std::uint8_t> straightCurveBytes =
+    sab21800FromGraph(straightCurveFixture.data);
+DRW_SabData parsedStraightCurve;
+const bool straightCurveParsed = !straightCurveBytes.empty()
+    && drw_parseSab(straightCurveBytes.data(), straightCurveBytes.size(),
+                    parsedStraightCurve);
+std::vector<DRW_AcisBodyProjection> straightCurveProjections;
+DRW_AcisRootedProjectionReport straightCurveReport;
+const bool straightCurveProjected = drw_extractAcisBodyWireframes(
+    drw_buildAcisModel(parsedStraightCurve), straightCurveProjections,
+    straightCurveReport);
+const DRW_AcisEdge* projectedStraightCurve = nullptr;
+if (straightCurveProjections.size() == 1u) {
+    const std::vector<DRW_AcisEdge>& edges =
+        straightCurveProjections.front().wireframe.edges;
+    const auto found = std::find_if(edges.begin(), edges.end(),
+        [secondEdge](const DRW_AcisEdge& edge) {
+            return edge.nodeIndex == secondEdge;
+        });
+    if (found != edges.end())
+        projectedStraightCurve = &*found;
+}
+DRW_Coord evaluatedProjectedStraight;
+double projectedStartParameter = -1.0;
+double projectedEndParameter = -1.0;
+double withinStartParameter = -2.0;
+double withinEndParameter = -3.0;
+DRW_Coord projectedStartPoint;
+DRW_Coord projectedEndPoint;
+DRW_Coord evaluatedFiniteEdgeMidpoint;
+const bool projectedStartOk = projectedStraightCurve
+    && drw_projectPointToAcisStraightCurve(
+        *projectedStraightCurve, projectedStraightCurve->start,
+        projectedStartParameter, projectedStartPoint);
+const bool projectedEndOk = projectedStraightCurve
+    && drw_projectPointToAcisStraightCurve(
+        *projectedStraightCurve, projectedStraightCurve->end,
+        projectedEndParameter, projectedEndPoint);
+const bool withinStartOk = projectedStraightCurve
+    && drw_pointWithinToleranceOfAcisStraightCurve(
+        *projectedStraightCurve, projectedStraightCurve->start, 0.0,
+        withinStartParameter);
+const bool withinEndOk = projectedStraightCurve
+    && drw_pointWithinToleranceOfAcisStraightCurve(
+        *projectedStraightCurve, projectedStraightCurve->end, 0.0,
+        withinEndParameter);
+double finiteStartParameter = -4.0;
+double finiteEndParameter = -5.0;
+DRW_Coord finiteStartProjection;
+DRW_Coord finiteEndProjection;
+const bool finiteStartProjectionOk = projectedStraightCurve
+    && drw_projectPointToAcisStraightEdge(
+        *projectedStraightCurve, DRW_Coord(-1.0, 2.0, 3.0), 0.0,
+        finiteStartParameter, finiteStartProjection);
+const bool finiteEndProjectionOk = projectedStraightCurve
+    && drw_projectPointToAcisStraightEdge(
+        *projectedStraightCurve, DRW_Coord(15.0, 11.0, 12.0), 0.0,
+        finiteEndParameter, finiteEndProjection);
+double finiteEndToleranceParameter = -6.0;
+const bool finiteEndToleranceOk = projectedStraightCurve
+    && drw_pointWithinToleranceOfAcisStraightEdge(
+        *projectedStraightCurve, DRW_Coord(7.0, 5.5, 6.0),
+        0.0, 0.5, finiteEndToleranceParameter);
+const bool parserFedFiniteEdgeEvaluation = projectedStraightCurve
+    && drw_evaluateAcisStraightEdge(
+        *projectedStraightCurve, 0.5, 0.0,
+        evaluatedFiniteEdgeMidpoint);
+t.expect(straightCurveParsed && straightCurveProjected
+             && straightCurveReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && projectedStraightCurve
+             && projectedStraightCurve->curveNodeIndex == unsupportedCurve
+             && projectedStraightCurve->hasCurve
+             && projectedStraightCurve->curveType
+                    == DRW_AcisCurve::Straight
+             && acisCoordNear(projectedStraightCurve->p0,
+                             3.0, 2.0, 3.0)
+             && acisCoordNear(projectedStraightCurve->p1,
+                             4.0, 3.0, 3.0)
+             && drw_evaluateAcisStraightCurve(
+                    *projectedStraightCurve, 1.0,
+                    evaluatedProjectedStraight)
+             && acisCoordNear(evaluatedProjectedStraight,
+                              7.0, 5.0, 6.0)
+             && projectedStartOk && projectedStartParameter == 0.0
+             && acisCoordNear(projectedStartPoint, 3.0, 2.0, 3.0)
+             && projectedEndOk && projectedEndParameter == 1.0
+             && acisCoordNear(projectedEndPoint, 7.0, 5.0, 6.0)
+             && withinStartOk && withinStartParameter == 0.0
+             && withinEndOk && withinEndParameter == 1.0
+             && finiteStartProjectionOk && finiteStartParameter == 0.0
+             && acisCoordNear(finiteStartProjection, 3.0, 2.0, 3.0)
+             && finiteEndProjectionOk && finiteEndParameter == 1.0
+             && acisCoordNear(finiteEndProjection, 7.0, 5.0, 6.0)
+             && finiteEndToleranceOk
+             && finiteEndToleranceParameter == 1.0
+             && parserFedFiniteEdgeEvaluation
+             && acisCoordNear(evaluatedFiniteEdgeMidpoint,
+                              5.0, 3.5, 4.5),
+         "SAB 21800 straight edge clamps line projections to its decoded endpoint interval");
+
+AcisGraphFixture ellipseCurveFixture = complexFixture;
+ellipseCurveFixture.data.records[
+    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
+        "ellipse-curve",
+        {acisPointer(-1), acisLocation(14.0, 15.0, 16.0),
+         acisDirection(0.0, 0.0, 1.0),
+         acisDirection(4.0, 0.0, 0.0), acisDouble(0.25)});
+const std::vector<std::uint8_t> ellipseCurveBytes =
+    sab21800FromGraph(ellipseCurveFixture.data);
+DRW_SabData parsedEllipseCurve;
+const bool ellipseCurveParsed = !ellipseCurveBytes.empty()
+    && drw_parseSab(ellipseCurveBytes.data(), ellipseCurveBytes.size(),
+                    parsedEllipseCurve);
+std::vector<DRW_AcisBodyProjection> ellipseCurveProjections;
+DRW_AcisRootedProjectionReport ellipseCurveReport;
+const bool ellipseCurveProjected = drw_extractAcisBodyWireframes(
+    drw_buildAcisModel(parsedEllipseCurve), ellipseCurveProjections,
+    ellipseCurveReport);
+const DRW_AcisEdge* projectedEllipseCurve = nullptr;
+if (ellipseCurveProjections.size() == 1u) {
+    const std::vector<DRW_AcisEdge>& edges =
+        ellipseCurveProjections.front().wireframe.edges;
+    const auto found = std::find_if(edges.begin(), edges.end(),
+        [secondEdge](const DRW_AcisEdge& edge) {
+            return edge.nodeIndex == secondEdge;
+        });
+    if (found != edges.end())
+        projectedEllipseCurve = &*found;
+}
+t.expect(ellipseCurveParsed && ellipseCurveProjected
+             && ellipseCurveReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && projectedEllipseCurve
+             && projectedEllipseCurve->hasCurve
+             && projectedEllipseCurve->curveType
+                    == DRW_AcisCurve::Ellipse
+             && acisCoordNear(projectedEllipseCurve->p0,
+                             14.0, 15.0, 16.0)
+             && acisCoordNear(projectedEllipseCurve->p1,
+                             0.0, 0.0, 1.0)
+             && acisCoordNear(projectedEllipseCurve->p2,
+                             4.0, 0.0, 0.0)
+             && projectedEllipseCurve->ratio == 0.25,
+         "SAB 21800 ellipse curve consumes ordered center, frame, and ratio fields");
+
+const double ellipseQuarterTurn = std::acos(-1.0) / 2.0;
+DRW_Coord evaluatedEllipseStart;
+DRW_Coord evaluatedEllipseQuarter;
+DRW_Coord evaluatedEllipseHalf;
+const bool parserFedEllipseStart = projectedEllipseCurve
+    && drw_evaluateAcisEllipseCurve(
+        *projectedEllipseCurve, 0.0, 0.0, evaluatedEllipseStart);
+const bool parserFedEllipseQuarter = projectedEllipseCurve
+    && drw_evaluateAcisEllipseCurve(
+        *projectedEllipseCurve, ellipseQuarterTurn, 0.0,
+        evaluatedEllipseQuarter);
+const bool parserFedEllipseHalf = projectedEllipseCurve
+    && drw_evaluateAcisEllipseCurve(
+        *projectedEllipseCurve, std::acos(-1.0), 0.0,
+        evaluatedEllipseHalf);
+t.expect(parserFedEllipseStart && parserFedEllipseQuarter
+             && parserFedEllipseHalf
+             && acisCoordNear(evaluatedEllipseStart, 18.0, 15.0, 16.0)
+             && acisCoordNear(evaluatedEllipseQuarter,
+                              14.0, 16.0, 16.0)
+             && acisCoordNear(evaluatedEllipseHalf,
+                              10.0, 15.0, 16.0),
+         "Parser-fed ellipse evaluator follows center + major*cos + right-handed minor*sin");
+
+DRW_Coord projectedEllipseMajor;
+DRW_Coord projectedEllipseMinor;
+DRW_Coord projectedEllipseInterior;
+DRW_Coord projectedEllipseCusp;
+DRW_Coord projectedEllipseBoundary;
+const bool ellipseMajorProjection = projectedEllipseCurve
+    && drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(20.0, 15.0, 19.0), 0.0,
+        projectedEllipseMajor);
+const bool ellipseMinorProjection = projectedEllipseCurve
+    && drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 17.0, 16.0), 0.0,
+        projectedEllipseMinor);
+const bool ellipseInteriorProjection = projectedEllipseCurve
+    && drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 15.5, 16.0), 0.0,
+        projectedEllipseInterior);
+const bool ellipseCuspProjection = projectedEllipseCurve
+    && drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(17.75, 15.0, 16.0), 0.0,
+        projectedEllipseCusp);
+const bool ellipseBoundaryProjection = projectedEllipseCurve
+    && drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, evaluatedEllipseQuarter, 0.0,
+        projectedEllipseBoundary);
+DRW_AcisEdge tinyEllipse;
+tinyEllipse.hasCurve = true;
+tinyEllipse.curveType = DRW_AcisCurve::Ellipse;
+tinyEllipse.p0 = DRW_Coord(0.0, 0.0, 0.0);
+tinyEllipse.p1 = DRW_Coord(0.0, 0.0, 1.0);
+tinyEllipse.p2 = DRW_Coord(1e-100, 0.0, 0.0);
+tinyEllipse.ratio = 1.0;
+DRW_Coord projectedTinyEllipse;
+const bool tinyEllipseProjection = drw_projectPointToAcisEllipseCurve(
+    tinyEllipse, DRW_Coord(1.0, 0.0, 0.0), 0.0,
+    projectedTinyEllipse);
+DRW_Coord unchangedEllipseProjection(71.0, 72.0, 73.0);
+const bool ellipseAmbiguityRefused = projectedEllipseCurve
+    && !drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(15.0, 15.0, 16.0), 0.0,
+        unchangedEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedEllipseProjection)
+    && unchangedEllipseProjection.x == 71.0
+    && unchangedEllipseProjection.y == 72.0
+    && unchangedEllipseProjection.z == 73.0;
+t.expect(ellipseMajorProjection && ellipseMinorProjection
+             && ellipseInteriorProjection && ellipseCuspProjection
+             && ellipseBoundaryProjection && tinyEllipseProjection
+             && ellipseAmbiguityRefused
+             && acisCoordNear(projectedEllipseMajor, 18.0, 15.0, 16.0)
+             && acisCoordNear(projectedEllipseMinor, 14.0, 16.0, 16.0)
+             && acisCoordNear(projectedEllipseInterior,
+                              14.0, 16.0, 16.0)
+             && acisCoordNear(projectedEllipseCusp, 18.0, 15.0, 16.0)
+             && acisCoordNear(projectedEllipseBoundary,
+                              evaluatedEllipseQuarter.x,
+                              evaluatedEllipseQuarter.y,
+                              evaluatedEllipseQuarter.z)
+             && std::fabs(projectedTinyEllipse.x / 1e-100 - 1.0)
+                    < 1e-12
+             && projectedTinyEllipse.y == 0.0
+             && projectedTinyEllipse.z == 0.0,
+         "Parser-fed ellipse projection finds the closest full-locus point and refuses nonunique medial-axis cases atomically");
+
+bool ellipseProjectionGridOk = projectedEllipseCurve != nullptr;
+const double ellipseQueryX[] = {
+    -6.0, -3.9, -3.75, -3.0, -1.0, 0.0, 1.0, 3.0, 3.75, 3.9, 6.0};
+const double ellipseQueryY[] = {-2.0, -0.5, 0.0, 0.5, 2.0};
+const double fullTurn = 2.0 * std::acos(-1.0);
+for (double queryX : ellipseQueryX) {
+    for (double queryY : ellipseQueryY) {
+        const DRW_Coord query(14.0 + queryX, 15.0 + queryY, 16.75);
+        DRW_Coord candidate(91.0, 92.0, 93.0);
+        const bool projected = projectedEllipseCurve
+            && drw_projectPointToAcisEllipseCurve(
+                *projectedEllipseCurve, query, 0.0, candidate);
+        const bool medialAxisAmbiguity = queryY == 0.0
+            && std::fabs(queryX) < 3.75;
+        if (medialAxisAmbiguity) {
+            ellipseProjectionGridOk = ellipseProjectionGridOk
+                && !projected && candidate.x == 91.0
+                && candidate.y == 92.0 && candidate.z == 93.0;
+            continue;
+        }
+        if (!projected) {
+            ellipseProjectionGridOk = false;
+            continue;
+        }
+        const double candidateDx = candidate.x - query.x;
+        const double candidateDy = candidate.y - query.y;
+        const double candidateDz = candidate.z - query.z;
+        const double candidateDistanceSquared = candidateDx * candidateDx
+            + candidateDy * candidateDy + candidateDz * candidateDz;
+        double sampledDistanceSquared =
+            std::numeric_limits<double>::infinity();
+        for (unsigned int sample = 0u; sample < 1024u; ++sample) {
+            DRW_Coord sampledPoint;
+            const double parameter = fullTurn
+                * static_cast<double>(sample) / 1024.0;
+            if (!drw_evaluateAcisEllipseCurve(
+                    *projectedEllipseCurve, parameter, 0.0,
+                    sampledPoint)) {
+                ellipseProjectionGridOk = false;
+                break;
+            }
+            const double dx = sampledPoint.x - query.x;
+            const double dy = sampledPoint.y - query.y;
+            const double dz = sampledPoint.z - query.z;
+            sampledDistanceSquared = std::min(
+                sampledDistanceSquared,
+                dx * dx + dy * dy + dz * dz);
+        }
+        ellipseProjectionGridOk = ellipseProjectionGridOk
+            && candidateDistanceSquared
+                <= sampledDistanceSquared + 1e-10;
+    }
+}
+t.expect(ellipseProjectionGridOk,
+         "Ellipse projection agrees with a dense generated full-locus minimum grid and refuses the medial axis");
+
+DRW_AcisEdge circularEllipse;
+if (projectedEllipseCurve)
+    circularEllipse = *projectedEllipseCurve;
+circularEllipse.ratio = 1.0;
+DRW_AcisEdge invalidProximityEllipse = circularEllipse;
+invalidProximityEllipse.curveType = DRW_AcisCurve::Straight;
+const bool ellipseProximityOk = projectedEllipseCurve
+    && drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, evaluatedEllipseQuarter, 0.0, 0.0)
+    && drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 16.0, 19.0), 0.0, 3.0)
+    && !drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 16.0, 19.0), 0.0,
+        2.999)
+    && drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 15.0, 16.0), 0.0, 1.0)
+    && !drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        0.999)
+    && drw_pointWithinToleranceOfAcisEllipseCurve(
+        circularEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0, 4.0)
+    && !drw_pointWithinToleranceOfAcisEllipseCurve(
+        circularEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0, 3.999)
+    && !drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, evaluatedEllipseQuarter, 0.0, -1.0)
+    && !drw_pointWithinToleranceOfAcisEllipseCurve(
+        *projectedEllipseCurve, evaluatedEllipseQuarter,
+        std::numeric_limits<double>::infinity(), 1.0)
+    && !drw_pointWithinToleranceOfAcisEllipseCurve(
+        invalidProximityEllipse, evaluatedEllipseQuarter, 0.0, 1.0);
+t.expect(ellipseProximityOk,
+         "Ellipse proximity uses explicit inclusive tolerances and reports distance for tied closest points");
+
+DRW_AcisEdge ellipseEdgeEndpoints;
+if (projectedEllipseCurve)
+    ellipseEdgeEndpoints = *projectedEllipseCurve;
+DRW_Coord ellipseEdgeStart;
+DRW_Coord ellipseEdgeEnd;
+const bool ellipseEdgeEndpointsEvaluated =
+    projectedEllipseCurve
+    && drw_evaluateAcisEllipseCurve(
+        ellipseEdgeEndpoints, 0.0, 0.0, ellipseEdgeStart)
+    && drw_evaluateAcisEllipseCurve(
+        ellipseEdgeEndpoints, ellipseQuarterTurn, 0.0,
+        ellipseEdgeEnd);
+ellipseEdgeEndpoints.start = ellipseEdgeStart;
+ellipseEdgeEndpoints.end = ellipseEdgeEnd;
+ellipseEdgeEndpoints.hasStart = true;
+ellipseEdgeEndpoints.hasEnd = true;
+DRW_AcisEdge offCurveEllipseEdgeEndpoint = ellipseEdgeEndpoints;
+offCurveEllipseEdgeEndpoint.end.z += 0.25;
+DRW_AcisEdge missingEllipseEdgeEndpoint = ellipseEdgeEndpoints;
+missingEllipseEdgeEndpoint.hasStart = false;
+DRW_AcisEdge wrongTypeEllipseEdge = ellipseEdgeEndpoints;
+wrongTypeEllipseEdge.curveType = DRW_AcisCurve::Straight;
+t.expect(ellipseEdgeEndpointsEvaluated
+             && drw_acisEllipseEdgeEndpointsWithinTolerance(
+                 ellipseEdgeEndpoints, 0.0, 0.0),
+         "Parser-fed ellipse edge endpoints on the analytic locus pass zero tolerance");
+t.expect(drw_acisEllipseEdgeEndpointsWithinTolerance(
+             offCurveEllipseEdgeEndpoint, 0.0, 0.25)
+             && !drw_acisEllipseEdgeEndpointsWithinTolerance(
+                 offCurveEllipseEdgeEndpoint, 0.0, 0.249),
+         "Ellipse edge endpoint incidence honors its inclusive explicit distance boundary");
+t.expect(!drw_acisEllipseEdgeEndpointsWithinTolerance(
+             missingEllipseEdgeEndpoint, 0.0, 0.0)
+             && !drw_acisEllipseEdgeEndpointsWithinTolerance(
+                 ellipseEdgeEndpoints, -1.0, 0.0)
+             && !drw_acisEllipseEdgeEndpointsWithinTolerance(
+                 ellipseEdgeEndpoints, 0.0, -1.0)
+             && !drw_acisEllipseEdgeEndpointsWithinTolerance(
+                 wrongTypeEllipseEdge, 0.0, 0.0),
+         "Ellipse edge endpoint incidence rejects absent endpoints, invalid tolerances, and non-ellipse profiles");
+
+DRW_AcisEdge nonUnitNormalEllipse;
+if (projectedEllipseCurve)
+    nonUnitNormalEllipse = *projectedEllipseCurve;
+nonUnitNormalEllipse.p1 = DRW_Coord(0.0, 0.0, 17.0);
+DRW_Coord evaluatedNonUnitEllipse;
+const bool nonUnitNormalEllipseOk = drw_evaluateAcisEllipseCurve(
+    nonUnitNormalEllipse, ellipseQuarterTurn, 0.0,
+    evaluatedNonUnitEllipse);
+DRW_AcisEdge alternateRatioEllipse = nonUnitNormalEllipse;
+alternateRatioEllipse.ratio = 0.5;
+DRW_Coord evaluatedAlternateRatioEllipse;
+const bool alternateRatioEllipseOk = drw_evaluateAcisEllipseCurve(
+    alternateRatioEllipse, ellipseQuarterTurn, 0.0,
+    evaluatedAlternateRatioEllipse);
+DRW_AcisEdge swappedAxisEllipse = nonUnitNormalEllipse;
+swappedAxisEllipse.ratio = 2.0;
+DRW_Coord projectedSwappedAxisEllipse;
+const bool swappedAxisEllipseOk = drw_projectPointToAcisEllipseCurve(
+    swappedAxisEllipse, DRW_Coord(14.0, 25.0, 16.0), 0.0,
+    projectedSwappedAxisEllipse);
+t.expect(nonUnitNormalEllipseOk && alternateRatioEllipseOk
+             && swappedAxisEllipseOk
+             && acisCoordNear(evaluatedNonUnitEllipse,
+                              14.0, 16.0, 16.0)
+             && acisCoordNear(evaluatedAlternateRatioEllipse,
+                              14.0, 17.0, 16.0)
+             && acisCoordNear(projectedSwappedAxisEllipse,
+                              14.0, 23.0, 16.0),
+         "Ellipse operations normalize the frame, scale the minor radius, and sort axes when the ratio exceeds one");
+
+DRW_AcisEdge obliqueEllipse = nonUnitNormalEllipse;
+obliqueEllipse.p1 = DRW_Coord(5.0, 5.0, 5.0);
+obliqueEllipse.p2 = DRW_Coord(3.0, -3.0, 0.0);
+DRW_Coord evaluatedObliqueEllipse;
+const bool obliqueEllipseOk = drw_evaluateAcisEllipseCurve(
+    obliqueEllipse, ellipseQuarterTurn, 1e-14,
+    evaluatedObliqueEllipse);
+const double inverseSqrt2 = 1.0 / std::sqrt(2.0);
+const double inverseSqrt3 = 1.0 / std::sqrt(3.0);
+DRW_Coord projectedObliqueEllipse;
+const bool obliqueEllipseProjectionOk =
+    drw_projectPointToAcisEllipseCurve(
+        obliqueEllipse,
+        DRW_Coord(14.0 + 6.0 * inverseSqrt2
+                          + 2.0 * inverseSqrt3,
+                  15.0 - 6.0 * inverseSqrt2
+                          + 2.0 * inverseSqrt3,
+                  16.0 + 2.0 * inverseSqrt3),
+        1e-14, projectedObliqueEllipse);
+const double obliqueMinorComponent = std::sqrt(3.0) / 4.0;
+t.expect(obliqueEllipseOk && obliqueEllipseProjectionOk
+             && acisCoordNear(evaluatedObliqueEllipse,
+                              14.0 + obliqueMinorComponent,
+                              15.0 + obliqueMinorComponent,
+                              16.0 - 2.0 * obliqueMinorComponent)
+             && acisCoordNear(projectedObliqueEllipse,
+                              17.0, 12.0, 16.0),
+         "Ellipse evaluation and projection handle an oblique non-unit normal and major axis");
+
+DRW_AcisEdge toleratedEllipseFrame = nonUnitNormalEllipse;
+toleratedEllipseFrame.p2 = DRW_Coord(4.0, 0.0, 1e-9);
+DRW_Coord evaluatedToleratedEllipseFrame;
+const bool toleratedEllipseFrameOk = drw_evaluateAcisEllipseCurve(
+    toleratedEllipseFrame, 0.0, 1e-8,
+    evaluatedToleratedEllipseFrame);
+DRW_Coord unchangedEllipseOutput(31.0, 32.0, 33.0);
+const DRW_Coord originalEllipseOutput = unchangedEllipseOutput;
+DRW_AcisEdge zeroRatioEllipse = nonUnitNormalEllipse;
+zeroRatioEllipse.ratio = 0.0;
+DRW_AcisEdge wrongTypeEllipse = nonUnitNormalEllipse;
+wrongTypeEllipse.curveType = DRW_AcisCurve::Straight;
+DRW_AcisEdge parallelFrameEllipse = nonUnitNormalEllipse;
+parallelFrameEllipse.p2 = DRW_Coord(0.0, 0.0, 4.0);
+const bool rejectedEllipseFrame = !drw_evaluateAcisEllipseCurve(
+    toleratedEllipseFrame, 0.0, 0.0, unchangedEllipseOutput);
+const bool rejectedInvalidEllipseInputs =
+    !drw_evaluateAcisEllipseCurve(
+        nonUnitNormalEllipse, std::numeric_limits<double>::quiet_NaN(),
+        0.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        nonUnitNormalEllipse, 0.0,
+        std::numeric_limits<double>::infinity(), unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        nonUnitNormalEllipse, 0.0, -1.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        zeroRatioEllipse, 0.0, 0.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        wrongTypeEllipse, 0.0, 0.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        parallelFrameEllipse, 0.0, 1.0, unchangedEllipseOutput)
+    && unchangedEllipseOutput.x == originalEllipseOutput.x
+    && unchangedEllipseOutput.y == originalEllipseOutput.y
+    && unchangedEllipseOutput.z == originalEllipseOutput.z;
+DRW_Coord unchangedInvalidEllipseProjection(81.0, 82.0, 83.0);
+DRW_AcisEdge overflowDeltaEllipse = nonUnitNormalEllipse;
+overflowDeltaEllipse.p0.x = -std::numeric_limits<double>::max();
+const bool rejectedInvalidEllipseProjection =
+    !drw_projectPointToAcisEllipseCurve(
+        zeroRatioEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        wrongTypeEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        nonUnitNormalEllipse,
+        DRW_Coord(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0),
+        0.0, unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        toleratedEllipseFrame, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0),
+        std::numeric_limits<double>::infinity(),
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0), -1.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        overflowDeltaEllipse,
+        DRW_Coord(std::numeric_limits<double>::max(), 0.0, 0.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && unchangedInvalidEllipseProjection.x == 81.0
+    && unchangedInvalidEllipseProjection.y == 82.0
+    && unchangedInvalidEllipseProjection.z == 83.0;
+t.expect(toleratedEllipseFrameOk && rejectedEllipseFrame
+             && rejectedInvalidEllipseInputs
+             && rejectedInvalidEllipseProjection
+             && acisCoordNear(evaluatedToleratedEllipseFrame,
+                              18.0, 15.0, 16.0),
+         "Ellipse evaluation and projection apply only the explicit frame tolerance and refuse invalid inputs atomically");
+
+DRW_AcisEdge unrepresentableEllipse;
+if (projectedEllipseCurve)
+    unrepresentableEllipse = *projectedEllipseCurve;
+unrepresentableEllipse.p0.x = std::numeric_limits<double>::max();
+unrepresentableEllipse.p2.x = std::numeric_limits<double>::max();
+DRW_Coord unchangedOverflowEllipse(41.0, 42.0, 43.0);
+const bool rejectedUnrepresentableEllipse =
+    !drw_evaluateAcisEllipseCurve(
+        unrepresentableEllipse, 0.0, 0.0,
+        unchangedOverflowEllipse)
+    && unchangedOverflowEllipse.x == 41.0
+    && unchangedOverflowEllipse.y == 42.0
+    && unchangedOverflowEllipse.z == 43.0;
+DRW_AcisEdge cancellingEllipse;
+if (projectedEllipseCurve)
+    cancellingEllipse = *projectedEllipseCurve;
+cancellingEllipse.p0.x = std::numeric_limits<double>::max();
+cancellingEllipse.p2.x = -std::numeric_limits<double>::max();
+DRW_Coord cancelledEllipsePoint;
+const bool largeEllipseCancellation = drw_evaluateAcisEllipseCurve(
+    cancellingEllipse, 0.0, 0.0, cancelledEllipsePoint);
+DRW_AcisEdge smallCenterEllipseCancellation;
+if (projectedEllipseCurve)
+    smallCenterEllipseCancellation = *projectedEllipseCurve;
+smallCenterEllipseCancellation.p0 = DRW_Coord(1.25, -3.5, 2.75);
+smallCenterEllipseCancellation.p1 = DRW_Coord(0.0, 0.0, 1.0);
+const double ellipseCancellationRadius = std::ldexp(1.0, 996);
+smallCenterEllipseCancellation.p2 = DRW_Coord(
+    ellipseCancellationRadius, ellipseCancellationRadius, 0.0);
+const double ellipseCancellationParameter = std::acos(-1.0) / 4.0;
+const double ellipseCancellationCosine =
+    std::cos(ellipseCancellationParameter);
+const double ellipseCancellationSine =
+    std::sin(ellipseCancellationParameter);
+smallCenterEllipseCancellation.ratio = ellipseCancellationCosine
+    / ellipseCancellationSine;
+DRW_Coord smallCenterEllipsePoint;
+const bool smallCenterEllipseCancellationOk = projectedEllipseCurve
+    && drw_evaluateAcisEllipseCurve(
+        smallCenterEllipseCancellation, ellipseCancellationParameter, 0.0,
+        smallCenterEllipsePoint);
+t.expect(smallCenterEllipseCancellationOk,
+         "Ellipse evaluator accepts parser-fed large-radius cancellation control");
+t.expect(std::fabs(smallCenterEllipsePoint.x - 1.25) < 1e-14,
+         "Ellipse evaluator retains small x center after opposing offsets cancel");
+t.expect(std::fabs(smallCenterEllipsePoint.z - 2.75) < 1e-14,
+         "Ellipse evaluator retains small z center after opposing offsets cancel");
+const double expectedEllipseCancellationY =
+    2.0 * ellipseCancellationRadius * ellipseCancellationCosine;
+t.expect(std::fabs(smallCenterEllipsePoint.y
+                   / expectedEllipseCancellationY - 1.0) < 1e-15,
+         "Ellipse evaluator retains the finite summed large coordinate");
+DRW_AcisEdge zeroNormalEllipse = nonUnitNormalEllipse;
+zeroNormalEllipse.p1 = DRW_Coord();
+t.expect(rejectedUnrepresentableEllipse
+             && largeEllipseCancellation
+             && cancelledEllipsePoint.x == 0.0
+             && !drw_evaluateAcisEllipseCurve(
+                 zeroNormalEllipse, 0.0, 0.0,
+                 unchangedOverflowEllipse)
+             && unchangedOverflowEllipse.x == 41.0
+             && unchangedOverflowEllipse.y == 42.0
+             && unchangedOverflowEllipse.z == 43.0,
+         "Ellipse evaluation preserves small centers across exact large-offset cancellation and refuses degenerate or unrepresentable results atomically");
+
+const auto refusesMalformedScalarCurve = [&](AcisGraphFixture fixture) {
+    const std::vector<std::uint8_t> bytes = sab21800FromGraph(fixture.data);
+    DRW_SabData parsed;
+    const bool parsedOk = !bytes.empty()
+        && drw_parseSab(bytes.data(), bytes.size(), parsed);
+    const DRW_AcisModel malformedModel = drw_buildAcisModel(parsed);
+    std::vector<DRW_AcisBodyProjection> projections(1u);
+    DRW_AcisRootedProjectionReport report;
+    const bool projected = drw_extractAcisBodyWireframes(
+        malformedModel, projections, report);
+    return parsedOk && !projected && projections.empty()
+        && report.failure == DRW_AcisProjectionFailure::InvalidModel
+        && report.failedNodeIndex == unsupportedCurve;
+};
+AcisGraphFixture malformedStraightCurveFixture = complexFixture;
+malformedStraightCurveFixture.data.records[
+    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
+        "straight-curve",
+        {acisPointer(-1), acisLiteral("unexpected-field"),
+         acisLocation(11.0, 12.0, 13.0),
+         acisDirection(0.0, 1.0, 0.0)});
+t.expect(refusesMalformedScalarCurve(
+             malformedStraightCurveFixture),
+         "SAB 21800 straight curve refuses a shifted location token transactionally");
+
+AcisGraphFixture malformedEllipseCurveFixture = complexFixture;
+malformedEllipseCurveFixture.data.records[
+    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
+        "ellipse-curve",
+        {acisPointer(-1), acisLocation(14.0, 15.0, 16.0),
+         acisLiteral("unexpected-field"),
+         acisDirection(0.0, 0.0, 1.0),
+         acisDirection(4.0, 0.0, 0.0), acisDouble(0.25)});
+t.expect(refusesMalformedScalarCurve(
+             malformedEllipseCurveFixture),
+         "SAB 21800 ellipse curve refuses a shifted normal token transactionally");
+
+const DRW_AcisModel handBuiltSphereModel =
+    drw_buildAcisModel(sphereSurfaceFixture.data);
+std::vector<DRW_AcisBodyProjection> handBuiltSphereProjections;
+DRW_AcisRootedProjectionReport handBuiltSphereReport;
+const bool handBuiltSphereProjected = drw_extractAcisBodyWireframes(
+    handBuiltSphereModel, handBuiltSphereProjections,
+    handBuiltSphereReport);
+t.expect(handBuiltSphereProjected
+             && handBuiltSphereProjections.size() == 1u
+             && handBuiltSphereProjections.front()
+                    .wireframe.faces.front().hasSurface
+             && handBuiltSphereProjections.front()
+                    .wireframe.faces.front().majorRadius == -7.5,
+         "caller-built sphere record without the 21800 shared prefix retains offset-zero projection");
+
+AcisGraphFixture malformedPlaneFixture = complexFixture;
+DRW_SabRecord& malformedPlaneRecord =
+    malformedPlaneFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+malformedPlaneRecord.type = "plane-surface";
+malformedPlaneRecord.tokens = acisRecord(
+    "plane-surface",
+    {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
+     acisLiteral("unexpected-field"),
+     acisDirection(0.0, 0.0, 1.0),
+     acisDirection(1.0, 0.0, 0.0)}).tokens;
+const std::vector<std::uint8_t> malformedPlaneBytes =
+    sab21800FromGraph(malformedPlaneFixture.data);
+DRW_SabData parsedMalformedPlane;
+const bool malformedPlaneParsed = !malformedPlaneBytes.empty()
+    && drw_parseSab(malformedPlaneBytes.data(), malformedPlaneBytes.size(),
+                    parsedMalformedPlane);
+const DRW_AcisModel malformedPlaneModel =
+    drw_buildAcisModel(parsedMalformedPlane);
+std::vector<DRW_AcisBodyProjection> malformedPlaneProjections(1u);
+DRW_AcisRootedProjectionReport malformedPlaneReport;
+const bool malformedPlaneProjected = drw_extractAcisBodyWireframes(
+    malformedPlaneModel, malformedPlaneProjections,
+    malformedPlaneReport);
+t.expect(malformedPlaneParsed && !malformedPlaneProjected
+             && malformedPlaneProjections.empty()
+             && malformedPlaneReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel
+             && malformedPlaneReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 plane surface refuses a shifted normal field rather than scanning past the malformed token");
+
+AcisGraphFixture malformedTorusFixture = complexFixture;
+DRW_SabRecord& malformedTorusRecord =
+    malformedTorusFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+malformedTorusRecord.type = "torus-surface";
+malformedTorusRecord.tokens = acisRecord(
+    "torus-surface",
+    {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
+     acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0),
+     acisDouble(10.0), acisDouble(2.0)}).tokens;
+const std::vector<std::uint8_t> malformedTorusBytes =
+    sab21800FromGraph(malformedTorusFixture.data);
+DRW_SabData parsedMalformedTorus;
+const bool malformedTorusParsed = !malformedTorusBytes.empty()
+    && drw_parseSab(malformedTorusBytes.data(),
+                    malformedTorusBytes.size(), parsedMalformedTorus);
+const DRW_AcisModel malformedTorusModel =
+    drw_buildAcisModel(parsedMalformedTorus);
+std::vector<DRW_AcisBodyProjection> malformedTorusProjections(1u);
+DRW_AcisRootedProjectionReport malformedTorusReport;
+const bool malformedTorusProjected = drw_extractAcisBodyWireframes(
+    malformedTorusModel, malformedTorusProjections,
+    malformedTorusReport);
+t.expect(malformedTorusParsed && !malformedTorusProjected
+             && malformedTorusProjections.empty()
+             && malformedTorusReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel
+             && malformedTorusReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 torus surface refuses a U direction before its radius pair");
+
+AcisGraphFixture shiftedSphereFieldFixture = sphereSurfaceFixture;
+DRW_SabRecord& shiftedSphereFieldRecord =
+    shiftedSphereFieldFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+shiftedSphereFieldRecord.tokens = acisRecord(
+    "sphere-surface",
+    {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
+     acisLiteral("unexpected-field"),
+     acisDirection(0.0, 1.0, 0.0),
+     acisDirection(0.0, 0.0, 1.0), acisDouble(123.0)}).tokens;
+const std::vector<std::uint8_t> shiftedSphereFieldBytes =
+    sab21800FromGraph(shiftedSphereFieldFixture.data);
+DRW_SabData parsedShiftedSphereField;
+const bool shiftedSphereFieldParsed =
+    !shiftedSphereFieldBytes.empty()
+    && drw_parseSab(shiftedSphereFieldBytes.data(),
+                    shiftedSphereFieldBytes.size(),
+                    parsedShiftedSphereField);
+const DRW_AcisModel shiftedSphereFieldModel =
+    drw_buildAcisModel(parsedShiftedSphereField);
+std::vector<DRW_AcisBodyProjection> shiftedSphereFieldProjections(1u);
+DRW_AcisRootedProjectionReport shiftedSphereFieldReport;
+const bool shiftedSphereFieldProjected = drw_extractAcisBodyWireframes(
+    shiftedSphereFieldModel, shiftedSphereFieldProjections,
+    shiftedSphereFieldReport);
+t.expect(shiftedSphereFieldParsed && !shiftedSphereFieldProjected
+             && shiftedSphereFieldProjections.empty()
+             && shiftedSphereFieldReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel,
+         "SAB 21800 sphere surface refuses a skipped malformed field instead of binding a later radius token");
+t.expect(shiftedSphereFieldReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 malformed sphere surface reports the exact failing surface node");
+
+AcisGraphFixture truncatedSphereFixture = sphereSurfaceFixture;
+DRW_SabRecord& truncatedSphereRecord =
+    truncatedSphereFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+truncatedSphereRecord.tokens = acisRecord(
+    "sphere-surface",
+    {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
+     acisDouble(7.5), acisDirection(0.0, 1.0, 0.0)}).tokens;
+const std::vector<std::uint8_t> truncatedSphereBytes =
+    sab21800FromGraph(truncatedSphereFixture.data);
+DRW_SabData parsedTruncatedSphere;
+const bool truncatedSphereParsed = !truncatedSphereBytes.empty()
+    && drw_parseSab(truncatedSphereBytes.data(), truncatedSphereBytes.size(),
+                    parsedTruncatedSphere);
+const DRW_AcisModel truncatedSphereModel =
+    drw_buildAcisModel(parsedTruncatedSphere);
+std::vector<DRW_AcisBodyProjection> truncatedSphereProjections(1u);
+DRW_AcisRootedProjectionReport truncatedSphereReport;
+const bool truncatedSphereProjected = drw_extractAcisBodyWireframes(
+    truncatedSphereModel, truncatedSphereProjections,
+    truncatedSphereReport);
+t.expect(truncatedSphereParsed && !truncatedSphereProjected
+             && truncatedSphereProjections.empty()
+             && truncatedSphereReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel,
+         "SAB 21800 sphere surface refuses a missing pole vector transactionally");
+t.expect(truncatedSphereReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 truncated sphere surface reports the exact failing surface node");
+
+struct SphereNonFiniteField {
+    const char* name;
+    std::size_t tokenIndex;
+    int component;
+};
+const std::array<SphereNonFiniteField, 10> sphereNonFiniteFields {{
+    {"center.x", 2u, 0}, {"center.y", 2u, 1}, {"center.z", 2u, 2},
+    {"radius", 3u, -1},
+    {"u-direction.x", 4u, 0}, {"u-direction.y", 4u, 1},
+    {"u-direction.z", 4u, 2},
+    {"pole-direction.x", 5u, 0}, {"pole-direction.y", 5u, 1},
+    {"pole-direction.z", 5u, 2}
+}};
+const std::array<std::pair<const char*, double>, 3> nonFiniteValues {{
+    {"NaN", std::numeric_limits<double>::quiet_NaN()},
+    {"+infinity", std::numeric_limits<double>::infinity()},
+    {"-infinity", -std::numeric_limits<double>::infinity()}
+}};
+for (const SphereNonFiniteField& field : sphereNonFiniteFields) {
+    for (const auto& invalidValue : nonFiniteValues) {
+        AcisGraphFixture invalidSphereFixture = sphereSurfaceFixture;
+        DRW_SabRecord& invalidSphereRecord =
+            invalidSphereFixture.data.records[
+                static_cast<std::size_t>(unsupportedSurface)];
+        bool fieldPresent = field.tokenIndex
+            < invalidSphereRecord.tokens.size();
+        if (fieldPresent) {
+            DRW_SabToken& token =
+                invalidSphereRecord.tokens[field.tokenIndex];
+            if (field.component < 0) {
+                fieldPresent = token.tag == DRW_SabTag::Double;
+                if (fieldPresent)
+                    token.dval = invalidValue.second;
+            } else {
+                fieldPresent = token.tag == DRW_SabTag::LocationVec
+                    || token.tag == DRW_SabTag::DirectionVec;
+                if (fieldPresent) {
+                    double* components[] = {
+                        &token.vec.x, &token.vec.y, &token.vec.z
+                    };
+                    *components[field.component] = invalidValue.second;
+                }
+            }
+        }
+
+        const std::vector<std::uint8_t> invalidSphereBytes =
+            sab21800FromGraph(invalidSphereFixture.data);
+        DRW_SabData parsedInvalidSphere;
+        const bool invalidSphereParsed = !invalidSphereBytes.empty()
+            && drw_parseSab(invalidSphereBytes.data(),
+                            invalidSphereBytes.size(), parsedInvalidSphere);
+        const DRW_AcisModel invalidSphereModel =
+            drw_buildAcisModel(parsedInvalidSphere);
+        std::vector<DRW_AcisBodyProjection> invalidSphereProjections(1u);
+        DRW_AcisRootedProjectionReport invalidSphereReport;
+        const bool invalidSphereProjected = drw_extractAcisBodyWireframes(
+            invalidSphereModel, invalidSphereProjections,
+            invalidSphereReport);
+        t.expect(fieldPresent && invalidSphereParsed
+                     && !invalidSphereProjected
+                     && invalidSphereProjections.empty()
+                     && invalidSphereReport.failure
+                            == DRW_AcisProjectionFailure::InvalidModel
+                     && invalidSphereReport.failedNodeIndex
+                            == unsupportedSurface,
+                 std::string("SAB 21800 sphere ") + field.name + "="
+                     + invalidValue.first
+                     + " is refused transactionally at its surface node");
+    }
+}
+
+}
+
+void testAcisRootedBodyProjectionUnsupportedSurfaceBudgetCases(TestContext& t, AcisRootedBodyProjectionContext& context) {
+    DRW_SabParseLimits& wireProjectionWorkLimit = context.wireProjectionWorkLimit;
+    const AcisGraphFixture& orderedUnsupportedCurveFixture = context.orderedUnsupportedCurveFixture;
+    const int orderedUnsupportedCurve = context.orderedUnsupportedCurve;
+    const DRW_AcisModel& orderedUnsupportedCurveModel = context.orderedUnsupportedCurveModel;
+    const AcisGraphFixture& sharedUnsupportedAcrossBodiesFixture = context.sharedUnsupportedAcrossBodiesFixture;
+    const int sharedUnsupportedCurve = context.sharedUnsupportedCurve;
+    const DRW_AcisModel& sharedUnsupportedAcrossBodiesModel = context.sharedUnsupportedAcrossBodiesModel;
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+    const int secondCoedge = context.secondCoedge;
+    const int thirdCoedge = context.thirdCoedge;
+    const int fourthCoedge = context.fourthCoedge;
+    const int unsupportedSurface = context.unsupportedSurface;
+AcisGraphFixture sharedUnsupportedSurfaceFixture = complexFixture;
+const int sharedUnsupportedFace =
+    sharedUnsupportedSurfaceFixture.addNode("face", 6u);
+const int sharedUnsupportedLoop =
+    sharedUnsupportedSurfaceFixture.addNode("loop", 4u);
+sharedUnsupportedSurfaceFixture.link(
+    root.face, 1u, sharedUnsupportedFace);
+sharedUnsupportedSurfaceFixture.link(
+    sharedUnsupportedFace, 2u, sharedUnsupportedLoop);
+sharedUnsupportedSurfaceFixture.link(
+    sharedUnsupportedFace, 3u, root.shell);
+sharedUnsupportedSurfaceFixture.link(
+    sharedUnsupportedFace, 5u, unsupportedSurface);
+sharedUnsupportedSurfaceFixture.link(
+    sharedUnsupportedLoop, 3u, sharedUnsupportedFace);
+const std::vector<std::uint8_t> sharedUnsupportedSurfaceBytes =
+    sab21800FromGraph(sharedUnsupportedSurfaceFixture.data);
+DRW_SabData parsedSharedUnsupportedSurface;
+const bool sharedUnsupportedSurfaceParsed =
+    !sharedUnsupportedSurfaceBytes.empty()
+    && drw_parseSab(sharedUnsupportedSurfaceBytes.data(),
+                    sharedUnsupportedSurfaceBytes.size(),
+                    parsedSharedUnsupportedSurface);
+const DRW_AcisModel sharedUnsupportedSurfaceModel =
+    drw_buildAcisModel(parsedSharedUnsupportedSurface);
+std::vector<DRW_AcisBodyProjection> sharedUnsupportedSurfaceProjections;
+DRW_AcisRootedProjectionReport sharedUnsupportedSurfaceReport;
+const bool sharedUnsupportedSurfaceProjected =
+    drw_extractAcisBodyWireframes(
+        sharedUnsupportedSurfaceModel,
+        sharedUnsupportedSurfaceProjections,
+        sharedUnsupportedSurfaceReport);
+std::size_t sharedSurfaceReachableCount = 0u;
+std::size_t sharedSurfaceFaceLinkCount = 0u;
+bool sharedSurfaceFaceLinksMatch = true;
+std::size_t sharedSurfaceOutgoingLinkCount = 0u;
+bool sharedSurfaceNullSlotRetained = false;
+if (sharedUnsupportedSurfaceProjections.size() == 1u) {
+    const DRW_AcisBodyProjection& projected =
+        sharedUnsupportedSurfaceProjections.front();
+    sharedSurfaceReachableCount = static_cast<std::size_t>(std::count(
+        projected.reachableNodeIndices.begin(),
+        projected.reachableNodeIndices.end(), unsupportedSurface));
+    for (const DRW_AcisBodyGraphLink& link : projected.graphLinks) {
+        if (link.pointerOrdinal != 5u
+            || link.targetNodeIndex != unsupportedSurface)
+            continue;
+        ++sharedSurfaceFaceLinkCount;
+        sharedSurfaceFaceLinksMatch = sharedSurfaceFaceLinksMatch
+            && (link.sourceNodeIndex == root.face
+                || link.sourceNodeIndex == sharedUnsupportedFace);
+    }
+    for (const DRW_AcisBodyGraphLink& link : projected.graphLinks) {
+        if (link.sourceNodeIndex != unsupportedSurface)
+            continue;
+        ++sharedSurfaceOutgoingLinkCount;
+        sharedSurfaceNullSlotRetained =
+            sharedSurfaceNullSlotRetained
+            || (link.pointerOrdinal == 0u
+                && link.targetNodeIndex == -1);
+    }
+}
+t.expect(sharedUnsupportedSurfaceParsed
+             && sharedUnsupportedSurfaceProjected
+             && sharedUnsupportedSurfaceReport.bodyCount == 1u
+             && sharedUnsupportedSurfaceReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && sharedUnsupportedSurfaceProjections.size() == 1u
+             && sharedUnsupportedSurfaceProjections.front()
+                    .wireframe.faces.size() == 2u
+             && sharedUnsupportedSurfaceProjections.front()
+                    .report.unsupportedSurfaceNodeCount == 1u
+             && sharedSurfaceReachableCount == 1u
+             && sharedSurfaceFaceLinkCount == 2u
+             && sharedSurfaceFaceLinksMatch
+             && sharedSurfaceOutgoingLinkCount == 1u
+             && sharedSurfaceNullSlotRetained
+             && std::all_of(
+                 sharedUnsupportedSurfaceProjections.front()
+                     .wireframe.faces.begin(),
+                 sharedUnsupportedSurfaceProjections.front()
+                     .wireframe.faces.end(),
+                 [](const DRW_AcisFace& face) {
+                     return face.surfaceType == DRW_AcisSurface::Spline
+                         && !face.hasSurface;
+                 })
+             && !sharedUnsupportedSurfaceProjections.front()
+                    .report.brepValidityChecked,
+         "SAB 21800 shared unsupported surface is counted once with incoming links and its raw null pointer row retained");
+
+AcisGraphFixture noUnsupportedSurfaceRowFixture =
+    sharedUnsupportedSurfaceFixture;
+DRW_SabRecord& noUnsupportedSurfaceRow =
+    noUnsupportedSurfaceRowFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+const std::size_t surfacePointerCount = static_cast<std::size_t>(
+    std::count_if(noUnsupportedSurfaceRow.tokens.begin(),
+                  noUnsupportedSurfaceRow.tokens.end(),
+                  [](const DRW_SabToken& token) {
+                      return token.tag == DRW_SabTag::Pointer;
+                  }));
+noUnsupportedSurfaceRow.tokens.erase(
+    std::remove_if(noUnsupportedSurfaceRow.tokens.begin(),
+                   noUnsupportedSurfaceRow.tokens.end(),
+                   [](const DRW_SabToken& token) {
+                       return token.tag == DRW_SabTag::Pointer;
+                   }),
+    noUnsupportedSurfaceRow.tokens.end());
+const std::vector<std::uint8_t> noUnsupportedSurfaceRowBytes =
+    sab21800FromGraph(noUnsupportedSurfaceRowFixture.data);
+DRW_SabData parsedNoUnsupportedSurfaceRow;
+const bool noUnsupportedSurfaceRowParsed =
+    !noUnsupportedSurfaceRowBytes.empty()
+    && drw_parseSab(noUnsupportedSurfaceRowBytes.data(),
+                    noUnsupportedSurfaceRowBytes.size(),
+                    parsedNoUnsupportedSurfaceRow);
+const DRW_AcisModel noUnsupportedSurfaceRowModel =
+    drw_buildAcisModel(parsedNoUnsupportedSurfaceRow);
+const auto minimumOutputBudget = [](const DRW_AcisModel& model) {
+    const std::size_t invalidBudget =
+        std::numeric_limits<std::size_t>::max();
+    DRW_SabParseLimits defaults;
+    std::size_t low = 0u;
+    std::size_t high = defaults.maxOutputItems;
+    while (low < high) {
+        const std::size_t candidate = low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        limits.maxOutputItems = candidate;
+        std::vector<DRW_AcisBodyProjection> projections;
+        DRW_AcisRootedProjectionReport report;
+        if (drw_extractAcisBodyWireframes(model, projections, report,
+                                          limits)) {
+            high = candidate;
+        } else if (report.failure
+                   == DRW_AcisProjectionFailure::ResourceLimit) {
+            low = candidate + 1u;
+        } else {
+            return invalidBudget;
+        }
+    }
+    DRW_SabParseLimits exactLimits;
+    exactLimits.maxOutputItems = low;
+    std::vector<DRW_AcisBodyProjection> exactProjections;
+    DRW_AcisRootedProjectionReport exactReport;
+    return drw_extractAcisBodyWireframes(
+               model, exactProjections, exactReport, exactLimits)
+        ? low : invalidBudget;
+};
+const DRW_AcisModel complexCoedgeIdentityModel =
+    drw_buildAcisModel(complexFixture.data);
+const std::size_t complexCoedgeIdentityBudget =
+    minimumOutputBudget(complexCoedgeIdentityModel);
+DRW_SabParseLimits exactComplexCoedgeIdentityBudget;
+exactComplexCoedgeIdentityBudget.maxOutputItems =
+    complexCoedgeIdentityBudget;
+std::vector<DRW_AcisBodyProjection> exactComplexCoedgeIdentityProjections;
+DRW_AcisRootedProjectionReport exactComplexCoedgeIdentityReport;
+const bool exactComplexCoedgeIdentityProjected =
+    complexCoedgeIdentityBudget != std::numeric_limits<std::size_t>::max()
+    && drw_extractAcisBodyWireframes(
+        complexCoedgeIdentityModel,
+        exactComplexCoedgeIdentityProjections,
+        exactComplexCoedgeIdentityReport,
+        exactComplexCoedgeIdentityBudget);
+DRW_SabParseLimits oneUnderComplexCoedgeIdentityBudget;
+if (complexCoedgeIdentityBudget
+        != std::numeric_limits<std::size_t>::max()
+    && complexCoedgeIdentityBudget > 0u) {
+    oneUnderComplexCoedgeIdentityBudget.maxOutputItems =
+        complexCoedgeIdentityBudget - 1u;
+}
+std::vector<DRW_AcisBodyProjection>
+    rejectedComplexCoedgeIdentityProjections(1u);
+DRW_AcisRootedProjectionReport rejectedComplexCoedgeIdentityReport;
+const bool oneUnderComplexCoedgeIdentityProjected =
+    drw_extractAcisBodyWireframes(
+        complexCoedgeIdentityModel,
+        rejectedComplexCoedgeIdentityProjections,
+        rejectedComplexCoedgeIdentityReport,
+        oneUnderComplexCoedgeIdentityBudget);
+t.expect(exactComplexCoedgeIdentityProjected
+             && exactComplexCoedgeIdentityProjections.size() == 1u
+             && !exactComplexCoedgeIdentityProjections.front()
+                     .wireframe.faces.empty()
+             && exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.faces.front().loops[1u]
+                    .coedgeNextNodeIndices
+                == std::vector<int>{thirdCoedge, fourthCoedge,
+                                    root.coedge}
+             && exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.faces.front().loops[1u]
+                    .coedgePreviousNodeIndices
+                == std::vector<int>{fourthCoedge, root.coedge,
+                                    thirdCoedge}
+             && exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.faces.front().loops[1u]
+                    .coedgePartnerNodeIndices
+                == std::vector<int>{secondCoedge, fourthCoedge,
+                                    root.coedge}
+             && !exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.edges.empty()
+             && exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.edges.front()
+                    .coedgePartnerRingNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    thirdCoedge, fourthCoedge}
+             && exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.edges.front()
+                    .coedgePartnerRingNextNodeIndices
+                == std::vector<int>{secondCoedge, thirdCoedge,
+                                    fourthCoedge, root.coedge}
+             && exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.edges.front()
+                    .coedgeEdgeUseNodeIndices
+                == std::vector<int>{root.coedge, secondCoedge,
+                                    fourthCoedge}
+             && !exactComplexCoedgeIdentityProjections.front()
+                    .wireframe.edges.front()
+                    .coedgePartnerRingMatchesEdgeUseIndex
+             && !oneUnderComplexCoedgeIdentityProjected
+             && rejectedComplexCoedgeIdentityProjections.empty()
+             && rejectedComplexCoedgeIdentityReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "ACIS coedge next/previous/partner rows fit the exact output budget and refuse one item below it transactionally");
+const std::size_t noUnsupportedSurfaceRowBudget =
+    minimumOutputBudget(noUnsupportedSurfaceRowModel);
+const std::size_t sharedUnsupportedSurfaceBudget =
+    minimumOutputBudget(sharedUnsupportedSurfaceModel);
+DRW_SabParseLimits oneUnderUnsupportedSurfaceBudget;
+if (sharedUnsupportedSurfaceBudget
+    != std::numeric_limits<std::size_t>::max()
+    && sharedUnsupportedSurfaceBudget > 0u) {
+    oneUnderUnsupportedSurfaceBudget.maxOutputItems =
+        sharedUnsupportedSurfaceBudget - 1u;
+}
+std::vector<DRW_AcisBodyProjection>
+    rejectedUnsupportedSurfaceBudget(1u);
+DRW_AcisRootedProjectionReport rejectedUnsupportedSurfaceBudgetReport;
+const bool oneUnderUnsupportedSurfaceBudgetProjected =
+    drw_extractAcisBodyWireframes(
+        sharedUnsupportedSurfaceModel,
+        rejectedUnsupportedSurfaceBudget,
+        rejectedUnsupportedSurfaceBudgetReport,
+        oneUnderUnsupportedSurfaceBudget);
+t.expect(surfacePointerCount == 1u
+             && noUnsupportedSurfaceRowParsed
+             && noUnsupportedSurfaceRowBudget
+                    != std::numeric_limits<std::size_t>::max()
+             && sharedUnsupportedSurfaceBudget
+                    == noUnsupportedSurfaceRowBudget + 1u
+             && !oneUnderUnsupportedSurfaceBudgetProjected
+             && rejectedUnsupportedSurfaceBudget.empty()
+             && rejectedUnsupportedSurfaceBudgetReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "ACIS rooted projection charges the retained unsupported-surface pointer row and refuses one output item below the exact bound");
+
+AcisGraphFixture noSharedUnsupportedCurveRowFixture =
+    sharedUnsupportedAcrossBodiesFixture;
+DRW_SabRecord& noSharedUnsupportedCurveRow =
+    noSharedUnsupportedCurveRowFixture.data.records[
+        static_cast<std::size_t>(sharedUnsupportedCurve)];
+const std::size_t sharedCurvePointerCount = static_cast<std::size_t>(
+    std::count_if(noSharedUnsupportedCurveRow.tokens.begin(),
+                  noSharedUnsupportedCurveRow.tokens.end(),
+                  [](const DRW_SabToken& token) {
+                      return token.tag == DRW_SabTag::Pointer;
+                  }));
+noSharedUnsupportedCurveRow.tokens.erase(
+    std::remove_if(noSharedUnsupportedCurveRow.tokens.begin(),
+                   noSharedUnsupportedCurveRow.tokens.end(),
+                   [](const DRW_SabToken& token) {
+                       return token.tag == DRW_SabTag::Pointer;
+                   }),
+    noSharedUnsupportedCurveRow.tokens.end());
+const std::vector<std::uint8_t> noSharedUnsupportedCurveRowBytes =
+    sab21800FromGraph(noSharedUnsupportedCurveRowFixture.data);
+DRW_SabData parsedNoSharedUnsupportedCurveRow;
+const bool noSharedUnsupportedCurveRowParsed =
+    !noSharedUnsupportedCurveRowBytes.empty()
+    && drw_parseSab(noSharedUnsupportedCurveRowBytes.data(),
+                    noSharedUnsupportedCurveRowBytes.size(),
+                    parsedNoSharedUnsupportedCurveRow);
+const DRW_AcisModel noSharedUnsupportedCurveRowModel =
+    drw_buildAcisModel(parsedNoSharedUnsupportedCurveRow);
+const std::size_t noSharedUnsupportedCurveRowBudget =
+    minimumOutputBudget(noSharedUnsupportedCurveRowModel);
+const std::size_t sharedUnsupportedAcrossBodiesBudget =
+    minimumOutputBudget(sharedUnsupportedAcrossBodiesModel);
+DRW_SabParseLimits oneUnderSharedUnsupportedAcrossBodiesBudget;
+if (sharedUnsupportedAcrossBodiesBudget
+    != std::numeric_limits<std::size_t>::max()
+    && sharedUnsupportedAcrossBodiesBudget > 0u) {
+    oneUnderSharedUnsupportedAcrossBodiesBudget.maxOutputItems =
+        sharedUnsupportedAcrossBodiesBudget - 1u;
+}
+std::vector<DRW_AcisBodyProjection>
+    rejectedSharedUnsupportedAcrossBodiesBudget(1u);
+DRW_AcisRootedProjectionReport
+    rejectedSharedUnsupportedAcrossBodiesBudgetReport;
+const bool sharedUnsupportedAcrossBodiesWithinOneUnderBudget =
+    drw_extractAcisBodyWireframes(
+        sharedUnsupportedAcrossBodiesModel,
+        rejectedSharedUnsupportedAcrossBodiesBudget,
+        rejectedSharedUnsupportedAcrossBodiesBudgetReport,
+        oneUnderSharedUnsupportedAcrossBodiesBudget);
+t.expect(sharedCurvePointerCount == 1u
+             && noSharedUnsupportedCurveRowParsed
+             && noSharedUnsupportedCurveRowBudget
+                    != std::numeric_limits<std::size_t>::max()
+             && sharedUnsupportedAcrossBodiesBudget
+                    == noSharedUnsupportedCurveRowBudget + 2u
+             && !sharedUnsupportedAcrossBodiesWithinOneUnderBudget
+             && rejectedSharedUnsupportedAcrossBodiesBudget.empty()
+             && rejectedSharedUnsupportedAcrossBodiesBudgetReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "ACIS output budget charges one shared unsupported-curve pointer row per rooted body and refuses one item below the exact bound");
+
+AcisGraphFixture noOrderedUnsupportedCurveRowFixture =
+    orderedUnsupportedCurveFixture;
+DRW_SabRecord& noOrderedUnsupportedCurveRow =
+    noOrderedUnsupportedCurveRowFixture.data.records[
+        static_cast<std::size_t>(orderedUnsupportedCurve)];
+const std::size_t orderedUnsupportedCurvePointerCount =
+    static_cast<std::size_t>(std::count_if(
+        noOrderedUnsupportedCurveRow.tokens.begin(),
+        noOrderedUnsupportedCurveRow.tokens.end(),
+        [](const DRW_SabToken& token) {
+            return token.tag == DRW_SabTag::Pointer;
+        }));
+noOrderedUnsupportedCurveRow.tokens.erase(
+    std::remove_if(noOrderedUnsupportedCurveRow.tokens.begin(),
+                   noOrderedUnsupportedCurveRow.tokens.end(),
+                   [](const DRW_SabToken& token) {
+                       return token.tag == DRW_SabTag::Pointer;
+                   }),
+    noOrderedUnsupportedCurveRow.tokens.end());
+const std::vector<std::uint8_t> noOrderedUnsupportedCurveRowBytes =
+    sab21800FromGraph(noOrderedUnsupportedCurveRowFixture.data);
+DRW_SabData parsedNoOrderedUnsupportedCurveRow;
+const bool noOrderedUnsupportedCurveRowParsed =
+    !noOrderedUnsupportedCurveRowBytes.empty()
+    && drw_parseSab(noOrderedUnsupportedCurveRowBytes.data(),
+                    noOrderedUnsupportedCurveRowBytes.size(),
+                    parsedNoOrderedUnsupportedCurveRow);
+const DRW_AcisModel noOrderedUnsupportedCurveRowModel =
+    drw_buildAcisModel(parsedNoOrderedUnsupportedCurveRow);
+const std::size_t noOrderedUnsupportedCurveRowBudget =
+    minimumOutputBudget(noOrderedUnsupportedCurveRowModel);
+const std::size_t orderedUnsupportedCurveRowBudget =
+    minimumOutputBudget(orderedUnsupportedCurveModel);
+DRW_SabParseLimits oneUnderOrderedUnsupportedCurveRowBudget;
+if (orderedUnsupportedCurveRowBudget
+        != std::numeric_limits<std::size_t>::max()
+    && orderedUnsupportedCurveRowBudget > 0u) {
+    oneUnderOrderedUnsupportedCurveRowBudget.maxOutputItems =
+        orderedUnsupportedCurveRowBudget - 1u;
+}
+std::vector<DRW_AcisBodyProjection>
+    rejectedOrderedUnsupportedCurveRowBudget(1u);
+DRW_AcisRootedProjectionReport
+    rejectedOrderedUnsupportedCurveRowBudgetReport;
+const bool orderedUnsupportedCurveRowFitsOneUnderBudget =
+    drw_extractAcisBodyWireframes(
+        orderedUnsupportedCurveModel,
+        rejectedOrderedUnsupportedCurveRowBudget,
+        rejectedOrderedUnsupportedCurveRowBudgetReport,
+        oneUnderOrderedUnsupportedCurveRowBudget);
+t.expect(orderedUnsupportedCurvePointerCount == 3u
+             && noOrderedUnsupportedCurveRowParsed
+             && noOrderedUnsupportedCurveRowBudget
+                    != std::numeric_limits<std::size_t>::max()
+             && orderedUnsupportedCurveRowBudget
+                    == noOrderedUnsupportedCurveRowBudget + 3u
+             && !orderedUnsupportedCurveRowFitsOneUnderBudget
+             && rejectedOrderedUnsupportedCurveRowBudget.empty()
+             && rejectedOrderedUnsupportedCurveRowBudgetReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "ACIS output budget charges every ordered unsupported-curve pointer slot and refuses one item below the exact bound");
+
+const auto minimumExtractionWorkBudget = [](const DRW_AcisModel& model) {
+    const std::size_t invalidBudget =
+        std::numeric_limits<std::size_t>::max();
+    DRW_SabParseLimits defaults;
+    std::size_t low = 0u;
+    std::size_t high = defaults.maxExtractionWorkUnits;
+    while (low < high) {
+        const std::size_t candidate = low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        limits.maxExtractionWorkUnits = candidate;
+        std::vector<DRW_AcisBodyProjection> projections;
+        DRW_AcisRootedProjectionReport report;
+        if (drw_extractAcisBodyWireframes(model, projections, report,
+                                          limits)) {
+            high = candidate;
+        } else if (report.failure
+                   == DRW_AcisProjectionFailure::ResourceLimit) {
+            low = candidate + 1u;
+        } else {
+            return invalidBudget;
+        }
+    }
+    DRW_SabParseLimits exactLimits;
+    exactLimits.maxExtractionWorkUnits = low;
+    std::vector<DRW_AcisBodyProjection> exactProjections;
+    DRW_AcisRootedProjectionReport exactReport;
+    return drw_extractAcisBodyWireframes(
+               model, exactProjections, exactReport, exactLimits)
+        ? low : invalidBudget;
+};
+const std::size_t noOrderedUnsupportedCurveWorkBudget =
+    minimumExtractionWorkBudget(noOrderedUnsupportedCurveRowModel);
+const std::size_t orderedUnsupportedCurveWorkBudget =
+    minimumExtractionWorkBudget(orderedUnsupportedCurveModel);
+DRW_SabParseLimits oneUnderOrderedUnsupportedCurveWorkBudget;
+if (orderedUnsupportedCurveWorkBudget
+        != std::numeric_limits<std::size_t>::max()
+    && orderedUnsupportedCurveWorkBudget > 0u) {
+    oneUnderOrderedUnsupportedCurveWorkBudget.maxExtractionWorkUnits =
+        orderedUnsupportedCurveWorkBudget - 1u;
+}
+std::vector<DRW_AcisBodyProjection>
+    rejectedOrderedUnsupportedCurveWorkBudget(1u);
+DRW_AcisRootedProjectionReport
+    rejectedOrderedUnsupportedCurveWorkBudgetReport;
+const bool orderedUnsupportedCurveWithinOneUnderWorkBudget =
+    drw_extractAcisBodyWireframes(
+        orderedUnsupportedCurveModel,
+        rejectedOrderedUnsupportedCurveWorkBudget,
+        rejectedOrderedUnsupportedCurveWorkBudgetReport,
+        oneUnderOrderedUnsupportedCurveWorkBudget);
+t.expect(noOrderedUnsupportedCurveWorkBudget
+                != std::numeric_limits<std::size_t>::max()
+             && orderedUnsupportedCurveWorkBudget
+                    == noOrderedUnsupportedCurveWorkBudget + 3u
+             && !orderedUnsupportedCurveWithinOneUnderWorkBudget
+             && rejectedOrderedUnsupportedCurveWorkBudget.empty()
+             && rejectedOrderedUnsupportedCurveWorkBudgetReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "ACIS extraction-work budget charges every ordered unsupported-curve pointer slot and refuses one unit below the exact bound");
+
+wireProjectionWorkLimit = DRW_SabParseLimits();
+wireProjectionWorkLimit.maxExtractionWorkUnits = 0u;
+}
+
+void testAcisRootedBodyProjectionWireSafetyCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const DRW_AcisModel& parsedComplexModel = context.parsedComplexModel;
+    const bool parsedComplexProjected = context.parsedComplexProjected;
+    const DRW_SabParseLimits& wireProjectionWorkLimit = context.wireProjectionWorkLimit;
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+    const int unsupportedCurve = context.unsupportedCurve;
+    const int unsupportedSurface = context.unsupportedSurface;
+std::vector<DRW_AcisBodyProjection> rejectedWireProjections(1u);
+DRW_AcisRootedProjectionReport rejectedWireProjectionReport;
+const bool wireProjectionWithinZeroBudget = drw_extractAcisBodyWireframes(
+    parsedComplexModel, rejectedWireProjections,
+    rejectedWireProjectionReport, wireProjectionWorkLimit);
+t.expect(parsedComplexProjected && !wireProjectionWithinZeroBudget
+             && rejectedWireProjections.empty()
+             && rejectedWireProjectionReport.failure
+                    == DRW_AcisProjectionFailure::ResourceLimit,
+         "parsed complex SAB graph refuses rooted traversal at zero extraction-work budget");
+
+struct WireNonFiniteLocationCase {
+    double value;
+    const char* label;
+};
+const std::array<WireNonFiniteLocationCase, 3> nonFiniteLocationCases {{
+    {std::numeric_limits<double>::quiet_NaN(), "NaN"},
+    {std::numeric_limits<double>::infinity(), "+infinity"},
+    {-std::numeric_limits<double>::infinity(), "-infinity"}
+}};
+const std::array<const char*, 3> coordinateNames {{"x", "y", "z"}};
+for (const WireNonFiniteLocationCase& invalidLocation :
+     nonFiniteLocationCases) {
+    for (std::size_t component = 0u; component < coordinateNames.size();
+         ++component) {
+        AcisGraphFixture invalidLocationFixture = complexFixture;
+        bool locationChanged = false;
+        for (DRW_SabToken& token : invalidLocationFixture.data.records[
+                 static_cast<std::size_t>(root.point0)].tokens) {
+            if (token.tag != DRW_SabTag::LocationVec)
+                continue;
+            if (component == 0u)
+                token.vec.x = invalidLocation.value;
+            else if (component == 1u)
+                token.vec.y = invalidLocation.value;
+            else
+              token.vec.z = invalidLocation.value;
+            locationChanged = true;
+            break;
+        }
+        const std::vector<std::uint8_t> invalidLocationBytes =
+            sab21800FromGraph(invalidLocationFixture.data);
+        DRW_SabData invalidLocationSab;
+        const bool invalidLocationParsed =
+            locationChanged && !invalidLocationBytes.empty() &&
+            drw_parseSab(invalidLocationBytes.data(),
+                         invalidLocationBytes.size(), invalidLocationSab);
+        const DRW_AcisModel invalidLocationModel =
+            drw_buildAcisModel(invalidLocationSab);
+        std::vector<DRW_AcisBodyProjection> invalidLocationProjections(1u);
+        DRW_AcisRootedProjectionReport invalidLocationReport;
+        const bool invalidLocationProjected = drw_extractAcisBodyWireframes(
+            invalidLocationModel, invalidLocationProjections,
+            invalidLocationReport);
+        t.expect(invalidLocationParsed && !invalidLocationProjected &&
+                     invalidLocationProjections.empty() &&
+                     invalidLocationReport.failure ==
+                         DRW_AcisProjectionFailure::InvalidModel &&
+                     invalidLocationReport.failedNodeIndex == root.point0,
+                 std::string("SAB 21800 parser-fed non-finite point ") +
+                     invalidLocation.label + " coordinate " +
+                     coordinateNames[component] +
+                     " refuses rooted projection transactionally");
+    }
+}
+
+for (std::size_t component = 0u; component < coordinateNames.size();
+     ++component) {
+  for (const WireNonFiniteLocationCase &invalidSurfaceOrigin :
+       nonFiniteLocationCases) {
+    AcisGraphFixture invalidSurfaceFixture = complexFixture;
+    double originComponents[] = {0.0, 0.0, 0.0};
+    originComponents[component] = invalidSurfaceOrigin.value;
+    invalidSurfaceFixture.data
+        .records[static_cast<std::size_t>(unsupportedSurface)] = acisRecord(
+        "plane-surface",
+        {acisPointer(-1),
+         acisLocation(originComponents[0], originComponents[1],
+                      originComponents[2]),
+         acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0)});
+    const std::vector<std::uint8_t> invalidSurfaceBytes =
+        sab21800FromGraph(invalidSurfaceFixture.data);
+    DRW_SabData invalidSurfaceSab;
+    const bool invalidSurfaceParsed =
+        !invalidSurfaceBytes.empty() &&
+        drw_parseSab(invalidSurfaceBytes.data(), invalidSurfaceBytes.size(),
+                     invalidSurfaceSab);
+    const DRW_AcisModel invalidSurfaceModel =
+        drw_buildAcisModel(invalidSurfaceSab);
+    std::vector<DRW_AcisBodyProjection> invalidSurfaceProjections(1u);
+    DRW_AcisRootedProjectionReport invalidSurfaceReport;
+    const bool invalidSurfaceProjected = drw_extractAcisBodyWireframes(
+        invalidSurfaceModel, invalidSurfaceProjections,
+        invalidSurfaceReport);
+    t.expect(invalidSurfaceParsed && !invalidSurfaceProjected &&
+                 invalidSurfaceProjections.empty() &&
+                 invalidSurfaceReport.failure ==
+                     DRW_AcisProjectionFailure::InvalidModel &&
+                 invalidSurfaceReport.failedNodeIndex == unsupportedSurface,
+             std::string("SAB 21800 parser-fed non-finite plane origin ") +
+                 coordinateNames[component] + " " +
+                 invalidSurfaceOrigin.label +
+                 " refuses at its surface node transactionally");
+  }
+}
+
+struct WireNonFinitePlaneVectorCase {
+  int tag;
+  std::size_t occurrence;
+  const char *field;
+  double value;
+  const char *label;
+};
+const std::array<WireNonFinitePlaneVectorCase, 6> nonFinitePlaneVectorCases{
+    {{DRW_SabTag::DirectionVec, 0u, "normal",
+      std::numeric_limits<double>::quiet_NaN(), "NaN"},
+     {DRW_SabTag::DirectionVec, 0u, "normal",
+      std::numeric_limits<double>::infinity(), "+infinity"},
+     {DRW_SabTag::DirectionVec, 0u, "normal",
+      -std::numeric_limits<double>::infinity(), "-infinity"},
+     {DRW_SabTag::DirectionVec, 1u, "U direction",
+      std::numeric_limits<double>::quiet_NaN(), "NaN"},
+     {DRW_SabTag::DirectionVec, 1u, "U direction",
+      std::numeric_limits<double>::infinity(), "+infinity"},
+     {DRW_SabTag::DirectionVec, 1u, "U direction",
+      -std::numeric_limits<double>::infinity(), "-infinity"}}};
+for (std::size_t component = 0u; component < coordinateNames.size();
+     ++component) {
+  for (const WireNonFinitePlaneVectorCase &invalidPlaneVector :
+       nonFinitePlaneVectorCases) {
+    AcisGraphFixture invalidPlaneVectorFixture = complexFixture;
+    DRW_SabRecord &planeRecord =
+        invalidPlaneVectorFixture.data
+            .records[static_cast<std::size_t>(unsupportedSurface)];
+    planeRecord = acisRecord("plane-surface",
+                             {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
+                              acisDirection(0.0, 0.0, 1.0),
+                              acisDirection(1.0, 0.0, 0.0)});
+    std::size_t matchingVectors = 0;
+    bool vectorChanged = false;
+    for (DRW_SabToken &token : planeRecord.tokens) {
+      if (token.tag != invalidPlaneVector.tag)
+        continue;
+      if (matchingVectors++ == invalidPlaneVector.occurrence) {
+        if (component == 0u)
+          token.vec.x = invalidPlaneVector.value;
+        else if (component == 1u)
+          token.vec.y = invalidPlaneVector.value;
+        else
+          token.vec.z = invalidPlaneVector.value;
+        vectorChanged = true;
+        break;
+      }
+    }
+    const std::vector<std::uint8_t> invalidPlaneVectorBytes =
+        sab21800FromGraph(invalidPlaneVectorFixture.data);
+    DRW_SabData invalidPlaneVectorSab;
+    const bool invalidPlaneVectorParsed =
+        vectorChanged && !invalidPlaneVectorBytes.empty() &&
+        drw_parseSab(invalidPlaneVectorBytes.data(),
+                     invalidPlaneVectorBytes.size(), invalidPlaneVectorSab);
+    const DRW_AcisModel invalidPlaneVectorModel =
+        drw_buildAcisModel(invalidPlaneVectorSab);
+    std::vector<DRW_AcisBodyProjection> invalidPlaneVectorProjections(1u);
+    DRW_AcisRootedProjectionReport invalidPlaneVectorReport;
+    const bool invalidPlaneVectorProjected = drw_extractAcisBodyWireframes(
+        invalidPlaneVectorModel, invalidPlaneVectorProjections,
+        invalidPlaneVectorReport);
+    t.expect(
+        invalidPlaneVectorParsed && !invalidPlaneVectorProjected &&
+            invalidPlaneVectorProjections.empty() &&
+            invalidPlaneVectorReport.failure ==
+                DRW_AcisProjectionFailure::InvalidModel &&
+            invalidPlaneVectorReport.failedNodeIndex == unsupportedSurface,
+        std::string("SAB 21800 parser-fed non-finite plane ") +
+            invalidPlaneVector.field + " " + coordinateNames[component] +
+            " " + invalidPlaneVector.label +
+            " refuses at its surface node transactionally");
+  }
+}
+
+struct WireNonFiniteStraightCurveVectorCase {
+  int tag;
+  std::size_t occurrence;
+  const char *field;
+  double value;
+  const char *label;
+};
+const std::array<WireNonFiniteStraightCurveVectorCase, 6>
+    nonFiniteStraightCurveVectorCases{
+        {{DRW_SabTag::LocationVec, 0u, "origin",
+          std::numeric_limits<double>::quiet_NaN(), "NaN"},
+         {DRW_SabTag::LocationVec, 0u, "origin",
+          std::numeric_limits<double>::infinity(), "+infinity"},
+         {DRW_SabTag::LocationVec, 0u, "origin",
+          -std::numeric_limits<double>::infinity(), "-infinity"},
+         {DRW_SabTag::DirectionVec, 0u, "direction",
+          std::numeric_limits<double>::quiet_NaN(), "NaN"},
+         {DRW_SabTag::DirectionVec, 0u, "direction",
+          std::numeric_limits<double>::infinity(), "+infinity"},
+         {DRW_SabTag::DirectionVec, 0u, "direction",
+          -std::numeric_limits<double>::infinity(), "-infinity"}}};
+for (std::size_t component = 0u; component < coordinateNames.size();
+     ++component) {
+  for (const WireNonFiniteStraightCurveVectorCase &invalidCurveVector :
+       nonFiniteStraightCurveVectorCases) {
+    AcisGraphFixture invalidCurveVectorFixture = complexFixture;
+    DRW_SabRecord &curveRecord =
+        invalidCurveVectorFixture.data
+            .records[static_cast<std::size_t>(unsupportedCurve)];
+    curveRecord = acisRecord(
+        "straight-curve", {acisPointer(-1), acisLocation(10.0, 20.0, 30.0),
+                           acisDirection(1.0, 0.0, 0.0)});
+    std::size_t matchingVectors = 0;
+    bool vectorChanged = false;
+    for (DRW_SabToken &token : curveRecord.tokens) {
+      if (token.tag != invalidCurveVector.tag)
+        continue;
+      if (matchingVectors++ == invalidCurveVector.occurrence) {
+        if (component == 0u)
+          token.vec.x = invalidCurveVector.value;
+        else if (component == 1u)
+          token.vec.y = invalidCurveVector.value;
+        else
+          token.vec.z = invalidCurveVector.value;
+        vectorChanged = true;
+        break;
+      }
+    }
+    const std::vector<std::uint8_t> invalidCurveVectorBytes =
+        sab21800FromGraph(invalidCurveVectorFixture.data);
+    DRW_SabData invalidCurveVectorSab;
+    const bool invalidCurveVectorParsed =
+        vectorChanged && !invalidCurveVectorBytes.empty() &&
+        drw_parseSab(invalidCurveVectorBytes.data(),
+                     invalidCurveVectorBytes.size(), invalidCurveVectorSab);
+    const DRW_AcisModel invalidCurveVectorModel =
+        drw_buildAcisModel(invalidCurveVectorSab);
+    std::vector<DRW_AcisBodyProjection> invalidCurveVectorProjections(1u);
+    DRW_AcisRootedProjectionReport invalidCurveVectorReport;
+    const bool invalidCurveVectorProjected = drw_extractAcisBodyWireframes(
+        invalidCurveVectorModel, invalidCurveVectorProjections,
+        invalidCurveVectorReport);
+    t.expect(
+        invalidCurveVectorParsed && !invalidCurveVectorProjected &&
+            invalidCurveVectorProjections.empty() &&
+            invalidCurveVectorReport.failure ==
+                DRW_AcisProjectionFailure::InvalidModel &&
+            invalidCurveVectorReport.failedNodeIndex == unsupportedCurve,
+        std::string("SAB 21800 parser-fed non-finite straight-curve ") +
+            invalidCurveVector.field + " " + coordinateNames[component] +
+            " " + invalidCurveVector.label +
+            " refuses rooted projection transactionally");
+  }
+}
+
+struct WireEllipseFiniteField {
+  int tag;
+  std::size_t occurrence;
+  int component;
+  const char *name;
+};
+const std::array<WireEllipseFiniteField, 10> ellipseFiniteFields{
+    {{DRW_SabTag::LocationVec, 0u, 0, "center"},
+     {DRW_SabTag::LocationVec, 0u, 1, "center"},
+     {DRW_SabTag::LocationVec, 0u, 2, "center"},
+     {DRW_SabTag::DirectionVec, 0u, 0, "normal"},
+     {DRW_SabTag::DirectionVec, 0u, 1, "normal"},
+     {DRW_SabTag::DirectionVec, 0u, 2, "normal"},
+     {DRW_SabTag::DirectionVec, 1u, 0, "major axis"},
+     {DRW_SabTag::DirectionVec, 1u, 1, "major axis"},
+     {DRW_SabTag::DirectionVec, 1u, 2, "major axis"},
+     {DRW_SabTag::Double, 0u, -1, "ratio"}}};
+for (const WireEllipseFiniteField &finiteField : ellipseFiniteFields) {
+  for (const WireNonFiniteLocationCase &invalidValue :
+       nonFiniteLocationCases) {
+    AcisGraphFixture invalidEllipseFixture = complexFixture;
+    DRW_SabRecord &ellipseRecord =
+        invalidEllipseFixture.data
+            .records[static_cast<std::size_t>(unsupportedCurve)];
+    ellipseRecord = acisRecord(
+        "ellipse-curve", {acisPointer(-1), acisLocation(0.0, 0.0, 5.0),
+                          acisDirection(0.0, 0.0, 1.0),
+                          acisDirection(3.0, 0.0, 0.0), acisDouble(0.5)});
+    std::size_t matchingFields = 0;
+    bool fieldChanged = false;
+    for (DRW_SabToken &token : ellipseRecord.tokens) {
+      if (token.tag != finiteField.tag)
+        continue;
+      if (matchingFields++ != finiteField.occurrence)
+        continue;
+      if (finiteField.component < 0) {
+        token.dval = invalidValue.value;
+      } else if (finiteField.component == 0) {
+        token.vec.x = invalidValue.value;
+      } else if (finiteField.component == 1) {
+        token.vec.y = invalidValue.value;
+      } else {
+        token.vec.z = invalidValue.value;
+      }
+      fieldChanged = true;
+      break;
+    }
+    const std::vector<std::uint8_t> invalidEllipseBytes =
+        sab21800FromGraph(invalidEllipseFixture.data);
+    DRW_SabData invalidEllipseSab;
+    const bool invalidEllipseParsed =
+        fieldChanged && !invalidEllipseBytes.empty() &&
+        drw_parseSab(invalidEllipseBytes.data(), invalidEllipseBytes.size(),
+                     invalidEllipseSab);
+    const DRW_AcisModel invalidEllipseModel =
+        drw_buildAcisModel(invalidEllipseSab);
+    std::vector<DRW_AcisBodyProjection> invalidEllipseProjections(1u);
+    DRW_AcisRootedProjectionReport invalidEllipseReport;
+    const bool invalidEllipseProjected = drw_extractAcisBodyWireframes(
+        invalidEllipseModel, invalidEllipseProjections,
+        invalidEllipseReport);
+    t.expect(invalidEllipseParsed && !invalidEllipseProjected &&
+                 invalidEllipseProjections.empty() &&
+                 invalidEllipseReport.failure ==
+                     DRW_AcisProjectionFailure::InvalidModel &&
+                 invalidEllipseReport.failedNodeIndex == unsupportedCurve,
+             std::string("SAB 21800 parser-fed non-finite ellipse ") +
+                 finiteField.name + " " +
+                 (finiteField.component >= 0
+                      ? coordinateNames[static_cast<std::size_t>(
+                            finiteField.component)] +
+                            std::string(" ")
+                      : std::string()) +
+                 invalidValue.label +
+                 " refuses rooted projection transactionally");
+  }
+}
+
+struct WireSurfaceFiniteField {
+  const char *surfaceType;
+  int tag;
+  std::size_t occurrence;
+  bool vector;
+  const char *name;
+};
+const std::array<WireSurfaceFiniteField, 11> surfaceFiniteFields{
+    {{"cone-surface", DRW_SabTag::LocationVec, 0u, true, "origin"},
+     {"cone-surface", DRW_SabTag::DirectionVec, 0u, true, "axis"},
+     {"cone-surface", DRW_SabTag::DirectionVec, 1u, true, "major axis"},
+     {"cone-surface", DRW_SabTag::Double, 0u, false, "ratio"},
+     {"cone-surface", DRW_SabTag::Double, 1u, false, "sine angle"},
+     {"cone-surface", DRW_SabTag::Double, 2u, false, "cosine angle"},
+     {"torus-surface", DRW_SabTag::LocationVec, 0u, true, "center"},
+     {"torus-surface", DRW_SabTag::DirectionVec, 0u, true, "axis"},
+     {"torus-surface", DRW_SabTag::Double, 0u, false, "major radius"},
+     {"torus-surface", DRW_SabTag::Double, 1u, false, "minor radius"},
+     {"torus-surface", DRW_SabTag::DirectionVec, 1u, true, "U direction"}}};
+for (const WireSurfaceFiniteField &finiteField : surfaceFiniteFields) {
+  const std::size_t componentCount =
+      finiteField.vector ? coordinateNames.size() : 1u;
+  for (std::size_t component = 0u; component < componentCount;
+       ++component) {
+    for (const WireNonFiniteLocationCase &invalidValue :
+         nonFiniteLocationCases) {
+      AcisGraphFixture invalidSurfaceFixture = complexFixture;
+      std::vector<DRW_SabToken> surfaceTokens{acisPointer(-1)};
+      if (std::string(finiteField.surfaceType) == "cone-surface") {
+        surfaceTokens.insert(surfaceTokens.end(),
+                             {acisLocation(0.0, 0.0, 0.0),
+                              acisDirection(0.0, 0.0, 1.0),
+                              acisDirection(1.0, 0.0, 0.0), acisDouble(0.5),
+                              acisDouble(0.3), acisDouble(0.95)});
+      } else if (std::string(finiteField.surfaceType) == "torus-surface") {
+        surfaceTokens.insert(surfaceTokens.end(),
+                             {acisLocation(0.0, 0.0, 0.0),
+                              acisDirection(0.0, 0.0, 1.0),
+                              acisDouble(10.0), acisDouble(2.0),
+                              acisDirection(1.0, 0.0, 0.0)});
+      } else {
+        surfaceTokens.insert(surfaceTokens.end(),
+                             {acisLocation(0.0, 0.0, 0.0),
+                              acisDirection(0.0, 0.0, 1.0),
+                              acisDouble(10.0), acisDouble(2.0)});
+      }
+      DRW_SabRecord &surfaceRecord =
+          invalidSurfaceFixture.data
+              .records[static_cast<std::size_t>(unsupportedSurface)];
+      surfaceRecord =
+          acisRecord(finiteField.surfaceType, std::move(surfaceTokens));
+      std::size_t matchingFields = 0;
+      bool fieldChanged = false;
+      for (DRW_SabToken &token : surfaceRecord.tokens) {
+        if (token.tag != finiteField.tag)
+          continue;
+        if (matchingFields++ != finiteField.occurrence)
+          continue;
+        if (!finiteField.vector)
+          token.dval = invalidValue.value;
+        else if (component == 0u)
+          token.vec.x = invalidValue.value;
+        else if (component == 1u)
+          token.vec.y = invalidValue.value;
+        else
+          token.vec.z = invalidValue.value;
+        fieldChanged = true;
+        break;
+      }
+      const std::vector<std::uint8_t> invalidSurfaceBytes =
+          sab21800FromGraph(invalidSurfaceFixture.data);
+      DRW_SabData invalidSurfaceSab;
+      const bool invalidSurfaceParsed =
+          fieldChanged && !invalidSurfaceBytes.empty() &&
+          drw_parseSab(invalidSurfaceBytes.data(),
+                       invalidSurfaceBytes.size(), invalidSurfaceSab);
+      const DRW_AcisModel invalidSurfaceModel =
+          drw_buildAcisModel(invalidSurfaceSab);
+      std::vector<DRW_AcisBodyProjection> invalidSurfaceProjections(1u);
+      DRW_AcisRootedProjectionReport invalidSurfaceReport;
+      const bool invalidSurfaceProjected = drw_extractAcisBodyWireframes(
+          invalidSurfaceModel, invalidSurfaceProjections,
+          invalidSurfaceReport);
+      t.expect(invalidSurfaceParsed && !invalidSurfaceProjected &&
+                   invalidSurfaceProjections.empty() &&
+                   invalidSurfaceReport.failure ==
+                       DRW_AcisProjectionFailure::InvalidModel &&
+                   invalidSurfaceReport.failedNodeIndex ==
+                       unsupportedSurface,
+               std::string("SAB 21800 parser-fed non-finite ") +
+                   finiteField.surfaceType + " " + finiteField.name +
+                   (finiteField.vector
+                        ? std::string(" ") + coordinateNames[component]
+                        : std::string()) +
+                   " " + invalidValue.label +
+                   " refuses at its surface node transactionally");
+    }
+  }
+}
+
+for (std::size_t controlPointComponent = 0u; controlPointComponent < 6u;
+     ++controlPointComponent) {
+  for (const WireNonFiniteLocationCase &invalidValue :
+       nonFiniteLocationCases) {
+    AcisGraphFixture invalidIntcurveFixture = complexFixture;
+    DRW_SabRecord &intcurveRecord =
+        invalidIntcurveFixture.data
+            .records[static_cast<std::size_t>(unsupportedCurve)];
+    intcurveRecord =
+        acisRecord("intcurve-curve",
+                   {acisPointer(-1), acisEntityType("nubs"), acisInteger(2),
+                    acisDouble(0.0), acisDouble(1.0), acisDouble(7.0),
+                    acisDouble(8.0), acisDouble(9.0), acisDouble(10.0),
+                    acisDouble(11.0), acisDouble(12.0)});
+    std::size_t doubleOccurrence = 0u;
+    bool controlPointChanged = false;
+    for (DRW_SabToken &token : intcurveRecord.tokens) {
+      if (token.tag != DRW_SabTag::Double)
+        continue;
+      const std::size_t currentDouble = doubleOccurrence++;
+      if (currentDouble != controlPointComponent + 2u)
+        continue;
+      token.dval = invalidValue.value;
+      controlPointChanged = true;
+      break;
+    }
+    const std::vector<std::uint8_t> invalidIntcurveBytes =
+        sab21800FromGraph(invalidIntcurveFixture.data);
+    DRW_SabData invalidIntcurveSab;
+    const bool invalidIntcurveParsed =
+        controlPointChanged && !invalidIntcurveBytes.empty() &&
+        drw_parseSab(invalidIntcurveBytes.data(),
+                     invalidIntcurveBytes.size(), invalidIntcurveSab);
+    const DRW_AcisModel invalidIntcurveModel =
+        drw_buildAcisModel(invalidIntcurveSab);
+    std::vector<DRW_AcisBodyProjection> invalidIntcurveProjections(1u);
+    DRW_AcisRootedProjectionReport invalidIntcurveReport;
+    const bool invalidIntcurveProjected = drw_extractAcisBodyWireframes(
+        invalidIntcurveModel, invalidIntcurveProjections,
+        invalidIntcurveReport);
+    const std::string intcurveLabel =
+        std::string("SAB 21800 parser-fed non-finite intcurve ") +
+        "control point component " + std::to_string(controlPointComponent) +
+        " " + invalidValue.label;
+    t.expect(controlPointChanged,
+             intcurveLabel + " targets a control-point token");
+    t.expect(invalidIntcurveParsed, intcurveLabel + " parses and builds");
+    t.expect(!invalidIntcurveProjected &&
+                 invalidIntcurveProjections.empty() &&
+                 invalidIntcurveReport.failure ==
+                     DRW_AcisProjectionFailure::InvalidModel &&
+                 invalidIntcurveReport.failedNodeIndex == unsupportedCurve,
+             intcurveLabel + " refuses rooted projection transactionally");
+  }
+}
+
+struct WireNonFiniteTransformCase {
+    const char* value;
+    const char* label;
+};
+const std::array<WireNonFiniteTransformCase, 3> nonFiniteTransformCases {{
+    {"nan", "NaN"}, {"inf", "+infinity"}, {"-inf", "-infinity"}
+}};
+const auto checkNonFiniteTransformCandidate = [
+    &t, &complexFixture, &root](
+        std::size_t componentCount, std::size_t componentIndex,
+        const WireNonFiniteTransformCase& invalidTransform) {
+        AcisGraphFixture invalidTransformFixture = complexFixture;
+        std::string transformLiteral;
+        for (std::size_t index = 0u; index < componentCount; ++index) {
+            if (index != 0u)
+                transformLiteral += ' ';
+            transformLiteral += index == componentIndex
+                ? invalidTransform.value
+                : std::to_string(index + 1u);
+        }
+        bool transformLiteralChanged = false;
+        for (DRW_SabToken& token : invalidTransformFixture.data.records[
+                 static_cast<std::size_t>(root.transform)].tokens) {
+            if (token.tag == DRW_SabTag::LiteralStr) {
+                token.sval = transformLiteral;
+                transformLiteralChanged = true;
+                break;
+            }
+        }
+        const std::vector<std::uint8_t> invalidTransformBytes =
+            sab21800FromGraph(invalidTransformFixture.data);
+        DRW_SabData invalidTransformSab;
+        const bool invalidTransformParsed = transformLiteralChanged
+            && !invalidTransformBytes.empty()
+            && drw_parseSab(invalidTransformBytes.data(),
+                            invalidTransformBytes.size(),
+                            invalidTransformSab);
+        const DRW_AcisModel invalidTransformModel =
+            drw_buildAcisModel(invalidTransformSab);
+        std::vector<DRW_AcisBodyProjection> invalidTransformProjections;
+        DRW_AcisRootedProjectionReport invalidTransformReport;
+        const bool invalidTransformProjected = drw_extractAcisBodyWireframes(
+            invalidTransformModel, invalidTransformProjections,
+            invalidTransformReport);
+        const bool transformCandidateRefused = invalidTransformProjected
+            && invalidTransformProjections.size() == 1u
+            && invalidTransformProjections.front().transform.state
+                == DRW_AcisTransformState::Invalid
+            && invalidTransformProjections.front().transform
+                .rawLiteralPresent
+            && invalidTransformProjections.front().transform.rawLiteral
+                == transformLiteral
+            && invalidTransformProjections.front().transform
+                .rawLiteralTokenIndex == 3u
+            && !invalidTransformProjections.front().transform
+                .candidateComponentsPresent
+            && !invalidTransformProjections.front().report
+                .bodyTransformsApplied
+            && invalidTransformReport.failure
+                == DRW_AcisProjectionFailure::NoFailure;
+        t.expect(invalidTransformParsed && transformCandidateRefused,
+                 std::string("SAB 21800 parser-fed non-finite transform ")
+                     + "component " + std::to_string(componentIndex + 1u)
+                     + " of " + std::to_string(componentCount) + " "
+                     + invalidTransform.label
+                     + " remains raw and unapplied with an invalid candidate state");
+};
+for (std::size_t componentIndex = 0u; componentIndex < 12u;
+     ++componentIndex) {
+    for (const WireNonFiniteTransformCase& invalidTransform :
+         nonFiniteTransformCases) {
+        checkNonFiniteTransformCandidate(
+            12u, componentIndex, invalidTransform);
+    }
+}
+for (const WireNonFiniteTransformCase& invalidTransform :
+     nonFiniteTransformCases) {
+    checkNonFiniteTransformCandidate(13u, 12u, invalidTransform);
+}
+
+}
+
+void testAcisRootedBodyProjectionTransformCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+AcisGraphFixture overlongTransformFixture = complexFixture;
+std::string overlongTransformLiteral;
+for (std::size_t index = 0u; index < 14u; ++index) {
+    if (index != 0u)
+        overlongTransformLiteral += ' ';
+    overlongTransformLiteral += std::to_string(index + 1u);
+}
+bool overlongTransformLiteralChanged = false;
+for (DRW_SabToken& token : overlongTransformFixture.data.records[
+         static_cast<std::size_t>(root.transform)].tokens) {
+    if (token.tag == DRW_SabTag::LiteralStr) {
+        token.sval = overlongTransformLiteral;
+        overlongTransformLiteralChanged = true;
+        break;
+    }
+}
+const std::vector<std::uint8_t> overlongTransformBytes =
+    sab21800FromGraph(overlongTransformFixture.data);
+DRW_SabData overlongTransformSab;
+const bool overlongTransformParsed = overlongTransformLiteralChanged
+    && !overlongTransformBytes.empty()
+    && drw_parseSab(overlongTransformBytes.data(),
+                    overlongTransformBytes.size(), overlongTransformSab);
+const DRW_AcisModel overlongTransformModel =
+    drw_buildAcisModel(overlongTransformSab);
+std::vector<DRW_AcisBodyProjection> overlongTransformProjections;
+DRW_AcisRootedProjectionReport overlongTransformReport;
+const bool overlongTransformProjected = drw_extractAcisBodyWireframes(
+    overlongTransformModel, overlongTransformProjections,
+    overlongTransformReport);
+t.expect(overlongTransformParsed && overlongTransformProjected
+             && overlongTransformProjections.size() == 1u
+             && overlongTransformReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && overlongTransformProjections.front().transform.state
+                    == DRW_AcisTransformState::Invalid
+             && overlongTransformProjections.front().transform
+                    .rawLiteralPresent
+             && overlongTransformProjections.front().transform.rawLiteral
+                    == overlongTransformLiteral
+             && overlongTransformProjections.front().transform
+                    .rawLiteralTokenIndex == 3u
+             && !overlongTransformProjections.front().transform
+                    .candidateComponentsPresent
+             && !overlongTransformProjections.front().report
+                    .bodyTransformsApplied,
+         "SAB 21800 parser-fed 14-value transform candidate remains raw and invalid");
+
+AcisGraphFixture vectorTransformFixture = complexFixture;
+vectorTransformFixture.data.records[
+    static_cast<std::size_t>(root.transform)].tokens = {
+        acisEntityType("transform"),
+        acisLocation(1.0, 0.0, 0.0),
+        acisLocation(0.0, 1.0, 0.0),
+        acisLocation(0.0, 0.0, 1.0),
+        acisLocation(11.0, 12.0, 13.0),
+        acisDouble(0.5), acisLiteral("rotation-hint")};
+const std::vector<std::uint8_t> vectorTransformBytes =
+    sab21800FromGraph(vectorTransformFixture.data);
+DRW_SabData vectorTransformSab;
+const bool vectorTransformParsed = !vectorTransformBytes.empty()
+    && drw_parseSab(vectorTransformBytes.data(),
+                    vectorTransformBytes.size(), vectorTransformSab);
+const DRW_AcisModel vectorTransformModel =
+    drw_buildAcisModel(vectorTransformSab);
+std::vector<DRW_AcisBodyProjection> vectorTransformProjections;
+DRW_AcisRootedProjectionReport vectorTransformReport;
+const bool vectorTransformProjected = drw_extractAcisBodyWireframes(
+    vectorTransformModel, vectorTransformProjections,
+    vectorTransformReport);
+const DRW_AcisTransformObservation* parsedVectorTransform =
+    vectorTransformProjections.size() == 1u
+        ? &vectorTransformProjections.front().transform : nullptr;
+t.expect(vectorTransformParsed,
+         "SAB 21800 parser accepts generated vector transform grammar");
+t.expect(vectorTransformProjected && parsedVectorTransform != nullptr
+             && vectorTransformReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && !vectorTransformProjections.front()
+                    .report.bodyTransformsApplied,
+         "SAB 21800 vector transform remains an unapplied structural projection");
+t.expect(parsedVectorTransform != nullptr
+             && parsedVectorTransform->state
+                    == DRW_AcisTransformState::UnsupportedVariant
+             && parsedVectorTransform->rawLiteralPresent
+             && parsedVectorTransform->rawLiteral == "rotation-hint"
+             && parsedVectorTransform->rawLiteralTokenIndex == 8u
+             && !parsedVectorTransform->candidateComponentsPresent,
+         "SAB 21800 vector transform classifies the raw hint as unsupported without a numeric candidate");
+t.expect(parsedVectorTransform != nullptr
+             && parsedVectorTransform->rawTokens.size() == 9u
+             && parsedVectorTransform->rawTokens[0].tag
+                    == DRW_SabTag::EntityType
+             && parsedVectorTransform->rawTokens[1].tag
+                    == DRW_SabTag::Pointer
+             && parsedVectorTransform->rawTokens[2].tag == DRW_SabTag::Int
+             && parsedVectorTransform->rawTokens[3].tag
+                    == DRW_SabTag::LocationVec
+             && parsedVectorTransform->rawTokens[4].tag
+                    == DRW_SabTag::LocationVec
+             && parsedVectorTransform->rawTokens[5].tag
+                    == DRW_SabTag::LocationVec
+             && parsedVectorTransform->rawTokens[6].tag
+                    == DRW_SabTag::LocationVec
+             && parsedVectorTransform->rawTokens[7].tag
+                    == DRW_SabTag::Double
+             && parsedVectorTransform->rawTokens[8].tag
+                    == DRW_SabTag::LiteralStr
+             && acisCoordNear(parsedVectorTransform->rawTokens[6].vec,
+                              11.0, 12.0, 13.0)
+             && std::fabs(parsedVectorTransform->rawTokens[7].dval - 0.5)
+                    < 1e-9,
+         "SAB 21800 vector transform preserves common header and semantic token order");
+
+AcisGraphFixture nonFiniteVectorTransformFixture = vectorTransformFixture;
+std::vector<DRW_SabToken>& nonFiniteVectorTransformTokens =
+    nonFiniteVectorTransformFixture.data.records[
+        static_cast<std::size_t>(root.transform)].tokens;
+nonFiniteVectorTransformTokens[1].vec.x =
+    std::numeric_limits<double>::quiet_NaN();
+nonFiniteVectorTransformTokens[5].dval =
+    std::numeric_limits<double>::infinity();
+const std::vector<std::uint8_t> nonFiniteVectorTransformBytes =
+    sab21800FromGraph(nonFiniteVectorTransformFixture.data);
+DRW_SabData nonFiniteVectorTransformSab;
+const bool nonFiniteVectorTransformParsed =
+    !nonFiniteVectorTransformBytes.empty()
+    && drw_parseSab(nonFiniteVectorTransformBytes.data(),
+                    nonFiniteVectorTransformBytes.size(),
+                    nonFiniteVectorTransformSab);
+const DRW_AcisModel nonFiniteVectorTransformModel =
+    drw_buildAcisModel(nonFiniteVectorTransformSab);
+std::vector<DRW_AcisBodyProjection> nonFiniteVectorTransformProjections;
+DRW_AcisRootedProjectionReport nonFiniteVectorTransformReport;
+const bool nonFiniteVectorTransformProjected = drw_extractAcisBodyWireframes(
+    nonFiniteVectorTransformModel,
+    nonFiniteVectorTransformProjections,
+    nonFiniteVectorTransformReport);
+const DRW_AcisTransformObservation* parsedNonFiniteVectorTransform =
+    nonFiniteVectorTransformProjections.size() == 1u
+        ? &nonFiniteVectorTransformProjections.front().transform : nullptr;
+t.expect(nonFiniteVectorTransformParsed
+             && nonFiniteVectorTransformProjected
+             && parsedNonFiniteVectorTransform != nullptr
+             && nonFiniteVectorTransformReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure
+             && parsedNonFiniteVectorTransform->state
+                    == DRW_AcisTransformState::UnsupportedVariant
+             && parsedNonFiniteVectorTransform->rawTokens.size() == 9u
+             && parsedNonFiniteVectorTransform->rawLiteralPresent
+             && parsedNonFiniteVectorTransform->rawLiteral
+                    == "rotation-hint"
+             && std::isnan(parsedNonFiniteVectorTransform
+                               ->rawTokens[3].vec.x)
+             && std::isinf(parsedNonFiniteVectorTransform
+                               ->rawTokens[7].dval)
+             && !parsedNonFiniteVectorTransform
+                    ->candidateComponentsPresent
+             && !nonFiniteVectorTransformProjections.front()
+                    .report.bodyTransformsApplied,
+         "SAB 21800 parser-fed non-finite vector-transform tokens remain raw and unapplied as an unsupported grammar");
+
+}
+
+void testAcisRootedBodyProjectionOwnerAndReferenceCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+    const int secondLump = context.secondLump;
+    const int secondShell = context.secondShell;
+    const int secondLoop = context.secondLoop;
+    const int secondEdge = context.secondEdge;
+    const int outsideFace = context.outsideFace;
+AcisGraphFixture wrongOwnerBase = complexFixture;
+const int wrongOwnerBody = wrongOwnerBase.addNode("body", 4u);
+struct WireOwnerMismatchCase {
+    int sourceNode;
+    std::size_t pointerOrdinal;
+    int wrongOwner;
+    const char* label;
+};
+const std::array<WireOwnerMismatchCase, 6> ownerMismatchCases {{
+    {root.lump, 3u, wrongOwnerBody,
+     "lump.body"},
+    {root.shell, 5u, secondLump,
+     "shell.lump"},
+    {root.face, 3u, secondShell,
+     "face.shell"},
+    {root.loop, 3u, outsideFace,
+     "loop.face"},
+    {root.coedge, 5u, secondLoop,
+     "coedge.loop"},
+    {root.coedge, 4u, secondEdge,
+     "edge.coedge reciprocity"}
+}};
+for (const WireOwnerMismatchCase& mismatch : ownerMismatchCases) {
+    AcisGraphFixture wrongOwnerFixture = wrongOwnerBase;
+    wrongOwnerFixture.link(mismatch.sourceNode, mismatch.pointerOrdinal,
+                           mismatch.wrongOwner);
+    const std::vector<std::uint8_t> wrongOwnerSabBytes =
+        sab21800FromGraph(wrongOwnerFixture.data);
+    DRW_SabData wrongOwnerSab;
+    const bool wrongOwnerSabParsed = !wrongOwnerSabBytes.empty()
+        && drw_parseSab(wrongOwnerSabBytes.data(),
+                        wrongOwnerSabBytes.size(), wrongOwnerSab);
+    const DRW_AcisModel wrongOwnerModel =
+        drw_buildAcisModel(wrongOwnerSab);
+    std::vector<DRW_AcisBodyProjection> wrongOwnerProjections(1u);
+    DRW_AcisRootedProjectionReport wrongOwnerReport;
+    const bool wrongOwnerProjected = drw_extractAcisBodyWireframes(
+        wrongOwnerModel, wrongOwnerProjections, wrongOwnerReport);
+    t.expect(wrongOwnerSabParsed && !wrongOwnerProjected
+                 && wrongOwnerProjections.empty()
+                 && wrongOwnerReport.failure
+                        == DRW_AcisProjectionFailure::OwnerMismatch
+                 && wrongOwnerReport.failedNodeIndex == mismatch.sourceNode
+                 && wrongOwnerReport.failedPointerOrdinal
+                        == mismatch.pointerOrdinal,
+             std::string("SAB 21800 parser-fed ") + mismatch.label
+                 + " owner mismatch refuses transactionally with exact diagnostics");
+}
+
+AcisGraphFixture invalidReferenceBase = complexFixture;
+const int beyondWireTable = static_cast<int>(
+    invalidReferenceBase.data.records.size() + 100u);
+struct WireInvalidReferenceCase {
+    int sourceNode;
+    std::size_t pointerOrdinal;
+    int targetNode;
+    const char* label;
+};
+const std::array<WireInvalidReferenceCase, 37> invalidReferenceCases {{
+    {root.body, 0u, root.point0, "body-pattern"},
+    {root.body, 1u, root.point0, "body-lump"},
+    {root.body, 2u, root.point0, "body-wire"},
+    {root.body, 3u, root.point0, "body-transform"},
+    {root.lump, 0u, root.point0, "lump-pattern"},
+    {root.lump, 1u, root.point0, "lump-next"},
+    {root.lump, 2u, root.point0, "lump-shell"},
+    {root.shell, 0u, root.point0, "shell-pattern"},
+    {root.shell, 1u, root.point0, "shell-next"},
+    {root.shell, 2u, root.point0, "shell-subshell"},
+    {root.shell, 3u, root.point0, "shell-face"},
+    {root.shell, 4u, root.point0, "shell-wire"},
+    {root.face, 0u, root.point0, "face-pattern"},
+    {root.face, 1u, root.point0, "face-next"},
+    {root.face, 2u, root.point0, "face-loop"},
+    {root.face, 4u, root.point0, "face-subshell"},
+    {root.face, 5u, root.point0, "face-surface"},
+    {root.loop, 0u, root.point0, "loop-pattern"},
+    {root.loop, 1u, root.point0, "loop-next"},
+    {root.loop, 2u, root.point0, "loop-coedge"},
+    {root.coedge, 0u, root.point0, "coedge-pattern"},
+    {root.coedge, 1u, root.point0, "coedge-next"},
+    {root.coedge, 2u, root.point0, "coedge-previous"},
+    {root.coedge, 3u, root.point0, "coedge-partner"},
+    {root.coedge, 4u, root.point0, "coedge-edge"},
+    {root.coedge, 6u, root.point0, "coedge-pcurve"},
+    {root.edge, 0u, root.point0, "edge-pattern"},
+    {root.edge, 1u, root.point0, "edge-start-vertex"},
+    {root.edge, 2u, root.point0, "edge-end-vertex"},
+    {root.edge, 3u, root.point0, "edge-owner-coedge"},
+    {root.edge, 4u, root.point0, "edge-curve"},
+    {root.vertex0, 0u, root.point0, "vertex-pattern"},
+    {root.vertex0, 1u, root.point0, "vertex-edge"},
+    {root.vertex0, 2u, root.edge, "vertex-point"},
+    {root.point0, 0u, root.edge, "point-pattern"},
+    {root.body, 3u, beyondWireTable, "out-of-table"},
+    {root.body, 3u, -2, "invalid-negative"}
+}};
+for (const WireInvalidReferenceCase& invalidReference :
+     invalidReferenceCases) {
+    AcisGraphFixture invalidReferenceFixture = invalidReferenceBase;
+    invalidReferenceFixture.link(invalidReference.sourceNode,
+                                 invalidReference.pointerOrdinal,
+                                 invalidReference.targetNode);
+    const std::vector<std::uint8_t> invalidReferenceSabBytes =
+        sab21800FromGraph(invalidReferenceFixture.data);
+    DRW_SabData invalidReferenceSab;
+    const bool invalidReferenceSabParsed =
+        !invalidReferenceSabBytes.empty()
+        && drw_parseSab(invalidReferenceSabBytes.data(),
+                        invalidReferenceSabBytes.size(),
+                        invalidReferenceSab);
+    const DRW_AcisModel invalidReferenceModel =
+        drw_buildAcisModel(invalidReferenceSab);
+    std::vector<DRW_AcisBodyProjection> invalidReferenceProjections(1u);
+    DRW_AcisRootedProjectionReport invalidReferenceReport;
+    const bool invalidReferenceProjected = drw_extractAcisBodyWireframes(
+        invalidReferenceModel, invalidReferenceProjections,
+        invalidReferenceReport);
+    t.expect(invalidReferenceSabParsed && !invalidReferenceProjected
+                 && invalidReferenceProjections.empty()
+                 && invalidReferenceReport.failure
+                        == DRW_AcisProjectionFailure::InvalidReference
+                 && invalidReferenceReport.failedNodeIndex
+                        == invalidReference.sourceNode
+                 && invalidReferenceReport.failedPointerOrdinal
+                        == invalidReference.pointerOrdinal,
+             std::string("SAB 21800 parser-fed ")
+                 + invalidReference.label
+                 + " reference refuses transactionally with exact diagnostics");
+}
+
+for (const std::uint32_t unsupportedVersion : {
+         20800u, 22300u, 23200u}) {
+    std::vector<std::uint8_t> unsupportedVersionBytes =
+        rootedVertexBodySab();
+    for (std::size_t byteIndex = 0; byteIndex < 4u; ++byteIndex) {
+        unsupportedVersionBytes[15u + byteIndex] =
+            static_cast<std::uint8_t>(
+                unsupportedVersion >> (byteIndex * 8u));
+    }
+    DRW_SabData unsupportedVersionSab;
+    const bool unsupportedVersionParsed = drw_parseSab(
+        unsupportedVersionBytes.data(), unsupportedVersionBytes.size(),
+        unsupportedVersionSab);
+    const DRW_AcisModel unsupportedVersionModel =
+        drw_buildAcisModel(unsupportedVersionSab);
+    std::vector<DRW_AcisBodyProjection> unsupportedVersionProjections(1u);
+    DRW_AcisRootedProjectionReport unsupportedVersionReport;
+    const bool unsupportedVersionProjected = drw_extractAcisBodyWireframes(
+        unsupportedVersionModel, unsupportedVersionProjections,
+        unsupportedVersionReport);
+    t.expect(unsupportedVersionParsed && !unsupportedVersionProjected
+                 && unsupportedVersionProjections.empty()
+                 && unsupportedVersionReport.failure
+                        == DRW_AcisProjectionFailure::UnsupportedProfile,
+             "SAB rooted projection refuses an unreviewed wire save version "
+                 + std::to_string(unsupportedVersion));
+}
+
+}
+
+void testAcisRootedBodyProjection(TestContext& t) {
+    AcisRootedBodyProjectionBaseState base =
+        makeAcisRootedBodyProjectionBase();
+    if (!testAcisRootedBodyProjectionBase(t, base))
+        return;
+    const AcisRootedProjectionCoverageState coverageState =
+        makeAcisRootedProjectionCoverageState(t);
+    testAcisRootedProjectionCoverageFlags(t, base, coverageState);
+    testAcisRootedProjectionGraphLinks(t, base, coverageState);
+    testAcisRootedBodyProjectionTransforms(t, base);
+
+    AcisGraphFixture complexFixture;
+    const SyntheticAcisBody root = addSyntheticAcisBody(complexFixture, 3.0);
+    const int secondLump = complexFixture.addNode("lump", 4u);
+    const int secondShell = complexFixture.addNode("shell", 6u);
+    const int thirdShell = complexFixture.addNode("shell", 6u);
+    const int secondLoop = complexFixture.addNode("loop", 4u);
+    const int secondCoedge = complexFixture.addNode("coedge", 7u);
+    const int thirdCoedge = complexFixture.addNode("coedge", 7u);
+    const int fourthCoedge = complexFixture.addNode("coedge", 7u);
+    const int secondEdge = complexFixture.addNode("edge", 5u);
+    const int pattern = complexFixture.addNode("pattern", 0u);
+    const int wire = complexFixture.addNode("wire", 0u);
+    const int subshell = complexFixture.addNode("subshell", 0u);
+    const int pcurve = complexFixture.addNode("pcurve", 0u);
+    const int unsupportedCurve = complexFixture.addNode("parabola-curve", 1u);
+    const int unsupportedSurface = complexFixture.addNode("spline-surface", 1u);
+    complexFixture.addNode("vertex", 3u);
+    complexFixture.addNode("edge", 5u);
+    const int outsideFace = complexFixture.addNode("face", 6u);
+
+    complexFixture.link(root.body, 0u, pattern);
+    complexFixture.link(root.body, 2u, wire);
+    complexFixture.link(root.lump, 1u, secondLump);
+    complexFixture.link(secondLump, 2u, thirdShell);
+    complexFixture.link(secondLump, 3u, root.body);
+    complexFixture.link(root.shell, 1u, secondShell);
+    complexFixture.link(root.shell, 2u, subshell);
+    complexFixture.link(root.shell, 4u, wire);
+    complexFixture.link(secondShell, 5u, root.lump);
+    complexFixture.link(thirdShell, 5u, secondLump);
+    complexFixture.link(root.face, 4u, subshell);
+    complexFixture.link(root.face, 5u, unsupportedSurface);
+    // The face's first loop points to a higher-indexed node; its next-loop
+    // link then reaches the lower-indexed base loop. Projection must preserve
+    // graph order, not sort loops by SAB record index.
+    complexFixture.link(root.face, 2u, secondLoop);
+    complexFixture.link(secondLoop, 1u, root.loop);
+    complexFixture.link(secondLoop, 2u, secondCoedge);
+    complexFixture.link(secondLoop, 3u, root.face);
+
+    complexFixture.link(root.coedge, 1u, thirdCoedge);
+    complexFixture.link(root.coedge, 2u, fourthCoedge);
+    complexFixture.link(root.coedge, 3u, secondCoedge);
+    complexFixture.link(secondCoedge, 1u, secondCoedge);
+    complexFixture.link(secondCoedge, 2u, secondCoedge);
+    complexFixture.link(secondCoedge, 3u, thirdCoedge);
+    complexFixture.link(secondCoedge, 4u, root.edge);
+    complexFixture.link(secondCoedge, 5u, secondLoop);
+    complexFixture.link(secondCoedge, 6u, pcurve);
+    complexFixture.link(thirdCoedge, 1u, fourthCoedge);
+    complexFixture.link(thirdCoedge, 2u, root.coedge);
+    complexFixture.link(thirdCoedge, 3u, fourthCoedge);
+    complexFixture.link(thirdCoedge, 4u, secondEdge);
+    complexFixture.link(thirdCoedge, 5u, root.loop);
+    complexFixture.link(fourthCoedge, 1u, root.coedge);
+    complexFixture.link(fourthCoedge, 2u, thirdCoedge);
+    complexFixture.link(fourthCoedge, 3u, root.coedge);
+    complexFixture.link(fourthCoedge, 4u, root.edge);
+    complexFixture.link(fourthCoedge, 5u, root.loop);
+    complexFixture.link(secondEdge, 1u, root.vertex0);
+    complexFixture.link(secondEdge, 2u, root.vertex1);
+    complexFixture.link(secondEdge, 3u, thirdCoedge);
+    complexFixture.link(secondEdge, 4u, unsupportedCurve);
+    complexFixture.setBooleanFieldsAfterPointerCount(
+        root.face, 6u, {true, true, false});
+    complexFixture.setBooleanFieldsAfterPointerCount(
+        root.coedge, 5u, {true});
+    complexFixture.setBooleanFieldsAfterPointerCount(
+        secondCoedge, 5u, {false});
+    complexFixture.setBooleanFieldsAfterPointerCount(
+        thirdCoedge, 5u, {true});
+    complexFixture.setBooleanFieldsAfterPointerCount(
+        fourthCoedge, 5u, {false});
+
+    DRW_AcisRootedProjectionReport complexReport;
+    std::vector<DRW_AcisBodyProjection> complexProjections;
+    const bool complexSucceeded = drw_extractAcisBodyWireframes(
+        drw_buildAcisModel(complexFixture.data), complexProjections,
+        complexReport);
+    t.expect(complexSucceeded && complexReport.bodyCount == 1u
+                 && complexProjections.size() == 1u
+                 && complexReport.verticesOutsideBodyRoots == 1u
+                 && complexReport.edgesOutsideBodyRoots == 1u
+                 && complexReport.facesOutsideBodyRoots == 1u,
+             "ACIS rooted projection traverses multiple lumps, shells, and loops");
+    testAcisRootedComplexProjectionGraph(t, complexProjections, root, secondLump, secondShell, thirdShell, secondLoop, secondCoedge, thirdCoedge, fourthCoedge, secondEdge, pcurve, unsupportedCurve, unsupportedSurface);
+    AcisRootedBodyProjectionContext complexContext{
+        complexFixture, root, secondLump, secondShell, thirdShell, secondLoop,
+        secondCoedge, thirdCoedge, fourthCoedge, secondEdge, pattern, wire,
+        subshell, pcurve, unsupportedCurve, unsupportedSurface, outsideFace,
+        AcisGraphFixture()};
+    testAcisRootedBodyProjectionLoopCases(t, complexContext);
+
+    const std::vector<std::uint8_t> complexSabBytes =
+        sab21800FromGraph(complexFixture.data);
+    const auto parseAndProject21800 = [](
+        const AcisGraphFixture& input, DRW_AcisModel& model,
+        std::vector<DRW_AcisBodyProjection>& projections,
+        DRW_AcisRootedProjectionReport& report) {
+        const std::vector<std::uint8_t> bytes =
+            sab21800FromGraph(input.data);
+        DRW_SabData parsed;
+        DRW_SabParseOutcome outcome;
+        return !bytes.empty()
+            && drw_parseSab(bytes.data(), bytes.size(), parsed)
+            && drw_buildAcisModelWithLimits(
+                parsed, model, outcome, DRW_SabParseLimits())
+            && drw_extractAcisBodyWireframes(model, projections, report);
+    };
+    AcisGraphFixture continuousEndpointFixture;
+    const SyntheticAcisBody continuousEndpointBody =
+        addSyntheticAcisBody(continuousEndpointFixture, 9.0);
+    continuousEndpointFixture.link(continuousEndpointBody.edge, 2u,
+                                   continuousEndpointBody.vertex0);
+    DRW_AcisModel continuousEndpointModel;
+    DRW_AcisRootedProjectionReport continuousEndpointReport;
+    std::vector<DRW_AcisBodyProjection> continuousEndpointProjections;
+    const bool continuousEndpointParsedAndProjected = parseAndProject21800(
+        continuousEndpointFixture, continuousEndpointModel,
+        continuousEndpointProjections, continuousEndpointReport);
+    const DRW_AcisFaceLoop* continuousEndpointLoop = nullptr;
+    if (continuousEndpointProjections.size() == 1u
+        && !continuousEndpointProjections.front().wireframe.faces.empty()
+        && !continuousEndpointProjections.front().wireframe.faces.front()
+                .loops.empty()) {
+        continuousEndpointLoop =
+            &continuousEndpointProjections.front().wireframe.faces.front()
+                 .loops.front();
+    }
+    t.expect(continuousEndpointParsedAndProjected
+                 && continuousEndpointLoop
+                 && continuousEndpointLoop
+                        ->hasCoedgeEndpointChainObservation
+                 && continuousEndpointLoop->coedgeEndpointChainContinuous
+                 && continuousEndpointLoop
+                        ->coedgeEndpointDiscontinuityCount == 0u
+                 && continuousEndpointLoop
+                        ->firstCoedgeEndpointDiscontinuityNodeIndex == -1,
+             "SAB 21800 rooted endpoint-chain observation recognizes a connected closed coedge cycle");
+    const auto parse21500CoedgeControl = [](
+        bool wrongNextTarget, DRW_AcisBrep& output,
+        bool firstCoedgeReversed = false,
+        bool secondCoedgeReversed = false) {
+        const std::vector<std::uint8_t> bytes =
+            twoCoedgeClosedSab21500(
+                wrongNextTarget, firstCoedgeReversed,
+                secondCoedgeReversed);
+        DRW_SabData sab;
+        DRW_AcisModel model;
+        if (bytes.empty() || !drw_parseSab(bytes.data(), bytes.size(), sab)
+            || sab.header.version != 21500) {
+            return false;
+        }
+        model = drw_buildAcisModel(sab);
+        return drw_extractAcisWireframe(model, output);
+    };
+    DRW_AcisBrep acis21500ClosedLoop;
+    const bool acis21500ClosedLoopParsed =
+        parse21500CoedgeControl(false, acis21500ClosedLoop);
+    const DRW_AcisFace* acis21500Face =
+        acis21500ClosedLoop.faces.empty()
+            ? nullptr : &acis21500ClosedLoop.faces.front();
+    const DRW_AcisFaceLoop* acis21500Loop =
+        !acis21500Face || acis21500Face->loops.empty()
+            ? nullptr : &acis21500Face->loops.front();
+    t.expect(acis21500ClosedLoopParsed && acis21500Face && acis21500Loop
+                 && acis21500Face->hasLoopChainObservation
+                 && acis21500Face->loopChainNullTerminated
+                 && acis21500Face->hasLoopUseIndexObservation
+                 && acis21500Face->loopUseIndexCoversParsedLoops
+                 && acis21500Face->faceLoopChainMatchesUseIndex
+                 && acis21500Loop->hasCoedgeRingClosure
+                 && acis21500Loop->coedgeRingClosed
+                 && acis21500Loop->coedgeLinksReciprocal
+                 && acis21500Loop->hasCoedgeEndpointChainObservation
+                 && acis21500Loop->coedgeEndpointChainContinuous
+                 && acis21500Loop->hasCoedgeUseIndexObservation
+                 && acis21500Loop->coedgeUseIndexCoversParsedCoedges
+                 && acis21500Loop->coedgeChainMatchesUseIndex,
+             "ACIS 21500 source-profile control closes loop, coedge, edge, and endpoint identities");
+    DRW_AcisBrep acis21500ReversedCoedges;
+    const bool acis21500ReversedCoedgesParsed =
+        parse21500CoedgeControl(
+            false, acis21500ReversedCoedges, true, true);
+    const DRW_AcisFaceLoop* acis21500ReversedLoop =
+        acis21500ReversedCoedges.faces.empty()
+            || acis21500ReversedCoedges.faces.front().loops.empty()
+            ? nullptr
+            : &acis21500ReversedCoedges.faces.front().loops.front();
+    t.expect(acis21500ReversedCoedgesParsed && acis21500ReversedLoop
+                 && acis21500ReversedLoop->coedgeSenseFlags
+                        == std::vector<std::int8_t>{1, 1}
+                 && acis21500ReversedLoop->coedgeEndpointChainContinuous
+                 && acis21500ReversedLoop
+                        ->coedgeOrientedStartVertexNodeIndices
+                        == std::vector<int>{7, 6}
+                 && acis21500ReversedLoop
+                        ->coedgeOrientedEndVertexNodeIndices
+                        == std::vector<int>{6, 7},
+             "ACIS 21500 true coedge booleans reverse both traversal endpoint pairs");
+    DRW_AcisBrep acis21500MixedCoedges;
+    const bool acis21500MixedCoedgesParsed =
+        parse21500CoedgeControl(false, acis21500MixedCoedges, false, true);
+    const DRW_AcisFaceLoop* acis21500MixedLoop =
+        acis21500MixedCoedges.faces.empty()
+            || acis21500MixedCoedges.faces.front().loops.empty()
+            ? nullptr : &acis21500MixedCoedges.faces.front().loops.front();
+    const std::vector<std::uint8_t> acis21500MixedBytes =
+        twoCoedgeClosedSab21500(false, false, true);
+    std::vector<std::uint8_t> acis21500MixedSat;
+    const bool acis21500MixedSatConverted =
+        drw_convertSabToSatV1(
+            acis21500MixedBytes.data(), acis21500MixedBytes.size(),
+            DRW::AC1024, acis21500MixedSat);
+    std::istringstream acis21500MixedSatStream(std::string(
+        acis21500MixedSat.begin(), acis21500MixedSat.end()));
+    std::string acis21500SatLine;
+    std::size_t acis21500ForwardCoedgeWords = 0u;
+    std::size_t acis21500ReversedCoedgeWords = 0u;
+    while (std::getline(acis21500MixedSatStream, acis21500SatLine)) {
+        if (acis21500SatLine.compare(0u, 7u, "coedge ") != 0)
+            continue;
+        if (acis21500SatLine.find(" F ") != std::string::npos)
+            ++acis21500ForwardCoedgeWords;
+        if (acis21500SatLine.find(" I ") != std::string::npos)
+            ++acis21500ReversedCoedgeWords;
+    }
+    t.expect(acis21500MixedCoedgesParsed && acis21500MixedLoop
+                 && acis21500MixedLoop->coedgeSenseFlags
+                        == std::vector<std::int8_t>{0, 1}
+                 && acis21500MixedLoop->coedgeEndpointChainContinuous
+                 && acis21500MixedLoop
+                        ->coedgeOrientedStartVertexNodeIndices
+                        == std::vector<int>{6, 7}
+                 && acis21500MixedLoop
+                        ->coedgeOrientedEndVertexNodeIndices
+                        == std::vector<int>{7, 6}
+                 && acis21500MixedSatConverted
+                 && acis21500ForwardCoedgeWords == 1u
+                 && acis21500ReversedCoedgeWords == 1u,
+             "ACIS 21500 mixed coedge senses preserve forward/reversed endpoints and F/I SAT words");
+    DRW_AcisBrep acis21500BrokenLoop;
+    const bool acis21500BrokenLoopParsed =
+        parse21500CoedgeControl(true, acis21500BrokenLoop);
+    t.expect(acis21500BrokenLoopParsed
+                 && !acis21500BrokenLoop.faces.empty()
+                 && !acis21500BrokenLoop.faces.front().loops.empty()
+                 && acis21500BrokenLoop.faces.front().loops.front()
+                        .hasCoedgeRingClosure
+                 && !acis21500BrokenLoop.faces.front().loops.front()
+                        .coedgeRingClosed
+                 && !acis21500BrokenLoop.faces.front().loops.front()
+                        .coedgeLinksReciprocal
+                 && !acis21500BrokenLoop.faces.front().loops.front()
+                        .coedgeEndpointChainContinuous,
+             "ACIS 21500 profile refuses closure when the exact next-coedge role targets a non-coedge");
+    const auto findProjectedEdge = [](
+        const std::vector<DRW_AcisBodyProjection>& projections,
+        int edgeIndex) -> const DRW_AcisEdge* {
+        if (projections.size() != 1u)
+            return nullptr;
+        const auto& edges = projections.front().wireframe.edges;
+        const auto found = std::find_if(
+            edges.begin(), edges.end(), [edgeIndex](const DRW_AcisEdge& edge) {
+                return edge.nodeIndex == edgeIndex;
+            });
+        return found == edges.end() ? nullptr : &*found;
+    };
+    const auto findProjectedFace = [](
+        const std::vector<DRW_AcisBodyProjection>& projections,
+        int faceIndex) -> const DRW_AcisFace* {
+        if (projections.size() != 1u)
+            return nullptr;
+        const auto& faces = projections.front().wireframe.faces;
+        const auto found = std::find_if(
+            faces.begin(), faces.end(), [faceIndex](const DRW_AcisFace& face) {
+                return face.nodeIndex == faceIndex;
+            });
+        return found == faces.end() ? nullptr : &*found;
+    };
+    const auto findProjectedLoop = [](
+        const std::vector<DRW_AcisBodyProjection>& projections,
+        int loopIndex) -> const DRW_AcisFaceLoop* {
+        if (projections.size() != 1u)
+            return nullptr;
+        for (const DRW_AcisFace& face : projections.front().wireframe.faces) {
+            const auto found = std::find_if(
+                face.loops.begin(), face.loops.end(),
+                [loopIndex](const DRW_AcisFaceLoop& loop) {
+                    return loop.nodeIndex == loopIndex;
+                });
+            if (found != face.loops.end())
+                return &*found;
+        }
+        return nullptr;
+    };
+    const auto findProjectedShell = [](
+        const std::vector<DRW_AcisBodyProjection>& projections,
+        int shellIndex) -> const DRW_AcisShell* {
+        if (projections.size() != 1u)
+            return nullptr;
+        const auto& shells = projections.front().wireframe.shells;
+        const auto found = std::find_if(
+            shells.begin(), shells.end(), [shellIndex](const DRW_AcisShell& shell) {
+                return shell.nodeIndex == shellIndex;
+            });
+        return found == shells.end() ? nullptr : &*found;
+    };
+    const auto findProjectedLump = [](
+        const std::vector<DRW_AcisBodyProjection>& projections,
+        int lumpIndex) -> const DRW_AcisLump* {
+        if (projections.size() != 1u)
+            return nullptr;
+        const auto& lumps = projections.front().wireframe.lumps;
+        const auto found = std::find_if(
+            lumps.begin(), lumps.end(), [lumpIndex](const DRW_AcisLump& lump) {
+                return lump.nodeIndex == lumpIndex;
+            });
+        return found == lumps.end() ? nullptr : &*found;
+    };
+    AcisGraphFixture loopCoedgeSourceOrderFixture;
+    const int earlierLoopCoedge =
+        loopCoedgeSourceOrderFixture.addNode("coedge", 7u);
+    const SyntheticAcisBody loopCoedgeOrderRoot =
+        addSyntheticAcisBody(loopCoedgeSourceOrderFixture, 29.0);
+    loopCoedgeSourceOrderFixture.link(
+        loopCoedgeOrderRoot.coedge, 1u, earlierLoopCoedge);
+    loopCoedgeSourceOrderFixture.link(
+        loopCoedgeOrderRoot.coedge, 2u, earlierLoopCoedge);
+    loopCoedgeSourceOrderFixture.link(
+        loopCoedgeOrderRoot.coedge, 3u, earlierLoopCoedge);
+    loopCoedgeSourceOrderFixture.link(
+        loopCoedgeOrderRoot.coedge, 4u, loopCoedgeOrderRoot.edge);
+    loopCoedgeSourceOrderFixture.link(
+        loopCoedgeOrderRoot.coedge, 5u, loopCoedgeOrderRoot.loop);
+    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 1u,
+                                      loopCoedgeOrderRoot.coedge);
+    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 2u,
+                                      loopCoedgeOrderRoot.coedge);
+    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 3u,
+                                      loopCoedgeOrderRoot.coedge);
+    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 4u,
+                                      loopCoedgeOrderRoot.edge);
+    loopCoedgeSourceOrderFixture.link(earlierLoopCoedge, 5u,
+                                      loopCoedgeOrderRoot.loop);
+    loopCoedgeSourceOrderFixture.setBooleanFieldsAfterPointerCount(
+        earlierLoopCoedge, 5u, {false});
+    DRW_AcisModel loopCoedgeSourceOrderModel;
+    DRW_AcisRootedProjectionReport loopCoedgeSourceOrderReport;
+    std::vector<DRW_AcisBodyProjection> loopCoedgeSourceOrderProjections;
+    const bool loopCoedgeSourceOrderParsedAndProjected =
+        parseAndProject21800(
+            loopCoedgeSourceOrderFixture, loopCoedgeSourceOrderModel,
+            loopCoedgeSourceOrderProjections, loopCoedgeSourceOrderReport);
+    const DRW_AcisFace* loopCoedgeSourceOrderFace = findProjectedFace(
+        loopCoedgeSourceOrderProjections, loopCoedgeOrderRoot.face);
+    const DRW_AcisFaceLoop* loopCoedgeSourceOrderProjection =
+        loopCoedgeSourceOrderFace
+        && !loopCoedgeSourceOrderFace->loops.empty()
+        ? &loopCoedgeSourceOrderFace->loops.front() : nullptr;
+    t.expect(loopCoedgeSourceOrderParsedAndProjected
+                 && loopCoedgeSourceOrderProjection
+                 && loopCoedgeSourceOrderProjection
+                        ->hasCoedgeUseIndexObservation
+                 && loopCoedgeSourceOrderProjection
+                        ->coedgeUseIndexCoversParsedCoedges
+                 && loopCoedgeSourceOrderProjection
+                        ->coedgeUseIndexUnclassifiedCoedgeCount == 0u
+                 && loopCoedgeSourceOrderProjection
+                        ->firstUnclassifiedCoedgeOwnerNodeIndex == -1
+                 && loopCoedgeSourceOrderProjection->coedgeRingClosed
+                 && loopCoedgeSourceOrderProjection->coedgeLinksReciprocal
+                 && loopCoedgeSourceOrderProjection->coedgeNodeIndices
+                    == std::vector<int>{loopCoedgeOrderRoot.coedge,
+                                        earlierLoopCoedge}
+                 && loopCoedgeSourceOrderProjection->coedgeUseNodeIndices
+                    == std::vector<int>{earlierLoopCoedge,
+                                        loopCoedgeOrderRoot.coedge}
+                 && loopCoedgeSourceOrderProjection
+                        ->coedgeChainMatchesUseIndex,
+             "SAB 21800 loop coedge census matches identities when source and next-link order differ");
+
+    AcisGraphFixture matchingPartnerEdgeFixture = complexFixture;
+    matchingPartnerEdgeFixture.link(thirdCoedge, 4u, root.edge);
+    DRW_AcisModel matchingPartnerEdgeModel;
+    DRW_AcisRootedProjectionReport matchingPartnerEdgeReport;
+    std::vector<DRW_AcisBodyProjection> matchingPartnerEdgeProjections;
+    const bool matchingPartnerEdgeParsedAndProjected = parseAndProject21800(
+        matchingPartnerEdgeFixture, matchingPartnerEdgeModel,
+        matchingPartnerEdgeProjections, matchingPartnerEdgeReport);
+    const DRW_AcisEdge* matchingPartnerEdge = findProjectedEdge(
+        matchingPartnerEdgeProjections, root.edge);
+    const DRW_AcisFace* matchingFaceLoopIndex = findProjectedFace(
+        matchingPartnerEdgeProjections, root.face);
+    t.expect(matchingPartnerEdgeParsedAndProjected
+                 && matchingPartnerEdge
+                 && matchingPartnerEdge->hasCoedgeEdgeUseIndexObservation
+                 && matchingPartnerEdge->coedgeEdgeUseIndexCoversParsedCoedges
+                 && matchingPartnerEdge
+                        ->coedgeEdgeUseIndexUnclassifiedCoedgeCount == 0u
+                 && matchingPartnerEdge
+                        ->firstUnclassifiedCoedgeEdgeUseNodeIndex == -1
+                 && matchingPartnerEdge->coedgePartnerRingClosed
+                 && matchingPartnerEdge->coedgePartnerRingMatchesEdgeUseIndex
+                 && matchingPartnerEdge->coedgePartnerRingNodeIndices
+                    == std::vector<int>{root.coedge, secondCoedge,
+                                        thirdCoedge, fourthCoedge}
+                 && matchingPartnerEdge->coedgeEdgeUseNodeIndices
+                    == std::vector<int>{root.coedge, secondCoedge,
+                                        thirdCoedge, fourthCoedge}
+                 && matchingFaceLoopIndex
+                 && matchingFaceLoopIndex->hasLoopUseIndexObservation
+                 && matchingFaceLoopIndex->loopUseIndexCoversParsedLoops
+                 && matchingFaceLoopIndex
+                        ->loopUseIndexUnclassifiedLoopCount == 0u
+                 && matchingFaceLoopIndex
+                        ->firstUnclassifiedLoopOwnerNodeIndex == -1
+                 && matchingFaceLoopIndex->faceLoopChainMatchesUseIndex
+                 && matchingFaceLoopIndex->loopUseNodeIndices
+                    == std::vector<int>{root.loop, secondLoop}
+                 && matchingFaceLoopIndex->hasLoopChainObservation
+                 && matchingFaceLoopIndex->loopChainNullTerminated
+                 && !matchingFaceLoopIndex->loopChainCycleDetected
+                 && matchingFaceLoopIndex
+                        ->loopChainUnclassifiedNextLinkCount == 0u
+                 && matchingFaceLoopIndex
+                        ->firstUnclassifiedLoopNextNodeIndex == -1
+                 && matchingFaceLoopIndex
+                        ->firstRepeatedLoopChainNodeIndex == -1
+                 && matchingFaceLoopIndex->loopNextNodeIndices
+                    == std::vector<int>{root.loop, -1}
+                 && matchingFaceLoopIndex->loops.size() == 2u
+                 && matchingFaceLoopIndex->loops[0].nodeIndex == secondLoop
+                 && matchingFaceLoopIndex->loops[1].nodeIndex == root.loop,
+             "SAB 21800 parser-fed partner ring matches the complete explicit edge-use index");
+
+    AcisGraphFixture cyclicFaceLoopFixture = matchingPartnerEdgeFixture;
+    cyclicFaceLoopFixture.link(root.loop, 1u, secondLoop);
+    DRW_AcisModel cyclicFaceLoopModel;
+    DRW_AcisRootedProjectionReport cyclicFaceLoopReport;
+    std::vector<DRW_AcisBodyProjection> cyclicFaceLoopProjections;
+    const bool cyclicFaceLoopParsedAndProjected = parseAndProject21800(
+        cyclicFaceLoopFixture, cyclicFaceLoopModel,
+        cyclicFaceLoopProjections, cyclicFaceLoopReport);
+    const DRW_AcisFace* cyclicFaceLoopProjection = findProjectedFace(
+        cyclicFaceLoopProjections, root.face);
+    t.expect(cyclicFaceLoopParsedAndProjected
+                 && cyclicFaceLoopProjection
+                 && cyclicFaceLoopProjection->loopUseIndexCoversParsedLoops
+                 && cyclicFaceLoopProjection->loopChainCycleDetected
+                 && !cyclicFaceLoopProjection->loopChainNullTerminated
+                 && cyclicFaceLoopProjection
+                        ->firstRepeatedLoopChainNodeIndex == secondLoop
+                 && cyclicFaceLoopProjection->loopNextNodeIndices
+                    == std::vector<int>{root.loop, secondLoop}
+                 && !cyclicFaceLoopProjection
+                        ->faceLoopChainMatchesUseIndex
+                 && drw_acisProjectionCoverage(
+                        cyclicFaceLoopProjections.front())
+                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+             "SAB 21800 parser-fed face-loop cycle cannot masquerade as a complete null-terminated chain");
+
+    AcisGraphFixture wrongTypeFaceLoopNextFixture =
+        matchingPartnerEdgeFixture;
+    wrongTypeFaceLoopNextFixture.link(root.loop, 1u, root.point0);
+    const std::vector<std::uint8_t> wrongTypeFaceLoopNextBytes =
+        sab21800FromGraph(wrongTypeFaceLoopNextFixture.data);
+    DRW_SabData wrongTypeFaceLoopNextSab;
+    DRW_AcisModel wrongTypeFaceLoopNextModel;
+    DRW_SabParseOutcome wrongTypeFaceLoopNextBuildOutcome;
+    DRW_AcisRootedProjectionReport wrongTypeFaceLoopNextReport;
+    std::vector<DRW_AcisBodyProjection> wrongTypeFaceLoopNextProjections;
+    const bool wrongTypeFaceLoopNextParsed =
+        !wrongTypeFaceLoopNextBytes.empty()
+        && drw_parseSab(wrongTypeFaceLoopNextBytes.data(),
+                        wrongTypeFaceLoopNextBytes.size(),
+                        wrongTypeFaceLoopNextSab)
+        && drw_buildAcisModelWithLimits(
+            wrongTypeFaceLoopNextSab, wrongTypeFaceLoopNextModel,
+            wrongTypeFaceLoopNextBuildOutcome, DRW_SabParseLimits());
+    const bool wrongTypeFaceLoopNextProjected = wrongTypeFaceLoopNextParsed
+        && drw_extractAcisBodyWireframes(
+            wrongTypeFaceLoopNextModel, wrongTypeFaceLoopNextProjections,
+            wrongTypeFaceLoopNextReport);
+    t.expect(wrongTypeFaceLoopNextParsed,
+             "SAB 21800 parser-fed wrong-type loop-next stream builds a model");
+    t.expect(!wrongTypeFaceLoopNextProjected
+                 && wrongTypeFaceLoopNextProjections.empty()
+                 && wrongTypeFaceLoopNextReport.failure
+                        == DRW_AcisProjectionFailure::InvalidReference
+                 && wrongTypeFaceLoopNextReport.failedNodeIndex == root.loop
+                 && wrongTypeFaceLoopNextReport.failedPointerOrdinal == 1u,
+             "SAB 21800 wrong-type loop-next target is refused transactionally at its exact pointer slot");
+
+    const std::vector<std::uint8_t> missingFaceLoopNextBytes =
+        sab21800FromGraph(matchingPartnerEdgeFixture.data);
+    DRW_SabData missingFaceLoopNextData;
+    DRW_SabParseOutcome missingFaceLoopNextParseOutcome;
+    DRW_AcisModel missingFaceLoopNextModel;
+    DRW_SabParseOutcome missingFaceLoopNextBuildOutcome;
+    bool missingFaceLoopNextParsed =
+        !missingFaceLoopNextBytes.empty()
+        && drw_parseSab(missingFaceLoopNextBytes.data(),
+                        missingFaceLoopNextBytes.size(),
+                        missingFaceLoopNextData)
+        && drw_buildAcisModelWithLimits(
+            missingFaceLoopNextData, missingFaceLoopNextModel,
+            missingFaceLoopNextBuildOutcome, DRW_SabParseLimits());
+    if (missingFaceLoopNextParsed
+        && static_cast<std::size_t>(root.loop)
+            < missingFaceLoopNextModel.nodes.size()) {
+        missingFaceLoopNextModel.nodes[
+            static_cast<std::size_t>(root.loop)].refs.resize(1u);
+    } else {
+        missingFaceLoopNextParsed = false;
+    }
+    DRW_AcisRootedProjectionReport missingFaceLoopNextReport;
+    std::vector<DRW_AcisBodyProjection> missingFaceLoopNextProjections;
+    const bool missingFaceLoopNextProjected = missingFaceLoopNextParsed
+        && drw_extractAcisBodyWireframes(
+            missingFaceLoopNextModel, missingFaceLoopNextProjections,
+            missingFaceLoopNextReport);
+    t.expect(!missingFaceLoopNextProjected
+                 && missingFaceLoopNextProjections.empty()
+                 && missingFaceLoopNextReport.failure
+                        == DRW_AcisProjectionFailure::InvalidReference
+                 && missingFaceLoopNextReport.failedNodeIndex == root.loop
+                 && missingFaceLoopNextReport.failedPointerOrdinal == 1u,
+             "SAB 21800 truncated resolved loop pointer row is refused at its exact missing slot");
+
+    testAcisRootedBodyProjectionBodyLumpCases(t, complexContext);
+    testAcisRootedBodyProjectionShellLumpCases(t, complexContext);
+    testAcisRootedBodyProjectionCoedgeCases(t, complexContext);
+    testAcisRootedBodyProjectionSabParseCases(t, complexContext, complexReport, complexProjections);
+    testAcisRootedBodyProjectionUnsupportedCurveCases(t, complexContext);
+    testAcisRootedBodyProjectionSurfaceAndCurveCases(t, complexContext);
+    testAcisRootedBodyProjectionUnsupportedSurfaceBudgetCases(t, complexContext);
+    testAcisRootedBodyProjectionWireSafetyCases(t, complexContext);
+    testAcisRootedBodyProjectionTransformCases(t, complexContext);
+    testAcisRootedBodyProjectionOwnerAndReferenceCases(t, complexContext);
+    testAcisRootedBodyProjectionTerminalControls(t);
+
 }
 
 void testAcisRootedBodyProjectionFailures(TestContext& t) {
