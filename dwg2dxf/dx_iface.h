@@ -2154,6 +2154,13 @@ public:
     dx_ifaceBlock* currentBlock {nullptr};
 
 private:
+    bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
+        std::uint32_t layoutDictionaryHandle,
+        std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
+    bool writeObjectsStyleRecords(const char*& objectWritePhase,
+        std::uint32_t layoutDictionaryHandle,
+        std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
+    bool writeObjectsRemainingRecords(const char*& objectWritePhase);
     struct PendingMLinePreview {
         std::uint32_t entity{0u}, style{0u};
         std::string name;
