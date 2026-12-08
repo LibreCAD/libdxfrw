@@ -11621,63 +11621,118 @@ void testDwgClassesHighSizeWriterBoundary(TestContext& t) {
     testDwgClassesHighSizeVersion<dwgWriter32>(t, 2018u, true);
 }
 
-void testR2007TableCellTypeReaderVectors(TestContext& t) {
-    struct TableClassSerializationProbe final : dwgWriter18 {
-        using dwgWriter18::dwgWriter18;
+struct TableClassSerializationProbe final : dwgWriter18 {
+    using dwgWriter18::dwgWriter18;
 
-        std::size_t encodedBufferSize() const { return m_buf.size(); }
-        std::size_t encodedObjectMapSize() const { return m_objectMap.size(); }
-        bool emittedHandle(std::uint32_t value) const {
-            return hasEmittedDwgObjectHandle(value);
-        }
-        std::uint32_t emitTestStyle(const DRW_Textstyle& style) {
-            const std::uint32_t handle = addTextstyle(style);
-            return handle != 0u && emitStyleRecord(handle, style) ? handle : 0u;
-        }
+    std::size_t encodedBufferSize() const { return m_buf.size(); }
+    std::size_t encodedObjectMapSize() const { return m_objectMap.size(); }
+    bool emittedHandle(std::uint32_t value) const {
+        return hasEmittedDwgObjectHandle(value);
+    }
+    std::uint32_t emitTestStyle(const DRW_Textstyle& style) {
+        const std::uint32_t handle = addTextstyle(style);
+        return handle != 0u && emitStyleRecord(handle, style) ? handle : 0u;
+    }
 
-        bool serializeClassDefinition(std::uint16_t classNumber,
-                                      dwgBufferW& output) {
-            bool found = false;
-            return emitDwgClassDefinitions(
-                       [this, classNumber, &output, &found](
-                           const DwgClassDefinition& definition) {
-                           if (definition.m_classNum != classNumber)
-                               return true;
-                           found = writeDwgClassDefinition(
-                               definition, &output, nullptr);
-                           return found;
-                       })
-                && found;
-        }
+    bool serializeClassDefinition(std::uint16_t classNumber,
+                                  dwgBufferW& output) {
+        bool found = false;
+        return emitDwgClassDefinitions(
+                   [this, classNumber, &output, &found](
+                       const DwgClassDefinition& definition) {
+                       if (definition.m_classNum != classNumber)
+                           return true;
+                       found = writeDwgClassDefinition(
+                           definition, &output, nullptr);
+                       return found;
+                   })
+            && found;
+    }
 
-        void markClassInstanceFrameCommitted(std::uint32_t handle) {
-            markDwgClassInstanceEmitted(handle);
-        }
+    void markClassInstanceFrameCommitted(std::uint32_t handle) {
+        markDwgClassInstanceEmitted(handle);
+    }
 
-        bool hasEmittedObjectHandle(std::uint32_t handle) const {
-            return hasEmittedDwgObjectHandle(handle);
-        }
-        bool emittedDictionary(std::uint32_t handle) const {
-            return hasEmittedDwgDictionary(handle);
-        }
+    bool hasEmittedObjectHandle(std::uint32_t handle) const {
+        return hasEmittedDwgObjectHandle(handle);
+    }
+    bool emittedDictionary(std::uint32_t handle) const {
+        return hasEmittedDwgDictionary(handle);
+    }
 
-        bool writeClassesSection(std::vector<std::uint8_t>& section) {
-            section.clear();
-            if (!writeDwgClasses())
-                return false;
-            const auto offset = m_sectionOffsets.find(recno::CLASSES);
-            const auto size = m_sectionSizes.find(recno::CLASSES);
-            if (offset == m_sectionOffsets.end()
-                || size == m_sectionSizes.end()
-                || offset->second > m_buf.data().size()
-                || size->second > m_buf.data().size() - offset->second)
-                return false;
-            section.assign(
-                m_buf.data().begin() + offset->second,
-                m_buf.data().begin() + offset->second + size->second);
-            return true;
-        }
-    };
+    bool writeClassesSection(std::vector<std::uint8_t>& section) {
+        section.clear();
+        if (!writeDwgClasses())
+            return false;
+        const auto offset = m_sectionOffsets.find(recno::CLASSES);
+        const auto size = m_sectionSizes.find(recno::CLASSES);
+        if (offset == m_sectionOffsets.end()
+            || size == m_sectionSizes.end()
+            || offset->second > m_buf.data().size()
+            || size->second > m_buf.data().size() - offset->second)
+            return false;
+        section.assign(
+            m_buf.data().begin() + offset->second,
+            m_buf.data().begin() + offset->second + size->second);
+        return true;
+    }
+};
+
+TableDwgCodecProbe makeEncodableAc1018Table();
+
+struct TableWriterPreflight {
+    explicit TableWriterPreflight(TestContext& testContext)
+        : context(testContext) {}
+
+    template <typename Mutate>
+    void expectAtomicPreflightRefusal(const char* message, DRW::Version version,
+                                      Mutate mutate) {
+        TableDwgCodecProbe candidate = makeEncodableAc1018Table();
+        mutate(candidate);
+        dwgBufferW body;
+        dwgBufferW handles;
+        body.putBit(true);
+        handles.putBit(false);
+        const std::uint64_t bodyBefore = body.bitCount();
+        const std::uint64_t handlesBefore = handles.bitCount();
+        const bool encoded = candidate.encodeAsTableClass(version, body, handles);
+        context.expect(!encoded && body.bitCount() == bodyBefore
+                           && handles.bitCount() == handlesBefore,
+                       message);
+    }
+
+    TestContext& context;
+};
+
+TableDwgCodecProbe makeEncodableAc1018Table() {
+    TableDwgCodecProbe table;
+    table.handle = 0xA500u;
+    table.name = "*T1";
+    table.setDwgLayerHandle(DRW::DwgLayer0Handle);
+    table.blockRecH = handle(0xA600u);
+    table.m_tableStyleHandle = 0xA700u;
+    table.basePoint = DRW_Coord{4.0, 5.0, 0.0};
+    table.extPoint = DRW_Coord{0.0, 0.0, 1.0};
+    table.m_horizontalDirection = DRW_Coord{1.0, 0.0, 0.0};
+    DRW_TableColumn column;
+    column.m_width = 8.0;
+    table.m_content.m_columns.push_back(column);
+    DRW_TableRow row;
+    row.m_height = 3.0;
+    DRW_TableCell cell;
+    cell.m_type = 1;
+    cell.m_mergedWidth = 1;
+    cell.m_mergedHeight = 1;
+    DRW_TableCellContent content;
+    content.m_type = 1;
+    content.m_text = "retry AC1018 text";
+    cell.m_contents.push_back(content);
+    row.m_cells.push_back(cell);
+    table.m_content.m_rows.push_back(row);
+    return table;
+}
+
+bool testR2007TableCellTypeReaderClassVectors(TestContext& t) {
 
     DRW_Header tableClassHeader;
     dwgWriter18 tableClassWriter(nullptr, &tableClassHeader);
@@ -11968,13 +12023,17 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(stagedClassMetadataRolledBack,
              "AC1018 TABLE registration and class-count ledger roll back with the compound writer checkpoint");
 
+    return true;
+}
+
+bool testR2007TableCellTypeReaderUnknownAndBasicVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
     R2007TableFrame unknownFrame;
     const bool unknownBuilt = makeR2007TableFrame(16, unknownFrame);
     t.expect(unknownBuilt, "AC1021 TABLE unknown-cell vector builds from scratch");
     if (!unknownBuilt)
-        return;
+        return false;
 
-    TableDwgCodecProbe table;
     dwgBuffer unknownInput(unknownFrame.bytes.data(), unknownFrame.bytes.size());
     const bool unknownRead = table.parseDwg(DRW::AC1021, &unknownInput);
     const DRW_TableCell* unknownCell = table.m_content.m_rows.size() == 1u
@@ -12005,7 +12064,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(unknownAc1018OverrideBuilt,
              "AC1018 unknown cell-override vector builds from scratch");
     if (!unknownAc1018OverrideBuilt)
-        return;
+        return false;
     dwgBuffer unknownAc1018OverrideInput(
         unknownAc1018OverrideFrame.bytes.data(),
         unknownAc1018OverrideFrame.bytes.size());
@@ -12042,7 +12101,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1018RetryBuilt,
              "AC1018 TABLE corrected-retry vector builds from scratch");
     if (!ac1018RetryBuilt)
-        return;
+        return false;
     dwgBuffer ac1018RetryInput(ac1018RetryFrame.bytes.data(),
                                ac1018RetryFrame.bytes.size());
     const bool ac1018RetryRead = table.parseDwg(DRW::AC1018,
@@ -12116,7 +12175,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(orphanedMergeBuilt,
              "AC1018 orphaned merged-cell vector builds");
     if (!orphanedMergeBuilt)
-        return;
+        return false;
     dwgBuffer orphanedMergeInput(orphanedMergeFrame.bytes.data(),
                                  orphanedMergeFrame.bytes.size());
     const bool orphanedMergeRead = table.parseDwg(
@@ -12173,7 +12232,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(encodedTableBuilt,
              "AC1018 plain-text TABLE profile encodes from scratch");
     if (!encodedTableBuilt)
-        return;
+        return false;
     const std::uint64_t encodedTableContentEndBit =
         encodedTableBody.bitCount();
     constexpr std::int32_t encodedTableSentinel = 0x71C0A18;
@@ -12877,33 +12936,6 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                  "AC1018 explicit-anchor merge flags and spans survive exact body readback");
     }
 
-    const auto makeEncodableAc1018Table = []() {
-        TableDwgCodecProbe table;
-        table.handle = 0xA500u;
-        table.name = "*T1";
-        table.setDwgLayerHandle(DRW::DwgLayer0Handle);
-        table.blockRecH = handle(0xA600u);
-        table.m_tableStyleHandle = 0xA700u;
-        table.basePoint = DRW_Coord{4.0, 5.0, 0.0};
-        table.extPoint = DRW_Coord{0.0, 0.0, 1.0};
-        table.m_horizontalDirection = DRW_Coord{1.0, 0.0, 0.0};
-        DRW_TableColumn column;
-        column.m_width = 8.0;
-        table.m_content.m_columns.push_back(column);
-        DRW_TableRow row;
-        row.m_height = 3.0;
-        DRW_TableCell cell;
-        cell.m_type = 1;
-        cell.m_mergedWidth = 1;
-        cell.m_mergedHeight = 1;
-        DRW_TableCellContent content;
-        content.m_type = 1;
-        content.m_text = "retry AC1018 text";
-        cell.m_contents.push_back(content);
-        row.m_cells.push_back(cell);
-        table.m_content.m_rows.push_back(row);
-        return table;
-    };
 
     {
         TableDwgCodecProbe table = makeEncodableAc1018Table();
@@ -13000,6 +13032,11 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                   << (retryAfterEveryFailure ? "PASS" : "FAIL") << '\n';
     }
 
+    return true;
+}
+
+bool testR2007TableCellTypeReaderGridVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
     TableDwgCodecProbe multiRowAc1018Table = makeEncodableAc1018Table();
     multiRowAc1018Table.colcount = 2;
     multiRowAc1018Table.rowcount = 2;
@@ -13323,7 +13360,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(scalarOverrideEncoded,
              "AC1018 TABLE encoder admits ODA scalar override mask 0x1f");
     if (!scalarOverrideEncoded)
-        return;
+        return false;
     const std::uint64_t scalarOverrideBodyEndBit =
         scalarOverrideBody.bitCount();
     constexpr std::int32_t scalarOverrideSentinel = 0x51CA1018;
@@ -14013,6 +14050,11 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                  "AC1018 TABLE cell appearance overrides preserve following body sentinel");
     }
 
+    return true;
+}
+
+bool testR2007TableCellTypeReaderCellOverrideVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
     TableDwgCodecProbe cellTextStyleTable = makeEncodableAc1018Table();
     DRW_TableCell& cellTextStyleCell =
         cellTextStyleTable.m_content.m_rows.front().m_cells.front();
@@ -14712,68 +14754,58 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(facadeRollbackAndRetry,
              "AC1018 TABLE frame references its TABLESTYLE and *T block exactly once, closes owned-entity/reverse-INSERT edges, then rolls back and retries atomically");
 
-    const auto expectAtomicPreflightRefusal =
-        [&](const char* message, DRW::Version version, auto mutate) {
-            TableDwgCodecProbe candidate = makeEncodableAc1018Table();
-            mutate(candidate);
-            dwgBufferW body;
-            dwgBufferW handles;
-            body.putBit(true);
-            handles.putBit(false);
-            const std::uint64_t bodyBefore = body.bitCount();
-            const std::uint64_t handlesBefore = handles.bitCount();
-            const bool encoded = candidate.encodeAsTableClass(
-                version, body, handles);
-            t.expect(!encoded && body.bitCount() == bodyBefore
-                         && handles.bitCount() == handlesBefore,
-                     message);
-        };
-    expectAtomicPreflightRefusal(
+    return true;
+}
+
+bool testR2007TableCellTypeReaderAtomicPreflightVectors(
+        TestContext& t, TableDwgCodecProbe& table,
+        TableWriterPreflight& preflight) {
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unsupported version without writing",
         DRW::AC1021,
         [](TableDwgCodecProbe&) {});
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a mutated public entity type without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.eType = DRW::INSERT; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unsupported table override bits without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableOverrideFlags = 0x00000020u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an additional column without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_columns.push_back(DRW_TableColumn{});
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an unencoded column name without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_columns.front().m_name = "NamedColumn";
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an unencoded cell style ID without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_styleId = 2;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a cell text-style override handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_textStyleOverrideHandle = 0xA801u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained SEQEND metadata without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.seqEndEntity = std::make_shared<DRW_SeqEnd>();
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects incomplete semantic content without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -14814,19 +14846,19 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                      && handles.bitCount() == handlesBefore,
                  "AC1018 TABLE encoder refuses unsupported pre-grid DXF metadata atomically");
     }
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a detached cell value handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_valueHandle = 0xA800u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects cell text-style flag with a missing hard pointer without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_overrideFlags = 0x10u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects out-of-domain selected cell alignment without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -14834,25 +14866,25 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_overrideFlags = 1u;
             cell.m_textAlignment = 10;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unflagged cell alignment residue without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_textAlignment = 5;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unflagged cell fill state without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_backgroundEnabled = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unflagged cell fill color without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_fillColorRgb = 7;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unsupported true-color cell override without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -14861,13 +14893,13 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_fillColorRgb = 7;
             cell.m_fillColorMethod = 0xC2u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an unsupported cell override bit without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_overrideFlags = 0x40000u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects nonpositive selected cell text height without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -14875,13 +14907,13 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_overrideFlags = 0x20u;
             cell.m_textHeight = 0.0;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unflagged cell text-height residue without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_textHeight = 2.75;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a selected edge override missing its edge flag without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -14889,7 +14921,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_overrideFlags = 0x40u;
             cell.m_borders[0].m_colorRgb = 7;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an invalid cell border lineweight without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -14898,128 +14930,128 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_edgeFlags = 1;
             cell.m_borders[0].m_lineWeight = -1;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a missing BLOCK_RECORD handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.blockRecH.ref = 0u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained BLOCK_RECORD wire code without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.blockRecH.code = 5u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained BLOCK_RECORD wire size without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.blockRecH.size = 2u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained BLOCK_RECORD raw role without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.blockRecH.rawCode = 5u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained BLOCK_RECORD wide handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.blockRecH.ref64 = 0x1A600u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a missing TABLESTYLE handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.m_tableStyleHandle = 0u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an unclosed extension-dictionary reference without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.xDictHandle = 0xA90Fu; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a null layer reference without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.setDwgLayerHandle(0u); });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects named linetype without a handle",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.lineType = "CENTER"; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects explicit linetype flag without a handle",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.setRawLinetypeFlags(3u); });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects BYLAYER with a conflicting linetype handle",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.setDwgLinetypeHandle(0xA901u);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects BYBLOCK flag with BYLAYER name",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.setRawLinetypeFlags(1u); });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects CONTINUOUS flag with BYLAYER name",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.setRawLinetypeFlags(2u); });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects out-of-range linetype flags",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.setRawLinetypeFlags(4u); });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects inconsistent AcDbColor presence without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.setRawAcDbColorHandleState(true, 0u);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an unadvertised AcDbColor handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.setRawAcDbColorHandleState(false, 0xA905u);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a negative plot-style handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.plotStyle = -1; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects non-finite linetype scale without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.ltypeScale = std::numeric_limits<double>::quiet_NaN();
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects zero linetype scale without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.ltypeScale = 0.0; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects negative linetype scale without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.ltypeScale = -1.0; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects invalid lineweight code without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.lWeight = static_cast<DRW_LW_Conv::lineWidth>(28);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects ACI outside its domain without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.color = 257; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects oversized RGB without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.color24 = 0x01000000; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects invalid negative RGB without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.color24 = -2; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects color name without AcDbColor target",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.colorName = "NamedColor"; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects inline RGB alongside AcDbColor target",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.setRawAcDbColorHandleState(true, 0xA906u);
             table.color24 = 0x123456;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a missing entity handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.handle = 0u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects invalid grid counts and spacing without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15028,19 +15060,19 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.colspace = 1.0;
             table.rowspace = 1.0;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects columns above its bounded grid limit without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.colcount = 1001;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects rows above its bounded grid limit without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.rowcount = 10001;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a grid above its total cell budget without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15050,13 +15082,13 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.colcount = 1000;
             table.rowcount = 201;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a mismatched owner record without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_ownerBlockRecordHandle = 0xA901u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects default-version and value flags without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15066,98 +15098,98 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_borderLineweightOverrideFlags = 1u;
             table.m_borderVisibilityOverrideFlags = 1u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder refuses table scalar override bits outside the ODA profile without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableOverrideFlags = 0x00000020u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder refuses title suppression residue without its flag",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.m_titleSuppressed = true; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder refuses header suppression without its implicit-true flag",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.m_headerSuppressed = true; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder refuses non-domain flow direction",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableOverrideFlags = 0x00000004u;
             table.m_flowDirection = 2;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder refuses negative selected cell margin",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableOverrideFlags = 0x00000008u;
             table.m_horizontalCellMargin = -0.5;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder refuses unflagged cell-margin residue",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_horizontalCellMargin = 0.5;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects owned attributes without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.attribHandles.push_back(handle(0xA900u));
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects attached ATTRIB models without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.attlist.push_back(std::make_shared<DRW_Attrib>());
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained SEQEND wire code without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.seqendH.code = 5u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained SEQEND wire size without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.seqendH.size = 1u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained SEQEND wire role without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.seqendH.rawCode = DRW::DwgSoftPointer;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained SEQEND wide handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.seqendH.ref64 = 0xA900u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects EED without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.extData.push_back(
                 std::make_shared<DRW_Variant>(1000, std::string("x")));
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects pending APPID resolution without EED values",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.pendingAppIdResolutions.push_back(
                 DRW_Entity::PendingHandleRef{});
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects pending LAYER resolution without EED values",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.pendingLayerRefResolutions.push_back(
                 DRW_Entity::PendingHandleRef{});
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects stale APPID writer resolution without EED values",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.addStaleAppIdWriterRef();
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects stale LAYER writer resolution without EED values",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15214,6 +15246,12 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                      ? "Shared common-entity encoder rejects stale APPID writer refs before writing"
                      : "Shared common-entity encoder rejects stale LAYER writer refs before writing");
     }
+    return true;
+}
+
+bool testR2007TableCellTypeReaderCommonAppDataVectors(
+        TestContext& t, TableDwgCodecProbe& table,
+        TableWriterPreflight& preflight) {
     const auto checkCommonAppData = [&](
             std::list<std::list<DRW_Variant>> appData,
             std::vector<std::uint32_t> reactors, std::uint32_t xDictionary,
@@ -15259,7 +15297,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                    {102, std::string("}")}}},
                  {}, 0xA502u, false),
              "Shared common-entity encoder refuses xdictionary appData with the wrong group-code role");
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unencoded DXF application groups without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15269,39 +15307,39 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             group.emplace_back(102, std::string("}"));
             table.appData.push_back(std::move(group));
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects proxy graphics without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.proxyGraphics = "x"; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects stale proxy byte count without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.numProxyGraph = 1; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects reactors without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.reactorHandles.push_back(0xA900u);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects stale reactor count without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.setDeclaredReactorCount(1); });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects newer material state without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.material = 0xA900u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects newer shadow state without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.shadow = DRW::IgnoreShadows;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects newer shadow handle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.shadowHandle = 0xA900u; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects newer visual-style references without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15309,34 +15347,34 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.faceVisualStyleHandle = 0xA902u;
             table.edgeVisualStyleHandle = 0xA903u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects DataStorage header flag without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.setHasDataStorageBinaryData(true);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects DataStorage record linkage without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.hasDataStorageRecord = true;
             table.dataStorageHandle = 0xA904u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained DataStorage key and bytes without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.dataStorageHandleKey = "TABLE_DATA";
             table.dataStorageData.push_back(0xA5u);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects DataStorage segment schema indices without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.dataStorageSegmentIndex = 1u;
             table.dataStorageSchemaIndex = 1u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects DataStorage payload marker metadata without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15345,51 +15383,51 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.dataStoragePayloadMarkerLength = 1u;
             table.dataStoragePayloadMarkerSection = "AcDb:AcDsPrototype_1b";
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an uncounted row atomically",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.push_back(
                 table.m_content.m_rows.front());
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a row without exactly one cell atomically",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.rowcount = 2;
             table.m_content.m_rows.push_back(DRW_TableRow{});
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects merged ranges without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_mergedRanges.push_back(DRW_TableMergedRange{});
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects field dependencies without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_fieldHandles.push_back(0xA900u);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects nondefault column style without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_columns.front().m_styleId = 1;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects nondefault row style without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_styleId = 1;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects row text-style names without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableRowTextStyleNames[1] = "Arial";
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects selected truecolor row overrides",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15398,7 +15436,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableRowTextColors[0].hasRgbColor = true;
             table.m_tableRowTextColors[0].rgb24 = 0x123456;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects selected row colors with unknown CMC flags",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15407,7 +15445,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableRowTextColors[0].index = 7u;
             table.m_tableRowTextColors[0].flags = 0x04u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects selected truecolor row fill overrides",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15416,25 +15454,25 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableRowFillColors[0].hasRgbColor = true;
             table.m_tableRowFillColors[0].rgb24 = 0x123456;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects nondefault row colors without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableRowTextColors[1].method = 0xC3u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects row fill overrides without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableRowFillNone[1] = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects table border overrides without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableBorderLineweights[0] = 25;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects truecolor border CMC without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15443,7 +15481,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableBorderColors[0].hasRgbColor = true;
             table.m_tableBorderColors[0].rgb24 = 0x123456;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects non-enum border lineweight without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15451,14 +15489,14 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableBorderLineweights[0] = 6;
             table.m_hasTableBorderLineweightOverrides[0] = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects border lineweight mask without selected-value presence",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_borderLineweightOverrideFlags = 1u;
             table.m_tableBorderLineweights[0] = 5;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects border visibility outside the Boolean domain",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15466,7 +15504,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableBorderVisibilities[0] = 2;
             table.m_hasTableBorderVisibilityOverrides[0] = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects table layout overrides without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15476,32 +15514,32 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableRowHeightOverrides[0] = 2.0;
             table.m_tableRowAlignmentOverrides[1] = 2;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects table row style handles without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableRowTextStyleHandles[1] = 0xA900u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a selected row text-style flag without its hard pointer",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableOverrideFlags = 0x00040000u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a null selected row text-style handle",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableOverrideFlags = 0x00040000u;
             table.m_tableRowTextStyleHandles[1] = DRW::NoHandle;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects table fill colors without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_tableRowFillColors[1].method = 0xC3u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects table border colors and visibility overrides without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15509,20 +15547,20 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_tableBorderVisibilities[0] = 1;
             table.m_hasTableBorderVisibilityOverrides[0] = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects lineweight override markers without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_hasTableBorderLineweightOverrides[0] = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects table-content metadata without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_name = "named content";
             table.m_content.m_description = "description";
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained subrecords and mismatched style identity without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15530,32 +15568,32 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                 DRW_DwgSubrecordRange{});
             table.m_content.m_tableStyleHandle = 0xA901u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects column and row override styles without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_columns.front().m_overrideStyleType = 1;
             table.m_content.m_rows.front().m_overrideStyleType = 1;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unsupported content override kind without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_overrideStyleType = 3;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects block-valued cells without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_type = 2;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects linked cells without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_hasLinkedData = true;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects linked-data metadata and cell attributes without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15567,7 +15605,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_linkedDataUnknown = 1;
             cell.m_attributes.push_back(DRW_TableCellAttribute{});
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects nondefault cell flags and block state without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15578,27 +15616,27 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_blockScale = 2.0;
             cell.m_virtualEdgeFlags = 1u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects nondefault cell borders without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_borders[0].m_lineWeight = 25;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects cached geometry without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front().m_geometryFlags = 1u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained cell geometry coordinates without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_geometryCenter = DRW_Coord{1.0, 2.0, 0.0};
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects cell style and tooltip metadata without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15608,7 +15646,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_toolTip = "tooltip";
             cell.m_textStyleHandle = 0xA900u;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects cell display and format state without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15619,28 +15657,28 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             cell.m_textHeight = 2.5;
             cell.m_contents.front().m_value.m_formatFlags = 1;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects non-text value payloads without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_contents.front().m_value.m_dataType = 1;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects invalid cell content kinds without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_contents.front().m_type = 2;
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects retained typed value variants without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_contents.front().m_value.m_value = DRW_Variant(90, 7);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a cached string with an embedded-NUL suffix without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15648,14 +15686,14 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_contents.front().m_value.m_value.addString(1, value);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects non-finite insertion and rotation values without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.basePoint.x = std::numeric_limits<double>::quiet_NaN();
             table.angle = std::numeric_limits<double>::infinity();
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects multiple cell contents without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
@@ -15665,18 +15703,18 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.m_content.m_rows.front().m_cells.front()
                 .m_contents.push_back(extra);
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects non-finite dimensions without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) {
             table.m_content.m_columns.front().m_width =
                 std::numeric_limits<double>::infinity();
         });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unencoded inherited thickness without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.thickness = 1.0; });
-    expectAtomicPreflightRefusal(
+    preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unencoded inherited X-axis angle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.xAxisAngle = 0.25; });
@@ -15870,7 +15908,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1018InvalidVisibilityBuilt,
              "AC1018 TABLE top-border invalid-visibility vector builds from scratch");
     if (!ac1018InvalidVisibilityBuilt)
-        return;
+        return false;
     dwgBuffer ac1018InvalidVisibilityInput(
         ac1018InvalidVisibilityFrame.bytes.data(),
         ac1018InvalidVisibilityFrame.bytes.size());
@@ -15901,7 +15939,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1018TopBorderBuilt,
              "AC1018 TABLE selected top-border vector builds from scratch");
     if (!ac1018TopBorderBuilt)
-        return;
+        return false;
     dwgBuffer ac1018TopBorderInput(ac1018TopBorderFrame.bytes.data(),
                                    ac1018TopBorderFrame.bytes.size());
     const bool ac1018TopBorderRead = table.parseDwg(
@@ -15936,6 +15974,11 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                  "AC1018 TABLE top-border reader leaves the next body field aligned");
     }
 
+    return true;
+}
+
+bool testR2007TableCellTypeReaderAc1021Vectors(
+        TestContext& t, TableDwgCodecProbe& table) {
     R2007TableFrame ac1018VisibleTopBorderFrame;
     const bool ac1018VisibleTopBorderBuilt = makeR2007TableFrame(
         1, ac1018VisibleTopBorderFrame, TablePlacement{}, 0x00004460u,
@@ -15943,7 +15986,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1018VisibleTopBorderBuilt,
              "AC1018 TABLE explicitly visible top-border vector builds from scratch");
     if (!ac1018VisibleTopBorderBuilt)
-        return;
+        return false;
     dwgBuffer ac1018VisibleTopBorderInput(
         ac1018VisibleTopBorderFrame.bytes.data(),
         ac1018VisibleTopBorderFrame.bytes.size());
@@ -15968,7 +16011,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1018AllEdgesBuilt,
              "AC1018 TABLE all-edge override vector builds from scratch");
     if (!ac1018AllEdgesBuilt)
-        return;
+        return false;
     dwgBuffer ac1018AllEdgesInput(ac1018AllEdgesFrame.bytes.data(),
                                   ac1018AllEdgesFrame.bytes.size());
     const bool ac1018AllEdgesRead = table.parseDwg(
@@ -16012,7 +16055,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1018VirtualTopBorderBuilt,
              "AC1018 TABLE virtual-edge top-border vector builds from scratch");
     if (!ac1018VirtualTopBorderBuilt)
-        return;
+        return false;
     dwgBuffer ac1018VirtualTopBorderInput(
         ac1018VirtualTopBorderFrame.bytes.data(),
         ac1018VirtualTopBorderFrame.bytes.size());
@@ -16035,7 +16078,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     const bool textBuilt = makeR2007TableFrame(1, textFrame);
     t.expect(textBuilt, "AC1021 TABLE text-cell vector builds from scratch");
     if (!textBuilt)
-        return;
+        return false;
     dwgBuffer textInput(textFrame.bytes.data(), textFrame.bytes.size());
     const bool textRead = table.parseDwg(DRW::AC1021, &textInput);
     const DRW_TableCell* textCell = table.m_content.m_rows.size() == 1u
@@ -16056,7 +16099,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(ac1021BitShortAlignmentBuilt,
              "AC1021 TABLE BitShort alignment candidate vector builds from scratch");
     if (!ac1021BitShortAlignmentBuilt)
-        return;
+        return false;
     dwgBuffer ac1021BitShortAlignmentInput(
         ac1021BitShortAlignmentFrame.bytes.data(),
         ac1021BitShortAlignmentFrame.bytes.size());
@@ -16109,7 +16152,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     const bool blockBuilt = makeR2007TableFrame(2, blockFrame);
     t.expect(blockBuilt, "AC1021 TABLE block-cell vector builds from scratch");
     if (!blockBuilt)
-        return;
+        return false;
     dwgBuffer blockInput(blockFrame.bytes.data(), blockFrame.bytes.size());
     const bool blockRead = table.parseDwg(DRW::AC1021, &blockInput);
     const DRW_TableCell* blockCell = table.m_content.m_rows.size() == 1u
@@ -16335,7 +16378,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(cellColorOverrideBuilt,
              "AC1021 TABLE cell-color-override vector builds from scratch");
     if (!cellColorOverrideBuilt)
-        return;
+        return false;
     dwgBuffer cellColorOverrideInput(cellColorOverrideFrame.bytes.data(),
                                      cellColorOverrideFrame.bytes.size());
     const bool cellColorOverrideRead = table.parseDwg(
@@ -16360,7 +16403,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(tableColorOverrideBuilt,
              "AC1021 TABLE title-row-color-override vector builds from scratch");
     if (!tableColorOverrideBuilt)
-        return;
+        return false;
     dwgBuffer tableColorOverrideInput(tableColorOverrideFrame.bytes.data(),
                                       tableColorOverrideFrame.bytes.size());
     const bool tableColorOverrideRead = table.parseDwg(
@@ -16380,7 +16423,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(tableScalarOverridesBuilt,
              "AC1021 TABLE scalar-override vector builds from scratch");
     if (!tableScalarOverridesBuilt)
-        return;
+        return false;
     dwgBuffer tableScalarOverridesInput(tableScalarOverridesFrame.bytes.data(),
                                        tableScalarOverridesFrame.bytes.size());
     const bool tableScalarOverridesRead = table.parseDwg(
@@ -16411,7 +16454,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(tableRowHeightOverridesBuilt,
              "AC1021 TABLE row-height-override vector builds from scratch");
     if (!tableRowHeightOverridesBuilt)
-        return;
+        return false;
     dwgBuffer tableRowHeightOverridesInput(
         tableRowHeightOverridesFrame.bytes.data(),
         tableRowHeightOverridesFrame.bytes.size());
@@ -16507,7 +16550,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
     t.expect(secondUnknownBuilt,
              "AC1021 TABLE observed type-92 unknown-cell vector builds from scratch");
     if (!secondUnknownBuilt)
-        return;
+        return false;
     dwgBuffer secondUnknownInput(secondUnknownFrame.bytes.data(),
                                  secondUnknownFrame.bytes.size());
     const bool secondUnknownRead = table.parseDwg(DRW::AC1021, &secondUnknownInput);
@@ -16531,7 +16574,23 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                  && cursorBit(secondUnknownInput)
                      == secondUnknownFrame.cellPrefixEndBit,
              "second observed unknown AC1021 TABLE cell remains bounded after complete reuse");
+    return true;
 }
+
+void testR2007TableCellTypeReaderVectors(TestContext& t) {
+    if (!testR2007TableCellTypeReaderClassVectors(t))
+        return;
+    TableDwgCodecProbe table;
+    TableWriterPreflight preflight(t);
+    if (!testR2007TableCellTypeReaderUnknownAndBasicVectors(t, table)
+        || !testR2007TableCellTypeReaderGridVectors(t, table)
+        || !testR2007TableCellTypeReaderCellOverrideVectors(t, table)
+        || !testR2007TableCellTypeReaderAtomicPreflightVectors(t, table, preflight)
+        || !testR2007TableCellTypeReaderCommonAppDataVectors(t, table, preflight)
+        || !testR2007TableCellTypeReaderAc1021Vectors(t, table))
+        return;
+}
+
 
 struct R2007TableContentObjectFrame {
     std::vector<std::uint8_t> bytes;
