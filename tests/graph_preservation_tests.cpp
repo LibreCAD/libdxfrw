@@ -12484,8 +12484,7 @@ void testDataStorageBounds(TestContext& t) {
              "DataStorage over-count is bounded by the schema segment end");
 }
 
-void testDataStorageBlobPages(TestContext& t) {
-    struct BlobFixture {
+struct BlobFixture {
         std::vector<std::uint8_t> bytes;
         std::size_t pageZeroHeaderOffset = 0;
         std::size_t pageOneHeaderOffset = 0;
@@ -12494,499 +12493,1022 @@ void testDataStorageBlobPages(TestContext& t) {
         std::size_t dataRegionOffset = 0;
         std::size_t suffixRecordHeaderOffset = 0;
         std::uint32_t pageSegmentSize = 0;
-    };
+};
 
+struct BlobPageTestState {
+    BlobFixture fixture;
+    std::vector<std::uint8_t> payload;
+    std::vector<std::uint8_t> sentinel;
+    std::string acisMarker;
+    std::string payloadMarker;
+    std::size_t firstPageSize = 0;
+    std::uint64_t recordOffset = 0;
+    DRW_DataStorageSection parsed;
+};
+
+BlobFixture makeDataStorageBlobFixture(const BlobPageTestState& state) {
     constexpr std::size_t segmentIndexOffset = 64u;
     constexpr std::size_t dataIndexOffset = 256u;
     constexpr std::size_t dataOffset = 384u;
-    constexpr std::size_t firstPageSize =
-        DRW_DataStorageConst::DATA_BLOB_PAGE_MAX_SIZE;
-    std::vector<std::uint8_t> payload(firstPageSize * 2u);
-    for (std::size_t byte = 0; byte < payload.size(); ++byte)
-        payload[byte] = static_cast<std::uint8_t>(byte % 251u + 1u);
+    const std::size_t firstPageSize = state.firstPageSize;
+    const std::vector<std::uint8_t>& payload = state.payload;
+    const std::vector<std::uint8_t>& sentinel = state.sentinel;
     const std::string payloadMarker = "ACIS BinaryFile\n";
-    const std::string acisMarker = "ACIS BinaryFile";
-    std::copy(payloadMarker.begin(), payloadMarker.end(), payload.begin());
+
+BlobFixture fixture;
+const std::size_t pageSegmentSize =
+    DRW_DataStorageConst::SEGMENT_HEADER_SIZE
+    + DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE
+    + firstPageSize;
+const std::size_t pageOneSegmentOffset = dataOffset + 192u;
+const std::size_t pageZeroSegmentOffset =
+    pageOneSegmentOffset + pageSegmentSize;
+fixture.pageZeroSegmentSizeOffset =
+    segmentIndexOffset + DRW_DataStorageConst::SEGMENT_HEADER_SIZE
+    + 4u * DRW_DataStorageConst::SEGMENT_INDEX_ENTRY_SIZE + 8u;
+fixture.pageSegmentSize = static_cast<std::uint32_t>(pageSegmentSize);
+const std::size_t sectionSize =
+    pageZeroSegmentOffset + pageSegmentSize;
+fixture.bytes.assign(sectionSize, 0u);
+const auto putU16 = [&fixture](std::size_t offset,
+                               std::uint16_t value) {
+    fixture.bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
+    fixture.bytes[offset + 1u] = static_cast<std::uint8_t>(value >> 8);
+};
+const auto putU32 = [&fixture](std::size_t offset,
+                               std::uint32_t value) {
+    for (unsigned byte = 0; byte < 4u; ++byte)
+        fixture.bytes[offset + byte] =
+            static_cast<std::uint8_t>(value >> (byte * 8u));
+};
+const auto putU64 = [&putU32](std::size_t offset,
+                              std::uint64_t value) {
+    putU32(offset, static_cast<std::uint32_t>(value));
+    putU32(offset + 4u, static_cast<std::uint32_t>(value >> 32));
+};
+const auto putSegment = [&fixture, &putU16, &putU32](
+    std::size_t offset, const char* name, std::uint32_t index,
+    std::uint32_t size, std::uint32_t objectDataAlignmentOffset) {
+    putU16(offset, DRW_DataStorageConst::SEGMENT_SIGNATURE);
+    for (std::size_t byte = 0; byte < 6u; ++byte)
+        fixture.bytes[offset + 2u + byte] =
+            static_cast<std::uint8_t>(name[byte]);
+    putU32(offset + 8u, index);
+    putU32(offset + 16u, size);
+    putU32(offset + 24u, 1u);
+    putU32(offset + 36u, objectDataAlignmentOffset);
+};
+
+putU32(4u, DRW_DataStorageConst::HEADER_SIZE);
+putU32(12u, 1u);
+putU32(20u, 1u);
+putU32(24u, static_cast<std::uint32_t>(segmentIndexOffset));
+putU32(32u, 5u);
+putU32(36u, 0xffffffffu); // no schema-index segment
+putU32(40u, 1u); // data-index segment
+putU32(44u, 0xffffffffu); // no search segment
+putU32(48u, 0xffffffffu); // no previous-save segment
+putU32(52u, static_cast<std::uint32_t>(sectionSize));
+
+const std::array<std::pair<std::size_t, std::uint32_t>, 5> segments{{
+    {segmentIndexOffset, 192u},
+    {dataIndexOffset, 128u},
+    {dataOffset, 192u},
+    {pageOneSegmentOffset,
+     static_cast<std::uint32_t>(pageSegmentSize)},
+    {pageZeroSegmentOffset,
+     static_cast<std::uint32_t>(pageSegmentSize)}}};
+const std::array<const char*, 5> names{{
+    "segidx", "datidx", "_data_", "blob01", "blob01"}};
+for (std::size_t index = 0; index < segments.size(); ++index) {
+    putSegment(segments[index].first, names[index],
+               static_cast<std::uint32_t>(index),
+               segments[index].second, index == 2u ? 6u : 0u);
+    const std::size_t entry = segmentIndexOffset + 48u + index * 12u;
+    putU64(entry, segments[index].first);
+    putU32(entry + 8u, segments[index].second);
+}
+
+// Two data records share the _data_ segment. The second ordinary
+// record is a suffix sentinel after the blob descriptor.
+putU32(dataIndexOffset + 48u, 2u);
+putU32(dataIndexOffset + 56u, 2u);
+putU32(dataIndexOffset + 60u, 0u);
+putU32(dataIndexOffset + 64u, 7u);
+putU32(dataIndexOffset + 68u, 2u);
+putU32(dataIndexOffset + 72u, 20u);
+putU32(dataIndexOffset + 76u, 7u);
+
+const std::size_t firstRecordHeader = dataOffset + 48u;
+putU32(firstRecordHeader, DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+putU64(firstRecordHeader + 8u, 0xa17u);
+putU32(firstRecordHeader + 16u, 0u);
+putU32(firstRecordHeader + 20u,
+       DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+putU64(firstRecordHeader + 28u, 0xa18u);
+putU32(firstRecordHeader + 36u, 52u);
+
+const std::size_t afterHeaders = dataOffset + 48u + 40u;
+const std::size_t dataRegionOffset = (afterHeaders + 15u) & ~15u;
+fixture.dataRegionOffset = dataRegionOffset;
+putU32(dataRegionOffset,
+       DRW_DataStorageConst::DATA_BLOB_REFERENCE_MARKER);
+fixture.descriptorOffset = dataRegionOffset + 4u;
+putU64(fixture.descriptorOffset, payload.size());
+putU32(fixture.descriptorOffset + 8u, 2u);
+putU32(fixture.descriptorOffset + 12u,
+       DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
+           + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
+putU32(fixture.descriptorOffset + 16u,
+       static_cast<std::uint32_t>(firstPageSize));
+putU32(fixture.descriptorOffset + 20u,
+       static_cast<std::uint32_t>(payload.size() - firstPageSize));
+putU32(fixture.descriptorOffset + 24u, 0x12345678u);
+putU32(fixture.descriptorOffset + 28u, 0x87654321u);
+// Logical order is page 0 then page 1, but physical segments are
+// intentionally reversed to prove the reader follows references.
+putU32(fixture.descriptorOffset + 32u, 4u);
+putU32(fixture.descriptorOffset + 36u,
+       static_cast<std::uint32_t>(firstPageSize));
+putU32(fixture.descriptorOffset + 40u, 3u);
+putU32(fixture.descriptorOffset + 44u,
+       static_cast<std::uint32_t>(payload.size() - firstPageSize));
+
+const auto putBlobPage = [&](std::size_t segmentOffset,
+                             std::uint32_t pageIndex,
+                             std::size_t sourceOffset,
+                             std::size_t byteLength) {
+    const std::size_t pageHeader = segmentOffset + 48u;
+    putU64(pageHeader, payload.size());
+    putU64(pageHeader + 8u, sourceOffset);
+    putU32(pageHeader + 16u, pageIndex);
+    putU32(pageHeader + 20u, 2u);
+    putU64(pageHeader + 24u, byteLength);
+    std::copy(payload.begin() + static_cast<std::ptrdiff_t>(sourceOffset),
+              payload.begin() + static_cast<std::ptrdiff_t>(sourceOffset
+                                                            + byteLength),
+              fixture.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(pageHeader + 32u));
+};
+putBlobPage(pageOneSegmentOffset, 1u, firstPageSize,
+            payload.size() - firstPageSize);
+putBlobPage(pageZeroSegmentOffset, 0u, 0u, firstPageSize);
+fixture.pageZeroHeaderOffset = pageZeroSegmentOffset + 48u;
+fixture.pageOneHeaderOffset = pageOneSegmentOffset + 48u;
+
+const std::size_t suffixRecordOffset = dataRegionOffset + 52u;
+fixture.suffixRecordHeaderOffset =
+    firstRecordHeader + DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+putU32(suffixRecordOffset,
+       static_cast<std::uint32_t>(sentinel.size()));
+std::copy(sentinel.begin(), sentinel.end(),
+          fixture.bytes.begin()
+              + static_cast<std::ptrdiff_t>(suffixRecordOffset + 4u));
+return fixture;
+
+}
+
+BlobPageTestState makeBlobPageTestState() {
+    BlobPageTestState state;
+    state.firstPageSize = DRW_DataStorageConst::DATA_BLOB_PAGE_MAX_SIZE;
+    state.payload.resize(state.firstPageSize * 2u);
+    for (std::size_t byte = 0; byte < state.payload.size(); ++byte)
+        state.payload[byte] = static_cast<std::uint8_t>(byte % 251u + 1u);
+    state.acisMarker = "ACIS BinaryFile";
+    state.payloadMarker = "ACIS BinaryFile\n";
+    std::copy(state.payloadMarker.begin(), state.payloadMarker.end(), state.payload.begin());
     const std::string sentinelText = "SENTINEL_AFTER_BLOB";
-    const std::vector<std::uint8_t> sentinel(sentinelText.begin(),
-                                             sentinelText.end());
+    state.sentinel.assign(sentinelText.begin(), sentinelText.end());
+    state.fixture = makeDataStorageBlobFixture(state);
+    return state;
+}
 
-    const auto makeFixture = [&]() {
-        BlobFixture fixture;
-        const std::size_t pageSegmentSize =
-            DRW_DataStorageConst::SEGMENT_HEADER_SIZE
-            + DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE
-            + firstPageSize;
-        const std::size_t pageOneSegmentOffset = dataOffset + 192u;
-        const std::size_t pageZeroSegmentOffset =
-            pageOneSegmentOffset + pageSegmentSize;
-        fixture.pageZeroSegmentSizeOffset =
-            segmentIndexOffset + DRW_DataStorageConst::SEGMENT_HEADER_SIZE
-            + 4u * DRW_DataStorageConst::SEGMENT_INDEX_ENTRY_SIZE + 8u;
-        fixture.pageSegmentSize = static_cast<std::uint32_t>(pageSegmentSize);
-        const std::size_t sectionSize =
-            pageZeroSegmentOffset + pageSegmentSize;
-        fixture.bytes.assign(sectionSize, 0u);
-        const auto putU16 = [&fixture](std::size_t offset,
-                                       std::uint16_t value) {
-            fixture.bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
-            fixture.bytes[offset + 1u] = static_cast<std::uint8_t>(value >> 8);
-        };
-        const auto putU32 = [&fixture](std::size_t offset,
-                                       std::uint32_t value) {
-            for (unsigned byte = 0; byte < 4u; ++byte)
-                fixture.bytes[offset + byte] =
-                    static_cast<std::uint8_t>(value >> (byte * 8u));
-        };
-        const auto putU64 = [&putU32](std::size_t offset,
-                                      std::uint64_t value) {
-            putU32(offset, static_cast<std::uint32_t>(value));
-            putU32(offset + 4u, static_cast<std::uint32_t>(value >> 32));
-        };
-        const auto putSegment = [&fixture, &putU16, &putU32](
-            std::size_t offset, const char* name, std::uint32_t index,
-            std::uint32_t size, std::uint32_t objectDataAlignmentOffset) {
-            putU16(offset, DRW_DataStorageConst::SEGMENT_SIGNATURE);
-            for (std::size_t byte = 0; byte < 6u; ++byte)
-                fixture.bytes[offset + 2u + byte] =
-                    static_cast<std::uint8_t>(name[byte]);
-            putU32(offset + 8u, index);
-            putU32(offset + 16u, size);
-            putU32(offset + 24u, 1u);
-            putU32(offset + 36u, objectDataAlignmentOffset);
-        };
+bool testDataStorageBlobPageCapture(TestContext& t, BlobPageTestState& state) {
+    const BlobFixture& fixture = state.fixture;
+    const std::vector<std::uint8_t>& payload = state.payload;
+    const std::vector<std::uint8_t>& sentinel = state.sentinel;
+    const std::string& acisMarker = state.acisMarker;
+    const std::size_t firstPageSize = state.firstPageSize;
 
-        putU32(4u, DRW_DataStorageConst::HEADER_SIZE);
-        putU32(12u, 1u);
-        putU32(20u, 1u);
-        putU32(24u, static_cast<std::uint32_t>(segmentIndexOffset));
-        putU32(32u, 5u);
-        putU32(36u, 0xffffffffu); // no schema-index segment
-        putU32(40u, 1u); // data-index segment
-        putU32(44u, 0xffffffffu); // no search segment
-        putU32(48u, 0xffffffffu); // no previous-save segment
-        putU32(52u, static_cast<std::uint32_t>(sectionSize));
 
-        const std::array<std::pair<std::size_t, std::uint32_t>, 5> segments{{
-            {segmentIndexOffset, 192u},
-            {dataIndexOffset, 128u},
-            {dataOffset, 192u},
-            {pageOneSegmentOffset,
-             static_cast<std::uint32_t>(pageSegmentSize)},
-            {pageZeroSegmentOffset,
-             static_cast<std::uint32_t>(pageSegmentSize)}}};
-        const std::array<const char*, 5> names{{
-            "segidx", "datidx", "_data_", "blob01", "blob01"}};
-        for (std::size_t index = 0; index < segments.size(); ++index) {
-            putSegment(segments[index].first, names[index],
-                       static_cast<std::uint32_t>(index),
-                       segments[index].second, index == 2u ? 6u : 0u);
-            const std::size_t entry = segmentIndexOffset + 48u + index * 12u;
-            putU64(entry, segments[index].first);
-            putU32(entry + 8u, segments[index].second);
-        }
+state.parsed = DRW_parseDataStorage(fixture.bytes, DRW::AC1027);
+const DRW_DataStorageSection& parsed = state.parsed;
+const DRW_DataStorageSection metadataOnly =
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027, false);
+const DRW_DataStorageRecord* metadataOnlyBlob =
+    metadataOnly.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* metadataOnlySuffix =
+    metadataOnly.findRecordByHandle(0xa18u);
+t.expect(metadataOnly.structurallyValid && metadataOnly.replayAllowed
+             && !metadataOnly.payloadsRetained
+             && metadataOnly.records.size() == 2u
+             && metadataOnlyBlob != nullptr
+             && metadataOnlyBlob->isBlobReference
+             && !metadataOnlyBlob->blobPayloadRetained
+             && metadataOnlyBlob->payload.empty()
+             && metadataOnlyBlob->blobPages.size() == 2u
+             && metadataOnlySuffix != nullptr
+             && metadataOnlySuffix->payload.empty(),
+         "DataStorage metadata-only parse validates writer section without copying payloads");
+std::vector<std::uint8_t> captureReaderBacking{0u};
+dwgRW captureOwner(nullptr);
+DataStorageLinkTestReader captureReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        captureReaderBacking.data(), captureReaderBacking.size())),
+    &captureOwner);
+captureReader.setFormatVersion(DRW::AC1027);
+captureReader.setPrototypeSectionData(fixture.bytes);
+const bool capturedSection = captureReader.captureRawDwgDataSections();
+t.expect(capturedSection
+             && captureReader.m_rawDwgSections.size() == 1u
+             && captureReader.m_rawDwgSections.front().m_name
+                    == "AcDb:AcDsPrototype_1b"
+             && captureReader.m_rawDwgSections.front().m_data
+                    == fixture.bytes
+             && captureReader.m_dataStorageSections.size() == 1u
+             && captureReader.m_dataStorageSections.front().records.size()
+                    == 2u
+             && captureReader.m_dataStorageSections.front()
+                    .findRecordByHandle(0xa17u) != nullptr
+             && captureReader.m_dataStorageSections.front()
+                    .findRecordByHandle(0xa17u)->payload == payload,
+         "DWG reader capture publishes exact raw and typed DataStorage sections");
+if (!capturedSection)
+    return false;
 
-        // Two data records share the _data_ segment. The second ordinary
-        // record is a suffix sentinel after the blob descriptor.
-        putU32(dataIndexOffset + 48u, 2u);
-        putU32(dataIndexOffset + 56u, 2u);
-        putU32(dataIndexOffset + 60u, 0u);
-        putU32(dataIndexOffset + 64u, 7u);
-        putU32(dataIndexOffset + 68u, 2u);
-        putU32(dataIndexOffset + 72u, 20u);
-        putU32(dataIndexOffset + 76u, 7u);
+captureReader.setPrototypeSectionData({0u});
+const bool rejectedMalformedReplacement =
+    !captureReader.captureRawDwgDataSections();
+t.expect(rejectedMalformedReplacement
+             && captureReader.m_rawDwgSections.size() == 1u
+             && captureReader.m_rawDwgSections.front().m_data
+                    == fixture.bytes
+             && captureReader.m_dataStorageSections.size() == 1u
+             && captureReader.m_dataStorageSections.front().records.size()
+                    == 2u
+             && captureReader.m_dataStorageSections.front()
+                    .findRecordByHandle(0xa17u) != nullptr
+             && captureReader.m_dataStorageSections.front()
+                    .findRecordByHandle(0xa17u)->payload == payload,
+         "malformed DataStorage capture cannot replace published raw or typed section");
 
-        const std::size_t firstRecordHeader = dataOffset + 48u;
-        putU32(firstRecordHeader, DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-        putU64(firstRecordHeader + 8u, 0xa17u);
-        putU32(firstRecordHeader + 16u, 0u);
-        putU32(firstRecordHeader + 20u,
-               DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-        putU64(firstRecordHeader + 28u, 0xa18u);
-        putU32(firstRecordHeader + 36u, 52u);
+const DRW_DataStorageRecord* record = parsed.findRecordByHandle(0xa17u);
+state.recordOffset = record ? record->recordOffset : 0u;
+const DRW_DataStorageRecord* suffix = parsed.findRecordByHandle(0xa18u);
+t.expect(!parsed.parseFailed && parsed.structurallyValid
+             && parsed.replayAllowed && parsed.records.size() == 2u
+             && record != nullptr && record->isBlobReference
+             && record->blobPayloadRetained && record->blobPageCount == 2u
+             && record->blobTotalByteLength == payload.size()
+             && record->blobPageByteSize == firstPageSize
+             && record->blobLastPageByteSize
+                    == payload.size() - firstPageSize
+             && record->blobPages.size() == 2u
+             && record->blobPages[0].segmentIndex == 4u
+             && record->blobPages[0].byteLength == firstPageSize
+             && record->blobPages[1].segmentIndex == 3u
+             && record->blobPages[1].byteLength
+                    == payload.size() - firstPageSize
+             && record->payload == payload
+             && record->hasPayloadMarker
+             && record->payloadMarkerOffset == 0u
+             && record->payloadMarkerLength == 15u
+             && record->handleKey == "A17"
+             && suffix != nullptr && !suffix->isBlobReference
+             && suffix->payload == sentinel,
+         "DataStorage assembles reversed physical blob pages and preserves following record");
 
-        const std::size_t afterHeaders = dataOffset + 48u + 40u;
-        const std::size_t dataRegionOffset = (afterHeaders + 15u) & ~15u;
-        fixture.dataRegionOffset = dataRegionOffset;
-        putU32(dataRegionOffset,
-               DRW_DataStorageConst::DATA_BLOB_REFERENCE_MARKER);
-        fixture.descriptorOffset = dataRegionOffset + 4u;
-        putU64(fixture.descriptorOffset, payload.size());
-        putU32(fixture.descriptorOffset + 8u, 2u);
-        putU32(fixture.descriptorOffset + 12u,
-               DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
-                   + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
-        putU32(fixture.descriptorOffset + 16u,
-               static_cast<std::uint32_t>(firstPageSize));
-        putU32(fixture.descriptorOffset + 20u,
-               static_cast<std::uint32_t>(payload.size() - firstPageSize));
-        putU32(fixture.descriptorOffset + 24u, 0x12345678u);
-        putU32(fixture.descriptorOffset + 28u, 0x87654321u);
-        // Logical order is page 0 then page 1, but physical segments are
-        // intentionally reversed to prove the reader follows references.
-        putU32(fixture.descriptorOffset + 32u, 4u);
-        putU32(fixture.descriptorOffset + 36u,
-               static_cast<std::uint32_t>(firstPageSize));
-        putU32(fixture.descriptorOffset + 40u, 3u);
-        putU32(fixture.descriptorOffset + 44u,
-               static_cast<std::uint32_t>(payload.size() - firstPageSize));
+    return true;
+}
 
-        const auto putBlobPage = [&](std::size_t segmentOffset,
-                                     std::uint32_t pageIndex,
-                                     std::size_t sourceOffset,
-                                     std::size_t byteLength) {
-            const std::size_t pageHeader = segmentOffset + 48u;
-            putU64(pageHeader, payload.size());
-            putU64(pageHeader + 8u, sourceOffset);
-            putU32(pageHeader + 16u, pageIndex);
-            putU32(pageHeader + 20u, 2u);
-            putU64(pageHeader + 24u, byteLength);
-            std::copy(payload.begin() + static_cast<std::ptrdiff_t>(sourceOffset),
-                      payload.begin() + static_cast<std::ptrdiff_t>(sourceOffset
-                                                                    + byteLength),
-                      fixture.bytes.begin()
-                          + static_cast<std::ptrdiff_t>(pageHeader + 32u));
-        };
-        putBlobPage(pageOneSegmentOffset, 1u, firstPageSize,
-                    payload.size() - firstPageSize);
-        putBlobPage(pageZeroSegmentOffset, 0u, 0u, firstPageSize);
-        fixture.pageZeroHeaderOffset = pageZeroSegmentOffset + 48u;
-        fixture.pageOneHeaderOffset = pageOneSegmentOffset + 48u;
-
-        const std::size_t suffixRecordOffset = dataRegionOffset + 52u;
-        fixture.suffixRecordHeaderOffset =
-            firstRecordHeader + DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-        putU32(suffixRecordOffset,
-               static_cast<std::uint32_t>(sentinel.size()));
-        std::copy(sentinel.begin(), sentinel.end(),
-                  fixture.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(suffixRecordOffset + 4u));
-        return fixture;
-    };
-
-    const BlobFixture fixture = makeFixture();
-    DRW_DataStorageSection parsed =
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027);
-    const DRW_DataStorageSection metadataOnly =
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027, false);
-    const DRW_DataStorageRecord* metadataOnlyBlob =
-        metadataOnly.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* metadataOnlySuffix =
-        metadataOnly.findRecordByHandle(0xa18u);
-    t.expect(metadataOnly.structurallyValid && metadataOnly.replayAllowed
-                 && !metadataOnly.payloadsRetained
-                 && metadataOnly.records.size() == 2u
-                 && metadataOnlyBlob != nullptr
-                 && metadataOnlyBlob->isBlobReference
-                 && !metadataOnlyBlob->blobPayloadRetained
-                 && metadataOnlyBlob->payload.empty()
-                 && metadataOnlyBlob->blobPages.size() == 2u
-                 && metadataOnlySuffix != nullptr
-                 && metadataOnlySuffix->payload.empty(),
-             "DataStorage metadata-only parse validates writer section without copying payloads");
-    std::vector<std::uint8_t> captureReaderBacking{0u};
-    dwgRW captureOwner(nullptr);
-    DataStorageLinkTestReader captureReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            captureReaderBacking.data(), captureReaderBacking.size())),
-        &captureOwner);
-    captureReader.setFormatVersion(DRW::AC1027);
-    captureReader.setPrototypeSectionData(fixture.bytes);
-    const bool capturedSection = captureReader.captureRawDwgDataSections();
-    t.expect(capturedSection
-                 && captureReader.m_rawDwgSections.size() == 1u
-                 && captureReader.m_rawDwgSections.front().m_name
-                        == "AcDb:AcDsPrototype_1b"
-                 && captureReader.m_rawDwgSections.front().m_data
-                        == fixture.bytes
-                 && captureReader.m_dataStorageSections.size() == 1u
-                 && captureReader.m_dataStorageSections.front().records.size()
-                        == 2u
-                 && captureReader.m_dataStorageSections.front()
-                        .findRecordByHandle(0xa17u) != nullptr
-                 && captureReader.m_dataStorageSections.front()
-                        .findRecordByHandle(0xa17u)->payload == payload,
-             "DWG reader capture publishes exact raw and typed DataStorage sections");
-    if (!capturedSection)
-        return;
-
-    captureReader.setPrototypeSectionData({0u});
-    const bool rejectedMalformedReplacement =
-        !captureReader.captureRawDwgDataSections();
-    t.expect(rejectedMalformedReplacement
-                 && captureReader.m_rawDwgSections.size() == 1u
-                 && captureReader.m_rawDwgSections.front().m_data
-                        == fixture.bytes
-                 && captureReader.m_dataStorageSections.size() == 1u
-                 && captureReader.m_dataStorageSections.front().records.size()
-                        == 2u
-                 && captureReader.m_dataStorageSections.front()
-                        .findRecordByHandle(0xa17u) != nullptr
-                 && captureReader.m_dataStorageSections.front()
-                        .findRecordByHandle(0xa17u)->payload == payload,
-             "malformed DataStorage capture cannot replace published raw or typed section");
-
-    const DRW_DataStorageRecord* record = parsed.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* suffix = parsed.findRecordByHandle(0xa18u);
-    t.expect(!parsed.parseFailed && parsed.structurallyValid
-                 && parsed.replayAllowed && parsed.records.size() == 2u
-                 && record != nullptr && record->isBlobReference
-                 && record->blobPayloadRetained && record->blobPageCount == 2u
-                 && record->blobTotalByteLength == payload.size()
-                 && record->blobPageByteSize == firstPageSize
-                 && record->blobLastPageByteSize
-                        == payload.size() - firstPageSize
-                 && record->blobPages.size() == 2u
-                 && record->blobPages[0].segmentIndex == 4u
-                 && record->blobPages[0].byteLength == firstPageSize
-                 && record->blobPages[1].segmentIndex == 3u
-                 && record->blobPages[1].byteLength
-                        == payload.size() - firstPageSize
-                 && record->payload == payload
-                 && record->hasPayloadMarker
-                 && record->payloadMarkerOffset == 0u
-                 && record->payloadMarkerLength == 15u
-                 && record->handleKey == "A17"
-                 && suffix != nullptr && !suffix->isBlobReference
-                 && suffix->payload == sentinel,
-             "DataStorage assembles reversed physical blob pages and preserves following record");
-
-    const auto storeFixtureU32 = [](std::vector<std::uint8_t>& bytes,
-                                    std::size_t offset,
-                                    std::uint32_t value) {
-        for (unsigned byte = 0; byte < 4u; ++byte)
-            bytes[offset + byte] =
-                static_cast<std::uint8_t>(value >> (byte * 8u));
-    };
-    const auto storeFixtureU64 = [&storeFixtureU32](
-        std::vector<std::uint8_t>& bytes, std::size_t offset,
-        std::uint64_t value) {
-        storeFixtureU32(bytes, offset, static_cast<std::uint32_t>(value));
-        storeFixtureU32(bytes, offset + 4u,
-                        static_cast<std::uint32_t>(value >> 32u));
-    };
-    const auto checkSingleBlobPage = [&](std::size_t byteLength,
-                                         const std::string& label) {
-        BlobFixture singlePage = fixture;
-        const std::vector<std::uint8_t> expectedPayload(
-            payload.begin(),
-            payload.begin() + static_cast<std::ptrdiff_t>(byteLength));
-        const std::uint32_t pageLength =
-            static_cast<std::uint32_t>(byteLength);
-        storeFixtureU64(singlePage.bytes, singlePage.descriptorOffset,
-                        byteLength);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.descriptorOffset + 8u, 1u);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.descriptorOffset + 12u,
-                        DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
-                            + DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.descriptorOffset + 16u, pageLength);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.descriptorOffset + 20u, pageLength);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.descriptorOffset + 32u, 4u);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.descriptorOffset + 36u, pageLength);
-
-        storeFixtureU64(singlePage.bytes, singlePage.pageZeroHeaderOffset,
-                        byteLength);
-        storeFixtureU64(singlePage.bytes,
-                        singlePage.pageZeroHeaderOffset + 8u, 0u);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.pageZeroHeaderOffset + 16u, 0u);
-        storeFixtureU32(singlePage.bytes,
-                        singlePage.pageZeroHeaderOffset + 20u, 1u);
-        storeFixtureU64(singlePage.bytes,
-                        singlePage.pageZeroHeaderOffset + 24u, byteLength);
-        const std::size_t pageDataOffset = singlePage.pageZeroHeaderOffset
-            + DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE;
-        std::copy(expectedPayload.begin(), expectedPayload.end(),
-                  singlePage.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(pageDataOffset));
-        const std::size_t pageSegmentStart =
-            singlePage.pageZeroHeaderOffset
-            - DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
-        const std::size_t pageSegmentEnd =
-            pageSegmentStart + singlePage.pageSegmentSize;
-        std::fill(singlePage.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(pageDataOffset + byteLength),
-                  singlePage.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(pageSegmentEnd),
-                  0x70u);
-
-        const DRW_DataStorageSection singlePageParsed =
-            DRW_parseDataStorage(singlePage.bytes, DRW::AC1027);
-        const DRW_DataStorageRecord* singlePageRecord =
-            singlePageParsed.findRecordByHandle(0xa17u);
-        const DRW_DataStorageRecord* singlePageSuffix =
-            singlePageParsed.findRecordByHandle(0xa18u);
-        t.expect(!singlePageParsed.parseFailed
-                     && singlePageParsed.structurallyValid
-                     && singlePageParsed.replayAllowed
-                     && singlePageRecord != nullptr
-                     && singlePageRecord->isBlobReference
-                     && singlePageRecord->blobPageCount == 1u
-                     && singlePageRecord->blobTotalByteLength == byteLength
-                     && singlePageRecord->blobPageByteSize == byteLength
-                     && singlePageRecord->blobLastPageByteSize == byteLength
-                     && singlePageRecord->blobPages.size() == 1u
-                     && singlePageRecord->blobPages[0].segmentIndex == 4u
-                     && singlePageRecord->blobPages[0].byteLength == byteLength
-                     && singlePageRecord->blobPayloadRetained
-                     && singlePageRecord->payload == expectedPayload
-                     && singlePageSuffix != nullptr
-                     && singlePageSuffix->payload == sentinel,
-                 label);
-    };
-    checkSingleBlobPage(
-        DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE + 1u,
-        "DataStorage assembles the minimum over-limit one-page blob and preserves the suffix record");
-    checkSingleBlobPage(
-        firstPageSize,
-        "DataStorage accepts a one-page blob at the exact Blob01 page-size limit");
-
-    BlobFixture capPlusOne = fixture;
-    const std::uint64_t capPlusOneLength = firstPageSize + 1u;
-    storeFixtureU64(capPlusOne.bytes, capPlusOne.descriptorOffset,
-                    capPlusOneLength);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 8u, 2u);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 12u,
-                    DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
-                        + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 16u,
-                    static_cast<std::uint32_t>(firstPageSize));
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 20u, 1u);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 32u, 4u);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 36u,
-                    static_cast<std::uint32_t>(firstPageSize));
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 40u, 3u);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.descriptorOffset + 44u, 1u);
-    storeFixtureU64(capPlusOne.bytes, capPlusOne.pageZeroHeaderOffset,
-                    capPlusOneLength);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.pageZeroHeaderOffset + 20u, 2u);
-    storeFixtureU64(capPlusOne.bytes,
-                    capPlusOne.pageOneHeaderOffset, capPlusOneLength);
-    storeFixtureU64(capPlusOne.bytes,
-                    capPlusOne.pageOneHeaderOffset + 8u, firstPageSize);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.pageOneHeaderOffset + 16u, 1u);
-    storeFixtureU32(capPlusOne.bytes,
-                    capPlusOne.pageOneHeaderOffset + 20u, 2u);
-    storeFixtureU64(capPlusOne.bytes,
-                    capPlusOne.pageOneHeaderOffset + 24u, 1u);
-    const std::size_t pageOneDataOffset = capPlusOne.pageOneHeaderOffset
-        + DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE;
-    std::fill(capPlusOne.bytes.begin()
-                  + static_cast<std::ptrdiff_t>(pageOneDataOffset + 1u),
-              capPlusOne.bytes.begin()
-                  + static_cast<std::ptrdiff_t>(
-                      capPlusOne.pageOneHeaderOffset
-                      - DRW_DataStorageConst::SEGMENT_HEADER_SIZE
-                      + capPlusOne.pageSegmentSize),
-              0x70u);
-    const std::vector<std::uint8_t> capPlusOnePayload(
+void testDataStorageBlobPageSingleControls(TestContext& t, const BlobPageTestState& state) {
+    const BlobFixture& fixture = state.fixture;
+    const std::vector<std::uint8_t>& payload = state.payload;
+    const std::vector<std::uint8_t>& sentinel = state.sentinel;
+    const std::string& acisMarker = state.acisMarker;
+    const std::size_t firstPageSize = state.firstPageSize;
+const auto storeFixtureU32 = [](std::vector<std::uint8_t>& bytes,
+                                std::size_t offset,
+                                std::uint32_t value) {
+    for (unsigned byte = 0; byte < 4u; ++byte)
+        bytes[offset + byte] =
+            static_cast<std::uint8_t>(value >> (byte * 8u));
+};
+const auto storeFixtureU64 = [&storeFixtureU32](
+    std::vector<std::uint8_t>& bytes, std::size_t offset,
+    std::uint64_t value) {
+    storeFixtureU32(bytes, offset, static_cast<std::uint32_t>(value));
+    storeFixtureU32(bytes, offset + 4u,
+                    static_cast<std::uint32_t>(value >> 32u));
+};
+const auto checkSingleBlobPage = [&](std::size_t byteLength,
+                                     const std::string& label) {
+    BlobFixture singlePage = fixture;
+    const std::vector<std::uint8_t> expectedPayload(
         payload.begin(),
-        payload.begin() + static_cast<std::ptrdiff_t>(capPlusOneLength));
-    const DRW_DataStorageSection capPlusOneParsed =
-        DRW_parseDataStorage(capPlusOne.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* capPlusOneRecord =
-        capPlusOneParsed.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* capPlusOneSuffix =
-        capPlusOneParsed.findRecordByHandle(0xa18u);
-    t.expect(!capPlusOneParsed.parseFailed
-                 && capPlusOneParsed.structurallyValid
-                 && capPlusOneParsed.replayAllowed
-                 && capPlusOneRecord != nullptr
-                 && capPlusOneRecord->blobPageCount == 2u
-                 && capPlusOneRecord->blobTotalByteLength == capPlusOneLength
-                 && capPlusOneRecord->blobPageByteSize == firstPageSize
-                 && capPlusOneRecord->blobLastPageByteSize == 1u
-                 && capPlusOneRecord->blobPages.size() == 2u
-                 && capPlusOneRecord->blobPages[0].segmentIndex == 4u
-                 && capPlusOneRecord->blobPages[0].byteLength == firstPageSize
-                 && capPlusOneRecord->blobPages[1].segmentIndex == 3u
-                 && capPlusOneRecord->blobPages[1].byteLength == 1u
-                 && capPlusOneRecord->payload == capPlusOnePayload
-                 && capPlusOneSuffix != nullptr
-                 && capPlusOneSuffix->payload == sentinel,
-             "DataStorage splits cap-plus-one bytes into a full page and one-byte suffix page");
+        payload.begin() + static_cast<std::ptrdiff_t>(byteLength));
+    const std::uint32_t pageLength =
+        static_cast<std::uint32_t>(byteLength);
+    storeFixtureU64(singlePage.bytes, singlePage.descriptorOffset,
+                    byteLength);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.descriptorOffset + 8u, 1u);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.descriptorOffset + 12u,
+                    DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
+                        + DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.descriptorOffset + 16u, pageLength);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.descriptorOffset + 20u, pageLength);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.descriptorOffset + 32u, 4u);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.descriptorOffset + 36u, pageLength);
 
-    const auto replaceBlobPayload = [firstPageSize](
-        BlobFixture& target, const std::vector<std::uint8_t>& replacement) {
-        if (replacement.size() != firstPageSize * 2u)
-            return false;
-        const std::size_t pageDataOffset =
-            DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE;
-        std::copy(replacement.begin(),
-                  replacement.begin() + static_cast<std::ptrdiff_t>(firstPageSize),
-                  target.bytes.begin() + static_cast<std::ptrdiff_t>(
-                                             target.pageZeroHeaderOffset
-                                             + pageDataOffset));
-        std::copy(replacement.begin() + static_cast<std::ptrdiff_t>(firstPageSize),
-                  replacement.end(),
-                  target.bytes.begin() + static_cast<std::ptrdiff_t>(
-                                             target.pageOneHeaderOffset
-                                             + pageDataOffset));
-        return true;
-    };
+    storeFixtureU64(singlePage.bytes, singlePage.pageZeroHeaderOffset,
+                    byteLength);
+    storeFixtureU64(singlePage.bytes,
+                    singlePage.pageZeroHeaderOffset + 8u, 0u);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.pageZeroHeaderOffset + 16u, 0u);
+    storeFixtureU32(singlePage.bytes,
+                    singlePage.pageZeroHeaderOffset + 20u, 1u);
+    storeFixtureU64(singlePage.bytes,
+                    singlePage.pageZeroHeaderOffset + 24u, byteLength);
+    const std::size_t pageDataOffset = singlePage.pageZeroHeaderOffset
+        + DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE;
+    std::copy(expectedPayload.begin(), expectedPayload.end(),
+              singlePage.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(pageDataOffset));
+    const std::size_t pageSegmentStart =
+        singlePage.pageZeroHeaderOffset
+        - DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
+    const std::size_t pageSegmentEnd =
+        pageSegmentStart + singlePage.pageSegmentSize;
+    std::fill(singlePage.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(pageDataOffset + byteLength),
+              singlePage.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(pageSegmentEnd),
+              0x70u);
 
-    std::vector<std::uint8_t> endMarkerPayload(payload.size(), 'x');
-    std::copy(acisMarker.begin(), acisMarker.end(),
-              endMarkerPayload.end()
-                  - static_cast<std::ptrdiff_t>(acisMarker.size()));
-    BlobFixture endMarkerFixture = fixture;
-    const bool endMarkerPayloadInstalled =
-        replaceBlobPayload(endMarkerFixture, endMarkerPayload);
-    const DRW_DataStorageSection endMarkerParsed =
-        DRW_parseDataStorage(endMarkerFixture.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* endMarkerRecord =
-        endMarkerParsed.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* endMarkerSuffix =
-        endMarkerParsed.findRecordByHandle(0xa18u);
-    t.expect(endMarkerPayloadInstalled && !endMarkerParsed.parseFailed
-                 && endMarkerRecord != nullptr
-                 && endMarkerRecord->payload == endMarkerPayload
-                 && endMarkerRecord->hasPayloadMarker
-                 && endMarkerRecord->payloadMarkerOffset
-                        == endMarkerPayload.size() - acisMarker.size()
-                 && endMarkerRecord->payloadMarkerLength
-                        == acisMarker.size()
-                 && endMarkerSuffix != nullptr
-                 && endMarkerSuffix->payload == sentinel,
-             "DataStorage recognizes a complete ACIS marker at the final valid payload offset");
+    const DRW_DataStorageSection singlePageParsed =
+        DRW_parseDataStorage(singlePage.bytes, DRW::AC1027);
+    const DRW_DataStorageRecord* singlePageRecord =
+        singlePageParsed.findRecordByHandle(0xa17u);
+    const DRW_DataStorageRecord* singlePageSuffix =
+        singlePageParsed.findRecordByHandle(0xa18u);
+    t.expect(!singlePageParsed.parseFailed
+                 && singlePageParsed.structurallyValid
+                 && singlePageParsed.replayAllowed
+                 && singlePageRecord != nullptr
+                 && singlePageRecord->isBlobReference
+                 && singlePageRecord->blobPageCount == 1u
+                 && singlePageRecord->blobTotalByteLength == byteLength
+                 && singlePageRecord->blobPageByteSize == byteLength
+                 && singlePageRecord->blobLastPageByteSize == byteLength
+                 && singlePageRecord->blobPages.size() == 1u
+                 && singlePageRecord->blobPages[0].segmentIndex == 4u
+                 && singlePageRecord->blobPages[0].byteLength == byteLength
+                 && singlePageRecord->blobPayloadRetained
+                 && singlePageRecord->payload == expectedPayload
+                 && singlePageSuffix != nullptr
+                 && singlePageSuffix->payload == sentinel,
+             label);
+};
+checkSingleBlobPage(
+    DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE + 1u,
+    "DataStorage assembles the minimum over-limit one-page blob and preserves the suffix record");
+checkSingleBlobPage(
+    firstPageSize,
+    "DataStorage accepts a one-page blob at the exact Blob01 page-size limit");
 
-    std::vector<std::uint8_t> partialTailPayload(payload.size(), 'x');
-    std::copy(acisMarker.begin(), acisMarker.end() - 1,
-              partialTailPayload.end()
-                  - static_cast<std::ptrdiff_t>(acisMarker.size() - 1u));
-    BlobFixture partialTailFixture = fixture;
-    const bool partialTailPayloadInstalled =
-        replaceBlobPayload(partialTailFixture, partialTailPayload);
-    const DRW_DataStorageSection partialTailParsed =
-        DRW_parseDataStorage(partialTailFixture.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* partialTailRecord =
-        partialTailParsed.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* partialTailSuffix =
-        partialTailParsed.findRecordByHandle(0xa18u);
-    t.expect(partialTailPayloadInstalled && !partialTailParsed.parseFailed
-                 && partialTailRecord != nullptr
-                 && partialTailRecord->payload == partialTailPayload
-                 && !partialTailRecord->hasPayloadMarker
-                 && partialTailSuffix != nullptr
-                 && partialTailSuffix->payload == sentinel,
-             "DataStorage rejects a partial ACIS marker at payload end and preserves the suffix record");
+BlobFixture capPlusOne = fixture;
+const std::uint64_t capPlusOneLength = firstPageSize + 1u;
+storeFixtureU64(capPlusOne.bytes, capPlusOne.descriptorOffset,
+                capPlusOneLength);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 8u, 2u);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 12u,
+                DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
+                    + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 16u,
+                static_cast<std::uint32_t>(firstPageSize));
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 20u, 1u);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 32u, 4u);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 36u,
+                static_cast<std::uint32_t>(firstPageSize));
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 40u, 3u);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.descriptorOffset + 44u, 1u);
+storeFixtureU64(capPlusOne.bytes, capPlusOne.pageZeroHeaderOffset,
+                capPlusOneLength);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.pageZeroHeaderOffset + 20u, 2u);
+storeFixtureU64(capPlusOne.bytes,
+                capPlusOne.pageOneHeaderOffset, capPlusOneLength);
+storeFixtureU64(capPlusOne.bytes,
+                capPlusOne.pageOneHeaderOffset + 8u, firstPageSize);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.pageOneHeaderOffset + 16u, 1u);
+storeFixtureU32(capPlusOne.bytes,
+                capPlusOne.pageOneHeaderOffset + 20u, 2u);
+storeFixtureU64(capPlusOne.bytes,
+                capPlusOne.pageOneHeaderOffset + 24u, 1u);
+const std::size_t pageOneDataOffset = capPlusOne.pageOneHeaderOffset
+    + DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE;
+std::fill(capPlusOne.bytes.begin()
+              + static_cast<std::ptrdiff_t>(pageOneDataOffset + 1u),
+          capPlusOne.bytes.begin()
+              + static_cast<std::ptrdiff_t>(
+                  capPlusOne.pageOneHeaderOffset
+                  - DRW_DataStorageConst::SEGMENT_HEADER_SIZE
+                  + capPlusOne.pageSegmentSize),
+          0x70u);
+const std::vector<std::uint8_t> capPlusOnePayload(
+    payload.begin(),
+    payload.begin() + static_cast<std::ptrdiff_t>(capPlusOneLength));
+const DRW_DataStorageSection capPlusOneParsed =
+    DRW_parseDataStorage(capPlusOne.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* capPlusOneRecord =
+    capPlusOneParsed.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* capPlusOneSuffix =
+    capPlusOneParsed.findRecordByHandle(0xa18u);
+t.expect(!capPlusOneParsed.parseFailed
+             && capPlusOneParsed.structurallyValid
+             && capPlusOneParsed.replayAllowed
+             && capPlusOneRecord != nullptr
+             && capPlusOneRecord->blobPageCount == 2u
+             && capPlusOneRecord->blobTotalByteLength == capPlusOneLength
+             && capPlusOneRecord->blobPageByteSize == firstPageSize
+             && capPlusOneRecord->blobLastPageByteSize == 1u
+             && capPlusOneRecord->blobPages.size() == 2u
+             && capPlusOneRecord->blobPages[0].segmentIndex == 4u
+             && capPlusOneRecord->blobPages[0].byteLength == firstPageSize
+             && capPlusOneRecord->blobPages[1].segmentIndex == 3u
+             && capPlusOneRecord->blobPages[1].byteLength == 1u
+             && capPlusOneRecord->payload == capPlusOnePayload
+             && capPlusOneSuffix != nullptr
+             && capPlusOneSuffix->payload == sentinel,
+         "DataStorage splits cap-plus-one bytes into a full page and one-byte suffix page");
 
+const auto replaceBlobPayload = [firstPageSize](
+    BlobFixture& target, const std::vector<std::uint8_t>& replacement) {
+    if (replacement.size() != firstPageSize * 2u)
+        return false;
+    const std::size_t pageDataOffset =
+        DRW_DataStorageConst::DATA_BLOB_PAGE_HEADER_SIZE;
+    std::copy(replacement.begin(),
+              replacement.begin() + static_cast<std::ptrdiff_t>(firstPageSize),
+              target.bytes.begin() + static_cast<std::ptrdiff_t>(
+                                         target.pageZeroHeaderOffset
+                                         + pageDataOffset));
+    std::copy(replacement.begin() + static_cast<std::ptrdiff_t>(firstPageSize),
+              replacement.end(),
+              target.bytes.begin() + static_cast<std::ptrdiff_t>(
+                                         target.pageOneHeaderOffset
+                                         + pageDataOffset));
+    return true;
+};
+
+std::vector<std::uint8_t> endMarkerPayload(payload.size(), 'x');
+std::copy(acisMarker.begin(), acisMarker.end(),
+          endMarkerPayload.end()
+              - static_cast<std::ptrdiff_t>(acisMarker.size()));
+BlobFixture endMarkerFixture = fixture;
+const bool endMarkerPayloadInstalled =
+    replaceBlobPayload(endMarkerFixture, endMarkerPayload);
+const DRW_DataStorageSection endMarkerParsed =
+    DRW_parseDataStorage(endMarkerFixture.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* endMarkerRecord =
+    endMarkerParsed.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* endMarkerSuffix =
+    endMarkerParsed.findRecordByHandle(0xa18u);
+t.expect(endMarkerPayloadInstalled && !endMarkerParsed.parseFailed
+             && endMarkerRecord != nullptr
+             && endMarkerRecord->payload == endMarkerPayload
+             && endMarkerRecord->hasPayloadMarker
+             && endMarkerRecord->payloadMarkerOffset
+                    == endMarkerPayload.size() - acisMarker.size()
+             && endMarkerRecord->payloadMarkerLength
+                    == acisMarker.size()
+             && endMarkerSuffix != nullptr
+             && endMarkerSuffix->payload == sentinel,
+         "DataStorage recognizes a complete ACIS marker at the final valid payload offset");
+
+std::vector<std::uint8_t> partialTailPayload(payload.size(), 'x');
+std::copy(acisMarker.begin(), acisMarker.end() - 1,
+          partialTailPayload.end()
+              - static_cast<std::ptrdiff_t>(acisMarker.size() - 1u));
+BlobFixture partialTailFixture = fixture;
+const bool partialTailPayloadInstalled =
+    replaceBlobPayload(partialTailFixture, partialTailPayload);
+const DRW_DataStorageSection partialTailParsed =
+    DRW_parseDataStorage(partialTailFixture.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* partialTailRecord =
+    partialTailParsed.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* partialTailSuffix =
+    partialTailParsed.findRecordByHandle(0xa18u);
+t.expect(partialTailPayloadInstalled && !partialTailParsed.parseFailed
+             && partialTailRecord != nullptr
+             && partialTailRecord->payload == partialTailPayload
+             && !partialTailRecord->hasPayloadMarker
+             && partialTailSuffix != nullptr
+             && partialTailSuffix->payload == sentinel,
+         "DataStorage rejects a partial ACIS marker at payload end and preserves the suffix record");
+
+
+}
+
+void testDataStorageBlobPageAggregateControls(TestContext& t, const BlobPageTestState& state) {
+    const std::size_t recordOffset = state.recordOffset;
+
+constexpr std::size_t segmentIndexOffset = 64u;
+constexpr std::size_t dataIndexOffset = 256u;
+constexpr std::size_t dataOffset = 384u;
+const auto putU32 = [](std::vector<std::uint8_t>& bytes,
+                   std::size_t offset, std::uint32_t value) {
+for (unsigned byte = 0; byte < 4u; ++byte)
+    bytes[offset + byte] =
+        static_cast<std::uint8_t>(value >> (byte * 8u));
+};
+const auto putU64 = [&putU32](std::vector<std::uint8_t>& bytes,
+                          std::size_t offset, std::uint64_t value) {
+putU32(bytes, offset, static_cast<std::uint32_t>(value));
+putU32(bytes, offset + 4u, static_cast<std::uint32_t>(value >> 32));
+};
+
+    const BlobFixture& fixture = state.fixture;
+    const std::vector<std::uint8_t>& payload = state.payload;
+    const std::vector<std::uint8_t>& sentinel = state.sentinel;
+    const std::string& acisMarker = state.acisMarker;
+    const std::size_t firstPageSize = state.firstPageSize;
+// A small AcDs section may reference the same blob pages from multiple
+// records. Bound the aggregate copied payload, not just each individual
+// blob, while keeping the section itself structurally replayable.
+BlobFixture repeatedBlobs = fixture;
+constexpr std::size_t insertedDataRecordBytes = 256u;
+constexpr std::size_t repeatedDataSegmentSize = 448u;
+const std::size_t pageOneSegmentOffset = dataOffset + 192u;
+repeatedBlobs.bytes.insert(
+    repeatedBlobs.bytes.begin()
+        + static_cast<std::ptrdiff_t>(pageOneSegmentOffset),
+    insertedDataRecordBytes, 0u);
+putU32(repeatedBlobs.bytes, 52u,
+       static_cast<std::uint32_t>(repeatedBlobs.bytes.size()));
+putU32(repeatedBlobs.bytes, dataOffset + 16u,
+       repeatedDataSegmentSize);
+putU32(repeatedBlobs.bytes,
+       segmentIndexOffset + 48u + 2u * 12u + 8u,
+       repeatedDataSegmentSize);
+putU32(repeatedBlobs.bytes, dataOffset + 36u, 10u);
+repeatedBlobs.pageOneHeaderOffset += insertedDataRecordBytes;
+repeatedBlobs.pageZeroHeaderOffset += insertedDataRecordBytes;
+const std::size_t pageOneIndexEntry = segmentIndexOffset + 48u + 3u * 12u;
+const std::size_t pageZeroIndexEntry = segmentIndexOffset + 48u + 4u * 12u;
+putU64(repeatedBlobs.bytes, pageOneIndexEntry,
+       pageOneSegmentOffset + insertedDataRecordBytes);
+putU64(repeatedBlobs.bytes,
+       pageZeroIndexEntry,
+       pageOneSegmentOffset + insertedDataRecordBytes
+           + repeatedBlobs.pageSegmentSize);
+constexpr std::size_t repeatedBlobCount = 5u;
+constexpr std::size_t dataRecordHeaderStart = dataOffset + 48u;
+constexpr std::size_t repeatedDataRegionOffset = dataOffset + 160u;
+putU32(repeatedBlobs.bytes, dataIndexOffset + 48u,
+       repeatedBlobCount);
+for (std::size_t index = 0; index < repeatedBlobCount; ++index) {
+    const std::size_t directoryEntry = dataIndexOffset + 56u + index * 12u;
+    const std::size_t recordHeader =
+        dataRecordHeaderStart
+        + index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+    putU32(repeatedBlobs.bytes, directoryEntry, 2u);
+    putU32(repeatedBlobs.bytes, directoryEntry + 4u,
+           static_cast<std::uint32_t>(
+               index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
+    putU32(repeatedBlobs.bytes, directoryEntry + 8u, 7u);
+    putU32(repeatedBlobs.bytes, recordHeader,
+           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+    putU64(repeatedBlobs.bytes, recordHeader + 8u,
+           0xb00u + index);
+    putU32(repeatedBlobs.bytes, recordHeader + 16u,
+           static_cast<std::uint32_t>(index * 52u));
+
+    const std::size_t descriptor = repeatedDataRegionOffset + index * 52u;
+    putU32(repeatedBlobs.bytes, descriptor,
+           DRW_DataStorageConst::DATA_BLOB_REFERENCE_MARKER);
+    const std::size_t blobDescriptor = descriptor + 4u;
+    putU64(repeatedBlobs.bytes, blobDescriptor, payload.size());
+    putU32(repeatedBlobs.bytes, blobDescriptor + 8u, 2u);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 12u,
+           DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
+               + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 16u,
+           static_cast<std::uint32_t>(firstPageSize));
+    putU32(repeatedBlobs.bytes, blobDescriptor + 20u,
+           static_cast<std::uint32_t>(firstPageSize));
+    putU32(repeatedBlobs.bytes, blobDescriptor + 32u, 4u);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 36u,
+           static_cast<std::uint32_t>(firstPageSize));
+    putU32(repeatedBlobs.bytes, blobDescriptor + 40u, 3u);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 44u,
+           static_cast<std::uint32_t>(firstPageSize));
+}
+DRW_DataStorageSection repeatedBlobsParsed =
+    DRW_parseDataStorage(repeatedBlobs.bytes, DRW::AC1027);
+const bool hasRetentionBudgetDiagnostic = std::any_of(
+    repeatedBlobsParsed.diagnostics.cbegin(),
+    repeatedBlobsParsed.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+                == "datastorage-payload-retention-budget-exceeded"
+            && diagnostic.kind
+                   == DRW_DataStorageDiagnostic::Kind::SupportedOpaque;
+    });
+bool firstFourBlobsRetained = repeatedBlobsParsed.records.size() == 5u;
+for (std::size_t index = 0;
+     firstFourBlobsRetained && index < repeatedBlobCount - 1u; ++index) {
+    const DRW_DataStorageRecord* repeatedRecord =
+        repeatedBlobsParsed.findRecordByHandle(0xb00u + index);
+    firstFourBlobsRetained = repeatedRecord != nullptr
+        && repeatedRecord->isBlobReference
+        && repeatedRecord->blobPayloadRetained
+        && repeatedRecord->payload == payload;
+}
+const DRW_DataStorageRecord* budgetOmittedBlob =
+    repeatedBlobsParsed.findRecordByHandle(0xb04u);
+t.expect(repeatedBlobsParsed.structurallyValid
+             && repeatedBlobsParsed.replayAllowed
+             && !repeatedBlobsParsed.payloadsRetained
+             && firstFourBlobsRetained && budgetOmittedBlob != nullptr
+             && budgetOmittedBlob->isBlobReference
+             && !budgetOmittedBlob->blobPayloadRetained
+             && budgetOmittedBlob->payload.empty()
+             && hasRetentionBudgetDiagnostic,
+         "DataStorage aggregate payload retention cap preserves replay while omitting over-budget blob copies");
+
+std::vector<std::uint8_t> aggregateLinkReaderBacking{0u};
+dwgRW aggregateLinkParent(nullptr);
+DataStorageLinkTestReader aggregateLinkReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        aggregateLinkReaderBacking.data(),
+        aggregateLinkReaderBacking.size())),
+    &aggregateLinkParent);
+aggregateLinkReader.setFormatVersion(DRW::AC1027);
+aggregateLinkReader.m_dataStorageSections.push_back(
+    std::move(repeatedBlobsParsed));
+std::array<DRW_ModelerGeometry, 4> aggregateLinkedBodies;
+std::size_t expectedLinkedPayloadBytes = 0u;
+bool allAggregateSourcesFound = true;
+for (std::size_t index = 0; index < aggregateLinkedBodies.size(); ++index) {
+    DRW_ModelerGeometry& linkedBody = aggregateLinkedBodies[index];
+    const DRW_DataStorageRecord* sourceRecord =
+        aggregateLinkReader.m_dataStorageSections.front()
+            .findRecordByHandle(0xb00u + index);
+    if (sourceRecord == nullptr) {
+        allAggregateSourcesFound = false;
+        continue;
+    }
+    linkedBody.eType = DRW::E3DSOLID;
+    linkedBody.handle = 0xc00u + static_cast<std::uint32_t>(index);
+    linkedBody.setHasDataStorageBinaryData(true);
+    linkedBody.dataStorageHandle = sourceRecord->handle;
+    linkedBody.dataStorageHandleKey = sourceRecord->handleKey;
+    expectedLinkedPayloadBytes += sourceRecord->payload.size();
+    aggregateLinkReader.linkDataStorage(linkedBody);
+}
+aggregateLinkReader.linkDataStorage(aggregateLinkedBodies.front());
+aggregateLinkReader.finalizeDataStorageLinks();
+bool allAggregateCopiesMatch = allAggregateSourcesFound;
+for (const DRW_ModelerGeometry& linkedBody : aggregateLinkedBodies) {
+    allAggregateCopiesMatch = allAggregateCopiesMatch
+        && linkedBody.hasDataStorageRecord
+        && linkedBody.dataStorageData == payload;
+}
+t.expect(allAggregateCopiesMatch
+             && expectedLinkedPayloadBytes
+                    == aggregateLinkReader.m_dataStorageLinkedPayloadBytes
+             && aggregateLinkReader.m_dataStorageLinkedPayloadBytes
+                    <= DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
+             && aggregateLinkReader.m_dataStorageLinkedRecords.size() == 4u
+             && aggregateLinkReader.m_dataStorageLinkFailures == 0u
+             && aggregateLinkReader.m_dataStorageOrphanRecords == 1u,
+         "DataStorage linked entity payload copies remain cumulatively budgeted and idempotent");
+
+DRW_DataStorageSection linkBudgetSection;
+linkBudgetSection.m_version = DRW::AC1027;
+const auto appendLinkBudgetRecord = [&linkBudgetSection](
+    std::uint64_t handle, const UTF8STRING& handleKey,
+    std::vector<std::uint8_t> payload) {
+    DRW_DataStorageRecord record;
+    record.handle = handle;
+    record.handleKey = handleKey;
+    record.payload = std::move(payload);
+    const std::size_t index = linkBudgetSection.records.size();
+    linkBudgetSection.recordIndexByHandle.emplace(handle, index);
+    linkBudgetSection.recordIndexByHandleKey.emplace(handleKey, index);
+    linkBudgetSection.records.push_back(std::move(record));
+};
+std::vector<std::uint8_t> exactLinkBudgetPayload(
+    DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP, 0x5au);
+appendLinkBudgetRecord(0xc10u, "C10", std::move(exactLinkBudgetPayload));
+appendLinkBudgetRecord(0xc11u, "C11", {0xa5u});
+
+std::vector<std::uint8_t> linkBudgetReaderBacking{0u};
+dwgRW linkBudgetParent(nullptr);
+DataStorageLinkTestReader linkBudgetReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        linkBudgetReaderBacking.data(), linkBudgetReaderBacking.size())),
+    &linkBudgetParent);
+linkBudgetReader.setFormatVersion(DRW::AC1027);
+linkBudgetReader.m_dataStorageSections.push_back(
+    std::move(linkBudgetSection));
+DRW_ModelerGeometry atLinkBudget(DRW::E3DSOLID);
+atLinkBudget.handle = 0xc20u;
+atLinkBudget.setHasDataStorageBinaryData(true);
+atLinkBudget.dataStorageHandle = 0xc10u;
+atLinkBudget.dataStorageHandleKey = "C10";
+linkBudgetReader.linkDataStorage(atLinkBudget);
+DRW_ModelerGeometry overLinkBudget(DRW::E3DSOLID);
+overLinkBudget.handle = 0xc21u;
+overLinkBudget.setHasDataStorageBinaryData(true);
+overLinkBudget.dataStorageHandle = 0xc11u;
+overLinkBudget.dataStorageHandleKey = "C11";
+overLinkBudget.m_isEmpty = true;
+overLinkBudget.m_modelerVersion = 168u;
+linkBudgetReader.linkDataStorage(overLinkBudget);
+linkBudgetReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& linkBudgetLinkedSection =
+    linkBudgetReader.m_dataStorageSections.front();
+t.expect(atLinkBudget.hasDataStorageRecord
+             && atLinkBudget.dataStorageData.size()
+                    == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
+             && atLinkBudget.dataStorageData
+                    == linkBudgetLinkedSection.records[0].payload
+             && !overLinkBudget.hasDataStorageRecord
+             && overLinkBudget.dataStorageData.empty()
+             && overLinkBudget.m_isEmpty
+             && overLinkBudget.m_modelerVersion == 168u
+             && linkBudgetReader.m_dataStorageLinkedPayloadBytes
+                    == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
+             && linkBudgetReader.m_dataStorageLinkedRecords.size() == 1u
+             && linkBudgetReader.m_dataStorageLinkFailures == 1u
+             && linkBudgetReader.m_dataStorageOrphanRecords == 1u
+             && linkBudgetLinkedSection.orphanRecordCount == 1u,
+         "over-budget DataStorage link is refused atomically without changing prior links or modeler state");
+
+const auto rejectsBlobAndKeepsSuffix = [&](BlobFixture changed,
+                                            const std::string& label) {
+    const DRW_DataStorageSection rejected =
+        DRW_parseDataStorage(changed.bytes, DRW::AC1027);
+    const DRW_DataStorageRecord* suffixRecord =
+        rejected.findRecordByHandle(0xa18u);
+    const bool hasPageDiagnostic = std::any_of(
+        rejected.diagnostics.cbegin(), rejected.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-blob-page-segment-invalid";
+        });
+    t.expect(!rejected.structurallyValid && !rejected.replayAllowed
+                 && rejected.findRecordByHandle(0xa17u) == nullptr
+                 && suffixRecord != nullptr
+                 && suffixRecord->payload == sentinel
+                 && hasPageDiagnostic,
+             label);
+};
+
+BlobFixture badStart = makeDataStorageBlobFixture(state);
+putU64(badStart.bytes, badStart.pageOneHeaderOffset + 8u,
+       firstPageSize + 1u);
+rejectsBlobAndKeepsSuffix(std::move(badStart),
+                          "DataStorage rejects noncontiguous blob page start");
+
+BlobFixture nonzeroFirstPageStart = makeDataStorageBlobFixture(state);
+putU64(nonzeroFirstPageStart.bytes,
+       nonzeroFirstPageStart.pageZeroHeaderOffset + 8u, 1u);
+rejectsBlobAndKeepsSuffix(std::move(nonzeroFirstPageStart),
+                          "DataStorage requires the first blob page to start at offset zero");
+
+BlobFixture missingPageSegment = makeDataStorageBlobFixture(state);
+putU32(missingPageSegment.bytes,
+       missingPageSegment.descriptorOffset + 32u, UINT32_MAX);
+rejectsBlobAndKeepsSuffix(std::move(missingPageSegment),
+                          "DataStorage rejects a page reference to a missing segment");
+
+BlobFixture pageDataLengthMismatch = makeDataStorageBlobFixture(state);
+putU64(pageDataLengthMismatch.bytes,
+       pageDataLengthMismatch.pageZeroHeaderOffset + 24u,
+       firstPageSize - 1u);
+rejectsBlobAndKeepsSuffix(std::move(pageDataLengthMismatch),
+                          "DataStorage rejects Blob01 page-header data length disagreement");
+
+BlobFixture badPageCount = makeDataStorageBlobFixture(state);
+putU32(badPageCount.bytes, badPageCount.pageOneHeaderOffset + 20u, 3u);
+rejectsBlobAndKeepsSuffix(std::move(badPageCount),
+                          "DataStorage rejects blob page-count disagreement");
+
+BlobFixture aliasedPage = makeDataStorageBlobFixture(state);
+putU32(aliasedPage.bytes, aliasedPage.descriptorOffset + 40u, 4u);
+rejectsBlobAndKeepsSuffix(std::move(aliasedPage),
+                          "DataStorage rejects a Blob01 page segment "
+                          "referenced twice");
+
+BlobFixture mismatchedTotal = makeDataStorageBlobFixture(state);
+const std::uint64_t declaredTotal = payload.size() + 1u;
+putU64(mismatchedTotal.bytes, mismatchedTotal.descriptorOffset,
+       declaredTotal);
+putU64(mismatchedTotal.bytes,
+       mismatchedTotal.pageZeroHeaderOffset, declaredTotal);
+putU64(mismatchedTotal.bytes,
+       mismatchedTotal.pageOneHeaderOffset, declaredTotal);
+rejectsBlobAndKeepsSuffix(std::move(mismatchedTotal),
+                          "DataStorage rejects page-chain total unequal "
+                          "to assembled bytes");
+
+BlobFixture overflowingTotal = makeDataStorageBlobFixture(state);
+const std::uint64_t maximumTotal =
+    (std::numeric_limits<std::uint64_t>::max)();
+putU64(overflowingTotal.bytes, overflowingTotal.descriptorOffset,
+       maximumTotal);
+putU64(overflowingTotal.bytes, overflowingTotal.pageZeroHeaderOffset,
+       maximumTotal);
+putU64(overflowingTotal.bytes, overflowingTotal.pageOneHeaderOffset,
+       maximumTotal);
+rejectsBlobAndKeepsSuffix(std::move(overflowingTotal),
+                          "DataStorage rejects maximal declared total without losing suffix");
+
+BlobFixture truncatedPageSegment = makeDataStorageBlobFixture(state);
+putU32(truncatedPageSegment.bytes,
+       truncatedPageSegment.pageZeroSegmentSizeOffset,
+       truncatedPageSegment.pageSegmentSize - 1u);
+const DRW_DataStorageSection rejectedTruncatedPage =
+    DRW_parseDataStorage(truncatedPageSegment.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* truncatedPageSuffix =
+    rejectedTruncatedPage.findRecordByHandle(0xa18u);
+t.expect(!rejectedTruncatedPage.structurallyValid
+             && !rejectedTruncatedPage.replayAllowed
+             && rejectedTruncatedPage.findRecordByHandle(0xa17u) == nullptr
+             && truncatedPageSuffix != nullptr
+             && truncatedPageSuffix->payload == sentinel,
+         "DataStorage rejects a page segment truncated by one byte and preserves suffix");
+
+BlobFixture truncatedPageHeader = makeDataStorageBlobFixture(state);
+putU32(truncatedPageHeader.bytes,
+       truncatedPageHeader.pageZeroSegmentSizeOffset, 64u);
+const DRW_DataStorageSection rejectedTruncatedPageHeader =
+    DRW_parseDataStorage(truncatedPageHeader.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* pageHeaderSuffix =
+    rejectedTruncatedPageHeader.findRecordByHandle(0xa18u);
+const bool hasTruncatedPageHeaderDiagnostic = std::any_of(
+    rejectedTruncatedPageHeader.diagnostics.cbegin(),
+    rejectedTruncatedPageHeader.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+            == "datastorage-blob-page-segment-invalid";
+    });
+t.expect(!rejectedTruncatedPageHeader.structurallyValid
+             && !rejectedTruncatedPageHeader.replayAllowed
+             && rejectedTruncatedPageHeader.findRecordByHandle(0xa17u)
+                    == nullptr
+             && pageHeaderSuffix != nullptr
+             && pageHeaderSuffix->payload == sentinel
+             && hasTruncatedPageHeaderDiagnostic,
+         "DataStorage rejects a page segment truncated before its page header");
+
+BlobFixture truncatedDescriptor = makeDataStorageBlobFixture(state);
+constexpr std::uint32_t shortBlobRecordLength = 35u;
+putU32(truncatedDescriptor.bytes,
+       truncatedDescriptor.suffixRecordHeaderOffset + 16u,
+       shortBlobRecordLength);
+const std::size_t overlappedSuffixOffset =
+    truncatedDescriptor.dataRegionOffset + shortBlobRecordLength;
+putU32(truncatedDescriptor.bytes, overlappedSuffixOffset,
+       static_cast<std::uint32_t>(sentinel.size()));
+std::copy(sentinel.begin(), sentinel.end(),
+          truncatedDescriptor.bytes.begin()
+              + static_cast<std::ptrdiff_t>(overlappedSuffixOffset + 4u));
+const DRW_DataStorageSection rejectedTruncatedDescriptor =
+    DRW_parseDataStorage(truncatedDescriptor.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* truncatedDescriptorSuffix =
+    rejectedTruncatedDescriptor.findRecordByHandle(0xa18u);
+const bool hasTruncatedDescriptorDiagnostic = std::any_of(
+    rejectedTruncatedDescriptor.diagnostics.cbegin(),
+    rejectedTruncatedDescriptor.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+            == "datastorage-blob-reference-truncated";
+    });
+t.expect(!rejectedTruncatedDescriptor.structurallyValid
+             && !rejectedTruncatedDescriptor.replayAllowed
+             && rejectedTruncatedDescriptor.findRecordByHandle(0xa17u)
+                    == nullptr
+             && truncatedDescriptorSuffix != nullptr
+             && truncatedDescriptorSuffix->payload == sentinel
+             && hasTruncatedDescriptorDiagnostic,
+         "DataStorage bounds a truncated blob descriptor at the next record");
+
+BlobFixture wrongSegmentKind = makeDataStorageBlobFixture(state);
+putU32(wrongSegmentKind.bytes, wrongSegmentKind.descriptorOffset + 32u, 2u);
+rejectsBlobAndKeepsSuffix(std::move(wrongSegmentKind),
+                          "DataStorage rejects blob reference to non-blob segment");
+
+BlobFixture oversizedPage = makeDataStorageBlobFixture(state);
+putU32(oversizedPage.bytes, oversizedPage.descriptorOffset + 36u,
+       DRW_DataStorageConst::DATA_BLOB_PAGE_MAX_SIZE + 1u);
+const DRW_DataStorageSection rejectedOversizedPage =
+    DRW_parseDataStorage(oversizedPage.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* oversizedPageSuffix =
+    rejectedOversizedPage.findRecordByHandle(0xa18u);
+const bool hasPageSizeDiagnostic = std::any_of(
+    rejectedOversizedPage.diagnostics.cbegin(),
+    rejectedOversizedPage.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+            == "datastorage-blob-page-size-over-limit";
+    });
+t.expect(!rejectedOversizedPage.structurallyValid
+             && !rejectedOversizedPage.replayAllowed
+             && rejectedOversizedPage.findRecordByHandle(0xa17u) == nullptr
+             && oversizedPageSuffix != nullptr
+             && oversizedPageSuffix->payload == sentinel
+             && hasPageSizeDiagnostic,
+         "DataStorage rejects a blob page above the ODA page-size limit");
+
+const auto rejectsInvalidBlobDescriptor = [&](BlobFixture changed,
+                                               const std::string& label) {
+    const DRW_DataStorageSection rejected =
+        DRW_parseDataStorage(changed.bytes, DRW::AC1027);
+    const DRW_DataStorageRecord* suffixRecord =
+        rejected.findRecordByHandle(0xa18u);
+    const bool hasDescriptorDiagnostic = std::any_of(
+        rejected.diagnostics.cbegin(), rejected.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-blob-reference-invalid";
+        });
+    t.expect(!rejected.structurallyValid && !rejected.replayAllowed
+                 && rejected.findRecordByHandle(0xa17u) == nullptr
+                 && suffixRecord != nullptr
+                 && suffixRecord->payload == sentinel
+                 && hasDescriptorDiagnostic,
+             label);
+};
+
+BlobFixture undersizedBlob = makeDataStorageBlobFixture(state);
+putU64(undersizedBlob.bytes, undersizedBlob.descriptorOffset,
+       DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE);
+rejectsInvalidBlobDescriptor(std::move(undersizedBlob),
+                             "DataStorage rejects blob use at inline size limit");
+
+BlobFixture zeroPageBlob = makeDataStorageBlobFixture(state);
+putU32(zeroPageBlob.bytes, zeroPageBlob.descriptorOffset + 8u, 0u);
+rejectsInvalidBlobDescriptor(std::move(zeroPageBlob),
+                             "DataStorage rejects zero-page blob descriptor");
+
+BlobFixture overlappingRecord = makeDataStorageBlobFixture(state);
+putU32(overlappingRecord.bytes,
+       static_cast<std::size_t>(recordOffset), 100u);
+const DRW_DataStorageSection rejectedOverlap =
+    DRW_parseDataStorage(overlappingRecord.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* overlapSuffix =
+    rejectedOverlap.findRecordByHandle(0xa18u);
+const bool hasOverlapDiagnostic = std::any_of(
+    rejectedOverlap.diagnostics.cbegin(), rejectedOverlap.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+            == "datastorage-record-payload-out-of-record";
+    });
+t.expect(!rejectedOverlap.structurallyValid
+             && !rejectedOverlap.replayAllowed
+             && rejectedOverlap.findRecordByHandle(0xa17u) == nullptr
+             && overlapSuffix != nullptr
+             && overlapSuffix->payload == sentinel
+             && hasOverlapDiagnostic,
+         "DataStorage prevents inline payload from crossing next-record boundary");
+
+BlobFixture oversizedBlobDescriptor = makeDataStorageBlobFixture(state);
+putU32(oversizedBlobDescriptor.bytes,
+       oversizedBlobDescriptor.descriptorOffset + 8u, 3u);
+const DRW_DataStorageSection rejectedDescriptor =
+    DRW_parseDataStorage(oversizedBlobDescriptor.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* descriptorSuffix =
+    rejectedDescriptor.findRecordByHandle(0xa18u);
+t.expect(!rejectedDescriptor.structurallyValid
+             && !rejectedDescriptor.replayAllowed
+             && rejectedDescriptor.findRecordByHandle(0xa17u) == nullptr
+             && descriptorSuffix != nullptr
+             && descriptorSuffix->payload == sentinel,
+         "DataStorage prevents blob descriptor from crossing next-record boundary");
+
+}
+
+void testDataStorageBlobPageDirectControls(TestContext& t, BlobPageTestState& state) {
     const auto putU32 = [](std::vector<std::uint8_t>& bytes,
                            std::size_t offset, std::uint32_t value) {
         for (unsigned byte = 0; byte < 4u; ++byte)
@@ -12999,973 +13521,531 @@ void testDataStorageBlobPages(TestContext& t) {
         putU32(bytes, offset + 4u, static_cast<std::uint32_t>(value >> 32));
     };
 
-    // A small AcDs section may reference the same blob pages from multiple
-    // records. Bound the aggregate copied payload, not just each individual
-    // blob, while keeping the section itself structurally replayable.
-    BlobFixture repeatedBlobs = fixture;
-    constexpr std::size_t insertedDataRecordBytes = 256u;
-    constexpr std::size_t repeatedDataSegmentSize = 448u;
-    const std::size_t pageOneSegmentOffset = dataOffset + 192u;
-    repeatedBlobs.bytes.insert(
-        repeatedBlobs.bytes.begin()
-            + static_cast<std::ptrdiff_t>(pageOneSegmentOffset),
-        insertedDataRecordBytes, 0u);
-    putU32(repeatedBlobs.bytes, 52u,
-           static_cast<std::uint32_t>(repeatedBlobs.bytes.size()));
-    putU32(repeatedBlobs.bytes, dataOffset + 16u,
-           repeatedDataSegmentSize);
-    putU32(repeatedBlobs.bytes,
-           segmentIndexOffset + 48u + 2u * 12u + 8u,
-           repeatedDataSegmentSize);
-    putU32(repeatedBlobs.bytes, dataOffset + 36u, 10u);
-    repeatedBlobs.pageOneHeaderOffset += insertedDataRecordBytes;
-    repeatedBlobs.pageZeroHeaderOffset += insertedDataRecordBytes;
-    const std::size_t pageOneIndexEntry = segmentIndexOffset + 48u + 3u * 12u;
-    const std::size_t pageZeroIndexEntry = segmentIndexOffset + 48u + 4u * 12u;
-    putU64(repeatedBlobs.bytes, pageOneIndexEntry,
-           pageOneSegmentOffset + insertedDataRecordBytes);
-    putU64(repeatedBlobs.bytes,
-           pageZeroIndexEntry,
-           pageOneSegmentOffset + insertedDataRecordBytes
-               + repeatedBlobs.pageSegmentSize);
-    constexpr std::size_t repeatedBlobCount = 5u;
-    constexpr std::size_t dataRecordHeaderStart = dataOffset + 48u;
-    constexpr std::size_t repeatedDataRegionOffset = dataOffset + 160u;
-    putU32(repeatedBlobs.bytes, dataIndexOffset + 48u,
-           repeatedBlobCount);
-    for (std::size_t index = 0; index < repeatedBlobCount; ++index) {
-        const std::size_t directoryEntry = dataIndexOffset + 56u + index * 12u;
-        const std::size_t recordHeader =
-            dataRecordHeaderStart
-            + index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-        putU32(repeatedBlobs.bytes, directoryEntry, 2u);
-        putU32(repeatedBlobs.bytes, directoryEntry + 4u,
-               static_cast<std::uint32_t>(
-                   index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
-        putU32(repeatedBlobs.bytes, directoryEntry + 8u, 7u);
-        putU32(repeatedBlobs.bytes, recordHeader,
-               DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-        putU64(repeatedBlobs.bytes, recordHeader + 8u,
-               0xb00u + index);
-        putU32(repeatedBlobs.bytes, recordHeader + 16u,
-               static_cast<std::uint32_t>(index * 52u));
+    const BlobFixture& fixture = state.fixture;
+    const std::vector<std::uint8_t>& payload = state.payload;
+    const std::vector<std::uint8_t>& sentinel = state.sentinel;
+    const std::string& acisMarker = state.acisMarker;
+    const std::size_t firstPageSize = state.firstPageSize;
+struct DirectFixture {
+    std::vector<std::uint8_t> bytes;
+    std::vector<std::uint8_t> suffix;
+    std::size_t dataSegmentOffset = 0;
+    std::size_t dataSegmentSize = 0;
+    std::size_t dataRegionOffset = 0;
+};
+const auto makeDirectFixture = [&](
+    std::uint32_t directSize, std::size_t dataRegionRelativeOffset,
+    bool reverseDirectoryAndPayload) {
+    constexpr std::size_t segmentIndexOffset = 64u;
+    constexpr std::size_t dataIndexOffset = 256u;
+    constexpr std::size_t dataOffset = 384u;
+    DirectFixture directFixture;
+    directFixture.dataSegmentOffset = dataOffset;
+    const std::string directSuffixText = "DIRECT_RECORD_TAIL";
+    directFixture.suffix.assign(directSuffixText.begin(),
+                                directSuffixText.end());
+    const std::size_t secondRecordLocalOffset =
+        static_cast<std::size_t>(directSize) + 4u;
+    const std::size_t requiredSegmentSize = dataRegionRelativeOffset + 4u
+        + static_cast<std::size_t>(directSize) + 4u
+        + directFixture.suffix.size();
+    const std::size_t dataSegmentSize = (requiredSegmentSize + 63u) & ~63u;
+    directFixture.dataSegmentSize = dataSegmentSize;
+    const std::size_t sectionSize = dataOffset + dataSegmentSize;
+    directFixture.bytes.assign(sectionSize, 0u);
 
-        const std::size_t descriptor = repeatedDataRegionOffset + index * 52u;
-        putU32(repeatedBlobs.bytes, descriptor,
-               DRW_DataStorageConst::DATA_BLOB_REFERENCE_MARKER);
-        const std::size_t blobDescriptor = descriptor + 4u;
-        putU64(repeatedBlobs.bytes, blobDescriptor, payload.size());
-        putU32(repeatedBlobs.bytes, blobDescriptor + 8u, 2u);
-        putU32(repeatedBlobs.bytes, blobDescriptor + 12u,
-               DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
-                   + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
-        putU32(repeatedBlobs.bytes, blobDescriptor + 16u,
-               static_cast<std::uint32_t>(firstPageSize));
-        putU32(repeatedBlobs.bytes, blobDescriptor + 20u,
-               static_cast<std::uint32_t>(firstPageSize));
-        putU32(repeatedBlobs.bytes, blobDescriptor + 32u, 4u);
-        putU32(repeatedBlobs.bytes, blobDescriptor + 36u,
-               static_cast<std::uint32_t>(firstPageSize));
-        putU32(repeatedBlobs.bytes, blobDescriptor + 40u, 3u);
-        putU32(repeatedBlobs.bytes, blobDescriptor + 44u,
-               static_cast<std::uint32_t>(firstPageSize));
+    const auto putU16Local = [&directFixture](std::size_t offset,
+                                               std::uint16_t value) {
+        directFixture.bytes[offset] =
+            static_cast<std::uint8_t>(value & 0xffu);
+        directFixture.bytes[offset + 1u] =
+            static_cast<std::uint8_t>(value >> 8);
+    };
+    const auto putU64Local = [&directFixture](std::size_t offset,
+                                             std::uint64_t value) {
+        for (unsigned byte = 0; byte < 8u; ++byte)
+            directFixture.bytes[offset + byte] =
+                static_cast<std::uint8_t>(value >> (byte * 8u));
+    };
+    const auto putSegmentLocal = [&directFixture, &putU16Local,
+                                  &putU32](std::size_t offset,
+                                          const char* name,
+                                          std::uint32_t index,
+                                          std::uint32_t size,
+                                          std::uint32_t
+                                              objectDataAlignmentOffset) {
+        putU16Local(offset, DRW_DataStorageConst::SEGMENT_SIGNATURE);
+        for (std::size_t byte = 0; byte < 6u; ++byte)
+            directFixture.bytes[offset + 2u + byte] =
+                static_cast<std::uint8_t>(name[byte]);
+        putU32(directFixture.bytes, offset + 8u, index);
+        putU32(directFixture.bytes, offset + 16u, size);
+        putU32(directFixture.bytes, offset + 24u, 1u);
+        putU32(directFixture.bytes, offset + 36u,
+               objectDataAlignmentOffset);
+    };
+
+    putU32(directFixture.bytes, 4u,
+           DRW_DataStorageConst::HEADER_SIZE);
+    putU32(directFixture.bytes, 12u, 1u);
+    putU32(directFixture.bytes, 20u, 1u);
+    putU32(directFixture.bytes, 24u,
+           static_cast<std::uint32_t>(segmentIndexOffset));
+    putU32(directFixture.bytes, 32u, 3u);
+    putU32(directFixture.bytes, 36u, 0xffffffffu);
+    putU32(directFixture.bytes, 40u, 1u);
+    putU32(directFixture.bytes, 44u, 0xffffffffu);
+    putU32(directFixture.bytes, 48u, 0xffffffffu);
+    putU32(directFixture.bytes, 52u,
+           static_cast<std::uint32_t>(sectionSize));
+
+    const std::array<std::pair<std::size_t, std::uint32_t>, 3> segments{{
+        {segmentIndexOffset, 192u},
+        {dataIndexOffset, 128u},
+        {dataOffset, static_cast<std::uint32_t>(dataSegmentSize)}}};
+    const std::array<const char*, 3> names{{"segidx", "datidx", "_data_"}};
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        putSegmentLocal(segments[index].first, names[index],
+                        static_cast<std::uint32_t>(index),
+                        segments[index].second,
+                        index == 2u
+                            ? static_cast<std::uint32_t>(
+                                  dataRegionRelativeOffset / 16u)
+                            : 0u);
+        const std::size_t entry =
+            segmentIndexOffset + 48u + index * 12u;
+        putU64Local(entry, segments[index].first);
+        putU32(directFixture.bytes, entry + 8u, segments[index].second);
     }
-    DRW_DataStorageSection repeatedBlobsParsed =
-        DRW_parseDataStorage(repeatedBlobs.bytes, DRW::AC1027);
-    const bool hasRetentionBudgetDiagnostic = std::any_of(
-        repeatedBlobsParsed.diagnostics.cbegin(),
-        repeatedBlobsParsed.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code
-                    == "datastorage-payload-retention-budget-exceeded"
-                && diagnostic.kind
-                       == DRW_DataStorageDiagnostic::Kind::SupportedOpaque;
-        });
-    bool firstFourBlobsRetained = repeatedBlobsParsed.records.size() == 5u;
-    for (std::size_t index = 0;
-         firstFourBlobsRetained && index < repeatedBlobCount - 1u; ++index) {
-        const DRW_DataStorageRecord* repeatedRecord =
-            repeatedBlobsParsed.findRecordByHandle(0xb00u + index);
-        firstFourBlobsRetained = repeatedRecord != nullptr
-            && repeatedRecord->isBlobReference
-            && repeatedRecord->blobPayloadRetained
-            && repeatedRecord->payload == payload;
-    }
-    const DRW_DataStorageRecord* budgetOmittedBlob =
-        repeatedBlobsParsed.findRecordByHandle(0xb04u);
-    t.expect(repeatedBlobsParsed.structurallyValid
-                 && repeatedBlobsParsed.replayAllowed
-                 && !repeatedBlobsParsed.payloadsRetained
-                 && firstFourBlobsRetained && budgetOmittedBlob != nullptr
-                 && budgetOmittedBlob->isBlobReference
-                 && !budgetOmittedBlob->blobPayloadRetained
-                 && budgetOmittedBlob->payload.empty()
-                 && hasRetentionBudgetDiagnostic,
-             "DataStorage aggregate payload retention cap preserves replay while omitting over-budget blob copies");
 
-    std::vector<std::uint8_t> aggregateLinkReaderBacking{0u};
-    dwgRW aggregateLinkParent(nullptr);
-    DataStorageLinkTestReader aggregateLinkReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            aggregateLinkReaderBacking.data(),
-            aggregateLinkReaderBacking.size())),
-        &aggregateLinkParent);
-    aggregateLinkReader.setFormatVersion(DRW::AC1027);
-    aggregateLinkReader.m_dataStorageSections.push_back(
-        std::move(repeatedBlobsParsed));
-    std::array<DRW_ModelerGeometry, 4> aggregateLinkedBodies;
-    std::size_t expectedLinkedPayloadBytes = 0u;
-    bool allAggregateSourcesFound = true;
-    for (std::size_t index = 0; index < aggregateLinkedBodies.size(); ++index) {
-        DRW_ModelerGeometry& linkedBody = aggregateLinkedBodies[index];
-        const DRW_DataStorageRecord* sourceRecord =
-            aggregateLinkReader.m_dataStorageSections.front()
-                .findRecordByHandle(0xb00u + index);
-        if (sourceRecord == nullptr) {
-            allAggregateSourcesFound = false;
-            continue;
-        }
-        linkedBody.eType = DRW::E3DSOLID;
-        linkedBody.handle = 0xc00u + static_cast<std::uint32_t>(index);
-        linkedBody.setHasDataStorageBinaryData(true);
-        linkedBody.dataStorageHandle = sourceRecord->handle;
-        linkedBody.dataStorageHandleKey = sourceRecord->handleKey;
-        expectedLinkedPayloadBytes += sourceRecord->payload.size();
-        aggregateLinkReader.linkDataStorage(linkedBody);
-    }
-    aggregateLinkReader.linkDataStorage(aggregateLinkedBodies.front());
-    aggregateLinkReader.finalizeDataStorageLinks();
-    bool allAggregateCopiesMatch = allAggregateSourcesFound;
-    for (const DRW_ModelerGeometry& linkedBody : aggregateLinkedBodies) {
-        allAggregateCopiesMatch = allAggregateCopiesMatch
-            && linkedBody.hasDataStorageRecord
-            && linkedBody.dataStorageData == payload;
-    }
-    t.expect(allAggregateCopiesMatch
-                 && expectedLinkedPayloadBytes
-                        == aggregateLinkReader.m_dataStorageLinkedPayloadBytes
-                 && aggregateLinkReader.m_dataStorageLinkedPayloadBytes
-                        <= DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
-                 && aggregateLinkReader.m_dataStorageLinkedRecords.size() == 4u
-                 && aggregateLinkReader.m_dataStorageLinkFailures == 0u
-                 && aggregateLinkReader.m_dataStorageOrphanRecords == 1u,
-             "DataStorage linked entity payload copies remain cumulatively budgeted and idempotent");
+    putU32(directFixture.bytes, dataIndexOffset + 48u, 2u);
+    const std::uint32_t firstHeaderOffset = reverseDirectoryAndPayload
+        ? DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE : 0u;
+    const std::uint32_t secondHeaderOffset = reverseDirectoryAndPayload
+        ? 0u : DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+    putU32(directFixture.bytes, dataIndexOffset + 56u, 2u);
+    putU32(directFixture.bytes, dataIndexOffset + 60u, firstHeaderOffset);
+    putU32(directFixture.bytes, dataIndexOffset + 64u, 0u);
+    putU32(directFixture.bytes, dataIndexOffset + 68u, 2u);
+    putU32(directFixture.bytes, dataIndexOffset + 72u, secondHeaderOffset);
+    putU32(directFixture.bytes, dataIndexOffset + 76u, 0u);
 
-    DRW_DataStorageSection linkBudgetSection;
-    linkBudgetSection.m_version = DRW::AC1027;
-    const auto appendLinkBudgetRecord = [&linkBudgetSection](
-        std::uint64_t handle, const UTF8STRING& handleKey,
-        std::vector<std::uint8_t> payload) {
-        DRW_DataStorageRecord record;
-        record.handle = handle;
-        record.handleKey = handleKey;
-        record.payload = std::move(payload);
-        const std::size_t index = linkBudgetSection.records.size();
-        linkBudgetSection.recordIndexByHandle.emplace(handle, index);
-        linkBudgetSection.recordIndexByHandleKey.emplace(handleKey, index);
-        linkBudgetSection.records.push_back(std::move(record));
-    };
-    std::vector<std::uint8_t> exactLinkBudgetPayload(
-        DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP, 0x5au);
-    appendLinkBudgetRecord(0xc10u, "C10", std::move(exactLinkBudgetPayload));
-    appendLinkBudgetRecord(0xc11u, "C11", {0xa5u});
+    const std::size_t firstRecordHeader = dataOffset + 48u;
+    putU32(directFixture.bytes, firstRecordHeader,
+           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+    putU64Local(firstRecordHeader + 8u,
+                reverseDirectoryAndPayload ? 0xa18u : 0xa17u);
+    putU32(directFixture.bytes, firstRecordHeader + 16u, 0u);
+    const std::size_t secondRecordHeader =
+        firstRecordHeader + DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+    putU32(directFixture.bytes, secondRecordHeader,
+           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+    putU64Local(secondRecordHeader + 8u,
+                reverseDirectoryAndPayload ? 0xa17u : 0xa18u);
+    putU32(directFixture.bytes, secondRecordHeader + 16u,
+           static_cast<std::uint32_t>(secondRecordLocalOffset));
 
-    std::vector<std::uint8_t> linkBudgetReaderBacking{0u};
-    dwgRW linkBudgetParent(nullptr);
-    DataStorageLinkTestReader linkBudgetReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            linkBudgetReaderBacking.data(), linkBudgetReaderBacking.size())),
-        &linkBudgetParent);
-    linkBudgetReader.setFormatVersion(DRW::AC1027);
-    linkBudgetReader.m_dataStorageSections.push_back(
-        std::move(linkBudgetSection));
-    DRW_ModelerGeometry atLinkBudget(DRW::E3DSOLID);
-    atLinkBudget.handle = 0xc20u;
-    atLinkBudget.setHasDataStorageBinaryData(true);
-    atLinkBudget.dataStorageHandle = 0xc10u;
-    atLinkBudget.dataStorageHandleKey = "C10";
-    linkBudgetReader.linkDataStorage(atLinkBudget);
-    DRW_ModelerGeometry overLinkBudget(DRW::E3DSOLID);
-    overLinkBudget.handle = 0xc21u;
-    overLinkBudget.setHasDataStorageBinaryData(true);
-    overLinkBudget.dataStorageHandle = 0xc11u;
-    overLinkBudget.dataStorageHandleKey = "C11";
-    overLinkBudget.m_isEmpty = true;
-    overLinkBudget.m_modelerVersion = 168u;
-    linkBudgetReader.linkDataStorage(overLinkBudget);
-    linkBudgetReader.finalizeDataStorageLinks();
-    const DRW_DataStorageSection& linkBudgetLinkedSection =
-        linkBudgetReader.m_dataStorageSections.front();
-    t.expect(atLinkBudget.hasDataStorageRecord
-                 && atLinkBudget.dataStorageData.size()
-                        == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
-                 && atLinkBudget.dataStorageData
-                        == linkBudgetLinkedSection.records[0].payload
-                 && !overLinkBudget.hasDataStorageRecord
-                 && overLinkBudget.dataStorageData.empty()
-                 && overLinkBudget.m_isEmpty
-                 && overLinkBudget.m_modelerVersion == 168u
-                 && linkBudgetReader.m_dataStorageLinkedPayloadBytes
-                        == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
-                 && linkBudgetReader.m_dataStorageLinkedRecords.size() == 1u
-                 && linkBudgetReader.m_dataStorageLinkFailures == 1u
-                 && linkBudgetReader.m_dataStorageOrphanRecords == 1u
-                 && linkBudgetLinkedSection.orphanRecordCount == 1u,
-             "over-budget DataStorage link is refused atomically without changing prior links or modeler state");
-
-    const auto rejectsBlobAndKeepsSuffix = [&](BlobFixture changed,
-                                                const std::string& label) {
-        const DRW_DataStorageSection rejected =
-            DRW_parseDataStorage(changed.bytes, DRW::AC1027);
-        const DRW_DataStorageRecord* suffixRecord =
-            rejected.findRecordByHandle(0xa18u);
-        const bool hasPageDiagnostic = std::any_of(
-            rejected.diagnostics.cbegin(), rejected.diagnostics.cend(),
-            [](const DRW_DataStorageDiagnostic& diagnostic) {
-                return diagnostic.code
-                    == "datastorage-blob-page-segment-invalid";
-            });
-        t.expect(!rejected.structurallyValid && !rejected.replayAllowed
-                     && rejected.findRecordByHandle(0xa17u) == nullptr
-                     && suffixRecord != nullptr
-                     && suffixRecord->payload == sentinel
-                     && hasPageDiagnostic,
-                 label);
-    };
-
-    BlobFixture badStart = makeFixture();
-    putU64(badStart.bytes, badStart.pageOneHeaderOffset + 8u,
-           firstPageSize + 1u);
-    rejectsBlobAndKeepsSuffix(std::move(badStart),
-                              "DataStorage rejects noncontiguous blob page start");
-
-    BlobFixture nonzeroFirstPageStart = makeFixture();
-    putU64(nonzeroFirstPageStart.bytes,
-           nonzeroFirstPageStart.pageZeroHeaderOffset + 8u, 1u);
-    rejectsBlobAndKeepsSuffix(std::move(nonzeroFirstPageStart),
-                              "DataStorage requires the first blob page to start at offset zero");
-
-    BlobFixture missingPageSegment = makeFixture();
-    putU32(missingPageSegment.bytes,
-           missingPageSegment.descriptorOffset + 32u, UINT32_MAX);
-    rejectsBlobAndKeepsSuffix(std::move(missingPageSegment),
-                              "DataStorage rejects a page reference to a missing segment");
-
-    BlobFixture pageDataLengthMismatch = makeFixture();
-    putU64(pageDataLengthMismatch.bytes,
-           pageDataLengthMismatch.pageZeroHeaderOffset + 24u,
-           firstPageSize - 1u);
-    rejectsBlobAndKeepsSuffix(std::move(pageDataLengthMismatch),
-                              "DataStorage rejects Blob01 page-header data length disagreement");
-
-    BlobFixture badPageCount = makeFixture();
-    putU32(badPageCount.bytes, badPageCount.pageOneHeaderOffset + 20u, 3u);
-    rejectsBlobAndKeepsSuffix(std::move(badPageCount),
-                              "DataStorage rejects blob page-count disagreement");
-
-    BlobFixture aliasedPage = makeFixture();
-    putU32(aliasedPage.bytes, aliasedPage.descriptorOffset + 40u, 4u);
-    rejectsBlobAndKeepsSuffix(std::move(aliasedPage),
-                              "DataStorage rejects a Blob01 page segment "
-                              "referenced twice");
-
-    BlobFixture mismatchedTotal = makeFixture();
-    const std::uint64_t declaredTotal = payload.size() + 1u;
-    putU64(mismatchedTotal.bytes, mismatchedTotal.descriptorOffset,
-           declaredTotal);
-    putU64(mismatchedTotal.bytes,
-           mismatchedTotal.pageZeroHeaderOffset, declaredTotal);
-    putU64(mismatchedTotal.bytes,
-           mismatchedTotal.pageOneHeaderOffset, declaredTotal);
-    rejectsBlobAndKeepsSuffix(std::move(mismatchedTotal),
-                              "DataStorage rejects page-chain total unequal "
-                              "to assembled bytes");
-
-    BlobFixture overflowingTotal = makeFixture();
-    const std::uint64_t maximumTotal =
-        (std::numeric_limits<std::uint64_t>::max)();
-    putU64(overflowingTotal.bytes, overflowingTotal.descriptorOffset,
-           maximumTotal);
-    putU64(overflowingTotal.bytes, overflowingTotal.pageZeroHeaderOffset,
-           maximumTotal);
-    putU64(overflowingTotal.bytes, overflowingTotal.pageOneHeaderOffset,
-           maximumTotal);
-    rejectsBlobAndKeepsSuffix(std::move(overflowingTotal),
-                              "DataStorage rejects maximal declared total without losing suffix");
-
-    BlobFixture truncatedPageSegment = makeFixture();
-    putU32(truncatedPageSegment.bytes,
-           truncatedPageSegment.pageZeroSegmentSizeOffset,
-           truncatedPageSegment.pageSegmentSize - 1u);
-    const DRW_DataStorageSection rejectedTruncatedPage =
-        DRW_parseDataStorage(truncatedPageSegment.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* truncatedPageSuffix =
-        rejectedTruncatedPage.findRecordByHandle(0xa18u);
-    t.expect(!rejectedTruncatedPage.structurallyValid
-                 && !rejectedTruncatedPage.replayAllowed
-                 && rejectedTruncatedPage.findRecordByHandle(0xa17u) == nullptr
-                 && truncatedPageSuffix != nullptr
-                 && truncatedPageSuffix->payload == sentinel,
-             "DataStorage rejects a page segment truncated by one byte and preserves suffix");
-
-    BlobFixture truncatedPageHeader = makeFixture();
-    putU32(truncatedPageHeader.bytes,
-           truncatedPageHeader.pageZeroSegmentSizeOffset, 64u);
-    const DRW_DataStorageSection rejectedTruncatedPageHeader =
-        DRW_parseDataStorage(truncatedPageHeader.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* pageHeaderSuffix =
-        rejectedTruncatedPageHeader.findRecordByHandle(0xa18u);
-    const bool hasTruncatedPageHeaderDiagnostic = std::any_of(
-        rejectedTruncatedPageHeader.diagnostics.cbegin(),
-        rejectedTruncatedPageHeader.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code
-                == "datastorage-blob-page-segment-invalid";
-        });
-    t.expect(!rejectedTruncatedPageHeader.structurallyValid
-                 && !rejectedTruncatedPageHeader.replayAllowed
-                 && rejectedTruncatedPageHeader.findRecordByHandle(0xa17u)
-                        == nullptr
-                 && pageHeaderSuffix != nullptr
-                 && pageHeaderSuffix->payload == sentinel
-                 && hasTruncatedPageHeaderDiagnostic,
-             "DataStorage rejects a page segment truncated before its page header");
-
-    BlobFixture truncatedDescriptor = makeFixture();
-    constexpr std::uint32_t shortBlobRecordLength = 35u;
-    putU32(truncatedDescriptor.bytes,
-           truncatedDescriptor.suffixRecordHeaderOffset + 16u,
-           shortBlobRecordLength);
-    const std::size_t overlappedSuffixOffset =
-        truncatedDescriptor.dataRegionOffset + shortBlobRecordLength;
-    putU32(truncatedDescriptor.bytes, overlappedSuffixOffset,
-           static_cast<std::uint32_t>(sentinel.size()));
-    std::copy(sentinel.begin(), sentinel.end(),
-              truncatedDescriptor.bytes.begin()
-                  + static_cast<std::ptrdiff_t>(overlappedSuffixOffset + 4u));
-    const DRW_DataStorageSection rejectedTruncatedDescriptor =
-        DRW_parseDataStorage(truncatedDescriptor.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* truncatedDescriptorSuffix =
-        rejectedTruncatedDescriptor.findRecordByHandle(0xa18u);
-    const bool hasTruncatedDescriptorDiagnostic = std::any_of(
-        rejectedTruncatedDescriptor.diagnostics.cbegin(),
-        rejectedTruncatedDescriptor.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code
-                == "datastorage-blob-reference-truncated";
-        });
-    t.expect(!rejectedTruncatedDescriptor.structurallyValid
-                 && !rejectedTruncatedDescriptor.replayAllowed
-                 && rejectedTruncatedDescriptor.findRecordByHandle(0xa17u)
-                        == nullptr
-                 && truncatedDescriptorSuffix != nullptr
-                 && truncatedDescriptorSuffix->payload == sentinel
-                 && hasTruncatedDescriptorDiagnostic,
-             "DataStorage bounds a truncated blob descriptor at the next record");
-
-    BlobFixture wrongSegmentKind = makeFixture();
-    putU32(wrongSegmentKind.bytes, wrongSegmentKind.descriptorOffset + 32u, 2u);
-    rejectsBlobAndKeepsSuffix(std::move(wrongSegmentKind),
-                              "DataStorage rejects blob reference to non-blob segment");
-
-    BlobFixture oversizedPage = makeFixture();
-    putU32(oversizedPage.bytes, oversizedPage.descriptorOffset + 36u,
-           DRW_DataStorageConst::DATA_BLOB_PAGE_MAX_SIZE + 1u);
-    const DRW_DataStorageSection rejectedOversizedPage =
-        DRW_parseDataStorage(oversizedPage.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* oversizedPageSuffix =
-        rejectedOversizedPage.findRecordByHandle(0xa18u);
-    const bool hasPageSizeDiagnostic = std::any_of(
-        rejectedOversizedPage.diagnostics.cbegin(),
-        rejectedOversizedPage.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code
-                == "datastorage-blob-page-size-over-limit";
-        });
-    t.expect(!rejectedOversizedPage.structurallyValid
-                 && !rejectedOversizedPage.replayAllowed
-                 && rejectedOversizedPage.findRecordByHandle(0xa17u) == nullptr
-                 && oversizedPageSuffix != nullptr
-                 && oversizedPageSuffix->payload == sentinel
-                 && hasPageSizeDiagnostic,
-             "DataStorage rejects a blob page above the ODA page-size limit");
-
-    const auto rejectsInvalidBlobDescriptor = [&](BlobFixture changed,
-                                                   const std::string& label) {
-        const DRW_DataStorageSection rejected =
-            DRW_parseDataStorage(changed.bytes, DRW::AC1027);
-        const DRW_DataStorageRecord* suffixRecord =
-            rejected.findRecordByHandle(0xa18u);
-        const bool hasDescriptorDiagnostic = std::any_of(
-            rejected.diagnostics.cbegin(), rejected.diagnostics.cend(),
-            [](const DRW_DataStorageDiagnostic& diagnostic) {
-                return diagnostic.code
-                    == "datastorage-blob-reference-invalid";
-            });
-        t.expect(!rejected.structurallyValid && !rejected.replayAllowed
-                     && rejected.findRecordByHandle(0xa17u) == nullptr
-                     && suffixRecord != nullptr
-                     && suffixRecord->payload == sentinel
-                     && hasDescriptorDiagnostic,
-                 label);
-    };
-
-    BlobFixture undersizedBlob = makeFixture();
-    putU64(undersizedBlob.bytes, undersizedBlob.descriptorOffset,
-           DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE);
-    rejectsInvalidBlobDescriptor(std::move(undersizedBlob),
-                                 "DataStorage rejects blob use at inline size limit");
-
-    BlobFixture zeroPageBlob = makeFixture();
-    putU32(zeroPageBlob.bytes, zeroPageBlob.descriptorOffset + 8u, 0u);
-    rejectsInvalidBlobDescriptor(std::move(zeroPageBlob),
-                                 "DataStorage rejects zero-page blob descriptor");
-
-    BlobFixture overlappingRecord = makeFixture();
-    putU32(overlappingRecord.bytes,
-           static_cast<std::size_t>(record->recordOffset), 100u);
-    const DRW_DataStorageSection rejectedOverlap =
-        DRW_parseDataStorage(overlappingRecord.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* overlapSuffix =
-        rejectedOverlap.findRecordByHandle(0xa18u);
-    const bool hasOverlapDiagnostic = std::any_of(
-        rejectedOverlap.diagnostics.cbegin(), rejectedOverlap.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code
-                == "datastorage-record-payload-out-of-record";
-        });
-    t.expect(!rejectedOverlap.structurallyValid
-                 && !rejectedOverlap.replayAllowed
-                 && rejectedOverlap.findRecordByHandle(0xa17u) == nullptr
-                 && overlapSuffix != nullptr
-                 && overlapSuffix->payload == sentinel
-                 && hasOverlapDiagnostic,
-             "DataStorage prevents inline payload from crossing next-record boundary");
-
-    BlobFixture oversizedBlobDescriptor = makeFixture();
-    putU32(oversizedBlobDescriptor.bytes,
-           oversizedBlobDescriptor.descriptorOffset + 8u, 3u);
-    const DRW_DataStorageSection rejectedDescriptor =
-        DRW_parseDataStorage(oversizedBlobDescriptor.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* descriptorSuffix =
-        rejectedDescriptor.findRecordByHandle(0xa18u);
-    t.expect(!rejectedDescriptor.structurallyValid
-                 && !rejectedDescriptor.replayAllowed
-                 && rejectedDescriptor.findRecordByHandle(0xa17u) == nullptr
-                 && descriptorSuffix != nullptr
-                 && descriptorSuffix->payload == sentinel,
-             "DataStorage prevents blob descriptor from crossing next-record boundary");
-
-    struct DirectFixture {
-        std::vector<std::uint8_t> bytes;
-        std::vector<std::uint8_t> suffix;
-        std::size_t dataSegmentOffset = 0;
-        std::size_t dataSegmentSize = 0;
-        std::size_t dataRegionOffset = 0;
-    };
-    const auto makeDirectFixture = [&](
-        std::uint32_t directSize, std::size_t dataRegionRelativeOffset,
-        bool reverseDirectoryAndPayload) {
-        constexpr std::size_t segmentIndexOffset = 64u;
-        constexpr std::size_t dataIndexOffset = 256u;
-        constexpr std::size_t dataOffset = 384u;
-        DirectFixture directFixture;
-        directFixture.dataSegmentOffset = dataOffset;
-        const std::string directSuffixText = "DIRECT_RECORD_TAIL";
-        directFixture.suffix.assign(directSuffixText.begin(),
-                                    directSuffixText.end());
-        const std::size_t secondRecordLocalOffset =
-            static_cast<std::size_t>(directSize) + 4u;
-        const std::size_t requiredSegmentSize = dataRegionRelativeOffset + 4u
-            + static_cast<std::size_t>(directSize) + 4u
-            + directFixture.suffix.size();
-        const std::size_t dataSegmentSize = (requiredSegmentSize + 63u) & ~63u;
-        directFixture.dataSegmentSize = dataSegmentSize;
-        const std::size_t sectionSize = dataOffset + dataSegmentSize;
-        directFixture.bytes.assign(sectionSize, 0u);
-
-        const auto putU16Local = [&directFixture](std::size_t offset,
-                                                   std::uint16_t value) {
-            directFixture.bytes[offset] =
-                static_cast<std::uint8_t>(value & 0xffu);
-            directFixture.bytes[offset + 1u] =
-                static_cast<std::uint8_t>(value >> 8);
-        };
-        const auto putU64Local = [&directFixture](std::size_t offset,
-                                                 std::uint64_t value) {
-            for (unsigned byte = 0; byte < 8u; ++byte)
-                directFixture.bytes[offset + byte] =
-                    static_cast<std::uint8_t>(value >> (byte * 8u));
-        };
-        const auto putSegmentLocal = [&directFixture, &putU16Local,
-                                      &putU32](std::size_t offset,
-                                              const char* name,
-                                              std::uint32_t index,
-                                              std::uint32_t size,
-                                              std::uint32_t
-                                                  objectDataAlignmentOffset) {
-            putU16Local(offset, DRW_DataStorageConst::SEGMENT_SIGNATURE);
-            for (std::size_t byte = 0; byte < 6u; ++byte)
-                directFixture.bytes[offset + 2u + byte] =
-                    static_cast<std::uint8_t>(name[byte]);
-            putU32(directFixture.bytes, offset + 8u, index);
-            putU32(directFixture.bytes, offset + 16u, size);
-            putU32(directFixture.bytes, offset + 24u, 1u);
-            putU32(directFixture.bytes, offset + 36u,
-                   objectDataAlignmentOffset);
-        };
-
-        putU32(directFixture.bytes, 4u,
-               DRW_DataStorageConst::HEADER_SIZE);
-        putU32(directFixture.bytes, 12u, 1u);
-        putU32(directFixture.bytes, 20u, 1u);
-        putU32(directFixture.bytes, 24u,
-               static_cast<std::uint32_t>(segmentIndexOffset));
-        putU32(directFixture.bytes, 32u, 3u);
-        putU32(directFixture.bytes, 36u, 0xffffffffu);
-        putU32(directFixture.bytes, 40u, 1u);
-        putU32(directFixture.bytes, 44u, 0xffffffffu);
-        putU32(directFixture.bytes, 48u, 0xffffffffu);
-        putU32(directFixture.bytes, 52u,
-               static_cast<std::uint32_t>(sectionSize));
-
-        const std::array<std::pair<std::size_t, std::uint32_t>, 3> segments{{
-            {segmentIndexOffset, 192u},
-            {dataIndexOffset, 128u},
-            {dataOffset, static_cast<std::uint32_t>(dataSegmentSize)}}};
-        const std::array<const char*, 3> names{{"segidx", "datidx", "_data_"}};
-        for (std::size_t index = 0; index < segments.size(); ++index) {
-            putSegmentLocal(segments[index].first, names[index],
-                            static_cast<std::uint32_t>(index),
-                            segments[index].second,
-                            index == 2u
-                                ? static_cast<std::uint32_t>(
-                                      dataRegionRelativeOffset / 16u)
-                                : 0u);
-            const std::size_t entry =
-                segmentIndexOffset + 48u + index * 12u;
-            putU64Local(entry, segments[index].first);
-            putU32(directFixture.bytes, entry + 8u, segments[index].second);
-        }
-
-        putU32(directFixture.bytes, dataIndexOffset + 48u, 2u);
-        const std::uint32_t firstHeaderOffset = reverseDirectoryAndPayload
-            ? DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE : 0u;
-        const std::uint32_t secondHeaderOffset = reverseDirectoryAndPayload
-            ? 0u : DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-        putU32(directFixture.bytes, dataIndexOffset + 56u, 2u);
-        putU32(directFixture.bytes, dataIndexOffset + 60u, firstHeaderOffset);
-        putU32(directFixture.bytes, dataIndexOffset + 64u, 0u);
-        putU32(directFixture.bytes, dataIndexOffset + 68u, 2u);
-        putU32(directFixture.bytes, dataIndexOffset + 72u, secondHeaderOffset);
-        putU32(directFixture.bytes, dataIndexOffset + 76u, 0u);
-
-        const std::size_t firstRecordHeader = dataOffset + 48u;
-        putU32(directFixture.bytes, firstRecordHeader,
-               DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-        putU64Local(firstRecordHeader + 8u,
-                    reverseDirectoryAndPayload ? 0xa18u : 0xa17u);
-        putU32(directFixture.bytes, firstRecordHeader + 16u, 0u);
-        const std::size_t secondRecordHeader =
-            firstRecordHeader + DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-        putU32(directFixture.bytes, secondRecordHeader,
-               DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-        putU64Local(secondRecordHeader + 8u,
-                    reverseDirectoryAndPayload ? 0xa17u : 0xa18u);
-        putU32(directFixture.bytes, secondRecordHeader + 16u,
-               static_cast<std::uint32_t>(secondRecordLocalOffset));
-
-        const std::size_t dataRegionOffset =
-            dataOffset + dataRegionRelativeOffset;
-        directFixture.dataRegionOffset = dataRegionOffset;
-        const std::size_t packedHeadersEnd = dataOffset + 48u + 2u * 20u;
-        std::fill(directFixture.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(packedHeadersEnd),
-                  directFixture.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(dataRegionOffset),
-                  0x62u);
-        putU32(directFixture.bytes, dataRegionOffset, directSize);
-        for (std::size_t byte = 0; byte < directSize; ++byte)
-            directFixture.bytes[dataRegionOffset + 4u + byte] =
-                static_cast<std::uint8_t>(byte % 251u + 1u);
-        const std::size_t suffixRecordOffset =
-            dataRegionOffset + secondRecordLocalOffset;
-        putU32(directFixture.bytes, suffixRecordOffset,
-               static_cast<std::uint32_t>(directFixture.suffix.size()));
-        std::copy(directFixture.suffix.begin(), directFixture.suffix.end(),
-                  directFixture.bytes.begin()
-                      + static_cast<std::ptrdiff_t>(suffixRecordOffset + 4u));
-        return directFixture;
-    };
-
-    const DirectFixture belowDirectLimitFixture = makeDirectFixture(
-        DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE - 1u, 96u, false);
-    const DRW_DataStorageSection belowDirectLimit = DRW_parseDataStorage(
-        belowDirectLimitFixture.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* belowLimitRecord =
-        belowDirectLimit.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* belowLimitSuffix =
-        belowDirectLimit.findRecordByHandle(0xa18u);
-    t.expect(belowDirectLimit.structurallyValid
-                 && belowDirectLimit.replayAllowed
-                 && belowLimitRecord != nullptr
-                 && !belowLimitRecord->isBlobReference
-                 && belowLimitRecord->dataByteLength
-                        == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE - 1u
-                 && belowLimitRecord->payload.size()
-                        == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE - 1u
-                 && belowLimitRecord->payload.front() == 1u
-                 && belowLimitSuffix != nullptr
-                 && belowLimitSuffix->payload
-                        == belowDirectLimitFixture.suffix,
-             "DataStorage accepts one byte below ODA inline limit and following record");
-
-    const DirectFixture directLimitFixture = makeDirectFixture(
-        DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE, 96u, false);
-    const DRW_DataStorageSection directLimit = DRW_parseDataStorage(
-        directLimitFixture.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* directRecord =
-        directLimit.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* directSuffix =
-        directLimit.findRecordByHandle(0xa18u);
-    t.expect(directLimit.structurallyValid && directLimit.replayAllowed
-                 && directRecord != nullptr && !directRecord->isBlobReference
-                 && directRecord->dataByteLength
-                        == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE
-                 && directRecord->payload.size()
-                        == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE
-                 && directRecord->payload.front() == 1u
-                 && directRecord->payload.back()
-                        == static_cast<std::uint8_t>(
-                            (DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE
-                             - 1u) % 251u + 1u)
-                 && directSuffix != nullptr
-                 && directSuffix->payload == directLimitFixture.suffix,
-             "DataStorage accepts exact ODA inline limit and following record");
-
-    const DirectFixture oversizedDirectFixture = makeDirectFixture(
-        DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE + 1u, 96u, false);
-    const DRW_DataStorageSection oversizedDirect = DRW_parseDataStorage(
-        oversizedDirectFixture.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* oversizedSuffix =
-        oversizedDirect.findRecordByHandle(0xa18u);
-    const bool hasInlineLimitDiagnostic = std::any_of(
-        oversizedDirect.diagnostics.cbegin(), oversizedDirect.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code
-                == "datastorage-record-inline-size-over-limit";
-        });
-    t.expect(!oversizedDirect.structurallyValid
-                 && !oversizedDirect.replayAllowed
-                 && oversizedDirect.findRecordByHandle(0xa17u) == nullptr
-                 && oversizedSuffix != nullptr
-                 && oversizedSuffix->payload == oversizedDirectFixture.suffix
-                 && hasInlineLimitDiagnostic,
-             "DataStorage rejects oversized direct record and preserves suffix");
-
-    const DirectFixture offsetAnchoredFixture = makeDirectFixture(37u, 112u,
-                                                                   true);
-    const DRW_DataStorageSection offsetAnchored = DRW_parseDataStorage(
-        offsetAnchoredFixture.bytes, DRW::AC1027);
-    const DRW_DataStorageRecord* offsetAnchoredFirst =
-        offsetAnchored.findRecordByHandle(0xa17u);
-    const DRW_DataStorageRecord* offsetAnchoredSecond =
-        offsetAnchored.findRecordByHandle(0xa18u);
-    std::vector<std::uint8_t> offsetAnchoredPayload(37u);
-    for (std::size_t byte = 0; byte < offsetAnchoredPayload.size(); ++byte)
-        offsetAnchoredPayload[byte] =
+    const std::size_t dataRegionOffset =
+        dataOffset + dataRegionRelativeOffset;
+    directFixture.dataRegionOffset = dataRegionOffset;
+    const std::size_t packedHeadersEnd = dataOffset + 48u + 2u * 20u;
+    std::fill(directFixture.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(packedHeadersEnd),
+              directFixture.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(dataRegionOffset),
+              0x62u);
+    putU32(directFixture.bytes, dataRegionOffset, directSize);
+    for (std::size_t byte = 0; byte < directSize; ++byte)
+        directFixture.bytes[dataRegionOffset + 4u + byte] =
             static_cast<std::uint8_t>(byte % 251u + 1u);
-    t.expect(offsetAnchored.structurallyValid && offsetAnchored.replayAllowed
-                 && offsetAnchored.records.size() == 2u
-                 && offsetAnchored.records[0].handle == 0xa17u
-                 && offsetAnchored.records[0].recordLocalOffset == 41u
-                 && offsetAnchored.records[1].handle == 0xa18u
-                 && offsetAnchored.records[1].recordLocalOffset == 0u
-                 && offsetAnchoredFirst != nullptr
-                 && offsetAnchoredFirst->payload
-                        == offsetAnchoredFixture.suffix
-                 && offsetAnchoredSecond != nullptr
-                 && offsetAnchoredSecond->recordOffset
-                        == offsetAnchoredFixture.dataRegionOffset
-                 && offsetAnchoredSecond->payload == offsetAnchoredPayload,
-             "DataStorage follows object-data anchor despite extra padding and unsorted record offsets");
+    const std::size_t suffixRecordOffset =
+        dataRegionOffset + secondRecordLocalOffset;
+    putU32(directFixture.bytes, suffixRecordOffset,
+           static_cast<std::uint32_t>(directFixture.suffix.size()));
+    std::copy(directFixture.suffix.begin(), directFixture.suffix.end(),
+              directFixture.bytes.begin()
+                  + static_cast<std::ptrdiff_t>(suffixRecordOffset + 4u));
+    return directFixture;
+};
 
-    const auto rejectsInvalidObjectDataAnchor = [&](
-        DirectFixture changed, std::uint32_t anchorUnits,
-        const char* label) {
-        putU32(changed.bytes, changed.dataSegmentOffset + 36u, anchorUnits);
-        const DRW_DataStorageSection rejected =
-            DRW_parseDataStorage(changed.bytes, DRW::AC1027);
-        const bool hasAnchorDiagnostic = std::any_of(
-            rejected.diagnostics.cbegin(), rejected.diagnostics.cend(),
-            [](const DRW_DataStorageDiagnostic& diagnostic) {
-                return diagnostic.code
-                    == "datastorage-object-data-alignment-offset-invalid";
-            });
-        t.expect(!rejected.structurallyValid && !rejected.replayAllowed
-                     && rejected.records.empty() && hasAnchorDiagnostic,
-                 label);
-    };
-    const DirectFixture invalidAnchorFixture =
-        makeDirectFixture(37u, 112u, false);
-    rejectsInvalidObjectDataAnchor(
-        invalidAnchorFixture, 2u,
-        "DataStorage rejects an object-data anchor before record headers");
-    rejectsInvalidObjectDataAnchor(
-        invalidAnchorFixture,
-        static_cast<std::uint32_t>(
-            invalidAnchorFixture.dataSegmentSize / 16u + 1u),
-        "DataStorage rejects an object-data anchor beyond its segment");
+const DirectFixture belowDirectLimitFixture = makeDirectFixture(
+    DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE - 1u, 96u, false);
+const DRW_DataStorageSection belowDirectLimit = DRW_parseDataStorage(
+    belowDirectLimitFixture.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* belowLimitRecord =
+    belowDirectLimit.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* belowLimitSuffix =
+    belowDirectLimit.findRecordByHandle(0xa18u);
+t.expect(belowDirectLimit.structurallyValid
+             && belowDirectLimit.replayAllowed
+             && belowLimitRecord != nullptr
+             && !belowLimitRecord->isBlobReference
+             && belowLimitRecord->dataByteLength
+                    == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE - 1u
+             && belowLimitRecord->payload.size()
+                    == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE - 1u
+             && belowLimitRecord->payload.front() == 1u
+             && belowLimitSuffix != nullptr
+             && belowLimitSuffix->payload
+                    == belowDirectLimitFixture.suffix,
+         "DataStorage accepts one byte below ODA inline limit and following record");
 
-    // Compose the real generated-section parser with the DWG record linker.
-    // The carrier is deliberately only a structural link control: its bytes
-    // have an SAB signature but are not asserted to be valid SAB geometry.
-    std::vector<std::uint8_t> readerBacking{0u};
-    dwgRW parent(nullptr);
-    DataStorageLinkTestReader reader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(readerBacking.data(),
-                                                 readerBacking.size())),
-        &parent);
-    reader.setFormatVersion(DRW::AC1027);
-    reader.m_dataStorageSections.push_back(std::move(parsed));
+const DirectFixture directLimitFixture = makeDirectFixture(
+    DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE, 96u, false);
+const DRW_DataStorageSection directLimit = DRW_parseDataStorage(
+    directLimitFixture.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* directRecord =
+    directLimit.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* directSuffix =
+    directLimit.findRecordByHandle(0xa18u);
+t.expect(directLimit.structurallyValid && directLimit.replayAllowed
+             && directRecord != nullptr && !directRecord->isBlobReference
+             && directRecord->dataByteLength
+                    == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE
+             && directRecord->payload.size()
+                    == DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE
+             && directRecord->payload.front() == 1u
+             && directRecord->payload.back()
+                    == static_cast<std::uint8_t>(
+                        (DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE
+                         - 1u) % 251u + 1u)
+             && directSuffix != nullptr
+             && directSuffix->payload == directLimitFixture.suffix,
+         "DataStorage accepts exact ODA inline limit and following record");
 
-    DRW_ModelerGeometry body(DRW::E3DSOLID);
-    body.handle = 0xb17u;
-    body.parentHandle = 0xb00u;
-    body.setHasDataStorageBinaryData(true);
-    body.dataStorageHandle = 0xa17u;
-    body.dataStorageHandleKey = "A17";
-    DRW_ModelerGeometry suffixBody(DRW::BODY);
-    suffixBody.handle = 0xb18u;
-    suffixBody.parentHandle = 0xc00u;
-    suffixBody.setHasDataStorageBinaryData(true);
-    suffixBody.dataStorageHandle = 0xa18u;
-    suffixBody.dataStorageHandleKey = "A18";
-    suffixBody.m_modelerVersion = 168u;
-    // Traverse the later stored record first; the suffix remains opaque and
-    // must not be mistaken for a valid SAB carrier.
-    reader.linkDataStorage(suffixBody);
-    reader.linkDataStorage(body);
-    reader.finalizeDataStorageLinks();
+const DirectFixture oversizedDirectFixture = makeDirectFixture(
+    DRW_DataStorageConst::DATA_RECORD_INLINE_MAX_SIZE + 1u, 96u, false);
+const DRW_DataStorageSection oversizedDirect = DRW_parseDataStorage(
+    oversizedDirectFixture.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* oversizedSuffix =
+    oversizedDirect.findRecordByHandle(0xa18u);
+const bool hasInlineLimitDiagnostic = std::any_of(
+    oversizedDirect.diagnostics.cbegin(), oversizedDirect.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+            == "datastorage-record-inline-size-over-limit";
+    });
+t.expect(!oversizedDirect.structurallyValid
+             && !oversizedDirect.replayAllowed
+             && oversizedDirect.findRecordByHandle(0xa17u) == nullptr
+             && oversizedSuffix != nullptr
+             && oversizedSuffix->payload == oversizedDirectFixture.suffix
+             && hasInlineLimitDiagnostic,
+         "DataStorage rejects oversized direct record and preserves suffix");
 
-    const DRW_DataStorageSection& linkedSection =
-        reader.m_dataStorageSections.front();
-    t.expect(body.hasDataStorageRecord
-                 && body.dataStorageHandle == 0xa17u
-                 && body.dataStorageHandleKey == "A17"
-                 && body.dataStorageData == payload
-                 && body.dataStorageSegmentIndex == 2u
-                 && body.dataStorageSchemaIndex == 7u
-                 && body.hasDataStoragePayloadMarker
-                 && body.dataStoragePayloadMarkerOffset == 0u
-                 && body.dataStoragePayloadMarkerLength == 15u
-                 && body.parentHandle == 0xb00u
-                 && body.m_dwgSourceVersion == DRW::AC1027
-                 && body.m_modelerVersion == 2u
-                 && body.m_hasModelerData && !body.m_isEmpty
-                 && suffixBody.hasDataStorageRecord
-                 && suffixBody.dataStorageHandle == 0xa18u
-                 && suffixBody.dataStorageHandleKey == "A18"
-                 && suffixBody.dataStorageData == sentinel
-                 && !suffixBody.hasDataStoragePayloadMarker
-                 && suffixBody.m_modelerVersion == 168u
-                 && suffixBody.parentHandle == 0xc00u
-                 && reader.m_dataStorageLinkFailures == 0u
-                 && reader.m_dataStorageLinkedRecords.size() == 2u
-                 && reader.m_dataStorageOrphanRecords == 0u
-                 && linkedSection.orphanRecordCount == 0u,
-             "parsed DataStorage records link to bodies across reversed traversal order");
+const DirectFixture offsetAnchoredFixture = makeDirectFixture(37u, 112u,
+                                                               true);
+const DRW_DataStorageSection offsetAnchored = DRW_parseDataStorage(
+    offsetAnchoredFixture.bytes, DRW::AC1027);
+const DRW_DataStorageRecord* offsetAnchoredFirst =
+    offsetAnchored.findRecordByHandle(0xa17u);
+const DRW_DataStorageRecord* offsetAnchoredSecond =
+    offsetAnchored.findRecordByHandle(0xa18u);
+std::vector<std::uint8_t> offsetAnchoredPayload(37u);
+for (std::size_t byte = 0; byte < offsetAnchoredPayload.size(); ++byte)
+    offsetAnchoredPayload[byte] =
+        static_cast<std::uint8_t>(byte % 251u + 1u);
+t.expect(offsetAnchored.structurallyValid && offsetAnchored.replayAllowed
+             && offsetAnchored.records.size() == 2u
+             && offsetAnchored.records[0].handle == 0xa17u
+             && offsetAnchored.records[0].recordLocalOffset == 41u
+             && offsetAnchored.records[1].handle == 0xa18u
+             && offsetAnchored.records[1].recordLocalOffset == 0u
+             && offsetAnchoredFirst != nullptr
+             && offsetAnchoredFirst->payload
+                    == offsetAnchoredFixture.suffix
+             && offsetAnchoredSecond != nullptr
+             && offsetAnchoredSecond->recordOffset
+                    == offsetAnchoredFixture.dataRegionOffset
+             && offsetAnchoredSecond->payload == offsetAnchoredPayload,
+         "DataStorage follows object-data anchor despite extra padding and unsorted record offsets");
 
-    std::vector<std::uint8_t> anchoredReaderBacking{0u};
-    dwgRW anchoredParent(nullptr);
-    DataStorageLinkTestReader anchoredReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            anchoredReaderBacking.data(), anchoredReaderBacking.size())),
-        &anchoredParent);
-    anchoredReader.setFormatVersion(DRW::AC1027);
-    anchoredReader.m_dataStorageSections.push_back(offsetAnchored);
-    DRW_ModelerGeometry anchoredBody(DRW::E3DSOLID);
-    anchoredBody.handle = 0xb1au;
-    anchoredBody.setHasDataStorageBinaryData(true);
-    anchoredBody.dataStorageHandle = 0xa18u;
-    anchoredBody.dataStorageHandleKey = "A18";
-    anchoredReader.linkDataStorage(anchoredBody);
-    anchoredReader.finalizeDataStorageLinks();
-    t.expect(anchoredBody.hasDataStorageRecord
-                 && anchoredBody.dataStorageHandle == 0xa18u
-                 && anchoredBody.dataStorageHandleKey == "A18"
-                 && anchoredBody.dataStorageData == offsetAnchoredPayload
-                 && anchoredReader.m_dataStorageLinkFailures == 0u
-                 && anchoredReader.m_dataStorageLinkedRecords.size() == 1u
-                 && anchoredReader.m_dataStorageOrphanRecords == 1u,
-             "header-anchored DataStorage payload resolves to its entity handle");
-
-    std::vector<std::uint8_t> unqualifiedBodyReaderBacking{0u};
-    dwgRW unqualifiedBodyParent(nullptr);
-    DataStorageLinkTestReader unqualifiedBodyReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            unqualifiedBodyReaderBacking.data(),
-            unqualifiedBodyReaderBacking.size())),
-        &unqualifiedBodyParent);
-    unqualifiedBodyReader.setFormatVersion(DRW::AC1027);
-    unqualifiedBodyReader.m_dataStorageSections.push_back(
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-    DRW_ModelerGeometry unqualifiedBody(DRW::BODY);
-    unqualifiedBody.handle = 0xb19u;
-    unqualifiedBody.setHasDataStorageBinaryData(true);
-    unqualifiedBody.dataStorageHandle = 0xa17u;
-    unqualifiedBody.dataStorageHandleKey = "A17";
-    unqualifiedBody.m_modelerVersion = 168u;
-    unqualifiedBodyReader.linkDataStorage(unqualifiedBody);
-    unqualifiedBodyReader.finalizeDataStorageLinks();
-    t.expect(unqualifiedBody.hasDataStorageRecord
-                 && unqualifiedBody.dataStorageData == payload
-                 && unqualifiedBody.dataStorageHandle == 0xa17u
-                 && unqualifiedBody.m_dwgSourceVersion == DRW::UNKNOWNV
-                 && unqualifiedBody.m_modelerVersion == 168u
-                 && !unqualifiedBody.m_hasModelerData
-                 && unqualifiedBodyReader.m_dataStorageLinkFailures == 0u
-                 && unqualifiedBodyReader.m_dataStorageOrphanRecords == 1u,
-             "BODY keeps exact AcDs bytes opaque without REGION/3DSOLID SAB normalization");
-
-    std::vector<std::uint8_t> orphanReaderBacking{0u};
-    dwgRW orphanParent(nullptr);
-    DataStorageLinkTestReader orphanReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            orphanReaderBacking.data(), orphanReaderBacking.size())),
-        &orphanParent);
-    orphanReader.setFormatVersion(DRW::AC1027);
-    orphanReader.m_dataStorageSections.push_back(
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-    DRW_ModelerGeometry onlyFirstBody(DRW::E3DSOLID);
-    onlyFirstBody.setHasDataStorageBinaryData(true);
-    onlyFirstBody.dataStorageHandle = 0xa17u;
-    onlyFirstBody.dataStorageHandleKey = "A17";
-    orphanReader.linkDataStorage(onlyFirstBody);
-    orphanReader.finalizeDataStorageLinks();
-    const DRW_DataStorageSection& orphanSection =
-        orphanReader.m_dataStorageSections.front();
-    const bool hasOrphanDiagnostic = std::any_of(
-        orphanSection.diagnostics.cbegin(), orphanSection.diagnostics.cend(),
+const auto rejectsInvalidObjectDataAnchor = [&](
+    DirectFixture changed, std::uint32_t anchorUnits,
+    const char* label) {
+    putU32(changed.bytes, changed.dataSegmentOffset + 36u, anchorUnits);
+    const DRW_DataStorageSection rejected =
+        DRW_parseDataStorage(changed.bytes, DRW::AC1027);
+    const bool hasAnchorDiagnostic = std::any_of(
+        rejected.diagnostics.cbegin(), rejected.diagnostics.cend(),
         [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code == "datastorage-orphan-record"
-                && diagnostic.handle == 0xa18u;
+            return diagnostic.code
+                == "datastorage-object-data-alignment-offset-invalid";
         });
-    t.expect(orphanReader.m_dataStorageOrphanRecords == 1u
-                 && orphanSection.orphanRecordCount == 1u
-                 && hasOrphanDiagnostic,
-             "parsed DataStorage finalization reports unattached record by handle");
+    t.expect(!rejected.structurallyValid && !rejected.replayAllowed
+                 && rejected.records.empty() && hasAnchorDiagnostic,
+             label);
+};
+const DirectFixture invalidAnchorFixture =
+    makeDirectFixture(37u, 112u, false);
+rejectsInvalidObjectDataAnchor(
+    invalidAnchorFixture, 2u,
+    "DataStorage rejects an object-data anchor before record headers");
+rejectsInvalidObjectDataAnchor(
+    invalidAnchorFixture,
+    static_cast<std::uint32_t>(
+        invalidAnchorFixture.dataSegmentSize / 16u + 1u),
+    "DataStorage rejects an object-data anchor beyond its segment");
 
-    std::vector<std::uint8_t> sourceMappedReaderBacking{0u};
-    dwgRW sourceMappedParent(nullptr);
-    DataStorageLinkTestReader sourceMappedReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            sourceMappedReaderBacking.data(),
-            sourceMappedReaderBacking.size())),
-        &sourceMappedParent);
-    sourceMappedReader.setFormatVersion(DRW::AC1027);
-    sourceMappedReader.m_dataStorageSections.push_back(
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-    sourceMappedReader.addSourceFrame(0xa18u);
-    DRW_ModelerGeometry sourceMappedBody(DRW::E3DSOLID);
-    sourceMappedBody.setHasDataStorageBinaryData(true);
-    sourceMappedBody.dataStorageHandle = 0xa17u;
-    sourceMappedBody.dataStorageHandleKey = "A17";
-    sourceMappedReader.linkDataStorage(sourceMappedBody);
-    sourceMappedReader.finalizeDataStorageLinks();
-    const DRW_DataStorageSection& sourceMappedSection =
-        sourceMappedReader.m_dataStorageSections.front();
-    const bool hasUnboundSourceDiagnostic = std::any_of(
-        sourceMappedSection.diagnostics.cbegin(),
-        sourceMappedSection.diagnostics.cend(),
-        [](const DRW_DataStorageDiagnostic& diagnostic) {
-            return diagnostic.code == "datastorage-unbound-source-frame" &&
-                diagnostic.handle == 0xa18u && diagnostic.hasOffset &&
-                diagnostic.kind ==
-                    DRW_DataStorageDiagnostic::Kind::Informational;
-        });
-    t.expect(sourceMappedReader.m_dataStorageOrphanRecords == 0u &&
-                 sourceMappedSection.orphanRecordCount == 0u &&
-                 sourceMappedSection.unboundRecordCount == 1u &&
-                 hasUnboundSourceDiagnostic,
-             "unlinked DataStorage record with a validated source handle is reported separately from a dangling record");
+// Compose the real generated-section parser with the DWG record linker.
+// The carrier is deliberately only a structural link control: its bytes
+// have an SAB signature but are not asserted to be valid SAB geometry.
+std::vector<std::uint8_t> readerBacking{0u};
+dwgRW parent(nullptr);
+DataStorageLinkTestReader reader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(readerBacking.data(),
+                                             readerBacking.size())),
+    &parent);
+reader.setFormatVersion(DRW::AC1027);
+reader.m_dataStorageSections.push_back(std::move(state.parsed));
 
-    std::vector<std::uint8_t> invalidSourceMapReaderBacking{0u};
-    dwgRW invalidSourceMapParent(nullptr);
-    DataStorageLinkTestReader invalidSourceMapReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            invalidSourceMapReaderBacking.data(),
-            invalidSourceMapReaderBacking.size())),
-        &invalidSourceMapParent);
-    invalidSourceMapReader.setFormatVersion(DRW::AC1027);
-    invalidSourceMapReader.m_dataStorageSections.push_back(
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-    invalidSourceMapReader.m_dwgSourceFrameIndexes.emplace(0xa18u, 0u);
-    invalidSourceMapReader.finalizeDataStorageLinks();
-    const DRW_DataStorageSection& invalidSourceMapSection =
-        invalidSourceMapReader.m_dataStorageSections.front();
-    t.expect(invalidSourceMapReader.m_dataStorageOrphanRecords == 2u &&
-                 invalidSourceMapSection.orphanRecordCount == 2u &&
-                 invalidSourceMapSection.unboundRecordCount == 0u,
-             "stale source-frame index cannot suppress DataStorage orphan diagnostics");
+DRW_ModelerGeometry body(DRW::E3DSOLID);
+body.handle = 0xb17u;
+body.parentHandle = 0xb00u;
+body.setHasDataStorageBinaryData(true);
+body.dataStorageHandle = 0xa17u;
+body.dataStorageHandleKey = "A17";
+DRW_ModelerGeometry suffixBody(DRW::BODY);
+suffixBody.handle = 0xb18u;
+suffixBody.parentHandle = 0xc00u;
+suffixBody.setHasDataStorageBinaryData(true);
+suffixBody.dataStorageHandle = 0xa18u;
+suffixBody.dataStorageHandleKey = "A18";
+suffixBody.m_modelerVersion = 168u;
+// Traverse the later stored record first; the suffix remains opaque and
+// must not be mistaken for a valid SAB carrier.
+reader.linkDataStorage(suffixBody);
+reader.linkDataStorage(body);
+reader.finalizeDataStorageLinks();
 
-    std::vector<std::uint8_t> mismatchReaderBacking{0u};
-    dwgRW mismatchParent(nullptr);
-    DataStorageLinkTestReader mismatchReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            mismatchReaderBacking.data(), mismatchReaderBacking.size())),
-        &mismatchParent);
-    mismatchReader.setFormatVersion(DRW::AC1027);
-    mismatchReader.m_dataStorageSections.push_back(
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-    DRW_ModelerGeometry mismatchedIdentity(DRW::E3DSOLID);
-    mismatchedIdentity.setHasDataStorageBinaryData(true);
-    mismatchedIdentity.dataStorageHandle = 0xa17u;
-    mismatchedIdentity.dataStorageHandleKey = "A18";
-    mismatchReader.linkDataStorage(mismatchedIdentity);
-    mismatchReader.finalizeDataStorageLinks();
-    const DRW_DataStorageSection& mismatchSection =
-        mismatchReader.m_dataStorageSections.front();
-    t.expect(!mismatchedIdentity.hasDataStorageRecord
-                 && mismatchedIdentity.dataStorageData.empty()
-                 && mismatchReader.m_dataStorageLinkFailures == 1u
-                 && mismatchReader.m_dataStorageLinkedRecords.empty()
-                 && mismatchReader.m_dataStorageOrphanRecords == 2u
-                 && mismatchSection.orphanRecordCount == 2u,
-             "DataStorage rejects conflicting lexical and numeric body identities atomically");
+const DRW_DataStorageSection& linkedSection =
+    reader.m_dataStorageSections.front();
+t.expect(body.hasDataStorageRecord
+             && body.dataStorageHandle == 0xa17u
+             && body.dataStorageHandleKey == "A17"
+             && body.dataStorageData == payload
+             && body.dataStorageSegmentIndex == 2u
+             && body.dataStorageSchemaIndex == 7u
+             && body.hasDataStoragePayloadMarker
+             && body.dataStoragePayloadMarkerOffset == 0u
+             && body.dataStoragePayloadMarkerLength == 15u
+             && body.parentHandle == 0xb00u
+             && body.m_dwgSourceVersion == DRW::AC1027
+             && body.m_modelerVersion == 2u
+             && body.m_hasModelerData && !body.m_isEmpty
+             && suffixBody.hasDataStorageRecord
+             && suffixBody.dataStorageHandle == 0xa18u
+             && suffixBody.dataStorageHandleKey == "A18"
+             && suffixBody.dataStorageData == sentinel
+             && !suffixBody.hasDataStoragePayloadMarker
+             && suffixBody.m_modelerVersion == 168u
+             && suffixBody.parentHandle == 0xc00u
+             && reader.m_dataStorageLinkFailures == 0u
+             && reader.m_dataStorageLinkedRecords.size() == 2u
+             && reader.m_dataStorageOrphanRecords == 0u
+             && linkedSection.orphanRecordCount == 0u,
+         "parsed DataStorage records link to bodies across reversed traversal order");
 
-    std::vector<std::uint8_t> duplicateReaderBacking{0u};
-    dwgRW duplicateParent(nullptr);
-    DataStorageLinkTestReader duplicateReader(
-        std::unique_ptr<dwgBuffer>(new dwgBuffer(
-            duplicateReaderBacking.data(), duplicateReaderBacking.size())),
-        &duplicateParent);
-    duplicateReader.setFormatVersion(DRW::AC1027);
-    duplicateReader.m_dataStorageSections.push_back(
-        DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-    DRW_ModelerGeometry firstClaim(DRW::E3DSOLID);
-    firstClaim.setHasDataStorageBinaryData(true);
-    firstClaim.dataStorageHandle = 0xa17u;
-    firstClaim.dataStorageHandleKey = "A17";
-    DRW_ModelerGeometry duplicateClaim(DRW::REGION);
-    duplicateClaim.setHasDataStorageBinaryData(true);
-    duplicateClaim.dataStorageHandle = 0xa17u;
-    duplicateClaim.dataStorageHandleKey = "A17";
-    duplicateReader.linkDataStorage(firstClaim);
-    duplicateReader.linkDataStorage(duplicateClaim);
-    duplicateReader.finalizeDataStorageLinks();
-    const DRW_DataStorageSection& duplicateSection =
-        duplicateReader.m_dataStorageSections.front();
-    t.expect(firstClaim.hasDataStorageRecord
-                 && firstClaim.dataStorageData == payload
-                 && !duplicateClaim.hasDataStorageRecord
-                 && duplicateClaim.dataStorageData.empty()
-                 && duplicateReader.m_dataStorageLinkFailures == 1u
-                 && duplicateReader.m_dataStorageLinkedRecords.size() == 1u
-                 && duplicateReader.m_dataStorageOrphanRecords == 1u
-                 && duplicateSection.orphanRecordCount == 1u,
-             "DataStorage rejects a second entity claim without stealing the first body link");
+std::vector<std::uint8_t> anchoredReaderBacking{0u};
+dwgRW anchoredParent(nullptr);
+DataStorageLinkTestReader anchoredReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        anchoredReaderBacking.data(), anchoredReaderBacking.size())),
+    &anchoredParent);
+anchoredReader.setFormatVersion(DRW::AC1027);
+anchoredReader.m_dataStorageSections.push_back(offsetAnchored);
+DRW_ModelerGeometry anchoredBody(DRW::E3DSOLID);
+anchoredBody.handle = 0xb1au;
+anchoredBody.setHasDataStorageBinaryData(true);
+anchoredBody.dataStorageHandle = 0xa18u;
+anchoredBody.dataStorageHandleKey = "A18";
+anchoredReader.linkDataStorage(anchoredBody);
+anchoredReader.finalizeDataStorageLinks();
+t.expect(anchoredBody.hasDataStorageRecord
+             && anchoredBody.dataStorageHandle == 0xa18u
+             && anchoredBody.dataStorageHandleKey == "A18"
+             && anchoredBody.dataStorageData == offsetAnchoredPayload
+             && anchoredReader.m_dataStorageLinkFailures == 0u
+             && anchoredReader.m_dataStorageLinkedRecords.size() == 1u
+             && anchoredReader.m_dataStorageOrphanRecords == 1u,
+         "header-anchored DataStorage payload resolves to its entity handle");
+
+std::vector<std::uint8_t> unqualifiedBodyReaderBacking{0u};
+dwgRW unqualifiedBodyParent(nullptr);
+DataStorageLinkTestReader unqualifiedBodyReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        unqualifiedBodyReaderBacking.data(),
+        unqualifiedBodyReaderBacking.size())),
+    &unqualifiedBodyParent);
+unqualifiedBodyReader.setFormatVersion(DRW::AC1027);
+unqualifiedBodyReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry unqualifiedBody(DRW::BODY);
+unqualifiedBody.handle = 0xb19u;
+unqualifiedBody.setHasDataStorageBinaryData(true);
+unqualifiedBody.dataStorageHandle = 0xa17u;
+unqualifiedBody.dataStorageHandleKey = "A17";
+unqualifiedBody.m_modelerVersion = 168u;
+unqualifiedBodyReader.linkDataStorage(unqualifiedBody);
+unqualifiedBodyReader.finalizeDataStorageLinks();
+t.expect(unqualifiedBody.hasDataStorageRecord
+             && unqualifiedBody.dataStorageData == payload
+             && unqualifiedBody.dataStorageHandle == 0xa17u
+             && unqualifiedBody.m_dwgSourceVersion == DRW::UNKNOWNV
+             && unqualifiedBody.m_modelerVersion == 168u
+             && !unqualifiedBody.m_hasModelerData
+             && unqualifiedBodyReader.m_dataStorageLinkFailures == 0u
+             && unqualifiedBodyReader.m_dataStorageOrphanRecords == 1u,
+         "BODY keeps exact AcDs bytes opaque without REGION/3DSOLID SAB normalization");
+
+std::vector<std::uint8_t> orphanReaderBacking{0u};
+dwgRW orphanParent(nullptr);
+DataStorageLinkTestReader orphanReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        orphanReaderBacking.data(), orphanReaderBacking.size())),
+    &orphanParent);
+orphanReader.setFormatVersion(DRW::AC1027);
+orphanReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry onlyFirstBody(DRW::E3DSOLID);
+onlyFirstBody.setHasDataStorageBinaryData(true);
+onlyFirstBody.dataStorageHandle = 0xa17u;
+onlyFirstBody.dataStorageHandleKey = "A17";
+orphanReader.linkDataStorage(onlyFirstBody);
+orphanReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& orphanSection =
+    orphanReader.m_dataStorageSections.front();
+const bool hasOrphanDiagnostic = std::any_of(
+    orphanSection.diagnostics.cbegin(), orphanSection.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code == "datastorage-orphan-record"
+            && diagnostic.handle == 0xa18u;
+    });
+t.expect(orphanReader.m_dataStorageOrphanRecords == 1u
+             && orphanSection.orphanRecordCount == 1u
+             && hasOrphanDiagnostic,
+         "parsed DataStorage finalization reports unattached record by handle");
+
+std::vector<std::uint8_t> sourceMappedReaderBacking{0u};
+dwgRW sourceMappedParent(nullptr);
+DataStorageLinkTestReader sourceMappedReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        sourceMappedReaderBacking.data(),
+        sourceMappedReaderBacking.size())),
+    &sourceMappedParent);
+sourceMappedReader.setFormatVersion(DRW::AC1027);
+sourceMappedReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+sourceMappedReader.addSourceFrame(0xa18u);
+DRW_ModelerGeometry sourceMappedBody(DRW::E3DSOLID);
+sourceMappedBody.setHasDataStorageBinaryData(true);
+sourceMappedBody.dataStorageHandle = 0xa17u;
+sourceMappedBody.dataStorageHandleKey = "A17";
+sourceMappedReader.linkDataStorage(sourceMappedBody);
+sourceMappedReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& sourceMappedSection =
+    sourceMappedReader.m_dataStorageSections.front();
+const bool hasUnboundSourceDiagnostic = std::any_of(
+    sourceMappedSection.diagnostics.cbegin(),
+    sourceMappedSection.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code == "datastorage-unbound-source-frame" &&
+            diagnostic.handle == 0xa18u && diagnostic.hasOffset &&
+            diagnostic.kind ==
+                DRW_DataStorageDiagnostic::Kind::Informational;
+    });
+t.expect(sourceMappedReader.m_dataStorageOrphanRecords == 0u &&
+             sourceMappedSection.orphanRecordCount == 0u &&
+             sourceMappedSection.unboundRecordCount == 1u &&
+             hasUnboundSourceDiagnostic,
+         "unlinked DataStorage record with a validated source handle is reported separately from a dangling record");
+
+std::vector<std::uint8_t> invalidSourceMapReaderBacking{0u};
+dwgRW invalidSourceMapParent(nullptr);
+DataStorageLinkTestReader invalidSourceMapReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        invalidSourceMapReaderBacking.data(),
+        invalidSourceMapReaderBacking.size())),
+    &invalidSourceMapParent);
+invalidSourceMapReader.setFormatVersion(DRW::AC1027);
+invalidSourceMapReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+invalidSourceMapReader.m_dwgSourceFrameIndexes.emplace(0xa18u, 0u);
+invalidSourceMapReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& invalidSourceMapSection =
+    invalidSourceMapReader.m_dataStorageSections.front();
+t.expect(invalidSourceMapReader.m_dataStorageOrphanRecords == 2u &&
+             invalidSourceMapSection.orphanRecordCount == 2u &&
+             invalidSourceMapSection.unboundRecordCount == 0u,
+         "stale source-frame index cannot suppress DataStorage orphan diagnostics");
+
+std::vector<std::uint8_t> mismatchReaderBacking{0u};
+dwgRW mismatchParent(nullptr);
+DataStorageLinkTestReader mismatchReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        mismatchReaderBacking.data(), mismatchReaderBacking.size())),
+    &mismatchParent);
+mismatchReader.setFormatVersion(DRW::AC1027);
+mismatchReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry mismatchedIdentity(DRW::E3DSOLID);
+mismatchedIdentity.setHasDataStorageBinaryData(true);
+mismatchedIdentity.dataStorageHandle = 0xa17u;
+mismatchedIdentity.dataStorageHandleKey = "A18";
+mismatchReader.linkDataStorage(mismatchedIdentity);
+mismatchReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& mismatchSection =
+    mismatchReader.m_dataStorageSections.front();
+t.expect(!mismatchedIdentity.hasDataStorageRecord
+             && mismatchedIdentity.dataStorageData.empty()
+             && mismatchReader.m_dataStorageLinkFailures == 1u
+             && mismatchReader.m_dataStorageLinkedRecords.empty()
+             && mismatchReader.m_dataStorageOrphanRecords == 2u
+             && mismatchSection.orphanRecordCount == 2u,
+         "DataStorage rejects conflicting lexical and numeric body identities atomically");
+
+std::vector<std::uint8_t> duplicateReaderBacking{0u};
+dwgRW duplicateParent(nullptr);
+DataStorageLinkTestReader duplicateReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        duplicateReaderBacking.data(), duplicateReaderBacking.size())),
+    &duplicateParent);
+duplicateReader.setFormatVersion(DRW::AC1027);
+duplicateReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry firstClaim(DRW::E3DSOLID);
+firstClaim.setHasDataStorageBinaryData(true);
+firstClaim.dataStorageHandle = 0xa17u;
+firstClaim.dataStorageHandleKey = "A17";
+DRW_ModelerGeometry duplicateClaim(DRW::REGION);
+duplicateClaim.setHasDataStorageBinaryData(true);
+duplicateClaim.dataStorageHandle = 0xa17u;
+duplicateClaim.dataStorageHandleKey = "A17";
+duplicateReader.linkDataStorage(firstClaim);
+duplicateReader.linkDataStorage(duplicateClaim);
+duplicateReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& duplicateSection =
+    duplicateReader.m_dataStorageSections.front();
+t.expect(firstClaim.hasDataStorageRecord
+             && firstClaim.dataStorageData == payload
+             && !duplicateClaim.hasDataStorageRecord
+             && duplicateClaim.dataStorageData.empty()
+             && duplicateReader.m_dataStorageLinkFailures == 1u
+             && duplicateReader.m_dataStorageLinkedRecords.size() == 1u
+             && duplicateReader.m_dataStorageOrphanRecords == 1u
+             && duplicateSection.orphanRecordCount == 1u,
+         "DataStorage rejects a second entity claim without stealing the first body link");
 }
+
+void testDataStorageBlobPages(TestContext& t) {
+    BlobPageTestState state = makeBlobPageTestState();
+    if (!testDataStorageBlobPageCapture(t, state))
+        return;
+    testDataStorageBlobPageSingleControls(t, state);
+    testDataStorageBlobPageAggregateControls(t, state);
+    testDataStorageBlobPageDirectControls(t, state);
+}
+
 
 void testDataStorageRecordCountAlignmentAnchors(TestContext& t) {
     struct WireRecord {
@@ -15878,6 +15958,864 @@ void testSab21800RecordHeaderAlignment(TestContext& t) {
              "caller-built ACIS records retain the compatibility default offset zero");
 }
 
+void testAcisWireframeDecodeBudgets(
+    TestContext& t, const std::vector<std::uint8_t>& bytes,
+    const DRW_SabParseLimits& exactLimits,
+    const DRW_SabParseOutcome& graphBaseline) {
+DRW_AcisBrep decoded;
+DRW_SabParseOutcome decodedOutcome;
+DRW_AcisBrep decodeBaselineBrep;
+DRW_SabParseOutcome decodeBaseline;
+DRW_SabParseLimits decodeDefaults;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(bytes.begin(), bytes.end()),
+             decodeBaselineBrep, decodeBaseline, decodeDefaults)
+             && decodeBaselineBrep.vertices.size() == 1u
+             && decodeBaseline.extractionWorkUnitsProcessed > 0u
+             && decodeBaseline.outputItemsAccounted > 0u,
+         "SAB decoder reports bounded extraction and output counters");
+
+DRW_SabParseLimits decodeLimits = exactLimits;
+decodeLimits.maxStringBytes = 1024u * 1024u;
+decodeLimits.maxCumulativeStringBytes = decodeBaseline.stringBytesAccounted;
+decodeLimits.maxGraphWorkUnits = graphBaseline.graphWorkUnitsProcessed;
+decodeLimits.maxGraphItems = graphBaseline.graphItemsAccounted;
+decodeLimits.maxExtractionWorkUnits =
+    decodeBaseline.extractionWorkUnitsProcessed;
+decodeLimits.maxOutputItems = decodeBaseline.outputItemsAccounted;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(bytes.begin(), bytes.end()),
+             decoded, decodedOutcome, decodeLimits)
+             && decodedOutcome.complete
+             && decodedOutcome.graphWorkUnitsProcessed
+                    == graphBaseline.graphWorkUnitsProcessed
+             && decodedOutcome.graphItemsAccounted
+                    == graphBaseline.graphItemsAccounted
+             && decodedOutcome.stringBytesAccounted
+                    == decodeLimits.maxCumulativeStringBytes
+             && decodedOutcome.extractionWorkUnitsProcessed
+                    == decodeLimits.maxExtractionWorkUnits
+             && decodedOutcome.outputItemsAccounted
+                    == decodeLimits.maxOutputItems
+             && decoded.vertices.size() == 1u,
+         "SAB convenience decoder shares exact parser, graph, and projection budgets");
+
+std::vector<unsigned char> prefixed {0xAAu, 0xBBu, 0xCCu};
+prefixed.insert(prefixed.end(), bytes.begin(), bytes.end());
+DRW_SabParseLimits prefixedLimits = decodeLimits;
+prefixedLimits.maxInputBytes = prefixed.size();
+DRW_SabParseOutcome prefixedOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             prefixed, decoded, prefixedOutcome, prefixedLimits)
+             && prefixedOutcome.complete
+             && prefixedOutcome.sourceByteCount == bytes.size()
+             && prefixedOutcome.graphWorkUnitsProcessed
+                    == graphBaseline.graphWorkUnitsProcessed
+             && prefixedOutcome.outputItemsAccounted
+                    == decodeBaseline.outputItemsAccounted
+             && decoded.vertices.size() == 1u,
+         "SAB signature prefix is excluded from candidate parse accounting");
+
+const std::vector<std::uint8_t> shiftedBytes = shiftSabBits(bytes, 3u);
+DRW_AcisBrep shiftedDecoded;
+DRW_SabParseOutcome shiftedOutcome;
+DRW_SabParseLimits shiftedLimits = decodeDefaults;
+shiftedLimits.maxInputBytes = shiftedBytes.size();
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(shiftedBytes.begin(),
+                                        shiftedBytes.end()),
+             shiftedDecoded, shiftedOutcome, shiftedLimits)
+             && shiftedOutcome.complete
+             && shiftedOutcome.sourceByteCount == bytes.size()
+             && shiftedOutcome.consumedByteCount == bytes.size()
+             && shiftedOutcome.trailingByteCount == 0u
+             && shiftedDecoded.vertices.size() == 1u
+             && shiftedDecoded.vertices[0].valid
+             && shiftedDecoded.vertices[0].point.x == 1.0
+             && shiftedDecoded.vertices[0].point.y == 2.0
+             && shiftedDecoded.vertices[0].point.z == 3.0,
+         "SAB bit-shifted stream parses without a realigned candidate copy");
+
+const std::vector<std::uint8_t> loopCycleBytes =
+    repeatedLoopCycleSab(4u, 4u, 4u);
+DRW_AcisBrep loopCycleBrep;
+DRW_SabParseOutcome loopCycleOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(loopCycleBytes.begin(),
+                                        loopCycleBytes.end()),
+             loopCycleBrep, loopCycleOutcome, decodeDefaults)
+             && loopCycleBrep.faces.size() == 4u
+             && loopCycleBrep.faces[0].loops.size() == 4u
+             && loopCycleBrep.faces[1].loops.size() == 4u
+             && loopCycleBrep.faces[2].loops.size() == 4u
+             && loopCycleBrep.faces[3].loops.size() == 4u
+             && loopCycleBrep.faces[0].loops[0].nodeIndex
+                    == loopCycleBrep.faces[3].loops[0].nodeIndex
+             && loopCycleBrep.faces[0].loops[0].coedgeCount == 4
+             && loopCycleBrep.faces[0].loops[0].coedgeNodeIndices
+                    == std::vector<int>{8, 9, 10, 11}
+             && loopCycleBrep.faces[0].loops[0].coedgeEdgeNodeIndices
+                    == std::vector<int>{-1, -1, -1, -1}
+             && loopCycleBrep.faces[0].loops[3].coedgeCount == 4
+             && loopCycleOutcome.extractionWorkUnitsProcessed > 0u,
+         "SAB extraction preserves shared 4x4 cyclic output across faces");
+bool sharedLoopOutputPreserved = loopCycleBrep.faces.size() == 4u;
+for (const DRW_AcisFace& face : loopCycleBrep.faces) {
+    sharedLoopOutputPreserved = sharedLoopOutputPreserved
+        && face.loops.size() == 4u;
+    for (std::size_t i = 0; i < face.loops.size(); ++i) {
+        sharedLoopOutputPreserved = sharedLoopOutputPreserved
+            && face.loops[i].nodeIndex
+                == loopCycleBrep.faces.front().loops[i].nodeIndex
+            && face.loops[i].coedgeCount == 4
+            && face.loops[i].coedgeNodeIndices
+                == loopCycleBrep.faces.front().loops[i]
+                       .coedgeNodeIndices
+            && face.loops[i].coedgeEdgeNodeIndices
+                == loopCycleBrep.faces.front().loops[i]
+                       .coedgeEdgeNodeIndices;
+    }
+}
+t.expect(sharedLoopOutputPreserved,
+         "SAB shared-loop memoization preserves each face's ordered loop projection");
+
+const std::vector<std::uint8_t> oneLoopCycleBytes =
+    repeatedLoopCycleSab(1u, 4u, 4u);
+DRW_AcisBrep oneLoopCycleBrep;
+DRW_SabParseOutcome oneLoopCycleOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneLoopCycleBytes.begin(),
+                                        oneLoopCycleBytes.end()),
+             oneLoopCycleBrep, oneLoopCycleOutcome, decodeDefaults)
+             && oneLoopCycleBrep.faces.size() == 1u
+             && loopCycleOutcome.extractionWorkUnitsProcessed
+                    > oneLoopCycleOutcome.extractionWorkUnitsProcessed,
+         "SAB shared-cycle work counter includes per-face loop-chain visits");
+t.expect(loopCycleOutcome.extractionWorkUnitsProcessed
+             < oneLoopCycleOutcome.extractionWorkUnitsProcessed * 4u,
+         "SAB shared-loop ring and next-link scans are cached without deduplicating face output");
+
+const std::vector<std::uint8_t> oneSharedVertexEdgeBytes =
+    sharedVertexEdgesSab(1u);
+DRW_AcisBrep oneSharedVertexEdgeBrep;
+DRW_SabParseOutcome oneSharedVertexEdgeOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneSharedVertexEdgeBytes.begin(),
+                                        oneSharedVertexEdgeBytes.end()),
+             oneSharedVertexEdgeBrep, oneSharedVertexEdgeOutcome,
+             decodeDefaults)
+             && oneSharedVertexEdgeBrep.vertices.size() == 1u
+             && oneSharedVertexEdgeBrep.edges.size() == 1u
+             && oneSharedVertexEdgeBrep.edges[0].hasStart
+             && oneSharedVertexEdgeBrep.edges[0].hasEnd
+             && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].start,
+                              1.0, 2.0, 3.0)
+             && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].end,
+                              1.0, 2.0, 3.0),
+         "SAB shared-vertex baseline resolves both edge endpoints");
+
+const std::vector<std::uint8_t> sharedVertexEdges =
+    sharedVertexEdgesSab(8u);
+DRW_AcisBrep sharedVertexEdgesBrep;
+DRW_SabParseOutcome sharedVertexEdgesOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedVertexEdges.begin(),
+                                        sharedVertexEdges.end()),
+             sharedVertexEdgesBrep, sharedVertexEdgesOutcome,
+             decodeDefaults)
+             && sharedVertexEdgesBrep.vertices.size() == 1u
+             && sharedVertexEdgesBrep.edges.size() == 8u
+             && std::all_of(
+                 sharedVertexEdgesBrep.edges.begin(),
+                 sharedVertexEdgesBrep.edges.end(),
+                 [](const DRW_AcisEdge& edge) {
+                     return edge.hasStart && edge.hasEnd
+                         && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
+                         && acisCoordNear(edge.end, 1.0, 2.0, 3.0);
+                 })
+             && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
+                    > oneSharedVertexEdgeOutcome
+                          .extractionWorkUnitsProcessed
+             && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
+                    < oneSharedVertexEdgeOutcome
+                              .extractionWorkUnitsProcessed * 8u,
+         "SAB shared-vertex projection retains eight edges without rescanning point tokens per endpoint");
+
+DRW_SabParseLimits sharedVertexExact;
+sharedVertexExact.maxExtractionWorkUnits =
+    sharedVertexEdgesOutcome.extractionWorkUnitsProcessed;
+sharedVertexExact.maxOutputItems =
+    sharedVertexEdgesOutcome.outputItemsAccounted;
+DRW_AcisBrep sharedVertexExactBrep;
+DRW_SabParseOutcome sharedVertexExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedVertexEdges.begin(),
+                                        sharedVertexEdges.end()),
+             sharedVertexExactBrep, sharedVertexExactOutcome,
+             sharedVertexExact)
+             && sharedVertexExactOutcome.extractionWorkUnitsProcessed
+                    == sharedVertexExact.maxExtractionWorkUnits
+             && sharedVertexExactOutcome.outputItemsAccounted
+                    == sharedVertexExact.maxOutputItems,
+         "SAB shared-vertex cache admits exact extraction and cache-item budgets");
+
+DRW_SabParseLimits sharedVertexOver = sharedVertexExact;
+--sharedVertexOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedSharedVertexBrep;
+DRW_SabParseOutcome rejectedSharedVertexOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedVertexEdges.begin(),
+                                        sharedVertexEdges.end()),
+             rejectedSharedVertexBrep, rejectedSharedVertexOutcome,
+             sharedVertexOver)
+             && rejectedSharedVertexBrep.empty()
+             && rejectedSharedVertexOutcome.resourceLimitExceeded,
+         "SAB shared-vertex projection refuses one work unit below its measured bound");
+
+const std::vector<std::uint8_t> oneSharedSurfaceFaceBytes =
+    sharedSurfaceFacesSab(1u);
+DRW_AcisBrep oneSharedSurfaceFaceBrep;
+DRW_SabParseOutcome oneSharedSurfaceFaceOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneSharedSurfaceFaceBytes.begin(),
+                                        oneSharedSurfaceFaceBytes.end()),
+             oneSharedSurfaceFaceBrep, oneSharedSurfaceFaceOutcome,
+             decodeDefaults)
+             && oneSharedSurfaceFaceBrep.faces.size() == 1u
+             && oneSharedSurfaceFaceBrep.faces[0].surfaceType
+                    == DRW_AcisSurface::Plane
+             && oneSharedSurfaceFaceBrep.faces[0].hasSurface
+             && oneSharedSurfaceFaceBrep.faces[0].hasUDir
+             && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p0,
+                              1.0, 2.0, 3.0)
+             && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p1,
+                              0.0, 0.0, 1.0)
+             && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p2,
+                              1.0, 0.0, 0.0),
+         "SAB shared-surface baseline projects complete plane parameters");
+
+const std::vector<std::uint8_t> sharedSurfaceFaces =
+    sharedSurfaceFacesSab(8u);
+DRW_AcisBrep sharedSurfaceFacesBrep;
+DRW_SabParseOutcome sharedSurfaceFacesOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedSurfaceFaces.begin(),
+                                        sharedSurfaceFaces.end()),
+             sharedSurfaceFacesBrep, sharedSurfaceFacesOutcome,
+             decodeDefaults)
+             && sharedSurfaceFacesBrep.faces.size() == 8u
+             && std::all_of(
+                 sharedSurfaceFacesBrep.faces.begin(),
+                 sharedSurfaceFacesBrep.faces.end(),
+                 [](const DRW_AcisFace& face) {
+                     return face.surfaceType == DRW_AcisSurface::Plane
+                         && face.hasSurface && face.hasUDir
+                         && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
+                         && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
+                         && acisCoordNear(face.p2, 1.0, 0.0, 0.0);
+                 })
+             && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
+                    > oneSharedSurfaceFaceOutcome
+                          .extractionWorkUnitsProcessed
+             && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
+                    < oneSharedSurfaceFaceOutcome
+                              .extractionWorkUnitsProcessed * 8u,
+         "SAB shared-surface memoization preserves each face projection without rescanning surface tokens");
+
+DRW_SabParseLimits sharedSurfaceExact;
+sharedSurfaceExact.maxExtractionWorkUnits =
+    sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed;
+sharedSurfaceExact.maxOutputItems =
+    sharedSurfaceFacesOutcome.outputItemsAccounted;
+DRW_AcisBrep sharedSurfaceExactBrep;
+DRW_SabParseOutcome sharedSurfaceExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedSurfaceFaces.begin(),
+                                        sharedSurfaceFaces.end()),
+             sharedSurfaceExactBrep, sharedSurfaceExactOutcome,
+             sharedSurfaceExact)
+             && sharedSurfaceExactOutcome.extractionWorkUnitsProcessed
+                    == sharedSurfaceExact.maxExtractionWorkUnits
+             && sharedSurfaceExactOutcome.outputItemsAccounted
+                    == sharedSurfaceExact.maxOutputItems,
+         "SAB shared-surface cache admits exact extraction and cache-item budgets");
+
+DRW_SabParseLimits sharedSurfaceOver = sharedSurfaceExact;
+--sharedSurfaceOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedSharedSurfaceBrep;
+DRW_SabParseOutcome rejectedSharedSurfaceOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedSurfaceFaces.begin(),
+                                        sharedSurfaceFaces.end()),
+             rejectedSharedSurfaceBrep, rejectedSharedSurfaceOutcome,
+             sharedSurfaceOver)
+             && rejectedSharedSurfaceBrep.empty()
+             && rejectedSharedSurfaceOutcome.resourceLimitExceeded,
+         "SAB shared-surface projection refuses one work unit below its measured bound");
+
+const std::vector<std::uint8_t> oneOrderedFaceBytes =
+    orderedFaceLinksSab(1u);
+DRW_AcisBrep oneOrderedFaceBrep;
+DRW_SabParseOutcome oneOrderedFaceOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneOrderedFaceBytes.begin(),
+                                        oneOrderedFaceBytes.end()),
+             oneOrderedFaceBrep, oneOrderedFaceOutcome, decodeDefaults)
+             && oneOrderedFaceBrep.faces.size() == 1u
+             && oneOrderedFaceBrep.faces[0].surfaceType
+                    == DRW_AcisSurface::Plane
+             && oneOrderedFaceBrep.faces[0].hasSurface
+             && oneOrderedFaceBrep.faces[0].hasUDir
+             && acisCoordNear(oneOrderedFaceBrep.faces[0].p0,
+                              1.0, 2.0, 3.0)
+             && acisCoordNear(oneOrderedFaceBrep.faces[0].p1,
+                              0.0, 0.0, 1.0)
+             && acisCoordNear(oneOrderedFaceBrep.faces[0].p2,
+                              1.0, 0.0, 0.0)
+             && oneOrderedFaceBrep.faces[0].loops.size() == 1u
+             && oneOrderedFaceBrep.faces[0].loops[0].nodeIndex == 2
+             && oneOrderedFaceBrep.faces[0].loops[0].coedgeCount == 0u,
+         "SAB ordered face-link baseline preserves first matching surface and loop");
+
+const std::vector<std::uint8_t> orderedFaces = orderedFaceLinksSab(8u);
+DRW_AcisBrep orderedFacesBrep;
+DRW_SabParseOutcome orderedFacesOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(orderedFaces.begin(),
+                                        orderedFaces.end()),
+             orderedFacesBrep, orderedFacesOutcome, decodeDefaults)
+             && orderedFacesBrep.faces.size() == 8u
+             && std::all_of(
+                 orderedFacesBrep.faces.begin(),
+                 orderedFacesBrep.faces.end(),
+                 [](const DRW_AcisFace& face) {
+                     return face.surfaceType == DRW_AcisSurface::Plane
+                         && face.hasSurface && face.hasUDir
+                         && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
+                         && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
+                         && acisCoordNear(face.p2, 1.0, 0.0, 0.0)
+                         && face.loops.size() == 1u
+                         && face.loops[0].nodeIndex == 2
+                         && face.loops[0].coedgeCount == 0u;
+                 })
+             && orderedFacesOutcome.extractionWorkUnitsProcessed
+                    == oneOrderedFaceOutcome.extractionWorkUnitsProcessed
+                           + 49u,
+         "SAB combined face-reference scan preserves first matches at exactly seven work units per added face");
+
+DRW_SabParseLimits orderedFacesExact;
+orderedFacesExact.maxExtractionWorkUnits =
+    orderedFacesOutcome.extractionWorkUnitsProcessed;
+orderedFacesExact.maxOutputItems = orderedFacesOutcome.outputItemsAccounted;
+DRW_AcisBrep orderedFacesExactBrep;
+DRW_SabParseOutcome orderedFacesExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(orderedFaces.begin(),
+                                        orderedFaces.end()),
+             orderedFacesExactBrep, orderedFacesExactOutcome,
+             orderedFacesExact)
+             && orderedFacesExactOutcome.extractionWorkUnitsProcessed
+                    == orderedFacesExact.maxExtractionWorkUnits
+             && orderedFacesExactOutcome.outputItemsAccounted
+                    == orderedFacesExact.maxOutputItems,
+         "SAB combined face-reference scan admits exact work and output-item limits");
+
+DRW_SabParseLimits orderedFacesUnder = orderedFacesExact;
+--orderedFacesUnder.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedOrderedFacesBrep;
+DRW_SabParseOutcome rejectedOrderedFacesOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(orderedFaces.begin(),
+                                        orderedFaces.end()),
+             rejectedOrderedFacesBrep, rejectedOrderedFacesOutcome,
+             orderedFacesUnder)
+             && rejectedOrderedFacesBrep.empty()
+             && rejectedOrderedFacesOutcome.resourceLimitExceeded,
+         "SAB combined face-reference scan refuses one work unit below its measured bound");
+
+const std::vector<std::uint8_t> oneSharedCurveEdgeBytes =
+    sharedCurveEdgesSab(1u);
+DRW_AcisBrep oneSharedCurveEdgeBrep;
+DRW_SabParseOutcome oneSharedCurveEdgeOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneSharedCurveEdgeBytes.begin(),
+                                        oneSharedCurveEdgeBytes.end()),
+             oneSharedCurveEdgeBrep, oneSharedCurveEdgeOutcome,
+             decodeDefaults)
+             && oneSharedCurveEdgeBrep.edges.size() == 1u
+             && oneSharedCurveEdgeBrep.edges[0].curveType
+                    == DRW_AcisCurve::Straight
+             && oneSharedCurveEdgeBrep.edges[0].hasCurve
+             && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p0,
+                              10.0, 20.0, 30.0)
+             && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p1,
+                              1.0, 0.0, 0.0),
+         "SAB shared-curve baseline projects scalar straight-curve parameters");
+
+const std::vector<std::uint8_t> sharedCurveEdges =
+    sharedCurveEdgesSab(8u);
+DRW_AcisBrep sharedCurveEdgesBrep;
+DRW_SabParseOutcome sharedCurveEdgesOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedCurveEdges.begin(),
+                                        sharedCurveEdges.end()),
+             sharedCurveEdgesBrep, sharedCurveEdgesOutcome,
+             decodeDefaults)
+             && sharedCurveEdgesBrep.edges.size() == 8u
+             && std::all_of(
+                 sharedCurveEdgesBrep.edges.begin(),
+                 sharedCurveEdgesBrep.edges.end(),
+                 [](const DRW_AcisEdge& edge) {
+                     return edge.curveType == DRW_AcisCurve::Straight
+                         && edge.hasCurve
+                         && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
+                         && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
+                 })
+             && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
+                    > oneSharedCurveEdgeOutcome
+                          .extractionWorkUnitsProcessed
+             && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
+                    < oneSharedCurveEdgeOutcome
+                              .extractionWorkUnitsProcessed * 8u,
+         "SAB shared scalar curve memoization preserves each edge without rescanning curve tokens");
+
+DRW_SabParseLimits sharedCurveExact;
+sharedCurveExact.maxExtractionWorkUnits =
+    sharedCurveEdgesOutcome.extractionWorkUnitsProcessed;
+sharedCurveExact.maxOutputItems =
+    sharedCurveEdgesOutcome.outputItemsAccounted;
+DRW_AcisBrep sharedCurveExactBrep;
+DRW_SabParseOutcome sharedCurveExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedCurveEdges.begin(),
+                                        sharedCurveEdges.end()),
+             sharedCurveExactBrep, sharedCurveExactOutcome,
+             sharedCurveExact)
+             && sharedCurveExactOutcome.extractionWorkUnitsProcessed
+                    == sharedCurveExact.maxExtractionWorkUnits
+             && sharedCurveExactOutcome.outputItemsAccounted
+                    == sharedCurveExact.maxOutputItems,
+         "SAB shared scalar curve cache admits exact extraction and cache-item budgets");
+
+DRW_SabParseLimits sharedCurveOver = sharedCurveExact;
+--sharedCurveOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedSharedCurveBrep;
+DRW_SabParseOutcome rejectedSharedCurveOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedCurveEdges.begin(),
+                                        sharedCurveEdges.end()),
+             rejectedSharedCurveBrep, rejectedSharedCurveOutcome,
+             sharedCurveOver)
+             && rejectedSharedCurveBrep.empty()
+             && rejectedSharedCurveOutcome.resourceLimitExceeded,
+         "SAB shared scalar curve projection refuses one work unit below its measured bound");
+
+const std::vector<std::uint8_t> oneSharedEdgeReferenceBytes =
+    sharedEndpointCurveEdgesSab(1u);
+DRW_AcisBrep oneSharedEdgeReferenceBrep;
+DRW_SabParseOutcome oneSharedEdgeReferenceOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneSharedEdgeReferenceBytes.begin(),
+                                        oneSharedEdgeReferenceBytes.end()),
+             oneSharedEdgeReferenceBrep, oneSharedEdgeReferenceOutcome,
+             decodeDefaults)
+             && oneSharedEdgeReferenceBrep.edges.size() == 1u
+             && oneSharedEdgeReferenceBrep.edges[0].hasStart
+             && oneSharedEdgeReferenceBrep.edges[0].hasEnd
+             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].start,
+                              1.0, 2.0, 3.0)
+             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].end,
+                              4.0, 5.0, 6.0)
+             && oneSharedEdgeReferenceBrep.edges[0].curveType
+                    == DRW_AcisCurve::Straight
+             && oneSharedEdgeReferenceBrep.edges[0].hasCurve
+             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p0,
+                              10.0, 20.0, 30.0)
+             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p1,
+                              1.0, 0.0, 0.0),
+         "SAB edge-reference baseline preserves endpoint and curve selection");
+
+const std::vector<std::uint8_t> sharedEdgeReferenceBytes =
+    sharedEndpointCurveEdgesSab(8u);
+DRW_AcisBrep sharedEdgeReferenceBrep;
+DRW_SabParseOutcome sharedEdgeReferenceOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
+                                        sharedEdgeReferenceBytes.end()),
+             sharedEdgeReferenceBrep, sharedEdgeReferenceOutcome,
+             decodeDefaults)
+             && sharedEdgeReferenceBrep.edges.size() == 8u
+             && std::all_of(
+                 sharedEdgeReferenceBrep.edges.begin(),
+                 sharedEdgeReferenceBrep.edges.end(),
+                 [](const DRW_AcisEdge& edge) {
+                     return edge.hasStart && edge.hasEnd
+                         && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
+                         && acisCoordNear(edge.end, 4.0, 5.0, 6.0)
+                         && edge.curveType == DRW_AcisCurve::Straight
+                         && edge.hasCurve
+                         && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
+                         && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
+                 })
+             && sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
+                    - oneSharedEdgeReferenceOutcome
+                          .extractionWorkUnitsProcessed
+                    == 7u * 6u,
+         "SAB edge endpoint/curve projection selects first references in one pass");
+
+DRW_SabParseLimits sharedEdgeReferenceExact;
+sharedEdgeReferenceExact.maxExtractionWorkUnits =
+    sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed;
+sharedEdgeReferenceExact.maxOutputItems =
+    sharedEdgeReferenceOutcome.outputItemsAccounted;
+DRW_AcisBrep exactSharedEdgeReferenceBrep;
+DRW_SabParseOutcome exactSharedEdgeReferenceOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
+                                        sharedEdgeReferenceBytes.end()),
+             exactSharedEdgeReferenceBrep,
+             exactSharedEdgeReferenceOutcome, sharedEdgeReferenceExact)
+             && exactSharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
+                    == sharedEdgeReferenceExact.maxExtractionWorkUnits
+             && exactSharedEdgeReferenceOutcome.outputItemsAccounted
+                    == sharedEdgeReferenceExact.maxOutputItems,
+         "SAB combined edge-reference scan admits exact work/output limits");
+
+DRW_SabParseLimits sharedEdgeReferenceOver = sharedEdgeReferenceExact;
+--sharedEdgeReferenceOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedSharedEdgeReferenceBrep;
+DRW_SabParseOutcome rejectedSharedEdgeReferenceOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
+                                        sharedEdgeReferenceBytes.end()),
+             rejectedSharedEdgeReferenceBrep,
+             rejectedSharedEdgeReferenceOutcome, sharedEdgeReferenceOver)
+             && rejectedSharedEdgeReferenceBrep.empty()
+             && rejectedSharedEdgeReferenceOutcome.resourceLimitExceeded,
+         "SAB combined edge-reference scan refuses one unit below measured work");
+
+const std::vector<std::uint8_t> oneSharedIntcurveEdgeBytes =
+    sharedIntcurveEdgesSab(1u);
+DRW_AcisBrep oneSharedIntcurveEdgeBrep;
+DRW_SabParseOutcome oneSharedIntcurveEdgeOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneSharedIntcurveEdgeBytes.begin(),
+                                        oneSharedIntcurveEdgeBytes.end()),
+             oneSharedIntcurveEdgeBrep, oneSharedIntcurveEdgeOutcome,
+             decodeDefaults)
+             && oneSharedIntcurveEdgeBrep.edges.size() == 1u
+             && oneSharedIntcurveEdgeBrep.edges[0].curveType
+                    == DRW_AcisCurve::Intcurve
+             && oneSharedIntcurveEdgeBrep.edges[0].hasCurve
+             && oneSharedIntcurveEdgeBrep.edges[0].controlPoints.size() == 2u
+             && acisCoordNear(
+                 oneSharedIntcurveEdgeBrep.edges[0].controlPoints[0],
+                 7.0, 8.0, 9.0)
+             && acisCoordNear(
+                 oneSharedIntcurveEdgeBrep.edges[0].controlPoints[1],
+                 10.0, 11.0, 12.0),
+         "SAB shared-intcurve baseline recovers its control polygon");
+
+const std::vector<std::uint8_t> sharedIntcurveEdges =
+    sharedIntcurveEdgesSab(8u);
+DRW_AcisBrep sharedIntcurveEdgesBrep;
+DRW_SabParseOutcome sharedIntcurveEdgesOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedIntcurveEdges.begin(),
+                                        sharedIntcurveEdges.end()),
+             sharedIntcurveEdgesBrep, sharedIntcurveEdgesOutcome,
+             decodeDefaults)
+             && sharedIntcurveEdgesBrep.edges.size() == 8u
+             && std::all_of(
+                 sharedIntcurveEdgesBrep.edges.begin(),
+                 sharedIntcurveEdgesBrep.edges.end(),
+                 [](const DRW_AcisEdge& edge) {
+                     return edge.curveType == DRW_AcisCurve::Intcurve
+                         && edge.hasCurve
+                         && edge.controlPoints.size() == 2u
+                         && acisCoordNear(edge.controlPoints[0],
+                                          7.0, 8.0, 9.0)
+                         && acisCoordNear(edge.controlPoints[1],
+                                          10.0, 11.0, 12.0);
+                 })
+             && sharedIntcurveEdgesBrep.edges[0].controlPoints.data()
+                    != sharedIntcurveEdgesBrep.edges[1].controlPoints.data()
+             && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
+                    > oneSharedIntcurveEdgeOutcome
+                          .extractionWorkUnitsProcessed
+             && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
+                    < oneSharedIntcurveEdgeOutcome
+                              .extractionWorkUnitsProcessed * 8u,
+         "SAB shared intcurve memoization preserves separate edge vectors without rescanning subtype knots");
+
+DRW_SabParseLimits sharedIntcurveExact;
+sharedIntcurveExact.maxExtractionWorkUnits =
+    sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed;
+sharedIntcurveExact.maxOutputItems =
+    sharedIntcurveEdgesOutcome.outputItemsAccounted;
+DRW_AcisBrep sharedIntcurveExactBrep;
+DRW_SabParseOutcome sharedIntcurveExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedIntcurveEdges.begin(),
+                                        sharedIntcurveEdges.end()),
+             sharedIntcurveExactBrep, sharedIntcurveExactOutcome,
+             sharedIntcurveExact)
+             && sharedIntcurveExactOutcome.extractionWorkUnitsProcessed
+                    == sharedIntcurveExact.maxExtractionWorkUnits
+             && sharedIntcurveExactOutcome.outputItemsAccounted
+                    == sharedIntcurveExact.maxOutputItems,
+         "SAB shared intcurve cache admits exact extraction and output-item budgets");
+
+DRW_SabParseLimits sharedIntcurveOver = sharedIntcurveExact;
+--sharedIntcurveOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedSharedIntcurveBrep;
+DRW_SabParseOutcome rejectedSharedIntcurveOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(sharedIntcurveEdges.begin(),
+                                        sharedIntcurveEdges.end()),
+             rejectedSharedIntcurveBrep, rejectedSharedIntcurveOutcome,
+             sharedIntcurveOver)
+             && rejectedSharedIntcurveBrep.empty()
+             && rejectedSharedIntcurveOutcome.resourceLimitExceeded,
+         "SAB shared intcurve projection refuses one work unit below its measured bound");
+
+const std::vector<std::uint8_t> oneUnprojectedRecord =
+    unprojectedRecordsSab(1u);
+DRW_AcisBrep oneUnprojectedBrep;
+DRW_SabParseOutcome oneUnprojectedOutcome;
+const std::vector<std::uint8_t> eightUnprojectedRecords =
+    unprojectedRecordsSab(8u);
+DRW_AcisBrep eightUnprojectedBrep;
+DRW_SabParseOutcome eightUnprojectedOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(oneUnprojectedRecord.begin(),
+                                        oneUnprojectedRecord.end()),
+             oneUnprojectedBrep, oneUnprojectedOutcome, decodeDefaults)
+             && drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(eightUnprojectedRecords.begin(),
+                                            eightUnprojectedRecords.end()),
+                 eightUnprojectedBrep, eightUnprojectedOutcome,
+                 decodeDefaults)
+             && oneUnprojectedBrep.empty()
+             && eightUnprojectedBrep.empty()
+             && eightUnprojectedOutcome.extractionWorkUnitsProcessed
+                    - oneUnprojectedOutcome.extractionWorkUnitsProcessed
+                    == 7u,
+         "SAB unprojected nodes incur one candidate scan each");
+
+DRW_SabParseLimits unprojectedExact;
+unprojectedExact.maxExtractionWorkUnits =
+    eightUnprojectedOutcome.extractionWorkUnitsProcessed;
+unprojectedExact.maxOutputItems =
+    eightUnprojectedOutcome.outputItemsAccounted;
+DRW_AcisBrep unprojectedExactBrep;
+DRW_SabParseOutcome unprojectedExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(eightUnprojectedRecords.begin(),
+                                        eightUnprojectedRecords.end()),
+             unprojectedExactBrep, unprojectedExactOutcome,
+             unprojectedExact)
+             && unprojectedExactOutcome.extractionWorkUnitsProcessed
+                    == unprojectedExact.maxExtractionWorkUnits
+             && unprojectedExactOutcome.outputItemsAccounted
+                    == unprojectedExact.maxOutputItems,
+         "SAB single-pass candidate scan admits exact work/output budgets");
+
+DRW_SabParseLimits unprojectedOver = unprojectedExact;
+--unprojectedOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedUnprojectedBrep;
+DRW_SabParseOutcome rejectedUnprojectedOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(eightUnprojectedRecords.begin(),
+                                        eightUnprojectedRecords.end()),
+             rejectedUnprojectedBrep, rejectedUnprojectedOutcome,
+             unprojectedOver)
+             && rejectedUnprojectedBrep.empty()
+             && rejectedUnprojectedOutcome.resourceLimitExceeded,
+         "SAB single-pass candidate scan refuses one work unit below its bound");
+
+const std::vector<std::uint8_t> largerLoopCycleBytes =
+    repeatedLoopCycleSab(8u, 8u, 8u);
+DRW_AcisBrep largerLoopCycleBrep;
+DRW_SabParseOutcome largerLoopCycleOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(largerLoopCycleBytes.begin(),
+                                        largerLoopCycleBytes.end()),
+             largerLoopCycleBrep, largerLoopCycleOutcome, decodeDefaults)
+             && largerLoopCycleBrep.faces.size() == 8u
+             && largerLoopCycleBrep.faces[0].loops.size() == 8u
+             && largerLoopCycleBrep.faces[7].loops.size() == 8u
+             && largerLoopCycleBrep.faces[0].loops[7].coedgeCount == 8
+             && largerLoopCycleOutcome.extractionWorkUnitsProcessed
+                    > loopCycleOutcome.extractionWorkUnitsProcessed,
+         "SAB extraction bounds the generated shared 8x8 cycle workload");
+
+DRW_SabParseLimits loopCycleExact = decodeDefaults;
+loopCycleExact.maxInputBytes = loopCycleBytes.size();
+loopCycleExact.maxRecords = loopCycleOutcome.recordsProcessed;
+loopCycleExact.maxTags = loopCycleOutcome.tagsProcessed;
+loopCycleExact.maxCumulativeStringBytes =
+    loopCycleOutcome.stringBytesAccounted;
+loopCycleExact.maxGraphWorkUnits =
+    loopCycleOutcome.graphWorkUnitsProcessed;
+loopCycleExact.maxGraphItems = loopCycleOutcome.graphItemsAccounted;
+loopCycleExact.maxExtractionWorkUnits =
+    loopCycleOutcome.extractionWorkUnitsProcessed;
+loopCycleExact.maxOutputItems = loopCycleOutcome.outputItemsAccounted;
+loopCycleExact.maxTokenCapacityItems =
+    loopCycleOutcome.tokenCapacityItemsAccounted;
+loopCycleExact.maxTypePartCapacityItems =
+    loopCycleOutcome.typePartCapacityPeakItems;
+DRW_AcisBrep exactLoopCycleBrep;
+DRW_SabParseOutcome exactLoopCycleOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(loopCycleBytes.begin(),
+                                        loopCycleBytes.end()),
+             exactLoopCycleBrep, exactLoopCycleOutcome, loopCycleExact)
+             && exactLoopCycleBrep.faces.size() == 4u
+             && exactLoopCycleOutcome.extractionWorkUnitsProcessed
+                    == loopCycleExact.maxExtractionWorkUnits,
+         "SAB cyclic shared-reference extraction admits exact work budget");
+
+DRW_SabParseLimits loopCycleOver = loopCycleExact;
+--loopCycleOver.maxExtractionWorkUnits;
+DRW_AcisBrep rejectedLoopCycleBrep;
+DRW_SabParseOutcome rejectedLoopCycleOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(loopCycleBytes.begin(),
+                                        loopCycleBytes.end()),
+             rejectedLoopCycleBrep, rejectedLoopCycleOutcome,
+             loopCycleOver)
+             && rejectedLoopCycleBrep.empty()
+             && rejectedLoopCycleOutcome.resourceLimitExceeded
+             && rejectedLoopCycleOutcome.complete,
+         "SAB cyclic revisits stop at one under the shared work budget");
+
+DRW_SabParseLimits graphDecodeOver = decodeLimits;
+graphDecodeOver.maxGraphItems = 0u;
+DRW_SabParseOutcome graphDecodeOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(bytes.begin(), bytes.end()),
+             decoded, graphDecodeOutcome, graphDecodeOver)
+             && decoded.empty()
+             && graphDecodeOutcome.resourceLimitExceeded
+             && graphDecodeOutcome.complete,
+         "SAB convenience decoder reports graph-cap failure after valid framing");
+
+DRW_SabParseLimits extractionDecodeOver = decodeLimits;
+--extractionDecodeOver.maxExtractionWorkUnits;
+DRW_SabParseOutcome extractionDecodeOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(bytes.begin(), bytes.end()),
+             decoded, extractionDecodeOutcome, extractionDecodeOver)
+             && decoded.empty()
+             && extractionDecodeOutcome.resourceLimitExceeded
+             && extractionDecodeOutcome.complete,
+         "SAB decoder rejects extraction revisits beyond their cap");
+
+DRW_SabParseLimits outputDecodeOver = decodeLimits;
+--outputDecodeOver.maxOutputItems;
+DRW_SabParseOutcome outputDecodeOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(bytes.begin(), bytes.end()),
+             decoded, outputDecodeOutcome, outputDecodeOver)
+             && decoded.empty()
+             && outputDecodeOutcome.resourceLimitExceeded
+             && outputDecodeOutcome.complete,
+         "SAB decoder rejects projected output beyond its cap");
+
+const std::vector<std::uint8_t> unresolvedVertexSab =
+    vertexSab(21800u, 3u, 99u);
+DRW_AcisBrep unresolvedVertex;
+DRW_SabParseOutcome unresolvedOutcome;
+DRW_SabParseLimits unresolvedLimits;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                        unresolvedVertexSab.end()),
+             unresolvedVertex, unresolvedOutcome, unresolvedLimits)
+             && unresolvedVertex.vertices.size() == 1u
+             && unresolvedVertex.diagnostics.size() == 1u,
+         "SAB projection keeps the bounded missing-point diagnostic");
+
+const std::vector<std::uint8_t> resolvedVertexSab =
+    vertexSab(21800u, 3u, 0u);
+DRW_AcisBrep resolvedVertex;
+DRW_SabParseOutcome resolvedOutcome;
+t.expect(drw_decodeAcisWireframeWithOutcome(
+             std::vector<unsigned char>(resolvedVertexSab.begin(),
+                                        resolvedVertexSab.end()),
+             resolvedVertex, resolvedOutcome)
+             && resolvedVertex.diagnostics.empty()
+             && unresolvedOutcome.outputItemsAccounted
+                    >= resolvedOutcome.outputItemsAccounted
+             && unresolvedOutcome.outputItemsAccounted
+                        - resolvedOutcome.outputItemsAccounted
+                    == 2u,
+         "SAB diagnostic budget counts staging and published result slots");
+
+DRW_SabParseLimits diagnosticExactLimits = unresolvedLimits;
+diagnosticExactLimits.maxInputBytes = unresolvedVertexSab.size();
+diagnosticExactLimits.maxRecords = unresolvedOutcome.recordsProcessed;
+diagnosticExactLimits.maxTags = unresolvedOutcome.tagsProcessed;
+diagnosticExactLimits.maxStringBytes = 29u;
+diagnosticExactLimits.maxCumulativeStringBytes =
+    unresolvedOutcome.stringBytesAccounted;
+diagnosticExactLimits.maxGraphWorkUnits =
+    unresolvedOutcome.graphWorkUnitsProcessed;
+diagnosticExactLimits.maxGraphItems = unresolvedOutcome.graphItemsAccounted;
+diagnosticExactLimits.maxExtractionWorkUnits =
+    unresolvedOutcome.extractionWorkUnitsProcessed;
+diagnosticExactLimits.maxOutputItems = unresolvedOutcome.outputItemsAccounted;
+DRW_AcisBrep diagnosticExactOutput;
+DRW_SabParseOutcome diagnosticExactOutcome;
+t.expect(drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                        unresolvedVertexSab.end()),
+             diagnosticExactOutput, diagnosticExactOutcome,
+             diagnosticExactLimits)
+             && diagnosticExactOutput.diagnostics.size() == 1u
+             && diagnosticExactOutcome.stringBytesAccounted
+                    == diagnosticExactLimits.maxCumulativeStringBytes
+             && diagnosticExactOutcome.outputItemsAccounted
+                    == diagnosticExactLimits.maxOutputItems,
+         "SAB diagnostic construction admits exact work and string caps");
+
+DRW_SabParseLimits diagnosticStringOver;
+diagnosticStringOver.maxStringBytes = 28u;
+DRW_SabParseOutcome diagnosticStringOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                        unresolvedVertexSab.end()),
+             decoded, diagnosticStringOutcome, diagnosticStringOver)
+             && decoded.empty()
+             && diagnosticStringOutcome.resourceLimitExceeded
+             && diagnosticStringOutcome.complete,
+         "SAB decoder pre-admits generated diagnostic string limits");
+
+DRW_SabParseLimits diagnosticOutputOver = unresolvedLimits;
+diagnosticOutputOver.maxOutputItems =
+    unresolvedOutcome.outputItemsAccounted - 1u;
+DRW_SabParseOutcome diagnosticOutputOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                        unresolvedVertexSab.end()),
+             decoded, diagnosticOutputOutcome, diagnosticOutputOver)
+             && decoded.empty()
+             && diagnosticOutputOutcome.resourceLimitExceeded
+             && diagnosticOutputOutcome.complete,
+         "SAB decoder pre-admits diagnostic and geometry vector growth");
+
+DRW_SabParseLimits decodeOver = exactLimits;
+--decodeOver.maxInputBytes;
+DRW_SabParseOutcome decodeOutcome;
+t.expect(!drw_decodeAcisWireframeWithLimits(
+             std::vector<unsigned char>(bytes.begin(), bytes.end()),
+             decoded, decodeOutcome, decodeOver)
+             && decoded.empty()
+             && decodeOutcome.resourceLimitExceeded,
+         "SAB convenience decoder refuses an over-budget raw carrier");
+}
+
 void testAcisParseBudgets(TestContext& t) {
     const std::vector<std::uint8_t> bytes = vertexSab(21800u, 3u);
     DRW_SabData baselineData;
@@ -16138,858 +17076,8 @@ void testAcisParseBudgets(TestContext& t) {
         }
     }
 
-    DRW_AcisBrep decoded;
-    DRW_SabParseOutcome decodedOutcome;
-    DRW_AcisBrep decodeBaselineBrep;
-    DRW_SabParseOutcome decodeBaseline;
-    DRW_SabParseLimits decodeDefaults;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
-                 decodeBaselineBrep, decodeBaseline, decodeDefaults)
-                 && decodeBaselineBrep.vertices.size() == 1u
-                 && decodeBaseline.extractionWorkUnitsProcessed > 0u
-                 && decodeBaseline.outputItemsAccounted > 0u,
-             "SAB decoder reports bounded extraction and output counters");
+    testAcisWireframeDecodeBudgets(t, bytes, exactLimits, graphBaseline);
 
-    DRW_SabParseLimits decodeLimits = exactLimits;
-    decodeLimits.maxStringBytes = 1024u * 1024u;
-    decodeLimits.maxCumulativeStringBytes = decodeBaseline.stringBytesAccounted;
-    decodeLimits.maxGraphWorkUnits = graphBaseline.graphWorkUnitsProcessed;
-    decodeLimits.maxGraphItems = graphBaseline.graphItemsAccounted;
-    decodeLimits.maxExtractionWorkUnits =
-        decodeBaseline.extractionWorkUnitsProcessed;
-    decodeLimits.maxOutputItems = decodeBaseline.outputItemsAccounted;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
-                 decoded, decodedOutcome, decodeLimits)
-                 && decodedOutcome.complete
-                 && decodedOutcome.graphWorkUnitsProcessed
-                        == graphBaseline.graphWorkUnitsProcessed
-                 && decodedOutcome.graphItemsAccounted
-                        == graphBaseline.graphItemsAccounted
-                 && decodedOutcome.stringBytesAccounted
-                        == decodeLimits.maxCumulativeStringBytes
-                 && decodedOutcome.extractionWorkUnitsProcessed
-                        == decodeLimits.maxExtractionWorkUnits
-                 && decodedOutcome.outputItemsAccounted
-                        == decodeLimits.maxOutputItems
-                 && decoded.vertices.size() == 1u,
-             "SAB convenience decoder shares exact parser, graph, and projection budgets");
-
-    std::vector<unsigned char> prefixed {0xAAu, 0xBBu, 0xCCu};
-    prefixed.insert(prefixed.end(), bytes.begin(), bytes.end());
-    DRW_SabParseLimits prefixedLimits = decodeLimits;
-    prefixedLimits.maxInputBytes = prefixed.size();
-    DRW_SabParseOutcome prefixedOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 prefixed, decoded, prefixedOutcome, prefixedLimits)
-                 && prefixedOutcome.complete
-                 && prefixedOutcome.sourceByteCount == bytes.size()
-                 && prefixedOutcome.graphWorkUnitsProcessed
-                        == graphBaseline.graphWorkUnitsProcessed
-                 && prefixedOutcome.outputItemsAccounted
-                        == decodeBaseline.outputItemsAccounted
-                 && decoded.vertices.size() == 1u,
-             "SAB signature prefix is excluded from candidate parse accounting");
-
-    const std::vector<std::uint8_t> shiftedBytes = shiftSabBits(bytes, 3u);
-    DRW_AcisBrep shiftedDecoded;
-    DRW_SabParseOutcome shiftedOutcome;
-    DRW_SabParseLimits shiftedLimits = decodeDefaults;
-    shiftedLimits.maxInputBytes = shiftedBytes.size();
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(shiftedBytes.begin(),
-                                            shiftedBytes.end()),
-                 shiftedDecoded, shiftedOutcome, shiftedLimits)
-                 && shiftedOutcome.complete
-                 && shiftedOutcome.sourceByteCount == bytes.size()
-                 && shiftedOutcome.consumedByteCount == bytes.size()
-                 && shiftedOutcome.trailingByteCount == 0u
-                 && shiftedDecoded.vertices.size() == 1u
-                 && shiftedDecoded.vertices[0].valid
-                 && shiftedDecoded.vertices[0].point.x == 1.0
-                 && shiftedDecoded.vertices[0].point.y == 2.0
-                 && shiftedDecoded.vertices[0].point.z == 3.0,
-             "SAB bit-shifted stream parses without a realigned candidate copy");
-
-    const std::vector<std::uint8_t> loopCycleBytes =
-        repeatedLoopCycleSab(4u, 4u, 4u);
-    DRW_AcisBrep loopCycleBrep;
-    DRW_SabParseOutcome loopCycleOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(loopCycleBytes.begin(),
-                                            loopCycleBytes.end()),
-                 loopCycleBrep, loopCycleOutcome, decodeDefaults)
-                 && loopCycleBrep.faces.size() == 4u
-                 && loopCycleBrep.faces[0].loops.size() == 4u
-                 && loopCycleBrep.faces[1].loops.size() == 4u
-                 && loopCycleBrep.faces[2].loops.size() == 4u
-                 && loopCycleBrep.faces[3].loops.size() == 4u
-                 && loopCycleBrep.faces[0].loops[0].nodeIndex
-                        == loopCycleBrep.faces[3].loops[0].nodeIndex
-                 && loopCycleBrep.faces[0].loops[0].coedgeCount == 4
-                 && loopCycleBrep.faces[0].loops[0].coedgeNodeIndices
-                        == std::vector<int>{8, 9, 10, 11}
-                 && loopCycleBrep.faces[0].loops[0].coedgeEdgeNodeIndices
-                        == std::vector<int>{-1, -1, -1, -1}
-                 && loopCycleBrep.faces[0].loops[3].coedgeCount == 4
-                 && loopCycleOutcome.extractionWorkUnitsProcessed > 0u,
-             "SAB extraction preserves shared 4x4 cyclic output across faces");
-    bool sharedLoopOutputPreserved = loopCycleBrep.faces.size() == 4u;
-    for (const DRW_AcisFace& face : loopCycleBrep.faces) {
-        sharedLoopOutputPreserved = sharedLoopOutputPreserved
-            && face.loops.size() == 4u;
-        for (std::size_t i = 0; i < face.loops.size(); ++i) {
-            sharedLoopOutputPreserved = sharedLoopOutputPreserved
-                && face.loops[i].nodeIndex
-                    == loopCycleBrep.faces.front().loops[i].nodeIndex
-                && face.loops[i].coedgeCount == 4
-                && face.loops[i].coedgeNodeIndices
-                    == loopCycleBrep.faces.front().loops[i]
-                           .coedgeNodeIndices
-                && face.loops[i].coedgeEdgeNodeIndices
-                    == loopCycleBrep.faces.front().loops[i]
-                           .coedgeEdgeNodeIndices;
-        }
-    }
-    t.expect(sharedLoopOutputPreserved,
-             "SAB shared-loop memoization preserves each face's ordered loop projection");
-
-    const std::vector<std::uint8_t> oneLoopCycleBytes =
-        repeatedLoopCycleSab(1u, 4u, 4u);
-    DRW_AcisBrep oneLoopCycleBrep;
-    DRW_SabParseOutcome oneLoopCycleOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneLoopCycleBytes.begin(),
-                                            oneLoopCycleBytes.end()),
-                 oneLoopCycleBrep, oneLoopCycleOutcome, decodeDefaults)
-                 && oneLoopCycleBrep.faces.size() == 1u
-                 && loopCycleOutcome.extractionWorkUnitsProcessed
-                        > oneLoopCycleOutcome.extractionWorkUnitsProcessed,
-             "SAB shared-cycle work counter includes per-face loop-chain visits");
-    t.expect(loopCycleOutcome.extractionWorkUnitsProcessed
-                 < oneLoopCycleOutcome.extractionWorkUnitsProcessed * 4u,
-             "SAB shared-loop ring and next-link scans are cached without deduplicating face output");
-
-    const std::vector<std::uint8_t> oneSharedVertexEdgeBytes =
-        sharedVertexEdgesSab(1u);
-    DRW_AcisBrep oneSharedVertexEdgeBrep;
-    DRW_SabParseOutcome oneSharedVertexEdgeOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneSharedVertexEdgeBytes.begin(),
-                                            oneSharedVertexEdgeBytes.end()),
-                 oneSharedVertexEdgeBrep, oneSharedVertexEdgeOutcome,
-                 decodeDefaults)
-                 && oneSharedVertexEdgeBrep.vertices.size() == 1u
-                 && oneSharedVertexEdgeBrep.edges.size() == 1u
-                 && oneSharedVertexEdgeBrep.edges[0].hasStart
-                 && oneSharedVertexEdgeBrep.edges[0].hasEnd
-                 && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].start,
-                                  1.0, 2.0, 3.0)
-                 && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].end,
-                                  1.0, 2.0, 3.0),
-             "SAB shared-vertex baseline resolves both edge endpoints");
-
-    const std::vector<std::uint8_t> sharedVertexEdges =
-        sharedVertexEdgesSab(8u);
-    DRW_AcisBrep sharedVertexEdgesBrep;
-    DRW_SabParseOutcome sharedVertexEdgesOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedVertexEdges.begin(),
-                                            sharedVertexEdges.end()),
-                 sharedVertexEdgesBrep, sharedVertexEdgesOutcome,
-                 decodeDefaults)
-                 && sharedVertexEdgesBrep.vertices.size() == 1u
-                 && sharedVertexEdgesBrep.edges.size() == 8u
-                 && std::all_of(
-                     sharedVertexEdgesBrep.edges.begin(),
-                     sharedVertexEdgesBrep.edges.end(),
-                     [](const DRW_AcisEdge& edge) {
-                         return edge.hasStart && edge.hasEnd
-                             && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
-                             && acisCoordNear(edge.end, 1.0, 2.0, 3.0);
-                     })
-                 && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
-                        > oneSharedVertexEdgeOutcome
-                              .extractionWorkUnitsProcessed
-                 && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
-                        < oneSharedVertexEdgeOutcome
-                                  .extractionWorkUnitsProcessed * 8u,
-             "SAB shared-vertex projection retains eight edges without rescanning point tokens per endpoint");
-
-    DRW_SabParseLimits sharedVertexExact;
-    sharedVertexExact.maxExtractionWorkUnits =
-        sharedVertexEdgesOutcome.extractionWorkUnitsProcessed;
-    sharedVertexExact.maxOutputItems =
-        sharedVertexEdgesOutcome.outputItemsAccounted;
-    DRW_AcisBrep sharedVertexExactBrep;
-    DRW_SabParseOutcome sharedVertexExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedVertexEdges.begin(),
-                                            sharedVertexEdges.end()),
-                 sharedVertexExactBrep, sharedVertexExactOutcome,
-                 sharedVertexExact)
-                 && sharedVertexExactOutcome.extractionWorkUnitsProcessed
-                        == sharedVertexExact.maxExtractionWorkUnits
-                 && sharedVertexExactOutcome.outputItemsAccounted
-                        == sharedVertexExact.maxOutputItems,
-             "SAB shared-vertex cache admits exact extraction and cache-item budgets");
-
-    DRW_SabParseLimits sharedVertexOver = sharedVertexExact;
-    --sharedVertexOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedSharedVertexBrep;
-    DRW_SabParseOutcome rejectedSharedVertexOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedVertexEdges.begin(),
-                                            sharedVertexEdges.end()),
-                 rejectedSharedVertexBrep, rejectedSharedVertexOutcome,
-                 sharedVertexOver)
-                 && rejectedSharedVertexBrep.empty()
-                 && rejectedSharedVertexOutcome.resourceLimitExceeded,
-             "SAB shared-vertex projection refuses one work unit below its measured bound");
-
-    const std::vector<std::uint8_t> oneSharedSurfaceFaceBytes =
-        sharedSurfaceFacesSab(1u);
-    DRW_AcisBrep oneSharedSurfaceFaceBrep;
-    DRW_SabParseOutcome oneSharedSurfaceFaceOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneSharedSurfaceFaceBytes.begin(),
-                                            oneSharedSurfaceFaceBytes.end()),
-                 oneSharedSurfaceFaceBrep, oneSharedSurfaceFaceOutcome,
-                 decodeDefaults)
-                 && oneSharedSurfaceFaceBrep.faces.size() == 1u
-                 && oneSharedSurfaceFaceBrep.faces[0].surfaceType
-                        == DRW_AcisSurface::Plane
-                 && oneSharedSurfaceFaceBrep.faces[0].hasSurface
-                 && oneSharedSurfaceFaceBrep.faces[0].hasUDir
-                 && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p0,
-                                  1.0, 2.0, 3.0)
-                 && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p1,
-                                  0.0, 0.0, 1.0)
-                 && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p2,
-                                  1.0, 0.0, 0.0),
-             "SAB shared-surface baseline projects complete plane parameters");
-
-    const std::vector<std::uint8_t> sharedSurfaceFaces =
-        sharedSurfaceFacesSab(8u);
-    DRW_AcisBrep sharedSurfaceFacesBrep;
-    DRW_SabParseOutcome sharedSurfaceFacesOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedSurfaceFaces.begin(),
-                                            sharedSurfaceFaces.end()),
-                 sharedSurfaceFacesBrep, sharedSurfaceFacesOutcome,
-                 decodeDefaults)
-                 && sharedSurfaceFacesBrep.faces.size() == 8u
-                 && std::all_of(
-                     sharedSurfaceFacesBrep.faces.begin(),
-                     sharedSurfaceFacesBrep.faces.end(),
-                     [](const DRW_AcisFace& face) {
-                         return face.surfaceType == DRW_AcisSurface::Plane
-                             && face.hasSurface && face.hasUDir
-                             && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
-                             && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
-                             && acisCoordNear(face.p2, 1.0, 0.0, 0.0);
-                     })
-                 && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
-                        > oneSharedSurfaceFaceOutcome
-                              .extractionWorkUnitsProcessed
-                 && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
-                        < oneSharedSurfaceFaceOutcome
-                                  .extractionWorkUnitsProcessed * 8u,
-             "SAB shared-surface memoization preserves each face projection without rescanning surface tokens");
-
-    DRW_SabParseLimits sharedSurfaceExact;
-    sharedSurfaceExact.maxExtractionWorkUnits =
-        sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed;
-    sharedSurfaceExact.maxOutputItems =
-        sharedSurfaceFacesOutcome.outputItemsAccounted;
-    DRW_AcisBrep sharedSurfaceExactBrep;
-    DRW_SabParseOutcome sharedSurfaceExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedSurfaceFaces.begin(),
-                                            sharedSurfaceFaces.end()),
-                 sharedSurfaceExactBrep, sharedSurfaceExactOutcome,
-                 sharedSurfaceExact)
-                 && sharedSurfaceExactOutcome.extractionWorkUnitsProcessed
-                        == sharedSurfaceExact.maxExtractionWorkUnits
-                 && sharedSurfaceExactOutcome.outputItemsAccounted
-                        == sharedSurfaceExact.maxOutputItems,
-             "SAB shared-surface cache admits exact extraction and cache-item budgets");
-
-    DRW_SabParseLimits sharedSurfaceOver = sharedSurfaceExact;
-    --sharedSurfaceOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedSharedSurfaceBrep;
-    DRW_SabParseOutcome rejectedSharedSurfaceOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedSurfaceFaces.begin(),
-                                            sharedSurfaceFaces.end()),
-                 rejectedSharedSurfaceBrep, rejectedSharedSurfaceOutcome,
-                 sharedSurfaceOver)
-                 && rejectedSharedSurfaceBrep.empty()
-                 && rejectedSharedSurfaceOutcome.resourceLimitExceeded,
-             "SAB shared-surface projection refuses one work unit below its measured bound");
-
-    const std::vector<std::uint8_t> oneOrderedFaceBytes =
-        orderedFaceLinksSab(1u);
-    DRW_AcisBrep oneOrderedFaceBrep;
-    DRW_SabParseOutcome oneOrderedFaceOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneOrderedFaceBytes.begin(),
-                                            oneOrderedFaceBytes.end()),
-                 oneOrderedFaceBrep, oneOrderedFaceOutcome, decodeDefaults)
-                 && oneOrderedFaceBrep.faces.size() == 1u
-                 && oneOrderedFaceBrep.faces[0].surfaceType
-                        == DRW_AcisSurface::Plane
-                 && oneOrderedFaceBrep.faces[0].hasSurface
-                 && oneOrderedFaceBrep.faces[0].hasUDir
-                 && acisCoordNear(oneOrderedFaceBrep.faces[0].p0,
-                                  1.0, 2.0, 3.0)
-                 && acisCoordNear(oneOrderedFaceBrep.faces[0].p1,
-                                  0.0, 0.0, 1.0)
-                 && acisCoordNear(oneOrderedFaceBrep.faces[0].p2,
-                                  1.0, 0.0, 0.0)
-                 && oneOrderedFaceBrep.faces[0].loops.size() == 1u
-                 && oneOrderedFaceBrep.faces[0].loops[0].nodeIndex == 2
-                 && oneOrderedFaceBrep.faces[0].loops[0].coedgeCount == 0u,
-             "SAB ordered face-link baseline preserves first matching surface and loop");
-
-    const std::vector<std::uint8_t> orderedFaces = orderedFaceLinksSab(8u);
-    DRW_AcisBrep orderedFacesBrep;
-    DRW_SabParseOutcome orderedFacesOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(orderedFaces.begin(),
-                                            orderedFaces.end()),
-                 orderedFacesBrep, orderedFacesOutcome, decodeDefaults)
-                 && orderedFacesBrep.faces.size() == 8u
-                 && std::all_of(
-                     orderedFacesBrep.faces.begin(),
-                     orderedFacesBrep.faces.end(),
-                     [](const DRW_AcisFace& face) {
-                         return face.surfaceType == DRW_AcisSurface::Plane
-                             && face.hasSurface && face.hasUDir
-                             && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
-                             && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
-                             && acisCoordNear(face.p2, 1.0, 0.0, 0.0)
-                             && face.loops.size() == 1u
-                             && face.loops[0].nodeIndex == 2
-                             && face.loops[0].coedgeCount == 0u;
-                     })
-                 && orderedFacesOutcome.extractionWorkUnitsProcessed
-                        == oneOrderedFaceOutcome.extractionWorkUnitsProcessed
-                               + 49u,
-             "SAB combined face-reference scan preserves first matches at exactly seven work units per added face");
-
-    DRW_SabParseLimits orderedFacesExact;
-    orderedFacesExact.maxExtractionWorkUnits =
-        orderedFacesOutcome.extractionWorkUnitsProcessed;
-    orderedFacesExact.maxOutputItems = orderedFacesOutcome.outputItemsAccounted;
-    DRW_AcisBrep orderedFacesExactBrep;
-    DRW_SabParseOutcome orderedFacesExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(orderedFaces.begin(),
-                                            orderedFaces.end()),
-                 orderedFacesExactBrep, orderedFacesExactOutcome,
-                 orderedFacesExact)
-                 && orderedFacesExactOutcome.extractionWorkUnitsProcessed
-                        == orderedFacesExact.maxExtractionWorkUnits
-                 && orderedFacesExactOutcome.outputItemsAccounted
-                        == orderedFacesExact.maxOutputItems,
-             "SAB combined face-reference scan admits exact work and output-item limits");
-
-    DRW_SabParseLimits orderedFacesUnder = orderedFacesExact;
-    --orderedFacesUnder.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedOrderedFacesBrep;
-    DRW_SabParseOutcome rejectedOrderedFacesOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(orderedFaces.begin(),
-                                            orderedFaces.end()),
-                 rejectedOrderedFacesBrep, rejectedOrderedFacesOutcome,
-                 orderedFacesUnder)
-                 && rejectedOrderedFacesBrep.empty()
-                 && rejectedOrderedFacesOutcome.resourceLimitExceeded,
-             "SAB combined face-reference scan refuses one work unit below its measured bound");
-
-    const std::vector<std::uint8_t> oneSharedCurveEdgeBytes =
-        sharedCurveEdgesSab(1u);
-    DRW_AcisBrep oneSharedCurveEdgeBrep;
-    DRW_SabParseOutcome oneSharedCurveEdgeOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneSharedCurveEdgeBytes.begin(),
-                                            oneSharedCurveEdgeBytes.end()),
-                 oneSharedCurveEdgeBrep, oneSharedCurveEdgeOutcome,
-                 decodeDefaults)
-                 && oneSharedCurveEdgeBrep.edges.size() == 1u
-                 && oneSharedCurveEdgeBrep.edges[0].curveType
-                        == DRW_AcisCurve::Straight
-                 && oneSharedCurveEdgeBrep.edges[0].hasCurve
-                 && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p0,
-                                  10.0, 20.0, 30.0)
-                 && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p1,
-                                  1.0, 0.0, 0.0),
-             "SAB shared-curve baseline projects scalar straight-curve parameters");
-
-    const std::vector<std::uint8_t> sharedCurveEdges =
-        sharedCurveEdgesSab(8u);
-    DRW_AcisBrep sharedCurveEdgesBrep;
-    DRW_SabParseOutcome sharedCurveEdgesOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedCurveEdges.begin(),
-                                            sharedCurveEdges.end()),
-                 sharedCurveEdgesBrep, sharedCurveEdgesOutcome,
-                 decodeDefaults)
-                 && sharedCurveEdgesBrep.edges.size() == 8u
-                 && std::all_of(
-                     sharedCurveEdgesBrep.edges.begin(),
-                     sharedCurveEdgesBrep.edges.end(),
-                     [](const DRW_AcisEdge& edge) {
-                         return edge.curveType == DRW_AcisCurve::Straight
-                             && edge.hasCurve
-                             && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
-                             && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
-                     })
-                 && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
-                        > oneSharedCurveEdgeOutcome
-                              .extractionWorkUnitsProcessed
-                 && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
-                        < oneSharedCurveEdgeOutcome
-                                  .extractionWorkUnitsProcessed * 8u,
-             "SAB shared scalar curve memoization preserves each edge without rescanning curve tokens");
-
-    DRW_SabParseLimits sharedCurveExact;
-    sharedCurveExact.maxExtractionWorkUnits =
-        sharedCurveEdgesOutcome.extractionWorkUnitsProcessed;
-    sharedCurveExact.maxOutputItems =
-        sharedCurveEdgesOutcome.outputItemsAccounted;
-    DRW_AcisBrep sharedCurveExactBrep;
-    DRW_SabParseOutcome sharedCurveExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedCurveEdges.begin(),
-                                            sharedCurveEdges.end()),
-                 sharedCurveExactBrep, sharedCurveExactOutcome,
-                 sharedCurveExact)
-                 && sharedCurveExactOutcome.extractionWorkUnitsProcessed
-                        == sharedCurveExact.maxExtractionWorkUnits
-                 && sharedCurveExactOutcome.outputItemsAccounted
-                        == sharedCurveExact.maxOutputItems,
-             "SAB shared scalar curve cache admits exact extraction and cache-item budgets");
-
-    DRW_SabParseLimits sharedCurveOver = sharedCurveExact;
-    --sharedCurveOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedSharedCurveBrep;
-    DRW_SabParseOutcome rejectedSharedCurveOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedCurveEdges.begin(),
-                                            sharedCurveEdges.end()),
-                 rejectedSharedCurveBrep, rejectedSharedCurveOutcome,
-                 sharedCurveOver)
-                 && rejectedSharedCurveBrep.empty()
-                 && rejectedSharedCurveOutcome.resourceLimitExceeded,
-             "SAB shared scalar curve projection refuses one work unit below its measured bound");
-
-    const std::vector<std::uint8_t> oneSharedEdgeReferenceBytes =
-        sharedEndpointCurveEdgesSab(1u);
-    DRW_AcisBrep oneSharedEdgeReferenceBrep;
-    DRW_SabParseOutcome oneSharedEdgeReferenceOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneSharedEdgeReferenceBytes.begin(),
-                                            oneSharedEdgeReferenceBytes.end()),
-                 oneSharedEdgeReferenceBrep, oneSharedEdgeReferenceOutcome,
-                 decodeDefaults)
-                 && oneSharedEdgeReferenceBrep.edges.size() == 1u
-                 && oneSharedEdgeReferenceBrep.edges[0].hasStart
-                 && oneSharedEdgeReferenceBrep.edges[0].hasEnd
-                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].start,
-                                  1.0, 2.0, 3.0)
-                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].end,
-                                  4.0, 5.0, 6.0)
-                 && oneSharedEdgeReferenceBrep.edges[0].curveType
-                        == DRW_AcisCurve::Straight
-                 && oneSharedEdgeReferenceBrep.edges[0].hasCurve
-                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p0,
-                                  10.0, 20.0, 30.0)
-                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p1,
-                                  1.0, 0.0, 0.0),
-             "SAB edge-reference baseline preserves endpoint and curve selection");
-
-    const std::vector<std::uint8_t> sharedEdgeReferenceBytes =
-        sharedEndpointCurveEdgesSab(8u);
-    DRW_AcisBrep sharedEdgeReferenceBrep;
-    DRW_SabParseOutcome sharedEdgeReferenceOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
-                                            sharedEdgeReferenceBytes.end()),
-                 sharedEdgeReferenceBrep, sharedEdgeReferenceOutcome,
-                 decodeDefaults)
-                 && sharedEdgeReferenceBrep.edges.size() == 8u
-                 && std::all_of(
-                     sharedEdgeReferenceBrep.edges.begin(),
-                     sharedEdgeReferenceBrep.edges.end(),
-                     [](const DRW_AcisEdge& edge) {
-                         return edge.hasStart && edge.hasEnd
-                             && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
-                             && acisCoordNear(edge.end, 4.0, 5.0, 6.0)
-                             && edge.curveType == DRW_AcisCurve::Straight
-                             && edge.hasCurve
-                             && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
-                             && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
-                     })
-                 && sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
-                        - oneSharedEdgeReferenceOutcome
-                              .extractionWorkUnitsProcessed
-                        == 7u * 6u,
-             "SAB edge endpoint/curve projection selects first references in one pass");
-
-    DRW_SabParseLimits sharedEdgeReferenceExact;
-    sharedEdgeReferenceExact.maxExtractionWorkUnits =
-        sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed;
-    sharedEdgeReferenceExact.maxOutputItems =
-        sharedEdgeReferenceOutcome.outputItemsAccounted;
-    DRW_AcisBrep exactSharedEdgeReferenceBrep;
-    DRW_SabParseOutcome exactSharedEdgeReferenceOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
-                                            sharedEdgeReferenceBytes.end()),
-                 exactSharedEdgeReferenceBrep,
-                 exactSharedEdgeReferenceOutcome, sharedEdgeReferenceExact)
-                 && exactSharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
-                        == sharedEdgeReferenceExact.maxExtractionWorkUnits
-                 && exactSharedEdgeReferenceOutcome.outputItemsAccounted
-                        == sharedEdgeReferenceExact.maxOutputItems,
-             "SAB combined edge-reference scan admits exact work/output limits");
-
-    DRW_SabParseLimits sharedEdgeReferenceOver = sharedEdgeReferenceExact;
-    --sharedEdgeReferenceOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedSharedEdgeReferenceBrep;
-    DRW_SabParseOutcome rejectedSharedEdgeReferenceOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
-                                            sharedEdgeReferenceBytes.end()),
-                 rejectedSharedEdgeReferenceBrep,
-                 rejectedSharedEdgeReferenceOutcome, sharedEdgeReferenceOver)
-                 && rejectedSharedEdgeReferenceBrep.empty()
-                 && rejectedSharedEdgeReferenceOutcome.resourceLimitExceeded,
-             "SAB combined edge-reference scan refuses one unit below measured work");
-
-    const std::vector<std::uint8_t> oneSharedIntcurveEdgeBytes =
-        sharedIntcurveEdgesSab(1u);
-    DRW_AcisBrep oneSharedIntcurveEdgeBrep;
-    DRW_SabParseOutcome oneSharedIntcurveEdgeOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneSharedIntcurveEdgeBytes.begin(),
-                                            oneSharedIntcurveEdgeBytes.end()),
-                 oneSharedIntcurveEdgeBrep, oneSharedIntcurveEdgeOutcome,
-                 decodeDefaults)
-                 && oneSharedIntcurveEdgeBrep.edges.size() == 1u
-                 && oneSharedIntcurveEdgeBrep.edges[0].curveType
-                        == DRW_AcisCurve::Intcurve
-                 && oneSharedIntcurveEdgeBrep.edges[0].hasCurve
-                 && oneSharedIntcurveEdgeBrep.edges[0].controlPoints.size() == 2u
-                 && acisCoordNear(
-                     oneSharedIntcurveEdgeBrep.edges[0].controlPoints[0],
-                     7.0, 8.0, 9.0)
-                 && acisCoordNear(
-                     oneSharedIntcurveEdgeBrep.edges[0].controlPoints[1],
-                     10.0, 11.0, 12.0),
-             "SAB shared-intcurve baseline recovers its control polygon");
-
-    const std::vector<std::uint8_t> sharedIntcurveEdges =
-        sharedIntcurveEdgesSab(8u);
-    DRW_AcisBrep sharedIntcurveEdgesBrep;
-    DRW_SabParseOutcome sharedIntcurveEdgesOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedIntcurveEdges.begin(),
-                                            sharedIntcurveEdges.end()),
-                 sharedIntcurveEdgesBrep, sharedIntcurveEdgesOutcome,
-                 decodeDefaults)
-                 && sharedIntcurveEdgesBrep.edges.size() == 8u
-                 && std::all_of(
-                     sharedIntcurveEdgesBrep.edges.begin(),
-                     sharedIntcurveEdgesBrep.edges.end(),
-                     [](const DRW_AcisEdge& edge) {
-                         return edge.curveType == DRW_AcisCurve::Intcurve
-                             && edge.hasCurve
-                             && edge.controlPoints.size() == 2u
-                             && acisCoordNear(edge.controlPoints[0],
-                                              7.0, 8.0, 9.0)
-                             && acisCoordNear(edge.controlPoints[1],
-                                              10.0, 11.0, 12.0);
-                     })
-                 && sharedIntcurveEdgesBrep.edges[0].controlPoints.data()
-                        != sharedIntcurveEdgesBrep.edges[1].controlPoints.data()
-                 && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
-                        > oneSharedIntcurveEdgeOutcome
-                              .extractionWorkUnitsProcessed
-                 && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
-                        < oneSharedIntcurveEdgeOutcome
-                                  .extractionWorkUnitsProcessed * 8u,
-             "SAB shared intcurve memoization preserves separate edge vectors without rescanning subtype knots");
-
-    DRW_SabParseLimits sharedIntcurveExact;
-    sharedIntcurveExact.maxExtractionWorkUnits =
-        sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed;
-    sharedIntcurveExact.maxOutputItems =
-        sharedIntcurveEdgesOutcome.outputItemsAccounted;
-    DRW_AcisBrep sharedIntcurveExactBrep;
-    DRW_SabParseOutcome sharedIntcurveExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedIntcurveEdges.begin(),
-                                            sharedIntcurveEdges.end()),
-                 sharedIntcurveExactBrep, sharedIntcurveExactOutcome,
-                 sharedIntcurveExact)
-                 && sharedIntcurveExactOutcome.extractionWorkUnitsProcessed
-                        == sharedIntcurveExact.maxExtractionWorkUnits
-                 && sharedIntcurveExactOutcome.outputItemsAccounted
-                        == sharedIntcurveExact.maxOutputItems,
-             "SAB shared intcurve cache admits exact extraction and output-item budgets");
-
-    DRW_SabParseLimits sharedIntcurveOver = sharedIntcurveExact;
-    --sharedIntcurveOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedSharedIntcurveBrep;
-    DRW_SabParseOutcome rejectedSharedIntcurveOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(sharedIntcurveEdges.begin(),
-                                            sharedIntcurveEdges.end()),
-                 rejectedSharedIntcurveBrep, rejectedSharedIntcurveOutcome,
-                 sharedIntcurveOver)
-                 && rejectedSharedIntcurveBrep.empty()
-                 && rejectedSharedIntcurveOutcome.resourceLimitExceeded,
-             "SAB shared intcurve projection refuses one work unit below its measured bound");
-
-    const std::vector<std::uint8_t> oneUnprojectedRecord =
-        unprojectedRecordsSab(1u);
-    DRW_AcisBrep oneUnprojectedBrep;
-    DRW_SabParseOutcome oneUnprojectedOutcome;
-    const std::vector<std::uint8_t> eightUnprojectedRecords =
-        unprojectedRecordsSab(8u);
-    DRW_AcisBrep eightUnprojectedBrep;
-    DRW_SabParseOutcome eightUnprojectedOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(oneUnprojectedRecord.begin(),
-                                            oneUnprojectedRecord.end()),
-                 oneUnprojectedBrep, oneUnprojectedOutcome, decodeDefaults)
-                 && drw_decodeAcisWireframeWithLimits(
-                     std::vector<unsigned char>(eightUnprojectedRecords.begin(),
-                                                eightUnprojectedRecords.end()),
-                     eightUnprojectedBrep, eightUnprojectedOutcome,
-                     decodeDefaults)
-                 && oneUnprojectedBrep.empty()
-                 && eightUnprojectedBrep.empty()
-                 && eightUnprojectedOutcome.extractionWorkUnitsProcessed
-                        - oneUnprojectedOutcome.extractionWorkUnitsProcessed
-                        == 7u,
-             "SAB unprojected nodes incur one candidate scan each");
-
-    DRW_SabParseLimits unprojectedExact;
-    unprojectedExact.maxExtractionWorkUnits =
-        eightUnprojectedOutcome.extractionWorkUnitsProcessed;
-    unprojectedExact.maxOutputItems =
-        eightUnprojectedOutcome.outputItemsAccounted;
-    DRW_AcisBrep unprojectedExactBrep;
-    DRW_SabParseOutcome unprojectedExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(eightUnprojectedRecords.begin(),
-                                            eightUnprojectedRecords.end()),
-                 unprojectedExactBrep, unprojectedExactOutcome,
-                 unprojectedExact)
-                 && unprojectedExactOutcome.extractionWorkUnitsProcessed
-                        == unprojectedExact.maxExtractionWorkUnits
-                 && unprojectedExactOutcome.outputItemsAccounted
-                        == unprojectedExact.maxOutputItems,
-             "SAB single-pass candidate scan admits exact work/output budgets");
-
-    DRW_SabParseLimits unprojectedOver = unprojectedExact;
-    --unprojectedOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedUnprojectedBrep;
-    DRW_SabParseOutcome rejectedUnprojectedOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(eightUnprojectedRecords.begin(),
-                                            eightUnprojectedRecords.end()),
-                 rejectedUnprojectedBrep, rejectedUnprojectedOutcome,
-                 unprojectedOver)
-                 && rejectedUnprojectedBrep.empty()
-                 && rejectedUnprojectedOutcome.resourceLimitExceeded,
-             "SAB single-pass candidate scan refuses one work unit below its bound");
-
-    const std::vector<std::uint8_t> largerLoopCycleBytes =
-        repeatedLoopCycleSab(8u, 8u, 8u);
-    DRW_AcisBrep largerLoopCycleBrep;
-    DRW_SabParseOutcome largerLoopCycleOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(largerLoopCycleBytes.begin(),
-                                            largerLoopCycleBytes.end()),
-                 largerLoopCycleBrep, largerLoopCycleOutcome, decodeDefaults)
-                 && largerLoopCycleBrep.faces.size() == 8u
-                 && largerLoopCycleBrep.faces[0].loops.size() == 8u
-                 && largerLoopCycleBrep.faces[7].loops.size() == 8u
-                 && largerLoopCycleBrep.faces[0].loops[7].coedgeCount == 8
-                 && largerLoopCycleOutcome.extractionWorkUnitsProcessed
-                        > loopCycleOutcome.extractionWorkUnitsProcessed,
-             "SAB extraction bounds the generated shared 8x8 cycle workload");
-
-    DRW_SabParseLimits loopCycleExact = decodeDefaults;
-    loopCycleExact.maxInputBytes = loopCycleBytes.size();
-    loopCycleExact.maxRecords = loopCycleOutcome.recordsProcessed;
-    loopCycleExact.maxTags = loopCycleOutcome.tagsProcessed;
-    loopCycleExact.maxCumulativeStringBytes =
-        loopCycleOutcome.stringBytesAccounted;
-    loopCycleExact.maxGraphWorkUnits =
-        loopCycleOutcome.graphWorkUnitsProcessed;
-    loopCycleExact.maxGraphItems = loopCycleOutcome.graphItemsAccounted;
-    loopCycleExact.maxExtractionWorkUnits =
-        loopCycleOutcome.extractionWorkUnitsProcessed;
-    loopCycleExact.maxOutputItems = loopCycleOutcome.outputItemsAccounted;
-    loopCycleExact.maxTokenCapacityItems =
-        loopCycleOutcome.tokenCapacityItemsAccounted;
-    loopCycleExact.maxTypePartCapacityItems =
-        loopCycleOutcome.typePartCapacityPeakItems;
-    DRW_AcisBrep exactLoopCycleBrep;
-    DRW_SabParseOutcome exactLoopCycleOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(loopCycleBytes.begin(),
-                                            loopCycleBytes.end()),
-                 exactLoopCycleBrep, exactLoopCycleOutcome, loopCycleExact)
-                 && exactLoopCycleBrep.faces.size() == 4u
-                 && exactLoopCycleOutcome.extractionWorkUnitsProcessed
-                        == loopCycleExact.maxExtractionWorkUnits,
-             "SAB cyclic shared-reference extraction admits exact work budget");
-
-    DRW_SabParseLimits loopCycleOver = loopCycleExact;
-    --loopCycleOver.maxExtractionWorkUnits;
-    DRW_AcisBrep rejectedLoopCycleBrep;
-    DRW_SabParseOutcome rejectedLoopCycleOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(loopCycleBytes.begin(),
-                                            loopCycleBytes.end()),
-                 rejectedLoopCycleBrep, rejectedLoopCycleOutcome,
-                 loopCycleOver)
-                 && rejectedLoopCycleBrep.empty()
-                 && rejectedLoopCycleOutcome.resourceLimitExceeded
-                 && rejectedLoopCycleOutcome.complete,
-             "SAB cyclic revisits stop at one under the shared work budget");
-
-    DRW_SabParseLimits graphDecodeOver = decodeLimits;
-    graphDecodeOver.maxGraphItems = 0u;
-    DRW_SabParseOutcome graphDecodeOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
-                 decoded, graphDecodeOutcome, graphDecodeOver)
-                 && decoded.empty()
-                 && graphDecodeOutcome.resourceLimitExceeded
-                 && graphDecodeOutcome.complete,
-             "SAB convenience decoder reports graph-cap failure after valid framing");
-
-    DRW_SabParseLimits extractionDecodeOver = decodeLimits;
-    --extractionDecodeOver.maxExtractionWorkUnits;
-    DRW_SabParseOutcome extractionDecodeOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
-                 decoded, extractionDecodeOutcome, extractionDecodeOver)
-                 && decoded.empty()
-                 && extractionDecodeOutcome.resourceLimitExceeded
-                 && extractionDecodeOutcome.complete,
-             "SAB decoder rejects extraction revisits beyond their cap");
-
-    DRW_SabParseLimits outputDecodeOver = decodeLimits;
-    --outputDecodeOver.maxOutputItems;
-    DRW_SabParseOutcome outputDecodeOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
-                 decoded, outputDecodeOutcome, outputDecodeOver)
-                 && decoded.empty()
-                 && outputDecodeOutcome.resourceLimitExceeded
-                 && outputDecodeOutcome.complete,
-             "SAB decoder rejects projected output beyond its cap");
-
-    const std::vector<std::uint8_t> unresolvedVertexSab =
-        vertexSab(21800u, 3u, 99u);
-    DRW_AcisBrep unresolvedVertex;
-    DRW_SabParseOutcome unresolvedOutcome;
-    DRW_SabParseLimits unresolvedLimits;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                            unresolvedVertexSab.end()),
-                 unresolvedVertex, unresolvedOutcome, unresolvedLimits)
-                 && unresolvedVertex.vertices.size() == 1u
-                 && unresolvedVertex.diagnostics.size() == 1u,
-             "SAB projection keeps the bounded missing-point diagnostic");
-
-    const std::vector<std::uint8_t> resolvedVertexSab =
-        vertexSab(21800u, 3u, 0u);
-    DRW_AcisBrep resolvedVertex;
-    DRW_SabParseOutcome resolvedOutcome;
-    t.expect(drw_decodeAcisWireframeWithOutcome(
-                 std::vector<unsigned char>(resolvedVertexSab.begin(),
-                                            resolvedVertexSab.end()),
-                 resolvedVertex, resolvedOutcome)
-                 && resolvedVertex.diagnostics.empty()
-                 && unresolvedOutcome.outputItemsAccounted
-                        >= resolvedOutcome.outputItemsAccounted
-                 && unresolvedOutcome.outputItemsAccounted
-                            - resolvedOutcome.outputItemsAccounted
-                        == 2u,
-             "SAB diagnostic budget counts staging and published result slots");
-
-    DRW_SabParseLimits diagnosticExactLimits = unresolvedLimits;
-    diagnosticExactLimits.maxInputBytes = unresolvedVertexSab.size();
-    diagnosticExactLimits.maxRecords = unresolvedOutcome.recordsProcessed;
-    diagnosticExactLimits.maxTags = unresolvedOutcome.tagsProcessed;
-    diagnosticExactLimits.maxStringBytes = 29u;
-    diagnosticExactLimits.maxCumulativeStringBytes =
-        unresolvedOutcome.stringBytesAccounted;
-    diagnosticExactLimits.maxGraphWorkUnits =
-        unresolvedOutcome.graphWorkUnitsProcessed;
-    diagnosticExactLimits.maxGraphItems = unresolvedOutcome.graphItemsAccounted;
-    diagnosticExactLimits.maxExtractionWorkUnits =
-        unresolvedOutcome.extractionWorkUnitsProcessed;
-    diagnosticExactLimits.maxOutputItems = unresolvedOutcome.outputItemsAccounted;
-    DRW_AcisBrep diagnosticExactOutput;
-    DRW_SabParseOutcome diagnosticExactOutcome;
-    t.expect(drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                            unresolvedVertexSab.end()),
-                 diagnosticExactOutput, diagnosticExactOutcome,
-                 diagnosticExactLimits)
-                 && diagnosticExactOutput.diagnostics.size() == 1u
-                 && diagnosticExactOutcome.stringBytesAccounted
-                        == diagnosticExactLimits.maxCumulativeStringBytes
-                 && diagnosticExactOutcome.outputItemsAccounted
-                        == diagnosticExactLimits.maxOutputItems,
-             "SAB diagnostic construction admits exact work and string caps");
-
-    DRW_SabParseLimits diagnosticStringOver;
-    diagnosticStringOver.maxStringBytes = 28u;
-    DRW_SabParseOutcome diagnosticStringOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                            unresolvedVertexSab.end()),
-                 decoded, diagnosticStringOutcome, diagnosticStringOver)
-                 && decoded.empty()
-                 && diagnosticStringOutcome.resourceLimitExceeded
-                 && diagnosticStringOutcome.complete,
-             "SAB decoder pre-admits generated diagnostic string limits");
-
-    DRW_SabParseLimits diagnosticOutputOver = unresolvedLimits;
-    diagnosticOutputOver.maxOutputItems =
-        unresolvedOutcome.outputItemsAccounted - 1u;
-    DRW_SabParseOutcome diagnosticOutputOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                            unresolvedVertexSab.end()),
-                 decoded, diagnosticOutputOutcome, diagnosticOutputOver)
-                 && decoded.empty()
-                 && diagnosticOutputOutcome.resourceLimitExceeded
-                 && diagnosticOutputOutcome.complete,
-             "SAB decoder pre-admits diagnostic and geometry vector growth");
-
-    DRW_SabParseLimits decodeOver = exactLimits;
-    --decodeOver.maxInputBytes;
-    DRW_SabParseOutcome decodeOutcome;
-    t.expect(!drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
-                 decoded, decodeOutcome, decodeOver)
-                 && decoded.empty()
-                 && decodeOutcome.resourceLimitExceeded,
-             "SAB convenience decoder refuses an over-budget raw carrier");
 }
 
 void writeU32(std::string& bytes, std::size_t offset, std::uint32_t value) {
