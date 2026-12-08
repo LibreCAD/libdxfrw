@@ -1025,10 +1025,32 @@ EXTRA_DIST = \
     tests/split/dwg_entity_table_ref_diagnostic_part_01.inc \
     tests/split/dxf_whole_source_part_00.inc \
     tests/split/dxf_whole_source_part_01.inc \
+    tests/split/dxf_write_allocation_transaction_part_00.inc \
+    tests/split/dxf_write_allocation_transaction_part_01.inc \
+    tests/split/dxf_write_allocation_transaction_part_02.inc \
+    tests/split/dxf_write_allocation_transaction_part_03.inc \
+    tests/split/dxf_write_allocation_transaction_part_04.inc \
+    tests/split/dxf_write_allocation_transaction_part_05.inc \
+    tests/split/dxf_write_allocation_transaction_part_06.inc \
     tests/split/gbk_codepage_part_00.inc \
     tests/split/gbk_codepage_part_01.inc \
     tests/split/gbk_codepage_part_02.inc \
     tests/split/gbk_codepage_part_03.inc \
+    tests/split/hardening_part_00.inc \
+    tests/split/hardening_part_01.inc \
+    tests/split/hardening_part_02.inc \
+    tests/split/hardening_part_03.inc \
+    tests/split/hardening_part_04.inc \
+    tests/split/hardening_part_05.inc \
+    tests/split/hardening_part_06.inc \
+    tests/split/hardening_part_07.inc \
+    tests/split/hardening_part_08.inc \
+    tests/split/hardening_part_09.inc \
+    tests/split/hardening_part_10.inc \
+    tests/split/hardening_part_11.inc \
+    tests/split/hardening_part_12.inc \
+    tests/split/hardening_part_13.inc \
+    tests/split/hardening_part_14.inc \
     tests/split/table_content_dxf_part_00.inc \
     tests/split/table_content_dxf_part_01.inc \
     tests/split/table_content_dxf_part_02.inc \
@@ -1130,7 +1152,9 @@ EXTRA_DIST = \
     tools/split/tests/dwg_ac1024_layer_binding.manifest \
     tools/split/tests/dwg_entity_table_ref_diagnostic.manifest \
     tools/split/tests/dxf_whole_source.manifest \
+    tools/split/tests/dxf_write_allocation_transaction.manifest \
     tools/split/tests/gbk_codepage.manifest \
+    tools/split/tests/hardening.manifest \
     tools/split/tests/table_content_dxf.manifest \
     tools/split/tests/wave1.manifest \
     tools/split_cpp.py \

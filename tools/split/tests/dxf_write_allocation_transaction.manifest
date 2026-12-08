@@ -1,0 +1,11 @@
+source: tests/dxf_write_allocation_transaction_tests.cpp
+baseline: 8ea4992d05e8b7b42160b18ce5a74df09bace450
+prelude: 0
+limit: 2500
+tests/split/dxf_write_allocation_transaction_part_00.inc: 1-2125
+tests/split/dxf_write_allocation_transaction_part_01.inc: 2126-4134
+tests/split/dxf_write_allocation_transaction_part_02.inc: 4135-6258
+tests/split/dxf_write_allocation_transaction_part_03.inc: 6259-8094
+tests/split/dxf_write_allocation_transaction_part_04.inc: 8095-10076
+tests/split/dxf_write_allocation_transaction_part_05.inc: 10077-12004
+tests/split/dxf_write_allocation_transaction_part_06.inc: 12005-12680

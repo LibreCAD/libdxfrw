@@ -435,17 +435,28 @@ def main():
             after = []
             outputs = ([p.path for p in manifest.parts] + manifest.verify_paths
                        + manifest.verify_headers)
+            seen_parts = []
             for path in dict.fromkeys(outputs):
                 output = ROOT / path
                 limit = manifest.limit_for(path)
                 if len(output.read_text().splitlines()) > limit:
                     raise ValueError(f"{path} exceeds {limit} lines")
                 # Include fragments are compiled in their aggregator, so a
-                # fragment may reference an internal helper in another part.
-                # Clang still exposes its function bodies for the multiset
-                # comparison; the aggregator build checks semantic validity.
-                after.extend(clang.scan(
+                # fragment may reference an internal helper in an earlier
+                # part. Pre-include earlier fragments in source order while
+                # scanning the current fragment as the main file. This gives
+                # Clang the same declarations as the actual aggregator and
+                # still counts each function body only once.
+                part_clang = Clang(args.clang_arg)
+                part_clang.arguments.extend(["-iquote", str(origin.parent)])
+                if output.suffix == ".inc":
+                    for previous in seen_parts:
+                        if Path(previous).suffix == ".inc":
+                            part_clang.arguments.extend(
+                                ["-include", str(ROOT / previous)])
+                after.extend(part_clang.scan(
                     output, allow_diagnostics=output.suffix == ".inc").definitions)
+                seen_parts.append(path)
             old, new = hashes(before), hashes(after)
             if old != new:
                 raise ValueError(f"function bodies differ: {sum((old-new).values())} missing, "
