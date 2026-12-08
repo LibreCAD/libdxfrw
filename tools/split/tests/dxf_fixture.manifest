@@ -11,6 +11,16 @@ refactored: mlineLtypeAppIdXdataControls::runMlineEntityHandleProfiles
 refactored: mlineLtypeAppIdXdataControls::runMlineBlockLineProfiles
 refactored: mlineLtypeAppIdXdataControls::runMlineMixedSectionProfiles
 refactored: mlineLtypeAppIdXdataControls::runMlineGeometrySectionControls
+refactored: testMaterialRawCapture
+refactored: MaterialRawCaptureExpectations::MaterialRawCaptureExpectations
+refactored: runMaterialRawCaptureInputProfiles
+refactored: runMaterialRawCaptureFieldProfiles
+refactored: runMaterialRawCaptureGraphProfiles
+refactored: runTypedMaterialWriterProfiles
+verify: tests/split/dxf_fixture_material_input.inc
+verify: tests/split/dxf_fixture_material_fields.inc
+verify: tests/split/dxf_fixture_material_graph.inc
+verify: tests/split/dxf_fixture_typed_material_writer.inc
 limit: 2500
 tests/split/dxf_fixture_part_00.inc: 1-1844
 tests/split/dxf_fixture_part_01.inc: 1845-3766
@@ -53,4 +63,3 @@ tests/split/dxf_fixture_part_31.inc: 62780-64856
 tests/split/dxf_fixture_part_32.inc: 64857-67045
 tests/split/dxf_fixture_part_33.inc: 67046-68455
 tests/split/dxf_fixture_part_34.inc: 68456-70181
-exception: tests/split/dxf_fixture_part_27.inc 2800

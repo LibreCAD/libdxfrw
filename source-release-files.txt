@@ -1036,6 +1036,9 @@ tests/split/dwg_reader_matrix_part_11.inc
 tests/split/dwg_reader_matrix_part_12.inc
 tests/split/dwg_reader_matrix_part_13.inc
 tests/split/dwg_reader_matrix_part_14.inc
+tests/split/dxf_fixture_material_fields.inc
+tests/split/dxf_fixture_material_graph.inc
+tests/split/dxf_fixture_material_input.inc
 tests/split/dxf_fixture_part_00.inc
 tests/split/dxf_fixture_part_01.inc
 tests/split/dxf_fixture_part_02.inc
@@ -1077,6 +1080,7 @@ tests/split/dxf_fixture_part_31.inc
 tests/split/dxf_fixture_part_32.inc
 tests/split/dxf_fixture_part_33.inc
 tests/split/dxf_fixture_part_34.inc
+tests/split/dxf_fixture_typed_material_writer.inc
 tests/split/dxf_whole_source_part_00.inc
 tests/split/dxf_whole_source_part_01.inc
 tests/split/dxf_write_allocation_transaction_part_00.inc
