@@ -976,6 +976,220 @@ void dx_iface::addProxyEntity(const DRW_ProxyEntity& data) {
     retainTypedEntity<DRW_ProxyEntity>(std::move(retained));
 }
 
+namespace {
+
+bool parseSortEntsHandle(const DRW_Variant& value,
+                          std::uint32_t& handle) {
+    if (value.type() != DRW_Variant::STRING || value.c_str() == nullptr)
+        return false;
+    const std::string text(value.c_str());
+    if (text.empty() || text.size() > 8u)
+        return false;
+    std::uint32_t parsed = 0;
+    const auto result = std::from_chars(text.data(),
+                                        text.data() + text.size(),
+                                        parsed, 16);
+    if (result.ec != std::errc{}
+        || result.ptr != text.data() + text.size())
+        return false;
+    handle = parsed;
+    return true;
+}
+
+bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
+                             const DRW_SortEntsTable& table) {
+    if (raw.name != "SORTENTSTABLE" || raw.handle != table.handle
+        || raw.parentHandle != table.parentHandle || raw.groups.size() < 4u
+        || (raw.hasRawValues
+            && raw.rawValues.size() != raw.groups.size()))
+        return false;
+    bool body = false;
+    bool sawSelf = false;
+    bool sawParent = false;
+    bool sawObjectClass = false;
+    bool sawBlockOwner = false;
+    bool pendingEntity = false;
+    bool sawReactors = false;
+    bool sawXDictionary = false;
+    std::uint32_t pendingHandle = 0;
+    std::size_t pairIndex = 0;
+    for (std::size_t groupIndex = 0u;
+         groupIndex < raw.groups.size(); ++groupIndex) {
+        const DRW_Variant& group = raw.groups[groupIndex];
+        if (group.code() == 102) {
+            if (body || group.type() != DRW_Variant::STRING
+                || group.content.s == nullptr)
+                return false;
+            const std::string& marker = *group.content.s;
+            const bool reactors = marker == "{ACAD_REACTORS";
+            const bool xDictionary = marker == "{ACAD_XDICTIONARY";
+            if ((!reactors && !xDictionary)
+                || (reactors && sawReactors)
+                || (xDictionary && sawXDictionary))
+                return false;
+            const int referenceCode = reactors ? 330 : 360;
+            std::vector<std::uint32_t> references;
+            bool closed = false;
+            for (++groupIndex; groupIndex < raw.groups.size();
+                 ++groupIndex) {
+                const DRW_Variant& value = raw.groups[groupIndex];
+                if (value.code() == 102) {
+                    if (value.type() != DRW_Variant::STRING
+                        || value.content.s == nullptr
+                        || *value.content.s != "}")
+                        return false;
+                    closed = true;
+                    break;
+                }
+                std::uint32_t handle = 0u;
+                if (value.code() != referenceCode
+                    || !parseSortEntsHandle(value, handle))
+                    return false;
+                references.push_back(handle);
+            }
+            if (!closed)
+                return false;
+            if (reactors) {
+                if (references.empty()
+                    || references != table.reactorHandles)
+                    return false;
+                sawReactors = true;
+            } else {
+                if (references.size() != 1u
+                    || references.front() != table.xDictHandle)
+                    return false;
+                sawXDictionary = true;
+            }
+            continue;
+        }
+        if (group.code() == 100) {
+            if (group.type() != DRW_Variant::STRING
+                || group.c_str() == nullptr)
+                return false;
+            const std::string marker(group.c_str());
+            if (marker == "AcDbObject" && !body && !sawObjectClass) {
+                sawObjectClass = true;
+                continue;
+            }
+            if (marker != "AcDbSortentsTable" || body
+                || !sawSelf || !sawParent)
+                return false;
+            body = true;
+            continue;
+        }
+        if (group.code() == 5 && !body) {
+            std::uint32_t handle = 0;
+            if (sawSelf || !parseSortEntsHandle(group, handle)
+                || handle != table.handle)
+                return false;
+            sawSelf = true;
+            continue;
+        }
+        if (group.code() == 330) {
+            std::uint32_t handle = 0;
+            if (!parseSortEntsHandle(group, handle))
+                return false;
+            if (!body) {
+                if (sawParent || handle != table.parentHandle)
+                    return false;
+                sawParent = true;
+            } else {
+                if (sawBlockOwner || pendingEntity
+                    || pairIndex != 0u
+                    || handle != table.m_blockOwnerHandle)
+                    return false;
+                sawBlockOwner = true;
+            }
+            continue;
+        }
+        if (body && group.code() == 331) {
+            if (!sawBlockOwner || pendingEntity
+                || pairIndex >= table.m_entityHandles.size()
+                || !parseSortEntsHandle(group, pendingHandle)
+                || pendingHandle != table.m_entityHandles[pairIndex])
+                return false;
+            pendingEntity = true;
+            continue;
+        }
+        if (body && group.code() == 5) {
+            std::uint32_t sortKey = 0;
+            if (!pendingEntity || pairIndex >= table.m_sortHandles.size()
+                || !parseSortEntsHandle(group, sortKey)
+                || sortKey != table.m_sortHandles[pairIndex])
+                return false;
+            pendingEntity = false;
+            ++pairIndex;
+            continue;
+        }
+        // The bounded typed emitter below writes only the standard object
+        // header/subclass and SORTENTSTABLE pairs. Until every optional
+        // raw extension has a typed-equivalent proof, do not drop it.
+        return false;
+    }
+    return body && sawSelf && sawParent && sawBlockOwner
+        && !pendingEntity && pairIndex == table.m_entityHandles.size()
+        && pairIndex == table.m_sortHandles.size();
+}
+
+bool sortEntsGraphWorkWithinBounds(const dx_data& data,
+        std::size_t maxSourceRecords, std::size_t maxSortPairs,
+        std::size_t maxRawGroups, std::size_t& sourceEntityCount) {
+        std::size_t sourceRecords = 0;
+        std::size_t sourceEntities = 0;
+        std::size_t sortPairs = 0;
+        std::size_t rawGroups = 0;
+        const auto admitCount = [](std::size_t count, std::size_t limit,
+                                   std::size_t& total) {
+            if (count > limit || total > limit - count)
+                return false;
+            total += count;
+            return true;
+        };
+        const auto admitRawGroups = [&rawGroups, &admitCount, maxRawGroups](
+                std::size_t count) {
+            return admitCount(count, maxRawGroups, rawGroups);
+        };
+        if (!admitCount(data.sortEntsTables.size(), maxSourceRecords,
+                        sourceRecords)
+            || !admitCount(data.rawSortEntsTables.size(), maxSourceRecords,
+                           sourceRecords)
+            || !admitCount(data.dwgSortEntsMemberships.size(),
+                           maxSourceRecords, sourceRecords)
+            || !admitCount(data.blockRecords.size(), maxSourceRecords,
+                           sourceRecords)
+            || !admitCount(data.dictionaries.size(), maxSourceRecords,
+                           sourceRecords))
+            return false;
+        const auto inspectBlockCount = [&](const dx_ifaceBlock* block) {
+            return block != nullptr
+                && admitCount(1u, maxSourceRecords, sourceRecords)
+                && admitCount(block->ent.size(), maxSourceRecords,
+                              sourceRecords)
+                && admitCount(block->ent.size(), maxSourceRecords,
+                              sourceEntities);
+        };
+        if (!inspectBlockCount(data.mBlock))
+            return false;
+        for (const dx_ifaceBlock* block : data.blocks) {
+            if (!inspectBlockCount(block))
+                return false;
+        }
+        for (const DRW_SortEntsTable& table : data.sortEntsTables) {
+            if (!admitCount(table.m_entityHandles.size(), maxSortPairs,
+                            sortPairs))
+                return false;
+        }
+        for (const DRW_RawDxfObject& raw : data.rawSortEntsTables) {
+            if (!admitRawGroups(raw.groups.size()))
+                return false;
+        }
+
+        sourceEntityCount = sourceEntities;
+        return true;
+    }
+
+} // namespace
+
 bool dx_iface::validateSortEntsGraph(const dx_data& data, bool debug) {
     constexpr std::size_t kMaxSourceRecords = 1000000u;
     constexpr std::size_t kMaxSortPairs = 1000000u;
@@ -1024,208 +1238,12 @@ bool dx_iface::validateSortEntsGraph(const dx_data& data, bool debug) {
         && data.sourceFormat == dx_source_format::DXF)
         return reject();
 
-    const auto parseHandle = [](const DRW_Variant& value,
-                                std::uint32_t& handle) {
-        if (value.type() != DRW_Variant::STRING || value.c_str() == nullptr)
-            return false;
-        const std::string text(value.c_str());
-        if (text.empty() || text.size() > 8u)
-            return false;
-        std::uint32_t parsed = 0;
-        const auto result = std::from_chars(text.data(),
-                                            text.data() + text.size(),
-                                            parsed, 16);
-        if (result.ec != std::errc{}
-            || result.ptr != text.data() + text.size())
-            return false;
-        handle = parsed;
-        return true;
-    };
-    const auto rawMatchesTyped = [&parseHandle](
-            const DRW_RawDxfObject& raw, const DRW_SortEntsTable& table) {
-        if (raw.name != "SORTENTSTABLE" || raw.handle != table.handle
-            || raw.parentHandle != table.parentHandle || raw.groups.size() < 4u
-            || (raw.hasRawValues
-                && raw.rawValues.size() != raw.groups.size()))
-            return false;
-        bool body = false;
-        bool sawSelf = false;
-        bool sawParent = false;
-        bool sawObjectClass = false;
-        bool sawBlockOwner = false;
-        bool pendingEntity = false;
-        bool sawReactors = false;
-        bool sawXDictionary = false;
-        std::uint32_t pendingHandle = 0;
-        std::size_t pairIndex = 0;
-        for (std::size_t groupIndex = 0u;
-             groupIndex < raw.groups.size(); ++groupIndex) {
-            const DRW_Variant& group = raw.groups[groupIndex];
-            if (group.code() == 102) {
-                if (body || group.type() != DRW_Variant::STRING
-                    || group.content.s == nullptr)
-                    return false;
-                const std::string& marker = *group.content.s;
-                const bool reactors = marker == "{ACAD_REACTORS";
-                const bool xDictionary = marker == "{ACAD_XDICTIONARY";
-                if ((!reactors && !xDictionary)
-                    || (reactors && sawReactors)
-                    || (xDictionary && sawXDictionary))
-                    return false;
-                const int referenceCode = reactors ? 330 : 360;
-                std::vector<std::uint32_t> references;
-                bool closed = false;
-                for (++groupIndex; groupIndex < raw.groups.size();
-                     ++groupIndex) {
-                    const DRW_Variant& value = raw.groups[groupIndex];
-                    if (value.code() == 102) {
-                        if (value.type() != DRW_Variant::STRING
-                            || value.content.s == nullptr
-                            || *value.content.s != "}")
-                            return false;
-                        closed = true;
-                        break;
-                    }
-                    std::uint32_t handle = 0u;
-                    if (value.code() != referenceCode
-                        || !parseHandle(value, handle))
-                        return false;
-                    references.push_back(handle);
-                }
-                if (!closed)
-                    return false;
-                if (reactors) {
-                    if (references.empty()
-                        || references != table.reactorHandles)
-                        return false;
-                    sawReactors = true;
-                } else {
-                    if (references.size() != 1u
-                        || references.front() != table.xDictHandle)
-                        return false;
-                    sawXDictionary = true;
-                }
-                continue;
-            }
-            if (group.code() == 100) {
-                if (group.type() != DRW_Variant::STRING
-                    || group.c_str() == nullptr)
-                    return false;
-                const std::string marker(group.c_str());
-                if (marker == "AcDbObject" && !body && !sawObjectClass) {
-                    sawObjectClass = true;
-                    continue;
-                }
-                if (marker != "AcDbSortentsTable" || body
-                    || !sawSelf || !sawParent)
-                    return false;
-                body = true;
-                continue;
-            }
-            if (group.code() == 5 && !body) {
-                std::uint32_t handle = 0;
-                if (sawSelf || !parseHandle(group, handle)
-                    || handle != table.handle)
-                    return false;
-                sawSelf = true;
-                continue;
-            }
-            if (group.code() == 330) {
-                std::uint32_t handle = 0;
-                if (!parseHandle(group, handle))
-                    return false;
-                if (!body) {
-                    if (sawParent || handle != table.parentHandle)
-                        return false;
-                    sawParent = true;
-                } else {
-                    if (sawBlockOwner || pendingEntity
-                        || pairIndex != 0u
-                        || handle != table.m_blockOwnerHandle)
-                        return false;
-                    sawBlockOwner = true;
-                }
-                continue;
-            }
-            if (body && group.code() == 331) {
-                if (!sawBlockOwner || pendingEntity
-                    || pairIndex >= table.m_entityHandles.size()
-                    || !parseHandle(group, pendingHandle)
-                    || pendingHandle != table.m_entityHandles[pairIndex])
-                    return false;
-                pendingEntity = true;
-                continue;
-            }
-            if (body && group.code() == 5) {
-                std::uint32_t sortKey = 0;
-                if (!pendingEntity || pairIndex >= table.m_sortHandles.size()
-                    || !parseHandle(group, sortKey)
-                    || sortKey != table.m_sortHandles[pairIndex])
-                    return false;
-                pendingEntity = false;
-                ++pairIndex;
-                continue;
-            }
-            // The bounded typed emitter below writes only the standard object
-            // header/subclass and SORTENTSTABLE pairs. Until every optional
-            // raw extension has a typed-equivalent proof, do not drop it.
-            return false;
-        }
-        return body && sawSelf && sawParent && sawBlockOwner
-            && !pendingEntity && pairIndex == table.m_entityHandles.size()
-            && pairIndex == table.m_sortHandles.size();
-    };
-
     try {
         validationStage = "aggregate graph-work bounds";
-        std::size_t sourceRecords = 0;
         std::size_t sourceEntities = 0;
-        std::size_t sortPairs = 0;
-        std::size_t rawGroups = 0;
-        const auto admitCount = [](std::size_t count, std::size_t limit,
-                                   std::size_t& total) {
-            if (count > limit || total > limit - count)
-                return false;
-            total += count;
-            return true;
-        };
-        const auto admitRawGroups = [&rawGroups, &admitCount](std::size_t count) {
-            return admitCount(count, kMaxRawGroups, rawGroups);
-        };
-        if (!admitCount(data.sortEntsTables.size(), kMaxSourceRecords,
-                        sourceRecords)
-            || !admitCount(data.rawSortEntsTables.size(), kMaxSourceRecords,
-                           sourceRecords)
-            || !admitCount(data.dwgSortEntsMemberships.size(),
-                           kMaxSourceRecords, sourceRecords)
-            || !admitCount(data.blockRecords.size(), kMaxSourceRecords,
-                           sourceRecords)
-            || !admitCount(data.dictionaries.size(), kMaxSourceRecords,
-                           sourceRecords))
+        if (!sortEntsGraphWorkWithinBounds(data, kMaxSourceRecords,
+                kMaxSortPairs, kMaxRawGroups, sourceEntities))
             return reject();
-        const auto inspectBlockCount = [&](const dx_ifaceBlock* block) {
-            return block != nullptr
-                && admitCount(1u, kMaxSourceRecords, sourceRecords)
-                && admitCount(block->ent.size(), kMaxSourceRecords,
-                              sourceRecords)
-                && admitCount(block->ent.size(), kMaxSourceRecords,
-                              sourceEntities);
-        };
-        if (!inspectBlockCount(data.mBlock))
-            return reject();
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (!inspectBlockCount(block))
-                return reject();
-        }
-        for (const DRW_SortEntsTable& table : data.sortEntsTables) {
-            if (!admitCount(table.m_entityHandles.size(), kMaxSortPairs,
-                            sortPairs))
-                return reject();
-        }
-        for (const DRW_RawDxfObject& raw : data.rawSortEntsTables) {
-            if (!admitRawGroups(raw.groups.size()))
-                return reject();
-        }
 
         validationStage = "DWG receipt identity index";
         std::unordered_map<std::uint32_t,
@@ -1477,7 +1495,7 @@ bool dx_iface::validateSortEntsGraph(const dx_data& data, bool debug) {
             validationStage = "DXF raw table companion agreement";
             const auto raw = rawByHandle.find(table.handle);
             if (raw != rawByHandle.end()) {
-                if (!rawMatchesTyped(*raw->second, table)) {
+                if (!rawSortEntsMatchesTyped(*raw->second, table)) {
                     if (debug) {
                         std::cerr << "  SORTENTSTABLE raw mismatch handle="
                                   << table.handle << " name="
