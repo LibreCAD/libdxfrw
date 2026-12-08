@@ -101,6 +101,241 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
+namespace {
+bool dxfProxyGraphicsPolicyPreserved(
+        const dx_data* cData, DRW::Version v,
+        dx_dxfProxyGraphicsPolicy proxyGraphicsPolicy) {
+    if (proxyGraphicsPolicy
+        == dx_dxfProxyGraphicsPolicy::FailIfNotPreserved) {
+        std::size_t typedEntitiesWithProxyGraphics = 0;
+        std::uint32_t firstProxyEntityHandle = DRW::NoHandle;
+        const auto authorizedForTarget = [cData, v](const DRW_Entity& entity) {
+            const DRW_ProxyGraphicsProvenance& provenance =
+                entity.proxyGraphicsProvenance();
+            const bool remappableMLeader = entity.eType == DRW::MLEADER
+                && provenance.origin == DRW_ProxyGraphicsOrigin::ParsedDwg
+                && provenance.encoding
+                       == DRW_ProxyGraphicsEncoding::DwgBitStream
+                && provenance.sourceVersion == DRW::AC1021
+                && provenance.sourceCodePage.empty()
+                && provenance.countCode == 0
+                && !provenance.resourceIndicesRemappedForDxf;
+            if ((!provenance.replayAuthorized && !remappableMLeader)
+                || entity.numProxyGraph <= 0
+                || entity.proxyGraphics.empty()
+                || entity.proxyGraphics.size()
+                       != static_cast<std::size_t>(entity.numProxyGraph)
+                || provenance.declaredByteCount != entity.proxyGraphics.size()
+                || provenance.sourceVersion != v
+                || provenance.sourceVersion < DRW::AC1014
+                || provenance.sourceVersion > DRW::AC1032)
+                return false;
+            if (entity.eType == DRW::TABLE)
+                return provenance.origin == DRW_ProxyGraphicsOrigin::ParsedDwg
+                    && provenance.encoding
+                           == DRW_ProxyGraphicsEncoding::DwgBitStream
+                    && provenance.sourceCodePage.empty()
+                    && provenance.countCode == 0;
+            if (entity.eType == DRW::INSERT
+                && typeid(entity) == typeid(DRW_Insert)) {
+                if (provenance.origin != DRW_ProxyGraphicsOrigin::ParsedDwg
+                    || provenance.encoding
+                           != DRW_ProxyGraphicsEncoding::DwgBitStream
+                    || !provenance.sourceCodePage.empty()
+                    || provenance.countCode != 0)
+                    return false;
+                const DRW_ProxyGraphicDecodeResult inspection =
+                    DRW_ProxyGraphicDecoder::inspect(entity.proxyGraphics);
+                return inspection.completed()
+                    && inspection.consumedByteCount
+                        == entity.proxyGraphics.size();
+            }
+            if (entity.eType == DRW::MLEADER)
+            {
+                if (cData == nullptr || v != DRW::AC1021
+                    || cData->sourceFormat != dx_source_format::DWG
+                    || cData->sourceVersion != DRW::AC1021
+                    || !cData->dwgProxyResourceOrderCaptured
+                    || cData->dwgProxyResourceOrderCaptureFailed
+                    || provenance.origin != DRW_ProxyGraphicsOrigin::ParsedDwg
+                    || provenance.encoding
+                           != DRW_ProxyGraphicsEncoding::DwgBitStream
+                    || !provenance.sourceCodePage.empty()
+                    || provenance.countCode != 0
+                    || provenance.resourceIndicesRemappedForDxf)
+                    return false;
+                try {
+                    std::vector<std::string> targetLayerNames;
+                    targetLayerNames.reserve(cData->layers.size() + 1u);
+                    bool hasLayerZero = false;
+                    for (const DRW_Layer& layer : cData->layers) {
+                        targetLayerNames.push_back(layer.name);
+                        hasLayerZero = hasLayerZero || layer.name == "0";
+                    }
+                    if (!hasLayerZero)
+                        targetLayerNames.emplace_back("0");
+                    std::string remapped;
+                    std::size_t layerReferences = 0u;
+                    std::size_t linetypeReferences = 0u;
+                    return DRW_ProxyGraphicDecoder::remapResourceIndices(
+                               entity.proxyGraphics,
+                               cData->dwgProxyLayerNameOrder,
+                               targetLayerNames,
+                               cData->dwgProxyLinetypeNameOrder, {}, remapped,
+                               layerReferences, linetypeReferences)
+                        && layerReferences != 0u
+                        && remapped.size()
+                            <= static_cast<std::size_t>(
+                                   std::numeric_limits<int>::max());
+                } catch (...) {
+                    return false;
+                }
+            }
+            if (provenance.countCode
+                != (v >= DRW::AC1024 ? 160 : 92))
+                return false;
+            switch (entity.eType) {
+            case DRW::LINE:
+            case DRW::POINT:
+            case DRW::CIRCLE:
+            case DRW::ARC:
+            case DRW::ELLIPSE:
+                return true;
+            default:
+                return false;
+            }
+        };
+        const auto inspectBlock = [&](const dx_ifaceBlock* block) {
+            if (block == nullptr)
+                return;
+            for (const DRW_Entity* entity : block->ent) {
+                if (entity == nullptr
+                    || (entity->numProxyGraph == 0
+                        && entity->proxyGraphics.empty()))
+                    continue;
+                if (authorizedForTarget(*entity))
+                    continue;
+                if (typedEntitiesWithProxyGraphics == 0)
+                    firstProxyEntityHandle = entity->handle;
+                ++typedEntitiesWithProxyGraphics;
+            }
+        };
+        inspectBlock(cData->mBlock);
+        for (const dx_ifaceBlock* block : cData->blocks)
+            inspectBlock(block);
+        if (typedEntitiesWithProxyGraphics != 0) {
+            try {
+                std::cerr << "DXF export preflight failed: "
+                             "typed-proxy-graphics-not-preserved"
+                          << " count=" << typedEntitiesWithProxyGraphics
+                          << " firstHandle=" << firstProxyEntityHandle << '\n';
+            } catch (...) {
+                // Reporting is advisory; it cannot authorize lossy output.
+            }
+            return false;
+        }
+    }
+    return true;
+}
+bool dxfDataLinkOutputGraphClosed(
+        const dx_data* cData, bool debug, bool requireResolvedOwners) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    std::unordered_map<std::uint32_t, std::size_t> dataLinkHandleCounts;
+    bool dataLinkReactorGraphClosed = true;
+    try {
+        dataLinkHandleCounts.reserve(cData->dataLinks.size());
+        for (const DRW_DataLink& link : cData->dataLinks)
+            ++dataLinkHandleCounts[link.handle];
+        for (const DRW_DataLink& link : cData->dataLinks) {
+            for (const std::uint32_t reactor : link.reactorHandles) {
+                const auto target = dataLinkHandleCounts.find(reactor);
+                if (reactor == 0u || reactor == DRW::NoHandle
+                    || target == dataLinkHandleCounts.end()
+                    || target->second != 1u) {
+                    dataLinkReactorGraphClosed = false;
+                    break;
+                }
+            }
+            if (!dataLinkReactorGraphClosed)
+                break;
+        }
+    } catch (...) {
+        dataLinkReactorGraphClosed = false;
+    }
+    if (!dataLinkReactorGraphClosed) {
+        reportPreflightFailure(
+            "DATALINK reactor target is not a unique emitted DATALINK");
+        return false;
+    }
+    bool tableContentDataLinkGraphClosed = true;
+    for (const DRW_TableContentObject& content : cData->tableContents) {
+        if ((cData->sourceFormat == dx_source_format::DWG
+             && !content.m_semanticContentComplete)
+            || content.m_content.m_columns.size() > 1000u
+            || content.m_content.m_rows.size() > 10000u) {
+            tableContentDataLinkGraphClosed = false;
+            break;
+        }
+        for (const DRW_TableRow& row : content.m_content.m_rows) {
+            if (row.m_cells.size()
+                != content.m_content.m_columns.size()) {
+                tableContentDataLinkGraphClosed = false;
+                break;
+            }
+            for (const DRW_TableCell& cell : row.m_cells) {
+                if (!cell.m_hasLinkedData)
+                    continue;
+                const auto target = dataLinkHandleCounts.find(
+                    cell.m_dataLinkHandle);
+                if (cell.m_dataLinkHandle == 0u
+                    || cell.m_dataLinkHandle == DRW::NoHandle
+                    || target == dataLinkHandleCounts.end()
+                    || target->second != 1u) {
+                    tableContentDataLinkGraphClosed = false;
+                    break;
+                }
+            }
+            if (!tableContentDataLinkGraphClosed)
+                break;
+        }
+        if (!tableContentDataLinkGraphClosed)
+            break;
+    }
+    if (!tableContentDataLinkGraphClosed) {
+        reportPreflightFailure(
+            "TABLECONTENT linked cell lacks one emitted DATALINK target or complete DWG semantics");
+        return false;
+    }
+    if (std::any_of(cData->dataLinks.begin(), cData->dataLinks.end(),
+            [](const DRW_DataLink& link) {
+                // This first adapter route admits only connection metadata
+                // and reactor edges closed over the emitted DATALINK set.
+                // Custom targets, hard-owner, extension dictionaries and
+                // XDATA remain refused until their output closure is planned.
+                return link.handle == 0 || link.handle == DRW::NoHandle
+                    || link.m_dataAdapter.empty()
+                    || link.m_customDataCount != 0
+                    || !link.m_customData.empty()
+                    || link.m_hardOwnerHandle != 0
+                    || (link.parentHandle != 0
+                        && link.parentHandle
+                            != DRW::DwgNamedObjectsDictionaryHandle)
+                    || link.xDictHandle != 0
+                    || !link.appData.empty() || !link.extData.empty();
+            })) {
+        reportPreflightFailure(
+            "DATALINK profile has unresolved owner/custom-data/hard-owner/extension-dictionary/XDATA edges");
+        return false;
+    }
+    return true;
+}
+}  // namespace
+
 bool dx_iface::prepareDxfExportPreflight(
         dx_data* cData, DRW::Version v, bool binary, bool debug,
         bool requireResolvedOwners,
@@ -1292,223 +1527,12 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             return false;
         }
     }
-    if (proxyGraphicsPolicy
-        == dx_dxfProxyGraphicsPolicy::FailIfNotPreserved) {
-        std::size_t typedEntitiesWithProxyGraphics = 0;
-        std::uint32_t firstProxyEntityHandle = DRW::NoHandle;
-        const auto authorizedForTarget = [this, v](const DRW_Entity& entity) {
-            const DRW_ProxyGraphicsProvenance& provenance =
-                entity.proxyGraphicsProvenance();
-            const bool remappableMLeader = entity.eType == DRW::MLEADER
-                && provenance.origin == DRW_ProxyGraphicsOrigin::ParsedDwg
-                && provenance.encoding
-                       == DRW_ProxyGraphicsEncoding::DwgBitStream
-                && provenance.sourceVersion == DRW::AC1021
-                && provenance.sourceCodePage.empty()
-                && provenance.countCode == 0
-                && !provenance.resourceIndicesRemappedForDxf;
-            if ((!provenance.replayAuthorized && !remappableMLeader)
-                || entity.numProxyGraph <= 0
-                || entity.proxyGraphics.empty()
-                || entity.proxyGraphics.size()
-                       != static_cast<std::size_t>(entity.numProxyGraph)
-                || provenance.declaredByteCount != entity.proxyGraphics.size()
-                || provenance.sourceVersion != v
-                || provenance.sourceVersion < DRW::AC1014
-                || provenance.sourceVersion > DRW::AC1032)
-                return false;
-            if (entity.eType == DRW::TABLE)
-                return provenance.origin == DRW_ProxyGraphicsOrigin::ParsedDwg
-                    && provenance.encoding
-                           == DRW_ProxyGraphicsEncoding::DwgBitStream
-                    && provenance.sourceCodePage.empty()
-                    && provenance.countCode == 0;
-            if (entity.eType == DRW::INSERT
-                && typeid(entity) == typeid(DRW_Insert)) {
-                if (provenance.origin != DRW_ProxyGraphicsOrigin::ParsedDwg
-                    || provenance.encoding
-                           != DRW_ProxyGraphicsEncoding::DwgBitStream
-                    || !provenance.sourceCodePage.empty()
-                    || provenance.countCode != 0)
-                    return false;
-                const DRW_ProxyGraphicDecodeResult inspection =
-                    DRW_ProxyGraphicDecoder::inspect(entity.proxyGraphics);
-                return inspection.completed()
-                    && inspection.consumedByteCount
-                        == entity.proxyGraphics.size();
-            }
-            if (entity.eType == DRW::MLEADER)
-            {
-                if (cData == nullptr || v != DRW::AC1021
-                    || cData->sourceFormat != dx_source_format::DWG
-                    || cData->sourceVersion != DRW::AC1021
-                    || !cData->dwgProxyResourceOrderCaptured
-                    || cData->dwgProxyResourceOrderCaptureFailed
-                    || provenance.origin != DRW_ProxyGraphicsOrigin::ParsedDwg
-                    || provenance.encoding
-                           != DRW_ProxyGraphicsEncoding::DwgBitStream
-                    || !provenance.sourceCodePage.empty()
-                    || provenance.countCode != 0
-                    || provenance.resourceIndicesRemappedForDxf)
-                    return false;
-                try {
-                    std::vector<std::string> targetLayerNames;
-                    targetLayerNames.reserve(cData->layers.size() + 1u);
-                    bool hasLayerZero = false;
-                    for (const DRW_Layer& layer : cData->layers) {
-                        targetLayerNames.push_back(layer.name);
-                        hasLayerZero = hasLayerZero || layer.name == "0";
-                    }
-                    if (!hasLayerZero)
-                        targetLayerNames.emplace_back("0");
-                    std::string remapped;
-                    std::size_t layerReferences = 0u;
-                    std::size_t linetypeReferences = 0u;
-                    return DRW_ProxyGraphicDecoder::remapResourceIndices(
-                               entity.proxyGraphics,
-                               cData->dwgProxyLayerNameOrder,
-                               targetLayerNames,
-                               cData->dwgProxyLinetypeNameOrder, {}, remapped,
-                               layerReferences, linetypeReferences)
-                        && layerReferences != 0u
-                        && remapped.size()
-                            <= static_cast<std::size_t>(
-                                   std::numeric_limits<int>::max());
-                } catch (...) {
-                    return false;
-                }
-            }
-            if (provenance.countCode
-                != (v >= DRW::AC1024 ? 160 : 92))
-                return false;
-            switch (entity.eType) {
-            case DRW::LINE:
-            case DRW::POINT:
-            case DRW::CIRCLE:
-            case DRW::ARC:
-            case DRW::ELLIPSE:
-                return true;
-            default:
-                return false;
-            }
-        };
-        const auto inspectBlock = [&](const dx_ifaceBlock* block) {
-            if (block == nullptr)
-                return;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr
-                    || (entity->numProxyGraph == 0
-                        && entity->proxyGraphics.empty()))
-                    continue;
-                if (authorizedForTarget(*entity))
-                    continue;
-                if (typedEntitiesWithProxyGraphics == 0)
-                    firstProxyEntityHandle = entity->handle;
-                ++typedEntitiesWithProxyGraphics;
-            }
-        };
-        inspectBlock(cData->mBlock);
-        for (const dx_ifaceBlock* block : cData->blocks)
-            inspectBlock(block);
-        if (typedEntitiesWithProxyGraphics != 0) {
-            try {
-                std::cerr << "DXF export preflight failed: "
-                             "typed-proxy-graphics-not-preserved"
-                          << " count=" << typedEntitiesWithProxyGraphics
-                          << " firstHandle=" << firstProxyEntityHandle << '\n';
-            } catch (...) {
-                // Reporting is advisory; it cannot authorize lossy output.
-            }
-            return false;
-        }
-    }
-    std::unordered_map<std::uint32_t, std::size_t> dataLinkHandleCounts;
-    bool dataLinkReactorGraphClosed = true;
-    try {
-        dataLinkHandleCounts.reserve(cData->dataLinks.size());
-        for (const DRW_DataLink& link : cData->dataLinks)
-            ++dataLinkHandleCounts[link.handle];
-        for (const DRW_DataLink& link : cData->dataLinks) {
-            for (const std::uint32_t reactor : link.reactorHandles) {
-                const auto target = dataLinkHandleCounts.find(reactor);
-                if (reactor == 0u || reactor == DRW::NoHandle
-                    || target == dataLinkHandleCounts.end()
-                    || target->second != 1u) {
-                    dataLinkReactorGraphClosed = false;
-                    break;
-                }
-            }
-            if (!dataLinkReactorGraphClosed)
-                break;
-        }
-    } catch (...) {
-        dataLinkReactorGraphClosed = false;
-    }
-    if (!dataLinkReactorGraphClosed) {
-        reportPreflightFailure(
-            "DATALINK reactor target is not a unique emitted DATALINK");
+    if (!dxfProxyGraphicsPolicyPreserved(
+            cData, v, proxyGraphicsPolicy))
         return false;
-    }
-    bool tableContentDataLinkGraphClosed = true;
-    for (const DRW_TableContentObject& content : cData->tableContents) {
-        if ((cData->sourceFormat == dx_source_format::DWG
-             && !content.m_semanticContentComplete)
-            || content.m_content.m_columns.size() > 1000u
-            || content.m_content.m_rows.size() > 10000u) {
-            tableContentDataLinkGraphClosed = false;
-            break;
-        }
-        for (const DRW_TableRow& row : content.m_content.m_rows) {
-            if (row.m_cells.size()
-                != content.m_content.m_columns.size()) {
-                tableContentDataLinkGraphClosed = false;
-                break;
-            }
-            for (const DRW_TableCell& cell : row.m_cells) {
-                if (!cell.m_hasLinkedData)
-                    continue;
-                const auto target = dataLinkHandleCounts.find(
-                    cell.m_dataLinkHandle);
-                if (cell.m_dataLinkHandle == 0u
-                    || cell.m_dataLinkHandle == DRW::NoHandle
-                    || target == dataLinkHandleCounts.end()
-                    || target->second != 1u) {
-                    tableContentDataLinkGraphClosed = false;
-                    break;
-                }
-            }
-            if (!tableContentDataLinkGraphClosed)
-                break;
-        }
-        if (!tableContentDataLinkGraphClosed)
-            break;
-    }
-    if (!tableContentDataLinkGraphClosed) {
-        reportPreflightFailure(
-            "TABLECONTENT linked cell lacks one emitted DATALINK target or complete DWG semantics");
+    if (!dxfDataLinkOutputGraphClosed(
+            cData, debug, requireResolvedOwners))
         return false;
-    }
-    if (std::any_of(cData->dataLinks.begin(), cData->dataLinks.end(),
-            [](const DRW_DataLink& link) {
-                // This first adapter route admits only connection metadata
-                // and reactor edges closed over the emitted DATALINK set.
-                // Custom targets, hard-owner, extension dictionaries and
-                // XDATA remain refused until their output closure is planned.
-                return link.handle == 0 || link.handle == DRW::NoHandle
-                    || link.m_dataAdapter.empty()
-                    || link.m_customDataCount != 0
-                    || !link.m_customData.empty()
-                    || link.m_hardOwnerHandle != 0
-                    || (link.parentHandle != 0
-                        && link.parentHandle
-                            != DRW::DwgNamedObjectsDictionaryHandle)
-                    || link.xDictHandle != 0
-                    || !link.appData.empty() || !link.extData.empty();
-            })) {
-        reportPreflightFailure(
-            "DATALINK profile has unresolved owner/custom-data/hard-owner/extension-dictionary/XDATA edges");
-        return false;
-    }
     if (cData->rawDxfEntityCaptureFailed) {
         reportPreflightFailure(
             "opaque DXF entity capture incomplete (owner, record, group, byte, or allocation limit)");
