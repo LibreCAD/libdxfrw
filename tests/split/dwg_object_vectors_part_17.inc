@@ -1,0 +1,1580 @@
+namespace {
+void testDictionaryWithDefaultHandleRole(TestContext& t) {
+    std::vector<std::uint8_t> validBytes;
+    const bool validFrameBuilt =
+        makeDictionaryWithDefaultHandleRoleFrame(false, validBytes);
+    t.expect(validFrameBuilt,
+             "DICTIONARYWDFLT generated hard-pointer frame builds");
+    if (validFrameBuilt) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, false);
+        dwgBuffer input(validBytes.data(), validBytes.size(), &codec);
+        DictionaryWithDefaultCodecProbe parsed;
+        const bool read = parsed.parseDwg(DRW::AC1015, &input);
+        t.expect(read && input.isGood() && parsed.hasCompleteDwgEntries()
+                     && parsed.handle == 0x550u
+                     && parsed.m_defaultEntryHandle == 0x551u
+                     && parsed.m_entries.size() == 1u
+                     && parsed.m_entries.front().m_name == "Default"
+                     && parsed.m_entries.front().m_handle == 0x551u,
+                 "DICTIONARYWDFLT accepts its ODA hard-pointer default entry");
+        const dwgHandle sentinel = input.getHandle();
+        t.expect(input.isGood() && sentinel.code == DRW::DwgSoftPointer
+                     && sentinel.ref == 0x552u,
+                 "DICTIONARYWDFLT default-handle role check preserves stream alignment");
+    }
+
+    std::vector<std::uint8_t> wrongRoleBytes;
+    const bool wrongRoleFrameBuilt =
+        makeDictionaryWithDefaultHandleRoleFrame(true, wrongRoleBytes);
+    t.expect(wrongRoleFrameBuilt,
+             "DICTIONARYWDFLT generated wrong-role frame builds");
+    if (wrongRoleFrameBuilt) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, false);
+        dwgBuffer input(wrongRoleBytes.data(), wrongRoleBytes.size(), &codec);
+        DictionaryWithDefaultCodecProbe rejected;
+        rejected.m_defaultEntryHandle = 0xDEADu;
+        rejected.m_entries.push_back({"stale", 0xDEADu});
+        const bool read = rejected.parseDwg(DRW::AC1015, &input);
+        t.expect(!read && !input.isGood()
+                     && rejected.m_defaultEntryHandle == 0u
+                     && rejected.m_entries.empty()
+                     && !rejected.hasCompleteDwgEntries(),
+                 "DICTIONARYWDFLT rejects soft-pointer default and rolls back typed state");
+    }
+}
+
+void testDictionaryWithDefaultDwgEncodeAllocationRollback(TestContext& t) {
+    for (const DRW::Version version : {DRW::AC1012, DRW::AC1015,
+                                       DRW::AC1018, DRW::AC1021,
+                                       DRW::AC1024, DRW::AC1027,
+                                       DRW::AC1032}) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        DictionaryWithDefaultCodecProbe source;
+        source.handle = 0x550u;
+        source.parentHandle = 0x500u;
+        source.cloning = 1u;
+        source.hardOwner = 1u;
+        source.m_entries.push_back({"Default", 0x551u});
+        source.m_defaultEntryHandle = 0x551u;
+
+        dwgHandle seedHandle;
+        seedHandle.code = DRW::DwgSoftPointer;
+        seedHandle.rawCode = DRW::DwgSoftPointer;
+        seedHandle.size = 1u;
+        seedHandle.ref = 0xAAu;
+        seedHandle.ref64 = 0xAAu;
+        dwgBufferW expectedBody(&codec), expectedStrings(&codec),
+            expectedHandles(&codec);
+        expectedBody.putRawChar8(0x5Au);
+        expectedStrings.putVariableText(version, "retry-string-sentinel");
+        expectedHandles.putHandle(seedHandle);
+        DictionaryWithDefaultCodecProbe cleanSource = source;
+        const bool expectedEncoded = cleanSource.encodeDwg(
+            version, &expectedBody, &expectedStrings, &expectedHandles);
+        t.expect(expectedEncoded,
+                 "DICTIONARYWDFLT clean allocation baseline encodes in "
+                     + std::to_string(static_cast<int>(version)));
+        if (!expectedEncoded)
+            continue;
+
+        unsigned failures = 0u;
+        bool reachedFailureFreeOffset = false;
+        bool rollbackAndRetry = true;
+        for (long failAt = 0; failAt < 256; ++failAt) {
+            DictionaryWithDefaultCodecProbe attempt = source;
+            dwgBufferW body(&codec), strings(&codec), handles(&codec);
+            body.putRawChar8(0x5Au);
+            strings.putVariableText(version, "retry-string-sentinel");
+            handles.putHandle(seedHandle);
+            const auto bodyBefore = body.data();
+            const auto stringsBefore = strings.data();
+            const auto handlesBefore = handles.data();
+            const auto bodyOccurrencesBefore =
+                body.handleOccurrences().size();
+            const auto stringsOccurrencesBefore =
+                strings.handleOccurrences().size();
+            const auto handlesOccurrencesBefore =
+                handles.handleOccurrences().size();
+            const auto bodyBitsBefore = body.bitCount();
+            const auto stringsBitsBefore = strings.bitCount();
+            const auto handlesBitsBefore = handles.bitCount();
+
+            allocationFailureCountdown = failAt;
+            bool encoded = false;
+            bool threw = false;
+            try {
+                encoded = attempt.encodeDwg(
+                    version, &body, &strings, &handles);
+            } catch (const std::bad_alloc&) {
+                threw = true;
+            }
+            const long countdownAfter = allocationFailureCountdown.exchange(-1);
+            if (countdownAfter >= 0) {
+                reachedFailureFreeOffset = encoded && !threw
+                    && body.data() == expectedBody.data()
+                    && strings.data() == expectedStrings.data()
+                    && handles.data() == expectedHandles.data()
+                    && body.handleOccurrences().size()
+                        == expectedBody.handleOccurrences().size()
+                    && strings.handleOccurrences().size()
+                        == expectedStrings.handleOccurrences().size()
+                    && handles.handleOccurrences().size()
+                        == expectedHandles.handleOccurrences().size()
+                    && body.bitCount() == expectedBody.bitCount()
+                    && strings.bitCount() == expectedStrings.bitCount()
+                    && handles.bitCount() == expectedHandles.bitCount();
+                break;
+            }
+
+            ++failures;
+            const bool rolledBack = !encoded && !threw
+                && body.data() == bodyBefore
+                && strings.data() == stringsBefore
+                && handles.data() == handlesBefore
+                && body.handleOccurrences().size() == bodyOccurrencesBefore
+                && strings.handleOccurrences().size()
+                    == stringsOccurrencesBefore
+                && handles.handleOccurrences().size()
+                    == handlesOccurrencesBefore
+                && body.bitCount() == bodyBitsBefore
+                && strings.bitCount() == stringsBitsBefore
+                && handles.bitCount() == handlesBitsBefore;
+            const bool retried = attempt.encodeDwg(
+                    version, &body, &strings, &handles)
+                && body.data() == expectedBody.data()
+                && strings.data() == expectedStrings.data()
+                && handles.data() == expectedHandles.data()
+                && body.handleOccurrences().size()
+                    == expectedBody.handleOccurrences().size()
+                && strings.handleOccurrences().size()
+                    == expectedStrings.handleOccurrences().size()
+                && handles.handleOccurrences().size()
+                    == expectedHandles.handleOccurrences().size()
+                && body.bitCount() == expectedBody.bitCount()
+                && strings.bitCount() == expectedStrings.bitCount()
+                && handles.bitCount() == expectedHandles.bitCount();
+            rollbackAndRetry = rollbackAndRetry && rolledBack && retried;
+            if (!rollbackAndRetry)
+                break;
+        }
+        allocationFailureCountdown = -1;
+        t.expect(failures > 0u && reachedFailureFreeOffset
+                     && rollbackAndRetry,
+                 "DICTIONARYWDFLT allocation rollback and same-object retry in "
+                     + std::to_string(static_cast<int>(version))
+                     + " across " + std::to_string(failures)
+                     + " reached failure offsets");
+        const char *const versionName = version == DRW::AC1012 ? "AC1012"
+            : version == DRW::AC1015 ? "AC1015"
+            : version == DRW::AC1018 ? "AC1018"
+            : version == DRW::AC1021 ? "AC1021"
+            : version == DRW::AC1024 ? "AC1024"
+            : version == DRW::AC1027 ? "AC1027" : "AC1032";
+        std::cout << "DICTIONARYWDFLT " << versionName << ": " << failures
+                  << " allocation failures reached; "
+                  << (reachedFailureFreeOffset ? "clean boundary reached"
+                                                : "clean boundary missing")
+                  << '\n';
+    }
+}
+
+void testScaleDwgPositiveUnitDomain(TestContext& t) {
+    const std::array<DRW::Version, 6> versions{{
+        DRW::AC1015, DRW::AC1018, DRW::AC1021,
+        DRW::AC1024, DRW::AC1027, DRW::AC1032
+    }};
+    const std::array<double, 4> invalidValues{{
+        0.0, -1.0, std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::infinity()
+    }};
+
+    for (DRW::Version version : versions) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        for (bool paperUnit : {true, false}) {
+            for (double invalid : invalidValues) {
+                ScaleCodecProbe scale;
+                scale.name = "";
+                scale.paperUnits = paperUnit ? invalid : 1.0;
+                scale.drawingUnits = paperUnit ? 48.0 : invalid;
+                dwgBufferW body(&codec);
+                dwgBufferW strings(&codec);
+                t.expect(!scale.encodeDwg(version, &body, &strings)
+                             && body.bitCount() == 0u
+                             && strings.bitCount() == 0u,
+                         "DWG SCALE refuses non-positive/non-finite units before emission");
+            }
+        }
+
+        ScaleCodecProbe valid;
+        valid.paperUnits = 0.25;
+        valid.drawingUnits = 48.0;
+        dwgBufferW validBody(&codec);
+        dwgBufferW validStrings(&codec);
+        t.expect(valid.encodeDwg(version, &validBody, &validStrings)
+                     && validBody.bitCount() != 0u,
+                 "DWG SCALE accepts a positive finite scale across writer revisions");
+    }
+
+    for (bool paperUnit : {true, false}) {
+        for (double invalid : invalidValues) {
+            const double paperUnits = paperUnit ? invalid : 1.0;
+            const double drawingUnits = paperUnit ? 48.0 : invalid;
+            std::vector<std::uint8_t> bytes;
+            const bool built = makeAc1014ScaleUnitFrame(
+                paperUnits, drawingUnits, bytes);
+            t.expect(built, "generated AC1014 SCALE invalid-unit frame builds");
+            if (!built)
+                continue;
+
+            DRW_TextCodec codec;
+            codec.setVersion(DRW::AC1014, false);
+            dwgBuffer input(bytes.data(), bytes.size(), &codec);
+            ScaleCodecProbe parsed;
+            parsed.name = "stale";
+            parsed.paperUnits = 3.0;
+            parsed.drawingUnits = 4.0;
+            const bool read = parsed.parseDwg(DRW::AC1014, &input);
+            t.expect(!read && !input.isGood() && parsed.name.empty()
+                         && parsed.paperUnits == 1.0
+                         && parsed.drawingUnits == 1.0,
+                     "DWG SCALE rejects invalid units and clears partial typed state");
+        }
+    }
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc == 2
+        && std::string(argv[1]) == "--entity-dwg-space-raw-validation") {
+        TestContext context;
+        testEntityDwgSpaceRawValidation(context);
+        std::cout << "DWG entity raw space validation: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--proxy-object-bitlong-selectors") {
+        TestContext context;
+        testProxyObjectBitLongSelectors(context);
+        testImageDefBitLongSelectorContracts(context);
+        testProxyObjectRelativeHandleTokens(context);
+        std::cout << "Proxy object BITLONG selectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1018plus-layer-body-handle-roles") {
+        TestContext context;
+        testAc1018PlusLayerBodyHandleRoles(context);
+        std::cout << "AC1018+ LAYER body handle roles and spans: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1015plus-dimstyle-body-handle-roles") {
+        TestContext context;
+        testAc1015PlusDimstyleBodyHandleRoles(context);
+        std::cout << "AC1015+ DIMSTYLE body handle roles and spans: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1012plus-vport-handle-roles") {
+        TestContext context;
+        testAc1012PlusVportHandleRoles(context);
+        std::cout << "AC1012+ VPORT handle roles and spans: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1012plus-ucs-handle-roles") {
+        TestContext context;
+        testAc1012PlusUcsHandleRoles(context);
+        std::cout << "AC1012+ UCS handle roles and spans: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1012plus-view-handle-roles") {
+        TestContext context;
+        testAc1012PlusViewHandleRoles(context);
+        std::cout << "AC1012+ VIEW handle roles and spans: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1027-object-common-handle-roles") {
+        TestContext context;
+        testAc1027ObjectCommonHandleRoles(context);
+        std::cout << "AC1027 OBJECTS common handle roles: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-r2007-cell-reader") {
+        TestContext context;
+        testR2007TableCellTypeReaderVectors(context);
+        std::cout << "AC1018/AC1021 TABLE cell reader vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--legacy-dictionary-group-links") {
+        TestContext context;
+        testLegacyDictionaryGroupCommonLinkEvidence(context);
+        testGroupVectors(context);
+        std::cout << "R13/R14 DICTIONARY and GROUP common-link evidence: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--mesh-dwg-crease-count-guard") {
+        TestContext context;
+        testMeshDwgCreaseCountGuard(context);
+        std::cout << "AC1024 MESH DWG crease-count reader guard: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--dictionary-default-handle-role") {
+        TestContext context;
+        testDictionaryWithDefaultHandleRole(context);
+        std::cout << "DICTIONARYWDFLT default handle role: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--dictionary-default-dwg-encode-allocation-rollback") {
+        TestContext context;
+        testDictionaryWithDefaultDwgEncodeAllocationRollback(context);
+        std::cout << "DICTIONARYWDFLT DWG encoder allocation rollback/retry: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--dictionary-item-wire-role") {
+        TestContext context;
+        testDictionaryItemWireRole(context);
+        std::cout << "DICTIONARY item wire-handle role: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--scale-dwg-unit-domains") {
+        TestContext context;
+        testScaleDwgPositiveUnitDomain(context);
+        std::cout << "DWG SCALE unit domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--table-cell-overrides") {
+        TestContext context;
+        testR2007TableCellTypeReaderVectors(context);
+        std::cout << "AC1018/AC1021 TABLE cell override vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--dwg-classes-high-size-writer-boundary") {
+        TestContext context;
+        testDwgClassesHighSizeWriterBoundary(context);
+        std::cout << "AC1024/AC1027/AC1032 CLASSES size boundary: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--persistent-manager-exact-footer") {
+        TestContext context;
+        testPersistentManagerExactFooter(context);
+        std::cout << "Persistent manager source-prefix and footer boundary: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--field-unit12-dwg-strings") {
+        TestContext context;
+        testFieldUnit12DwgStringFraming(context);
+        std::cout << "FIELD unit-12 DWG text framing: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-object-encoder-allocation-rollback") {
+        TestContext context;
+        testFieldObjectEncoderAllocationRollback(context);
+        std::cout << "FIELD/FIELDLIST DWG encoder allocation rollback: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-general-format-flag") {
+        TestContext context;
+        testFieldCadValueGeneralFormatFlag(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue kGeneral framing: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--field-cadvalue-unqualified-format-flags") {
+        TestContext context;
+        testFieldCadValueUnqualifiedFormatFlags(context);
+        std::cout << "AC1021/AC1024 FIELD unqualified CadValue flags: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-unknown-type") {
+        TestContext context;
+        testFieldCadValueUnknownType(context);
+        std::cout << "AC1015/AC1018/AC1021/AC1024 FIELD CadValue "
+                     "kUnknown transport: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-long") {
+        TestContext context;
+        testFieldCadValueLong(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue kLong: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-double") {
+        TestContext context;
+        testFieldCadValueDouble(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue kDouble: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-string") {
+        TestContext context;
+        testFieldCadValueString(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue kString: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-date-payload") {
+        TestContext context;
+        testFieldCadValueDatePayload(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue kDate payload: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-points") {
+        TestContext context;
+        testFieldCadValuePoints(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue points: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-cadvalue-object-id") {
+        TestContext context;
+        testFieldCadValueObjectId(context);
+        std::cout << "AC1021/AC1024 FIELD CadValue object ID: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-child-cadvalue-types") {
+        TestContext context;
+        testFieldChildCadValueTypes(context);
+        std::cout << "AC1021/AC1024 FIELD child CadValue types: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--field-unsupported-child-cadvalue-buffers") {
+        TestContext context;
+        testFieldUnsupportedChildCadValueBuffers(context);
+        std::cout << "AC1021/AC1024 FIELD unsupported child buffers: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--field-unknown-child-cadvalue-versions") {
+        TestContext context;
+        testFieldUnknownChildCadValueVersions(context);
+        std::cout << "AC1021/AC1024 FIELD unknown child CadValue: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--field-child-object-id-invalid-handle-role") {
+        TestContext context;
+        testFieldChildObjectIdInvalidHandleRole(context);
+        std::cout << "AC1021/AC1024 FIELD child object-ID role refusal: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--field-oversized-child-value-count") {
+        TestContext context;
+        testFieldOversizedChildValueCount(context);
+        std::cout << "AC1021 FIELD bounded child-value count handling: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--geodata-civil-tail-target-matrix") {
+        TestContext context;
+        testGeoDataCivilTailReaderVectors(context);
+        testGeoDataCivilTailWriterVectors(context);
+        std::cout << "GEODATA CIVIL-tail target matrix: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--geodata-dwg-scale-method-domain") {
+        TestContext context;
+        testGeoDataDwgScaleMethodDomain(context);
+        std::cout << "DWG GEODATA scale-method domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--geodata-dwg-unit-domain") {
+        TestContext context;
+        testGeoDataDwgUnitDomain(context);
+        std::cout << "DWG GEODATA UnitsValue domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--geodata-dwg-coordinate-type-domain") {
+        TestContext context;
+        testGeoDataDwgCoordinateTypeDomain(context);
+        std::cout << "DWG GEODATA coordinate-type domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--layout-vectors") {
+        TestContext context;
+        testLayoutVectors(context);
+        std::cout << "DWG LAYOUT count/list encoding vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--background-object-handle-stream") {
+        TestContext context;
+        testBackgroundObjectHandleStream(context);
+        std::cout << "AC1024 Background class-specific handle streams: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--object-context-base-bits") {
+        TestContext context;
+        testObjectContextBaseBits(context);
+        std::cout << "AC1024+/AC1032 OBJECTCONTEXTDATA base bits: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && (std::string(argv[1])
+                == "--associative-action-unsupported-value-kinds"
+            || std::string(argv[1])
+                == "--associative-action-value-kinds")) {
+        TestContext context;
+        testAssociativeActionUnsupportedValueKinds(context);
+        std::cout << "Associative action value-kind paths: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--associative-dimension-dependency-body") {
+        TestContext context;
+        testAssociativeDimensionDependencyBody(context);
+        std::cout << "Associative dimension-dependency-body profile: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--associative-dependency-fields") {
+        TestContext context;
+        testAssociativeDependencyFields(context);
+        std::cout << "Associative dependency base fields: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--dbcolor-unsupported-method-refusal") {
+        TestContext context;
+        testDbColorUnsupportedMethodRefusal(context);
+        std::cout << "DBCOLOR unsupported-method refusal: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--enc-reserved-flags-refusal") {
+        TestContext context;
+        testEnColorReservedFlagsRefusal(context);
+        std::cout << "ENC reserved-flag refusal: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--transparency-format-boundaries") {
+        TestContext context;
+        testTransparencyFormatBoundaries(context);
+        std::cout << "DWG/DXF transparency format boundaries: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--mlinestyle-cmc-retention") {
+        TestContext context;
+        testMLineStyleCmcRetention(context);
+        std::cout << "MLINESTYLE CMC retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--ac1032-mlinestyle-handle-roles") {
+        TestContext context;
+        testMLineStyleR2018HandleRoles(context);
+        std::cout << "AC1032 MLINESTYLE per-element handle roles: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--cmcolor-foreground-projection") {
+        TestContext context;
+        testCmColorForegroundProjection(context);
+        std::cout << "CMC foreground scalar projection: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--visualstyle-cmc-source-replay") {
+        TestContext context;
+        testVisualStyleSourceMetadata(context);
+        std::cout << "VISUALSTYLE CMC source-method replay: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--material-ac1024-typed-profile") {
+        TestContext context;
+        testMaterialAc1024TypedProfile(context);
+        std::cout << "AC1024 MATERIAL typed/opaque body profile: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--viewport-ambient-color-method") {
+        TestContext context;
+        testViewportAmbientColorMethod(context);
+        std::cout << "VIEWPORT ambient CMC method retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--sun-cmc-retention") {
+        TestContext context;
+        testSunCmcRetention(context);
+        std::cout << "SUN CMC source metadata retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--modeldoc-view-style-cmc") {
+        TestContext context;
+        testModelDocViewStyleCmcRetention(context);
+        std::cout << "ModelDocViewStyle CMC retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--light-cmc-rgb") {
+        TestContext context;
+        testLightCmcRgbRetention(context);
+        std::cout << "LIGHT CMC RGB retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--acsh-history-cmc") {
+        TestContext context;
+        testAcShHistoryCmcMetadata(context);
+        std::cout << "ACSH history CMC metadata retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--sectionobject-cmc-rgb") {
+        TestContext context;
+        testSectionObjectCmcRgbRetention(context);
+        std::cout << "SECTIONOBJECT CMC RGB retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--mleaderstyle-cmc-rgb") {
+        TestContext context;
+        testMLeaderStyleCmcRgbRetention(context);
+        std::cout << "MLEADERSTYLE CMC RGB retention: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--dimstyle-dimclr-cmc") {
+        TestContext context;
+        testDimstyleDimclrCmc(context);
+        std::cout << "DIMSTYLE DIMCLRD/E/T bit-short encoding: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--dimstyle-dimtfill-cmc") {
+      TestContext context;
+      testDimstyleDimtfillCmcRetention(context);
+      std::cout << "DIMSTYLE DIMTFILLCLR CMC retention: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--mtext-background-cmc") {
+      TestContext context;
+      testMTextBackgroundCmcRoundTrip(context);
+      testMTextDxfBackgroundTrueColor(context);
+      std::cout << "MTEXT background CMC preservation: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--background-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testBackgroundDwgEncodeAllocationRollback(context);
+      std::cout << "BACKGROUND DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--mtext-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testMTextDwgEncodeAllocationRollback(context);
+      std::cout << "MTEXT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--text-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testTextDwgEncodeAllocationRollback(context);
+      std::cout << "TEXT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--line-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testLineDwgEncodeAllocationRollback(context);
+      std::cout << "LINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--circle-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testCircleDwgEncodeAllocationRollback(context);
+      std::cout << "CIRCLE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--arc-ellipse-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testArcEllipseDwgEncodeAllocationRollback(context);
+      std::cout << "ARC/ELLIPSE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--point-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testPointDwgEncodeAllocationRollback(context);
+      std::cout << "POINT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--ray-xline-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testRayXlineDwgEncodeAllocationRollback(context);
+      std::cout << "RAY/XLINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--trace-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testTraceDwgEncodeAllocationRollback(context);
+      std::cout << "TRACE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--solid-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testSolidDwgEncodeAllocationRollback(context);
+      std::cout << "SOLID DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--3dface-dwg-encode-allocation-rollback") {
+      TestContext context;
+      test3dFaceDwgEncodeAllocationRollback(context);
+      std::cout << "3DFACE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--3dline-dwg-encode-allocation-rollback") {
+      TestContext context;
+      test3dLineDwgEncodeAllocationRollback(context);
+      std::cout << "3DLINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--lwpolyline-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testLWPolylineDwgEncodeAllocationRollback(context);
+      std::cout << "LWPOLYLINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--spline-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testSplineDwgEncodeAllocationRollback(context);
+      std::cout << "SPLINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--helix-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testHelixDwgEncodeAllocationRollback(context);
+      std::cout << "HELIX DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--block-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testBlockDwgEncodeAllocationRollback(context);
+      std::cout << "BLOCK/ENDBLK DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 &&
+        std::string(argv[1]) == "--insert-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testInsertDwgEncodeAllocationRollback(context);
+      std::cout << "INSERT/MINSERT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--attrib-attdef-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testAttribAttdefDwgEncodeAllocationRollback(context);
+      std::cout << "ATTRIB/ATTDEF DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--vertex-polyline-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testVertexPolylineDwgEncodeAllocationRollback(context);
+      std::cout << "VERTEX/POLYLINE/SEQEND DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--leader-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testLeaderDwgEncodeAllocationRollback(context);
+      std::cout << "LEADER DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--mline-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testMLineDwgEncodeAllocationRollback(context);
+      testMLineDwgStyleReferenceDisposition(context);
+      std::cout << "MLINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--mline-dwg-vertex-count-security") {
+      TestContext context;
+      testMLineDwgVertexCountGuard(context);
+      std::cout << "AC1024 MLINE DWG vertex-count guard/refusal/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--shape-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testShapeDwgEncodeAllocationRollback(context);
+      testShapeDwgHandleRoles(context);
+      std::cout << "SHAPE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--ole2frame-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testOle2FrameDwgEncodeAllocationRollback(context);
+      std::cout << "OLE2FRAME DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--oleframe-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testOleFrameDwgEncodeAllocationRollback(context);
+      std::cout << "OLEFRAME DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--mesh-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testMeshDwgEncodeAllocationRollback(context);
+      std::cout << "MESH DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--tolerance-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testToleranceDwgEncodeAllocationRollback(context);
+      std::cout << "TOLERANCE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--rtext-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testRTextDwgEncodeAllocationRollback(context);
+      std::cout << "RTEXT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--aligned-linear-dim-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testAlignedLinearDimDwgEncodeAllocationRollback(context);
+      std::cout << "Aligned/linear DIMENSION DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--radial-dim-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testRadialDimDwgEncodeAllocationRollback(context);
+      std::cout << "Radial DIMENSION DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--diametric-angular-dim-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testDiameterAngularDimDwgEncodeAllocationRollback(context);
+      std::cout << "Diametric/angular DIMENSION DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--arc-ordinate-dim-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testArcOrdinateDimDwgEncodeAllocationRollback(context);
+      std::cout << "Arc/ordinate DIMENSION DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--image-wipeout-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testImageWipeoutDwgEncodeAllocationRollback(context);
+      std::cout << "IMAGE/WIPEOUT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--navisworks-model-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testNavisworksModelDwgEncodeAllocationRollback(context);
+      std::cout << "NAVISWORKSMODEL DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--pointcloudex-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testPointCloudExDwgEncodeAllocationRollback(context);
+      std::cout << "POINTCLOUDEX DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--pointcloud-dwg-representability") {
+      TestContext context;
+      testPointCloudDwgRepresentability(context);
+      std::cout << "POINTCLOUD DWG representability: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--pointcloud-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testPointCloudDwgEncodeAllocationRollback(context);
+      std::cout << "POINTCLOUD DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--underlay-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testUnderlayDwgEncodeAllocationRollback(context);
+      std::cout << "UNDERLAY DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--viewport-dwg-encode-allocation-rollback") {
+      TestContext context;
+      testViewportDwgEncodeAllocationRollback(context);
+      std::cout << "VIEWPORT DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--r2018-attribute-outer") {
+      TestContext context;
+      testR2018AttributeOuterAnnotativeVectors(context);
+      testR2018OuterAnnotativeStateCopyReset(context);
+      std::cout << "R2018 attribute outer annotative state: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--mleader-line-cmc-rgb") {
+      TestContext context;
+      testMLeaderRootFlagFieldOrder(context);
+      testMLeaderAnnotContextCmcRgbRetention(context);
+      std::cout << "MLEADER leader-line/annotation-context CMC RGB retention: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--mleader-root-flag-field-order") {
+        TestContext context;
+        testMLeaderRootFlagFieldOrder(context);
+        std::cout << "ODA MLEADER root flag/3BD field order: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--dwg-eed-size-boundaries") {
+        TestContext context;
+        testDwgEedSizeBoundaries(context);
+        std::cout << "DWG EED unsigned size boundaries: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--table-content-ac1021-reference-roles") {
+        TestContext context;
+        testR2007TableContentObjectVector(context);
+        std::cout << "AC1021 TABLECONTENT reference-role vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-content-reference-roles") {
+        TestContext context;
+        testR2007TableContentObjectVector(context);
+        testR2010EmbeddedTableContentVector(context);
+        std::cout << "AC1021/AC1024 TABLECONTENT reference-role vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--table-ac1024-observed-body-string-raw-only") {
+        TestContext context;
+        testR2010ObservedBodyStringRawOnlyFallback(context);
+        std::cout << "AC1024 TABLE observed body-string raw-only fallback: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-r2010-unknown-prefix") {
+        TestContext context;
+        testR2010TableUnknownPrefixDefaults(context);
+        std::cout << "AC1024 TABLE unknown-prefix default gate: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-content-dwg-payload-encoder") {
+        TestContext context;
+        testTableContentDwgPayloadEncoder(context);
+        testTableContentSkippedDataCompleteness(context);
+        std::cout << "AC1021 TABLECONTENT payload encoder and loss controls: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-content-cell-style-border-alignment") {
+        TestContext context;
+        testTableContentCellStyleBorderAlignment(context);
+        std::cout << "TABLECONTENT cell-style border BL lineweight alignment: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablegeometry-dwg-bd-tail") {
+        TestContext context;
+        testTableGeometryDwgBdValue(context);
+        std::cout << "TABLEGEOMETRY nonzero DWG BD tail: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-content-override-style-types") {
+        TestContext context;
+        testTableContentOverrideStyleTypes(context);
+        std::cout << "TABLECONTENT retained override style kinds: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-content-style-id-domains") {
+        TestContext context;
+        testTableContentStyleIdDomains(context);
+        std::cout << "AC1021/AC1024 TABLECONTENT style-ID domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-break-data-flag-domain") {
+        TestContext context;
+        testR2010TableBreakDataFlagDomain(context);
+        std::cout << "AC1024 TABLE break-data flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--table-break-option-direction-domains") {
+        TestContext context;
+        testR2010TableBreakOptionAndFlowDomains(context);
+        std::cout << "AC1024 TABLE break option/flow domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-row-range-count-domain") {
+        TestContext context;
+        testR2010TableRowRangeCountDomain(context);
+        std::cout << "AC1024 TABLE row-range count domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-manual-position-count-domain") {
+        TestContext context;
+        testR2010TableManualPositionCountDomain(context);
+        std::cout << "AC1024 TABLE manual-position count domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cell-state-flag-domain") {
+        TestContext context;
+        testTableCellStateFlagDomain(context);
+        std::cout << "AC1021/AC1024 TABLE cell-state flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cell-content-type-domain") {
+        TestContext context;
+        testTableCellContentTypeDomain(context);
+        std::cout << "AC1021/AC1024 TABLE cell-content type domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cell-unit-type-domain") {
+        TestContext context;
+        testTableCellValueUnitTypeDomain(context);
+        std::cout << "AC1021/AC1024 TABLE cell value-unit type domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cell-general-value-format-flag") {
+        TestContext context;
+        testTableCellGeneralValueFormatFlag(context);
+        std::cout << "AC1021/AC1024 TABLE kGeneral value format flag: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--cadvalue-payload-presence") {
+        TestContext context;
+        testCadValuePayloadPresence(context);
+        std::cout << "CadValue explicit type and payload-presence framing: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-long") {
+        TestContext context;
+        testTableCadValueLong(context);
+        std::cout << "AC1021/AC1024 TABLE kLong CadValue: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-string") {
+        TestContext context;
+        testTableCadValueString(context);
+        std::cout << "AC1021/AC1024 TABLE kString CadValue: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-date-payload") {
+        TestContext context;
+        testTableCadValueDatePayload(context);
+        std::cout << "AC1021/AC1024 TABLE kDate CadValue payload: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-points") {
+        TestContext context;
+        testTableCadValuePoints(context);
+        std::cout << "AC1021/AC1024 TABLE k2D/k3DPoint CadValue: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-object-id") {
+        TestContext context;
+        testTableCadValueObjectId(context);
+        std::cout << "AC1021/AC1024 TABLE kObjectId CadValue: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-unknown-type") {
+        TestContext context;
+        testTableCadValueUnknownType(context);
+        std::cout << "AC1021/AC1024 TABLE kUnknown CadValue: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-cadvalue-unsupported-buffers") {
+        TestContext context;
+        testTableCadValueUnsupportedBuffers(context);
+        std::cout << "AC1021/AC1024 TABLE unsupported CadValue buffers: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--tablestyle-data-flag") {
+        TestContext context;
+        testTableStyleDataFlagRange(context);
+        std::cout << "AC1032 TABLESTYLE data-flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--tablestyle-type-domain") {
+        TestContext context;
+        testTableStyleTypeDomain(context);
+        std::cout << "AC1032 TABLESTYLE cell-style type domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-merge-flag-domain") {
+        TestContext context;
+        testTableStyleMergeFlagDomain(context);
+        std::cout << "AC1032 TABLESTYLE merge-flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-margin-override-flag-domain") {
+        TestContext context;
+        testTableStyleMarginOverrideFlagDomain(context);
+        std::cout << "AC1032 TABLESTYLE margin-override flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-content-property-flag-domain") {
+        TestContext context;
+        testTableStyleContentPropertyFlagDomain(context);
+        std::cout << "AC1032 TABLESTYLE content property-flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-property-override-flag-domain") {
+        TestContext context;
+        testTableStylePropertyOverrideFlagDomain(context);
+        std::cout << "AC1032 TABLESTYLE property-override flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-content-layout-flag-domain") {
+        TestContext context;
+        testTableStyleContentLayoutFlagDomain(context);
+        std::cout << "AC1032 TABLESTYLE content-layout flag domain: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-border-flag-domains") {
+        TestContext context;
+        testTableStyleBorderFlagDomains(context);
+        std::cout << "AC1032 TABLESTYLE border-flag domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-identity-domains") {
+        TestContext context;
+        testTableStyleIdentityDomains(context);
+        std::cout << "AC1024 TABLESTYLE style ID/class domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--cellstylemap-identity-domains") {
+        TestContext context;
+        testCellStyleMapIdentityDomains(context);
+        testCellStyleMapAc1018ObservedProfile(context);
+        testCellStyleMapRawOnlyVersionProfile(context);
+        std::cout << "AC1021/AC1024/AC1027/AC1032 CELLSTYLEMAP style ID/class domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--cellstylemap-dwg-encode-roundtrip") {
+        TestContext context;
+        testCellStyleMapDwgEncodeRoundTrip(context);
+        std::cout << "AC1021 CELLSTYLEMAP DWG encoder round-trip: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-dwg-encode-allocation-rollback") {
+        TestContext context;
+        testTableStyleDwgEncodeAllocationRollback(context);
+        std::cout << "TABLESTYLE DWG encoder allocation rollback: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-content-format-enum-domains") {
+        TestContext context;
+        testTableStyleContentFormatEnumDomains(context);
+        std::cout << "R2010+ TABLESTYLE content-format enum domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-handle-roles") {
+        TestContext context;
+        testTableStyleHandleRoles(context);
+        std::cout << "TABLESTYLE/CELLSTYLEMAP handle roles: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-legacy-unit-type-domains") {
+        TestContext context;
+        testLegacyTableStyleShortSelectors(context);
+        testLegacyTableStyleUnitTypeDomains(context);
+        std::cout << "AC1021 legacy TABLESTYLE unit-type domains: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--tablestyle-legacy-row-handle-role") {
+        TestContext context;
+        testLegacyTableStyleRowTextStyleHandleRole(context);
+        std::cout << "Legacy TABLESTYLE row text-style handle role: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--table-placement") {
+        TestContext context;
+        testTablePlacementVectors(context);
+        std::cout << "AC1021/AC1024 TABLE inherited placement vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--table-merged-range-projection") {
+        TestContext context;
+        testR2010MergedRangeProjectionVector(context);
+        std::cout << "AC1024 TABLE merged-range projection vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1])
+            == "--common-entity-material-plotstyle-handles") {
+        TestContext context;
+        testCommonEntityMaterialPlotStyleHandleVectors(context);
+        testR2010CommonEntityVisualStyleHandleVector(context);
+        std::cout << "AC1021/AC1024 common-entity material/plotstyle/visual-style vectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--plotsettings-dwg-decode-roundtrip") {
+        TestContext context;
+        testPlotSettingsDwgDecodeRoundTrip(context);
+        testPlotSettingsAc1015CommonLinks(context);
+        std::cout << "AC1015/AC1024/AC1027/AC1032 PlotSettings DWG decode round-trip: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2
+        && std::string(argv[1]) == "--dimassoc-dwg-detail-readback") {
+        TestContext context;
+        testDimensionAssociationDwgDetailReadback(context);
+        testDimensionAssociationAc1018Readback(context);
+        std::cout << "AC1018/AC1024 DIMASSOC DWG detail readback: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--xrecord-compatibility-handle-codes") {
+        TestContext context;
+        testXRecordCompatibilityHandleCodes(context);
+        std::cout << "XRECORD compatibility handle codes: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    TestContext context;
+    testAc1018PlusLayerBodyHandleRoles(context);
+    testAc1015PlusDimstyleBodyHandleRoles(context);
+    testAc1012PlusVportHandleRoles(context);
+    testAc1012PlusUcsHandleRoles(context);
+    testLegacyDictionaryGroupCommonLinkEvidence(context);
+    testMeshDwgCreaseCountGuard(context);
+    testScaleDwgPositiveUnitDomain(context);
+    testGroupVectors(context);
+    testDictionaryVectors(context);
+    testDictionaryItemWireRole(context);
+    testXRecordVectors(context);
+    testXRecordCompatibilityHandleCodes(context);
+    testOpaqueXRecordReplayGuards(context);
+    testPlotSettingsVectors(context);
+    testPlotSettingsDwgDecodeRoundTrip(context);
+    testPlotSettingsAc1015CommonLinks(context);
+    testDimensionAssociationDwgDetailReadback(context);
+    testDimensionAssociationAc1018Readback(context);
+    testLayoutVectors(context);
+    testR2007TableCellTypeReaderVectors(context);
+    testTablePlacementVectors(context);
+    testCommonEntityMaterialPlotStyleHandleVectors(context);
+    testEntityDwgSpaceRawValidation(context);
+    testR2010CommonEntityVisualStyleHandleVector(context);
+    testR2007TableContentObjectVector(context);
+    testTableContentDwgPayloadEncoder(context);
+    testTableContentSkippedDataCompleteness(context);
+    testTableContentCellStyleBorderAlignment(context);
+    testTableGeometryDwgBdValue(context);
+    testTableContentOverrideStyleTypes(context);
+    testR2010EmbeddedTableContentVector(context);
+    testR2010TableBreakDataFlagDomain(context);
+    testR2010TableBreakOptionAndFlowDomains(context);
+    testR2010TableRowRangeCountDomain(context);
+    testR2010TableManualPositionCountDomain(context);
+    testTableCellValueUnitTypeDomain(context);
+    testTableCellGeneralValueFormatFlag(context);
+    testCadValuePayloadPresence(context);
+    testTableCadValueLong(context);
+    testTableCadValueString(context);
+    testTableCadValueDatePayload(context);
+    testTableCadValuePoints(context);
+    testTableCadValueObjectId(context);
+    testTableCadValueUnknownType(context);
+    testTableCadValueUnsupportedBuffers(context);
+    testFieldCadValueUnqualifiedFormatFlags(context);
+    testFieldChildCadValueTypes(context);
+    testFieldUnsupportedChildCadValueBuffers(context);
+    testFieldUnknownChildCadValueVersions(context);
+    testFieldChildObjectIdInvalidHandleRole(context);
+    testTableStyleDataFlagRange(context);
+    testTableStyleTypeDomain(context);
+    testCellStyleMapIdentityDomains(context);
+    testCellStyleMapAc1018ObservedProfile(context);
+    testCellStyleMapRawOnlyVersionProfile(context);
+    testCellStyleMapDwgEncodeRoundTrip(context);
+    testTableStyleMarginOverrideFlagDomain(context);
+    testR2010MergedRangeProjectionVector(context);
+    testGeoDataCivilTailReaderVectors(context);
+    testGeoDataCivilTailWriterVectors(context);
+    testGeoDataDwgScaleMethodDomain(context);
+    testGeoDataDwgUnitDomain(context);
+    testGeoDataDwgCoordinateTypeDomain(context);
+    testOptionalStreamFallbacks(context);
+    testDwgEedSizeBoundaries(context);
+    testLtypeTextAreaVectors(context);
+    testObjectContextBaseBits(context);
+    testPersistentManagerExactFooter(context);
+    testAssociativeActionUnsupportedValueKinds(context);
+    testAssociativeDimensionDependencyBody(context);
+    testAssociativeDependencyFields(context);
+    testEnColorReservedFlagsRefusal(context);
+    testTransparencyFormatBoundaries(context);
+    testDbColorUnsupportedMethodRefusal(context);
+    testMLineStyleCmcRetention(context);
+    testCmColorForegroundProjection(context);
+    testBackgroundObjectHandleStream(context);
+    testVisualStyleSourceMetadata(context);
+    testViewportAmbientColorMethod(context);
+    testSunCmcRetention(context);
+    testLightCmcRgbRetention(context);
+    testAcShHistoryCmcMetadata(context);
+    testSectionObjectCmcRgbRetention(context);
+    testMTextFrameFlagVersionVectors(context);
+    testMTextBackgroundCmcRoundTrip(context);
+    testMTextDxfBackgroundTrueColor(context);
+    testMLeaderRootFlagFieldOrder(context);
+    testMLeaderAnnotContextCmcRgbRetention(context);
+    testDimstyleDimclrCmc(context);
+    testDimstyleDimtfillCmcRetention(context);
+    testR2018AttributeOuterAnnotativeVectors(context);
+    testR2018OuterAnnotativeStateCopyReset(context);
+    if (context.failures != 0) {
+        std::cerr << context.failures << " DWG object vector assertion(s) failed\n";
+        return 1;
+    }
+    std::cout << "DWG object vectors: PASS\n";
+    return 0;
+}
