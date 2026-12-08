@@ -2225,6 +2225,20 @@ private:
         std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
         std::vector<DRW_Dictionary>& materialDictionaries,
         std::vector<std::pair<std::string, std::string>>& materialRootEntries);
+    bool prepareDxfExportWriterInputPlan(
+        const std::string& file, DRW::Version version, bool binary, bool debug,
+        bool requireResolvedOwners, DRW::DxfTextWritePolicy targetTextPolicy,
+        const char*& exportStage,
+        const DRW_Dictionary*& sourceImageDictionary);
+    bool prepareDxfExportOutputAndWrite(
+        DRW::Version version, bool binary, bool debug,
+        bool requireResolvedOwners, const char*& exportStage,
+        bool& exportComplete, DxfExportPreflightState& state,
+        const DRW_Dictionary* sourceImageDictionary,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries,
+        bool appendedAcdsDataSection);
     bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
