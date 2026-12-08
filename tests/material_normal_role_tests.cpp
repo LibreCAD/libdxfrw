@@ -412,193 +412,527 @@ struct LateMaterialEdit final : dx_iface {
     }
 };
 
+bool runNormalMapSourceSelectorTransitions(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) for (int originalSource : {0, 1}) {
+        const int wantedSource = 1 - originalSource;
+        if (!author(input, sourceBinary, false, false, false, false, 0, 0, 4,
+                    false, 3, 0u, 0, originalSource)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false)
+            || !typed(source, false, 0.75, 4, 3, 4, "normal-sentinel.png", originalSource)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
+        if (!selected) return false;
+        const auto originalRaw = source.rawMaterialObjects.front();
+        selected->m_normalMapSource = static_cast<std::uint8_t>(wantedSource);
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.75, 4, 3, 4,
+                         "normal-sentinel.png", wantedSource)
+            || !typed(source, false, 0.75, 4, 3, 4, "normal-sentinel.png", wantedSource)) return false;
+        dx_data readback; dx_iface verifier;
+        if (!verifier.fileImport(output.string(), &readback, false)
+            || !typed(readback, false, 0.75, 4, 3, 4,
+                      "normal-sentinel.png", wantedSource)) return false;
+
+        auto& raw = source.rawMaterialObjects.front();
+        unsigned normalSourceFields = 0u;
+        for (std::size_t i = 0u; i < raw.groups.size(); ++i) {
+            if (raw.groups[i].code() != 72 || ++normalSourceFields != 2u) continue;
+            raw.groups[i] = DRW_Variant(72, std::int32_t(2));
+            if (raw.hasRawValues) raw.rawValues.at(i) = "2";
+            break;
+        }
+        if (normalSourceFields != 2u) return false;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                               &source, false, true)) return false;
+        std::ifstream saved(output, std::ios::binary);
+        const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
+        if (savedBytes != "keep destination"
+            || selected->m_normalMapSource != wantedSource
+            || raw.groups.size() != originalRaw.groups.size()) return false;
+        raw = originalRaw;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.75, 4, 3, 4,
+                         "normal-sentinel.png", wantedSource)) return false;
+        dx_data retry; dx_iface retryVerifier;
+        if (!retryVerifier.fileImport(output.string(), &retry, false)
+            || !typed(retry, false, 0.75, 4, 3, 4,
+                      "normal-sentinel.png", wantedSource)) return false;
+    }
+    return true;
+}
+
+bool runNormalMapSelectorAndFilenameComposition(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) {
+        if (!author(input, sourceBinary, false, false, false, false, 0, 0,
+                    4, false, 3, 0u, 0, 0)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false)
+            || !typed(source, false, 0.75, 4, 3, 4,
+                      "normal-sentinel.png", 0)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") {
+                if (selected) return false;
+                selected = &material;
+            }
+        if (!selected) return false;
+        const auto originalRaw = source.rawMaterialObjects.front();
+        const std::string wantedFile = "edited-normal-Ω.png";
+        selected->m_normalMapSource = 1u;
+        selected->m_normalMapFileName = wantedFile;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.75, 4, 3,
+                         4, wantedFile, 1)
+            || !typed(source, false, 0.75, 4, 3, 4, wantedFile, 1)) return false;
+        dx_data readback; dx_iface verifier;
+        if (!verifier.fileImport(output.string(), &readback, false)
+            || !typed(readback, false, 0.75, 4, 3, 4, wantedFile, 1)) return false;
+
+        // A raw source-selector contradiction still refuses atomically;
+        // restoring the exact captured body permits same-adapter retry.
+        auto& raw = source.rawMaterialObjects.front();
+        unsigned selectorFields = 0u;
+        for (std::size_t i = 0u; i < raw.groups.size(); ++i) {
+            if (raw.groups[i].code() != 72 || ++selectorFields != 2u) continue;
+            raw.groups[i] = DRW_Variant(72, std::int32_t(2));
+            if (raw.hasRawValues) raw.rawValues.at(i) = "2";
+            break;
+        }
+        if (selectorFields != 2u) return false;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+          sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                               &source, false, true)) return false;
+        std::ifstream saved(output, std::ios::binary);
+        const std::string savedBytes(std::istreambuf_iterator<char>(saved), {});
+        saved.close();
+        if (savedBytes != "keep destination"
+            || selected->m_normalMapSource != 1u
+            || selected->m_normalMapFileName != wantedFile) return false;
+        raw = originalRaw;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.75, 4, 3,
+                         4, wantedFile, 1)) return false;
+        dx_data retry; dx_iface retryVerifier;
+        if (!retryVerifier.fileImport(output.string(), &retry, false)
+            || !typed(retry, false, 0.75, 4, 3, 4, wantedFile, 1)) return false;
+    }
+    return true;
+}
+
+bool runDiffuseMapSourceBoundaryControls(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) {
+        if (!author(input, sourceBinary, false, false, false, false, 0, 0,
+                    4, false, 3, 0u, 0, 1)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false)
+            || !typed(source, false)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") {
+                if (selected) return false;
+                selected = &material;
+            }
+        if (!selected) return false;
+        const auto originalRaw = source.rawMaterialObjects.front();
+        selected->m_diffuseMapSource = 1u;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+          sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                               &source, false, true)) return false;
+        std::ifstream saved(output, std::ios::binary);
+        const std::string savedBytes(std::istreambuf_iterator<char>(saved), {});
+        saved.close();
+        if (savedBytes != "keep destination"
+            || selected->m_diffuseMapSource != 1u
+            || selected->m_diffuseMapFileName != "diffuse-sentinel.png") return false;
+
+        const std::string wantedFile = "edited-diffuse-Ω.png";
+        selected->m_diffuseMapFileName = wantedFile;
+        const auto exactOutput = [&]() {
+            return physical(output, outputBinary, false, false, 0.75, 4, 3,
+                            4, "normal-sentinel.png", 1, wantedFile, 1)
+                && typed(source, false, 0.75, 4, 3, 4,
+                         "normal-sentinel.png", 1, wantedFile, 1);
+        };
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true) || !exactOutput()) return false;
+        dx_data readback; dx_iface verifier;
+        if (!verifier.fileImport(output.string(), &readback, false)
+            || !typed(readback, false, 0.75, 4, 3, 4,
+                      "normal-sentinel.png", 1, wantedFile, 1)) return false;
+
+        auto& raw = source.rawMaterialObjects.front();
+        unsigned selectorFields = 0u;
+        for (std::size_t i = 0u; i < raw.groups.size(); ++i) {
+            if (raw.groups[i].code() != 72 || ++selectorFields != 1u) continue;
+            raw.groups[i] = DRW_Variant(72, std::int32_t(2));
+            if (raw.hasRawValues) raw.rawValues.at(i) = "2";
+            break;
+        }
+        if (selectorFields != 1u) return false;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+          sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                               &source, false, true)) return false;
+        std::ifstream conflictSaved(output, std::ios::binary);
+        const std::string conflictBytes(std::istreambuf_iterator<char>(conflictSaved), {});
+        conflictSaved.close();
+        if (conflictBytes != "keep destination"
+            || selected->m_diffuseMapSource != 1u
+            || selected->m_diffuseMapFileName != wantedFile) return false;
+        raw = originalRaw;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true) || !exactOutput()) return false;
+        dx_data retry; dx_iface retryVerifier;
+        if (!retryVerifier.fileImport(output.string(), &retry, false)
+            || !typed(retry, false, 0.75, 4, 3, 4,
+                      "normal-sentinel.png", 1, wantedFile, 1)) return false;
+    }
+    return true;
+}
+
+bool runUnqualifiedNormalMapHostCodeRefusals(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) for (int code : {291, 301, 469, 62, 420, 430}) {
+        if (!author(input, sourceBinary, false, false, false, false, 0, code)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials) if (material.m_name == "PeerMaterial") selected = &material;
+        if (!selected || !adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+            || !physical(output, outputBinary, false) || !orphanField(output, outputBinary, code)) return false;
+        selected->m_normalMapBlendFactor = 0.875;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) {
+            std::cerr << "unqualified procedural code " << code << " accepted\n"; return false;
+        }
+        std::ifstream saved(output, std::ios::binary);
+        const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
+        if (savedBytes != "keep destination"
+            || !typed(source, false, 0.875)) return false;
+        selected->m_normalMapBlendFactor = 0.75;
+        selected->m_normalMapProjection = 1;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
+        std::ifstream projectionSaved(output, std::ios::binary);
+        const std::string projectionBytes(std::istreambuf_iterator<char>(projectionSaved), {}); projectionSaved.close();
+        if (projectionBytes != "keep destination" || !typed(source, false, 0.75, 1)) return false;
+        selected->m_normalMapProjection = 4;
+        selected->m_normalMapTiling = 1;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
+        std::ifstream tilingSaved(output, std::ios::binary);
+        const std::string tilingBytes(std::istreambuf_iterator<char>(tilingSaved), {}); tilingSaved.close();
+        if (tilingBytes != "keep destination" || !typed(source, false, 0.75, 4, 1)) return false;
+        selected->m_normalMapTiling = 3;
+        selected->m_normalMapBlendFactor = 0.875; selected->m_normalMapProjection = 1; selected->m_normalMapTiling = 1;
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
+        std::ifstream composedSaved(output, std::ios::binary);
+        const std::string composedBytes(std::istreambuf_iterator<char>(composedSaved), {}); composedSaved.close();
+        if (composedBytes != "keep destination" || !typed(source, false, 0.875, 1, 1)) return false;
+        selected->m_normalMapBlendFactor = 0.75; selected->m_normalMapProjection = 4; selected->m_normalMapTiling = 3;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+            || !physical(output, outputBinary, false) || !orphanField(output, outputBinary, code)) return false;
+    }
+    return true;
+}
+
+bool runBoundMaterialFilenameRoundTrips(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false,true}) for (const auto& wanted : std::vector<std::string>{
+            "edited-normal.png", "edited-normal-Ω.png", "escaped^A-normal.png", "literal-\\U+1234.png", ""}) {
+        if (!author(input,sourceBinary,false,false)) return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
+        dx_data source; dx_iface adapter;
+        if(!adapter.fileImport(input.string(),&source,false)||!typed(source,false))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
+        DRW_Material* selected=nullptr;for(auto& item:source.materials)if(item.m_name=="PeerMaterial")selected=&item;
+        if(!selected)return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);selected->m_normalMapFileName=wanted;
+        if(!adapter.fileExport(output.string(),DRW::AC1027,outputBinary,&source,false,true)
+            ||!physical(output,outputBinary,false,false,.75,4,3,4,wanted)
+            ||!typed(source,false,.75,4,3,4,wanted))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
+        dx_data readback;dx_iface verifier;
+        if(!verifier.fileImport(output.string(),&readback,false)||!typed(readback,false,.75,4,3,4,wanted))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
+    }
+    return true;
+}
+
+bool runNormalMapTilingRoleControls(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) for (int from : {1, 3}) {
+        const int to = from == 1 ? 3 : 1;
+        if (!author(input, sourceBinary, false, false, false, false, 0, 0, 4, false, from)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false, 0.75, 4, from)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
+        if (!selected) return false;
+        selected->m_normalMapTiling = static_cast<std::uint8_t>(to);
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.75, 4, to) || !typed(source, false, 0.75, 4, to)) {
+            std::cerr << "unmarked normal tiling edit failed sourceBinary=" << sourceBinary
+                      << " outputBinary=" << outputBinary << " from=" << from << '\n'; return false;
+        }
+        dx_data readback; dx_iface reader;
+        if (!reader.fileImport(output.string(), &readback, false) || !typed(readback, false, 0.75, 4, to)) return false;
+        for (unsigned fault = 0; fault != 6; ++fault) {
+            auto& raw = source.rawMaterialObjects.front(); const DRW_RawDxfObject originalRaw = raw;
+            if (fault == 0) selected->m_normalMapTiling = 0;
+            if (fault == 1) selected->m_normalMapTiling = 4;
+            if (fault == 2) selected->m_normalMapSource = 0;
+            if (fault == 3) {selected->m_normalMapFileName = "changed-normal.png";selected->m_hasNormalMapFileName=false;}
+            if (fault == 4) selected->m_diffuseMapTiling = 4;
+            if (fault == 5) {
+                unsigned count = 0;
+                for (std::size_t i = 0; i < raw.groups.size(); ++i) if (raw.groups[i].code() == 74 && ++count == 2) {
+                    raw.groups[i] = DRW_Variant(74, static_cast<std::int32_t>(2));
+                    if (raw.hasRawValues) raw.rawValues.at(i) = "2";
+                }
+                if (count != 2) return false;
+            }
+            const auto failedTiling = selected->m_normalMapTiling;
+            const auto failedDiffuse = selected->m_diffuseMapTiling;
+            const auto failedProjection = selected->m_normalMapProjection;
+            const auto failedBlend = selected->m_normalMapBlendFactor;
+            const auto failedSource = selected->m_normalMapSource;
+            const auto failedName = selected->m_normalMapFileName;
+            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
+            std::ifstream saved(output, std::ios::binary);
+            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
+            if (savedBytes != "keep destination" || selected->m_normalMapTiling != failedTiling
+                || selected->m_diffuseMapTiling != failedDiffuse || selected->m_normalMapProjection != failedProjection
+                || selected->m_normalMapBlendFactor != failedBlend || selected->m_normalMapSource != failedSource
+                || selected->m_normalMapFileName != failedName) return false;
+            raw = originalRaw; selected->m_normalMapTiling = static_cast<std::uint8_t>(to);
+            selected->m_diffuseMapTiling = 2; selected->m_normalMapProjection = 4; selected->m_normalMapBlendFactor = 0.75;
+            selected->m_normalMapSource = 1; selected->m_normalMapFileName = "normal-sentinel.png"; selected->m_hasNormalMapFileName=true;
+            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+                || !physical(output, outputBinary, false, false, 0.75, 4, to) || !typed(source, false, 0.75, 4, to)) return false;
+        }
+    }
+    return true;
+}
+
+bool runNormalMapProjectionRoleControls(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) for (int from : {1, 4}) {
+        const int to = from == 1 ? 4 : 1;
+        if (!author(input, sourceBinary, false, false, false, false, 0, 0, from)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false, 0.75, from)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
+        if (!selected) return false;
+        selected->m_normalMapProjection = static_cast<std::uint8_t>(to);
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.75, to) || !typed(source, false, 0.75, to)) {
+            std::cerr << "unmarked normal projection edit failed sourceBinary=" << sourceBinary
+                      << " outputBinary=" << outputBinary << " from=" << from << '\n'; return false;
+        }
+        dx_data readback; dx_iface reader;
+        if (!reader.fileImport(output.string(), &readback, false) || !typed(readback, false, 0.75, to)) return false;
+        for (unsigned fault = 0; fault != 5; ++fault) {
+            auto& raw = source.rawMaterialObjects.front(); const DRW_RawDxfObject originalRaw = raw;
+            if (fault == 0) selected->m_normalMapProjection = 0;
+            if (fault == 1) selected->m_normalMapProjection = 5;
+            if (fault == 2) selected->m_normalMapSource = 0;
+            if (fault == 3) selected->m_diffuseMapProjection = 5;
+            if (fault == 4) {
+                unsigned count = 0;
+                for (std::size_t i = 0; i < raw.groups.size(); ++i) if (raw.groups[i].code() == 73 && ++count == 2) {
+                    raw.groups[i] = DRW_Variant(73, static_cast<std::int32_t>(2));
+                    if (raw.hasRawValues) raw.rawValues.at(i) = "2";
+                }
+                if (count != 2) return false;
+            }
+            const auto failedProjection = selected->m_normalMapProjection;
+            const auto failedDiffuse = selected->m_diffuseMapProjection;
+            const auto failedBlend = selected->m_normalMapBlendFactor;
+            const auto failedSource = selected->m_normalMapSource;
+            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
+            std::ifstream saved(output, std::ios::binary);
+            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
+            if (savedBytes != "keep destination" || selected->m_normalMapProjection != failedProjection
+                || selected->m_diffuseMapProjection != failedDiffuse || selected->m_normalMapBlendFactor != failedBlend
+                || selected->m_normalMapSource != failedSource) return false;
+            raw = originalRaw; selected->m_normalMapProjection = static_cast<std::uint8_t>(to);
+            selected->m_diffuseMapProjection = 2; selected->m_normalMapBlendFactor = 0.75;
+            selected->m_normalMapSource = 1;
+            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+                || !physical(output, outputBinary, false, false, 0.75, to) || !typed(source, false, 0.75, to)) return false;
+        }
+    }
+    return true;
+}
+
+bool runNormalMapBlendRoleControls(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) {
+        if (!author(input, sourceBinary, false, false)) return false;
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false)) return false;
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
+        if (!selected) return false;
+        selected->m_normalMapBlendFactor = 0.875;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+            || !physical(output, outputBinary, false, false, 0.875) || !typed(source, false, 0.875)) {
+            std::cerr << "unmarked normal-blend edit failed sourceBinary=" << sourceBinary
+                      << " outputBinary=" << outputBinary << '\n'; return false;
+        }
+        dx_data readback; dx_iface reader;
+        if (!reader.fileImport(output.string(), &readback, false) || !typed(readback, false, 0.875)) return false;
+        for (unsigned fault = 0; fault != 3; ++fault) {
+            // Additional typed edits, nonfinite values and conflicting raw
+            // edits remain refused; correct and retry the same adapter.
+            auto& raw = source.rawMaterialObjects.front();
+            const DRW_RawDxfObject originalRaw = raw;
+            if (fault == 0) selected->m_diffuseMapBlendFactor = (std::numeric_limits<double>::infinity)();
+            if (fault == 1) selected->m_normalMapBlendFactor = std::numeric_limits<double>::infinity();
+            if (fault == 2) {
+                unsigned count = 0;
+                for (std::size_t i = 0; i < raw.groups.size(); ++i) if (raw.groups[i].code() == 42 && ++count == 2) {
+                    raw.groups[i] = DRW_Variant(42, 0.9375);
+                    if (raw.hasRawValues) raw.rawValues.at(i) = "0.9375";
+                }
+                if (count != 2) return false;
+            }
+            const double failedNormal = selected->m_normalMapBlendFactor;
+            const double failedDiffuse = selected->m_diffuseMapBlendFactor;
+            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
+            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
+            std::ifstream saved(output, std::ios::binary);
+            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
+            if (savedBytes != "keep destination"
+                || selected->m_normalMapBlendFactor != failedNormal || selected->m_diffuseMapBlendFactor != failedDiffuse) return false;
+            raw = originalRaw; selected->m_diffuseMapBlendFactor = 0.25; selected->m_normalMapBlendFactor = 0.875;
+            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
+                || !physical(output, outputBinary, false, false, 0.875) || !typed(source, false, 0.875)) return false;
+        }
+    }
+    return true;
+}
+
+bool runPreStrengthNormalMapMethodControls(const std::filesystem::path& input,
+    const std::filesystem::path& output, bool sourceBinary) {
+    for (bool outputBinary : {false, true}) {
+        if (!author(input, sourceBinary, true, false, false, false, 0, 0,
+                    4, false, 3, 0u, 0, 1, true)) return false;
+        if (!preStrengthMethodPhysical(input, sourceBinary, 7, true)) {
+            std::cerr << "pre-strength source field sequence was not authored\n";
+            return false;
+        }
+        if (!physical(input, sourceBinary, true)) {
+            std::cerr << "pre-strength source map fields were not authored\n";
+            return false;
+        }
+        dx_data source; dx_iface adapter;
+        if (!adapter.fileImport(input.string(), &source, false)
+            || !preStrengthMethodTyped(source)) {
+            std::cerr << "pre-strength normal method source was rejected\n";
+            return false;
+        }
+        DRW_Material* selected = nullptr;
+        for (auto& material : source.materials)
+            if (material.m_name == "PeerMaterial") selected = &material;
+        if (!selected) return false;
+        selected->m_normalMapMethod = 5;
+        selected->m_normalMapBlendFactor = 0.875;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true)) {
+            std::cerr << "pre-strength normal edit export failed\n";
+            return false;
+        }
+        if (!preStrengthMethodPhysical(output, outputBinary, 5)) {
+            std::cerr << "pre-strength normal method output role failed\n";
+            return false;
+        }
+        if (!physical(output, outputBinary, true, false, 0.875)) {
+            std::cerr << "pre-strength physical map output mismatch\n";
+            return false;
+        }
+        if (!preStrengthMethodTyped(source, 5, 0.875)) {
+            std::cerr << "pre-strength typed source edit mismatch\n";
+            return false;
+        }
+        dx_data readback; dx_iface verifier;
+        if (!verifier.fileImport(output.string(), &readback, false)
+            || !preStrengthMethodTyped(readback, 5, 0.875)
+            || !physical(output, outputBinary, true, false, 0.875)) {
+            std::cerr << "pre-strength normal edit readback failed\n";
+            return false;
+        }
+
+        // A changed raw normal method conflicts with the edited typed
+        // value. Refuse without replacing the destination, then retry the
+        // same adapter after restoring the captured method.
+        auto& raw = source.rawMaterialObjects.front();
+        const auto savedRaw = raw;
+        unsigned methods = 0;
+        for (std::size_t i = 0; i < raw.groups.size(); ++i) {
+            if (raw.groups[i].code() != 271 || ++methods != 2u) continue;
+            raw.groups[i] = DRW_Variant(271, std::int32_t(6));
+            if (raw.hasRawValues) raw.rawValues.at(i) = "6";
+            break;
+        }
+        if (methods != 2u) {
+            std::cerr << "pre-strength method role not found in raw body\n";
+            return false;
+        }
+        { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+          sentinel << "keep destination"; }
+        if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                               &source, false, true)) {
+            std::cerr << "pre-strength conflicting raw method was accepted\n";
+            return false;
+        }
+        std::ifstream saved(output, std::ios::binary);
+        const std::string savedBytes(std::istreambuf_iterator<char>(saved), {});
+        if (savedBytes != "keep destination"
+            || !preStrengthMethodTyped(source, 5, 0.875)) {
+            std::cerr << "pre-strength refusal changed destination/model\n";
+            return false;
+        }
+        raw = savedRaw;
+        if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
+                                &source, false, true)
+            || !preStrengthMethodPhysical(output, outputBinary, 5)) {
+            std::cerr << "pre-strength same-adapter retry failed\n";
+            return false;
+        }
+    }
+    return true;
+}
 bool run(const std::filesystem::path& dir) {
     const auto input = dir / "input.dxf", output = dir / "output.dxf";
     for (bool sourceBinary : {false, true}) {
         // Group 72 is reused for diffuse and normal map sources. On this
         // inferred-boundary profile, edit only the normal occurrence and keep
         // its associated group-3 filename exactly bound to that role.
-        for (bool outputBinary : {false, true}) for (int originalSource : {0, 1}) {
-            const int wantedSource = 1 - originalSource;
-            if (!author(input, sourceBinary, false, false, false, false, 0, 0, 4,
-                        false, 3, 0u, 0, originalSource)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false)
-                || !typed(source, false, 0.75, 4, 3, 4, "normal-sentinel.png", originalSource)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
-            if (!selected) return false;
-            const auto originalRaw = source.rawMaterialObjects.front();
-            selected->m_normalMapSource = static_cast<std::uint8_t>(wantedSource);
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.75, 4, 3, 4,
-                             "normal-sentinel.png", wantedSource)
-                || !typed(source, false, 0.75, 4, 3, 4, "normal-sentinel.png", wantedSource)) return false;
-            dx_data readback; dx_iface verifier;
-            if (!verifier.fileImport(output.string(), &readback, false)
-                || !typed(readback, false, 0.75, 4, 3, 4,
-                          "normal-sentinel.png", wantedSource)) return false;
-
-            auto& raw = source.rawMaterialObjects.front();
-            unsigned normalSourceFields = 0u;
-            for (std::size_t i = 0u; i < raw.groups.size(); ++i) {
-                if (raw.groups[i].code() != 72 || ++normalSourceFields != 2u) continue;
-                raw.groups[i] = DRW_Variant(72, std::int32_t(2));
-                if (raw.hasRawValues) raw.rawValues.at(i) = "2";
-                break;
-            }
-            if (normalSourceFields != 2u) return false;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                   &source, false, true)) return false;
-            std::ifstream saved(output, std::ios::binary);
-            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
-            if (savedBytes != "keep destination"
-                || selected->m_normalMapSource != wantedSource
-                || raw.groups.size() != originalRaw.groups.size()) return false;
-            raw = originalRaw;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.75, 4, 3, 4,
-                             "normal-sentinel.png", wantedSource)) return false;
-            dx_data retry; dx_iface retryVerifier;
-            if (!retryVerifier.fileImport(output.string(), &retry, false)
-                || !typed(retry, false, 0.75, 4, 3, 4,
-                          "normal-sentinel.png", wantedSource)) return false;
-        }
+        if (!runNormalMapSourceSelectorTransitions(input, output, sourceBinary)) return false;
         // Qualify a composed source-selector and file-name edit on the same
         // inferred-boundary tuple. This is a transport/profile proof only;
         // the native meaning of selector 0/1 remains outside this test.
-        for (bool outputBinary : {false, true}) {
-            if (!author(input, sourceBinary, false, false, false, false, 0, 0,
-                        4, false, 3, 0u, 0, 0)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false)
-                || !typed(source, false, 0.75, 4, 3, 4,
-                          "normal-sentinel.png", 0)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") {
-                    if (selected) return false;
-                    selected = &material;
-                }
-            if (!selected) return false;
-            const auto originalRaw = source.rawMaterialObjects.front();
-            const std::string wantedFile = "edited-normal-Ω.png";
-            selected->m_normalMapSource = 1u;
-            selected->m_normalMapFileName = wantedFile;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.75, 4, 3,
-                             4, wantedFile, 1)
-                || !typed(source, false, 0.75, 4, 3, 4, wantedFile, 1)) return false;
-            dx_data readback; dx_iface verifier;
-            if (!verifier.fileImport(output.string(), &readback, false)
-                || !typed(readback, false, 0.75, 4, 3, 4, wantedFile, 1)) return false;
-
-            // A raw source-selector contradiction still refuses atomically;
-            // restoring the exact captured body permits same-adapter retry.
-            auto& raw = source.rawMaterialObjects.front();
-            unsigned selectorFields = 0u;
-            for (std::size_t i = 0u; i < raw.groups.size(); ++i) {
-                if (raw.groups[i].code() != 72 || ++selectorFields != 2u) continue;
-                raw.groups[i] = DRW_Variant(72, std::int32_t(2));
-                if (raw.hasRawValues) raw.rawValues.at(i) = "2";
-                break;
-            }
-            if (selectorFields != 2u) return false;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-              sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                   &source, false, true)) return false;
-            std::ifstream saved(output, std::ios::binary);
-            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {});
-            saved.close();
-            if (savedBytes != "keep destination"
-                || selected->m_normalMapSource != 1u
-                || selected->m_normalMapFileName != wantedFile) return false;
-            raw = originalRaw;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.75, 4, 3,
-                             4, wantedFile, 1)) return false;
-            dx_data retry; dx_iface retryVerifier;
-            if (!retryVerifier.fileImport(output.string(), &retry, false)
-                || !typed(retry, false, 0.75, 4, 3, 4, wantedFile, 1)) return false;
-        }
+        if (!runNormalMapSelectorAndFilenameComposition(input, output, sourceBinary)) return false;
         // A diffuse Scene-to-File transition is admitted only together with
         // its bound filename. Check the selector-only refusal, exact physical
         // fields, readback, raw contradiction, rollback, and same-adapter retry.
-        for (bool outputBinary : {false, true}) {
-            if (!author(input, sourceBinary, false, false, false, false, 0, 0,
-                        4, false, 3, 0u, 0, 1)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false)
-                || !typed(source, false)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") {
-                    if (selected) return false;
-                    selected = &material;
-                }
-            if (!selected) return false;
-            const auto originalRaw = source.rawMaterialObjects.front();
-            selected->m_diffuseMapSource = 1u;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-              sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                   &source, false, true)) return false;
-            std::ifstream saved(output, std::ios::binary);
-            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {});
-            saved.close();
-            if (savedBytes != "keep destination"
-                || selected->m_diffuseMapSource != 1u
-                || selected->m_diffuseMapFileName != "diffuse-sentinel.png") return false;
-
-            const std::string wantedFile = "edited-diffuse-Ω.png";
-            selected->m_diffuseMapFileName = wantedFile;
-            const auto exactOutput = [&]() {
-                return physical(output, outputBinary, false, false, 0.75, 4, 3,
-                                4, "normal-sentinel.png", 1, wantedFile, 1)
-                    && typed(source, false, 0.75, 4, 3, 4,
-                             "normal-sentinel.png", 1, wantedFile, 1);
-            };
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true) || !exactOutput()) return false;
-            dx_data readback; dx_iface verifier;
-            if (!verifier.fileImport(output.string(), &readback, false)
-                || !typed(readback, false, 0.75, 4, 3, 4,
-                          "normal-sentinel.png", 1, wantedFile, 1)) return false;
-
-            auto& raw = source.rawMaterialObjects.front();
-            unsigned selectorFields = 0u;
-            for (std::size_t i = 0u; i < raw.groups.size(); ++i) {
-                if (raw.groups[i].code() != 72 || ++selectorFields != 1u) continue;
-                raw.groups[i] = DRW_Variant(72, std::int32_t(2));
-                if (raw.hasRawValues) raw.rawValues.at(i) = "2";
-                break;
-            }
-            if (selectorFields != 1u) return false;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-              sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                   &source, false, true)) return false;
-            std::ifstream conflictSaved(output, std::ios::binary);
-            const std::string conflictBytes(std::istreambuf_iterator<char>(conflictSaved), {});
-            conflictSaved.close();
-            if (conflictBytes != "keep destination"
-                || selected->m_diffuseMapSource != 1u
-                || selected->m_diffuseMapFileName != wantedFile) return false;
-            raw = originalRaw;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true) || !exactOutput()) return false;
-            dx_data retry; dx_iface retryVerifier;
-            if (!retryVerifier.fileImport(output.string(), &retry, false)
-                || !typed(retry, false, 0.75, 4, 3, 4,
-                          "normal-sentinel.png", 1, wantedFile, 1)) return false;
-        }
+        if (!runDiffuseMapSourceBoundaryControls(input, output, sourceBinary)) return false;
         // A callback that changes the edited source after planning must not
         // publish; restoring the requested source permits same-adapter retry.
         for (bool outputBinary : {false, true}) for (unsigned phase = 0u; phase != 3u; ++phase) {
@@ -693,48 +1027,7 @@ bool run(const std::filesystem::path& dir) {
         // role merely because a malformed source omitted its 300/292 markers.
         // Unchanged replay stays available; the selected edit refuses and a
         // same-facade retry succeeds after restoring the original model.
-        for (bool outputBinary : {false, true}) for (int code : {291, 301, 469, 62, 420, 430}) {
-            if (!author(input, sourceBinary, false, false, false, false, 0, code)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials) if (material.m_name == "PeerMaterial") selected = &material;
-            if (!selected || !adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                || !physical(output, outputBinary, false) || !orphanField(output, outputBinary, code)) return false;
-            selected->m_normalMapBlendFactor = 0.875;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) {
-                std::cerr << "unqualified procedural code " << code << " accepted\n"; return false;
-            }
-            std::ifstream saved(output, std::ios::binary);
-            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
-            if (savedBytes != "keep destination"
-                || !typed(source, false, 0.875)) return false;
-            selected->m_normalMapBlendFactor = 0.75;
-            selected->m_normalMapProjection = 1;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
-            std::ifstream projectionSaved(output, std::ios::binary);
-            const std::string projectionBytes(std::istreambuf_iterator<char>(projectionSaved), {}); projectionSaved.close();
-            if (projectionBytes != "keep destination" || !typed(source, false, 0.75, 1)) return false;
-            selected->m_normalMapProjection = 4;
-            selected->m_normalMapTiling = 1;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
-            std::ifstream tilingSaved(output, std::ios::binary);
-            const std::string tilingBytes(std::istreambuf_iterator<char>(tilingSaved), {}); tilingSaved.close();
-            if (tilingBytes != "keep destination" || !typed(source, false, 0.75, 4, 1)) return false;
-            selected->m_normalMapTiling = 3;
-            selected->m_normalMapBlendFactor = 0.875; selected->m_normalMapProjection = 1; selected->m_normalMapTiling = 1;
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
-            std::ifstream composedSaved(output, std::ios::binary);
-            const std::string composedBytes(std::istreambuf_iterator<char>(composedSaved), {}); composedSaved.close();
-            if (composedBytes != "keep destination" || !typed(source, false, 0.875, 1, 1)) return false;
-            selected->m_normalMapBlendFactor = 0.75; selected->m_normalMapProjection = 4; selected->m_normalMapTiling = 3;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                || !physical(output, outputBinary, false) || !orphanField(output, outputBinary, code)) return false;
-        }
+        if (!runUnqualifiedNormalMapHostCodeRefusals(input, output, sourceBinary)) return false;
         // The first 3 belongs to file-backed diffuse and the second to normal.
         // Both export policies use strict encoding of the changed typed value.
         for(bool outputBinary:{false,true})for(auto policy:{DRW::DxfTextWritePolicy::Compatible,DRW::DxfTextWritePolicy::RequireLossless})
@@ -1038,19 +1331,7 @@ bool run(const std::filesystem::path& dir) {
         // The two 3 fields belong to diffuse and file-backed normal map
         // roles; preserve the first while editing the second with the target
         // encoding's strict UTF-8/caret conversion.
-        for (bool outputBinary : {false,true}) for (const auto& wanted : std::vector<std::string>{
-                "edited-normal.png", "edited-normal-Ω.png", "escaped^A-normal.png", "literal-\\U+1234.png", ""}) {
-            if (!author(input,sourceBinary,false,false)) return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
-            dx_data source; dx_iface adapter;
-            if(!adapter.fileImport(input.string(),&source,false)||!typed(source,false))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
-            DRW_Material* selected=nullptr;for(auto& item:source.materials)if(item.m_name=="PeerMaterial")selected=&item;
-            if(!selected)return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);selected->m_normalMapFileName=wanted;
-            if(!adapter.fileExport(output.string(),DRW::AC1027,outputBinary,&source,false,true)
-                ||!physical(output,outputBinary,false,false,.75,4,3,4,wanted)
-                ||!typed(source,false,.75,4,3,4,wanted))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
-            dx_data readback;dx_iface verifier;
-            if(!verifier.fileImport(output.string(),&readback,false)||!typed(readback,false,.75,4,3,4,wanted))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
-        }
+        if (!runBoundMaterialFilenameRoundTrips(input, output, sourceBinary)) return false;
         for(bool outputBinary:{false,true}) {
             if(!author(input,sourceBinary,false,false,false,false,0,0,4,true))return (std::cerr<<"NAME_EDIT_FAIL line="<<__LINE__<<" source="<<sourceBinary<<"\n",false);
             dx_data source;dx_iface adapter;
@@ -1284,59 +1565,7 @@ bool run(const std::filesystem::path& dir) {
                 || !physical(output, sourceBinary, false, false, 0.875, 1, 1) || !typed(source, false, 0.875, 1, 1)) return false;
         }
         // The normal tiling group 74 is distinct from the diffuse group 74.
-        for (bool outputBinary : {false, true}) for (int from : {1, 3}) {
-            const int to = from == 1 ? 3 : 1;
-            if (!author(input, sourceBinary, false, false, false, false, 0, 0, 4, false, from)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false, 0.75, 4, from)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
-            if (!selected) return false;
-            selected->m_normalMapTiling = static_cast<std::uint8_t>(to);
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.75, 4, to) || !typed(source, false, 0.75, 4, to)) {
-                std::cerr << "unmarked normal tiling edit failed sourceBinary=" << sourceBinary
-                          << " outputBinary=" << outputBinary << " from=" << from << '\n'; return false;
-            }
-            dx_data readback; dx_iface reader;
-            if (!reader.fileImport(output.string(), &readback, false) || !typed(readback, false, 0.75, 4, to)) return false;
-            for (unsigned fault = 0; fault != 6; ++fault) {
-                auto& raw = source.rawMaterialObjects.front(); const DRW_RawDxfObject originalRaw = raw;
-                if (fault == 0) selected->m_normalMapTiling = 0;
-                if (fault == 1) selected->m_normalMapTiling = 4;
-                if (fault == 2) selected->m_normalMapSource = 0;
-                if (fault == 3) {selected->m_normalMapFileName = "changed-normal.png";selected->m_hasNormalMapFileName=false;}
-                if (fault == 4) selected->m_diffuseMapTiling = 4;
-                if (fault == 5) {
-                    unsigned count = 0;
-                    for (std::size_t i = 0; i < raw.groups.size(); ++i) if (raw.groups[i].code() == 74 && ++count == 2) {
-                        raw.groups[i] = DRW_Variant(74, static_cast<std::int32_t>(2));
-                        if (raw.hasRawValues) raw.rawValues.at(i) = "2";
-                    }
-                    if (count != 2) return false;
-                }
-                const auto failedTiling = selected->m_normalMapTiling;
-                const auto failedDiffuse = selected->m_diffuseMapTiling;
-                const auto failedProjection = selected->m_normalMapProjection;
-                const auto failedBlend = selected->m_normalMapBlendFactor;
-                const auto failedSource = selected->m_normalMapSource;
-                const auto failedName = selected->m_normalMapFileName;
-                { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-                if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
-                std::ifstream saved(output, std::ios::binary);
-                const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
-                if (savedBytes != "keep destination" || selected->m_normalMapTiling != failedTiling
-                    || selected->m_diffuseMapTiling != failedDiffuse || selected->m_normalMapProjection != failedProjection
-                    || selected->m_normalMapBlendFactor != failedBlend || selected->m_normalMapSource != failedSource
-                    || selected->m_normalMapFileName != failedName) return false;
-                raw = originalRaw; selected->m_normalMapTiling = static_cast<std::uint8_t>(to);
-                selected->m_diffuseMapTiling = 2; selected->m_normalMapProjection = 4; selected->m_normalMapBlendFactor = 0.75;
-                selected->m_normalMapSource = 1; selected->m_normalMapFileName = "normal-sentinel.png"; selected->m_hasNormalMapFileName=true;
-                if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                    || !physical(output, outputBinary, false, false, 0.75, 4, to) || !typed(source, false, 0.75, 4, to)) return false;
-            }
-        }
+        if (!runNormalMapTilingRoleControls(input, output, sourceBinary)) return false;
         for (unsigned phase = 0; phase != 3; ++phase) {
             if (!author(input, sourceBinary, false, false)) return false;
             dx_data source; LateMaterialEdit adapter; adapter.phase = phase; adapter.tiling = true;
@@ -1357,55 +1586,7 @@ bool run(const std::filesystem::path& dir) {
         // The first 73 is diffuse projection; only the later proven 73 may
         // carry an isolated normal projection edit. Exercise both legal
         // endpoints, all encodings, conflicting edits and retry.
-        for (bool outputBinary : {false, true}) for (int from : {1, 4}) {
-            const int to = from == 1 ? 4 : 1;
-            if (!author(input, sourceBinary, false, false, false, false, 0, 0, from)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false, 0.75, from)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
-            if (!selected) return false;
-            selected->m_normalMapProjection = static_cast<std::uint8_t>(to);
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.75, to) || !typed(source, false, 0.75, to)) {
-                std::cerr << "unmarked normal projection edit failed sourceBinary=" << sourceBinary
-                          << " outputBinary=" << outputBinary << " from=" << from << '\n'; return false;
-            }
-            dx_data readback; dx_iface reader;
-            if (!reader.fileImport(output.string(), &readback, false) || !typed(readback, false, 0.75, to)) return false;
-            for (unsigned fault = 0; fault != 5; ++fault) {
-                auto& raw = source.rawMaterialObjects.front(); const DRW_RawDxfObject originalRaw = raw;
-                if (fault == 0) selected->m_normalMapProjection = 0;
-                if (fault == 1) selected->m_normalMapProjection = 5;
-                if (fault == 2) selected->m_normalMapSource = 0;
-                if (fault == 3) selected->m_diffuseMapProjection = 5;
-                if (fault == 4) {
-                    unsigned count = 0;
-                    for (std::size_t i = 0; i < raw.groups.size(); ++i) if (raw.groups[i].code() == 73 && ++count == 2) {
-                        raw.groups[i] = DRW_Variant(73, static_cast<std::int32_t>(2));
-                        if (raw.hasRawValues) raw.rawValues.at(i) = "2";
-                    }
-                    if (count != 2) return false;
-                }
-                const auto failedProjection = selected->m_normalMapProjection;
-                const auto failedDiffuse = selected->m_diffuseMapProjection;
-                const auto failedBlend = selected->m_normalMapBlendFactor;
-                const auto failedSource = selected->m_normalMapSource;
-                { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-                if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
-                std::ifstream saved(output, std::ios::binary);
-                const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
-                if (savedBytes != "keep destination" || selected->m_normalMapProjection != failedProjection
-                    || selected->m_diffuseMapProjection != failedDiffuse || selected->m_normalMapBlendFactor != failedBlend
-                    || selected->m_normalMapSource != failedSource) return false;
-                raw = originalRaw; selected->m_normalMapProjection = static_cast<std::uint8_t>(to);
-                selected->m_diffuseMapProjection = 2; selected->m_normalMapBlendFactor = 0.75;
-                selected->m_normalMapSource = 1;
-                if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                    || !physical(output, outputBinary, false, false, 0.75, to) || !typed(source, false, 0.75, to)) return false;
-            }
-        }
+        if (!runNormalMapProjectionRoleControls(input, output, sourceBinary)) return false;
         for (unsigned phase = 0; phase != 3; ++phase) {
             if (!author(input, sourceBinary, false, false)) return false;
             dx_data source; LateMaterialEdit adapter; adapter.phase = phase; adapter.projection = true;
@@ -1426,50 +1607,7 @@ bool run(const std::filesystem::path& dir) {
         // The complete unmarked source already has distinct typed diffuse and
         // normal roles. Edit only the second owning group 42, preserve the
         // first, and verify the actual output and readback in both encodings.
-        for (bool outputBinary : {false, true}) {
-            if (!author(input, sourceBinary, false, false)) return false;
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false) || !typed(source, false)) return false;
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") { if (selected) return false; selected = &material; }
-            if (!selected) return false;
-            selected->m_normalMapBlendFactor = 0.875;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                || !physical(output, outputBinary, false, false, 0.875) || !typed(source, false, 0.875)) {
-                std::cerr << "unmarked normal-blend edit failed sourceBinary=" << sourceBinary
-                          << " outputBinary=" << outputBinary << '\n'; return false;
-            }
-            dx_data readback; dx_iface reader;
-            if (!reader.fileImport(output.string(), &readback, false) || !typed(readback, false, 0.875)) return false;
-            for (unsigned fault = 0; fault != 3; ++fault) {
-                // Additional typed edits, nonfinite values and conflicting raw
-                // edits remain refused; correct and retry the same adapter.
-                auto& raw = source.rawMaterialObjects.front();
-                const DRW_RawDxfObject originalRaw = raw;
-                if (fault == 0) selected->m_diffuseMapBlendFactor = (std::numeric_limits<double>::infinity)();
-                if (fault == 1) selected->m_normalMapBlendFactor = std::numeric_limits<double>::infinity();
-                if (fault == 2) {
-                    unsigned count = 0;
-                    for (std::size_t i = 0; i < raw.groups.size(); ++i) if (raw.groups[i].code() == 42 && ++count == 2) {
-                        raw.groups[i] = DRW_Variant(42, 0.9375);
-                        if (raw.hasRawValues) raw.rawValues.at(i) = "0.9375";
-                    }
-                    if (count != 2) return false;
-                }
-                const double failedNormal = selected->m_normalMapBlendFactor;
-                const double failedDiffuse = selected->m_diffuseMapBlendFactor;
-                { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc); sentinel << "keep destination"; }
-                if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)) return false;
-                std::ifstream saved(output, std::ios::binary);
-                const std::string savedBytes(std::istreambuf_iterator<char>(saved), {}); saved.close();
-                if (savedBytes != "keep destination"
-                    || selected->m_normalMapBlendFactor != failedNormal || selected->m_diffuseMapBlendFactor != failedDiffuse) return false;
-                raw = originalRaw; selected->m_diffuseMapBlendFactor = 0.25; selected->m_normalMapBlendFactor = 0.875;
-                if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary, &source, false, true)
-                    || !physical(output, outputBinary, false, false, 0.875) || !typed(source, false, 0.875)) return false;
-            }
-        }
+        if (!runNormalMapBlendRoleControls(input, output, sourceBinary)) return false;
         for (unsigned phase = 0; phase != 3; ++phase) {
             if (!author(input, sourceBinary, false, false)) return false;
             dx_data source; LateMaterialEdit adapter; adapter.phase = phase;
@@ -1576,92 +1714,7 @@ bool run(const std::filesystem::path& dir) {
         // ezdxf 1.4.5 emits this valid field order in MATERIAL/NormalOnly:
         // bump tiling, a repeated group 271 normal method, strength, then the
         // normal-map tuple. The normal map has no group-147 refraction matrix.
-        for (bool outputBinary : {false, true}) {
-            if (!author(input, sourceBinary, true, false, false, false, 0, 0,
-                        4, false, 3, 0u, 0, 1, true)) return false;
-            if (!preStrengthMethodPhysical(input, sourceBinary, 7, true)) {
-                std::cerr << "pre-strength source field sequence was not authored\n";
-                return false;
-            }
-            if (!physical(input, sourceBinary, true)) {
-                std::cerr << "pre-strength source map fields were not authored\n";
-                return false;
-            }
-            dx_data source; dx_iface adapter;
-            if (!adapter.fileImport(input.string(), &source, false)
-                || !preStrengthMethodTyped(source)) {
-                std::cerr << "pre-strength normal method source was rejected\n";
-                return false;
-            }
-            DRW_Material* selected = nullptr;
-            for (auto& material : source.materials)
-                if (material.m_name == "PeerMaterial") selected = &material;
-            if (!selected) return false;
-            selected->m_normalMapMethod = 5;
-            selected->m_normalMapBlendFactor = 0.875;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true)) {
-                std::cerr << "pre-strength normal edit export failed\n";
-                return false;
-            }
-            if (!preStrengthMethodPhysical(output, outputBinary, 5)) {
-                std::cerr << "pre-strength normal method output role failed\n";
-                return false;
-            }
-            if (!physical(output, outputBinary, true, false, 0.875)) {
-                std::cerr << "pre-strength physical map output mismatch\n";
-                return false;
-            }
-            if (!preStrengthMethodTyped(source, 5, 0.875)) {
-                std::cerr << "pre-strength typed source edit mismatch\n";
-                return false;
-            }
-            dx_data readback; dx_iface verifier;
-            if (!verifier.fileImport(output.string(), &readback, false)
-                || !preStrengthMethodTyped(readback, 5, 0.875)
-                || !physical(output, outputBinary, true, false, 0.875)) {
-                std::cerr << "pre-strength normal edit readback failed\n";
-                return false;
-            }
-
-            // A changed raw normal method conflicts with the edited typed
-            // value. Refuse without replacing the destination, then retry the
-            // same adapter after restoring the captured method.
-            auto& raw = source.rawMaterialObjects.front();
-            const auto savedRaw = raw;
-            unsigned methods = 0;
-            for (std::size_t i = 0; i < raw.groups.size(); ++i) {
-                if (raw.groups[i].code() != 271 || ++methods != 2u) continue;
-                raw.groups[i] = DRW_Variant(271, std::int32_t(6));
-                if (raw.hasRawValues) raw.rawValues.at(i) = "6";
-                break;
-            }
-            if (methods != 2u) {
-                std::cerr << "pre-strength method role not found in raw body\n";
-                return false;
-            }
-            { std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-              sentinel << "keep destination"; }
-            if (adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                   &source, false, true)) {
-                std::cerr << "pre-strength conflicting raw method was accepted\n";
-                return false;
-            }
-            std::ifstream saved(output, std::ios::binary);
-            const std::string savedBytes(std::istreambuf_iterator<char>(saved), {});
-            if (savedBytes != "keep destination"
-                || !preStrengthMethodTyped(source, 5, 0.875)) {
-                std::cerr << "pre-strength refusal changed destination/model\n";
-                return false;
-            }
-            raw = savedRaw;
-            if (!adapter.fileExport(output.string(), DRW::AC1027, outputBinary,
-                                    &source, false, true)
-                || !preStrengthMethodPhysical(output, outputBinary, 5)) {
-                std::cerr << "pre-strength same-adapter retry failed\n";
-                return false;
-            }
-        }
+        if (!runPreStrengthNormalMapMethodControls(input, output, sourceBinary)) return false;
 
         for (unsigned incomplete = 0; incomplete != 2; ++incomplete) {
             if (!author(input, sourceBinary, incomplete != 0,
