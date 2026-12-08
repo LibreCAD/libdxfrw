@@ -1693,7 +1693,10 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     constexpr std::uint32_t vertexType = 0x0Bu;
     constexpr std::uint32_t sequenceEndType = 0x06u;
 
-    const auto encodeCase = [](PolylineStageTestReader& reader,
+    const auto encodeCase = [version, parentHandle, firstVertexHandle,
+                             lastVertexHandle, sequenceEndHandle,
+                             polylineType, vertexType, sequenceEndType](
+                               PolylineStageTestReader& reader,
                                std::vector<std::uint8_t>& source,
                                bool cycle) {
         DRW_Polyline polyline;
@@ -1711,7 +1714,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
 
         const bool parentEncoded = reader.addEncodedEntityFrame(
             source, polylineType, parentHandle,
-            [&polyline](dwgBufferW* body, dwgBufferW* handles) {
+            [&polyline, version](dwgBufferW* body, dwgBufferW* handles) {
                 ScopedDwgLegacyEntityLinks links(body, handles, 0u, 0u);
                 if (!DrwEntityEncodeTestAccess::encodePolyline(
                         polyline, version, body, handles))
@@ -1734,7 +1737,8 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
                 handles->swap(exactHandles);
                 return handles->isGood();
             }, version);
-        const auto appendVertex = [&reader, &source, cycle](
+        const auto appendVertex = [&reader, &source, cycle, parentHandle,
+                                   firstVertexHandle, vertexType, version](
                                      std::uint32_t handle,
                                      std::uint32_t previous,
                                      std::uint32_t next) {
@@ -1747,7 +1751,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
                 next = firstVertexHandle;
             return reader.addEncodedEntityFrame(
                 source, vertexType, handle,
-                [&vertex, previous, next](dwgBufferW* body,
+                [&vertex, previous, next, version](dwgBufferW* body,
                                           dwgBufferW* handles) {
                     return DrwEntityEncodeTestAccess::encodeVertexWithLegacyLinks(
                         vertex, version, body, handles, previous, next);
@@ -1762,7 +1766,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
         sequenceEnd.parentHandle = parentHandle;
         const bool sequenceEncoded = reader.addEncodedEntityFrame(
             source, sequenceEndType, sequenceEndHandle,
-            [&sequenceEnd](dwgBufferW* body, dwgBufferW* handles) {
+            [&sequenceEnd, version](dwgBufferW* body, dwgBufferW* handles) {
                 return DrwEntityEncodeTestAccess::encodeSequenceEnd(
                     sequenceEnd, version, body, handles);
             }, version);
