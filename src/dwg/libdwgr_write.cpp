@@ -2487,7 +2487,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         // Keep the pre-encode snapshot without copying a vector just to retain
         // its sole element; child encoding may mutate reactorHandles.
         const std::uint32_t emittedReactorHandle = hasEmittedReactor
-            ? v->reactorHandles.front() : DRW::NoHandle;
+            ? v->reactorHandles.front()
+            : static_cast<std::uint32_t>(DRW::NoHandle);
         if (!encodePolylineChild(v.get()))
             return fail();
         if (useEntityFrameBatchRollback)

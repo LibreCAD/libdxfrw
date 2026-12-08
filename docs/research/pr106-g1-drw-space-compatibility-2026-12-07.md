@@ -1,8 +1,8 @@
 # PR #106 G1 follow-up: `DRW::Space` compatibility
 
-Status: compatibility decision reopened by the user on 2026-12-07. The P2
-`enum Space : int` change remains in the branch pending that decision; this
-note records the compatibility evidence and a recommendation, not an approval.
+Status: resolved on 2026-12-07 by restoring the exact P1 `enum Space`
+declaration. The invalid-enum writer fixture was replaced with raw-input
+validation coverage.
 
 ## Finding
 
@@ -43,27 +43,29 @@ underlying-type checks should be tied to the actual compiler configuration.
 
 ## Why the sanitizer evidence is insufficient to waive G1
 
-The only explicit construction of `static_cast<DRW::Space>(2)` found in
-production/tests is in `tests/dwg_object_vectors_tests.cpp`, in the test
-"AC1018 TABLE encoder rejects invalid entity space without writing". The
-original unfixed enum has only the range 0–1; manufacturing 2 and then loading
-it as `DRW::Space` is outside that range and is the sanitizer failure. This
-test input therefore cannot by itself justify changing the public enum's
-underlying type.
+The only explicit construction of `static_cast<DRW::Space>(2)` found was in
+`tests/dwg_object_vectors_tests.cpp`, in the test "AC1018 TABLE encoder
+rejects invalid entity space without writing". The original unfixed enum has
+only the range 0–1; manufacturing 2 and then loading it as `DRW::Space` is
+outside that range and caused the sanitizer failure. The writer fixture has
+been removed and replaced by a raw parser input control.
 
-The DXF parser checks the raw integer against `ModelSpace..PaperSpace` before
-casting (`src/entities/drw_entities_geometry.cpp`). The DWG path maps the
-recognized paper-space marker to model space before assigning `DRW::Space`.
-No parser path found here needs an out-of-range enum value to represent bad
-input.
+The typed DXF entity parser checks the raw integer against
+`ModelSpace..PaperSpace` before casting (`src/entities/drw_entities_geometry.cpp`).
+The DWG path maps the recognized paper-space marker to model space before
+assigning `DRW::Space`. The audit also found that the DXF proxy convenience
+path cast group 67 without checking it. That path now validates the raw
+integer before conversion and continues retaining the original group in its
+raw carrier. Hardening controls cover rejection by typed parsing and raw
+preservation on proxy delivery.
 
 ## Recommendation and gate
 
-For G1, prefer the exact P1 declaration and treat invalid numeric input as an
-integer until it has passed validation. Replace the writer test that fabricates
-an invalid enum with a raw-input validation control at the parser/decoder
-boundary. Do not claim that the public writer can safely accept an out-of-range
-value of the unfixed enum.
+For G1, restore the exact P1 declaration and treat invalid numeric input as an
+integer until it has passed validation. The writer test that fabricated an
+invalid enum was replaced with raw-input validation controls at the typed and
+proxy parser boundaries. The public writer is not claimed to accept an
+out-of-range value of the unfixed enum.
 
 If the project instead chooses to make every `int` representable so the public
 writer can reject invalid values, record that as an intentional API/ABI
@@ -71,8 +73,10 @@ contract change. G1 must then be redefined around that contract and qualified
 with old/new consumer tests on Linux GCC, Apple Clang, and Windows MSVC; the
 current Apple size/offset and symbol probes alone are not sufficient.
 
-G1 remains open until the user selects the compatibility contract. No code was
-changed by this audit.
+The compatibility gate is resolved using the recommendation above. Apple
+Clang's probe found the restored declaration retains P1's `unsigned int`
+underlying type and four-byte size. The focused Release build and the
+hardening and DWG object-vector executables pass with the restored declaration.
 
 ## References
 

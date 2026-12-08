@@ -484,6 +484,14 @@ bool parseDxfRecords(Entity& entity, const std::string& source) {
     return ok;
 }
 
+void testDxfEntitySpaceRawValidation(TestContext& t) {
+    ExposedAttrib parsed;
+    parsed.space = DRW::PaperSpace;
+    t.expect(!parseDxfRecords(parsed, "67\n2\n")
+                 && parsed.space == DRW::PaperSpace,
+             "typed entity rejects invalid raw space before enum conversion");
+}
+
 template <typename Entity>
 bool parseGeneratedDxfUntilFollowing(Entity& entity,
                                     const std::string& source,
@@ -4645,6 +4653,41 @@ public:
     DRW_ModelerGeometry lastModelerGeometry;
     DRW_Surface lastSurface;
 };
+
+class ProxySpaceCapture final : public FuzzInterface {
+public:
+    void addProxyEntity(const DRW_ProxyEntity& value) override {
+        proxy = value;
+        ++proxyCount;
+    }
+    void addRawDxfEntity(const DRW_RawDxfObject& value) override {
+        raw = value;
+        ++rawCount;
+    }
+    DRW_ProxyEntity proxy;
+    DRW_RawDxfObject raw;
+    unsigned proxyCount {0};
+    unsigned rawCount {0};
+};
+
+void testDxfProxyEntityInvalidSpaceRawDelivery(TestContext& t) {
+    ProxySpaceCapture capture;
+    dxfRW reader(nullptr);
+    std::string drawing =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n0\nACAD_PROXY_ENTITY\n5\n10\n"
+        "67\n2\n100\nAcDbProxyEntity\n0\nENDSEC\n0\nEOF\n";
+    const bool read = reader.readAscii(&capture, false, drawing);
+    const auto invalidSpace = std::find_if(
+        capture.raw.groups.begin(), capture.raw.groups.end(),
+        [](const DRW_Variant& value) { return value.code() == 67; });
+    t.expect(read && capture.proxyCount == 1u && capture.rawCount == 1u
+                 && capture.proxy.space == DRW::ModelSpace
+                 && invalidSpace != capture.raw.groups.end()
+                 && invalidSpace->type() == DRW_Variant::INTEGER
+                 && invalidSpace->i_val() == 2,
+             "proxy delivery keeps invalid space raw without creating an enum value");
+}
 
 class LTypeBudgetCapture final : public FuzzInterface {
 public:
@@ -28025,6 +28068,8 @@ int main(int argc, char** argv) {
     testMLeaderDxfContextRoundTrip(context);
     testLinetypeDashFlagIsFourBits(context);
     testProxyPayloadCodesAreScopedToTheProxySubclass(context);
+    testDxfEntitySpaceRawValidation(context);
+    testDxfProxyEntityInvalidSpaceRawDelivery(context);
     testProxySubclassMarkerUsesBorrowedView(context);
     testProxySubclassMarkerIsIgnoredInsideApplicationGroups(context);
     testProxyObjectIdSectionTerminator(context);

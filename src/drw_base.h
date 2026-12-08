@@ -525,8 +525,8 @@ enum ColorCodes {
     ColorByBlock = 0
 };
 
-//! Spaces (fixed base keeps invalid input values representable for validation)
-enum Space : int {
+//! Spaces
+enum Space {
     ModelSpace = 0,
     PaperSpace = 1
 };

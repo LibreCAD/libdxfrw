@@ -962,8 +962,11 @@ void applyProxyDxfCommon(DRW_ProxyEntity& entity,
             entity.visible = (value.i_val() & 1) == 0;
         break;
     case 67:
-        if (value.type() == DRW_Variant::INTEGER)
-            entity.space = static_cast<DRW::Space>(value.i_val());
+        if (value.type() == DRW_Variant::INTEGER) {
+            const int rawSpace = value.i_val();
+            if (rawSpace == DRW::ModelSpace || rawSpace == DRW::PaperSpace)
+                entity.space = static_cast<DRW::Space>(rawSpace);
+        }
         break;
     case 347:
         if (value.type() == DRW_Variant::STRING) {
