@@ -196,6 +196,362 @@ void dx_iface::clearExtensionGraphOutputs() {
     m_extensionRenderSettingsHandles.clear();
 }
 
+void dx_iface::captureDwgModelDocViewStyleGraphOutput(
+        dx_data* data,
+        const std::unordered_map<std::uint32_t, const DRW_Dictionary*>& dictionaries,
+        const std::unordered_map<std::uint32_t, const DRW_XRecord*>& xrecords,
+        const std::unordered_map<std::uint32_t, const DRW_DetailViewStyle*>& detailViewStyles,
+        const std::unordered_map<std::uint32_t, const DRW_SectionViewStyle*>& sectionViewStyles) {
+    // Freeze the exact AC1021 ModelDocViewStyle source profile whose
+    // NOD, nested dictionaries, extension dictionaries, and XRECORD
+    // children are proven by the physical selected-output receipt.
+    if (data->sourceFormat == dx_source_format::DWG
+        && data->sourceVersion == DRW::AC1021
+        && data->hasNamedObjectDictionary
+        && data->namedObjectDictionary.handle == 0xCu
+        && data->detailViewStyles.size() == 2u
+        && data->sectionViewStyles.size() == 2u
+        && data->hasSingleSuccessfulModelDocViewStyleImport()
+        && data->hasClosedModelDocViewStyleResourceReferences()) {
+        const auto findDictionary = [&dictionaries](std::uint32_t handle)
+                -> const DRW_Dictionary* {
+            const auto found = dictionaries.find(handle);
+            return found == dictionaries.end() ? nullptr : found->second;
+        };
+        const auto findXrecord = [&xrecords](std::uint32_t handle)
+                -> const DRW_XRecord* {
+            const auto found = xrecords.find(handle);
+            return found == xrecords.end() ? nullptr : found->second;
+        };
+        const auto rootEdge = [data](const char* name,
+                                      std::uint32_t target) {
+            return std::count_if(
+                data->namedObjectDictionary.m_entries.begin(),
+                data->namedObjectDictionary.m_entries.end(),
+                [name, target](const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == name
+                        && entry.m_handle == target;
+                }) == 1;
+        };
+        const auto dictionaryProfile = [data](
+                const DRW_Dictionary* dictionary, std::uint32_t handle,
+                std::uint32_t first, std::uint32_t second) {
+            return dictionary != nullptr
+                && dictionary->handle == handle
+                && dictionary->parentHandle
+                    == data->namedObjectDictionary.handle
+                && dictionary->reactorHandles
+                    == std::vector<std::uint32_t>{
+                        data->namedObjectDictionary.handle}
+                && dictionary->m_entries.size() == 2u
+                && dictionary->m_entries[0].m_name == "Imperial24"
+                && dictionary->m_entries[0].m_handle == first
+                && dictionary->m_entries[1].m_name == "Metric50"
+                && dictionary->m_entries[1].m_handle == second
+                && dictionary->hasCompleteDwgEntries();
+        };
+        const auto styleFrame = [data](std::uint32_t handle, int type,
+                const char* className, std::uint32_t owner) {
+            const auto frame = data->m_opaqueDwgSourceFrames.find(
+                {data->importGeneration, handle});
+            return frame != data->m_opaqueDwgSourceFrames.end()
+                && frame->second.m_handle == handle
+                && frame->second.m_version == DRW::AC1021
+                && frame->second.m_objectType == type
+                && frame->second.m_className == className
+                && frame->second.m_recordName
+                    == (type == 516 ? "ACDBDETAILVIEWSTYLE"
+                                    : "ACDBSECTIONVIEWSTYLE")
+                && frame->second.m_parentHandle == owner
+                && frame->second.m_isCustomClass
+                && frame->second.m_commonHandleDataValidated
+                && drwDwgCommonLinkEvidenceValidated(
+                    frame->second.m_commonLinkEvidence);
+        };
+        const auto addStyleExtension = [&](std::uint32_t styleHandle,
+                std::uint32_t extensionHandle,
+                std::map<std::uint32_t, DRW_Dictionary>& dictionariesOut,
+                std::map<std::uint32_t, DRW_XRecord>& xrecordsOut) {
+            const DRW_Dictionary* dictionary =
+                findDictionary(extensionHandle);
+            if (dictionary == nullptr
+                || dictionary->handle != extensionHandle
+                || dictionary->parentHandle != styleHandle
+                || dictionary->m_entries.size() != 1u
+                || dictionary->m_entries.front().m_name
+                    != "ACAD_XREC_ROUNDTRIP"
+                || !dictionary->hasCompleteDwgEntries())
+                return false;
+            const std::uint32_t xrecordHandle =
+                dictionary->m_entries.front().m_handle;
+            const DRW_XRecord* xrecord = findXrecord(xrecordHandle);
+            if (xrecord == nullptr || xrecord->handle != xrecordHandle
+                || xrecord->parentHandle != extensionHandle
+                || xrecord->reactorHandles
+                    != std::vector<std::uint32_t>{extensionHandle})
+                return false;
+            return dictionariesOut.emplace(
+                        extensionHandle, *dictionary).second
+                && xrecordsOut.emplace(xrecordHandle, *xrecord).second;
+        };
+        bool profile = rootEdge("ACAD_DETAILVIEWSTYLE", 0x21Bu)
+            && rootEdge("ACAD_SECTIONVIEWSTYLE", 0x219u)
+            && dictionaryProfile(findDictionary(0x21Bu), 0x21Bu,
+                                 0x18082u, 0x21Cu)
+            && dictionaryProfile(findDictionary(0x219u), 0x219u,
+                                 0x18081u, 0x21Au);
+        std::map<std::uint32_t, DRW_Dictionary> extDictionaries;
+        std::map<std::uint32_t, DRW_XRecord> extXrecords;
+        for (const std::uint32_t handle : {0x18082u, 0x21Cu}) {
+            const auto style = detailViewStyles.find(handle);
+            const std::uint32_t expectedExtension =
+                handle == 0x18082u ? 246841u : 246835u;
+            const bool foundStyle = style != detailViewStyles.end();
+            const bool validFrame = foundStyle
+                && styleFrame(handle, 516, "AcDbDetailViewStyle", 0x21Bu);
+            const bool validExtension = foundStyle
+                && addStyleExtension(handle, style->second->xDictHandle,
+                                     extDictionaries, extXrecords);
+            profile = profile && style != detailViewStyles.end()
+                && style->second->parentHandle == 0x21Bu
+                && style->second->xDictHandle == expectedExtension
+                && style->second->m_arrowSymbolHandle == 0u
+                && validFrame && validExtension;
+            if (profile)
+                m_dwgDetailViewStyleOutputSources.emplace(
+                    handle, *style->second);
+        }
+        for (const std::uint32_t handle : {0x18081u, 0x21Au}) {
+            const auto style = sectionViewStyles.find(handle);
+            const std::uint32_t expectedExtension =
+                handle == 0x18081u ? 246839u : 246833u;
+            const bool foundStyle = style != sectionViewStyles.end();
+            const bool validFrame = foundStyle
+                && styleFrame(handle, 515, "AcDbSectionViewStyle", 0x219u);
+            const bool validExtension = foundStyle
+                && addStyleExtension(handle, style->second->xDictHandle,
+                                     extDictionaries, extXrecords);
+            profile = profile && style != sectionViewStyles.end()
+                && style->second->parentHandle == 0x219u
+                && style->second->xDictHandle == expectedExtension
+                && style->second->m_arrowStartSymbolHandle == 0u
+                && style->second->m_arrowEndSymbolHandle == 0u
+                && validFrame && validExtension;
+            if (profile)
+                m_dwgSectionViewStyleOutputSources.emplace(
+                    handle, *style->second);
+        }
+        if (profile && m_dwgDetailViewStyleOutputSources.size() == 2u
+            && m_dwgSectionViewStyleOutputSources.size() == 2u
+            && extDictionaries.size() == 4u && extXrecords.size() == 4u) {
+            m_dwgModelDocViewStyleDictionarySources.emplace(
+                0x21Bu, *findDictionary(0x21Bu));
+            m_dwgModelDocViewStyleDictionarySources.emplace(
+                0x219u, *findDictionary(0x219u));
+            m_dwgModelDocViewStyleDictionarySources.insert(
+                extDictionaries.begin(), extDictionaries.end());
+            m_dwgModelDocViewStyleXRecordSources = std::move(extXrecords);
+            m_dwgModelDocViewStyleNamedObjectDictionarySource =
+                data->namedObjectDictionary;
+            m_dwgModelDocViewStyleOutputOwner = data;
+            m_dwgModelDocViewStyleOutputGeneration =
+                data->importGeneration;
+            m_dwgModelDocViewStyleRootCaptured = true;
+        } else {
+            m_dwgDetailViewStyleOutputSources.clear();
+            m_dwgSectionViewStyleOutputSources.clear();
+        }
+    }
+}
+
+template<typename Reject>
+bool dx_iface::captureDwgDictionaryDefaultGraphOutput(
+        dx_data* data,
+        const std::unordered_map<std::uint32_t, const DRW_DictionaryWithDefault*>& dictionariesWithDefault,
+        const std::unordered_map<std::uint32_t, const DRW_AcDbPlaceholder*>& placeholders,
+        Reject&& reject) {
+    // Bind the physical AC1015/AC1018/AC1021/AC1024 ACDBDICTIONARYWDFLT callback
+    // to its typed dictionary/default pair and NOD root. This remains
+    // limited to the independently read-back Normal/PLACEHOLDER profile.
+    if (data->sourceFormat == dx_source_format::DWG
+        && (data->sourceVersion == DRW::AC1015
+            || data->sourceVersion == DRW::AC1018
+            || data->sourceVersion == DRW::AC1021
+            || data->sourceVersion == DRW::AC1024
+            || data->sourceVersion == DRW::AC1027)
+        && data->dwgReadOutcome.attempted
+        && data->hasSingleSuccessfulDictionaryDefaultImport()
+        && data->hasNamedObjectDictionary
+        && m_extensionDictionaryWithDefaultHandles.size() == 1u
+        && m_extensionPlaceholderHandles.size() == 1u) {
+        const std::uint32_t dictionaryHandle =
+            m_extensionDictionaryWithDefaultHandles.front();
+        const std::uint32_t placeholderHandle =
+            m_extensionPlaceholderHandles.front();
+        const auto dictionary = dictionariesWithDefault.find(
+            dictionaryHandle);
+        const auto placeholder = placeholders.find(placeholderHandle);
+        const auto frame = data->m_opaqueDwgSourceFrames.find(
+            {data->importGeneration, dictionaryHandle});
+        const auto placeholderFrame =
+            data->m_opaqueDwgSourceFrames.find(
+                {data->importGeneration, placeholderHandle});
+        const bool ac1024NoReactors = data->sourceVersion == DRW::AC1024
+            && dictionary != dictionariesWithDefault.end()
+            && placeholder != placeholders.end()
+            && dictionary->second->reactorHandles.empty()
+            && placeholder->second->reactorHandles.empty();
+        // AC1024 one-reactor pairs require a checked relative or
+        // absolute source layout before they can be staged.
+        const bool ac1024OneReactor = !ac1024NoReactors
+            && frame != data->m_opaqueDwgSourceFrames.end()
+            && placeholderFrame != data->m_opaqueDwgSourceFrames.end()
+            && ((usesAc1024ReactorPlotStyleProfile(*data, dictionaryHandle,
+                                                  placeholderHandle)
+                 && dx_ac1024_plotstyle_wire::hasOneReactorSizedPair(
+                     frame->second, placeholderFrame->second))
+                || (dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(
+                        frame->second, true, data->namedObjectDictionary.handle,
+                        placeholderHandle)
+                    && dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(
+                        placeholderFrame->second, false, dictionaryHandle,
+                        placeholderHandle)));
+        const DRW_Dictionary::Entry* rootEntry = nullptr;
+        std::size_t rootMatches = 0u;
+        for (const DRW_Dictionary::Entry& entry :
+             data->namedObjectDictionary.m_entries) {
+            if (layoutSymbolKey(entry.m_name)
+                != "ACAD_PLOTSTYLENAME")
+                continue;
+            rootEntry = &entry;
+            ++rootMatches;
+        }
+        if (dictionary != dictionariesWithDefault.end()
+            && placeholder != placeholders.end()
+            && frame != data->m_opaqueDwgSourceFrames.end()
+            && (data->sourceVersion != DRW::AC1024
+                || ac1024NoReactors || ac1024OneReactor)
+            && (frame->second.m_objectType == 500
+                || (data->sourceVersion == DRW::AC1027
+                    && frame->second.m_objectType >= 500)
+                || (ac1024NoReactors && frame->second.m_objectType >= 500)
+                || (ac1024OneReactor && frame->second.m_objectType >= 500)
+                || exactAc1021GeneratedDictionaryDefaultClass(
+                    *data, frame->second.m_objectType,
+                    "ACDBDICTIONARYWDFLT",
+                    "AcDbDictionaryWithDefault"))
+            && frame->second.m_handle == dictionaryHandle
+            && frame->second.m_version == data->sourceVersion
+            && frame->second.m_isCustomClass
+            && !frame->second.m_isEntity
+            && frame->second.m_className
+                == "AcDbDictionaryWithDefault"
+            && asciiIdentifierEquals(frame->second.m_recordName,
+                                     "ACDBDICTIONARYWDFLT")
+            && placeholderFrame
+                != data->m_opaqueDwgSourceFrames.end()
+            && placeholderFrame->second.m_objectType == 80
+            && placeholderFrame->second.m_handle == placeholderHandle
+            && placeholderFrame->second.m_version == data->sourceVersion
+            && !placeholderFrame->second.m_isCustomClass
+            && !placeholderFrame->second.m_isEntity
+            && placeholderFrame->second.m_recordName.empty()
+            && placeholderFrame->second.m_className.empty()
+            && rootMatches == 1u && rootEntry != nullptr
+            && rootEntry->m_handle == dictionaryHandle
+            && data->namedObjectDictionary.parentHandle == 0u
+            && data->namedObjectDictionary.hasCompleteDwgEntries()
+            && dictionary->second->parentHandle
+                == data->namedObjectDictionary.handle
+            && dictionary->second->hasCompleteDwgEntries()
+            && dictionary->second->m_entries.size() == 1u
+            && dictionary->second->m_entries.front().m_name == "Normal"
+            && dictionary->second->m_entries.front().m_handle
+                == placeholderHandle
+            && dictionary->second->m_defaultEntryHandle
+                == placeholderHandle
+            && ((data->sourceVersion == DRW::AC1027 || ac1024NoReactors)
+                ? dictionary->second->reactorHandles.empty()
+                : dictionary->second->reactorHandles == std::vector<std::uint32_t>{data->namedObjectDictionary.handle})
+            && dictionary->second->xDictHandle == 0u
+            && dictionary->second->appData.empty()
+            && dictionary->second->extData.empty()
+            && placeholder->second->parentHandle == dictionaryHandle
+            && ((data->sourceVersion == DRW::AC1027 || ac1024NoReactors)
+                ? placeholder->second->reactorHandles.empty()
+                : placeholder->second->reactorHandles == std::vector<std::uint32_t>{dictionaryHandle})
+            && placeholder->second->xDictHandle == 0u
+            && placeholder->second->appData.empty()
+            && placeholder->second->extData.empty()
+            && (!ac1024NoReactors
+                || (dictionary->second->reactorCount() == 0
+                    && placeholder->second->reactorCount() == 0
+                    && dictionary->second->extensionDictionaryFlag() == 1u
+                    && placeholder->second->extensionDictionaryFlag() == 1u
+                    && !dictionary->second->hasDataStorageBinaryData()
+                    && !placeholder->second->hasDataStorageBinaryData()
+                    && dictionary->second->pendingAppIdResolutions.empty()
+                    && dictionary->second->pendingLayerRefResolutions.empty()
+                    && placeholder->second->pendingAppIdResolutions.empty()
+                    && placeholder->second->pendingLayerRefResolutions.empty()
+                    && dictionary->second->cloning == 1
+                    && dictionary->second->hardOwner == 0
+                    && exactModernClassSourceMatches(*data, frame->second,
+                        "ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 1, DRW::AC1024)
+                    && exactAc1027ClassFrameCensus(data->m_opaqueDwgSourceFrames,
+                        data->importGeneration, frame->second, 1u)
+                    && dx_ac1024_plotstyle_wire::matches(frame->second, true,
+                        data->namedObjectDictionary.handle, placeholderHandle)
+                    && dx_ac1024_plotstyle_wire::matches(placeholderFrame->second,
+                        false, dictionaryHandle, placeholderHandle)))
+            && (!ac1024OneReactor
+                || hasAc1024ReactorPlotStyleSource(*data, *dictionary->second,
+                                                  *placeholder->second))
+            && (data->sourceVersion != DRW::AC1027
+                || (dictionary->second->cloning == 1
+                    && dictionary->second->hardOwner == 0
+                    && exactAc1027ClassSourceMatches(*data, frame->second,
+                        "ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 1)
+                    && exactAc1027ClassFrameCensus(data->m_opaqueDwgSourceFrames,
+                        data->importGeneration, frame->second, 1u)
+                    && dx_ac1027_plotstyle_wire::matches(frame->second, true,
+                        data->namedObjectDictionary.handle, placeholderHandle)
+                    && dx_ac1027_plotstyle_wire::matches(placeholderFrame->second,
+                        false, dictionaryHandle, placeholderHandle)))) {
+            DwgDictionaryDefaultOutputSource source;
+            source.dictionary = *dictionary->second;
+            source.placeholder = *placeholder->second;
+            source.namedObjectDictionary =
+                data->namedObjectDictionary;
+            source.objectType = frame->second.m_objectType;
+            source.recordName = frame->second.m_recordName;
+            source.className = frame->second.m_className;
+            source.placeholderObjectType =
+                placeholderFrame->second.m_objectType;
+            source.placeholderRecordName =
+                placeholderFrame->second.m_recordName;
+            source.placeholderClassName =
+                placeholderFrame->second.m_className;
+            source.ac1024OneReactorWireProof = ac1024OneReactor;
+            if (m_dwgDictionaryDefaultOutputSources.emplace(
+                    dictionaryHandle, std::move(source)).second) {
+                m_dwgDictionaryDefaultOutputSourceOwner = data;
+                m_dwgDictionaryDefaultOutputSourceVersion =
+                    data->sourceVersion;
+                m_dwgDictionaryDefaultOutputGeneration =
+                    data->importGeneration;
+            }
+        }
+        if ((ac1024NoReactors || ac1024OneReactor)
+            && m_dwgDictionaryDefaultOutputSources.count(dictionaryHandle) != 1u)
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                ac1024OneReactor
+                    ? "AC1024 one-reactor plot-style source proof is incomplete"
+                    : "AC1024 no-reactor plot-style source proof is incomplete");
+    }
+    return true;
+}
+
 bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
                                            bool includeNamedObjectRoot) {
     if (m_selectedDwgAssociativeSource != nullptr
@@ -7544,345 +7900,11 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
                 return reject(ExtensionGraphFailure::InvalidGraph,
                     "AC1024 TABLESTYLE source snapshot is incomplete");
         }
-        // Freeze the exact AC1021 ModelDocViewStyle source profile whose
-        // NOD, nested dictionaries, extension dictionaries, and XRECORD
-        // children are proven by the physical selected-output receipt.
-        if (data->sourceFormat == dx_source_format::DWG
-            && data->sourceVersion == DRW::AC1021
-            && data->hasNamedObjectDictionary
-            && data->namedObjectDictionary.handle == 0xCu
-            && data->detailViewStyles.size() == 2u
-            && data->sectionViewStyles.size() == 2u
-            && data->hasSingleSuccessfulModelDocViewStyleImport()
-            && data->hasClosedModelDocViewStyleResourceReferences()) {
-            const auto findDictionary = [&dictionaries](std::uint32_t handle)
-                    -> const DRW_Dictionary* {
-                const auto found = dictionaries.find(handle);
-                return found == dictionaries.end() ? nullptr : found->second;
-            };
-            const auto findXrecord = [&xrecords](std::uint32_t handle)
-                    -> const DRW_XRecord* {
-                const auto found = xrecords.find(handle);
-                return found == xrecords.end() ? nullptr : found->second;
-            };
-            const auto rootEdge = [data](const char* name,
-                                          std::uint32_t target) {
-                return std::count_if(
-                    data->namedObjectDictionary.m_entries.begin(),
-                    data->namedObjectDictionary.m_entries.end(),
-                    [name, target](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_name == name
-                            && entry.m_handle == target;
-                    }) == 1;
-            };
-            const auto dictionaryProfile = [data](
-                    const DRW_Dictionary* dictionary, std::uint32_t handle,
-                    std::uint32_t first, std::uint32_t second) {
-                return dictionary != nullptr
-                    && dictionary->handle == handle
-                    && dictionary->parentHandle
-                        == data->namedObjectDictionary.handle
-                    && dictionary->reactorHandles
-                        == std::vector<std::uint32_t>{
-                            data->namedObjectDictionary.handle}
-                    && dictionary->m_entries.size() == 2u
-                    && dictionary->m_entries[0].m_name == "Imperial24"
-                    && dictionary->m_entries[0].m_handle == first
-                    && dictionary->m_entries[1].m_name == "Metric50"
-                    && dictionary->m_entries[1].m_handle == second
-                    && dictionary->hasCompleteDwgEntries();
-            };
-            const auto styleFrame = [data](std::uint32_t handle, int type,
-                    const char* className, std::uint32_t owner) {
-                const auto frame = data->m_opaqueDwgSourceFrames.find(
-                    {data->importGeneration, handle});
-                return frame != data->m_opaqueDwgSourceFrames.end()
-                    && frame->second.m_handle == handle
-                    && frame->second.m_version == DRW::AC1021
-                    && frame->second.m_objectType == type
-                    && frame->second.m_className == className
-                    && frame->second.m_recordName
-                        == (type == 516 ? "ACDBDETAILVIEWSTYLE"
-                                        : "ACDBSECTIONVIEWSTYLE")
-                    && frame->second.m_parentHandle == owner
-                    && frame->second.m_isCustomClass
-                    && frame->second.m_commonHandleDataValidated
-                    && drwDwgCommonLinkEvidenceValidated(
-                        frame->second.m_commonLinkEvidence);
-            };
-            const auto addStyleExtension = [&](std::uint32_t styleHandle,
-                    std::uint32_t extensionHandle,
-                    std::map<std::uint32_t, DRW_Dictionary>& dictionariesOut,
-                    std::map<std::uint32_t, DRW_XRecord>& xrecordsOut) {
-                const DRW_Dictionary* dictionary =
-                    findDictionary(extensionHandle);
-                if (dictionary == nullptr
-                    || dictionary->handle != extensionHandle
-                    || dictionary->parentHandle != styleHandle
-                    || dictionary->m_entries.size() != 1u
-                    || dictionary->m_entries.front().m_name
-                        != "ACAD_XREC_ROUNDTRIP"
-                    || !dictionary->hasCompleteDwgEntries())
-                    return false;
-                const std::uint32_t xrecordHandle =
-                    dictionary->m_entries.front().m_handle;
-                const DRW_XRecord* xrecord = findXrecord(xrecordHandle);
-                if (xrecord == nullptr || xrecord->handle != xrecordHandle
-                    || xrecord->parentHandle != extensionHandle
-                    || xrecord->reactorHandles
-                        != std::vector<std::uint32_t>{extensionHandle})
-                    return false;
-                return dictionariesOut.emplace(
-                            extensionHandle, *dictionary).second
-                    && xrecordsOut.emplace(xrecordHandle, *xrecord).second;
-            };
-            bool profile = rootEdge("ACAD_DETAILVIEWSTYLE", 0x21Bu)
-                && rootEdge("ACAD_SECTIONVIEWSTYLE", 0x219u)
-                && dictionaryProfile(findDictionary(0x21Bu), 0x21Bu,
-                                     0x18082u, 0x21Cu)
-                && dictionaryProfile(findDictionary(0x219u), 0x219u,
-                                     0x18081u, 0x21Au);
-            std::map<std::uint32_t, DRW_Dictionary> extDictionaries;
-            std::map<std::uint32_t, DRW_XRecord> extXrecords;
-            for (const std::uint32_t handle : {0x18082u, 0x21Cu}) {
-                const auto style = detailViewStyles.find(handle);
-                const std::uint32_t expectedExtension =
-                    handle == 0x18082u ? 246841u : 246835u;
-                const bool foundStyle = style != detailViewStyles.end();
-                const bool validFrame = foundStyle
-                    && styleFrame(handle, 516, "AcDbDetailViewStyle", 0x21Bu);
-                const bool validExtension = foundStyle
-                    && addStyleExtension(handle, style->second->xDictHandle,
-                                         extDictionaries, extXrecords);
-                profile = profile && style != detailViewStyles.end()
-                    && style->second->parentHandle == 0x21Bu
-                    && style->second->xDictHandle == expectedExtension
-                    && style->second->m_arrowSymbolHandle == 0u
-                    && validFrame && validExtension;
-                if (profile)
-                    m_dwgDetailViewStyleOutputSources.emplace(
-                        handle, *style->second);
-            }
-            for (const std::uint32_t handle : {0x18081u, 0x21Au}) {
-                const auto style = sectionViewStyles.find(handle);
-                const std::uint32_t expectedExtension =
-                    handle == 0x18081u ? 246839u : 246833u;
-                const bool foundStyle = style != sectionViewStyles.end();
-                const bool validFrame = foundStyle
-                    && styleFrame(handle, 515, "AcDbSectionViewStyle", 0x219u);
-                const bool validExtension = foundStyle
-                    && addStyleExtension(handle, style->second->xDictHandle,
-                                         extDictionaries, extXrecords);
-                profile = profile && style != sectionViewStyles.end()
-                    && style->second->parentHandle == 0x219u
-                    && style->second->xDictHandle == expectedExtension
-                    && style->second->m_arrowStartSymbolHandle == 0u
-                    && style->second->m_arrowEndSymbolHandle == 0u
-                    && validFrame && validExtension;
-                if (profile)
-                    m_dwgSectionViewStyleOutputSources.emplace(
-                        handle, *style->second);
-            }
-            if (profile && m_dwgDetailViewStyleOutputSources.size() == 2u
-                && m_dwgSectionViewStyleOutputSources.size() == 2u
-                && extDictionaries.size() == 4u && extXrecords.size() == 4u) {
-                m_dwgModelDocViewStyleDictionarySources.emplace(
-                    0x21Bu, *findDictionary(0x21Bu));
-                m_dwgModelDocViewStyleDictionarySources.emplace(
-                    0x219u, *findDictionary(0x219u));
-                m_dwgModelDocViewStyleDictionarySources.insert(
-                    extDictionaries.begin(), extDictionaries.end());
-                m_dwgModelDocViewStyleXRecordSources = std::move(extXrecords);
-                m_dwgModelDocViewStyleNamedObjectDictionarySource =
-                    data->namedObjectDictionary;
-                m_dwgModelDocViewStyleOutputOwner = data;
-                m_dwgModelDocViewStyleOutputGeneration =
-                    data->importGeneration;
-                m_dwgModelDocViewStyleRootCaptured = true;
-            } else {
-                m_dwgDetailViewStyleOutputSources.clear();
-                m_dwgSectionViewStyleOutputSources.clear();
-            }
-        }
-        // Bind the physical AC1015/AC1018/AC1021/AC1024 ACDBDICTIONARYWDFLT callback
-        // to its typed dictionary/default pair and NOD root. This remains
-        // limited to the independently read-back Normal/PLACEHOLDER profile.
-        if (data->sourceFormat == dx_source_format::DWG
-            && (data->sourceVersion == DRW::AC1015
-                || data->sourceVersion == DRW::AC1018
-                || data->sourceVersion == DRW::AC1021
-                || data->sourceVersion == DRW::AC1024
-                || data->sourceVersion == DRW::AC1027)
-            && data->dwgReadOutcome.attempted
-            && data->hasSingleSuccessfulDictionaryDefaultImport()
-            && data->hasNamedObjectDictionary
-            && m_extensionDictionaryWithDefaultHandles.size() == 1u
-            && m_extensionPlaceholderHandles.size() == 1u) {
-            const std::uint32_t dictionaryHandle =
-                m_extensionDictionaryWithDefaultHandles.front();
-            const std::uint32_t placeholderHandle =
-                m_extensionPlaceholderHandles.front();
-            const auto dictionary = dictionariesWithDefault.find(
-                dictionaryHandle);
-            const auto placeholder = placeholders.find(placeholderHandle);
-            const auto frame = data->m_opaqueDwgSourceFrames.find(
-                {data->importGeneration, dictionaryHandle});
-            const auto placeholderFrame =
-                data->m_opaqueDwgSourceFrames.find(
-                    {data->importGeneration, placeholderHandle});
-            const bool ac1024NoReactors = data->sourceVersion == DRW::AC1024
-                && dictionary != dictionariesWithDefault.end()
-                && placeholder != placeholders.end()
-                && dictionary->second->reactorHandles.empty()
-                && placeholder->second->reactorHandles.empty();
-            // AC1024 one-reactor pairs require a checked relative or
-            // absolute source layout before they can be staged.
-            const bool ac1024OneReactor = !ac1024NoReactors
-                && frame != data->m_opaqueDwgSourceFrames.end()
-                && placeholderFrame != data->m_opaqueDwgSourceFrames.end()
-                && ((usesAc1024ReactorPlotStyleProfile(*data, dictionaryHandle,
-                                                      placeholderHandle)
-                     && dx_ac1024_plotstyle_wire::hasOneReactorSizedPair(
-                         frame->second, placeholderFrame->second))
-                    || (dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(
-                            frame->second, true, data->namedObjectDictionary.handle,
-                            placeholderHandle)
-                        && dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(
-                            placeholderFrame->second, false, dictionaryHandle,
-                            placeholderHandle)));
-            const DRW_Dictionary::Entry* rootEntry = nullptr;
-            std::size_t rootMatches = 0u;
-            for (const DRW_Dictionary::Entry& entry :
-                 data->namedObjectDictionary.m_entries) {
-                if (layoutSymbolKey(entry.m_name)
-                    != "ACAD_PLOTSTYLENAME")
-                    continue;
-                rootEntry = &entry;
-                ++rootMatches;
-            }
-            if (dictionary != dictionariesWithDefault.end()
-                && placeholder != placeholders.end()
-                && frame != data->m_opaqueDwgSourceFrames.end()
-                && (data->sourceVersion != DRW::AC1024
-                    || ac1024NoReactors || ac1024OneReactor)
-                && (frame->second.m_objectType == 500
-                    || (data->sourceVersion == DRW::AC1027
-                        && frame->second.m_objectType >= 500)
-                    || (ac1024NoReactors && frame->second.m_objectType >= 500)
-                    || (ac1024OneReactor && frame->second.m_objectType >= 500)
-                    || exactAc1021GeneratedDictionaryDefaultClass(
-                        *data, frame->second.m_objectType,
-                        "ACDBDICTIONARYWDFLT",
-                        "AcDbDictionaryWithDefault"))
-                && frame->second.m_handle == dictionaryHandle
-                && frame->second.m_version == data->sourceVersion
-                && frame->second.m_isCustomClass
-                && !frame->second.m_isEntity
-                && frame->second.m_className
-                    == "AcDbDictionaryWithDefault"
-                && asciiIdentifierEquals(frame->second.m_recordName,
-                                         "ACDBDICTIONARYWDFLT")
-                && placeholderFrame
-                    != data->m_opaqueDwgSourceFrames.end()
-                && placeholderFrame->second.m_objectType == 80
-                && placeholderFrame->second.m_handle == placeholderHandle
-                && placeholderFrame->second.m_version == data->sourceVersion
-                && !placeholderFrame->second.m_isCustomClass
-                && !placeholderFrame->second.m_isEntity
-                && placeholderFrame->second.m_recordName.empty()
-                && placeholderFrame->second.m_className.empty()
-                && rootMatches == 1u && rootEntry != nullptr
-                && rootEntry->m_handle == dictionaryHandle
-                && data->namedObjectDictionary.parentHandle == 0u
-                && data->namedObjectDictionary.hasCompleteDwgEntries()
-                && dictionary->second->parentHandle
-                    == data->namedObjectDictionary.handle
-                && dictionary->second->hasCompleteDwgEntries()
-                && dictionary->second->m_entries.size() == 1u
-                && dictionary->second->m_entries.front().m_name == "Normal"
-                && dictionary->second->m_entries.front().m_handle
-                    == placeholderHandle
-                && dictionary->second->m_defaultEntryHandle
-                    == placeholderHandle
-                && ((data->sourceVersion == DRW::AC1027 || ac1024NoReactors)
-                    ? dictionary->second->reactorHandles.empty()
-                    : dictionary->second->reactorHandles == std::vector<std::uint32_t>{data->namedObjectDictionary.handle})
-                && dictionary->second->xDictHandle == 0u
-                && dictionary->second->appData.empty()
-                && dictionary->second->extData.empty()
-                && placeholder->second->parentHandle == dictionaryHandle
-                && ((data->sourceVersion == DRW::AC1027 || ac1024NoReactors)
-                    ? placeholder->second->reactorHandles.empty()
-                    : placeholder->second->reactorHandles == std::vector<std::uint32_t>{dictionaryHandle})
-                && placeholder->second->xDictHandle == 0u
-                && placeholder->second->appData.empty()
-                && placeholder->second->extData.empty()
-                && (!ac1024NoReactors
-                    || (dictionary->second->reactorCount() == 0
-                        && placeholder->second->reactorCount() == 0
-                        && dictionary->second->extensionDictionaryFlag() == 1u
-                        && placeholder->second->extensionDictionaryFlag() == 1u
-                        && !dictionary->second->hasDataStorageBinaryData()
-                        && !placeholder->second->hasDataStorageBinaryData()
-                        && dictionary->second->pendingAppIdResolutions.empty()
-                        && dictionary->second->pendingLayerRefResolutions.empty()
-                        && placeholder->second->pendingAppIdResolutions.empty()
-                        && placeholder->second->pendingLayerRefResolutions.empty()
-                        && dictionary->second->cloning == 1
-                        && dictionary->second->hardOwner == 0
-                        && exactModernClassSourceMatches(*data, frame->second,
-                            "ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 1, DRW::AC1024)
-                        && exactAc1027ClassFrameCensus(data->m_opaqueDwgSourceFrames,
-                            data->importGeneration, frame->second, 1u)
-                        && dx_ac1024_plotstyle_wire::matches(frame->second, true,
-                            data->namedObjectDictionary.handle, placeholderHandle)
-                        && dx_ac1024_plotstyle_wire::matches(placeholderFrame->second,
-                            false, dictionaryHandle, placeholderHandle)))
-                && (!ac1024OneReactor
-                    || hasAc1024ReactorPlotStyleSource(*data, *dictionary->second,
-                                                      *placeholder->second))
-                && (data->sourceVersion != DRW::AC1027
-                    || (dictionary->second->cloning == 1
-                        && dictionary->second->hardOwner == 0
-                        && exactAc1027ClassSourceMatches(*data, frame->second,
-                            "ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 1)
-                        && exactAc1027ClassFrameCensus(data->m_opaqueDwgSourceFrames,
-                            data->importGeneration, frame->second, 1u)
-                        && dx_ac1027_plotstyle_wire::matches(frame->second, true,
-                            data->namedObjectDictionary.handle, placeholderHandle)
-                        && dx_ac1027_plotstyle_wire::matches(placeholderFrame->second,
-                            false, dictionaryHandle, placeholderHandle)))) {
-                DwgDictionaryDefaultOutputSource source;
-                source.dictionary = *dictionary->second;
-                source.placeholder = *placeholder->second;
-                source.namedObjectDictionary =
-                    data->namedObjectDictionary;
-                source.objectType = frame->second.m_objectType;
-                source.recordName = frame->second.m_recordName;
-                source.className = frame->second.m_className;
-                source.placeholderObjectType =
-                    placeholderFrame->second.m_objectType;
-                source.placeholderRecordName =
-                    placeholderFrame->second.m_recordName;
-                source.placeholderClassName =
-                    placeholderFrame->second.m_className;
-                source.ac1024OneReactorWireProof = ac1024OneReactor;
-                if (m_dwgDictionaryDefaultOutputSources.emplace(
-                        dictionaryHandle, std::move(source)).second) {
-                    m_dwgDictionaryDefaultOutputSourceOwner = data;
-                    m_dwgDictionaryDefaultOutputSourceVersion =
-                        data->sourceVersion;
-                    m_dwgDictionaryDefaultOutputGeneration =
-                        data->importGeneration;
-                }
-            }
-            if ((ac1024NoReactors || ac1024OneReactor)
-                && m_dwgDictionaryDefaultOutputSources.count(dictionaryHandle) != 1u)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    ac1024OneReactor
-                        ? "AC1024 one-reactor plot-style source proof is incomplete"
-                        : "AC1024 no-reactor plot-style source proof is incomplete");
-        }
+        captureDwgModelDocViewStyleGraphOutput(data, dictionaries, xrecords,
+            detailViewStyles, sectionViewStyles);
+        if (!captureDwgDictionaryDefaultGraphOutput(data,
+                dictionariesWithDefault, placeholders, reject))
+            return false;
         m_extensionDictionaryOwnerSourceOwner = data;
         m_extensionDictionaryOwnerSourceGeneration = data->importGeneration;
         if (!hasUnchangedExtensionDictionaryOwnerSources())

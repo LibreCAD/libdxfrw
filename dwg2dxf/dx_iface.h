@@ -2952,6 +2952,24 @@ private:
         }
     }
     void clearExtensionGraphOutputs();
+    void captureDwgModelDocViewStyleGraphOutput(
+        dx_data* data,
+        const std::unordered_map<std::uint32_t,
+            const DRW_Dictionary*>& dictionaries,
+        const std::unordered_map<std::uint32_t,
+            const DRW_XRecord*>& xrecords,
+        const std::unordered_map<std::uint32_t,
+            const DRW_DetailViewStyle*>& detailViewStyles,
+        const std::unordered_map<std::uint32_t,
+            const DRW_SectionViewStyle*>& sectionViewStyles);
+    template<typename Reject>
+    bool captureDwgDictionaryDefaultGraphOutput(
+        dx_data* data,
+        const std::unordered_map<std::uint32_t,
+            const DRW_DictionaryWithDefault*>& dictionariesWithDefault,
+        const std::unordered_map<std::uint32_t,
+            const DRW_AcDbPlaceholder*>& placeholders,
+        Reject&& reject);
     bool prepareExtensionObjectGraph(dx_data* data,
                                      bool includeNamedObjectRoot);
     bool hasUnchangedDwgDbColorEedDependencies(const dx_data& data) const noexcept;
