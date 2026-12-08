@@ -724,23 +724,23 @@ bool pointCloudDefinitionMatches(
         && value.m_extentsMax.z == maximum.z;
 }
 
-bool callerRecordsUnchanged(const Export& adapter) {
-    const auto unchangedSubtypeDimension = [](const DRW_Dimension& value,
-                                              std::uint32_t handle,
-                                              double coordinate,
-                                              bool checkDefinition = true) {
-        const DRW_Coord definition = value.getDefPoint();
-        const DRW_Coord text = value.getTextPoint();
-        return value.handle == handle
-            && (!checkDefinition
-                || (definition.x == coordinate
-                    && definition.y == coordinate + 1.0
-                    && definition.z == coordinate + 2.0))
-            && text.x == coordinate + 0.5
-            && text.y == coordinate + 1.5
-            && value.getText() == "whole-operation subtype dimension"
-            && value.getStyle() == "STANDARD";
-    };
+bool callerSubtypeDimensionUnchanged(
+    const DRW_Dimension& value, std::uint32_t handle, double coordinate,
+    bool checkDefinition = true) {
+    const DRW_Coord definition = value.getDefPoint();
+    const DRW_Coord text = value.getTextPoint();
+    return value.handle == handle
+        && (!checkDefinition
+            || (definition.x == coordinate
+                && definition.y == coordinate + 1.0
+                && definition.z == coordinate + 2.0))
+        && text.x == coordinate + 0.5
+        && text.y == coordinate + 1.5
+        && value.getText() == "whole-operation subtype dimension"
+        && value.getStyle() == "STANDARD";
+}
+
+bool callerTableAndDirectRecordFieldsUnchanged(const Export& adapter) {
     const auto unchangedTableStyle = [](const DRW_TableStyle& value) {
         if (value.handle != kTableStyleHandle
             || value.parentHandle != DRW::DwgNamedObjectsDictionaryHandle
@@ -785,16 +785,6 @@ bool callerRecordsUnchanged(const Export& adapter) {
             && style.m_borders.front().m_edgeFlags == 1
             && style.m_borders.front().m_visible == 1;
     };
-    const auto lineType = std::find_if(
-        adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
-        [](const DRW_LType& value) {
-            return value.name == "WHOLE_OPERATION_LTYPE";
-        });
-    const std::size_t lineTypeCount = static_cast<std::size_t>(std::count_if(
-        adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
-        [](const DRW_LType& value) {
-            return value.name == "WHOLE_OPERATION_LTYPE";
-        }));
     const auto directView = std::find_if(
         adapter.storage.views.begin(), adapter.storage.views.end(),
         [](const DRW_View& value) {
@@ -902,8 +892,21 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && directTextstyle->width == 0.9
         && directTextstyle->oblique == 0.1
         && directTextstyle->genFlag == 2
-        && directTextstyle->lastHeight == 2.0
-        && adapter.line.handle == 0xD900u
+        && directTextstyle->lastHeight == 2.0;
+}
+
+bool callerEarlyEntityRecordsUnchanged(const Export& adapter) {
+    const auto lineType = std::find_if(
+        adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
+        [](const DRW_LType& value) {
+            return value.name == "WHOLE_OPERATION_LTYPE";
+        });
+    const std::size_t lineTypeCount = static_cast<std::size_t>(std::count_if(
+        adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
+        [](const DRW_LType& value) {
+            return value.name == "WHOLE_OPERATION_LTYPE";
+        }));
+        return adapter.line.handle == 0xD900u
         && lineTypeCount == 1u
         && adapter.line.basePoint.x == 1.25
         && adapter.line.basePoint.y == -2.5
@@ -1151,8 +1154,11 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && adapter.rawEntity.groups[1].code() == 330
         && adapter.rawEntity.groups[1].stringEquals("1F")
         && adapter.rawEntity.groups[5].code() == 90
-        && adapter.rawEntity.groups[5].i_val() == 77
-        && adapter.placeholder.handle == kDirectPlaceholderHandle
+        && adapter.rawEntity.groups[5].i_val() == 77;
+}
+
+bool callerExtendedObjectRecordsUnchanged(const Export& adapter) {
+        return adapter.placeholder.handle == kDirectPlaceholderHandle
         && adapter.placeholder.parentHandle == kCustomDictionaryHandle
         && adapter.ole2Frame.handle == kOle2FrameHandle
         && adapter.ole2Frame.m_oleVersion == 2u
@@ -1368,30 +1374,30 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && adapter.legacyDynamicConstraintDimension.getTextPoint().y == 19.5
         && adapter.legacyDynamicConstraintDimension.getText()
             == "whole-operation legacy dynamic constraint"
-        && unchangedSubtypeDimension(adapter.linearDimension, 0xD961u, 10.0)
+        && callerSubtypeDimensionUnchanged(adapter.linearDimension, 0xD961u, 10.0)
         && adapter.linearDimension.getDef1Point().z == 12.0
         && adapter.linearDimension.getDef2Point().x == 13.0
-        && unchangedSubtypeDimension(adapter.radialDimension, 0xD962u, 20.0)
+        && callerSubtypeDimensionUnchanged(adapter.radialDimension, 0xD962u, 20.0)
         && adapter.radialDimension.getDiameterPoint().x == 22.0
         && adapter.radialDimension.getLeaderLength() == 3.0
-        && unchangedSubtypeDimension(adapter.diametricDimension, 0xD963u, 30.0)
+        && callerSubtypeDimensionUnchanged(adapter.diametricDimension, 0xD963u, 30.0)
         && adapter.diametricDimension.getDiameter1Point().x == 32.0
         && adapter.diametricDimension.getLeaderLength() == 4.0
-        && unchangedSubtypeDimension(adapter.angularDimension, 0xD964u, 40.0, false)
+        && callerSubtypeDimensionUnchanged(adapter.angularDimension, 0xD964u, 40.0, false)
         && adapter.angularDimension.getDefPoint().x == 41.0
         && adapter.angularDimension.getDefPoint().y == 41.0
         && adapter.angularDimension.getDefPoint().z == 0.0
         && adapter.angularDimension.getFirstLine1().x == 40.0
         && adapter.angularDimension.getSecondLine2().y == 41.0
         && adapter.angularDimension.getDimPoint().x == 40.5
-        && unchangedSubtypeDimension(adapter.angular3pDimension, 0xD965u, 50.0, false)
+        && callerSubtypeDimensionUnchanged(adapter.angular3pDimension, 0xD965u, 50.0, false)
         && adapter.angular3pDimension.getDefPoint().x == 50.5
         && adapter.angular3pDimension.getDefPoint().y == 50.5
         && adapter.angular3pDimension.getDefPoint().z == 0.0
         && adapter.angular3pDimension.getFirstLine().x == 50.0
         && adapter.angular3pDimension.getVertexPoint().y == 51.0
         && adapter.angular3pDimension.getDimPoint().x == 50.5
-        && unchangedSubtypeDimension(adapter.ordinateDimension, 0xD966u, 60.0)
+        && callerSubtypeDimensionUnchanged(adapter.ordinateDimension, 0xD966u, 60.0)
         && adapter.ordinateDimension.getFirstLine().x == 61.0
         && adapter.ordinateDimension.getSecondLine().z == 66.0
         && adapter.arcDimension.handle == 0xD967u
@@ -1490,8 +1496,16 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && adapter.light.m_shadowMapSize == 512u
         && adapter.light.m_shadowMapSoftness == 2u
         && adapter.camera.handle == 0xD96Du
-        && adapter.camera.m_viewHandle == 0xD96Eu
-        && adapter.storage.views.size() == 2u
+        && adapter.camera.m_viewHandle == 0xD96Eu;
+}
+
+bool callerViewAndCameraRecordsUnchanged(const Export& adapter) {
+    const auto directView = std::find_if(
+        adapter.storage.views.begin(), adapter.storage.views.end(),
+        [](const DRW_View& value) {
+            return value.handle == kDirectViewHandle;
+        });
+        return adapter.storage.views.size() == 2u
         && adapter.storage.views.front().handle == 0xD96Eu
         && adapter.storage.views.front().name == "WHOLE_OPERATION_CAMERA_VIEW"
         && adapter.storage.views.front().size.x == 640.0
@@ -1688,8 +1702,11 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && adapter.material.handle == kMaterialHandle
         && adapter.material.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
         && adapter.material.m_name == "WHOLE_OPERATION_MATERIAL"
-        && adapter.material.m_description == "material allocation retry"
-        && adapter.pointCloudColorMap.handle == kPointCloudColorMapHandle
+        && adapter.material.m_description == "material allocation retry";
+}
+
+bool callerPointCloudAndSurfaceRecordsUnchanged(const Export& adapter) {
+        return adapter.pointCloudColorMap.handle == kPointCloudColorMapHandle
         && adapter.pointCloudColorMap.parentHandle
             == DRW::DwgNamedObjectsDictionaryHandle
         && adapter.pointCloudColorMap.m_classVersion == 4
@@ -1851,8 +1868,11 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && adapter.nurbsSurface.uvec1.x == 1.0
         && adapter.nurbsSurface.vvec1.y == 1.0
         && adapter.nurbsSurface.uvec2.x == 2.0
-        && adapter.nurbsSurface.vvec2.y == 2.0
-        && adapter.scale.handle == kScaleHandle
+        && adapter.nurbsSurface.vvec2.y == 2.0;
+}
+
+bool callerSettingsAndRootedObjectRecordsUnchanged(const Export& adapter) {
+        return adapter.scale.handle == kScaleHandle
         && adapter.scale.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
         && adapter.scale.name == "WHOLE_OPERATION_SCALE"
         && adapter.scale.flag == 0
@@ -1954,6 +1974,16 @@ bool callerRecordsUnchanged(const Export& adapter) {
         && adapter.targetBeta.handle == kTargetBetaHandle
         && adapter.targetBeta.parentHandle == kCustomDictionaryHandle;
 }
+
+bool callerRecordsUnchanged(const Export& adapter) {
+    return callerTableAndDirectRecordFieldsUnchanged(adapter)
+        && callerEarlyEntityRecordsUnchanged(adapter)
+        && callerExtendedObjectRecordsUnchanged(adapter)
+        && callerViewAndCameraRecordsUnchanged(adapter)
+        && callerPointCloudAndSurfaceRecordsUnchanged(adapter)
+        && callerSettingsAndRootedObjectRecordsUnchanged(adapter);
+}
+
 
 bool tableStyleReadbackMatches(const DRW_TableStyle& value) {
     if (value.handle != kTableStyleHandle
