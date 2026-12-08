@@ -1061,6 +1061,12 @@ EXTRA_DIST = \
     tests/split/dxf_fixture_part_20.inc \
     tests/split/dxf_fixture_part_21.inc \
     tests/split/dxf_fixture_part_22.inc \
+    tests/split/dxf_fixture_part_22_appid.inc \
+    tests/split/dxf_fixture_part_22_binary_xdata.inc \
+    tests/split/dxf_fixture_part_22_block_lines.inc \
+    tests/split/dxf_fixture_part_22_entity_handles.inc \
+    tests/split/dxf_fixture_part_22_geometry.inc \
+    tests/split/dxf_fixture_part_22_mixed_section.inc \
     tests/split/dxf_fixture_part_23.inc \
     tests/split/dxf_fixture_part_24.inc \
     tests/split/dxf_fixture_part_25.inc \

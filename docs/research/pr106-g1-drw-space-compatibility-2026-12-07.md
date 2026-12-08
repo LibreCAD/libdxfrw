@@ -1,10 +1,9 @@
 # PR #106 G1 follow-up: `DRW::Space` compatibility
 
-Status: **resolved 2026-12-08 — Option A selected**. Preserve the original
-unfixed public enum and validate external integer values before conversion.
-This matches the reconciled pre-carve/P1 contract and the current
-implementation. The selection closes G1 without changing the published type
-contract or promising construction of invalid enum values.
+Status: **open — explicit compatibility decision pending**. The current source
+preserves the original unfixed public enum and validates raw input before
+conversion. Option A is the compatibility recommendation; it is not recorded
+as the user’s final policy decision.
 
 ## Finding
 
@@ -88,13 +87,14 @@ same four-byte size and unchanged field offsets/symbols. Qualify old/new
 consumer use under Linux GCC 13, Apple Clang, and Windows MSVC before treating
 it as ABI-compatible; otherwise version it as a compatibility break.
 
-**Resolution — Option A selected.** D6 preserves the reconciled 3.0 public
-API, and invalid DXF values plus the unused DWG `entmode` value arrive in raw
-forms that can be validated before enum construction. Current controls cover
-typed DXF rejection, proxy raw preservation, and DWG rejection before
-conversion. The writer does not promise acceptance of manually manufactured
-out-of-range enum values; a future integer-taking API can validate them
-without widening `DRW::Space`.
+**Recommendation — Option A; decision pending.** The reconciled 3.0 baseline
+uses the unfixed enum, and invalid DXF/DWG values are available as raw integers
+for validation before enum construction. Current controls cover typed DXF
+rejection, proxy raw preservation, and DWG rejection before conversion. The
+writer does not promise acceptance of manually manufactured out-of-range enum
+values. Option B would intentionally widen the source-visible value/type
+contract; it should be chosen only if that API change is required and the
+consumer ABI policy accepts it.
 
 ## Additional standards and compiler evidence
 
@@ -125,10 +125,16 @@ Clang 21 probe only; GCC 13 and MSVC old/new consumer probes remain required if
 option B is selected. References: [GCC code generation options](https://gcc.gnu.org/onlinedocs/gcc-13.4.0/gcc/Code-Gen-Options.html)
 and [Microsoft `/Zc:enumTypes`](https://learn.microsoft.com/en-us/cpp/build/reference/zc-enumtypes?view=msvc-160).
 
-The exported-symbol and Apple layout probes only rule out observed differences
-on that one target. They do not establish cross-compiler ABI equivalence or
-resolve source-visible differences in `std::underlying_type_t`, integer
-promotion, or the set of values a caller may form.
+A direct C++17 probe against the actual headers at baseline `afec0642b`, fixed-enum
+commit `faedeeac4`, and current `HEAD` with Apple Clang 21 reports `unsigned int`
+for the unfixed enum and `int` for `enum Space : int`; both variants have
+`sizeof(DRW::Space) == 4`, `alignof(DRW::Space) == 4`, and a one-field sample
+struct size/alignment of 4/4. The local `g++` command is an Apple Clang alias, so
+these are not independent GCC and Clang results. This probe confirms a
+source-visible underlying-type change while observing no size change in that
+specific type/sample. It does not establish `DRW_Entity` layout or cross-compiler
+ABI equivalence. GCC 13 and MSVC old/new consumer probes remain outstanding if
+Option B is selected; hosted compilation alone does not introspect the type.
 
 ## References
 
