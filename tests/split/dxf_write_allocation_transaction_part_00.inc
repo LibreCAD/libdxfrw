@@ -254,6 +254,17 @@ public:
         cData = &storage;
         currentBlock = storage.mBlock;
         dxfW = &output;
+        initializePrimaryRecords();
+        initializeDimensionsAndAnnotations();
+        initializeLightingAndViewTables();
+        initializeSectionAndTextRecords();
+        initializeHelixMaterialPointCloudAndSurfaceRecords();
+        initializeOleAndUnderlayRecords();
+        initializeRemainingObjectRecords();
+    }
+
+private:
+    void initializePrimaryRecords() {
         line.handle = 0xD900u;
         line.layer = "WHOLE_OPERATION_LAYER";
         line.basePoint = DRW_Coord(1.25, -2.5, 3.75);
@@ -531,6 +542,9 @@ public:
         legacyDynamicConstraintDimension.setText(
             "whole-operation legacy dynamic constraint");
         legacyDynamicConstraintDimension.setStyle("STANDARD");
+    }
+
+    void initializeDimensionsAndAnnotations() {
         const auto initDimension = [](DRW_Dimension& value,
                                       std::uint32_t handle,
                                       double coordinate) {
@@ -629,6 +643,9 @@ public:
         arcAlignedText.m_wizardFlag = 1;
         arcAlignedText.m_textPosition = 1;
         arcAlignedText.m_textDirection = 1;
+    }
+
+    void initializeLightingAndViewTables() {
         light.handle = 0xD96Cu;
         light.m_classVersion = 1;
         light.m_name = "WHOLE_OPERATION_LIGHT";
@@ -731,6 +748,9 @@ public:
         geoPositionMarkerEmbedded.mtext->height = 1.75;
         geoPositionMarkerEmbedded.mtext->widthscale = 5.0;
         geoPositionMarkerEmbedded.mtext->style = "STANDARD";
+    }
+
+    void initializeSectionAndTextRecords() {
         sectionObject.handle = 0xD971u;
         sectionObject.m_state = 3u;
         sectionObject.m_flags = 5u;
@@ -832,6 +852,9 @@ public:
         xline.handle = kXlineHandle;
         xline.basePoint = DRW_Coord(8.0, -6.0, 4.0);
         xline.secPoint = DRW_Coord(-2.0, 1.0, 0.5);
+    }
+
+    void initializeHelixMaterialPointCloudAndSurfaceRecords() {
         helix.handle = kHelixHandle;
         helix.m_majorVersion = 1;
         helix.m_maintVersion = 2;
@@ -1161,6 +1184,9 @@ public:
         rawEntity.groups.emplace_back(8, UTF8STRING("0"));
         rawEntity.groups.emplace_back(100, UTF8STRING("AcDbWholeOperation"));
         rawEntity.groups.emplace_back(90, std::int32_t{77});
+    }
+
+    void initializeOleAndUnderlayRecords() {
         ole2Frame.handle = kOle2FrameHandle;
         ole2Frame.m_oleVersion = 2u;
         ole2Frame.m_oleClient = "WHOLE_OPERATION_OLE2";
@@ -1228,6 +1254,9 @@ public:
         underlay.flags = static_cast<std::uint8_t>(underlay.flags | 0x10u);
         placeholder.handle = kDirectPlaceholderHandle;
         placeholder.parentHandle = kCustomDictionaryHandle;
+    }
+
+    void initializeRemainingObjectRecords() {
         lineType.handle = kLineTypeHandle;
         lineType.name = "WHOLE_OPERATION_LTYPE";
         lineType.desc = "whole-operation line type";
@@ -1352,6 +1381,7 @@ public:
         blockMultiLeader.context.roots.push_back(blockMultiLeaderSecondRoot);
     }
 
+public:
     void writeEntities() override {
         const auto check = [](const char* name, bool result) {
             if (!result && !allocationTracking)

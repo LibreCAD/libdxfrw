@@ -1,123 +1,129 @@
 #line 4135 "tests/dxf_write_allocation_transaction_tests.cpp"
 namespace {
-bool matchesReadback(const std::filesystem::path& path) {
-    dxfRW reader(path.string().c_str());
-    Readback adapter;
-    const bool read = reader.read(&adapter, false);
-    const auto directView = std::find_if(
-        adapter.storage.views.begin(), adapter.storage.views.end(),
-        [](const DRW_View& value) {
-            return value.name == "WHOLE_OPERATION_DIRECT_VIEW";
-        });
-    const auto directAppId = std::find_if(
-        adapter.storage.appIds.begin(), adapter.storage.appIds.end(),
-        [](const DRW_AppId& value) {
-            return value.name == "WHOLE_OPERATION_APPID";
-        });
-    const auto directVport = std::find_if(
-        adapter.storage.VPorts.begin(), adapter.storage.VPorts.end(),
-        [](const DRW_Vport& value) {
-            return value.name == "WHOLE_OPERATION_DIRECT_VPORT";
-        });
-    const auto directLayer = std::find_if(
-        adapter.storage.layers.begin(), adapter.storage.layers.end(),
-        [](const DRW_Layer& value) {
-            return value.name == "WHOLE_OPERATION_LAYER";
-        });
-    const auto directDimstyle = std::find_if(
-        adapter.storage.dimStyles.begin(), adapter.storage.dimStyles.end(),
-        [](const DRW_Dimstyle& value) {
-            return value.name == "WHOLE_OPERATION_DIMSTYLE";
-        });
-    const auto customTextStyle = std::find_if(
-        adapter.storage.textStyles.begin(), adapter.storage.textStyles.end(),
-        [](const DRW_Textstyle& value) {
-            return value.name == "WHOLE_OPERATION_TEXT_STYLE";
-        });
-    const auto rawXrecord = std::find_if(
-        adapter.objects.begin(), adapter.objects.end(),
-        [](const DRW_RawDxfObject& value) {
-            return value.name == "XRECORD"
-                && std::any_of(
-                    value.groups.begin(), value.groups.end(),
-                    [](const DRW_Variant& group) {
-                        return group.stringEquals("whole operation payload");
-                    });
-        });
-    const auto rawPlaceholder = std::find_if(
-        adapter.objects.begin(), adapter.objects.end(),
-        [](const DRW_RawDxfObject& value) {
-            return value.name == "ACDBPLACEHOLDER"
-                && value.handle == kDirectPlaceholderHandle;
-        });
-    const auto mainDataLink = std::find_if(
-        adapter.dataLinks.begin(), adapter.dataLinks.end(),
-        [](const DRW_DataLink& value) {
-            return value.handle == kMainDataLinkHandle;
-        });
-    const auto targetAlpha = std::find_if(
-        adapter.dataLinks.begin(), adapter.dataLinks.end(),
-        [](const DRW_DataLink& value) {
-            return value.handle == kTargetAlphaHandle;
-        });
-    const auto targetBeta = std::find_if(
-        adapter.dataLinks.begin(), adapter.dataLinks.end(),
-        [](const DRW_DataLink& value) {
-            return value.handle == kTargetBetaHandle;
-        });
-    const auto lineType = std::find_if(
-        adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
-        [](const DRW_LType& value) {
-            return value.name == "WHOLE_OPERATION_LTYPE";
-        });
-    const std::size_t lineTypeCount = static_cast<std::size_t>(std::count_if(
-        adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
-        [](const DRW_LType& value) {
-            return value.name == "WHOLE_OPERATION_LTYPE";
-        }));
-    const auto insertBlock = std::find_if(
-        adapter.storage.blocks.begin(), adapter.storage.blocks.end(),
-        [](const dx_ifaceBlock* value) {
-            return value != nullptr && value->name == kInsertBlockName;
-        });
-    const DRW_RawDxfObject* rawEntity = nullptr;
-    if (adapter.storage.mBlock != nullptr) {
-        for (const dx_ifaceRawEntityEvent& event
-             : adapter.storage.mBlock->rawEntities) {
-            if (event.record.name == "WHOLE_OPERATION_RAW_ENTITY") {
-                if (rawEntity != nullptr)
-                    return false;
-                rawEntity = &event.record;
+class ReadbackChecks {
+public:
+    explicit ReadbackChecks(Readback& value) : adapter(value) {
+        const auto view = std::find_if(
+            adapter.storage.views.begin(), adapter.storage.views.end(),
+            [](const DRW_View& item) {
+                return item.name == "WHOLE_OPERATION_DIRECT_VIEW";
+            });
+        if (view != adapter.storage.views.end()) directView = &*view;
+        const auto appId = std::find_if(
+            adapter.storage.appIds.begin(), adapter.storage.appIds.end(),
+            [](const DRW_AppId& item) {
+                return item.name == "WHOLE_OPERATION_APPID";
+            });
+        if (appId != adapter.storage.appIds.end()) directAppId = &*appId;
+        const auto vport = std::find_if(
+            adapter.storage.VPorts.begin(), adapter.storage.VPorts.end(),
+            [](const DRW_Vport& item) {
+                return item.name == "WHOLE_OPERATION_DIRECT_VPORT";
+            });
+        if (vport != adapter.storage.VPorts.end()) directVport = &*vport;
+        const auto layer = std::find_if(
+            adapter.storage.layers.begin(), adapter.storage.layers.end(),
+            [](const DRW_Layer& item) {
+                return item.name == "WHOLE_OPERATION_LAYER";
+            });
+        if (layer != adapter.storage.layers.end()) directLayer = &*layer;
+        const auto dimstyle = std::find_if(
+            adapter.storage.dimStyles.begin(), adapter.storage.dimStyles.end(),
+            [](const DRW_Dimstyle& item) {
+                return item.name == "WHOLE_OPERATION_DIMSTYLE";
+            });
+        if (dimstyle != adapter.storage.dimStyles.end()) directDimstyle = &*dimstyle;
+        const auto textStyle = std::find_if(
+            adapter.storage.textStyles.begin(), adapter.storage.textStyles.end(),
+            [](const DRW_Textstyle& item) {
+                return item.name == "WHOLE_OPERATION_TEXT_STYLE";
+            });
+        if (textStyle != adapter.storage.textStyles.end())
+            customTextStyle = &*textStyle;
+        const auto xrecord = std::find_if(
+            adapter.objects.begin(), adapter.objects.end(),
+            [](const DRW_RawDxfObject& item) {
+                return item.name == "XRECORD"
+                    && std::any_of(
+                        item.groups.begin(), item.groups.end(),
+                        [](const DRW_Variant& group) {
+                            return group.stringEquals("whole operation payload");
+                        });
+            });
+        if (xrecord != adapter.objects.end()) rawXrecord = &*xrecord;
+        const auto placeholder = std::find_if(
+            adapter.objects.begin(), adapter.objects.end(),
+            [](const DRW_RawDxfObject& item) {
+                return item.name == "ACDBPLACEHOLDER"
+                    && item.handle == kDirectPlaceholderHandle;
+            });
+        if (placeholder != adapter.objects.end()) rawPlaceholder = &*placeholder;
+        const auto dataLink = std::find_if(
+            adapter.dataLinks.begin(), adapter.dataLinks.end(),
+            [](const DRW_DataLink& item) {
+                return item.handle == kMainDataLinkHandle;
+            });
+        if (dataLink != adapter.dataLinks.end()) mainDataLink = &*dataLink;
+        const auto alpha = std::find_if(
+            adapter.dataLinks.begin(), adapter.dataLinks.end(),
+            [](const DRW_DataLink& item) {
+                return item.handle == kTargetAlphaHandle;
+            });
+        if (alpha != adapter.dataLinks.end()) targetAlpha = &*alpha;
+        const auto beta = std::find_if(
+            adapter.dataLinks.begin(), adapter.dataLinks.end(),
+            [](const DRW_DataLink& item) {
+                return item.handle == kTargetBetaHandle;
+            });
+        if (beta != adapter.dataLinks.end()) targetBeta = &*beta;
+        const auto type = std::find_if(
+            adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
+            [](const DRW_LType& item) {
+                return item.name == "WHOLE_OPERATION_LTYPE";
+            });
+        if (type != adapter.storage.lineTypes.end()) lineType = &*type;
+        lineTypeCount = static_cast<std::size_t>(std::count_if(
+            adapter.storage.lineTypes.begin(), adapter.storage.lineTypes.end(),
+            [](const DRW_LType& item) {
+                return item.name == "WHOLE_OPERATION_LTYPE";
+            }));
+        const auto block = std::find_if(
+            adapter.storage.blocks.begin(), adapter.storage.blocks.end(),
+            [](const dx_ifaceBlock* item) {
+                return item != nullptr && item->name == kInsertBlockName;
+            });
+        if (block != adapter.storage.blocks.end()) insertBlock = *block;
+        if (adapter.storage.mBlock != nullptr) {
+            for (const dx_ifaceRawEntityEvent& event
+                 : adapter.storage.mBlock->rawEntities) {
+                if (event.record.name == "WHOLE_OPERATION_RAW_ENTITY") {
+                    if (rawEntity != nullptr) {
+                        rawEntityUnique = false;
+                        return;
+                    }
+                    rawEntity = &event.record;
+                }
             }
         }
+        imageDefinition = adapter.storage.findImageDefinition(
+            adapter.storage.importGeneration, adapter.image.ref);
     }
-    const DRW_ImageDef* imageDefinition = adapter.storage.findImageDefinition(
-        adapter.storage.importGeneration, adapter.image.ref);
-    const auto commonDimensionMatches = [](const DRW_Dimension& value,
-                                           double coordinate,
-                                           bool checkDefinition = true) {
-        const DRW_Coord definition = value.getDefPoint();
-        const DRW_Coord text = value.getTextPoint();
-        return value.handle != 0u
-            && (!checkDefinition
-                || (definition.x == coordinate
-                    && definition.y == coordinate + 1.0
-                    && definition.z == coordinate + 2.0))
-            && text.x == coordinate + 0.5
-            && text.y == coordinate + 1.5
-            && value.getText() == "whole-operation subtype dimension"
-            && value.getStyle() == "STANDARD";
-    };
-    const auto pointCloudDefinitionFor = [&adapter](std::uint32_t handle)
-        -> const DRW_PointCloudDef* {
-        const auto found = std::find_if(
-            adapter.pointCloudDefs.begin(), adapter.pointCloudDefs.end(),
-            [handle](const DRW_PointCloudDef& value) {
-                return value.handle == handle;
-            });
-        return found == adapter.pointCloudDefs.end() ? nullptr : &*found;
-    };
-    if (!read || adapter.lineCount != 1u || adapter.circleCount != 1u
+
+    bool rawEntityUnique = true;
+    const DRW_RawDxfObject* rawXrecord = nullptr;
+    const DRW_RawDxfObject* rawPlaceholder = nullptr;
+    const DRW_DataLink* mainDataLink = nullptr;
+    const DRW_DataLink* targetAlpha = nullptr;
+    const DRW_DataLink* targetBeta = nullptr;
+    const DRW_LType* lineType = nullptr;
+    const dx_ifaceBlock* insertBlock = nullptr;
+    const DRW_RawDxfObject* rawEntity = nullptr;
+    const DRW_ImageDef* imageDefinition = nullptr;
+    std::size_t lineTypeCount = 0u;
+
+    bool countsTablesAndSimpleEntitiesMismatch() const {
+        return
+        adapter.lineCount != 1u || adapter.circleCount != 1u
         || adapter.polylineCount != 1u
         || adapter.imageCount != 1u
         || adapter.wipeoutCount != 1u
@@ -150,12 +156,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.directViewCount != 1u
         || adapter.ucsCount != 1u
         || adapter.directAppIdCount != 1u
-        || directAppId == adapter.storage.appIds.end()
+        || directAppId == nullptr
         || directAppId->handle == DRW::NoHandle
         || directAppId->flags != 0
         || adapter.directVportCount != 1u
         || adapter.storage.VPorts.size() != 2u
-        || directVport == adapter.storage.VPorts.end()
+        || directVport == nullptr
         || directVport->handle == DRW::NoHandle
         || directVport->center.x != 12.0 || directVport->center.y != 14.0
         || directVport->snapBase.x != 1.0 || directVport->snapBase.y != 2.0
@@ -169,14 +175,14 @@ bool matchesReadback(const std::filesystem::path& path) {
         || directVport->height != 75.0 || directVport->ratio != 1.6
         || directVport->twistAngle != 30.0
         || directVport->snap != 1 || directVport->grid != 1
-        || directLayer == adapter.storage.layers.end()
+        || directLayer == nullptr
         || directLayer->handle == DRW::NoHandle
         || directLayer->color != 3
         || directLayer->lineType != "CONTINUOUS"
         || directLayer->lWeight != DRW_LW_Conv::width07
-        || directDimstyle == adapter.storage.dimStyles.end()
+        || directDimstyle == nullptr
         || directDimstyle->handle == DRW::NoHandle
-        || customTextStyle == adapter.storage.textStyles.end()
+        || customTextStyle == nullptr
         || customTextStyle->handle == DRW::NoHandle
         || directDimstyle->dimtxstyH.ref == 0u
         || directDimstyle->dimtxstyH.ref != customTextStyle->handle
@@ -196,8 +202,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.line.layer != "WHOLE_OPERATION_LAYER"
         || adapter.line.secPoint.z != -6.0
         || adapter.circle.basePoint.x != -7.0
-        || adapter.circle.basePoint.y != 8.5
-        || adapter.circle.basePoint.z != 9.25
+        || adapter.circle.basePoint.y != 8.5;
+    }
+
+    bool pointCloudAndLeaderMetadataMismatch() const {
+        return
+        adapter.circle.basePoint.z != 9.25
         || adapter.circle.radious != 2.75
         || adapter.polyline.handle == 0u
         || adapter.polyline.flags != 1
@@ -307,7 +317,7 @@ bool matchesReadback(const std::filesystem::path& path) {
                 5.0, 6.0, 7.0, 1.0}
         || adapter.navisworksModel.unitFactor != 0.25
         || lineTypeCount != 1u
-        || lineType == adapter.storage.lineTypes.end()
+        || lineType == nullptr
         || lineType->handle == 0u
         || lineType->desc != "whole-operation line type"
         || lineType->path != std::vector<double>{10.0, -5.0}
@@ -336,8 +346,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.multiLeader.context.textLocation.x != 5.0
         || adapter.multiLeader.context.textLocation.y != 6.0
         || adapter.multiLeader.context.textLocation.z != 7.0
-        || adapter.multiLeader.context.textHeight != 1.5
-        || adapter.multiLeader.context.roots.size() != 1u
+        || adapter.multiLeader.context.textHeight != 1.5;
+    }
+
+    bool multiLeaderAndObjectRecordsMismatch() const {
+        return
+        adapter.multiLeader.context.roots.size() != 1u
         || adapter.multiLeader.context.roots[0].leaderIndex != 2
         || adapter.multiLeader.context.roots[0].connectionPoint.x != 1.0
         || adapter.multiLeader.context.roots[0].connectionPoint.y != 2.0
@@ -374,9 +388,9 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.blockMultiLeader.styleContentType != 1u
         || adapter.blockMultiLeader.context.hasTextContents
         || !adapter.blockMultiLeader.context.hasContentsBlock
-        || insertBlock == adapter.storage.blocks.end()
+        || insertBlock == nullptr
         || adapter.blockMultiLeader.context.blockTableRecordHandle.ref
-            != (*insertBlock)->handle
+            != insertBlock->handle
         || adapter.blockMultiLeader.context.blockLocation.x != 21.0
         || adapter.blockMultiLeader.context.blockLocation.y != 22.0
         || adapter.blockMultiLeader.context.blockLocation.z != 23.0
@@ -411,7 +425,7 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.blockMultiLeaderStyle.parentHandle
             != kCustomDictionaryHandle
         || adapter.blockMultiLeaderStyle.contentType != 1
-        || adapter.blockMultiLeaderStyle.blockHandle.ref != (*insertBlock)->handle
+        || adapter.blockMultiLeaderStyle.blockHandle.ref != insertBlock->handle
         || adapter.blockMultiLeaderStyle.blockScale.x != 1.25
         || adapter.blockMultiLeaderStyle.blockScale.y != 1.5
         || adapter.blockMultiLeaderStyle.blockScale.z != 1.75
@@ -477,8 +491,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.underlayDefinitionCount != 1u
         || adapter.underlayDefinition.handle != kUnderlayDefinitionHandle
         || adapter.underlayDefinition.parentHandle
-            != DRW::DwgNamedObjectsDictionaryHandle
-        || adapter.underlayDefinition.kind != DRW_UnderlayDefinition::PDF
+            != DRW::DwgNamedObjectsDictionaryHandle;
+    }
+
+    bool underlayAndPrimitiveRecordsMismatch() const {
+        return
+        adapter.underlayDefinition.kind != DRW_UnderlayDefinition::PDF
         || adapter.underlayDefinition.filename
             != "whole-operation-underlay.pdf"
         || adapter.underlayDefinition.sheetName != "sheet-1"
@@ -616,8 +634,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.face.secPoint.z != 2.0
         || adapter.face.thirdPoint.y != 4.0
         || adapter.face.thirdPoint.z != 3.0
-        || adapter.face.fourPoint.y != 4.0
-        || adapter.face.fourPoint.z != 4.0
+        || adapter.face.fourPoint.y != 4.0;
+    }
+
+    bool dimensionAndAnnotationRecordsMismatch() const {
+        return
+        adapter.face.fourPoint.z != 4.0
         || adapter.face.invisibleflag
             != (DRW_3Dface::FirstEdge | DRW_3Dface::ThirdEdge)
         || adapter.dimensionCount != 1u
@@ -756,8 +778,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.arcAlignedText.m_wizardFlag != 1
         || adapter.arcAlignedText.m_textPosition != 1
         || adapter.arcAlignedText.m_textDirection != 1
-        || adapter.light.handle == 0u
-        || adapter.light.m_classVersion != 1u
+        || adapter.light.handle == 0u;
+    }
+
+    bool viewAndGeospatialRecordsMismatch() const {
+        return
+        adapter.light.m_classVersion != 1u
         || adapter.light.m_name != "WHOLE_OPERATION_LIGHT"
         || adapter.light.m_type != 2u
         || !adapter.light.m_status
@@ -790,7 +816,7 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.view.targetPoint.z != 30.0
         || adapter.camera.m_viewHandle != adapter.view.handle
         || adapter.storage.views.size() != 2u
-        || directView == adapter.storage.views.end()
+        || directView == nullptr
         || directView->handle == DRW::NoHandle
         || directView->size.x != 320.0 || directView->size.y != 200.0
         || directView->center.x != 12.0 || directView->center.y != 18.0
@@ -896,8 +922,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || dynamic_cast<const DRW_LWPolyline*>(
             adapter.mpolygon.looplist[0]->objlist[0].get())->vertlist[2]->x != 4.0
         || dynamic_cast<const DRW_LWPolyline*>(
-            adapter.mpolygon.looplist[0]->objlist[0].get())->vertlist[2]->y != 3.0
-        || adapter.viewportCount != 1u
+            adapter.mpolygon.looplist[0]->objlist[0].get())->vertlist[2]->y != 3.0;
+    }
+
+    bool viewportAndTextRecordsMismatch() const {
+        return
+        adapter.viewportCount != 1u
         || adapter.viewport.handle == 0u
         || adapter.viewport.pswidth != 210.0
         || adapter.viewport.psheight != 148.0
@@ -1036,8 +1066,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.materialCount != 1u
         || adapter.material.handle == 0u
         || adapter.material.m_name != "WHOLE_OPERATION_MATERIAL"
-        || adapter.material.m_description != "material allocation retry"
-        || adapter.pointCloudColorMapCount != 1u
+        || adapter.material.m_description != "material allocation retry";
+    }
+
+    bool materialAndSurfaceRecordsMismatch() const {
+        return
+        adapter.pointCloudColorMapCount != 1u
         || adapter.pointCloudColorMap.handle == 0u
         || adapter.pointCloudColorMap.parentHandle
             != DRW::DwgNamedObjectsDictionaryHandle
@@ -1176,8 +1210,12 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.extrudedSurface.draftAngle != 0.1
         || adapter.extrudedSurface.draftStartDistance != 0.25
         || adapter.extrudedSurface.draftEndDistance != 0.5
-        || adapter.extrudedSurface.twistAngle != 0.75
-        || adapter.extrudedSurface.scaleFactor != 1.25
+        || adapter.extrudedSurface.twistAngle != 0.75;
+    }
+
+    bool surfaceAndSystemObjectRecordsMismatch() const {
+        return
+        adapter.extrudedSurface.scaleFactor != 1.25
         || adapter.extrudedSurface.alignAngle != 0.5
         || !adapter.extrudedSurface.solid
         || !adapter.extrudedSurface.alignStart
@@ -1316,18 +1354,22 @@ bool matchesReadback(const std::filesystem::path& path) {
         || rawEntity->groups[0].code() != 5
         || !rawEntity->groups[0].stringEquals("D980")
         || rawEntity->groups[1].code() != 330
-        || !rawEntity->groups[1].stringEquals("1F")
-        || rawEntity->groups[5].code() != 90
+        || !rawEntity->groups[1].stringEquals("1F");
+    }
+
+    bool rawObjectAndDataLinkRecordsMismatch() const {
+        return
+        rawEntity->groups[5].code() != 90
         || rawEntity->groups[5].i_val() != 77
-        || insertBlock == adapter.storage.blocks.end()
-        || (*insertBlock)->ent.size() != 2u
-        || (*insertBlock)->ent.front()->handle == 0u
-        || (*insertBlock)->ent.back()->handle == 0u
-        || dynamic_cast<const DRW_Attdef*>((*insertBlock)->ent.back()) == nullptr
+        || insertBlock == nullptr
+        || insertBlock->ent.size() != 2u
+        || insertBlock->ent.front()->handle == 0u
+        || insertBlock->ent.back()->handle == 0u
+        || dynamic_cast<const DRW_Attdef*>(insertBlock->ent.back()) == nullptr
         || dynamic_cast<const DRW_Attdef*>(
-            (*insertBlock)->ent.back())->tag != "BLOCK_TAG"
+            insertBlock->ent.back())->tag != "BLOCK_TAG"
         || dynamic_cast<const DRW_Attdef*>(
-            (*insertBlock)->ent.back())->prompt != "Enter block value"
+            insertBlock->ent.back())->prompt != "Enter block value"
         || adapter.attdefCount != 1u
         || adapter.attdef.handle == 0u
         || adapter.attdef.tag != "BLOCK_TAG"
@@ -1354,7 +1396,7 @@ bool matchesReadback(const std::filesystem::path& path) {
         || adapter.cellStyleMapCount != 1u
         || !cellStyleMapReadbackMatches(adapter.cellStyleMap,
                                         adapter.storage)
-        || rawPlaceholder == adapter.objects.end()
+        || rawPlaceholder == nullptr
         || rawPlaceholder->parentHandle != kCustomDictionaryHandle
         || rawPlaceholder->groups.size() != 2u
         || rawPlaceholder->groups[0].code() != 5
@@ -1367,13 +1409,13 @@ bool matchesReadback(const std::filesystem::path& path) {
         || imageDefinition->name != "whole-operation-image.png"
         || imageDefinition->u != 640.0 || imageDefinition->v != 480.0
         || imageDefinition->loaded != 1 || imageDefinition->resolution != 5
-        || rawXrecord == adapter.objects.end()
+        || rawXrecord == nullptr
         || rawXrecord->groups.size() != 4u
         || !rawXrecord->groups[3].stringEquals("whole operation payload")
         || adapter.dataLinks.size() != 3u
-        || mainDataLink == adapter.dataLinks.end()
-        || targetAlpha == adapter.dataLinks.end()
-        || targetBeta == adapter.dataLinks.end()
+        || mainDataLink == nullptr
+        || targetAlpha == nullptr
+        || targetBeta == nullptr
         || mainDataLink->parentHandle != 0xD914u
         || mainDataLink->m_customDataCount != 2
         || mainDataLink->m_customData.size() != 2u
@@ -1384,7 +1426,65 @@ bool matchesReadback(const std::filesystem::path& path) {
             != targetBeta->handle
         || mainDataLink->m_customData[1].m_text != "sheet beta"
         || targetAlpha->parentHandle != 0xD914u
-        || targetBeta->parentHandle != 0xD914u) {
+        || targetBeta->parentHandle != 0xD914u;
+    }
+
+private:
+    bool commonDimensionMatches(const DRW_Dimension& value,
+                                double coordinate,
+                                bool checkDefinition = true) const {
+        const DRW_Coord definition = value.getDefPoint();
+        const DRW_Coord text = value.getTextPoint();
+        return value.handle != 0u
+            && (!checkDefinition
+                || (definition.x == coordinate
+                    && definition.y == coordinate + 1.0
+                    && definition.z == coordinate + 2.0))
+            && text.x == coordinate + 0.5
+            && text.y == coordinate + 1.5
+            && value.getText() == "whole-operation subtype dimension"
+            && value.getStyle() == "STANDARD";
+    }
+
+    const DRW_PointCloudDef* pointCloudDefinitionFor(std::uint32_t handle) const {
+        const auto found = std::find_if(
+            adapter.pointCloudDefs.begin(), adapter.pointCloudDefs.end(),
+            [handle](const DRW_PointCloudDef& item) {
+                return item.handle == handle;
+            });
+        return found == adapter.pointCloudDefs.end() ? nullptr : &*found;
+    }
+
+public:
+    const DRW_View* directView = nullptr;
+    const DRW_AppId* directAppId = nullptr;
+    const DRW_Vport* directVport = nullptr;
+    const DRW_Layer* directLayer = nullptr;
+    const DRW_Dimstyle* directDimstyle = nullptr;
+    const DRW_Textstyle* customTextStyle = nullptr;
+    Readback& adapter;
+};
+
+bool matchesReadback(const std::filesystem::path& path) {
+    dxfRW reader(path.string().c_str());
+    Readback adapter;
+    const bool read = reader.read(&adapter, false);
+    const ReadbackChecks checks(adapter);
+    if (!checks.rawEntityUnique)
+        return false;
+    const DRW_RawDxfObject* rawXrecord = checks.rawXrecord;
+    const DRW_ImageDef* imageDefinition = checks.imageDefinition;
+    if (!read
+        || checks.countsTablesAndSimpleEntitiesMismatch()
+        || checks.pointCloudAndLeaderMetadataMismatch()
+        || checks.multiLeaderAndObjectRecordsMismatch()
+        || checks.underlayAndPrimitiveRecordsMismatch()
+        || checks.dimensionAndAnnotationRecordsMismatch()
+        || checks.viewAndGeospatialRecordsMismatch()
+        || checks.viewportAndTextRecordsMismatch()
+        || checks.materialAndSurfaceRecordsMismatch()
+        || checks.surfaceAndSystemObjectRecordsMismatch()
+        || checks.rawObjectAndDataLinkRecordsMismatch()) {
         std::cerr << "readback read=" << read << " version=" << reader.getVersion()
                   << " lines=" << adapter.lineCount << " circles="
                   << adapter.circleCount << " images=" << adapter.imageCount
@@ -1495,7 +1595,7 @@ bool matchesReadback(const std::filesystem::path& path) {
                       << adapter.geoPositionMarkerEmbedded.mtext->style;
         }
         std::cerr << '\n';
-        if (rawXrecord != adapter.objects.end()
+        if (rawXrecord != nullptr
             && rawXrecord->groups.size() > 3u)
             std::cerr << " rawPayloadMatches="
                       << rawXrecord->groups[3].stringEquals(
@@ -1654,7 +1754,7 @@ bool matchesReadback(const std::filesystem::path& path) {
         && child != adapter.dictionaries.end()
         && imageDictionary != adapter.dictionaries.end()
         && customDictionary != adapter.dictionaries.end()
-        && rawXrecord != adapter.objects.end()
+        && rawXrecord != nullptr
         && rawXrecord->parentHandle == customDictionary->handle
         && group != adapter.groups.end()
         && child->m_entries.front().m_handle == group->handle
@@ -1688,7 +1788,7 @@ bool matchesReadback(const std::filesystem::path& path) {
             std::cerr << " customParent=" << customDictionary->parentHandle
                       << " customEntryHandle="
                       << customDictionary->m_entries.front().m_handle;
-        if (rawXrecord != adapter.objects.end())
+        if (rawXrecord != nullptr)
             std::cerr << " xrecordParent=" << rawXrecord->parentHandle;
         std::cerr << " lineHandle=" << adapter.line.handle << '\n';
     }
