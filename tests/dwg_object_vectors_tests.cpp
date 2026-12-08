@@ -12026,7 +12026,7 @@ bool testR2007TableCellTypeReaderClassVectors(TestContext& t) {
     return true;
 }
 
-bool testR2007TableCellTypeReaderUnknownAndBasicVectors(
+bool testR2007TableCellTypeReaderUnknownCellVectors(
         TestContext& t, TableDwgCodecProbe& table) {
     R2007TableFrame unknownFrame;
     const bool unknownBuilt = makeR2007TableFrame(16, unknownFrame);
@@ -12196,6 +12196,11 @@ bool testR2007TableCellTypeReaderUnknownAndBasicVectors(
                      == ac1018RetryFrame.tableDataEndBit,
              "same AC1018 TABLE parser retries a valid grid after orphaned-merge refusal");
 
+    return true;
+}
+
+bool testR2007TableCellTypeReaderAc1018EncoderVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
     TableDwgCodecProbe encodedAc1018Table;
     encodedAc1018Table.handle = 0xA500u;
     encodedAc1018Table.name = "*T1";
@@ -13342,6 +13347,11 @@ bool testR2007TableCellTypeReaderGridVectors(
                  "AC1018 TABLE truncated row-height payload stays incomplete and corrected input retries");
     }
 
+    return true;
+}
+
+bool testR2007TableCellTypeReaderScalarAndCellVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
     TableDwgCodecProbe scalarOverrideTable = makeEncodableAc1018Table();
     scalarOverrideTable.m_tableOverrideFlags = 0x0000001Fu;
     scalarOverrideTable.m_titleSuppressed = true;
@@ -16582,8 +16592,10 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
         return;
     TableDwgCodecProbe table;
     TableWriterPreflight preflight(t);
-    if (!testR2007TableCellTypeReaderUnknownAndBasicVectors(t, table)
+    if (!testR2007TableCellTypeReaderUnknownCellVectors(t, table)
+        || !testR2007TableCellTypeReaderAc1018EncoderVectors(t, table)
         || !testR2007TableCellTypeReaderGridVectors(t, table)
+        || !testR2007TableCellTypeReaderScalarAndCellVectors(t, table)
         || !testR2007TableCellTypeReaderCellOverrideVectors(t, table)
         || !testR2007TableCellTypeReaderAtomicPreflightVectors(t, table, preflight)
         || !testR2007TableCellTypeReaderCommonAppDataVectors(t, table, preflight)
@@ -19934,6 +19946,10 @@ void testTableCadValueUnsupportedBuffers(TestContext& t) {
     }
 }
 
+void testR2010EmbeddedTableContentLimitsAndReferences(
+        TestContext& t, const R2010EmbeddedTableFrame& frame,
+        DRW_TextCodec& codec);
+
 void testR2010EmbeddedTableContentVector(TestContext& t) {
     R2010EmbeddedTableFrame frame;
     const bool built = makeR2010EmbeddedTableFrame(frame);
@@ -19977,6 +19993,12 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                  && cursorBit(input) == frame.tableDataEndBit,
              "AC1024 inline TABLECONTENT preserves style handle and stops at table tail boundary");
 
+    testR2010EmbeddedTableContentLimitsAndReferences(t, frame, codec);
+}
+
+void testR2010EmbeddedTableContentLimitsAndReferences(
+        TestContext& t, const R2010EmbeddedTableFrame& frame,
+        DRW_TextCodec& codec) {
     R2010EmbeddedTableFrame overLimitColumnFrame;
     const bool overLimitColumnBuilt = makeR2010EmbeddedTableFrame(
         overLimitColumnFrame, 1001u);
@@ -20961,6 +20983,7 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
     checkRejectedCellAttributeCount(10001u,
         "AC1024 TABLE over-limit cell attribute count rejection vector builds");
 }
+
 
 bool makeR2010ObservedBodyStringTableFrame(
         R2010EmbeddedTableFrame& frame,
