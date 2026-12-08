@@ -2161,6 +2161,17 @@ private:
         bool hasAdmittedSpatialFilters{false};
         bool hasModelDocViewStyleRecords{false};
         bool hasFieldCarriers{false};
+        bool validateVisualStyles{false};
+        bool validateMLineStyles{false};
+        bool validateMLeaderStyles{false};
+        bool validateModelDocViewStyles{false};
+        bool hasMLineEntity{false};
+        bool hasDwgAssociativeObjects{false};
+        bool hasDxfAssociativeObjects{false};
+        bool hasCurrentDwgRasterVariables{false};
+        bool hasCurrentDwgWipeoutVariables{false};
+        bool hasPointCloudObjectRecords{false};
+        bool includeNamedObjectRoot{false};
     };
     bool prepareDxfExportPreflight(
         dx_data* data, DRW::Version version, bool binary, bool debug,
@@ -2174,6 +2185,30 @@ private:
     bool validateDxfOutputCaptureProfiles(
         dx_data* data, DRW::Version version, bool debug,
         bool requireResolvedOwners);
+    bool prepareDxfExportOutputRootProfile(
+        dx_data* data, DRW::Version version, bool debug,
+        bool requireResolvedOwners, DxfExportPreflightState& state);
+    bool prepareDxfExportNamedObjectGraph(
+        dx_data* data, DRW::Version version, bool binary, bool debug,
+        bool requireResolvedOwners,
+        dx_dwgReadCompletenessPolicy readCompletenessPolicy,
+        DRW::DxfTextWritePolicy targetTextPolicy,
+        DxfExportPreflightState& state,
+        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries);
+    bool registerDxfMeshClass(DRW::Version version,
+        std::vector<DRW_Class>& classes);
+    bool registerDxfMLeaderStyleClass(std::vector<DRW_Class>& classes);
+    bool registerDxfNamedResourceClasses(std::vector<DRW_Class>& classes);
+    bool registerDxfSunClass(std::vector<DRW_Class>& classes);
+    bool registerDxfAssociativeClasses(std::vector<DRW_Class>& classes,
+        std::string& failureDetail);
+    bool registerDxfDictionaryDefaultClasses(
+        std::vector<DRW_Class>& classes);
+    bool registerDxfProxyEntityClasses(DRW::Version version,
+        std::vector<DRW_Class>& classes);
+    bool registerDxfLayoutClass(DRW::Version version,
+        std::vector<DRW_Class>& classes);
     bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
