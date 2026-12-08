@@ -241,87 +241,293 @@ bool dx_iface::finalizeDxfWrite() {
     if (needsDxfMLineConsumerInspection()
         && m_dxfMLineConsumerInspected != 3u)
         return failFinalization("DXF MLINE consumer staged inspection");
+    if (!finalizeDxfWriteScaleDictionaryOutput(finalizationPhase)) return false;
+    if (!finalizeDxfWriteRendererAndTableSnapshots(finalizationPhase)) return false;
+    if (!finalizeDxfWriteMaterialAndExtensionBindings(finalizationPhase)) return false;
+    if (!finalizeDxfWriteAcdsHistoryBindings(finalizationPhase)) return false;
+    finalizationPhase = "HATCH planning and immutable object snapshots";
+    if (m_hatchPlanningFailed || !hasUnchangedXrecordWriteSources()
+        || !hasUnchangedExtensionDictionaryOwnerSources()
+        || !hasUnchangedDwgGeoDataGraphs()
+        || (cData != nullptr && !hasUnchangedStandardDwgObjectSources())
+        || (cData != nullptr && !hasUnchangedRasterDwgSources()))
+        return failFinalization("HATCH planning and immutable object snapshots");
+    if (cData != nullptr && cData->sourceFormat == dx_source_format::DWG
+        && !m_extensionDbColorHandles.empty()
+        && !hasUnchangedDwgDbColorEedDependencies(*cData))
+        return failFinalization("DWG DBCOLOR EED dependencies");
+    if (!m_dwgGeoDataGraphs.empty()
+        && (!m_dwgGeoDataTablesInspected || !m_dwgGeoDataObjectsInspected))
+        return failFinalization("GEODATA staged output inspection");
+    if (!finalizeStandardDwgOutputProofs())
+        return failFinalization("standard DWG object output proofs");
+    if (!finalizeDwgPlotSettingsOutputProofs())
+        return failFinalization("DWG plot settings output proofs");
+    if (!finalizeRasterOutputProofs())
+        return failFinalization("raster output proofs");
+    if (!finalizeDxfAssociativeGeometryOutput())
+        return failFinalization("DXF associative geometry output");
+    if (!finalizeDxfAssociativeValueOutput())
+        return failFinalization("DXF associative value output");
+    if (!finalizeDwgAssociativeVariables())
+        return failFinalization("DWG associative variables");
+    if (!finalizeDwgAssociativeDimensionDependencies())
+        return failFinalization("DWG associative dimension dependencies");
+    if (!finalizeGeneratedRootOutput())
+        return failFinalization("generated root output binding");
+    if (!finalizeDwgRenderSettingsOutput())
+        return failFinalization("DWG render settings source and output binding");
+    if (!finalizeDxfWriteGeoDataAndHatchBindings(finalizationPhase)) return false;
+    if (!finalizeDwgIdBufferOutput()) return false;
+    finalizationPhase = "strict complete opaque-output qualification";
+    if (m_requireCompleteDwgOutputQualification && cData != nullptr
+        && cData->sourceFormat == dx_source_format::DWG
+        && cData->dwgReadOutcome.attempted
+        && !hasCompletePendingOpaqueDwgOutputQualification()) {
+        try {
+            std::cerr
+                << "DXF export finalization failed: "
+                   "strict-complete conversion requires output qualification "
+                   "for every opaque DWG callback (qualified="
+                << m_pendingOpaqueDwgOutputQualificationFrameIdentities.size()
+                << "/" << cData->dwgReadOutcome.opaqueViewCallbacks << ")\n";
+        } catch (...) {
+            // Diagnostics cannot authorize publication of incomplete output.
+        }
+        if (m_debugDwgOutputQualification) {
+            std::cerr << "Opaque output proof profiles: TABLESTYLE sources="
+                      << m_dwgTableStyleOutputSources.size()
+                      << " inspected=" << m_dwgTableStylesInspected
+                      << "; ModelDocViewStyle sources=detail/section "
+                      << m_dwgDetailViewStyleOutputSources.size() << "/"
+                      << m_dwgSectionViewStyleOutputSources.size()
+                      << " inspected="
+                      << m_dwgModelDocViewStylesInspected
+                      << "; MLEADERSTYLE sources="
+                      << m_dwgMLeaderStyleOutputSources.size()
+                      << " inspected=" << m_dwgMLeaderStylesInspected
+                      << "; CELLSTYLEMAP roots="
+                      << m_extensionCellStyleMapHandles.size()
+                      << "; SECTIONVIEWSTYLE roots="
+                      << m_extensionSectionViewStyleHandles.size()
+                      << "; DETAILVIEWSTYLE roots="
+                      << m_extensionDetailViewStyleHandles.size()
+                      << "; ModelDocViewStyle import="
+                      << (cData->hasSingleSuccessfulModelDocViewStyleImport())
+                      << '\n';
+            const dx_data::StandardDwgFrameKey first{
+                cData->importGeneration, 0u};
+            const auto begin =
+                cData->m_opaqueDwgSourceFrameIdentities.lower_bound(first);
+            std::size_t reportedGaps = 0u;
+            for (auto current = begin;
+                 current != cData->m_opaqueDwgSourceFrameIdentities.end()
+                     && current->first == cData->importGeneration;
+                 ++current) {
+                if (m_pendingOpaqueDwgOutputQualificationFrameIdentities
+                        .count(*current) != 0u)
+                    continue;
+                if (reportedGaps == 32u) {
+                    std::cerr << "Additional unqualified opaque DWG callbacks omitted from diagnostic output.\n";
+                    break;
+                }
+                ++reportedGaps;
+                const auto raw = cData->m_opaqueDwgSourceFrames.find(
+                    *current);
+                if (raw == cData->m_opaqueDwgSourceFrames.end()) {
+                    const auto standard =
+                        cData->m_standardDwgObjectFrames.find(*current);
+                    if (standard != cData->m_standardDwgObjectFrames.end()) {
+                        std::cerr << "Unqualified opaque DWG callback: handle="
+                                  << standard->second.raw.m_handle << " type="
+                                  << standard->second.raw.m_objectType << " record="
+                                  << standard->second.raw.m_recordName << " class="
+                                  << standard->second.raw.m_className
+                                  << " standard-payload="
+                                  << standard->second.payloadMatched << '/'
+                                  << standard->second.opaquePayload << '\n';
+                    } else {
+                        std::cerr << "Unqualified opaque DWG callback: handle="
+                                  << current->second
+                                  << " source-frame=missing standard-frame=missing\n";
+                    }
+                    continue;
+                }
+                std::cerr << "Unqualified opaque DWG callback: handle="
+                          << raw->second.m_handle << " type="
+                          << raw->second.m_objectType << " record="
+                          << raw->second.m_recordName << " class="
+                          << raw->second.m_className << '\n';
+            }
+        }
+        return false;
+    }
+    finalizationSucceeded = true;
+    return true;
+}
+
+dx_dxfSourceTextAdmission dx_iface::admitDxfSourceText(const dx_data& data) noexcept {
+    using Status = dx_dxfSourceTextStatus;
+    if (data.sourceFormat == dx_source_format::DWG)
+        return {Status::NotApplicable, 0}; // no DXF evidence; not DWG qualification
+    if (data.sourceFormat != dx_source_format::DXF)
+        return {Status::EvidenceUnavailable, 0};
+    const auto& read = data.dxfReadOutcome;
+    const auto mask = read.observations.issueMask;
+    if (!read.attempted || !read.readReturned || read.readThrew
+        || !read.operationSucceeded || read.error != DRW::BAD_NONE)
+        return {Status::ImportNotSuccessful, mask};
+    if (!read.diagnosticAvailable || read.diagnosticCaptureFailed
+        || read.diagnostic.operation != DRW::OperationKind::Read
+        || read.diagnostic.secondary.size() > DRW_OperationDiagnostic::MaxSecondaryEntries
+        || read.observations.counterSaturated
+        || (read.headerDelivered
+            && read.hasCodePageDeclaration != data.headerC.hasDxfCodePageDeclaration()))
+        return {Status::EvidenceUnavailable, mask};
+    if (read.diagnostic.failed())
+        return {Status::ImportNotSuccessful, mask};
+    if ((read.requestedCodePagePolicy != DRW::DxfCodePagePolicy::Compatible
+         && read.requestedCodePagePolicy != DRW::DxfCodePagePolicy::ExactNamed)
+        || read.requestedCodePagePolicy != read.observations.codePagePolicy)
+        return {Status::EvidenceUnavailable, mask};
+    if (mask != 0u)
+        return {Status::ObservedIssues, mask};
+
+    if (read.observations.codePagePolicy == DRW::DxfCodePagePolicy::ExactNamed) {
+        // Exact input needs complete per-consumption facts, not intersections
+        // of overlapping counters or the final HEADER. Explicitly enumerate
+        // existing compatibility transports; new families are not auto-admitted.
+        using Profile = DRW::DxfTextSourceProfile;
+        constexpr auto bit = DRW::dxfTextSourceProfileMask;
+        constexpr std::uint64_t allowed = bit(Profile::AsciiOrEscapes)
+            | bit(Profile::ModernUtf8) | bit(Profile::RecoveredLegacyUtf8)
+            | bit(Profile::Windows874) | bit(Profile::Windows932) | bit(Profile::Windows936)
+            | bit(Profile::Windows949) | bit(Profile::Windows950) | bit(Profile::Windows1250)
+            | bit(Profile::Windows1251) | bit(Profile::Windows1252) | bit(Profile::Windows1253)
+            | bit(Profile::Windows1254) | bit(Profile::Windows1255) | bit(Profile::Windows1256)
+            | bit(Profile::Windows1257) | bit(Profile::Windows1258);
+        std::uint64_t calls = 0;
+        std::uint64_t profiles = 0;
+        for (std::size_t i = 0; i < read.observations.sourceProfileCalls.size(); ++i) {
+            const auto count = read.observations.sourceProfileCalls[i];
+            if (count > (std::numeric_limits<std::uint64_t>::max)() - calls)
+                return {Status::EvidenceUnavailable, mask};
+            calls += count;
+            if (count != 0u) profiles |= bit(static_cast<Profile>(i));
+        }
+        if (calls != read.observations.semanticDecodeCalls
+            || profiles != read.observations.sourceProfileMask
+            || (profiles & bit(Profile::NoProfile)) != 0u)
+            return {Status::EvidenceUnavailable, mask};
+        // ISO tables are correct locally, but their raw producer profiles
+        // remain separate. Unsupported Unicode/unavailable/unidentified/no-
+        // profile observations cannot be laundered by a later declaration.
+        if ((profiles & ~allowed) != 0u)
+            return {Status::UnsupportedProfile, mask};
+    }
+
+    // Naming categories alone do not admit a DXF wire profile. Match the full
+    // owned source declaration, never its possibly colliding 64-byte prefix.
+    if (read.headerDelivered && data.headerC.hasDxfCodePageDeclaration()
+        && read.sourceVersion < DRW::AC1021) {
+        const auto declaration = DRW_TextCodec::classifyCodePage(data.headerC.dxfCodePageDeclaration());
+        if (declaration.selectedName != nullptr
+            && (std::string_view(declaration.selectedName) == "UTF-8"
+                || std::string_view(declaration.selectedName) == "UTF-16"))
+            return {Status::UnsupportedProfile, mask};
+    }
+    // ASCII and represented CIF/MIF transports can be decoder-independent.
+    // No accepted revision is invented for them. Raw non-ASCII bytes require
+    // an accepted supported revision, even if today's default UTF8 accepts them.
+    if (read.observations.nonAsciiDecodeCalls != 0u
+        && (read.sourceVersion < DRW::AC1006 || read.sourceVersion > DRW::AC1032))
+        return {Status::UnknownRevision, mask};
+    return {Status::Admitted, mask};
+}
+
+bool dx_iface::isDxfWriteInsertTargetBlockOutputBound(std::uint32_t blockRecordHandle, const DRW_Entity* target) const {
+
+    if (cData==nullptr||dxfW==nullptr||blockRecordHandle==0u
+        ||blockRecordHandle==DRW::NoHandle) return false;
+    const auto* insert=dynamic_cast<const DRW_Insert*>(target);
+    const auto resource=cData->m_tableDxfSource.resources.find(
+        blockRecordHandle);
+    const auto structural=cData->m_tableDxfSource.structuralAudits.find(
+        blockRecordHandle);
+    if (insert==nullptr
+        ||resource==cData->m_tableDxfSource.resources.end()
+        ||structural==cData->m_tableDxfSource.structuralAudits.end()
+        ||!resource->second.raw||!resource->second.model
+        ||resource->second.family!=dx_tableResourceFamily::BlockRecord
+        ||!resource->second.rawTypedMatched
+        ||resource->second.rawTypedMismatch
+        ||!structural->second||!structural->second->originBound
+        ||!structural->second->input
+        ||structural->second->input->kind
+            !=dxfRW::DxfStructuralSourceView::Kind::BlockRecord
+        ||structural->second->input->model.get()
+            !=resource->second.model.get()
+        ||structural->second->input->raw.get()
+            !=resource->second.raw.get()) return false;
+    const auto* sourceRecord=dynamic_cast<const DRW_Block_Record*>(
+        resource->second.model.get());
+    if (sourceRecord==nullptr||sourceRecord->handle!=blockRecordHandle
+        ||!dx_block_membership::equal(insert->name,sourceRecord->name))
+        return false;
+    std::string key;
+    if (!dx_symbol_output::nameKey(sourceRecord->name,key)) return false;
+    const auto named=cData->m_tableDxfSource.resourceNames.find(
+        {dx_tableResourceFamily::BlockRecord,key});
+    if (named==cData->m_tableDxfSource.resourceNames.end()
+        ||named->second!=blockRecordHandle) return false;
+    std::size_t liveRecords=0u;
+    const DRW_Block_Record* liveRecord=nullptr;
+    for (const DRW_Block_Record& value:cData->blockRecords) {
+        if (value.handle!=blockRecordHandle) continue;
+        ++liveRecords;liveRecord=&value;
+    }
+    if (liveRecords!=1u||liveRecord==nullptr
+        ||!blockRecordSourceEqual(*liveRecord,*sourceRecord,
+                                   cData->sourceVersion)) return false;
+    const dx_data::TableDxfSourceCapture::BlockSource* definition=nullptr;
+    std::size_t definitions=0u;
+    for (const auto& item:cData->m_tableDxfSource.blockSources) {
+        if (!item.second.recordModel
+            ||item.second.recordModel.get()!=resource->second.model.get())
+            continue;
+        ++definitions;definition=&item.second;
+    }
+    if (definitions!=1u||definition==nullptr||!definition->original
+        ||!definition->footer||!definition->membership
+        ||definition->reconciliation
+            !=dx_data::TableDxfSourceCapture::BlockSource::Reconciliation::Matched
+        ||!hasMatchedBlockMembership(*cData,
+                                     definition->original->handle))
+        return false;
+    const auto emittedRecord=dxfW->getBlockRecordHandleToWrite(
+        sourceRecord->name);
+    const auto emittedBegin=dxfW->remapEntityHandle(
+        definition->original->handle);
+    const auto emittedEnd=dxfW->remapEntityHandle(
+        definition->footer->handle);
+    const bool emittedChecks=emittedRecord!=0u&&emittedRecord!=DRW::NoHandle
+        &&emittedBegin!=0u&&emittedBegin!=DRW::NoHandle
+        &&emittedEnd!=0u&&emittedEnd!=DRW::NoHandle
+        &&dxfW->dxfWriteRecordHandleCount(emittedRecord)==1u
+        &&dxfW->dxfWriteRecordHasIdentity(
+            emittedRecord,"BLOCK_RECORD","TABLES")
+        &&dxfW->dxfWriteRecordHasOwner(emittedRecord,1u)
+        &&dxfW->dxfWriteSourceEntityHasIdentity(
+            definition->original->handle,emittedBegin,"BLOCK","BLOCKS",
+            emittedRecord)
+        &&dxfW->dxfWriteSourceEntityHasIdentity(
+            definition->footer->handle,emittedEnd,"ENDBLK","BLOCKS",
+            emittedRecord);
+    return emittedChecks;}
+
+bool dx_iface::finalizeDxfWriteScaleDictionaryOutput(const char*& finalizationPhase) {
     finalizationPhase = "DXF/DWG scales and dictionary variables";
-    const auto insertTargetBlockOutputBound=[this](
-            std::uint32_t blockRecordHandle,const DRW_Entity* target) {
-        if (cData==nullptr||dxfW==nullptr||blockRecordHandle==0u
-            ||blockRecordHandle==DRW::NoHandle) return false;
-        const auto* insert=dynamic_cast<const DRW_Insert*>(target);
-        const auto resource=cData->m_tableDxfSource.resources.find(
-            blockRecordHandle);
-        const auto structural=cData->m_tableDxfSource.structuralAudits.find(
-            blockRecordHandle);
-        if (insert==nullptr
-            ||resource==cData->m_tableDxfSource.resources.end()
-            ||structural==cData->m_tableDxfSource.structuralAudits.end()
-            ||!resource->second.raw||!resource->second.model
-            ||resource->second.family!=dx_tableResourceFamily::BlockRecord
-            ||!resource->second.rawTypedMatched
-            ||resource->second.rawTypedMismatch
-            ||!structural->second||!structural->second->originBound
-            ||!structural->second->input
-            ||structural->second->input->kind
-                !=dxfRW::DxfStructuralSourceView::Kind::BlockRecord
-            ||structural->second->input->model.get()
-                !=resource->second.model.get()
-            ||structural->second->input->raw.get()
-                !=resource->second.raw.get()) return false;
-        const auto* sourceRecord=dynamic_cast<const DRW_Block_Record*>(
-            resource->second.model.get());
-        if (sourceRecord==nullptr||sourceRecord->handle!=blockRecordHandle
-            ||!dx_block_membership::equal(insert->name,sourceRecord->name))
-            return false;
-        std::string key;
-        if (!dx_symbol_output::nameKey(sourceRecord->name,key)) return false;
-        const auto named=cData->m_tableDxfSource.resourceNames.find(
-            {dx_tableResourceFamily::BlockRecord,key});
-        if (named==cData->m_tableDxfSource.resourceNames.end()
-            ||named->second!=blockRecordHandle) return false;
-        std::size_t liveRecords=0u;
-        const DRW_Block_Record* liveRecord=nullptr;
-        for (const DRW_Block_Record& value:cData->blockRecords) {
-            if (value.handle!=blockRecordHandle) continue;
-            ++liveRecords;liveRecord=&value;
-        }
-        if (liveRecords!=1u||liveRecord==nullptr
-            ||!blockRecordSourceEqual(*liveRecord,*sourceRecord,
-                                       cData->sourceVersion)) return false;
-        const dx_data::TableDxfSourceCapture::BlockSource* definition=nullptr;
-        std::size_t definitions=0u;
-        for (const auto& item:cData->m_tableDxfSource.blockSources) {
-            if (!item.second.recordModel
-                ||item.second.recordModel.get()!=resource->second.model.get())
-                continue;
-            ++definitions;definition=&item.second;
-        }
-        if (definitions!=1u||definition==nullptr||!definition->original
-            ||!definition->footer||!definition->membership
-            ||definition->reconciliation
-                !=dx_data::TableDxfSourceCapture::BlockSource::Reconciliation::Matched
-            ||!hasMatchedBlockMembership(*cData,
-                                         definition->original->handle))
-            return false;
-        const auto emittedRecord=dxfW->getBlockRecordHandleToWrite(
-            sourceRecord->name);
-        const auto emittedBegin=dxfW->remapEntityHandle(
-            definition->original->handle);
-        const auto emittedEnd=dxfW->remapEntityHandle(
-            definition->footer->handle);
-        const bool emittedChecks=emittedRecord!=0u&&emittedRecord!=DRW::NoHandle
-            &&emittedBegin!=0u&&emittedBegin!=DRW::NoHandle
-            &&emittedEnd!=0u&&emittedEnd!=DRW::NoHandle
-            &&dxfW->dxfWriteRecordHandleCount(emittedRecord)==1u
-            &&dxfW->dxfWriteRecordHasIdentity(
-                emittedRecord,"BLOCK_RECORD","TABLES")
-            &&dxfW->dxfWriteRecordHasOwner(emittedRecord,1u)
-            &&dxfW->dxfWriteSourceEntityHasIdentity(
-                definition->original->handle,emittedBegin,"BLOCK","BLOCKS",
-                emittedRecord)
-            &&dxfW->dxfWriteSourceEntityHasIdentity(
-                definition->footer->handle,emittedEnd,"ENDBLK","BLOCKS",
-                emittedRecord);
-        return emittedChecks;
-    };
+
     for (const auto& row:m_dxfMLineLinetypes) {
         if (!dxfW || !row.second.emitted || row.second.table!=0x5u
             || dxfW->dxfWriteSourceLinetypeTargetHandle(row.first)!=row.second.emitted
@@ -384,7 +590,7 @@ bool dx_iface::finalizeDxfWrite() {
                 || !emittedIdentity || !emittedOwnerMatches
                 || !sourceIdentityMatches) return false;
             if (row.second.xdataEntityTypes[i]==DRW::INSERT) {
-                if (!insertTargetBlockOutputBound(
+                if (!isDxfWriteInsertTargetBlockOutputBound(
                         row.second.xdataEntityBlockRecords[i],
                         row.second.xdataEntityModels[i])) return false;
             } else if (row.second.xdataEntityBlockRecords[i]!=0u) {
@@ -413,6 +619,10 @@ bool dx_iface::finalizeDxfWrite() {
         || (!m_dwgScaleOutputSources.empty() && !m_dwgScalesInspected)) return false;
     if(!hasUnchangedDxfDictionaryVars()||(!m_dxfDictionaryVars.empty()&&!m_dxfDictionaryVarsInspected))return false;
     if(!finalizeDxfHeaderMaterial()||!finalizeDxfLayerMaterials()||!finalizeAc1027DefaultLayerOutput()||!finalizeAc1024DefaultLayersOutput()||!finalizeAc1024BoundLine()||!finalizeDxfFullStyles()||!finalizeDxfCommonReferences(347,m_dxfMaterialReferenceState))return false;
+    return true;
+}
+
+bool dx_iface::finalizeDxfWriteRendererAndTableSnapshots(const char*& finalizationPhase) {
     finalizationPhase = "render presets, visual styles, and shade consumers";
     if (!hasUnchangedDxfRenderPresetSources()
         || (!m_dxfRenderPresetSources.empty() && !m_dxfRenderPresetInspected)) return false;
@@ -445,6 +655,10 @@ bool dx_iface::finalizeDxfWrite() {
         || (!m_dwgSortEntsOutputSources.empty()
             && !m_dwgSortEntsOutputInspected))
         return false;
+    return true;
+}
+
+bool dx_iface::finalizeDxfWriteMaterialAndExtensionBindings(const char*& finalizationPhase) {
     finalizationPhase = "DXF MATERIAL and extension dictionary output bindings";
     finalizationPhase = "DXF MATERIAL raw records";
     for (const auto& source : m_dxfMaterialWriteSources) {
@@ -608,6 +822,10 @@ bool dx_iface::finalizeDxfWrite() {
                 return false;
         }
     }
+    return true;
+}
+
+bool dx_iface::finalizeDxfWriteAcdsHistoryBindings(const char*& finalizationPhase) {
     finalizationPhase = "ACDS history source snapshot and inspection";
     if (!hasUnchangedAcdsDxfHistorySources()
         || (!m_acdsDxfHistoryObjects.empty() && !m_acdsDxfHistoryInspected))
@@ -651,38 +869,10 @@ bool dx_iface::finalizeDxfWrite() {
             }
         }
     }
-    finalizationPhase = "HATCH planning and immutable object snapshots";
-    if (m_hatchPlanningFailed || !hasUnchangedXrecordWriteSources()
-        || !hasUnchangedExtensionDictionaryOwnerSources()
-        || !hasUnchangedDwgGeoDataGraphs()
-        || (cData != nullptr && !hasUnchangedStandardDwgObjectSources())
-        || (cData != nullptr && !hasUnchangedRasterDwgSources()))
-        return failFinalization("HATCH planning and immutable object snapshots");
-    if (cData != nullptr && cData->sourceFormat == dx_source_format::DWG
-        && !m_extensionDbColorHandles.empty()
-        && !hasUnchangedDwgDbColorEedDependencies(*cData))
-        return failFinalization("DWG DBCOLOR EED dependencies");
-    if (!m_dwgGeoDataGraphs.empty()
-        && (!m_dwgGeoDataTablesInspected || !m_dwgGeoDataObjectsInspected))
-        return failFinalization("GEODATA staged output inspection");
-    if (!finalizeStandardDwgOutputProofs())
-        return failFinalization("standard DWG object output proofs");
-    if (!finalizeDwgPlotSettingsOutputProofs())
-        return failFinalization("DWG plot settings output proofs");
-    if (!finalizeRasterOutputProofs())
-        return failFinalization("raster output proofs");
-    if (!finalizeDxfAssociativeGeometryOutput())
-        return failFinalization("DXF associative geometry output");
-    if (!finalizeDxfAssociativeValueOutput())
-        return failFinalization("DXF associative value output");
-    if (!finalizeDwgAssociativeVariables())
-        return failFinalization("DWG associative variables");
-    if (!finalizeDwgAssociativeDimensionDependencies())
-        return failFinalization("DWG associative dimension dependencies");
-    if (!finalizeGeneratedRootOutput())
-        return failFinalization("generated root output binding");
-    if (!finalizeDwgRenderSettingsOutput())
-        return failFinalization("DWG render settings source and output binding");
+    return true;
+}
+
+bool dx_iface::finalizeDxfWriteGeoDataAndHatchBindings(const char*& finalizationPhase) {
     finalizationPhase = "GEODATA graph output bindings";
     for (const DwgGeoDataGraphBinding& graph : m_dwgGeoDataGraphs) {
         if (dxfW == nullptr)
@@ -999,169 +1189,5 @@ bool dx_iface::finalizeDxfWrite() {
         if (!finalizeDwgViewportOutputQualifications())
             return false;
     }
-    if (!finalizeDwgIdBufferOutput()) return false;
-    finalizationPhase = "strict complete opaque-output qualification";
-    if (m_requireCompleteDwgOutputQualification && cData != nullptr
-        && cData->sourceFormat == dx_source_format::DWG
-        && cData->dwgReadOutcome.attempted
-        && !hasCompletePendingOpaqueDwgOutputQualification()) {
-        try {
-            std::cerr
-                << "DXF export finalization failed: "
-                   "strict-complete conversion requires output qualification "
-                   "for every opaque DWG callback (qualified="
-                << m_pendingOpaqueDwgOutputQualificationFrameIdentities.size()
-                << "/" << cData->dwgReadOutcome.opaqueViewCallbacks << ")\n";
-        } catch (...) {
-            // Diagnostics cannot authorize publication of incomplete output.
-        }
-        if (m_debugDwgOutputQualification) {
-            std::cerr << "Opaque output proof profiles: TABLESTYLE sources="
-                      << m_dwgTableStyleOutputSources.size()
-                      << " inspected=" << m_dwgTableStylesInspected
-                      << "; ModelDocViewStyle sources=detail/section "
-                      << m_dwgDetailViewStyleOutputSources.size() << "/"
-                      << m_dwgSectionViewStyleOutputSources.size()
-                      << " inspected="
-                      << m_dwgModelDocViewStylesInspected
-                      << "; MLEADERSTYLE sources="
-                      << m_dwgMLeaderStyleOutputSources.size()
-                      << " inspected=" << m_dwgMLeaderStylesInspected
-                      << "; CELLSTYLEMAP roots="
-                      << m_extensionCellStyleMapHandles.size()
-                      << "; SECTIONVIEWSTYLE roots="
-                      << m_extensionSectionViewStyleHandles.size()
-                      << "; DETAILVIEWSTYLE roots="
-                      << m_extensionDetailViewStyleHandles.size()
-                      << "; ModelDocViewStyle import="
-                      << (cData->hasSingleSuccessfulModelDocViewStyleImport())
-                      << '\n';
-            const dx_data::StandardDwgFrameKey first{
-                cData->importGeneration, 0u};
-            const auto begin =
-                cData->m_opaqueDwgSourceFrameIdentities.lower_bound(first);
-            std::size_t reportedGaps = 0u;
-            for (auto current = begin;
-                 current != cData->m_opaqueDwgSourceFrameIdentities.end()
-                     && current->first == cData->importGeneration;
-                 ++current) {
-                if (m_pendingOpaqueDwgOutputQualificationFrameIdentities
-                        .count(*current) != 0u)
-                    continue;
-                if (reportedGaps == 32u) {
-                    std::cerr << "Additional unqualified opaque DWG callbacks omitted from diagnostic output.\n";
-                    break;
-                }
-                ++reportedGaps;
-                const auto raw = cData->m_opaqueDwgSourceFrames.find(
-                    *current);
-                if (raw == cData->m_opaqueDwgSourceFrames.end()) {
-                    const auto standard =
-                        cData->m_standardDwgObjectFrames.find(*current);
-                    if (standard != cData->m_standardDwgObjectFrames.end()) {
-                        std::cerr << "Unqualified opaque DWG callback: handle="
-                                  << standard->second.raw.m_handle << " type="
-                                  << standard->second.raw.m_objectType << " record="
-                                  << standard->second.raw.m_recordName << " class="
-                                  << standard->second.raw.m_className
-                                  << " standard-payload="
-                                  << standard->second.payloadMatched << '/'
-                                  << standard->second.opaquePayload << '\n';
-                    } else {
-                        std::cerr << "Unqualified opaque DWG callback: handle="
-                                  << current->second
-                                  << " source-frame=missing standard-frame=missing\n";
-                    }
-                    continue;
-                }
-                std::cerr << "Unqualified opaque DWG callback: handle="
-                          << raw->second.m_handle << " type="
-                          << raw->second.m_objectType << " record="
-                          << raw->second.m_recordName << " class="
-                          << raw->second.m_className << '\n';
-            }
-        }
-        return false;
-    }
-    finalizationSucceeded = true;
     return true;
-}
-
-dx_dxfSourceTextAdmission dx_iface::admitDxfSourceText(const dx_data& data) noexcept {
-    using Status = dx_dxfSourceTextStatus;
-    if (data.sourceFormat == dx_source_format::DWG)
-        return {Status::NotApplicable, 0}; // no DXF evidence; not DWG qualification
-    if (data.sourceFormat != dx_source_format::DXF)
-        return {Status::EvidenceUnavailable, 0};
-    const auto& read = data.dxfReadOutcome;
-    const auto mask = read.observations.issueMask;
-    if (!read.attempted || !read.readReturned || read.readThrew
-        || !read.operationSucceeded || read.error != DRW::BAD_NONE)
-        return {Status::ImportNotSuccessful, mask};
-    if (!read.diagnosticAvailable || read.diagnosticCaptureFailed
-        || read.diagnostic.operation != DRW::OperationKind::Read
-        || read.diagnostic.secondary.size() > DRW_OperationDiagnostic::MaxSecondaryEntries
-        || read.observations.counterSaturated
-        || (read.headerDelivered
-            && read.hasCodePageDeclaration != data.headerC.hasDxfCodePageDeclaration()))
-        return {Status::EvidenceUnavailable, mask};
-    if (read.diagnostic.failed())
-        return {Status::ImportNotSuccessful, mask};
-    if ((read.requestedCodePagePolicy != DRW::DxfCodePagePolicy::Compatible
-         && read.requestedCodePagePolicy != DRW::DxfCodePagePolicy::ExactNamed)
-        || read.requestedCodePagePolicy != read.observations.codePagePolicy)
-        return {Status::EvidenceUnavailable, mask};
-    if (mask != 0u)
-        return {Status::ObservedIssues, mask};
-
-    if (read.observations.codePagePolicy == DRW::DxfCodePagePolicy::ExactNamed) {
-        // Exact input needs complete per-consumption facts, not intersections
-        // of overlapping counters or the final HEADER. Explicitly enumerate
-        // existing compatibility transports; new families are not auto-admitted.
-        using Profile = DRW::DxfTextSourceProfile;
-        constexpr auto bit = DRW::dxfTextSourceProfileMask;
-        constexpr std::uint64_t allowed = bit(Profile::AsciiOrEscapes)
-            | bit(Profile::ModernUtf8) | bit(Profile::RecoveredLegacyUtf8)
-            | bit(Profile::Windows874) | bit(Profile::Windows932) | bit(Profile::Windows936)
-            | bit(Profile::Windows949) | bit(Profile::Windows950) | bit(Profile::Windows1250)
-            | bit(Profile::Windows1251) | bit(Profile::Windows1252) | bit(Profile::Windows1253)
-            | bit(Profile::Windows1254) | bit(Profile::Windows1255) | bit(Profile::Windows1256)
-            | bit(Profile::Windows1257) | bit(Profile::Windows1258);
-        std::uint64_t calls = 0;
-        std::uint64_t profiles = 0;
-        for (std::size_t i = 0; i < read.observations.sourceProfileCalls.size(); ++i) {
-            const auto count = read.observations.sourceProfileCalls[i];
-            if (count > (std::numeric_limits<std::uint64_t>::max)() - calls)
-                return {Status::EvidenceUnavailable, mask};
-            calls += count;
-            if (count != 0u) profiles |= bit(static_cast<Profile>(i));
-        }
-        if (calls != read.observations.semanticDecodeCalls
-            || profiles != read.observations.sourceProfileMask
-            || (profiles & bit(Profile::NoProfile)) != 0u)
-            return {Status::EvidenceUnavailable, mask};
-        // ISO tables are correct locally, but their raw producer profiles
-        // remain separate. Unsupported Unicode/unavailable/unidentified/no-
-        // profile observations cannot be laundered by a later declaration.
-        if ((profiles & ~allowed) != 0u)
-            return {Status::UnsupportedProfile, mask};
-    }
-
-    // Naming categories alone do not admit a DXF wire profile. Match the full
-    // owned source declaration, never its possibly colliding 64-byte prefix.
-    if (read.headerDelivered && data.headerC.hasDxfCodePageDeclaration()
-        && read.sourceVersion < DRW::AC1021) {
-        const auto declaration = DRW_TextCodec::classifyCodePage(data.headerC.dxfCodePageDeclaration());
-        if (declaration.selectedName != nullptr
-            && (std::string_view(declaration.selectedName) == "UTF-8"
-                || std::string_view(declaration.selectedName) == "UTF-16"))
-            return {Status::UnsupportedProfile, mask};
-    }
-    // ASCII and represented CIF/MIF transports can be decoder-independent.
-    // No accepted revision is invented for them. Raw non-ASCII bytes require
-    // an accepted supported revision, even if today's default UTF8 accepts them.
-    if (read.observations.nonAsciiDecodeCalls != 0u
-        && (read.sourceVersion < DRW::AC1006 || read.sourceVersion > DRW::AC1032))
-        return {Status::UnknownRevision, mask};
-    return {Status::Admitted, mask};
 }

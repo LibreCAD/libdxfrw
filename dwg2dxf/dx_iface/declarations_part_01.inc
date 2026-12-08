@@ -931,6 +931,13 @@
     bool prepareExtensionObjectGraph(dx_data* data,
                                      bool includeNamedObjectRoot);
     bool hasUnchangedDwgDbColorEedDependencies(const dx_data& data) const noexcept;
+    bool isDxfWriteInsertTargetBlockOutputBound(
+        std::uint32_t blockRecordHandle, const DRW_Entity* target) const;
+    bool finalizeDxfWriteScaleDictionaryOutput(const char*& finalizationPhase);
+    bool finalizeDxfWriteRendererAndTableSnapshots(const char*& finalizationPhase);
+    bool finalizeDxfWriteMaterialAndExtensionBindings(const char*& finalizationPhase);
+    bool finalizeDxfWriteAcdsHistoryBindings(const char*& finalizationPhase);
+    bool finalizeDxfWriteGeoDataAndHatchBindings(const char*& finalizationPhase);
     bool preparePointCloudExOutputGraph(dx_data& data,
                                         DRW::Version targetVersion,
                                         bool debug);

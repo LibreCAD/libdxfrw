@@ -251,6 +251,7 @@ class Manifest:
     source: str
     baseline: str
     prelude: int
+    verify_only: bool
     limit: int
     includes: list[str]
     verify_paths: list[str]
@@ -275,6 +276,7 @@ def project_path(text):
 def read_manifest(path):
     setting, parts, includes, verify_paths, verify_headers = {}, [], [], [], []
     exceptions, refactored = {}, set()
+    verify_only = False
     for row in path.read_text().splitlines():
         row = row.strip()
         if not row or row.startswith("#"):
@@ -286,6 +288,10 @@ def read_manifest(path):
             verify_paths.append(project_path(value))
         elif key == "verify_header":
             verify_headers.append(project_path(value))
+        elif key == "verify_only":
+            if value not in {"true", "false"}:
+                raise ValueError("verify_only must be true or false")
+            verify_only = value == "true"
         elif key == "exception":
             exception_path, maximum = value.split()
             exception_path = project_path(exception_path)
@@ -306,7 +312,8 @@ def read_manifest(path):
             first, last = map(int, span.split("-"))
             parts.append(Part(project_path(key), first, last, re.compile(pattern[0] if pattern else ".")))
     source = project_path(setting["source"])
-    if not parts or any(part.path == source for part in parts):
+    if ((not parts and not (verify_only and verify_paths))
+            or any(part.path == source for part in parts)):
         raise ValueError("manifest needs new output paths")
     output_headers = {p.path for p in parts if p.path.endswith(".h")}
     output_headers.update(path for path in verify_paths if path.endswith(".h"))
@@ -319,8 +326,8 @@ def read_manifest(path):
            for maximum in exceptions.values()):
         raise ValueError("line-limit exception must exceed the default limit")
     return Manifest(source, setting["baseline"], int(setting["prelude"]),
-                    int(setting.get("limit", 3000)), includes, verify_paths,
-                    verify_headers, exceptions, refactored, parts)
+                    verify_only, int(setting.get("limit", 3000)), includes,
+                    verify_paths, verify_headers, exceptions, refactored, parts)
 
 
 def original(manifest):
@@ -427,20 +434,28 @@ def main():
                   f"{len(list(functions(args.list.read_text())))} metrics scanner spans")
             return 0
         manifest = read_manifest(args.plan or args.apply or args.verify)
+        if manifest.verify_only and not args.verify:
+            raise ValueError("verification-only manifests support --verify only")
         origin = ROOT / manifest.source
         source = original(manifest)
         if args.verify:
             # Preserve quoted includes from the original source directory.
             clang.arguments.extend(["-iquote", str(origin.parent)])
             with tempfile.TemporaryDirectory(prefix="libdxfrw-split-") as scratch:
-                baseline = Path(scratch) / origin.name
+                baseline = Path(scratch) / manifest.source
+                baseline.parent.mkdir(parents=True, exist_ok=True)
                 baseline.write_bytes(source)
-                before = list(clang.scan(baseline).definitions)
+                baseline_headers = []
                 for header in manifest.verify_headers:
                     header_path = Path(header)
-                    baseline_header = Path(scratch) / header_path.name
+                    baseline_header = Path(scratch) / header_path
+                    baseline_header.parent.mkdir(parents=True, exist_ok=True)
                     baseline_header.write_bytes(subprocess.check_output(
                         ["git", "show", f"{manifest.baseline}:{header}"], cwd=ROOT))
+                    baseline_headers.append(baseline_header)
+                before = list(clang.scan(
+                    baseline, allow_diagnostics=baseline.suffix == ".inc").definitions)
+                for baseline_header in baseline_headers:
                     before.extend(clang.scan(baseline_header).definitions)
             after = []
             outputs = ([p.path for p in manifest.parts] + manifest.verify_paths

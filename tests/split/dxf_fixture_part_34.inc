@@ -1,6 +1,6 @@
 namespace {
-int dispatchDxfFixtureCommandGroupA(int argc, char** argv) {
-    if (argc == 2 && std::string(argv[1]) == "--sortents-paper-layout-ownership") {
+int dispatchDxfFixtureCommandGroupAPart1(int argc, char** argv) {
+if (argc == 2 && std::string(argv[1]) == "--sortents-paper-layout-ownership") {
         TestContext context;
         testSortEntsPaperLayoutOwnership(context);
         return context.failures == 0 ? 0 : 1;
@@ -318,7 +318,11 @@ int dispatchDxfFixtureCommandGroupA(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--mline-consumed-style-seven-from-ten-removal") {
         return mlineConsumedOffsetControls::runConsumedTenReductionTemporary(7u)?0:1;
     }
-    if (argc == 2 && std::string(argv[1]) == "--mline-consumed-style-eight-from-ten-removal") {
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupAPart2(int argc, char** argv) {
+if (argc == 2 && std::string(argv[1]) == "--mline-consumed-style-eight-from-ten-removal") {
         return mlineConsumedOffsetControls::runConsumedTenReductionTemporary(8u)?0:1;
     }
     if (argc == 2 && std::string(argv[1]) == "--mline-consumed-style-nine-from-ten-removal") {
@@ -637,7 +641,11 @@ int dispatchDxfFixtureCommandGroupA(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
-    if (argc == 2
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupAPart3(int argc, char** argv) {
+if (argc == 2
         && std::string(argv[1]) == "--hatch-spline-dxf-allocation-failure") {
         TestContext context;
         testHatchSplineDxfAllocationFailure(context);
@@ -798,8 +806,18 @@ int dispatchDxfFixtureCommandGroupA(int argc, char** argv) {
     return -1;
 }
 
-int dispatchDxfFixtureCommandGroupB(int argc, char** argv) {
-    if (argc == 2
+int dispatchDxfFixtureCommandGroupA(int argc, char** argv) {
+    const int part1 = dispatchDxfFixtureCommandGroupAPart1(argc, argv);
+    if (part1 >= 0) return part1;
+    const int part2 = dispatchDxfFixtureCommandGroupAPart2(argc, argv);
+    if (part2 >= 0) return part2;
+    const int part3 = dispatchDxfFixtureCommandGroupAPart3(argc, argv);
+    if (part3 >= 0) return part3;
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupBPart1(int argc, char** argv) {
+if (argc == 2
         && std::string(argv[1])
             == "--generated-dictionary-source-allocation-failure") {
         TestContext context;
@@ -1117,7 +1135,11 @@ int dispatchDxfFixtureCommandGroupB(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
-    if (argc == 2
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupBPart2(int argc, char** argv) {
+if (argc == 2
         && std::string(argv[1]) == "--hatch-ocs-wcs-coordinate") {
         TestContext context;
         testHatchOcsWcsCoordinateMapping(context);
@@ -1434,7 +1456,11 @@ int dispatchDxfFixtureCommandGroupB(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
-    if (argc == 2
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupBPart3(int argc, char** argv) {
+if (argc == 2
         && std::string(argv[1]) == "--dimstyle-subclass-wire-census") {
         TestContext context;
         testDimstyleSubclassWireCensus(context);
@@ -1594,6 +1620,16 @@ int dispatchDxfFixtureCommandGroupB(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupB(int argc, char** argv) {
+    const int part1 = dispatchDxfFixtureCommandGroupBPart1(argc, argv);
+    if (part1 >= 0) return part1;
+    const int part2 = dispatchDxfFixtureCommandGroupBPart2(argc, argv);
+    if (part2 >= 0) return part2;
+    const int part3 = dispatchDxfFixtureCommandGroupBPart3(argc, argv);
+    if (part3 >= 0) return part3;
     return -1;
 }
 } // namespace
