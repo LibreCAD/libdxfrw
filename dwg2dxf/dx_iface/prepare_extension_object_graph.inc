@@ -196,6 +196,163 @@ void dx_iface::clearExtensionGraphOutputs() {
     m_extensionRenderSettingsHandles.clear();
 }
 
+namespace {
+
+bool isSelectedDynamicBlockEvaluationGraphOwner(
+        const dx_data* data, std::uint32_t dictionaryHandle) {
+    if (hasAc1024TitleBlockVisibilityOwnerGraph(
+            *data, dictionaryHandle))
+        return true;
+    if (hasAc1024DynamicBlockOwnerDictionary(
+            *data, dictionaryHandle))
+        return true;
+    // Preserve the previously qualified isolated
+    // GripLocation profile while adding the physical mixed
+    // dictionary profile above.
+    if (data->sourceFormat != dx_source_format::DWG)
+        return false;
+    const auto dictionary = std::find_if(
+        data->dictionaries.begin(), data->dictionaries.end(),
+        [dictionaryHandle](
+                const DRW_Dictionary& candidate) {
+            return candidate.handle == dictionaryHandle;
+        });
+    if (dictionary == data->dictionaries.end())
+        return false;
+    const std::uint32_t graphHandle =
+        dictionary->m_entries.size() == 1u
+        ? dictionary->m_entries.front().m_handle : 0u;
+    const auto graph = std::find_if(
+        data->evaluationGraphs.begin(),
+        data->evaluationGraphs.end(),
+        [dictionaryHandle, graphHandle](
+                const DRW_EvaluationGraph& candidate) {
+            return candidate.handle == graphHandle
+                && candidate.parentHandle == dictionaryHandle;
+        });
+    if (graph == data->evaluationGraphs.end()
+        || dictionary->parentHandle == 0
+        || dictionary->parentHandle == DRW::NoHandle
+        || dictionary->xDictHandle != 0
+        || dictionary->hardOwner != 1
+        || !dictionary->hasCompleteDwgEntries()
+        || !dictionary->hasCompleteDxfEntries()
+        || dictionary->m_entries.size() != 1u
+        || dictionary->m_entries.front().m_name
+            != "ACAD_ENHANCEDBLOCK"
+        || dictionary->m_entries.front().m_handle
+            != graphHandle)
+        return false;
+    const auto block = std::find_if(
+        data->blockRecords.begin(), data->blockRecords.end(),
+        [&dictionary](const DRW_Block_Record& candidate) {
+            return candidate.handle
+                == dictionary->parentHandle;
+        });
+    if (block == data->blockRecords.end()
+        || block->xDictHandle != dictionary->handle)
+        return false;
+    return std::any_of(
+        data->dynamicBlockObjects.begin(),
+        data->dynamicBlockObjects.end(),
+        [graphHandle](
+                const DRW_DynamicBlockObject& object) {
+            return object.m_kind
+                    == DRW_DynamicBlockObject::Kind::GripLocationComponent
+                && object.parentHandle == graphHandle;
+        });
+}
+
+bool isSelectedAc1021InlineSabHistoryOwner(
+        const dx_data* data, std::uint32_t historyHandle) {
+    if (data->sourceFormat != dx_source_format::DWG
+        || data->sourceVersion != DRW::AC1021
+        || data->acshHistoryObjects.size() != 2u
+        || data->evaluationGraphs.size() != 1u)
+        return false;
+    const DRW_AcShHistoryObject* history = nullptr;
+    const DRW_AcShHistoryObject* torus = nullptr;
+    for (const DRW_AcShHistoryObject& object :
+         data->acshHistoryObjects) {
+        if (object.handle == historyHandle
+            && object.m_recordName == "ACSH_HISTORY_CLASS")
+            history = &object;
+        if (object.m_recordName == "ACSH_TORUS_CLASS")
+            torus = &object;
+    }
+    if (history == nullptr || torus == nullptr
+        || history->m_ownerHandle == 0u
+        || history->parentHandle == 0u
+        || torus->parentHandle != history->m_ownerHandle)
+        return false;
+    const DRW_EvaluationGraph& graph =
+        data->evaluationGraphs.front();
+    if (graph.handle != history->m_ownerHandle
+        || graph.parentHandle != history->handle
+        || graph.m_nodes.size() != 1u || !graph.m_edges.empty()
+        || graph.m_nodes.front().m_expressionHandle
+            != torus->handle)
+        return false;
+    std::size_t modelerMatches = 0u;
+    const auto matchesModeler = [&](const dx_ifaceBlock* block) {
+        if (block == nullptr)
+            return true;
+        for (const DRW_Entity* entity : block->ent) {
+            if (entity == nullptr
+                || entity->eType != DRW::E3DSOLID)
+                continue;
+            const auto* modeler =
+                static_cast<const DRW_ModelerGeometry*>(entity);
+            if (modeler->handle != history->parentHandle)
+                continue;
+            ++modelerMatches;
+            if (modeler->m_historyHandle != history->handle
+                || modeler->m_dwgSourceVersion != DRW::AC1021
+                || modeler->m_modelerVersion != 2u
+                || modeler->m_isEmpty
+                || !modeler->m_hasModelerData
+                || modeler->m_dwgAcisPayload.empty()
+                || modeler->m_payloadRanges.size() != 1u
+                || modeler->hasDataStorageRecord
+                || modeler->hasDataStorageBinaryData()
+                || !modeler->dataStorageData.empty())
+                return false;
+            const DRW_ModelerPayloadRange& range =
+                modeler->m_payloadRanges.front();
+            if (range.m_kind
+                    != DRW_ModelerPayloadRange::Kind::Sab
+                || range.m_section
+                    != DRW_ModelerPayloadRange::Section::Body
+                || range.m_consistency
+                    != DRW_ModelerPayloadRange::Consistency::Exact
+                || range.m_confidence
+                    != DRW_ModelerPayloadRange::Confidence::Marker
+                || range.m_length
+                    != modeler->m_dwgAcisPayload.size()
+                || range.m_bitOffset >= 8u)
+                return false;
+            DRW_SabData sab;
+            return drw_parseSab(
+                    modeler->m_dwgAcisPayload.data(),
+                    modeler->m_dwgAcisPayload.size(), sab)
+                && sab.header.signature == "ACIS BinaryFile"
+                && sab.header.version == 21200;
+        }
+        return true;
+    };
+    if (!matchesModeler(data->mBlock))
+        return false;
+    for (const dx_ifaceBlock* block : data->blocks) {
+        if (block != data->mBlock && !matchesModeler(block))
+            return false;
+    }
+    if (modelerMatches != 1u)
+        return false;
+    return true;
+}
+
+} // namespace
+
 void dx_iface::captureDwgModelDocViewStyleGraphOutput(
         dx_data* data,
         const std::unordered_map<std::uint32_t, const DRW_Dictionary*>& dictionaries,
@@ -6936,164 +7093,12 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
         }
         if (data->dataStorageSections.empty()) {
             inventoryFamily = "EvaluationGraph owner references";
-            const auto isSelectedDynamicBlockGraphOwner =
-                [data](std::uint32_t dictionaryHandle) {
-                    if (hasAc1024TitleBlockVisibilityOwnerGraph(
-                            *data, dictionaryHandle))
-                        return true;
-                    if (hasAc1024DynamicBlockOwnerDictionary(
-                            *data, dictionaryHandle))
-                        return true;
-                    // Preserve the previously qualified isolated
-                    // GripLocation profile while adding the physical mixed
-                    // dictionary profile above.
-                    if (data->sourceFormat != dx_source_format::DWG)
-                        return false;
-                    const auto dictionary = std::find_if(
-                        data->dictionaries.begin(), data->dictionaries.end(),
-                        [dictionaryHandle](
-                                const DRW_Dictionary& candidate) {
-                            return candidate.handle == dictionaryHandle;
-                        });
-                    if (dictionary == data->dictionaries.end())
-                        return false;
-                    const std::uint32_t graphHandle =
-                        dictionary->m_entries.size() == 1u
-                        ? dictionary->m_entries.front().m_handle : 0u;
-                    const auto graph = std::find_if(
-                        data->evaluationGraphs.begin(),
-                        data->evaluationGraphs.end(),
-                        [dictionaryHandle, graphHandle](
-                                const DRW_EvaluationGraph& candidate) {
-                            return candidate.handle == graphHandle
-                                && candidate.parentHandle == dictionaryHandle;
-                        });
-                    if (graph == data->evaluationGraphs.end()
-                        || dictionary->parentHandle == 0
-                        || dictionary->parentHandle == DRW::NoHandle
-                        || dictionary->xDictHandle != 0
-                        || dictionary->hardOwner != 1
-                        || !dictionary->hasCompleteDwgEntries()
-                        || !dictionary->hasCompleteDxfEntries()
-                        || dictionary->m_entries.size() != 1u
-                        || dictionary->m_entries.front().m_name
-                            != "ACAD_ENHANCEDBLOCK"
-                        || dictionary->m_entries.front().m_handle
-                            != graphHandle)
-                        return false;
-                    const auto block = std::find_if(
-                        data->blockRecords.begin(), data->blockRecords.end(),
-                        [&dictionary](const DRW_Block_Record& candidate) {
-                            return candidate.handle
-                                == dictionary->parentHandle;
-                        });
-                    if (block == data->blockRecords.end()
-                        || block->xDictHandle != dictionary->handle)
-                        return false;
-                    return std::any_of(
-                        data->dynamicBlockObjects.begin(),
-                        data->dynamicBlockObjects.end(),
-                        [graphHandle](
-                                const DRW_DynamicBlockObject& object) {
-                            return object.m_kind
-                                    == DRW_DynamicBlockObject::Kind::GripLocationComponent
-                                && object.parentHandle == graphHandle;
-                        });
-                };
-            const auto isSelectedAc1021InlineSabHistoryOwner =
-                [data](std::uint32_t historyHandle) {
-                    if (data->sourceFormat != dx_source_format::DWG
-                        || data->sourceVersion != DRW::AC1021
-                        || data->acshHistoryObjects.size() != 2u
-                        || data->evaluationGraphs.size() != 1u)
-                        return false;
-                    const DRW_AcShHistoryObject* history = nullptr;
-                    const DRW_AcShHistoryObject* torus = nullptr;
-                    for (const DRW_AcShHistoryObject& object :
-                         data->acshHistoryObjects) {
-                        if (object.handle == historyHandle
-                            && object.m_recordName == "ACSH_HISTORY_CLASS")
-                            history = &object;
-                        if (object.m_recordName == "ACSH_TORUS_CLASS")
-                            torus = &object;
-                    }
-                    if (history == nullptr || torus == nullptr
-                        || history->m_ownerHandle == 0u
-                        || history->parentHandle == 0u
-                        || torus->parentHandle != history->m_ownerHandle)
-                        return false;
-                    const DRW_EvaluationGraph& graph =
-                        data->evaluationGraphs.front();
-                    if (graph.handle != history->m_ownerHandle
-                        || graph.parentHandle != history->handle
-                        || graph.m_nodes.size() != 1u || !graph.m_edges.empty()
-                        || graph.m_nodes.front().m_expressionHandle
-                            != torus->handle)
-                        return false;
-                    std::size_t modelerMatches = 0u;
-                    const auto matchesModeler = [&](const dx_ifaceBlock* block) {
-                        if (block == nullptr)
-                            return true;
-                        for (const DRW_Entity* entity : block->ent) {
-                            if (entity == nullptr
-                                || entity->eType != DRW::E3DSOLID)
-                                continue;
-                            const auto* modeler =
-                                static_cast<const DRW_ModelerGeometry*>(entity);
-                            if (modeler->handle != history->parentHandle)
-                                continue;
-                            ++modelerMatches;
-                            if (modeler->m_historyHandle != history->handle
-                                || modeler->m_dwgSourceVersion != DRW::AC1021
-                                || modeler->m_modelerVersion != 2u
-                                || modeler->m_isEmpty
-                                || !modeler->m_hasModelerData
-                                || modeler->m_dwgAcisPayload.empty()
-                                || modeler->m_payloadRanges.size() != 1u
-                                || modeler->hasDataStorageRecord
-                                || modeler->hasDataStorageBinaryData()
-                                || !modeler->dataStorageData.empty())
-                                return false;
-                            const DRW_ModelerPayloadRange& range =
-                                modeler->m_payloadRanges.front();
-                            if (range.m_kind
-                                    != DRW_ModelerPayloadRange::Kind::Sab
-                                || range.m_section
-                                    != DRW_ModelerPayloadRange::Section::Body
-                                || range.m_consistency
-                                    != DRW_ModelerPayloadRange::Consistency::Exact
-                                || range.m_confidence
-                                    != DRW_ModelerPayloadRange::Confidence::Marker
-                                || range.m_length
-                                    != modeler->m_dwgAcisPayload.size()
-                                || range.m_bitOffset >= 8u)
-                                return false;
-                            DRW_SabData sab;
-                            return drw_parseSab(
-                                    modeler->m_dwgAcisPayload.data(),
-                                    modeler->m_dwgAcisPayload.size(), sab)
-                                && sab.header.signature == "ACIS BinaryFile"
-                                && sab.header.version == 21200;
-                        }
-                        return true;
-                    };
-                    if (!matchesModeler(data->mBlock))
-                        return false;
-                    for (const dx_ifaceBlock* block : data->blocks) {
-                        if (block != data->mBlock && !matchesModeler(block))
-                            return false;
-                    }
-                    if (modelerMatches != 1u)
-                        return false;
-                    return true;
-                };
-            const auto hasEvaluationGraphOwner = [&hasParent, data,
-                &isSelectedDynamicBlockGraphOwner,
-                &isSelectedAc1021InlineSabHistoryOwner](
+            const auto hasEvaluationGraphOwner = [&hasParent, data](
                     std::uint32_t parent) {
                 return hasParent(parent)
-                    || isSelectedDynamicBlockGraphOwner(parent)
-                    || isSelectedAc1021InlineSabHistoryOwner(parent)
+                    || isSelectedDynamicBlockEvaluationGraphOwner(
+                        data, parent)
+                    || isSelectedAc1021InlineSabHistoryOwner(data, parent)
                     || (data->hasNamedObjectDictionary
                         && data->namedObjectDictionary.handle != 0
                         && data->namedObjectDictionary.handle != DRW::NoHandle
@@ -7112,7 +7117,7 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
                 for (const DRW_EvaluationGraphNode& node : graph.m_nodes) {
                     const bool selectedInlineSabExpression =
                         isSelectedAc1021InlineSabHistoryOwner(
-                            graph.parentHandle)
+                            data, graph.parentHandle)
                         && !graph.m_nodes.empty()
                         && node.m_expressionHandle
                             == graph.m_nodes.front().m_expressionHandle;
