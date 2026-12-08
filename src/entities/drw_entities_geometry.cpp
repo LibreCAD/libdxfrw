@@ -891,6 +891,11 @@ bool DRW_Entity::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBu
     std::uint8_t entmode = 0;
     if (!readBounded2Bits(*buf, bodyEndBit, entmode))
         return false;
+    // ODA §20.4.1 defines 11 as unused in the R13-R14 entity-mode field.
+    // This reader has no mapping for it in later versions either; reject the
+    // raw value before converting it to the public two-value DRW::Space enum.
+    if (entmode > 2u)
+        return false;
     if (entmode == 0)
         ownerHandle= true;
     //        entmode = 2;

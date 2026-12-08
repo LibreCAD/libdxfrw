@@ -582,6 +582,7 @@ public:
 class LineCodecProbe final : public DRW_Line {
 public:
   using DRW_Line::encodeDwg;
+  using DRW_Line::parseDwg;
 
   void setDwgType(std::uint16_t value) { oType = value; }
   std::uint16_t dwgType() const { return oType; }
@@ -29672,6 +29673,34 @@ void testTextDwgEncodeAllocationRollback(TestContext &t) {
   }
 }
 
+void testEntityDwgSpaceRawValidation(TestContext& t) {
+  for (const DRW::Version version : {DRW::AC1015, DRW::AC1024}) {
+    DRW_TextCodec codec;
+    codec.setVersion(version, false);
+    dwgBufferW raw(&codec);
+    raw.putObjType(version, 19u); // LINE
+    if (version < DRW::AC1024)
+      raw.putRawLong32(0u); // object-size fallback to the bounded input
+    dwgHandle ownHandle;
+    ownHandle.code = 0;
+    ownHandle.ref = 0;
+    ownHandle.ref64 = 0;
+    ownHandle.size = 0;
+    raw.putHandle(ownHandle);
+    raw.putBitShort(0u); // no EED
+    raw.putBit(0u); // no proxy graphics
+    raw.put2Bits(3u); // ODA's reserved/unused 11 entity mode
+    raw.alignToByte();
+
+    dwgBuffer input(raw.data().data(), raw.data().size(), &codec);
+    LineCodecProbe parsed;
+    parsed.space = DRW::PaperSpace;
+    const bool accepted = parsed.parseDwg(version, &input, 0u);
+    t.expect(!accepted && parsed.space == DRW::ModelSpace,
+             "DWG entity rejects reserved raw space before enum conversion");
+  }
+}
+
 void testLineDwgEncodeAllocationRollback(TestContext &t) {
   for (const DRW::Version version : {DRW::AC1021, DRW::AC1024}) {
     DRW_TextCodec codec;
@@ -34565,6 +34594,14 @@ void testScaleDwgPositiveUnitDomain(TestContext& t) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2
+        && std::string(argv[1]) == "--entity-dwg-space-raw-validation") {
+        TestContext context;
+        testEntityDwgSpaceRawValidation(context);
+        std::cout << "DWG entity raw space validation: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--proxy-object-bitlong-selectors") {
         TestContext context;
         testProxyObjectBitLongSelectors(context);
@@ -35809,6 +35846,7 @@ int main(int argc, char** argv) {
     testR2007TableCellTypeReaderVectors(context);
     testTablePlacementVectors(context);
     testCommonEntityMaterialPlotStyleHandleVectors(context);
+    testEntityDwgSpaceRawValidation(context);
     testR2010CommonEntityVisualStyleHandleVector(context);
     testR2007TableContentObjectVector(context);
     testTableContentDwgPayloadEncoder(context);

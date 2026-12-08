@@ -57,12 +57,21 @@ removed and replaced by a raw parser input control.
 
 The typed DXF entity parser checks the raw integer against
 `ModelSpace..PaperSpace` before casting (`src/entities/drw_entities_geometry.cpp`).
-The DWG path maps the recognized paper-space marker to model space before
-assigning `DRW::Space`. The audit also found that the DXF proxy convenience
-path cast group 67 without checking it. That path now validates the raw
-integer before conversion and continues retaining the original group in its
-raw carrier. Hardening controls cover rejection by typed parsing and raw
-preservation on proxy delivery.
+The DWG path reads a two-bit `entmode`: 0 means an owner handle follows, 1
+means paper space, and 2 means model space without an owner handle; the parser
+maps 2 to the public model-space value before assignment. The ODA v5.4.1
+common-entity table (§20.4.1, printed p. 110) identifies the field as `BB`,
+and its R13-R14 entity-mode table (printed p. 106) says `11` is not used. A
+follow-up audit found that the parser had no mapping for raw value 3 before
+casting it to `DRW::Space`. It now rejects values above 2 before enum
+conversion. Generated AC1015 and AC1024 entity-prefix controls pass normally
+and under ASan/UBSan; these are in-memory parser controls, not independent
+whole-file DWG witnesses.
+
+The audit also found that the DXF proxy convenience path cast group 67 without
+checking it. That path now validates the raw integer before conversion and
+continues retaining the original group in its raw carrier. Hardening controls
+cover rejection by typed parsing and raw preservation on proxy delivery.
 
 ## Options and recommendation
 
@@ -80,9 +89,10 @@ consumer use under Linux GCC 13, Apple Clang, and Windows MSVC before treating
 it as ABI-compatible; otherwise version it as a compatibility break.
 
 **Resolution — Option A selected.** D6 preserves the reconciled 3.0 public
-API, and invalid DXF/DWG inputs arrive as raw integers that can be validated
-before enum construction. Current controls cover typed rejection and proxy raw
-preservation. The writer does not promise acceptance of manually manufactured
+API, and invalid DXF values plus the unused DWG `entmode` value arrive in raw
+forms that can be validated before enum construction. Current controls cover
+typed DXF rejection, proxy raw preservation, and DWG rejection before
+conversion. The writer does not promise acceptance of manually manufactured
 out-of-range enum values; a future integer-taking API can validate them
 without widening `DRW::Space`.
 
