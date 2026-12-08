@@ -1,9 +1,9 @@
 # PR #106 G1 follow-up: `DRW::Space` compatibility
 
-Status: **open — explicit compatibility decision pending**. The current source
-preserves the original unfixed public enum and validates raw input before
-conversion. Option A is the compatibility recommendation; it is not recorded
-as the user’s final policy decision.
+Status: **resolved — Option A selected for this PR (2026-12-08)**. Preserve
+the baseline unfixed public enum and validate raw input before conversion.
+This closes the enum-contract policy selection; it does not claim
+cross-compiler ABI equivalence or close the separate release ABI gate.
 
 ## Finding
 
@@ -87,14 +87,18 @@ same four-byte size and unchanged field offsets/symbols. Qualify old/new
 consumer use under Linux GCC 13, Apple Clang, and Windows MSVC before treating
 it as ABI-compatible; otherwise version it as a compatibility break.
 
-**Recommendation — Option A; decision pending.** The reconciled 3.0 baseline
-uses the unfixed enum, and invalid DXF/DWG values are available as raw integers
-for validation before enum construction. Current controls cover typed DXF
-rejection, proxy raw preservation, and DWG rejection before conversion. The
-writer does not promise acceptance of manually manufactured out-of-range enum
-values. Option B would intentionally widen the source-visible value/type
-contract; it should be chosen only if that API change is required and the
-consumer ABI policy accepts it.
+**Selected policy — Option A (2026-12-08).** To unblock G1, preserve the
+baseline unfixed declaration and validate raw inputs before enum conversion.
+This keeps the public source declaration aligned with the reconciled 3.0 and
+P1 baselines; malformed DXF/DWG values remain available as integers for
+validation. The writer accepts valid `DRW::Space` values and does not promise
+to accept manually manufactured out-of-range enum values. This selection
+closes G1's enum-contract decision only; it does not claim cross-compiler ABI
+equivalence or close the separate release ABI qualification.
+
+Option B would intentionally widen the source-visible value/type contract;
+it is not selected for this PR. The controls cover typed DXF rejection, proxy
+raw preservation, and DWG rejection before conversion.
 
 ## Additional standards and compiler evidence
 
