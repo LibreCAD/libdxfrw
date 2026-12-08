@@ -1,34 +1,26 @@
 namespace {
-void testLayoutGraphReadContract(TestContext& t) {
-    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
-    const auto directory = std::filesystem::temp_directory_path()
-        / ("libdxfrw-layout-graph-" + std::to_string(nonce));
-    std::error_code error;
-    if (!std::filesystem::create_directory(directory, error) || error) {
-        t.expect(false, "temporary LAYOUT graph directory is available");
-        return;
-    }
-    struct Cleanup {
-        std::filesystem::path path;
-        ~Cleanup() {
-            // Research tools can inspect the generated output before deleting
-            // the scratch directory. Ordinary test runs always clean up.
-            if (std::getenv("LIBDXFRW_KEEP_LAYOUT_GRAPH_CONTROL")) {
-                std::cerr << "saved layout graph controls: " << path << '\n';
-                return;
-            }
-            std::error_code error;
-            std::filesystem::remove_all(path, error);
-        }
-    } cleanup{directory};
+struct LayoutGraphReadProfile {
+    TestContext& t;
+    std::filesystem::path directory;
+    bool binary;
+    std::filesystem::path path;
+    std::filesystem::path rejectedOutput;
+    FixtureInterface interface_;
+    dx_data data;
+    dx_data adapterData;
 
-    for (const bool binary : {false, true}) {
-        const auto path = directory
-            / (binary ? "layout-graph-binary.dxf" : "layout-graph-ascii.dxf");
+    LayoutGraphReadProfile(TestContext& testContext,
+                           const std::filesystem::path& fixtureDirectory,
+                           bool binaryEncoding)
+        : t(testContext), directory(fixtureDirectory), binary(binaryEncoding),
+          path(directory / (binary ? "layout-graph-binary.dxf"
+                                   : "layout-graph-ascii.dxf")),
+          rejectedOutput(directory / (binary ? "invalid-layout-output-binary.dxf"
+                                             : "invalid-layout-output-ascii.dxf")) {}
+
+    bool readInterfaceSourceControls() {
         t.expect(writeLayoutGraphControl(path, binary, false, "703", 4, true),
                  "generated reciprocal LAYOUT graph includes a model-space VPORT target");
-        FixtureInterface interface_;
-        dx_data data;
         interface_.cData = &data;
         interface_.currentBlock = data.mBlock;
         dxfRW reader(path.string().c_str());
@@ -49,7 +41,7 @@ void testLayoutGraphReadContract(TestContext& t) {
         t.expect(imported,
                  "ASCII and binary multi-layout graph controls import");
         if (!imported)
-            continue;
+            return false;
 
         const auto root = std::find_if(interface_.dictionaries.begin(),
             interface_.dictionaries.end(), [](const DRW_Dictionary& value) {
@@ -112,8 +104,13 @@ void testLayoutGraphReadContract(TestContext& t) {
                      && parsedView->ucsOrthoType == 1,
                  "ASCII and binary VPORT/VIEW UCS table edges retain typed targets");
 
+        return true;
+    }
+
+    bool readSourceControls() {
+        if (!readInterfaceSourceControls())
+            return false;
         dx_iface adapter;
-        dx_data adapterData;
         adapterData.sourceFormat = dx_source_format::DXF;
         adapter.cData = &adapterData;
         adapter.currentBlock = adapterData.mBlock;
@@ -145,7 +142,7 @@ void testLayoutGraphReadContract(TestContext& t) {
                      && adapterData.blockRecords.size() == 3,
                  "dx_iface retains the positional NOD, named UCS rows and typed layout graph");
         if (!adapterImported)
-            continue;
+            return false;
         const auto parsedModelLayout = std::find_if(
             adapterData.layouts.begin(), adapterData.layouts.end(),
             [](const DRW_Layout& value) { return value.name == "Model"; });
@@ -154,53 +151,11 @@ void testLayoutGraphReadContract(TestContext& t) {
                          == 0x650u,
                  "Model LAYOUT 331 retains its VPORT-table target separately from paper-space VIEWPORT entities");
 
-        const auto addTypedRootDictionary = [](dx_data& data) {
-            if (!data.hasNamedObjectDictionary
-                || data.namedObjectDictionary.handle == 0
-                || data.namedObjectDictionary.handle == DRW::NoHandle)
-                return false;
-            DRW_Dictionary child;
-            child.handle = 0x720u;
-            child.parentHandle = data.namedObjectDictionary.handle;
-            child.cloning = 1;
-            child.m_entries.push_back({"CUSTOM_RECORD", 0x721u});
-            DRW_XRecord record;
-            record.handle = 0x721u;
-            record.parentHandle = child.handle;
-            record.m_dataEntries.emplace_back(
-                1, UTF8STRING("typed-nod-root-payload"));
-            data.xRecords.push_back(std::move(record));
-            DRW_Dictionary::Entry entry;
-            entry.m_name = "CUSTOM_TYPED";
-            entry.m_handle = child.handle;
-            data.namedObjectDictionary.m_entries.push_back(entry);
-            data.dictionaries.push_back(std::move(child));
-            return true;
-        };
+
         t.expect(addTypedRootDictionary(adapterData),
                  "generated NOD graph adds a directly-owned dictionary with a typed XRECORD child");
 
-        const auto rejectedOutput = directory
-            / (binary ? "invalid-layout-output-binary.dxf"
-                      : "invalid-layout-output-ascii.dxf");
-        const auto expectRejectedWithoutPublication = [
-            &adapterData, &rejectedOutput, &binary, &t
-        ](const char* label, DRW::Version targetVersion) {
-            {
-                std::ofstream sentinel(rejectedOutput,
-                                       std::ios::binary | std::ios::trunc);
-                sentinel << "layout-graph-sentinel";
-            }
-            dx_iface exporter;
-            const bool exported = exporter.fileExport(
-                rejectedOutput.string(), targetVersion, binary, &adapterData,
-                false);
-            std::ifstream preserved(rejectedOutput, std::ios::binary);
-            const std::string contents(
-                (std::istreambuf_iterator<char>(preserved)),
-                std::istreambuf_iterator<char>());
-            t.expect(!exported && contents == "layout-graph-sentinel", label);
-        };
+
         expectRejectedWithoutPublication(
             "modern LAYOUT graph is rejected before pre-R2000 output publication",
             DRW::AC1014);
@@ -302,38 +257,23 @@ void testLayoutGraphReadContract(TestContext& t) {
             DRW::AC1027);
         adapterData.layouts[1].handle = secondLayoutHandle;
 
-        const auto findLayout = [&interface_](std::uint32_t handle) {
+        const auto findLayout = [this](std::uint32_t handle) {
             return std::find_if(interface_.layouts.begin(), interface_.layouts.end(),
                 [handle](const DRW_Layout& value) { return value.handle == handle; });
         };
-        const auto findBlockRecord = [&interface_](std::uint32_t handle) {
+        const auto findBlockRecord = [this](std::uint32_t handle) {
             return std::find_if(interface_.blockRecords.begin(),
                                 interface_.blockRecords.end(),
                 [handle](const DRW_Block_Record& value) {
                     return value.handle == handle;
                 });
         };
-        const auto findEntity = [](const dx_data& source,
-                                   std::uint32_t handle) {
-            const DRW_Entity* found = nullptr;
-            std::size_t matches = 0;
-            const auto inspect = [handle, &found, &matches](
-                                     const std::list<DRW_Entity*>& entities) {
-                for (const DRW_Entity* entity : entities) {
-                    if (entity != nullptr && entity->handle == handle) {
-                        found = entity;
-                        ++matches;
-                    }
-                }
-            };
-            if (source.mBlock != nullptr)
-                inspect(source.mBlock->ent);
-            for (const dx_ifaceBlock* block : source.blocks) {
-                if (block != nullptr)
-                    inspect(block->ent);
-            }
-            return matches == 1 ? found : nullptr;
-        };
+
+        const auto layoutDictionary = std::find_if(
+            interface_.dictionaries.begin(), interface_.dictionaries.end(),
+            [](const DRW_Dictionary& value) {
+                return value.handle == 0x500u;
+            });
         bool reciprocalGraph = interface_.layouts.size() == 3
             && interface_.blockRecords.size() == 3
             && layoutDictionary != interface_.dictionaries.end();
@@ -354,7 +294,7 @@ void testLayoutGraphReadContract(TestContext& t) {
         t.expect(reciprocalGraph,
                  "each model/paper LAYOUT and BLOCK_RECORD preserve reciprocal typed handles");
         const auto layoutWithViewTargets = findLayout(0x200u);
-        const auto findUcs = [&adapterData](std::uint32_t handle) {
+        const auto findUcs = [this](std::uint32_t handle) {
             return std::find_if(adapterData.ucsList.begin(),
                 adapterData.ucsList.end(), [handle](const DRW_UCS& value) {
                     return value.handle == handle;
@@ -362,14 +302,14 @@ void testLayoutGraphReadContract(TestContext& t) {
         };
         const auto sheetUcs = findUcs(0x701u);
         const auto baseUcs = findUcs(0x702u);
-        const auto findVport = [&adapterData](const char* name) {
+        const auto findVport = [this](const char* name) {
             return std::find_if(
                 adapterData.VPorts.begin(), adapterData.VPorts.end(),
                 [name](const DRW_Vport& value) {
                     return value.name == name;
                 });
         };
-        const auto findView = [&adapterData](const char* name) {
+        const auto findView = [this](const char* name) {
             return std::find_if(
                 adapterData.views.begin(), adapterData.views.end(),
                 [name](const DRW_View& value) {
@@ -558,7 +498,17 @@ void testLayoutGraphReadContract(TestContext& t) {
                          "layout dictionary names resolve independently of physical object order");
             }
         }
+        return true;
+    }
 
+    void writerClosureControls() {
+        const DRW_Entity* activePaperViewport = findEntity(adapterData, 0x700u);
+        const auto sheetUcs = std::find_if(
+            adapterData.ucsList.begin(), adapterData.ucsList.end(),
+            [](const DRW_UCS& value) { return value.handle == 0x701u; });
+        const auto baseUcs = std::find_if(
+            adapterData.ucsList.begin(), adapterData.ucsList.end(),
+            [](const DRW_UCS& value) { return value.handle == 0x702u; });
         // The source vector intentionally tests typed handle roles above.
         // VIEWPORT and UCS targets form part of this writer closure; the
         // unresolved shade-plot target remains outside this fixture.
@@ -902,13 +852,16 @@ void testLayoutGraphReadContract(TestContext& t) {
                 DRW::AC1027);
             sheetUcs->namedUcsHandle.ref = originalUnsupportedNamedRef;
         }
+    }
+
+    void collisionAndOutputControls() {
         // Force source identities through fixed DXF structural handles: the
         // layout dictionary collides with BLOCK (*Paper_Space), one LAYOUT
         // collides with BLOCK (*Model_Space), and the named UCS collides with
         // fixed handle 8. Its LAYOUT, VIEWPORT, VPORT, and VIEW references
         // must all follow the same identity remap. Re-import per target because
         // successful writes assign output handles in-place.
-        const auto applyCollisionRemap = [&t, &findEntity](dx_data& source) {
+        const auto applyCollisionRemap = [this](dx_data& source) {
             auto sourceLayoutDictionary = std::find_if(
                 source.dictionaries.begin(), source.dictionaries.end(),
                 [](const DRW_Dictionary& dictionary) {
@@ -1580,6 +1533,100 @@ void testLayoutGraphReadContract(TestContext& t) {
             t.expect(ucsTableRecordsOmitGroup345(exportedPath, binary, 2u),
                      "UCS table writer omits the undocumented group 345");
         }
+    }
+
+    bool addTypedRootDictionary(dx_data& data) {
+        if (!data.hasNamedObjectDictionary
+            || data.namedObjectDictionary.handle == 0
+            || data.namedObjectDictionary.handle == DRW::NoHandle)
+            return false;
+        DRW_Dictionary child;
+        child.handle = 0x720u;
+        child.parentHandle = data.namedObjectDictionary.handle;
+        child.cloning = 1;
+        child.m_entries.push_back({"CUSTOM_RECORD", 0x721u});
+        DRW_XRecord record;
+        record.handle = 0x721u;
+        record.parentHandle = child.handle;
+        record.m_dataEntries.emplace_back(
+            1, UTF8STRING("typed-nod-root-payload"));
+        data.xRecords.push_back(std::move(record));
+        DRW_Dictionary::Entry entry;
+        entry.m_name = "CUSTOM_TYPED";
+        entry.m_handle = child.handle;
+        data.namedObjectDictionary.m_entries.push_back(entry);
+        data.dictionaries.push_back(std::move(child));
+        return true;
+    }
+
+    void expectRejectedWithoutPublication(const char* label,
+                                          DRW::Version targetVersion) {
+        {
+            std::ofstream sentinel(rejectedOutput,
+                                   std::ios::binary | std::ios::trunc);
+            sentinel << "layout-graph-sentinel";
+        }
+        dx_iface exporter;
+        const bool exported = exporter.fileExport(
+            rejectedOutput.string(), targetVersion, binary, &adapterData, false);
+        std::ifstream preserved(rejectedOutput, std::ios::binary);
+        const std::string contents(
+            (std::istreambuf_iterator<char>(preserved)),
+            std::istreambuf_iterator<char>());
+        t.expect(!exported && contents == "layout-graph-sentinel", label);
+    }
+
+    const DRW_Entity* findEntity(const dx_data& source,
+                                 std::uint32_t handle) const {
+        const DRW_Entity* found = nullptr;
+        std::size_t matches = 0;
+        const auto inspect = [handle, &found, &matches](
+                                 const std::list<DRW_Entity*>& entities) {
+            for (const DRW_Entity* entity : entities) {
+                if (entity != nullptr && entity->handle == handle) {
+                    found = entity;
+                    ++matches;
+                }
+            }
+        };
+        if (source.mBlock != nullptr)
+            inspect(source.mBlock->ent);
+        for (const dx_ifaceBlock* block : source.blocks) {
+            if (block != nullptr)
+                inspect(block->ent);
+        }
+        return matches == 1 ? found : nullptr;
+    }
+};
+
+void testLayoutGraphReadContract(TestContext& t) {
+    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path()
+        / ("libdxfrw-layout-graph-" + std::to_string(nonce));
+    std::error_code error;
+    if (!std::filesystem::create_directory(directory, error) || error) {
+        t.expect(false, "temporary LAYOUT graph directory is available");
+        return;
+    }
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() {
+            // Research tools can inspect the generated output before deleting
+            // the scratch directory. Ordinary test runs always clean up.
+            if (std::getenv("LIBDXFRW_KEEP_LAYOUT_GRAPH_CONTROL")) {
+                std::cerr << "saved layout graph controls: " << path << '\n';
+                return;
+            }
+            std::error_code error;
+            std::filesystem::remove_all(path, error);
+        }
+    } cleanup{directory};
+    for (const bool binary : {false, true}) {
+        LayoutGraphReadProfile profile(t, directory, binary);
+        if (!profile.readSourceControls())
+            continue;
+        profile.writerClosureControls();
+        profile.collisionAndOutputControls();
     }
 }
 

@@ -20,6 +20,15 @@ refactored: mlineLtypeAppIdXdataControls::singleGeometryEntityProviderProof
 refactored: mlineLtypeAppIdXdataControls::validateGeometryEntityProviderSourceLinks
 refactored: testMaterialRawCapture
 refactored: MaterialRawCaptureExpectations::MaterialRawCaptureExpectations
+refactored: testLayoutGraphReadContract
+refactored: LayoutGraphReadProfile::LayoutGraphReadProfile
+refactored: LayoutGraphReadProfile::readSourceControls
+refactored: LayoutGraphReadProfile::readInterfaceSourceControls
+refactored: LayoutGraphReadProfile::writerClosureControls
+refactored: LayoutGraphReadProfile::collisionAndOutputControls
+refactored: LayoutGraphReadProfile::addTypedRootDictionary
+refactored: LayoutGraphReadProfile::expectRejectedWithoutPublication
+refactored: LayoutGraphReadProfile::findEntity
 refactored: runMaterialRawCaptureInputProfiles
 refactored: runMaterialRawCaptureFieldProfiles
 refactored: runMaterialRawCaptureGraphProfiles
