@@ -1066,6 +1066,11 @@ EXTRA_DIST = \
     tests/split/hardening_part_12.inc \
     tests/split/hardening_part_13.inc \
     tests/split/hardening_part_14.inc \
+    tests/split/semantic_differential_adapter_part_00.inc \
+    tests/split/semantic_differential_adapter_part_01.inc \
+    tests/split/semantic_differential_adapter_part_02.inc \
+    tests/split/semantic_differential_adapter_part_03.inc \
+    tests/split/semantic_differential_adapter_part_04.inc \
     tests/split/table_content_dxf_part_00.inc \
     tests/split/table_content_dxf_part_01.inc \
     tests/split/table_content_dxf_part_02.inc \
@@ -1171,6 +1176,7 @@ EXTRA_DIST = \
     tools/split/tests/dxf_write_allocation_transaction.manifest \
     tools/split/tests/gbk_codepage.manifest \
     tools/split/tests/hardening.manifest \
+    tools/split/tests/semantic_differential_adapter.manifest \
     tools/split/tests/table_content_dxf.manifest \
     tools/split/tests/wave1.manifest \
     tools/split_cpp.py \
