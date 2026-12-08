@@ -95448,7 +95448,10 @@ bool physicalAc1024ArchitecturalFullExportControls(
     return true;
 }
 
-int main(int argc, char** argv) {
+namespace {
+constexpr int kNoAdapterCommand = std::numeric_limits<int>::min();
+
+int dispatchAdapterCommandGroup1(int argc, char** argv) {
     if (argc == 5 && std::string(argv[1]) == "--ac1024-architectural-full-export-controls")
         return physicalAc1024ArchitecturalFullExportControls(argv[2], argv[3], argv[4]) ? 0 : 1;
     if (argc == 3
@@ -95763,6 +95766,10 @@ int main(int argc, char** argv) {
             == "--rastervariables-dwg-adapter-transport-ac1018-direct-nod")
         return rasterVariablesDwgAdapterTransport(
             {}, true, DRW::AC1018) ? 0 : 1;
+    return kNoAdapterCommand;
+}
+
+int dispatchAdapterCommandGroup2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1])
             == "--rastervariables-dwg-adapter-transport-ac1032-direct-nod")
@@ -96076,6 +96083,10 @@ int main(int argc, char** argv) {
                 && tableDwgProxyGraphicsRoundTrip(true, nonce)
             ? 0 : 1;
     }
+    return kNoAdapterCommand;
+}
+
+int dispatchAdapterCommandGroup3(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--tablestyle-nested-raw-net") {
         const auto nonce = std::chrono::steady_clock::now()
@@ -96386,6 +96397,10 @@ int main(int argc, char** argv) {
     if (argc == 3
         && std::string(argv[1]) == "--layout-physical-output-readback")
         return physicalLayoutOutputReadback(argv[2]) ? 0 : 1;
+    return kNoAdapterCommand;
+}
+
+int dispatchAdapterCommandGroup4(int argc, char** argv) {
     if (argc == 3
         && std::string(argv[1])
             == "--layout-ac1024-aerial-source-binding")
@@ -96695,6 +96710,25 @@ int main(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--mlinestyle-duplicate-singleton-fields")
         return mLineStyleDuplicateSingletonFields() ? 0 : 1;
+    return kNoAdapterCommand;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    int result = dispatchAdapterCommandGroup1(argc, argv);
+    if (result != kNoAdapterCommand)
+        return result;
+    result = dispatchAdapterCommandGroup2(argc, argv);
+    if (result != kNoAdapterCommand)
+        return result;
+    result = dispatchAdapterCommandGroup3(argc, argv);
+    if (result != kNoAdapterCommand)
+        return result;
+    result = dispatchAdapterCommandGroup4(argc, argv);
+    if (result != kNoAdapterCommand)
+        return result;
+
     if (argc != 3) {
         std::cerr << "usage: dwg2dxf_adapter_tests --generate|--verify <file>\n";
         return 2;
