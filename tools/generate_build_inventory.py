@@ -94,7 +94,7 @@ def generated(root: Path, listed: list[str]) -> dict[str, str]:
     paths(cli_sources + cli_headers)
     actual_sources = {p for p in listed if p.startswith("src/") and p.endswith(".cpp")}
     actual_headers = {p for p in listed if p.startswith("src/") and p.endswith(".h")}
-    actual_cli = {p[8:] for p in listed if p.startswith("dwg2dxf/") and p.endswith((".cpp", ".h"))}
+    actual_cli = {p[8:] for p in listed if p.startswith("dwg2dxf/") and p.endswith((".cpp", ".h", ".inc"))}
     if set(sources) != actual_sources or set(public + private) != actual_headers:
         raise InventoryError("core CMake inventory differs from tracked sources/headers")
     if set(cli_sources + cli_headers) != actual_cli:

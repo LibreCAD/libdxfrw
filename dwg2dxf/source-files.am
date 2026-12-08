@@ -54,6 +54,44 @@ dist_noinst_HEADERS = \
     dx_dwg_class_section_wire.h \
     dx_dwg_class_wire.h \
     dx_iface.h \
+    dx_iface/part_00.inc \
+    dx_iface/part_01.inc \
+    dx_iface/part_02.inc \
+    dx_iface/part_03.inc \
+    dx_iface/prepare_extension_object_graph.inc \
+    dx_iface/part_05.inc \
+    dx_iface/part_06.inc \
+    dx_iface/part_07.inc \
+    dx_iface/part_08.inc \
+    dx_iface/part_09.inc \
+    dx_iface/part_10.inc \
+    dx_iface/part_11.inc \
+    dx_iface/part_12.inc \
+    dx_iface/part_13.inc \
+    dx_iface/part_14.inc \
+    dx_iface/part_15.inc \
+    dx_iface/part_16.inc \
+    dx_iface/part_17.inc \
+    dx_iface/part_18.inc \
+    dx_iface/part_19.inc \
+    dx_iface/part_20.inc \
+    dx_iface/part_21.inc \
+    dx_iface/part_22.inc \
+    dx_iface/part_23.inc \
+    dx_iface/part_24.inc \
+    dx_iface/part_25.inc \
+    dx_iface/part_26.inc \
+    dx_iface/part_27.inc \
+    dx_iface/part_28.inc \
+    dx_iface/part_29.inc \
+    dx_iface/part_30.inc \
+    dx_iface/part_31.inc \
+    dx_iface/part_32.inc \
+    dx_iface/part_33.inc \
+    dx_iface/file_export.inc \
+    dx_iface/part_35.inc \
+    dx_iface/part_36.inc \
+    dx_iface/write_objects.inc \
     dx_partial_dwg_integrity.h \
     dx_layerstates_dwg_wire.h \
     dx_layout_associations.h \

@@ -28,6 +28,8 @@ dwg2dxf
 !/dwg2dxf/dx_batch_output_names.cpp
 !/dwg2dxf/dx_dwg_source_verifiers.cpp
 !/dwg2dxf/dx_dwg_source_verifiers.h
+!/dwg2dxf/dx_iface/
+!/dwg2dxf/dx_iface/*.inc
 libdxfrw.pro*
 Makefile*
 *.o

@@ -182,7 +182,7 @@ class Clang:
         span = self.getCursorExtent(cursor)
         return (self.point(self.getRangeStart(span)), self.point(self.getRangeEnd(span)))
 
-    def scan(self, path):
+    def scan(self, path, allow_diagnostics=False):
         data = path.read_bytes()
         arguments = (ct.c_char_p * len(self.arguments))(*map(os.fsencode, self.arguments))
         index = self.createIndex(0, 0)
@@ -199,7 +199,7 @@ class Clang:
                         errors.append(self.string(self.getDiagnosticSpelling(diagnostic)))
                 finally:
                     self.disposeDiagnostic(diagnostic)
-            if errors:
+            if errors and not allow_diagnostics:
                 raise ValueError(f"{path}: " + "\n".join(errors[:8]))
             source = Source([], [], [], set())
             self.scan_children(self.getTranslationUnitCursor(tu), data, source)
@@ -251,7 +251,12 @@ class Manifest:
     limit: int
     includes: list[str]
     verify_paths: list[str]
+    verify_headers: list[str]
+    exceptions: dict[str, int]
     parts: list[Part]
+
+    def limit_for(self, path):
+        return self.exceptions.get(path, self.limit)
 
 
 def project_path(text):
@@ -264,7 +269,7 @@ def project_path(text):
 
 
 def read_manifest(path):
-    setting, parts, includes, verify_paths = {}, [], [], []
+    setting, parts, includes, verify_paths, verify_headers, exceptions = {}, [], [], [], [], {}
     for row in path.read_text().splitlines():
         row = row.strip()
         if not row or row.startswith("#"):
@@ -274,6 +279,14 @@ def read_manifest(path):
             includes.append(project_path(value))
         elif key == "verify":
             verify_paths.append(project_path(value))
+        elif key == "verify_header":
+            verify_headers.append(project_path(value))
+        elif key == "exception":
+            exception_path, maximum = value.split()
+            exception_path = project_path(exception_path)
+            if exception_path in exceptions:
+                raise ValueError(f"duplicate line-limit exception: {exception_path}")
+            exceptions[exception_path] = int(maximum)
         elif key in {"source", "baseline", "prelude", "limit"}:
             if key in setting:
                 raise ValueError(f"duplicate manifest setting: {key}")
@@ -289,8 +302,15 @@ def read_manifest(path):
     output_headers.update(path for path in verify_paths if path.endswith(".h"))
     if any(name not in output_headers for name in includes):
         raise ValueError("shared include must be an output .h path or verify path")
+    output_paths = {part.path for part in parts} | set(verify_paths) | set(verify_headers)
+    if set(exceptions) - output_paths:
+        raise ValueError("line-limit exception must name an output or verify path")
+    if any(maximum <= int(setting.get("limit", 3000))
+           for maximum in exceptions.values()):
+        raise ValueError("line-limit exception must exceed the default limit")
     return Manifest(source, setting["baseline"], int(setting["prelude"]),
-                    int(setting.get("limit", 3000)), includes, verify_paths, parts)
+                    int(setting.get("limit", 3000)), includes, verify_paths,
+                    verify_headers, exceptions, parts)
 
 
 def original(manifest):
@@ -330,15 +350,30 @@ def plan(manifest, source, scan, announce=True):
     for path, chunks in outputs.items():
         includes = ("".join(f'#include "{os.path.relpath(header, Path(path).parent)}"\n'
                             for header in manifest.includes) if path.endswith(".cpp") else "")
-        rendered[path] = prelude + includes + "\n".join(chunks)
+        output_text = prelude + includes + "\n".join(chunks)
+        source_dir = Path(manifest.source).parent
+        output_dir = Path(path).parent
+        if source_dir != output_dir:
+            def relocate(match):
+                name = match.group(2)
+                original = ROOT / source_dir / name
+                if not original.is_file():
+                    return match.group(0)
+                relative = Path(os.path.relpath(original, ROOT / output_dir)).as_posix()
+                return match.group(1) + relative + match.group(3)
+            output_text = re.sub(r'(#include\s+")([^"]+)(")', relocate,
+                                 output_text)
+        rendered[path] = output_text
         if path.endswith(".h"):
             guard = "LIBDXFRW_SPLIT_" + re.sub(r"\W", "_", path).upper()
             rendered[path] = f"#ifndef {guard}\n#define {guard}\n{rendered[path]}#endif\n"
         count = len(rendered[path].splitlines())
-        if count > manifest.limit:
-            raise ValueError(f"{path}: {count} lines exceeds limit {manifest.limit}")
+        limit = manifest.limit_for(path)
+        if count > limit:
+            raise ValueError(f"{path}: {count} lines exceeds limit {limit}")
         if announce:
-            print(f"{path}: {count} lines, {definitions_by_part[path]} definitions")
+            exception = " (explicit exception)" if path in manifest.exceptions else ""
+            print(f"{path}: {count} lines, {definitions_by_part[path]} definitions{exception}")
     if announce:
         print("Possible shared helper uses, including definitions:")
         candidates = {d.name for d in scan.definitions if d.internal}
@@ -390,15 +425,28 @@ def main():
             with tempfile.TemporaryDirectory(prefix="libdxfrw-split-") as scratch:
                 baseline = Path(scratch) / origin.name
                 baseline.write_bytes(source)
-                before = clang.scan(baseline)
+                before = list(clang.scan(baseline).definitions)
+                for header in manifest.verify_headers:
+                    header_path = Path(header)
+                    baseline_header = Path(scratch) / header_path.name
+                    baseline_header.write_bytes(subprocess.check_output(
+                        ["git", "show", f"{manifest.baseline}:{header}"], cwd=ROOT))
+                    before.extend(clang.scan(baseline_header).definitions)
             after = []
-            outputs = [p.path for p in manifest.parts] + manifest.verify_paths
+            outputs = ([p.path for p in manifest.parts] + manifest.verify_paths
+                       + manifest.verify_headers)
             for path in dict.fromkeys(outputs):
                 output = ROOT / path
-                if len(output.read_text().splitlines()) > manifest.limit:
-                    raise ValueError(f"{path} exceeds {manifest.limit} lines")
-                after.extend(clang.scan(output).definitions)
-            old, new = hashes(before.definitions), hashes(after)
+                limit = manifest.limit_for(path)
+                if len(output.read_text().splitlines()) > limit:
+                    raise ValueError(f"{path} exceeds {limit} lines")
+                # Include fragments are compiled in their aggregator, so a
+                # fragment may reference an internal helper in another part.
+                # Clang still exposes its function bodies for the multiset
+                # comparison; the aggregator build checks semantic validity.
+                after.extend(clang.scan(
+                    output, allow_diagnostics=output.suffix == ".inc").definitions)
+            old, new = hashes(before), hashes(after)
             if old != new:
                 raise ValueError(f"function bodies differ: {sum((old-new).values())} missing, "
                                  f"{sum((new-old).values())} added")

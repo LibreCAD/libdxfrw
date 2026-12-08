@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-CXX = (".cpp", ".cc", ".c", ".h", ".hpp")
+CXX = (".cpp", ".cc", ".c", ".h", ".hpp", ".inc")
 DATA_RE = re.compile(r"(cptable\d+|cptable_\w+|casefold_data)\.h$")
 AREAS = {
     "src": lambda p: p.startswith("src/") and p.endswith(CXX),

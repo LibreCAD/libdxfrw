@@ -1,0 +1,47 @@
+# Mechanical dx_iface.cpp split. Two giant definitions stay whole for P5.1b.
+source: dwg2dxf/dx_iface.cpp
+baseline: e82a20a95999b4f00575d36250d2cef412632027
+prelude: 103
+limit: 3000
+verify: dwg2dxf/dx_iface/write_objects.inc
+verify_header: dwg2dxf/dx_iface.h
+exception: dwg2dxf/dx_iface/prepare_extension_object_graph.inc 8300
+exception: dwg2dxf/dx_iface/file_export.inc 6500
+exception: dwg2dxf/dx_iface.h 5000
+dwg2dxf/dx_iface/part_00.inc: 104-2762 .*
+dwg2dxf/dx_iface/part_01.inc: 2763-5416 .*
+dwg2dxf/dx_iface/part_02.inc: 5417-8115 .*
+dwg2dxf/dx_iface/part_03.inc: 8116-9967 .*
+dwg2dxf/dx_iface/prepare_extension_object_graph.inc: 9968-17850 .*
+dwg2dxf/dx_iface/part_05.inc: 17851-20492 .*
+dwg2dxf/dx_iface/part_06.inc: 20493-23187 .*
+dwg2dxf/dx_iface/part_07.inc: 23188-25312 .*
+dwg2dxf/dx_iface/part_08.inc: 25313-28006 .*
+dwg2dxf/dx_iface/part_09.inc: 28007-30701 .*
+dwg2dxf/dx_iface/part_10.inc: 30702-33406 .*
+dwg2dxf/dx_iface/part_11.inc: 33407-35897 .*
+dwg2dxf/dx_iface/part_12.inc: 35898-38297 .*
+dwg2dxf/dx_iface/part_13.inc: 38298-40811 .*
+dwg2dxf/dx_iface/part_14.inc: 40812-43349 .*
+dwg2dxf/dx_iface/part_15.inc: 43350-45673 .*
+dwg2dxf/dx_iface/part_16.inc: 45674-48342 .*
+dwg2dxf/dx_iface/part_17.inc: 48343-50655 .*
+dwg2dxf/dx_iface/part_18.inc: 50656-53285 .*
+dwg2dxf/dx_iface/part_19.inc: 53286-55772 .*
+dwg2dxf/dx_iface/part_20.inc: 55773-58373 .*
+dwg2dxf/dx_iface/part_21.inc: 58374-61022 .*
+dwg2dxf/dx_iface/part_22.inc: 61023-63662 .*
+dwg2dxf/dx_iface/part_23.inc: 63663-66330 .*
+dwg2dxf/dx_iface/part_24.inc: 66331-69023 .*
+dwg2dxf/dx_iface/part_25.inc: 69024-71668 .*
+dwg2dxf/dx_iface/part_26.inc: 71669-74293 .*
+dwg2dxf/dx_iface/part_27.inc: 74294-76991 .*
+dwg2dxf/dx_iface/part_28.inc: 76992-79573 .*
+dwg2dxf/dx_iface/part_29.inc: 79574-82216 .*
+dwg2dxf/dx_iface/part_30.inc: 82217-84125 .*
+dwg2dxf/dx_iface/part_31.inc: 84126-86407 .*
+dwg2dxf/dx_iface/part_32.inc: 86408-88980 .*
+dwg2dxf/dx_iface/part_33.inc: 88981-91422 .*
+dwg2dxf/dx_iface/file_export.inc: 91423-97448 .*
+dwg2dxf/dx_iface/part_35.inc: 97449-100134 .*
+dwg2dxf/dx_iface/part_36.inc: 100135-100346 .*
