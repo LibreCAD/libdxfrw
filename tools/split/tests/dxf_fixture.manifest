@@ -1,6 +1,9 @@
 source: tests/dxf_fixture_tests.cpp
 baseline: f018eb679c47cd85f7adc02cb309033c89c160a2
 prelude: 0
+refactored: main
+refactored: dispatchDxfFixtureCommandGroupA
+refactored: dispatchDxfFixtureCommandGroupB
 limit: 2500
 tests/split/dxf_fixture_part_00.inc: 1-1844
 tests/split/dxf_fixture_part_01.inc: 1845-3766

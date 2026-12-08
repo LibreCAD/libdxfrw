@@ -1,4 +1,5 @@
-int main(int argc, char** argv) {
+namespace {
+int dispatchDxfFixtureCommandGroupA(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--sortents-paper-layout-ownership") {
         TestContext context;
         testSortEntsPaperLayoutOwnership(context);
@@ -794,6 +795,10 @@ int main(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return -1;
+}
+
+int dispatchDxfFixtureCommandGroupB(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1])
             == "--generated-dictionary-source-allocation-failure") {
@@ -1589,6 +1594,17 @@ int main(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return -1;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    const int firstCommand = dispatchDxfFixtureCommandGroupA(argc, argv);
+    if (firstCommand >= 0)
+        return firstCommand;
+    const int secondCommand = dispatchDxfFixtureCommandGroupB(argc, argv);
+    if (secondCommand >= 0)
+        return secondCommand;
     if (argc != 1)
         return 2;
     TestContext context;

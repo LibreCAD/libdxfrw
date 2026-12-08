@@ -18,7 +18,10 @@ List a private shared header using the same range syntax, and use
 Review shared state, linkage and the generated declarations before building.
 `--apply` writes only absent paths. After review, remove the original file
 and update the canonical build inventory. `--verify` reads the original from
-Git, so the comparison still works after the source has moved.
+Git, so the comparison still works after the source has moved. A
+`refactored: qualified_function_name` entry explicitly excludes that function
+body from the exact body comparison when a planned decomposition changes it;
+all other function bodies remain checked.
 
 Set LIBDXFRW_LIBCLANG to a libclang path if it is outside the platform search
 paths. Pass project-specific compiler flags with repeated --clang-arg.
@@ -253,6 +256,7 @@ class Manifest:
     verify_paths: list[str]
     verify_headers: list[str]
     exceptions: dict[str, int]
+    refactored: set[str]
     parts: list[Part]
 
     def limit_for(self, path):
@@ -269,7 +273,8 @@ def project_path(text):
 
 
 def read_manifest(path):
-    setting, parts, includes, verify_paths, verify_headers, exceptions = {}, [], [], [], [], {}
+    setting, parts, includes, verify_paths, verify_headers = {}, [], [], [], []
+    exceptions, refactored = {}, set()
     for row in path.read_text().splitlines():
         row = row.strip()
         if not row or row.startswith("#"):
@@ -287,6 +292,11 @@ def read_manifest(path):
             if exception_path in exceptions:
                 raise ValueError(f"duplicate line-limit exception: {exception_path}")
             exceptions[exception_path] = int(maximum)
+        elif key == "refactored":
+            name = value.replace("(anonymous namespace)::", "")
+            if not name or name in refactored:
+                raise ValueError(f"invalid or duplicate refactored function: {value}")
+            refactored.add(name)
         elif key in {"source", "baseline", "prelude", "limit"}:
             if key in setting:
                 raise ValueError(f"duplicate manifest setting: {key}")
@@ -310,7 +320,7 @@ def read_manifest(path):
         raise ValueError("line-limit exception must exceed the default limit")
     return Manifest(source, setting["baseline"], int(setting["prelude"]),
                     int(setting.get("limit", 3000)), includes, verify_paths,
-                    verify_headers, exceptions, parts)
+                    verify_headers, exceptions, refactored, parts)
 
 
 def original(manifest):
@@ -457,11 +467,31 @@ def main():
                 after.extend(part_clang.scan(
                     output, allow_diagnostics=output.suffix == ".inc").definitions)
                 seen_parts.append(path)
-            old, new = hashes(before), hashes(after)
+            before_names = {d.name.replace("(anonymous namespace)::", "")
+                            for d in before}
+            after_names = {d.name.replace("(anonymous namespace)::", "")
+                           for d in after}
+            missing_refactors = manifest.refactored - before_names - after_names
+            if missing_refactors:
+                raise ValueError("refactored functions not found before or after split: "
+                                 + ", ".join(sorted(missing_refactors)))
+            old = hashes(d for d in before
+                         if d.name.replace("(anonymous namespace)::", "")
+                         not in manifest.refactored)
+            new = hashes(d for d in after
+                         if d.name.replace("(anonymous namespace)::", "")
+                         not in manifest.refactored)
             if old != new:
                 raise ValueError(f"function bodies differ: {sum((old-new).values())} missing, "
                                  f"{sum((new-old).values())} added")
-            print(f"Preserved {len(after)} function bodies")
+            preserved = sum(
+                1 for d in after
+                if d.name.replace("(anonymous namespace)::", "")
+                not in manifest.refactored)
+            print(f"Preserved {preserved} function bodies")
+            if manifest.refactored:
+                print("Explicitly refactored functions: "
+                      + ", ".join(sorted(manifest.refactored)))
             return 0
         if origin.read_bytes() != source:
             raise ValueError(f"{origin} differs from the manifest baseline")
