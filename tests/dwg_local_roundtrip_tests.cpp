@@ -4662,11 +4662,19 @@ public:
     void writeObjects() override {
         if (writer_ == nullptr || modelSpaceLineHandle_ == 0)
             return;
+        DRW_Dictionary dictionary;
+        writeNamedDictionariesAndRecords(dictionary);
+        writeMaterialAndIndexObjects(dictionary);
+        writeTableStylesAndSpatialFilter(dictionary);
+        writeGeoDataProfiles(dictionary);
+        writeUnderlayPointCloudAndNavisworks(dictionary);
+        writeEnvironmentAndUtilityObjects(dictionary);
+    }
 
+    void writeNamedDictionariesAndRecords(DRW_Dictionary& dictionary) {
         // Exercise the full production OBJECT stream. The custom dictionary
         // owns the ordinary carriers; LAYOUT is stored in its canonical
         // ACAD_LAYOUT dictionary with the required paper-space owner graph.
-        DRW_Dictionary dictionary;
         dictionary.handle = 0xA601u;
         dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         dictionary.cloning = 1;
@@ -4876,6 +4884,9 @@ public:
                 && invalidEvaluationGraph.handle == 0xF101u;
         }
 
+    }
+
+    void writeMaterialAndIndexObjects(DRW_Dictionary& dictionary) {
         DRW_BlockRepresentationData blockRepresentation;
         blockRepresentation.handle = 0xF200u;
         blockRepresentation.parentHandle =
@@ -5466,6 +5477,9 @@ public:
         rejectedMalformedSpatialIndex_ =
             !writer_->writeSpatialIndex(&invalidSpatialIndex);
 
+    }
+
+    void writeTableStylesAndSpatialFilter(DRW_Dictionary& dictionary) {
         DRW_TableStyle tableStyle;
         tableStyle.handle = 0xCF00u;
         tableStyle.parentHandle = dictionary.handle;
@@ -5738,6 +5752,9 @@ public:
         rejectedMalformedSpatialFilter_ =
             !writer_->writeSpatialFilter(&invalidSpatialFilter);
 
+    }
+
+    void writeGeoDataProfiles(DRW_Dictionary& dictionary) {
         DRW_GeoData geoData;
         geoData.handle = 0xD100u;
         geoData.parentHandle = 0x17u;
@@ -5821,6 +5838,9 @@ public:
             && geoDataV2.handle != 0;
         wroteGeoDataV2_ = geoDataV2DomainRetrySucceeded_;
 
+    }
+
+    void writeUnderlayPointCloudAndNavisworks(DRW_Dictionary& dictionary) {
         DRW_UnderlayDefinition pdfDefinition;
         pdfDefinition.handle = 0xD300u;
         pdfDefinition.parentHandle = dictionary.handle;
@@ -5953,6 +5973,9 @@ public:
         rejectedMalformedNavisworksModelDef_ =
             !writer_->writeNavisworksModelDef(&invalidNavisworks);
 
+    }
+
+    void writeEnvironmentAndUtilityObjects(DRW_Dictionary& dictionary) {
         DRW_SunStudy sunStudy;
         sunStudy.handle = 0xDA00u;
         sunStudy.parentHandle = dictionary.handle;
@@ -6280,6 +6303,7 @@ public:
         wroteGroup_ = registeredGroup_ && writer_->writeGroup(&group)
             && group.handle != 0;
     }
+
     void collectDwgAppIds() override {
         if (writer_ == nullptr || expectedVersion_ < DRW::AC1032
             || !registerOuterAnnotativeAppId_)

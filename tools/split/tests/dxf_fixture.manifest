@@ -2,6 +2,9 @@ source: tests/dxf_fixture_tests.cpp
 baseline: f018eb679c47cd85f7adc02cb309033c89c160a2
 prelude: 0
 refactored: main
+refactored: testBackgroundSunCallbackRetention
+refactored: testBackgroundSunDirectWriterControls
+refactored: DirectBackgroundWriter::writeObjects
 refactored: dispatchDxfFixtureCommandGroupA
 refactored: dispatchDxfFixtureCommandGroupB
 refactored: mlineLtypeAppIdXdataControls::runTemporary

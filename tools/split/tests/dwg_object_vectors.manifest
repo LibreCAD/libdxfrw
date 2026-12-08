@@ -2,6 +2,10 @@ source: tests/dwg_object_vectors_tests.cpp
 baseline: 2a77a77850e8160187d0800da4ec979a8c2de538
 prelude: 0
 limit: 2500
+refactored: main
+refactored: dwgObjectVectorCliCases00
+refactored: dwgObjectVectorCliCases01
+refactored: dwgObjectVectorCliCases02
 tests/split/dwg_object_vectors_part_00.inc: 1-2150
 tests/split/dwg_object_vectors_part_01.inc: 2151-4314
 tests/split/dwg_object_vectors_part_02.inc: 4315-6437

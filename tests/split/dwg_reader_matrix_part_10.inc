@@ -94,7 +94,7 @@ void testPersistentManagerIncompleteBodyTail(TestContext& t) {
              "unconsumed bounded body suffix remains unvalidated while the following complete frame publishes");
 }
 
-void testPersistentManagerPrefixDispatch(TestContext& t) {
+void testPersistentManagerPrefixDispatchCoreProfiles(TestContext& t) {
     using namespace persistent_manager_test;
     for (const std::uint16_t ordinal : {601u, 667u}) {
         for (int mode = 0; mode < 8; ++mode) {
@@ -370,7 +370,10 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
             std::cerr << '\n';
         }
     }
+}
 
+void testPersistentManagerPrefixDispatchR24AndRawProfiles(TestContext& t) {
+    using namespace persistent_manager_test;
     Options ac1032Source;
     ac1032Source.version = DRW::AC1032;
     ac1032Source.classNumber = 601u;
@@ -907,6 +910,10 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
         }
     }
 
+}
+
+void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
+    using namespace persistent_manager_test;
     Options ac1032TableContent;
     ac1032TableContent.version = DRW::AC1032;
     ac1032TableContent.classNumber = 700u;
@@ -1755,6 +1762,12 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
             }
         }
     }
+}
+
+void testPersistentManagerPrefixDispatch(TestContext& t) {
+    testPersistentManagerPrefixDispatchCoreProfiles(t);
+    testPersistentManagerPrefixDispatchR24AndRawProfiles(t);
+    testPersistentManagerPrefixDispatchTableContentProfiles(t);
 }
 
 struct GeneratedAc1018OpaqueTableObject {

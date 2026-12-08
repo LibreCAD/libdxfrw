@@ -929,23 +929,6 @@ void testViewportBackgroundAndSunFailClosed(TestContext& t) {
     }
 }
 
-void testBackgroundSunCallbackRetention(TestContext& t) {
-    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
-    const auto directory = std::filesystem::temp_directory_path()
-        / ("libdxfrw-background-sun-capture-" + std::to_string(nonce));
-    std::error_code error;
-    if (!std::filesystem::create_directory(directory, error) || error) {
-        t.expect(false, "temporary Background/SUN capture directory is available");
-        return;
-    }
-    struct Cleanup {
-        std::filesystem::path path;
-        ~Cleanup() {
-            std::error_code error;
-            std::filesystem::remove_all(path, error);
-        }
-    } cleanup{directory};
-
     class DirectBackgroundWriter final : public dx_iface {
     public:
         DRW_Background background;
@@ -957,6 +940,8 @@ void testBackgroundSunCallbackRetention(TestContext& t) {
         }
     };
 
+void testBackgroundSunDirectWriterControls(
+    TestContext& t, const std::filesystem::path& directory) {
     for (const bool binary : {false, true}) {
         const char* encoding = binary ? "binary" : "ascii";
         for (const bool skylight : {false, true}) {
@@ -1117,6 +1102,27 @@ void testBackgroundSunCallbackRetention(TestContext& t) {
                      ? "binary ImageBackground writes Y offset/scale at documented 141/143 codes"
                      : "ASCII ImageBackground writes Y offset/scale at documented 141/143 codes");
     }
+}
+
+void testBackgroundSunCallbackRetention(TestContext& t) {
+    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path()
+        / ("libdxfrw-background-sun-capture-" + std::to_string(nonce));
+    std::error_code error;
+    if (!std::filesystem::create_directory(directory, error) || error) {
+        t.expect(false, "temporary Background/SUN capture directory is available");
+        return;
+    }
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() {
+            std::error_code error;
+            std::filesystem::remove_all(path, error);
+        }
+    } cleanup{directory};
+
+
+    testBackgroundSunDirectWriterControls(t, directory);
 
     for (const bool binary : {false, true}) {
         const std::string suffix = binary ? "binary" : "ascii";

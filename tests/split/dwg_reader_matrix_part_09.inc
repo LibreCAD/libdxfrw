@@ -1,6 +1,6 @@
 #line 16271 "tests/dwg_reader_matrix_tests.cpp"
 namespace {
-void testAssociativeConstraintGroupGenerated(TestContext& t) {
+bool testAssocConstraintGroupGeneratedBaseAndInline(TestContext& t) {
     using namespace associative_constraint_group_test;
     constexpr std::uint16_t classNumber = 602u;
     constexpr std::uint32_t sourceHandle = 0xA100u;
@@ -25,7 +25,7 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
     t.expect(built,
              "AC1024 constraint-group input and sentinel are generated from scratch");
     if (!built)
-        return;
+        return false;
 
     const auto sentinelOffset =
         static_cast<std::uint32_t>(sourceFrame.size());
@@ -337,6 +337,19 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
         }
     }
 
+    return true;
+}
+
+void testAssocConstraintGroupGeneratedProfile00(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int profileMode = 0; profileMode < 8; ++profileMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -504,7 +517,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                                              ? "unknown node class retains its bounded envelope and leaves the remaining group raw"
                                              : "overlong node class names stop before allocating or consuming the node body");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile01(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     {
         Options profile;
         profile.classNumber = classNumber;
@@ -619,7 +643,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      "parallel node decodes owner/implied with active absent and consumes no handle before the following dependency node");
         }
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile02(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int distanceMode = 0; distanceMode < 4; ++distanceMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -735,7 +770,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                              ? "distance dimension-dependency role mismatch preserves raw data and following-object recovery"
                              : "zero direction type preserves the absent distance separately from zero-valued geometry");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile03(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int implicitPointMode = 0; implicitPointMode < 3;
          ++implicitPointMode) {
         Options profile;
@@ -879,7 +925,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
             std::cerr << '\n';
         }
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile04(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int boundedLineMode = 0; boundedLineMode < 2; ++boundedLineMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -991,7 +1048,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      ? "bounded-line code-4 dependency and all witnessed vectors and flags decode exactly"
                      : "bounded-line wrong handle role preserves raw data and following-object recovery");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile05(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int arcMode = 0; arcMode < 2; ++arcMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1113,7 +1181,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      ? "R2010 arc body decodes all observed fields with the reserved double absent"
                      : "arc wrong dependency handle role preserves raw data and following-object recovery");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile06(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int circleMode = 0; circleMode < 2; ++circleMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1226,7 +1305,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      ? "R2010 circle body decodes all observed fields with the reserved double absent"
                      : "circle wrong dependency handle role preserves raw data and following-object recovery");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile07(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int horizontalMode = 0; horizontalMode < 2; ++horizontalMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1370,7 +1460,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      ? "Horizontal datum index decodes without a handle and preserves the following implicit-point fields and handle"
                      : "missing Horizontal datum index stays raw and preserves following-OBJECT recovery");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile08(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int verticalMode = 0; verticalMode < 2; ++verticalMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1525,7 +1626,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      ? "Vertical datum-line index decodes with no node handle and preserves following geometry fields and handle alignment"
                      : "missing Vertical datum-line index stays raw and preserves following-OBJECT recovery");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile09(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int rigidSetMode = 0; rigidSetMode < 5; ++rigidSetMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1696,7 +1808,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                              ? "truncated RigidSet geometry-ID list stays raw and recovers the following object"
                              : "negative RigidSet geometry count stays raw and recovers the following object");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile10(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (std::uint8_t mode = 0u; mode <= 3u; ++mode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1825,7 +1948,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
         t.expect(profileMatches,
                  "Radius/Diameter mode, dependency roles and values preserve following implicit-point handle alignment");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile11(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int invalidMode = 0; invalidMode < 4; ++invalidMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -1922,7 +2056,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                              ? "undocumented Radius/Diameter mode remains raw with following-OBJECT recovery"
                              : "missing Radius/Diameter mode byte remains raw with following-OBJECT recovery");
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile12(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     {
         Options profile;
         profile.classNumber = classNumber;
@@ -2049,7 +2194,18 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                      "datum-line null soft pointer and point/direction decode while preserving the following implicit-point handle");
         }
     }
+}
 
+void testAssocConstraintGroupGeneratedProfile13(TestContext& t) {
+    using namespace associative_constraint_group_test;
+    constexpr std::uint16_t classNumber = 602u;
+    constexpr std::uint32_t sourceHandle = 0xA100u;
+    constexpr std::uint32_t sentinelHandle = 0xA101u;
+    Options sentinel;
+    sentinel.classNumber = classNumber;
+    sentinel.handle = sentinelHandle;
+    sentinel.actions.clear();
+    sentinel.nodes.clear();
     for (int invalidMode = 0; invalidMode < 4; ++invalidMode) {
         Options profile;
         profile.classNumber = classNumber;
@@ -2143,5 +2299,24 @@ void testAssociativeConstraintGroupGenerated(TestContext& t) {
                              ? "truncated datum-line direction remains raw and following-OBJECT recovers"
                              : "zero datum-line direction remains raw and following-OBJECT recovers");
     }
+}
+
+void testAssociativeConstraintGroupGenerated(TestContext& t) {
+    if (!testAssocConstraintGroupGeneratedBaseAndInline(t))
+        return;
+    testAssocConstraintGroupGeneratedProfile00(t);
+    testAssocConstraintGroupGeneratedProfile01(t);
+    testAssocConstraintGroupGeneratedProfile02(t);
+    testAssocConstraintGroupGeneratedProfile03(t);
+    testAssocConstraintGroupGeneratedProfile04(t);
+    testAssocConstraintGroupGeneratedProfile05(t);
+    testAssocConstraintGroupGeneratedProfile06(t);
+    testAssocConstraintGroupGeneratedProfile07(t);
+    testAssocConstraintGroupGeneratedProfile08(t);
+    testAssocConstraintGroupGeneratedProfile09(t);
+    testAssocConstraintGroupGeneratedProfile10(t);
+    testAssocConstraintGroupGeneratedProfile11(t);
+    testAssocConstraintGroupGeneratedProfile12(t);
+    testAssocConstraintGroupGeneratedProfile13(t);
 }
 }

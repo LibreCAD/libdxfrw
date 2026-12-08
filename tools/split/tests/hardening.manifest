@@ -2,6 +2,10 @@ source: tests/hardening_tests.cpp
 baseline: 8ea4992d05e8b7b42160b18ce5a74df09bace450
 prelude: 0
 limit: 2500
+refactored: main
+refactored: hardeningCliCases00
+refactored: hardeningCliCases01
+refactored: hardeningCliCases02
 tests/split/hardening_part_00.inc: 1-1918
 tests/split/hardening_part_01.inc: 1919-2961
 tests/split/hardening_part_02.inc: 2962-4953

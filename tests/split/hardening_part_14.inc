@@ -1,5 +1,7 @@
 #line 26415 "tests/hardening_tests.cpp"
-int main(int argc, char** argv) {
+constexpr int kNoHardeningCliCase = -1000;
+
+int hardeningCliCases00(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dwg-security-object-budget-corpus") {
         TestContext focused;
@@ -488,6 +490,10 @@ int main(int argc, char** argv) {
         std::cout << "DXF application-data retained-owner budget: PASS\n";
         return 0;
     }
+    return kNoHardeningCliCase;
+}
+
+int hardeningCliCases01(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-appdata-handle-token-transfer") {
         TestContext focused;
@@ -1012,6 +1018,10 @@ int main(int argc, char** argv) {
         std::cout << "LAYER_INDEX entry-name owner budget: PASS\n";
         return 0;
     }
+    return kNoHardeningCliCase;
+}
+
+int hardeningCliCases02(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-render-settings-text-owner-budget") {
         TestContext focused;
@@ -1507,6 +1517,19 @@ int main(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    return kNoHardeningCliCase;
+}
+
+int main(int argc, char** argv) {
+    const int hardeningCliCases00Result = hardeningCliCases00(argc, argv);
+    if (hardeningCliCases00Result != kNoHardeningCliCase)
+        return hardeningCliCases00Result;
+    const int hardeningCliCases01Result = hardeningCliCases01(argc, argv);
+    if (hardeningCliCases01Result != kNoHardeningCliCase)
+        return hardeningCliCases01Result;
+    const int hardeningCliCases02Result = hardeningCliCases02(argc, argv);
+    if (hardeningCliCases02Result != kNoHardeningCliCase)
+        return hardeningCliCases02Result;
     TestContext context;
     testSectionSettingsDxfColorCode(context);
     testImageAdjustmentCarrierDomains(context);

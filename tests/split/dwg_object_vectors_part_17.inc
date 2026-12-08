@@ -248,7 +248,9 @@ void testScaleDwgPositiveUnitDomain(TestContext& t) {
 
 } // namespace
 
-int main(int argc, char** argv) {
+constexpr int kNoDwgObjectVectorCliCase = -1000;
+
+int dwgObjectVectorCliCases00(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--entity-dwg-space-raw-validation") {
         TestContext context;
@@ -665,6 +667,10 @@ int main(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return kNoDwgObjectVectorCliCase;
+}
+
+int dwgObjectVectorCliCases01(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--material-ac1024-typed-profile") {
         TestContext context;
@@ -1071,6 +1077,10 @@ int main(int argc, char** argv) {
                 << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
       return context.failures == 0 ? 0 : 1;
     }
+    return kNoDwgObjectVectorCliCase;
+}
+
+int dwgObjectVectorCliCases02(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--mleader-line-cmc-rgb") {
       TestContext context;
       testMLeaderRootFlagFieldOrder(context);
@@ -1478,6 +1488,19 @@ int main(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return kNoDwgObjectVectorCliCase;
+}
+
+int main(int argc, char** argv) {
+    const int dwgObjectVectorCliCases00Result = dwgObjectVectorCliCases00(argc, argv);
+    if (dwgObjectVectorCliCases00Result != kNoDwgObjectVectorCliCase)
+        return dwgObjectVectorCliCases00Result;
+    const int dwgObjectVectorCliCases01Result = dwgObjectVectorCliCases01(argc, argv);
+    if (dwgObjectVectorCliCases01Result != kNoDwgObjectVectorCliCase)
+        return dwgObjectVectorCliCases01Result;
+    const int dwgObjectVectorCliCases02Result = dwgObjectVectorCliCases02(argc, argv);
+    if (dwgObjectVectorCliCases02Result != kNoDwgObjectVectorCliCase)
+        return dwgObjectVectorCliCases02Result;
     TestContext context;
     testAc1018PlusLayerBodyHandleRoles(context);
     testAc1015PlusDimstyleBodyHandleRoles(context);
