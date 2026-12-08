@@ -3102,7 +3102,7 @@ static bool writeBinaryDxfDictionaryByteGroups280To281CliCorpus(
             &&static_cast<unsigned char>(complete[at+1u])
                 ==static_cast<unsigned char>((code>>8)&0xff);
     };
-    for(const auto pair:{std::pair<int,int>{280,1},{281,5}}){
+    for(const auto& pair:{std::pair<int,int>{280,1},{281,5}}){
         if(!codeAt(cursor,pair.first)||cursor+3u>complete.size()
             ||static_cast<unsigned char>(complete[cursor+2u])
                 !=static_cast<unsigned char>(pair.second))return false;
