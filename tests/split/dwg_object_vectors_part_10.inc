@@ -148,9 +148,8 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
     testR2010EmbeddedTableContentLimitsAndReferences(t, frame, codec);
 }
 
-void testR2010EmbeddedTableContentLimitsAndReferences(
-        TestContext& t, const R2010EmbeddedTableFrame& frame,
-        DRW_TextCodec& codec) {
+void testR2010EmbeddedTableOverLimitContentCounts(TestContext& t,
+        const R2010EmbeddedTableFrame& frame, DRW_TextCodec& codec) {
     R2010EmbeddedTableFrame overLimitColumnFrame;
     const bool overLimitColumnBuilt = makeR2010EmbeddedTableFrame(
         overLimitColumnFrame, 1001u);
@@ -405,6 +404,11 @@ void testR2010EmbeddedTableContentLimitsAndReferences(
                  "AC1024 inline TABLE same-instance retry accepts corrected cell custom-item count");
     }
 
+
+}
+
+void testR2010EmbeddedTableOverLimitOwnedRecordCounts(TestContext& t,
+        const R2010EmbeddedTableFrame& frame, DRW_TextCodec& codec) {
     R2010EmbeddedTableFrame overLimitRowCustomItemFrame;
     const bool overLimitRowCustomItemBuilt = makeR2010EmbeddedTableFrame(
         overLimitRowCustomItemFrame, 1u, 1u, 1u, 0u, 0u, 0u, 1u,
@@ -588,6 +592,11 @@ void testR2010EmbeddedTableContentLimitsAndReferences(
                  "AC1024 inline TABLE same-instance retry accepts corrected merged-range count");
     }
 
+
+}
+
+void testR2010EmbeddedTableReferenceProfiles(TestContext& t,
+        const R2010EmbeddedTableFrame& frame, DRW_TextCodec& codec) {
     const auto buildReferenceContentFrame = [](
             R2010EmbeddedTableFrame& referenceFrame,
             std::int32_t contentType, std::uint8_t handleRole) {
@@ -810,6 +819,11 @@ void testR2010EmbeddedTableContentLimitsAndReferences(
             invalidLinkFlagFrame.handleBits,
             "AC1024 TABLE rejects a non-Boolean linked-data flag without poisoning its validated prefix");
 
+
+}
+
+void testR2010EmbeddedTableRemainingBodyCountBounds(TestContext& t,
+        const R2010EmbeddedTableFrame& frame, DRW_TextCodec& codec) {
     const auto checkRejectedColumnCount = [&t, &codec](
         std::uint32_t columnCount, const char* label) {
         R2010EmbeddedTableFrame malformedFrame;
@@ -1134,6 +1148,15 @@ void testR2010EmbeddedTableContentLimitsAndReferences(
         "AC1024 TABLE at-limit but body-impossible cell attribute count vector builds");
     checkRejectedCellAttributeCount(10001u,
         "AC1024 TABLE over-limit cell attribute count rejection vector builds");
+
+}
+void testR2010EmbeddedTableContentLimitsAndReferences(
+        TestContext& t, const R2010EmbeddedTableFrame& frame,
+        DRW_TextCodec& codec) {
+    testR2010EmbeddedTableOverLimitContentCounts(t, frame, codec);
+    testR2010EmbeddedTableOverLimitOwnedRecordCounts(t, frame, codec);
+    testR2010EmbeddedTableReferenceProfiles(t, frame, codec);
+    testR2010EmbeddedTableRemainingBodyCountBounds(t, frame, codec);
 }
 
 
