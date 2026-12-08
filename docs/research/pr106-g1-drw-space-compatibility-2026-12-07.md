@@ -1,12 +1,16 @@
 # PR #106 G1 follow-up: `DRW::Space` compatibility
 
-Status: resolved on 2026-12-07 by restoring the exact P1 `enum Space`
-declaration. The invalid-enum writer fixture was replaced with raw-input
-validation coverage.
+Status: **compatibility decision pending** (reopened by the user on
+2026-12-07). Commit `aeacf5c1b` restores the unfixed enum and moves validation
+to raw integers, which is the recommended baseline-preserving option, but the
+choice between that contract and fixed `int` has not been approved. This note
+records the evidence and decision criteria; do not describe the G1 follow-up
+as closed until that choice is explicit.
 
 ## Finding
 
-P1's installed-header baseline is `afec0642b` and declares:
+The reconciled pre-carve 3.0 baseline (`5f21d5ec1`) and P1's installed-header
+baseline (`afec0642b`) both declare:
 
 ```cpp
 enum Space {
@@ -46,9 +50,10 @@ underlying-type checks should be tied to the actual compiler configuration.
 The only explicit construction of `static_cast<DRW::Space>(2)` found was in
 `tests/dwg_object_vectors_tests.cpp`, in the test "AC1018 TABLE encoder
 rejects invalid entity space without writing". The original unfixed enum has
-only the range 0–1; manufacturing 2 and then loading it as `DRW::Space` is
-outside that range and caused the sanitizer failure. The writer fixture has
-been removed and replaced by a raw parser input control.
+only the values 0–1; `static_cast<DRW::Space>(2)` has undefined behavior under the C++ rule for converting to an unfixed enum
+outside its range. The sanitizer reported an invalid enum load in the writer
+path. The writer fixture has been removed and replaced by a raw parser input
+control.
 
 The typed DXF entity parser checks the raw integer against
 `ModelSpace..PaperSpace` before casting (`src/entities/drw_entities_geometry.cpp`).
@@ -59,24 +64,53 @@ integer before conversion and continues retaining the original group in its
 raw carrier. Hardening controls cover rejection by typed parsing and raw
 preservation on proxy delivery.
 
-## Recommendation and gate
+## Options and recommendation
 
-For G1, restore the exact P1 declaration and treat invalid numeric input as an
-integer until it has passed validation. The writer test that fabricated an
-invalid enum was replaced with raw-input validation controls at the typed and
-proxy parser boundaries. The public writer is not claimed to accept an
-out-of-range value of the unfixed enum.
+**Option A — preserve the baseline declaration.** Keep `enum Space` unfixed,
+as in the pre-carve and P1 headers. Treat external group 67 values as integers
+until range validation succeeds, then construct `DRW::Space`. The public
+writer accepts valid enum values; it does not promise to accept a manufactured
+out-of-range enum. The current branch implements this option provisionally.
 
-If the project instead chooses to make every `int` representable so the public
-writer can reject invalid values, record that as an intentional API/ABI
-contract change. G1 must then be redefined around that contract and qualified
-with old/new consumer tests on Linux GCC, Apple Clang, and Windows MSVC; the
-current Apple size/offset and symbol probes alone are not sufficient.
+**Option B — make `int` representable.** Keep `enum Space : int` so callers can
+form any `int` value and the writer can reject invalid values. This is an
+intentional public type-contract change, even though Apple Clang measured the
+same four-byte size and unchanged field offsets/symbols. Qualify old/new
+consumer use under Linux GCC 13, Apple Clang, and Windows MSVC before treating
+it as ABI-compatible; otherwise version it as a compatibility break.
 
-The compatibility gate is resolved using the recommendation above. Apple
-Clang's probe found the restored declaration retains P1's `unsigned int`
-underlying type and four-byte size. The focused Release build and the
-hardening and DWG object-vector executables pass with the restored declaration.
+Option A is recommended because D6 says to preserve the reconciled 3.0 public
+API and invalid DXF/DWG values arrive as raw integers that can be validated
+before constructing the enum. The raw parser controls now cover typed rejection
+and proxy preservation. The user has reopened G1, so this recommendation does
+not close the gate; keep the compatibility decision pending until the contract
+is explicit.
+
+## Additional standards and compiler evidence
+
+The C++ draft makes an unfixed enum's underlying type implementation-defined
+and requires it to represent its enumerators. For an unfixed enum, the set of
+enum values is based on the minimal-width integer range for those enumerators;
+`static_cast` to an unfixed enum outside that range has undefined behavior.
+For a fixed-underlying enum, the values are the values of the underlying type.
+Thus `enum Space : int` deliberately expands the representable values and
+changes the public type contract, even when size and member offsets happen to
+match on one compiler. References: [C++ enum declarations](https://eel.is/c++draft/dcl.enum)
+and [enum static casts](https://eel.is/c++draft/expr.static.cast).
+
+GCC documents that `-fshort-enums` changes the ABI; the repository does not
+enable it. Microsoft documents `/Zc:enumTypes` as off by default and warns that
+enabling it can change enum size and binary compatibility for affected enums.
+Neither statement proves the default underlying type for this particular enum
+on GCC 13 or MSVC. The current repository evidence has an exact Apple Clang 21
+probe only; GCC 13 and MSVC old/new consumer probes remain required if option B
+is selected. References: [GCC code generation options](https://gcc.gnu.org/onlinedocs/gcc-13.4.0/gcc/Code-Gen-Options.html)
+and [Microsoft `/Zc:enumTypes`](https://learn.microsoft.com/en-us/cpp/build/reference/zc-enumtypes?view=msvc-160).
+
+The exported-symbol and Apple layout probes only rule out observed differences
+on that one target. They do not establish cross-compiler ABI equivalence or
+resolve source-visible differences in `std::underlying_type_t`, integer
+promotion, or the set of values a caller may form.
 
 ## References
 
