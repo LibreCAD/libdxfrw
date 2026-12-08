@@ -46,13 +46,20 @@ function(libdxfrw_check_root_test_adapter_context)
     set(_reader_members
         libdxfrw_symbol_output_tests libdxfrw_dwg_reader_matrix_tests
         libdxfrw_dimassoc_physical_transport_tests libdxfrw_wave1_tests)
+    set(_reader_adapter_context_members
+        libdxfrw_symbol_output_tests libdxfrw_dwg_reader_matrix_tests)
+    if(NOT MSVC)
+        # Non-MSVC Wave1 consumes the shared adapter object. MSVC compiles
+        # dx_iface.cpp in the executable because the test seam changes its
+        # declarations and compile definitions.
+        list(APPEND _reader_adapter_context_members libdxfrw_wave1_tests)
+    endif()
     if(_libdxfrw_root_test_adapters_shared)
         libdxfrw_check_adapter_context(libdxfrw_root_test_adapter
             libdxfrw_dwg_local_roundtrip libdxfrw_dxf_fixture_tests
             libdxfrw_dwg_fixture_tests)
         libdxfrw_check_adapter_context(libdxfrw_reader_test_adapter
-            libdxfrw_symbol_output_tests libdxfrw_dwg_reader_matrix_tests
-            libdxfrw_wave1_tests)
+            ${_reader_adapter_context_members})
     endif()
     foreach(_adapter_consumer IN LISTS _root_members _reader_members)
         if(TARGET ${_adapter_consumer})

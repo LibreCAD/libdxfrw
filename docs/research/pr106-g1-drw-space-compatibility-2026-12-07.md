@@ -1,6 +1,6 @@
 # PR #106 G1 follow-up: `DRW::Space` compatibility
 
-Status: compatibility decision reopened by the user on 2026-12-08. The P2
+Status: compatibility decision reopened by the user on 2026-12-07. The P2
 `enum Space : int` change remains in the branch pending that decision; this
 note records the compatibility evidence and a recommendation, not an approval.
 
