@@ -1714,7 +1714,8 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
 
         const bool parentEncoded = reader.addEncodedEntityFrame(
             source, polylineType, parentHandle,
-            [&polyline, version](dwgBufferW* body, dwgBufferW* handles) {
+            [&polyline, version, firstVertexHandle, lastVertexHandle,
+             sequenceEndHandle](dwgBufferW* body, dwgBufferW* handles) {
                 ScopedDwgLegacyEntityLinks links(body, handles, 0u, 0u);
                 if (!DrwEntityEncodeTestAccess::encodePolyline(
                         polyline, version, body, handles))
