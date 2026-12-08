@@ -50,10 +50,11 @@ underlying-type checks should be tied to the actual compiler configuration.
 The only explicit construction of `static_cast<DRW::Space>(2)` found was in
 `tests/dwg_object_vectors_tests.cpp`, in the test "AC1018 TABLE encoder
 rejects invalid entity space without writing". The original unfixed enum has
-only the values 0–1; `static_cast<DRW::Space>(2)` has undefined behavior under the C++ rule for converting to an unfixed enum
-outside its range. The sanitizer reported an invalid enum load in the writer
-path. The writer fixture has been removed and replaced by a raw parser input
-control.
+only the values 0–1. The project compiles this test as C++17, where an
+out-of-range conversion to an unfixed enum is undefined behavior. Under the
+C++14 N4140 wording the result would instead be unspecified. The sanitizer
+reported an invalid enum load in the writer path. The writer fixture has been
+removed and replaced by a raw parser input control.
 
 The typed DXF entity parser checks the raw integer against
 `ModelSpace..PaperSpace` before casting (`src/entities/drw_entities_geometry.cpp`).
@@ -91,20 +92,28 @@ is explicit.
 The C++ draft makes an unfixed enum's underlying type implementation-defined
 and requires it to represent its enumerators. For an unfixed enum, the set of
 enum values is based on the minimal-width integer range for those enumerators;
-`static_cast` to an unfixed enum outside that range has undefined behavior.
-For a fixed-underlying enum, the values are the values of the underlying type.
-Thus `enum Space : int` deliberately expands the representable values and
-changes the public type contract, even when size and member offsets happen to
-match on one compiler. References: [C++ enum declarations](https://eel.is/c++draft/dcl.enum)
-and [enum static casts](https://eel.is/c++draft/expr.static.cast).
+`static_cast` to an unfixed enum outside that range is undefined behavior in
+C++17 and later. This repository sets `CMAKE_CXX_STANDARD` to 17, and the
+`libdxfrw_dwg_object_vectors_tests` target is explicitly C++17, so the invalid
+`DRW::Space` test cast was undefined in the sanitizer build. C++14's N4140
+draft instead specifies an unspecified result for such a cast; do not
+generalize the C++17 sanitizer finding to C++14 consumers. For a
+fixed-underlying enum, the values are the values of the underlying type. Thus
+`enum Space : int` deliberately expands the representable values and changes
+the public type contract, even when size and member offsets happen to match on
+one compiler. References: [C++17 enum declarations](https://timsong-cpp.github.io/cppwp/n4659/dcl.enum),
+[C++17 enum static casts](https://timsong-cpp.github.io/cppwp/n4659/expr.static.cast), and
+[C++14 N4140 enum static casts](https://timsong-cpp.github.io/cppwp/n4140/expr.post).
 
 GCC documents that `-fshort-enums` changes the ABI; the repository does not
 enable it. Microsoft documents `/Zc:enumTypes` as off by default and warns that
-enabling it can change enum size and binary compatibility for affected enums.
-Neither statement proves the default underlying type for this particular enum
-on GCC 13 or MSVC. The current repository evidence has an exact Apple Clang 21
-probe only; GCC 13 and MSVC old/new consumer probes remain required if option B
-is selected. References: [GCC code generation options](https://gcc.gnu.org/onlinedocs/gcc-13.4.0/gcc/Code-Gen-Options.html)
+it can change size and binary compatibility for enums whose enumerators exceed
+the compiler's previous `int` assumption. That example does not show a size
+change for this `0`/`1` enum, so it is not direct evidence of an MSVC mismatch
+for `DRW::Space`. Neither compiler note proves the default underlying type for
+this enum on GCC 13 or MSVC. The current repository evidence has an exact Apple
+Clang 21 probe only; GCC 13 and MSVC old/new consumer probes remain required if
+option B is selected. References: [GCC code generation options](https://gcc.gnu.org/onlinedocs/gcc-13.4.0/gcc/Code-Gen-Options.html)
 and [Microsoft `/Zc:enumTypes`](https://learn.microsoft.com/en-us/cpp/build/reference/zc-enumtypes?view=msvc-160).
 
 The exported-symbol and Apple layout probes only rule out observed differences
@@ -114,7 +123,9 @@ promotion, or the set of values a caller may form.
 
 ## References
 
+- C++14 draft N4140 `[expr.post]`: <https://timsong-cpp.github.io/cppwp/n4140/expr.post>
 - C++17 draft `[dcl.enum]`: <https://timsong-cpp.github.io/cppwp/n4659/dcl.enum>
+- Current C++ draft `[expr.static.cast]`: <https://eel.is/c++draft/expr.static.cast>
 - GCC `-fshort-enums` ABI warning:
   <https://gcc.gnu.org/onlinedocs/gcc/Code-Gen-Options.html>
 - Microsoft `/Zc:enumTypes` behavior and compatibility warning:
