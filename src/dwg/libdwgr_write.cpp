@@ -2482,8 +2482,12 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         return writer->encodeEntity(child);
     };
     for (auto& v : ent->vertlist) {
-        const auto emittedReactors = qualifyGroupVertices && v->reactorHandles.size() == 1u
-            ? v->reactorHandles : std::vector<std::uint32_t>{};
+        const bool hasEmittedReactor = qualifyGroupVertices
+            && v->reactorHandles.size() == 1u;
+        // Keep the pre-encode snapshot without copying a vector just to retain
+        // its sole element; child encoding may mutate reactorHandles.
+        const std::uint32_t emittedReactorHandle = hasEmittedReactor
+            ? v->reactorHandles.front() : DRW::NoHandle;
         if (!encodePolylineChild(v.get()))
             return fail();
         if (useEntityFrameBatchRollback)
@@ -2494,25 +2498,26 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
                             vertexFrame, v->handle)) {
             return fail();
         }
-        if (qualifyGroupVertices && !emittedReactors.empty()
-            && v->reactorHandles == emittedReactors
+        if (qualifyGroupVertices && hasEmittedReactor
+            && v->reactorHandles.size() == 1u
+            && v->reactorHandles.front() == emittedReactorHandle
             && vertexFrame.version == DRW::AC1021) {
             std::size_t ordinal = 0u;
             bool exactCommonHandles = true;
             for (const auto& occurrence : vertexFrame.occurrences) {
                 if (occurrence.stream != DRW::DwgObjectHandleStream::Handles)
                     continue;
-                if (ordinal <= emittedReactors.size()) {
+                if (ordinal <= 1u) {
                     const auto expected = ordinal == 0u ? ent->handle
-                        : emittedReactors[ordinal - 1u];
+                        : emittedReactorHandle;
                     if (occurrence.token.code != 4u
                         || occurrence.token.reference != expected)
                         exactCommonHandles = false;
                 }
                 ++ordinal;
             }
-            if (exactCommonHandles && ordinal > emittedReactors.size()) {
-                const auto group = emittedReactors.front();
+            if (exactCommonHandles && ordinal > 1u) {
+                const auto group = emittedReactorHandle;
                 if (objectWriter->m_pendingDwgGroupHandles.count(group) == 1u
                     && group != v->handle && group != ent->handle
                     && objectWriter->m_pendingDwgGroupHandles.count(v->handle) == 0u) {
