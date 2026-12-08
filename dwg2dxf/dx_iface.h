@@ -2209,6 +2209,9 @@ private:
         std::vector<DRW_Class>& classes);
     bool registerDxfLayoutClass(DRW::Version version,
         std::vector<DRW_Class>& classes);
+    bool prepareDxfExportHandleRemap(
+        const DRW_Dictionary* sourceImageDictionary,
+        const std::vector<DRW_AssociativeObject>* associativeSourceObjects);
     bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);

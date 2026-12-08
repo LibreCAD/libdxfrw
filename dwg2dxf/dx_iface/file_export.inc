@@ -2814,6 +2814,396 @@ bool dx_iface::registerDxfLayoutClass(DRW::Version v,
         return true;
     }
 
+bool dx_iface::prepareDxfExportHandleRemap(
+        const DRW_Dictionary* sourceImageDictionary,
+        const std::vector<DRW_AssociativeObject>* associativeSourceObjects) {
+    std::map<std::uint32_t, std::uint32_t> handleRemap;
+    const auto registerRemap = [&handleRemap](std::uint32_t source,
+                                               std::uint32_t emitted) {
+        if (source == 0 || emitted == 0)
+            return false;
+        const auto inserted = handleRemap.emplace(source, emitted);
+        return inserted.second || inserted.first->second == emitted;
+    };
+    if (cData->hasNamedObjectDictionary
+        && cData->namedObjectDictionary.handle != 0
+        && cData->namedObjectDictionary.handle != 0xCu
+        && !registerRemap(cData->namedObjectDictionary.handle, 0xCu)) {
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    // The canonical GROUP dictionary is regenerated as D, not serialized as
+    // an ordinary source dictionary. Keep every reference and its explicit
+    // emitted-identity declaration in that same namespace.
+    std::uint32_t sourceGroupDictionary = 0u;
+    if (!validateNamedObjectRootForExport(*cData, "ACAD_GROUP")) {
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    if (cData->hasNamedObjectDictionary) {
+        for (const auto& entry : cData->namedObjectDictionary.m_entries) {
+            if (layoutSymbolKey(entry.m_name) == "ACAD_GROUP")
+                sourceGroupDictionary = entry.m_handle;
+        }
+    }
+    if ((sourceGroupDictionary != 0u
+            && !registerRemap(sourceGroupDictionary, 0xDu))
+        || !dxfW->setGeneratedDictionarySourceHandles(
+            cData->hasNamedObjectDictionary ? cData->namedObjectDictionary.handle : 0u,
+            sourceGroupDictionary)) {
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    if (cData->hasNamedObjectDictionary) {
+        const DRW_Dictionary* groupDictionary = nullptr;
+        if (sourceGroupDictionary != 0u) {
+            const auto source = std::find_if(cData->dictionaries.begin(), cData->dictionaries.end(),
+                [sourceGroupDictionary](const DRW_Dictionary& value) {
+                    return value.handle == sourceGroupDictionary;
+                });
+            if (source == cData->dictionaries.end()) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            groupDictionary = &*source;
+        }
+        // Keep source ownership intact for callbacks/finalization. Only these
+        // two generated records need bounded writer-owned metadata copies;
+        // graph-entry selection remains the existing export projection below.
+        std::size_t nodBytes = 0u, groupBytes = 0u, imageBytes = 0u;
+        std::size_t nodItems = 0u, groupItems = 0u, imageItems = 0u;
+        if (!estimateDictionaryTypedBytes(cData->namedObjectDictionary, nodBytes, nodItems)
+            || (groupDictionary && !estimateDictionaryTypedBytes(*groupDictionary, groupBytes, groupItems))
+            || (sourceImageDictionary && !estimateDictionaryTypedBytes(*sourceImageDictionary, imageBytes, imageItems))
+            || nodBytes > kMaxAdapterDictionaryTypedRetainedBytes
+            || groupBytes > kMaxAdapterDictionaryTypedRetainedBytes - nodBytes
+            || imageBytes > kMaxAdapterDictionaryTypedRetainedBytes - nodBytes - groupBytes
+            || nodItems > kMaxAdapterDictionaryTypedEntries
+            || groupItems > kMaxAdapterDictionaryTypedEntries - nodItems
+            || imageItems > kMaxAdapterDictionaryTypedEntries - nodItems - groupItems) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        try {
+            if (!dxfW->setGeneratedDictionarySourceRecords(
+                    std::make_unique<DRW_Dictionary>(cData->namedObjectDictionary),
+                    groupDictionary ? std::make_unique<DRW_Dictionary>(*groupDictionary) : nullptr,
+                    sourceImageDictionary ? std::make_unique<DRW_Dictionary>(*sourceImageDictionary) : nullptr,
+                    cData->importGeneration)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+        } catch (...) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    const auto remapFixedCollision = [&](std::uint32_t handle) {
+        if (!isFixedDxfHandle(handle))
+            return true;
+        const auto existing = handleRemap.find(handle);
+        if (existing != handleRemap.end())
+            return true;
+        const std::uint32_t replacement = dxfW->allocHandle();
+        if (replacement == 0 || !dxfW->reserveHandle(replacement)
+            || !registerRemap(handle, replacement))
+            return false;
+        return true;
+    };
+    for (const DRW_Dictionary& dictionary : cData->dictionaries) {
+        if (!remapFixedCollision(dictionary.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const auto& definition : cData->underlayDefinitions) {
+        if (definition.first.first != cData->importGeneration)
+            continue;
+        if (!remapFixedCollision(definition.first.second)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_DynamicBlockObject& object : cData->dynamicBlockObjects) {
+        if (!remapFixedCollision(object.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_SpatialFilter& filter : cData->spatialFilters) {
+        if (!remapFixedCollision(filter.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle :
+         m_extensionDictionaryWithDefaultHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionPlaceholderHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_Layout& layout : cData->layouts) {
+        if (!remapFixedCollision(layout.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_PlotSettings& settings : cData->plotSettings) {
+        if (!remapFixedCollision(settings.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_Section& section : cData->sectionRecords) {
+        if (!remapFixedCollision(section.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_UCS& ucs : cData->ucsList) {
+        if (!remapFixedCollision(ucs.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionDictionaryHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_pointCloudExDefinitionHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_pointCloudExReactorHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_pointCloudClassicDefinitionHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_pointCloudClassicReactorHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionXRecordHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionDictionaryVarHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionScaleHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_VisualStyle& style : cData->visualStyles) {
+        if (!remapFixedCollision(style.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const DRW_SortEntsTable& table : cData->sortEntsTables) {
+        if (!remapFixedCollision(table.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionMLineStyleHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionMLeaderStyleHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionRenderSettingsHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_backgroundHandlesToWrite) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_sunHandlesToWrite) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_liveSectionHandlesToWrite) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_dxfMaterialHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const std::uint32_t handle : m_extensionMaterialHandles) {
+        if (!remapFixedCollision(handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    if (associativeSourceObjects != nullptr) {
+        for (const DRW_AssociativeObject& object :
+             *associativeSourceObjects) {
+            const std::uint32_t sourceHandle = object.handle;
+            // Store an explicit source->planned identity for every admitted
+            // associative record. Fixed structural collisions receive a
+            // replacement; noncolliding identities remain stable.
+            if (handleRemap.count(sourceHandle) != 0u
+                || !remapFixedCollision(sourceHandle)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            const auto planned = handleRemap.find(sourceHandle);
+            if (planned == handleRemap.end()
+                && !registerRemap(sourceHandle, sourceHandle)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+        }
+    }
+    std::unordered_set<std::uint32_t> rawEntityHandles;
+    const auto reserveRawEntities = [this, &rawEntityHandles](
+            const dx_ifaceBlock* block) {
+        if (block == nullptr)
+            return true;
+        std::size_t previousIndex = 0;
+        bool first = true;
+        for (const dx_ifaceRawEntityEvent& event : block->rawEntities) {
+            const DRW_RawDxfObject& entity = event.record;
+            if (event.typedEntityIndex > block->ent.size()
+                || (!first && event.typedEntityIndex < previousIndex)
+                || entity.handle == 0 || entity.handle == DRW::NoHandle
+                || isFixedDxfHandle(entity.handle)
+                || !rawEntityHandles.insert(entity.handle).second
+                || dxfW->isReservedHandle(entity.handle)
+                || !dxfW->reserveHandle(entity.handle))
+                return false;
+            first = false;
+            previousIndex = event.typedEntityIndex;
+        }
+        return true;
+    };
+    if (!reserveRawEntities(cData->mBlock)) {
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    for (const dx_ifaceBlock* block : cData->blocks) {
+        if (!reserveRawEntities(block)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+
+    if (!rawEntityHandles.empty()) {
+        const auto inspectTypedEntityCollisions = [&rawEntityHandles](
+                const std::list<DRW_Entity*>& entities) {
+            for (const DRW_Entity* entity : entities) {
+                if (entity != nullptr && entity->handle != 0
+                    && entity->handle != DRW::NoHandle
+                    && rawEntityHandles.count(entity->handle) != 0u)
+                    return false;
+            }
+            return true;
+        };
+        if ((cData->mBlock != nullptr
+                && !inspectTypedEntityCollisions(cData->mBlock->ent))) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        for (const dx_ifaceBlock* block : cData->blocks) {
+            if (block != nullptr
+                && !inspectTypedEntityCollisions(block->ent)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+        }
+    }
+    std::unordered_set<std::uint32_t>().swap(rawEntityHandles);
+    dxfW->setHandleRemap(std::move(handleRemap));
+    return true;
+}
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
@@ -4919,390 +5309,9 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         }
     }
     std::unordered_set<std::uint32_t>().swap(proxyHandles);
-    std::map<std::uint32_t, std::uint32_t> handleRemap;
-    const auto registerRemap = [&handleRemap](std::uint32_t source,
-                                               std::uint32_t emitted) {
-        if (source == 0 || emitted == 0)
-            return false;
-        const auto inserted = handleRemap.emplace(source, emitted);
-        return inserted.second || inserted.first->second == emitted;
-    };
-    if (cData->hasNamedObjectDictionary
-        && cData->namedObjectDictionary.handle != 0
-        && cData->namedObjectDictionary.handle != 0xCu
-        && !registerRemap(cData->namedObjectDictionary.handle, 0xCu)) {
-        delete dxfW;
-        dxfW = nullptr;
+    if (!prepareDxfExportHandleRemap(
+            sourceImageDictionary, associativeSourceObjects))
         return false;
-    }
-    // The canonical GROUP dictionary is regenerated as D, not serialized as
-    // an ordinary source dictionary. Keep every reference and its explicit
-    // emitted-identity declaration in that same namespace.
-    std::uint32_t sourceGroupDictionary = 0u;
-    if (!validateNamedObjectRootForExport(*cData, "ACAD_GROUP")) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    if (cData->hasNamedObjectDictionary) {
-        for (const auto& entry : cData->namedObjectDictionary.m_entries) {
-            if (layoutSymbolKey(entry.m_name) == "ACAD_GROUP")
-                sourceGroupDictionary = entry.m_handle;
-        }
-    }
-    if ((sourceGroupDictionary != 0u
-            && !registerRemap(sourceGroupDictionary, 0xDu))
-        || !dxfW->setGeneratedDictionarySourceHandles(
-            cData->hasNamedObjectDictionary ? cData->namedObjectDictionary.handle : 0u,
-            sourceGroupDictionary)) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    if (cData->hasNamedObjectDictionary) {
-        const DRW_Dictionary* groupDictionary = nullptr;
-        if (sourceGroupDictionary != 0u) {
-            const auto source = std::find_if(cData->dictionaries.begin(), cData->dictionaries.end(),
-                [sourceGroupDictionary](const DRW_Dictionary& value) {
-                    return value.handle == sourceGroupDictionary;
-                });
-            if (source == cData->dictionaries.end()) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            groupDictionary = &*source;
-        }
-        // Keep source ownership intact for callbacks/finalization. Only these
-        // two generated records need bounded writer-owned metadata copies;
-        // graph-entry selection remains the existing export projection below.
-        std::size_t nodBytes = 0u, groupBytes = 0u, imageBytes = 0u;
-        std::size_t nodItems = 0u, groupItems = 0u, imageItems = 0u;
-        if (!estimateDictionaryTypedBytes(cData->namedObjectDictionary, nodBytes, nodItems)
-            || (groupDictionary && !estimateDictionaryTypedBytes(*groupDictionary, groupBytes, groupItems))
-            || (sourceImageDictionary && !estimateDictionaryTypedBytes(*sourceImageDictionary, imageBytes, imageItems))
-            || nodBytes > kMaxAdapterDictionaryTypedRetainedBytes
-            || groupBytes > kMaxAdapterDictionaryTypedRetainedBytes - nodBytes
-            || imageBytes > kMaxAdapterDictionaryTypedRetainedBytes - nodBytes - groupBytes
-            || nodItems > kMaxAdapterDictionaryTypedEntries
-            || groupItems > kMaxAdapterDictionaryTypedEntries - nodItems
-            || imageItems > kMaxAdapterDictionaryTypedEntries - nodItems - groupItems) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        try {
-            if (!dxfW->setGeneratedDictionarySourceRecords(
-                    std::make_unique<DRW_Dictionary>(cData->namedObjectDictionary),
-                    groupDictionary ? std::make_unique<DRW_Dictionary>(*groupDictionary) : nullptr,
-                    sourceImageDictionary ? std::make_unique<DRW_Dictionary>(*sourceImageDictionary) : nullptr,
-                    cData->importGeneration)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        } catch (...) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    const auto remapFixedCollision = [&](std::uint32_t handle) {
-        if (!isFixedDxfHandle(handle))
-            return true;
-        const auto existing = handleRemap.find(handle);
-        if (existing != handleRemap.end())
-            return true;
-        const std::uint32_t replacement = dxfW->allocHandle();
-        if (replacement == 0 || !dxfW->reserveHandle(replacement)
-            || !registerRemap(handle, replacement))
-            return false;
-        return true;
-    };
-    for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-        if (!remapFixedCollision(dictionary.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const auto& definition : cData->underlayDefinitions) {
-        if (definition.first.first != cData->importGeneration)
-            continue;
-        if (!remapFixedCollision(definition.first.second)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_DynamicBlockObject& object : cData->dynamicBlockObjects) {
-        if (!remapFixedCollision(object.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_SpatialFilter& filter : cData->spatialFilters) {
-        if (!remapFixedCollision(filter.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle :
-         m_extensionDictionaryWithDefaultHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionPlaceholderHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_Layout& layout : cData->layouts) {
-        if (!remapFixedCollision(layout.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_PlotSettings& settings : cData->plotSettings) {
-        if (!remapFixedCollision(settings.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_Section& section : cData->sectionRecords) {
-        if (!remapFixedCollision(section.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_UCS& ucs : cData->ucsList) {
-        if (!remapFixedCollision(ucs.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionDictionaryHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudExDefinitionHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudExReactorHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudClassicDefinitionHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudClassicReactorHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionXRecordHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionDictionaryVarHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionScaleHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_VisualStyle& style : cData->visualStyles) {
-        if (!remapFixedCollision(style.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_SortEntsTable& table : cData->sortEntsTables) {
-        if (!remapFixedCollision(table.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionMLineStyleHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionMLeaderStyleHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionRenderSettingsHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_backgroundHandlesToWrite) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_sunHandlesToWrite) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_liveSectionHandlesToWrite) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_dxfMaterialHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionMaterialHandles) {
-        if (!remapFixedCollision(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    if (associativeSourceObjects != nullptr) {
-        for (const DRW_AssociativeObject& object :
-             *associativeSourceObjects) {
-            const std::uint32_t sourceHandle = object.handle;
-            // Store an explicit source->planned identity for every admitted
-            // associative record. Fixed structural collisions receive a
-            // replacement; noncolliding identities remain stable.
-            if (handleRemap.count(sourceHandle) != 0u
-                || !remapFixedCollision(sourceHandle)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            const auto planned = handleRemap.find(sourceHandle);
-            if (planned == handleRemap.end()
-                && !registerRemap(sourceHandle, sourceHandle)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        }
-    }
-    std::unordered_set<std::uint32_t> rawEntityHandles;
-    const auto reserveRawEntities = [this, &rawEntityHandles](
-            const dx_ifaceBlock* block) {
-        if (block == nullptr)
-            return true;
-        std::size_t previousIndex = 0;
-        bool first = true;
-        for (const dx_ifaceRawEntityEvent& event : block->rawEntities) {
-            const DRW_RawDxfObject& entity = event.record;
-            if (event.typedEntityIndex > block->ent.size()
-                || (!first && event.typedEntityIndex < previousIndex)
-                || entity.handle == 0 || entity.handle == DRW::NoHandle
-                || isFixedDxfHandle(entity.handle)
-                || !rawEntityHandles.insert(entity.handle).second
-                || dxfW->isReservedHandle(entity.handle)
-                || !dxfW->reserveHandle(entity.handle))
-                return false;
-            first = false;
-            previousIndex = event.typedEntityIndex;
-        }
-        return true;
-    };
-    if (!reserveRawEntities(cData->mBlock)) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    for (const dx_ifaceBlock* block : cData->blocks) {
-        if (!reserveRawEntities(block)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-
-    if (!rawEntityHandles.empty()) {
-        const auto inspectTypedEntityCollisions = [&rawEntityHandles](
-                const std::list<DRW_Entity*>& entities) {
-            for (const DRW_Entity* entity : entities) {
-                if (entity != nullptr && entity->handle != 0
-                    && entity->handle != DRW::NoHandle
-                    && rawEntityHandles.count(entity->handle) != 0u)
-                    return false;
-            }
-            return true;
-        };
-        if ((cData->mBlock != nullptr
-                && !inspectTypedEntityCollisions(cData->mBlock->ent))) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        for (const dx_ifaceBlock* block : cData->blocks) {
-            if (block != nullptr
-                && !inspectTypedEntityCollisions(block->ent)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        }
-    }
-    std::unordered_set<std::uint32_t>().swap(rawEntityHandles);
-    dxfW->setHandleRemap(std::move(handleRemap));
     for (const DRW_Section& section : cData->sectionRecords) {
         const std::uint32_t emittedHandle =
             dxfW->remapHandle(section.handle);
