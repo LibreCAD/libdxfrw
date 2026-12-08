@@ -31,7 +31,7 @@ AREAS = {
     "tools_py": lambda p: p.startswith("tools/") and p.endswith(".py"),
 }
 RESEARCH = ("metadata/",)
-FUNC_LIMITS = (150, 1000)
+FUNC_LIMITS = (150, 400, 1000)
 FILE_LIMIT = 2500
 HEAD_STOP = re.compile(r"^(template\s*<.*?>\s*)?(typedef\s+)?(class|struct|union|namespace|extern)\b")
 
@@ -209,6 +209,24 @@ def measure(window: int) -> dict:
         res[key]["lines_in_ge_1000"] = sum(f[0] for f in sel if f[0] >= 1000)
         res[key]["top"] = [{"lines": f[0], "path": f[1], "line": f[2], "head": f[3]}
                            for f in sel[:20]]
+    size_histogram = {"areas": {}, "files": {}}
+    for area in ("src", "dwg2dxf", "tests"):
+        area_functions = [f for f in longest if f[4] == area]
+        size_histogram["areas"][area] = {
+            "functions": len(area_functions),
+            **{f"ge_{limit}": sum(1 for f in area_functions if f[0] >= limit)
+               for limit in FUNC_LIMITS},
+        }
+        paths = sorted({f[1] for f in area_functions})
+        for path in paths:
+            file_functions = [f for f in area_functions if f[1] == path]
+            counts = {f"ge_{limit}": sum(1 for f in file_functions if f[0] >= limit)
+                      for limit in FUNC_LIMITS}
+            if counts["ge_150"]:
+                size_histogram["files"][path] = {
+                    "functions": len(file_functions), **counts,
+                }
+    res["function_size_histogram"] = size_histogram
     res["duplication_src_dwg2dxf"] = duplication(
         {p: l for p, l in norm_src.items()}, window)
     res["duplication_tests"] = duplication(norm_tests, window)
