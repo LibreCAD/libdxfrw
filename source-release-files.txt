@@ -218,7 +218,9 @@ src/drw_interface.h
 src/drw_objects.h
 src/drw_objects_part_1.h
 src/drw_objects_part_2.h
+src/drw_objects_part_2b.h
 src/drw_objects_part_3.h
+src/drw_objects_part_3b.h
 src/drw_objects_part_4.h
 src/dwg/libdwgr_detail.h
 src/dwg/libdwgr_objects.cpp

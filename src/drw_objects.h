@@ -65,7 +65,9 @@ class dwgRW;
 #define LIBDXFRW_DRW_OBJECTS_ASSEMBLING 1
 #include "drw_objects_part_1.h"
 #include "drw_objects_part_2.h"
+#include "drw_objects_part_2b.h"
 #include "drw_objects_part_3.h"
+#include "drw_objects_part_3b.h"
 #include "drw_objects_part_4.h"
 
 #undef LIBDXFRW_DRW_OBJECTS_ASSEMBLING

@@ -125,7 +125,9 @@ library_include_HEADERS = \
     drw_objects.h \
     drw_objects_part_1.h \
     drw_objects_part_2.h \
+    drw_objects_part_2b.h \
     drw_objects_part_3.h \
+    drw_objects_part_3b.h \
     drw_objects_part_4.h \
     libdwgr.h \
     libdxfrw.h
