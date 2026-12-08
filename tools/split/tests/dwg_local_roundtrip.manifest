@@ -1,5 +1,10 @@
 source: tests/dwg_local_roundtrip_tests.cpp
 baseline: 61cea68f2
+refactored: verifyLocalDwgWrittenEntityProfiles
+refactored: verifyLocalDwgWrittenObjectProfiles
+refactored: verifyLocalDwgReadEntityProfiles
+refactored: verifyLocalDwgReadObjectProfiles
+refactored: runLocalDwgVersionRoundTrips
 prelude: 0
 limit: 2500
 tests/split/dwg_local_roundtrip_part_00.inc: 1-2182
