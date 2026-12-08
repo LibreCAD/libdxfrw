@@ -2951,6 +2951,7 @@ private:
             cData->typedEntityCaptureFailed = true;
         }
     }
+    void clearExtensionGraphOutputs();
     bool prepareExtensionObjectGraph(dx_data* data,
                                      bool includeNamedObjectRoot);
     bool hasUnchangedDwgDbColorEedDependencies(const dx_data& data) const noexcept;

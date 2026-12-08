@@ -101,16 +101,7 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
-bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
-                                           bool includeNamedObjectRoot) {
-    if (m_selectedDwgAssociativeSource != nullptr
-        && (data != m_selectedDwgAssociativeSource
-            || !hasUnchangedSelectedDwgAssociativeNetworks())) {
-        m_extensionGraphFailure = ExtensionGraphFailure::InvalidGraph;
-        m_extensionGraphFailureDetail =
-            "selected associative root source/projection changed before graph planning";
-        return false;
-    }
+void dx_iface::clearExtensionGraphOutputs() {
     m_extensionDictionaryHandles.clear();
     m_extensionDictionaryOwnerSources.clear();
     m_extensionDictionaryOwnerSourceOwner = nullptr;
@@ -194,8 +185,6 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
     m_dwgDictionaryDefaultOutputSourceVersion = DRW::UNKNOWNV;
     m_dwgDictionaryDefaultOutputGeneration = 0u;
     m_dwgDictionaryDefaultOutputInspected = false;
-    m_ac1027DefaultLayerInspected = false;
-    m_ac1024DefaultLayersInspected = false;
     m_extensionCellStyleMapHandles.clear();
     m_extensionTableStyleBaseIds.clear();
     m_extensionDetailViewStyleHandles.clear();
@@ -205,6 +194,21 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
     m_extensionWipeoutVariablesHandles.clear();
     m_extensionSunStudyHandles.clear();
     m_extensionRenderSettingsHandles.clear();
+}
+
+bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
+                                           bool includeNamedObjectRoot) {
+    if (m_selectedDwgAssociativeSource != nullptr
+        && (data != m_selectedDwgAssociativeSource
+            || !hasUnchangedSelectedDwgAssociativeNetworks())) {
+        m_extensionGraphFailure = ExtensionGraphFailure::InvalidGraph;
+        m_extensionGraphFailureDetail =
+            "selected associative root source/projection changed before graph planning";
+        return false;
+    }
+    clearExtensionGraphOutputs();
+    m_ac1027DefaultLayerInspected = false;
+    m_ac1024DefaultLayersInspected = false;
     m_dwgRenderSettingsInspected = false;
     m_extensionGraphStats = {};
     m_extensionGraphFailure = ExtensionGraphFailure::None;
@@ -218,98 +222,7 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
             ExtensionGraphFailure reason = ExtensionGraphFailure::InvalidGraph,
             const std::string& detail = std::string()) {
         // No partial traversal result may leak into a later export attempt.
-        m_extensionDictionaryHandles.clear();
-        m_extensionDictionaryOwnerSources.clear();
-        m_extensionDictionaryOwnerSourceOwner = nullptr;
-        m_extensionDictionaryOwnerSourceGeneration = 0u;
-        m_extensionAssociativeHandles.clear();
-        m_extensionBlockRepresentationDataHandles.clear();
-        m_extensionBlockRepresentationDataSources.clear();
-        m_extensionBlockRepresentationDataOutputInspected = false;
-        m_extensionBlockRepresentationDataOutputDebug = false;
-        m_dxfAssociativeGeometrySources.clear();
-        m_dxfAssociativeGeometryOutputProofs.clear();
-        m_dxfAssociativeGeometrySourceOwner = nullptr;
-        m_dxfAssociativeGeometrySourceGeneration = 0u;
-        m_dxfAssociativeGeometrySourceBytes = 0u;
-        m_dxfAssociativeGeometryOutputInspected = false;
-        m_dxfAssociativeValueSources.clear();
-        m_dxfAssociativeValueOutputProofs.clear();
-        m_dxfAssociativeValueSourceOwner = nullptr;
-        m_dxfAssociativeValueSourceGeneration = 0u;
-        m_dxfAssociativeValueSourceBytes = 0u;
-        m_dxfAssociativeValueOutputInspected = false;
-        m_dwgAssociativeVariableSources.clear();
-        m_dwgAssociativeVariableNetworks.clear();
-        m_dwgAssociativeVariableDictionaries.clear();
-        m_dwgAssociativeVariableOutputProofs.clear();
-        m_dwgAssociativeVariableGraphOutputProofs.clear();
-        m_dwgAssociativeVariableSourceOwner = nullptr;
-        m_dwgAssociativeVariableSourceGeneration = 0u;
-        m_dwgAssociativeVariableSourceBytes = 0u;
-        m_dwgAssociativeVariableOutputVersion = DRW::UNKNOWNV;
-        m_dwgAssociativeVariableOutputBinary = false;
-        m_dwgAssociativeVariablesInspected = false;
-        m_dwgAssociativeDimensionDependencies.clear();
-        m_dwgAssociativeDimensionDependencyOutputProofs.clear();
-        m_dwgAssociativeDimensionDependencySourceOwner = nullptr;
-        m_dwgAssociativeDimensionDependencySourceGeneration = 0u;
-        m_dwgAssociativeDimensionDependencySourceBytes = 0u;
-        m_dwgAssociativeDimensionDependencyOutputVersion = DRW::UNKNOWNV;
-        m_dwgAssociativeDimensionDependencyOutputBinary = false;
-        m_dwgAssociativeDimensionDependenciesInspected = false;
-        m_extensionDictionaryWithDefaultHandles.clear();
-        m_extensionPlaceholderHandles.clear();
-        m_extensionXRecordHandles.clear();
-        m_extensionDictionaryVarHandles.clear();
-        m_customDxfDictionaryVarHandles.clear();
-        m_extensionScaleHandles.clear();
-        m_extensionMLineStyleHandles.clear();
-        m_extensionMLeaderStyleHandles.clear();
-        m_extensionVisualStyleHandles.clear();
-        m_extensionDbColorHandles.clear();
-        m_extensionMaterialHandles.clear();
-        m_extensionMaterialSources.clear();
-        m_extensionMaterialDictionaryHandles.clear();
-        m_extensionMaterialDictionaries.clear();
-        m_extensionMaterialSourceOwner = nullptr;
-        m_extensionMaterialSourceVersion = DRW::UNKNOWNV;
-        m_extensionMaterialSourceGeneration = 0u;
-        m_extensionMaterialSourceBytes = 0u;
-        m_extensionTableStyleHandles.clear();
-        m_dwgTableStyleOutputSources.clear();
-        m_dwgTableStyleDictionarySources.clear();
-        m_dwgTableStyleCellMapDictionarySources.clear();
-        m_dwgTableStyleCellMapSources.clear();
-        m_dwgTableStyleNamedObjectDictionarySource = DRW_Dictionary{};
-        m_dwgTableStyleRootSourceCaptured = false;
-        m_dwgTableStyleOutputSourceOwner = nullptr;
-        m_dwgTableStyleOutputSourceVersion = DRW::UNKNOWNV;
-        m_dwgTableStyleOutputSourceGeneration = 0u;
-        m_dwgTableStylesInspected = false;
-        m_dwgDetailViewStyleOutputSources.clear();
-        m_dwgSectionViewStyleOutputSources.clear();
-        m_dwgModelDocViewStyleDictionarySources.clear();
-        m_dwgModelDocViewStyleXRecordSources.clear();
-        m_dwgModelDocViewStyleNamedObjectDictionarySource = DRW_Dictionary{};
-        m_dwgModelDocViewStyleOutputOwner = nullptr;
-        m_dwgModelDocViewStyleOutputGeneration = 0u;
-        m_dwgModelDocViewStyleRootCaptured = false;
-        m_dwgModelDocViewStylesInspected = false;
-        m_dwgDictionaryDefaultOutputSources.clear();
-        m_dwgDictionaryDefaultOutputSourceOwner = nullptr;
-        m_dwgDictionaryDefaultOutputSourceVersion = DRW::UNKNOWNV;
-        m_dwgDictionaryDefaultOutputGeneration = 0u;
-        m_dwgDictionaryDefaultOutputInspected = false;
-        m_extensionCellStyleMapHandles.clear();
-        m_extensionTableStyleBaseIds.clear();
-        m_extensionDetailViewStyleHandles.clear();
-        m_extensionSectionViewStyleHandles.clear();
-        m_extensionPlotSettingsHandles.clear();
-        m_extensionRasterVariablesHandles.clear();
-        m_extensionWipeoutVariablesHandles.clear();
-        m_extensionSunStudyHandles.clear();
-        m_extensionRenderSettingsHandles.clear();
+        clearExtensionGraphOutputs();
         if (m_extensionGraphFailure == ExtensionGraphFailure::None) {
             m_extensionGraphFailure = reason;
             if (!detail.empty()) {
