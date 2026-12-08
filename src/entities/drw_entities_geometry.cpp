@@ -54,10 +54,6 @@
 
 
 namespace {
-bool appendHexBytesChecked(std::string& destination, std::string_view hex,
-                           std::size_t maxSize);
-}
-namespace {
 bool readProxyEntityOptionalBitLong(dwgBuffer& buffer, std::uint64_t endBit,
                                     bool& present, std::int32_t& value);
 }
@@ -76,39 +72,6 @@ bool readBoundedDwgObjectId(dwgBuffer& buffer, std::uint64_t endBit,
 }
 namespace {
 int proxyEntityDxfCode(std::uint8_t handleCode);
-}
-
-namespace {
-bool appendHexBytesChecked(std::string& destination, std::string_view hex,
-                           std::size_t maxSize){
-    if ((hex.size() & 1u) != 0u || destination.size() > maxSize)
-        return false;
-    const std::size_t byteCount = hex.size() / 2u;
-    if (byteCount > maxSize - destination.size()
-        || byteCount > static_cast<std::size_t>(std::numeric_limits<int>::max()))
-        return false;
-
-    const std::size_t originalSize = destination.size();
-    const std::size_t newSize = originalSize + byteCount;
-    if (newSize > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        || !DRW::reserve(destination, static_cast<int>(newSize)))
-        return false;
-    try {
-        for (std::size_t i = 0; i < hex.size(); i += 2u) {
-            const int hi = hexNibble(hex[i]);
-            const int lo = hexNibble(hex[i + 1u]);
-            if (hi < 0 || lo < 0) {
-                destination.resize(originalSize);
-                return false;
-            }
-            destination.push_back(static_cast<char>((hi << 4) | lo));
-        }
-    } catch (...) {
-        destination.resize(originalSize);
-        return false;
-    }
-    return true;
-}
 }
 
 namespace {

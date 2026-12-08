@@ -143,6 +143,8 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgbuffer.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgbufferw.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_body.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter_helpers.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/operation_error_mapping.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwghatchboundary.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgheadersection.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgobjectframe.h"

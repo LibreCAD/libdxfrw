@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "dwgwriter24.h"
+#include "dwgwriter_helpers.h"
 #include "dwgutil.h"
 #include "dwgbuffer.h"
 #include "dwg_fixed_handles.h"
@@ -25,13 +26,6 @@
 #include <new>
 
 namespace {
-static std::string toUpperCase(const std::string& s) {
-    std::string r = s;
-    for (auto& c : r)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return r;
-}
-
 // ODA §20.1 and the AC1024 ODA resave place the absent-string bit directly
 // after this complete empty DICTIONARY body; its owner can start unaligned.
 // Keep other dictionary shapes on their existing framing path.
@@ -456,7 +450,8 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
         auto* text = dynamic_cast<DRW_Text*>(ent);
         if (text != nullptr && text->styleH.ref == 0u && text->styleH.ref64 == 0u
             && !text->style.empty()) {
-            const auto styleIt = m_writingCtx.styleMap.find(toUpperCase(text->style));
+            const auto styleIt = m_writingCtx.styleMap.find(
+                drw_detail::toUpperCase(text->style));
             if (styleIt != m_writingCtx.styleMap.end()) {
                 if (styleTargetKind(styleIt->second) == StyleTargetKind::Shape)
                     return false;
@@ -510,7 +505,8 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     if (ent->eType == DRW::MLINE) {
         auto *mline = dynamic_cast<DRW_MLine *>(ent);
         if (mline != nullptr && mline->styleHandle == 0 && !mline->styleName.empty()) {
-            if (auto styleIt = m_writingCtx.mlineStyleMap.find(toUpperCase(mline->styleName));
+            if (auto styleIt = m_writingCtx.mlineStyleMap.find(
+                    drw_detail::toUpperCase(mline->styleName));
                 styleIt != m_writingCtx.mlineStyleMap.end())
                 mline->styleHandle = styleIt->second;
         }

@@ -50,6 +50,7 @@ bool drwHasEncodableDwgVportAngles(const DRW_Vport& entity) noexcept;
 bool drwHasEncodableDwgViewTwist(const DRW_View& entity) noexcept;
 
 #include "dwgwriter15_detail.h"
+#include "dwgwriter_helpers.h"
 
 using drw_detail::isReplayableCustomRawEntity;
 using drw_detail::isReplayableFixedModelerBodyRawEntity;
@@ -366,27 +367,6 @@ void putAuxRS(std::vector<std::uint8_t>& v, std::uint16_t x) {
     v.push_back(static_cast<std::uint8_t>(x >> 8));
 }
 
-double headerDoubleVar(const DRW_Header *header, const std::string& key) {
-    if (header == nullptr)
-        return 0.0;
-    auto it = header->vars.find(key);
-    if (it == header->vars.end() || it->second == nullptr
-        || it->second->type() != DRW_Variant::DOUBLE) {
-        return 0.0;
-    }
-    return it->second->d_val();
-}
-
-bool putAuxDate(std::vector<std::uint8_t>& v, double stored) {
-    std::int32_t day = 0;
-    std::int32_t msec = 0;
-    if (!dwgHeaderTime::split(stored, day, msec))
-        return false;
-    putAuxRL(v, static_cast<std::uint32_t>(day));
-    putAuxRL(v, static_cast<std::uint32_t>(msec));
-    return true;
-}
-
 std::vector<std::uint8_t> buildR2000AuxHeaderContent(const DRW_Header *header) {
     constexpr std::uint16_t rawVersion = 23;  // AC1015
     std::vector<std::uint8_t> v;
@@ -414,8 +394,10 @@ std::vector<std::uint8_t> buildR2000AuxHeaderContent(const DRW_Header *header) {
     for (int i = 0; i < 5; ++i)
         putAuxRL(v, 0);
 
-    if (!putAuxDate(v, headerDoubleVar(header, "TDCREATE"))
-        || !putAuxDate(v, headerDoubleVar(header, "TDUPDATE")))
+    if (!drw_detail::putAuxDate(
+            v, drw_detail::headerDoubleVar(header, "TDCREATE"), putAuxRL)
+        || !drw_detail::putAuxDate(
+            v, drw_detail::headerDoubleVar(header, "TDUPDATE"), putAuxRL))
         return {};
 
     const std::uint32_t handSeed = header ? header->getHandSeed() : 0;

@@ -22,6 +22,7 @@
 
 #include "dwgsafety.h"
 #include "dwgutil.h"
+#include "dwgwriter_helpers.h"
 
 namespace dwgWriterLayoutValidation {
 namespace {
@@ -72,16 +73,6 @@ void putRLL(std::vector<std::uint8_t>& bytes, std::uint64_t value) {
     putRL(bytes, static_cast<std::uint32_t>(value >> 32));
 }
 
-void appendUtf16Name(std::vector<std::uint8_t>& bytes,
-                     const std::string& name) {
-    for (const unsigned char character : name) {
-        bytes.push_back(character);
-        bytes.push_back(0);
-    }
-    bytes.push_back(0);
-    bytes.push_back(0);
-}
-
 std::vector<std::uint8_t> buildR2007PageMap(
         const std::vector<R2007Page>& pages) {
     std::vector<std::uint8_t> bytes;
@@ -120,7 +111,7 @@ std::vector<std::uint8_t> buildR2007SectionMap(
             putRLL(bytes, 0);
             putRLL(bytes, section.encoding);
             putRLL(bytes, section.pages.size());
-            appendUtf16Name(bytes, section.name);
+            drw_detail::appendUtf16Name(bytes, section.name);
             for (const R2007SectionPage& page : section.pages) {
                 putRLL(bytes, page.startOffset);
                 putRLL(bytes, page.pageSize);

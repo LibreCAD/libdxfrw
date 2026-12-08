@@ -23,6 +23,7 @@
 #include "dwg_verified_line_layer_source.h"
 #include "intern/dwg_table_model.h"
 #include "dwgsafety.h"
+#include "dwgwriter_helpers.h"
 #include "proxygraphicdecoder.h"
 #include "dwgheadersection.h"
 #include <algorithm>
@@ -52,18 +53,6 @@ namespace {
 // DWG control-object layouts do not use one common count field.  The
 // listed controls encode numEntries as FIELD_BS; the remaining controls
 // use FIELD_BL (dwg.spec control-object definitions).
-bool controlEntryCountUsesBitShort(std::int16_t objectType) {
-  switch (objectType) {
-  case DRW::DwgLTypeControlObjectType:
-  case DRW::DwgUcsControlObjectType:
-  case DRW::DwgVPortControlObjectType:
-  case DRW::DwgDimStyleControlObjectType:
-    return true;
-  default:
-    return false;
-  }
-}
-
 bool controlHasPhantomEntries(std::int16_t objectType) {
   return objectType == DRW::DwgBlockControlObjectType ||
          objectType == DRW::DwgLTypeControlObjectType;
@@ -2429,7 +2418,7 @@ bool DRW_ObjControl::parseDwg(DRW::Version version, dwgBuffer *buf,
              && version >= DRW::AC1012 && objSize != 0u) {
     countRead = readUcsControlCount(*buf, version, bodyEndBit, rawNumEntries);
   } else {
-    countRead = controlEntryCountUsesBitShort(oType)
+    countRead = drw_detail::controlEntryCountUsesBitShort(oType)
         ? readControlBitShort(*buf, bodyEndBit, rawNumEntries)
         : readControlBitLong(*buf, bodyEndBit, rawNumEntries);
   }

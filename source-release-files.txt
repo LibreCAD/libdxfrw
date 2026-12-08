@@ -324,6 +324,7 @@ src/intern/dwgwriter27.cpp
 src/intern/dwgwriter27.h
 src/intern/dwgwriter32.cpp
 src/intern/dwgwriter32.h
+src/intern/dwgwriter_helpers.h
 src/intern/dwgwriterlayoutvalidation.cpp
 src/intern/dwgwriterlayoutvalidation.h
 src/intern/dx_ac1027_material_wire.h
@@ -370,6 +371,7 @@ src/intern/dxfviewucs.h
 src/intern/dxfwholesource.h
 src/intern/dxfwriter.cpp
 src/intern/dxfwriter.h
+src/intern/operation_error_mapping.h
 src/intern/proxygraphicdecoder.cpp
 src/intern/proxygraphicdecoder.h
 src/intern/rscodec.cpp

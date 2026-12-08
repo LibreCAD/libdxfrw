@@ -15,6 +15,7 @@
 #define DWGWRITER15_DETAIL_H
 
 #include "dwgwriter15.h"
+#include "dwgwriter_helpers.h"
 #include "dwgsafety.h"
 
 #include <array>
@@ -109,8 +110,6 @@ dwgHandle makeSoftOwner(std::uint32_t ref);
 dwgHandle makeOwnHandle(std::uint32_t ref);
 
 dwgHandle makeHardOwner(std::uint32_t ref);
-
-std::string toUpperCase(const std::string& s);
 
 bool emitRecordPreamble(dwgBufferW& body, DRW::Version version,
                                 std::uint16_t otype, std::uint32_t handle,

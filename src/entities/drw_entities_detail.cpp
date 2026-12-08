@@ -135,7 +135,7 @@ std::shared_ptr<DRW_Coord> makeCoordNoThrow() noexcept{
     }
 }
 
-bool isValidTableLineWeight(int value) noexcept{
+bool isValidTableLineWeight(int value) noexcept {
     static constexpr std::array<int, 27> values{{
         -3, -2, -1, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40,
         50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211
@@ -377,7 +377,11 @@ bool readDxfBool(const std::unique_ptr<dxfReader>& reader, bool& value){
     return true;
 }
 
-int hexNibble(char c){
+std::uint64_t currentDwgBit(const dwgBuffer *buf){
+    return buf->getPosition() * 8 + buf->getBitPos();
+}
+
+int hexNibble(char c) {
     if (c >= '0' && c <= '9')
         return c - '0';
     if (c >= 'A' && c <= 'F')
@@ -388,37 +392,8 @@ int hexNibble(char c){
 }
 
 bool appendHexBytesChecked(std::vector<std::uint8_t>& destination,
-                           std::string_view hex, std::size_t maxSize){
-    if ((hex.size() & 1u) != 0u || destination.size() > maxSize)
-        return false;
-    const std::size_t byteCount = hex.size() / 2u;
-    if (byteCount > maxSize - destination.size())
-        return false;
-    const std::size_t originalSize = destination.size();
-    const std::size_t newSize = originalSize + byteCount;
-    if (newSize > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        || !DRW::reserve(destination, static_cast<int>(newSize)))
-        return false;
-    try {
-        for (std::size_t i = 0; i < hex.size(); i += 2u) {
-            const int hi = hexNibble(hex[i]);
-            const int lo = hexNibble(hex[i + 1u]);
-            if (hi < 0 || lo < 0) {
-                destination.resize(originalSize);
-                return false;
-            }
-            destination.push_back(static_cast<std::uint8_t>(
-                (hi << 4) | lo));
-        }
-    } catch (...) {
-        destination.resize(originalSize);
-        return false;
-    }
-    return true;
-}
-
-std::uint64_t currentDwgBit(const dwgBuffer *buf){
-    return buf->getPosition() * 8 + buf->getBitPos();
+                           std::string_view hex, std::size_t maxSize) {
+    return appendHexBytesCheckedImpl(destination, hex, maxSize);
 }
 
 bool leaderHasEndpointProjection(DRW::Version version){

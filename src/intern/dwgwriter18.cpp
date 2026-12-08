@@ -25,6 +25,7 @@
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include "dwgwriterlayoutvalidation.h"
+#include "dwgwriter_helpers.h"
 
 // XOR key for the 0x6C-byte encrypted variable header (file offset 0x80).
 // Matches DRW_magicNum18 in dwgreader18.h — kept local to avoid including
@@ -133,17 +134,6 @@ constexpr std::array<const char*, 17> kR2004StreamOrder = {
     "AcDb:Header",
     "AcDb:Signature",
 };
-
-template <std::size_t N>
-std::size_t sectionOrderRank(
-        const std::string& name,
-        const std::array<const char*, N>& order) {
-    const auto it = std::find_if(order.cbegin(), order.cend(),
-                                 [&name](const char* item) { return name == item; });
-    return it == order.cend()
-        ? order.size()
-        : static_cast<std::size_t>(it - order.cbegin());
-}
 
 static std::uint32_t dataPageSizeFor(const std::string& name) {
     // ODA's R2004 section table assigns AppInfo its compact 0x80-byte pages;
@@ -350,27 +340,6 @@ static std::uint16_t auxHeaderRawVersion(DRW::Version version) {
     }
 }
 
-static double headerDoubleVar(const DRW_Header *header, const std::string& key) {
-    if (header == nullptr)
-        return 0.0;
-    auto it = header->vars.find(key);
-    if (it == header->vars.end() || it->second == nullptr
-        || it->second->type() != DRW_Variant::DOUBLE) {
-        return 0.0;
-    }
-    return it->second->d_val();
-}
-
-static bool putAuxDate(std::vector<std::uint8_t>& v, double stored) {
-    std::int32_t day = 0;
-    std::int32_t msec = 0;
-    if (!dwgHeaderTime::split(stored, day, msec))
-        return false;
-    putRL(v, static_cast<std::uint32_t>(day));
-    putRL(v, static_cast<std::uint32_t>(msec));
-    return true;
-}
-
 static std::vector<std::uint8_t> buildAuxHeaderContent(DRW::Version version,
                                                  const DRW_Header *header) {
     std::vector<std::uint8_t> v;
@@ -404,8 +373,10 @@ static std::vector<std::uint8_t> buildAuxHeaderContent(DRW::Version version,
     for (int i = 0; i < 5; ++i)
         putRL(v, 0);
 
-    if (!putAuxDate(v, headerDoubleVar(header, "TDCREATE"))
-        || !putAuxDate(v, headerDoubleVar(header, "TDUPDATE")))
+    if (!drw_detail::putAuxDate(
+            v, drw_detail::headerDoubleVar(header, "TDCREATE"), putRL)
+        || !drw_detail::putAuxDate(
+            v, drw_detail::headerDoubleVar(header, "TDUPDATE"), putRL))
         return {};
 
     const std::uint32_t handSeed = header ? header->getHandSeed() : 0;
@@ -571,7 +542,7 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
     // mismatched (or unknown) source version would create invalid replay.
     const bool supportedName = section.m_name == "AcDb:AcDsPrototype_1b"
         || section.m_name == "AcDb:VBAProject";
-    const bool standardName = sectionOrderRank(
+    const bool standardName = drw_detail::sectionOrderRank(
         section.m_name, kR2004SectionMapOrder) < kR2004SectionMapOrder.size();
     const bool opaqueName = !section.m_name.empty() && !standardName;
     const bool prototypeAllowed = section.m_name == "AcDb:AcDsPrototype_1b"
@@ -911,13 +882,13 @@ bool dwgWriter18::finalize() {
     std::vector<DataSectionDesc> streamSections = sectionDescs;
     std::sort(sectionDescs.begin(), sectionDescs.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return sectionOrderRank(lhs.name, kR2004SectionMapOrder)
-                      < sectionOrderRank(rhs.name, kR2004SectionMapOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, kR2004SectionMapOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, kR2004SectionMapOrder);
               });
     std::sort(streamSections.begin(), streamSections.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return sectionOrderRank(lhs.name, kR2004StreamOrder)
-                      < sectionOrderRank(rhs.name, kR2004StreamOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, kR2004StreamOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, kR2004StreamOrder);
               });
 
     for (DataSectionDesc& section : streamSections) {

@@ -78,6 +78,7 @@
 #include "intern/dwgsafety.h"
 #include "intern/dwgutil.h"
 #include "intern/proxygraphicdecoder.h"
+#include "entities/drw_entities_detail.h"
 
 #define FIRSTHANDLE 48
 
@@ -86,24 +87,10 @@
 
 
 namespace {
-bool isValidTableLineWeight(int value);
-}
-namespace {
 std::size_t tableColumnCount(const DRW_Table& table);
 }
 namespace {
 UTF8STRING tableCellText(const DRW_TableCell& cell);
-}
-
-namespace {
-bool isValidTableLineWeight(int value){
-    static constexpr std::array<int, 27> lineWeights{{
-        -3, -2, -1, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40,
-        50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211
-    }};
-    return std::find(lineWeights.begin(), lineWeights.end(), value)
-        != lineWeights.end();
-}
 }
 
 namespace {
@@ -1094,7 +1081,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
                     ? (border.m_colorRgb < 0 || border.m_colorRgb > 32767)
                     : border.m_colorRgb != -1)
                 || (hasLineweight
-                    ? !isValidTableLineWeight(border.m_lineWeight)
+                    ? !drw_detail::isValidTableLineWeight(border.m_lineWeight)
                     : border.m_lineWeight != 0)
                 || (hasVisibility
                     ? !border.m_hasDxfVisibility
@@ -1341,7 +1328,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
                 const bool selectedLegacyEdge =
                     selectedLegacyBorder && borderIndex < 4u;
                 if (border.m_colorMethod != 0u
-                    || !isValidTableLineWeight(border.m_lineWeight)
+                    || !drw_detail::isValidTableLineWeight(border.m_lineWeight)
                     || border.m_colorRgb < -1 || border.m_colorRgb > 32767
                     || (version < DRW::AC1021
                         && (border.m_colorRgb >= 0
@@ -1554,7 +1541,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
             if (lineweightSelected != ent->m_hasTableBorderLineweightOverrides[i]
                 || (lineweightSelected
                     && (rawLineweight < 0 || rawLineweight > 65535
-                        || !isValidTableLineWeight(signedLineweight)))
+                        || !drw_detail::isValidTableLineWeight(signedLineweight)))
                 || (!lineweightSelected && ent->m_tableBorderLineweights[i] != 0)
                 || visibilitySelected != ent->m_hasTableBorderVisibilityOverrides[i]
                 || (!visibilitySelected && ent->m_tableBorderVisibilities[i] != 0)

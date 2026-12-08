@@ -120,11 +120,12 @@ dwgHandle makeHardOwner(std::uint32_t ref) {
 }
 
 /// Normalize string to upper-case for writing-context map lookups.
-std::string toUpperCase(const std::string& s) {
-    std::string r(s);
-    for (auto& c : r)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return r;
+std::string toUpperCase(const std::string& value) {
+    std::string result(value);
+    for (auto& character : result)
+        character = static_cast<char>(
+            std::toupper(static_cast<unsigned char>(character)));
+    return result;
 }
 
 } // namespace drw_detail
@@ -166,18 +167,6 @@ bool validAc1018TableBlockRecordReference(const dwgHandle& handle) {
     return handle.size == minimalSize;
 }
 
-bool controlEntryCountUsesBitShort(std::uint16_t objectType) {
-    switch (objectType) {
-    case DRW::DwgLTypeControlObjectType:
-    case DRW::DwgUcsControlObjectType:
-    case DRW::DwgVPortControlObjectType:
-    case DRW::DwgDimStyleControlObjectType:
-        return true;
-    default:
-        return false;
-    }
-}
-
 bool hasR2007DetachedControlHandles(std::uint16_t type) noexcept {
     switch (type) {
     case DRW::DwgLayerControlObjectType:
@@ -207,7 +196,7 @@ bool writeControlEntryCount(dwgBufferW& body, std::uint16_t objectType,
         body.putBitLong(static_cast<std::int32_t>(count));
         return body.isGood();
     }
-    if (controlEntryCountUsesBitShort(objectType)) {
+    if (drw_detail::controlEntryCountUsesBitShort(objectType)) {
         if (count > std::numeric_limits<std::uint16_t>::max())
             return false;
         body.putBitShort(static_cast<std::uint16_t>(count));

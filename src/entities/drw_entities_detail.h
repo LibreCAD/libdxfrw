@@ -16,6 +16,7 @@
 ******************************************************************************/
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cmath>
@@ -164,8 +165,48 @@ bool consumeEmbeddedMTextHandles(
 bool isValidCount(std::int32_t count, std::int32_t maxCount);
 bool readDxfBool(const std::unique_ptr<dxfReader>& reader, bool& value);
 int hexNibble(char c);
+
+template <typename Container>
+static inline bool appendHexBytesCheckedImpl(Container& destination,
+                                             std::string_view hex,
+                                             std::size_t maxSize) {
+    using Value = typename Container::value_type;
+    if ((hex.size() & 1u) != 0u || destination.size() > maxSize)
+        return false;
+    const std::size_t byteCount = hex.size() / 2u;
+    if (byteCount > maxSize - destination.size())
+        return false;
+
+    const std::size_t originalSize = destination.size();
+    const std::size_t newSize = originalSize + byteCount;
+    if (newSize > static_cast<std::size_t>(std::numeric_limits<int>::max())
+        || !DRW::reserve(destination, static_cast<int>(newSize)))
+        return false;
+    try {
+        for (std::size_t i = 0; i < hex.size(); i += 2u) {
+            const int hi = hexNibble(hex[i]);
+            const int lo = hexNibble(hex[i + 1u]);
+            if (hi < 0 || lo < 0) {
+                destination.resize(originalSize);
+                return false;
+            }
+            destination.push_back(static_cast<Value>((hi << 4) | lo));
+        }
+    } catch (...) {
+        destination.resize(originalSize);
+        return false;
+    }
+    return true;
+}
+
 bool appendHexBytesChecked(std::vector<std::uint8_t>& destination,
                            std::string_view hex, std::size_t maxSize);
+
+static inline bool appendHexBytesChecked(std::string& destination,
+                                         std::string_view hex,
+                                         std::size_t maxSize) {
+    return appendHexBytesCheckedImpl(destination, hex, maxSize);
+}
 std::uint64_t currentDwgBit(const dwgBuffer *buf);
 bool leaderHasEndpointProjection(DRW::Version version);
 bool leaderHasTextBox(DRW::Version version);

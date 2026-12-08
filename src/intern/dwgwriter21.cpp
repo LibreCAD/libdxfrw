@@ -35,6 +35,7 @@
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include "dwgwriterlayoutvalidation.h"
+#include "dwgwriter_helpers.h"
 
 namespace {
 
@@ -97,17 +98,6 @@ constexpr std::array<const char*, 17> kR2007StreamOrder = {
     "AcDb:Header",
     "AcDb:Signature",
 };
-
-template <std::size_t N>
-std::size_t sectionOrderRank(
-        const std::string& name,
-        const std::array<const char*, N>& order) {
-    const auto it = std::find_if(order.cbegin(), order.cend(),
-                                 [&name](const char* item) { return name == item; });
-    return it == order.cend()
-        ? order.size()
-        : static_cast<std::size_t>(it - order.cbegin());
-}
 
 std::uint32_t dataPageCapacityFor(const char* name) {
     // ODA 5.2 gives section-specific R2007 decompressed page capacities.
@@ -629,8 +619,8 @@ void sortSections(std::vector<Section>& sections,
                   const std::array<const char*, N>& order) {
     std::stable_sort(sections.begin(), sections.end(),
                      [&order](const Section& lhs, const Section& rhs) {
-                         return sectionOrderRank(lhs.name, order)
-                             < sectionOrderRank(rhs.name, order);
+                         return drw_detail::sectionOrderRank(lhs.name, order)
+                             < drw_detail::sectionOrderRank(rhs.name, order);
                      });
 }
 
@@ -661,17 +651,6 @@ bool reorderPhysicalPagesForStream(
     return true;
 }
 
-void appendUtf16Name(std::vector<std::uint8_t>& bytes,
-                     const std::string& name) {
-    for (unsigned char c : name) {
-        bytes.push_back(c);
-        bytes.push_back(0);
-    }
-    // ODA 5.2: nonempty section names carry a UTF-16 NUL terminator.
-    bytes.push_back(0);
-    bytes.push_back(0);
-}
-
 std::vector<std::uint8_t> buildSectionMap(const std::vector<Section>& sections) {
     std::vector<std::uint8_t> bytes;
     try {
@@ -690,7 +669,7 @@ std::vector<std::uint8_t> buildSectionMap(const std::vector<Section>& sections) 
             putRLL(bytes, 0); // unknown
             putRLL(bytes, section.encoding);
             putRLL(bytes, section.pages.size());
-            appendUtf16Name(bytes, section.name);
+            drw_detail::appendUtf16Name(bytes, section.name);
             for (const SectionPage& page : section.pages) {
                 putRLL(bytes, page.startOffset);
                 putRLL(bytes, page.pageSize);

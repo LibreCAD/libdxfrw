@@ -167,6 +167,8 @@ dist_noinst_HEADERS = \
     intern/dwg_header_time.h \
     intern/dwgbuffer.h \
     intern/dwg_body.h \
+    intern/dwgwriter_helpers.h \
+    intern/operation_error_mapping.h \
     intern/dwghatchboundary.h \
     intern/dwgheadersection.h \
     intern/dwgobjectframe.h \
