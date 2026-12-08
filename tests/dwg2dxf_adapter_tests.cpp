@@ -10086,6 +10086,95 @@ bool omitBranchedXrecordFixturePlotStyle(std::string& bytes, std::size_t prefix,
     return true;
 }
 
+template <typename FindDictionary>
+bool multipleSelectedXrecordsCheck(const dx_data& data, bool original,
+                                   bool branches,
+                                   FindDictionary&& dictionary) {
+    const bool nativeSource = original && data.sourceFormat == dx_source_format::DWG;
+    const auto common = [&](const DRW_TableEntry& value, std::uint32_t reactor) {
+        if (!value.extData.empty() || value.xDictHandle || value.hasDataStorageBinaryData()) return false;
+        if (!branches) return value.appData.empty() && value.reactorHandles.empty();
+        if (value.reactorHandles != std::vector<std::uint32_t>{reactor}) return false;
+        if (nativeSource) return value.appData.empty() && value.reactorCount() == 1;
+        if (value.appData.size() != 1u || value.appData.front().size() != 3u) return false;
+        const auto& group = value.appData.front();
+        auto field = group.begin();
+        if (field->code() != 102 || field->type() != DRW_Variant::STRING || !field->content.s || *field->content.s != "ACAD_REACTORS") return false;
+        ++field;
+        if (field->code() != 330 || field->type() != DRW_Variant::STRING || !field->content.s) return false;
+        std::uint32_t handle = 0u;
+        const auto& text = *field->content.s;
+        const auto parsed = std::from_chars(text.data(),text.data() + text.size(),handle,16);
+        if (text.empty() || parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || handle != reactor) return false;
+        ++field;
+        return field->code() == 102 && field->type() == DRW_Variant::STRING && field->content.s && *field->content.s == "}";
+    };
+    const auto owner = dictionary(data);
+    if (!data.hasNamedObjectDictionary || owner == data.dictionaries.end()
+        || owner->hardOwner != 1 || owner->cloning != 2 || data.xRecords.size() != (original ? 3u : 2u)) return false;
+    const auto ancestor = std::find_if(data.dictionaries.begin(),data.dictionaries.end(),[&](const auto& value) {
+        if (branches) return value.m_entries.size() == 2u && value.m_entries[0].m_name == "SECOND_BRANCH" && value.m_entries[1].m_name == "FIRST_BRANCH";
+        return value.m_entries.size() == 1u && value.m_entries.front().m_name == "LEAVES";
+    });
+    if (ancestor == data.dictionaries.end() || ancestor->parentHandle != data.namedObjectDictionary.handle
+        || owner->parentHandle != ancestor->handle || ancestor->m_entries[branches ? 1u : 0u].m_handle != owner->handle) return false;
+    const auto other = branches ? std::find_if(data.dictionaries.begin(),data.dictionaries.end(),[](const auto& value) {
+        return value.m_entries.size() == 1u && value.m_entries.front().m_name == "SECOND";
+    }) : owner;
+    if (other == data.dictionaries.end()) return false;
+    if (branches) {
+        if (other == owner || other->hardOwner != 0 || other->cloning != 2 || other->parentHandle != ancestor->handle
+            || ancestor->m_entries[0].m_handle != other->handle || !common(*owner,ancestor->handle)
+            || !common(*other,ancestor->handle) || !common(*ancestor,data.namedObjectDictionary.handle)) return false;
+        if (!nativeSource) {
+            using Role = DRW_Dictionary::Entry::DxfHandleCode;
+            if (owner->m_entries.front().m_dxfHandleCode != Role::HardOwner || other->m_entries.front().m_dxfHandleCode != Role::SoftOwner
+                || ancestor->m_entries[0].m_dxfHandleCode != Role::HardOwner || ancestor->m_entries[1].m_dxfHandleCode != Role::HardOwner) return false;
+        }
+    }
+    const auto root = std::find_if(data.namedObjectDictionary.m_entries.begin(),data.namedObjectDictionary.m_entries.end(),
+        [](const auto& entry) { return entry.m_name == "MULTIPLE_XRECORDS"; });
+    if (root == data.namedObjectDictionary.m_entries.end() || root->m_handle != ancestor->handle) return false;
+    if (branches && data.namedObjectDictionary.handle != (original && !nativeSource ? 0xA000u : 0xCu)) return false;
+    const auto first = owner->m_entries[branches ? 0u : 1u].m_handle, second = other->m_entries[0].m_handle;
+    for (const auto& record : data.xRecords) {
+        const bool selected = record.handle == first || record.handle == second;
+        if (!selected && !original) return false;
+        const auto parent = branches && record.handle == second ? other->handle : owner->handle;
+        if (record.parentHandle != parent || record.m_cloning != 2 || !record.hasExactDxfCoordinateTuples() || !common(record,parent)) return false;
+        const std::string label = !selected ? "UNSELECTED" : record.handle == first ? "FIRST" : "SECOND";
+        const auto& values = record.m_dataEntries;
+        const bool native = original && data.sourceFormat == dx_source_format::DWG;
+        const std::size_t afterBinary = native ? 7u : 8u;
+        if (values.size() != afterBinary + (selected ? 2u : 1u) || values[0].code() != 1 || values[0].type() != DRW_Variant::STRING
+            || !values[0].content.s || *values[0].content.s != label || values[1].code() != 102 || !values[1].content.s
+            || *values[1].content.s != "{application-literal" || values[2].code() != 100 || !values[2].content.s
+            || *values[2].content.s != "AcDbXrecord" || values[3].code() != 280 || values[3].type() != DRW_Variant::INTEGER || values[3].i_val() != 7
+            || values[4].code() != 18 || values[4].type() != DRW_Variant::COORD || !values[4].coord()
+            || !std::signbit(values[4].coord()->x) || values[4].coord()->x != 0.0
+            || values[4].coord()->y != std::numeric_limits<double>::denorm_min() || values[4].coord()->z != 3.75
+            || values[5].code() != 38 || values[5].type() != DRW_Variant::DOUBLE || values[5].d_val() != 4.25) return false;
+        for (std::size_t n = 6u; n != afterBinary; ++n) if (values[n].code() != 310 || values[n].type() != DRW_Variant::BINARY || !values[n].binary()
+            || values[n].binary()->size() != (native ? 128u : n == 6u ? 127u : 1u)
+            || !std::all_of(values[n].binary()->begin(),values[n].binary()->end(),[&](auto byte) { return byte == (record.handle == first ? 0xA1u : 0xB2u); })) return false;
+        if (selected && (values[afterBinary].code() != 330 || values[afterBinary].type() != DRW_Variant::INTEGER64
+            || values[afterBinary].i64_val() != (record.handle == first ? second : first))) return false;
+        if (values.back().code() != 1 || !values.back().content.s || *values.back().content.s != "after-reference"
+            || record.m_values.size() != values.size() - (selected ? 1u : 0u)
+            || record.m_handleValues.size() != (selected ? 1u : 0u)) return false;
+        if (selected && (record.m_handleValues.front().first != 330
+            || record.m_handleValues.front().second != (record.handle == first ? second : first))) return false;
+        std::size_t ordinary = 0u;
+        for (std::size_t n = 0u; n < values.size(); ++n) {
+            if (values[n].code() == 330) continue;
+            auto identity = [](std::uint32_t h, std::uint32_t& out) { out = h; return true; };
+            std::vector<std::uint32_t> refs;
+            if (!dx_standard_output::valueEqual(values[n],record.m_values[ordinary++],identity,refs)) return false;
+        }
+    }
+    return first != second;
+}
+
 bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -10161,89 +10250,8 @@ bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
         });
     };
     const auto check = [&](const dx_data& data, bool original) {
-        const bool nativeSource = original && data.sourceFormat == dx_source_format::DWG;
-        const auto common = [&](const DRW_TableEntry& value, std::uint32_t reactor) {
-            if (!value.extData.empty() || value.xDictHandle || value.hasDataStorageBinaryData()) return false;
-            if (!branches) return value.appData.empty() && value.reactorHandles.empty();
-            if (value.reactorHandles != std::vector<std::uint32_t>{reactor}) return false;
-            if (nativeSource) return value.appData.empty() && value.reactorCount() == 1;
-            if (value.appData.size() != 1u || value.appData.front().size() != 3u) return false;
-            const auto& group = value.appData.front();
-            auto field = group.begin();
-            if (field->code() != 102 || field->type() != DRW_Variant::STRING || !field->content.s || *field->content.s != "ACAD_REACTORS") return false;
-            ++field;
-            if (field->code() != 330 || field->type() != DRW_Variant::STRING || !field->content.s) return false;
-            std::uint32_t handle = 0u;
-            const auto& text = *field->content.s;
-            const auto parsed = std::from_chars(text.data(),text.data() + text.size(),handle,16);
-            if (text.empty() || parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || handle != reactor) return false;
-            ++field;
-            return field->code() == 102 && field->type() == DRW_Variant::STRING && field->content.s && *field->content.s == "}";
-        };
-        const auto owner = dictionary(data);
-        if (!data.hasNamedObjectDictionary || owner == data.dictionaries.end()
-            || owner->hardOwner != 1 || owner->cloning != 2 || data.xRecords.size() != (original ? 3u : 2u)) return false;
-        const auto ancestor = std::find_if(data.dictionaries.begin(),data.dictionaries.end(),[&](const auto& value) {
-            if (branches) return value.m_entries.size() == 2u && value.m_entries[0].m_name == "SECOND_BRANCH" && value.m_entries[1].m_name == "FIRST_BRANCH";
-            return value.m_entries.size() == 1u && value.m_entries.front().m_name == "LEAVES";
-        });
-        if (ancestor == data.dictionaries.end() || ancestor->parentHandle != data.namedObjectDictionary.handle
-            || owner->parentHandle != ancestor->handle || ancestor->m_entries[branches ? 1u : 0u].m_handle != owner->handle) return false;
-        const auto other = branches ? std::find_if(data.dictionaries.begin(),data.dictionaries.end(),[](const auto& value) {
-            return value.m_entries.size() == 1u && value.m_entries.front().m_name == "SECOND";
-        }) : owner;
-        if (other == data.dictionaries.end()) return false;
-        if (branches) {
-            if (other == owner || other->hardOwner != 0 || other->cloning != 2 || other->parentHandle != ancestor->handle
-                || ancestor->m_entries[0].m_handle != other->handle || !common(*owner,ancestor->handle)
-                || !common(*other,ancestor->handle) || !common(*ancestor,data.namedObjectDictionary.handle)) return false;
-            if (!nativeSource) {
-                using Role = DRW_Dictionary::Entry::DxfHandleCode;
-                if (owner->m_entries.front().m_dxfHandleCode != Role::HardOwner || other->m_entries.front().m_dxfHandleCode != Role::SoftOwner
-                    || ancestor->m_entries[0].m_dxfHandleCode != Role::HardOwner || ancestor->m_entries[1].m_dxfHandleCode != Role::HardOwner) return false;
-            }
-        }
-        const auto root = std::find_if(data.namedObjectDictionary.m_entries.begin(),data.namedObjectDictionary.m_entries.end(),
-            [](const auto& entry) { return entry.m_name == "MULTIPLE_XRECORDS"; });
-        if (root == data.namedObjectDictionary.m_entries.end() || root->m_handle != ancestor->handle) return false;
-        if (branches && data.namedObjectDictionary.handle != (original && !nativeSource ? 0xA000u : 0xCu)) return false;
-        const auto first = owner->m_entries[branches ? 0u : 1u].m_handle, second = other->m_entries[0].m_handle;
-        for (const auto& record : data.xRecords) {
-            const bool selected = record.handle == first || record.handle == second;
-            if (!selected && !original) return false;
-            const auto parent = branches && record.handle == second ? other->handle : owner->handle;
-            if (record.parentHandle != parent || record.m_cloning != 2 || !record.hasExactDxfCoordinateTuples() || !common(record,parent)) return false;
-            const std::string label = !selected ? "UNSELECTED" : record.handle == first ? "FIRST" : "SECOND";
-            const auto& values = record.m_dataEntries;
-            const bool native = original && data.sourceFormat == dx_source_format::DWG;
-            const std::size_t afterBinary = native ? 7u : 8u;
-            if (values.size() != afterBinary + (selected ? 2u : 1u) || values[0].code() != 1 || values[0].type() != DRW_Variant::STRING
-                || !values[0].content.s || *values[0].content.s != label || values[1].code() != 102 || !values[1].content.s
-                || *values[1].content.s != "{application-literal" || values[2].code() != 100 || !values[2].content.s
-                || *values[2].content.s != "AcDbXrecord" || values[3].code() != 280 || values[3].type() != DRW_Variant::INTEGER || values[3].i_val() != 7
-                || values[4].code() != 18 || values[4].type() != DRW_Variant::COORD || !values[4].coord()
-                || !std::signbit(values[4].coord()->x) || values[4].coord()->x != 0.0
-                || values[4].coord()->y != std::numeric_limits<double>::denorm_min() || values[4].coord()->z != 3.75
-                || values[5].code() != 38 || values[5].type() != DRW_Variant::DOUBLE || values[5].d_val() != 4.25) return false;
-            for (std::size_t n = 6u; n != afterBinary; ++n) if (values[n].code() != 310 || values[n].type() != DRW_Variant::BINARY || !values[n].binary()
-                || values[n].binary()->size() != (native ? 128u : n == 6u ? 127u : 1u)
-                || !std::all_of(values[n].binary()->begin(),values[n].binary()->end(),[&](auto byte) { return byte == (record.handle == first ? 0xA1u : 0xB2u); })) return false;
-            if (selected && (values[afterBinary].code() != 330 || values[afterBinary].type() != DRW_Variant::INTEGER64
-                || values[afterBinary].i64_val() != (record.handle == first ? second : first))) return false;
-            if (values.back().code() != 1 || !values.back().content.s || *values.back().content.s != "after-reference"
-                || record.m_values.size() != values.size() - (selected ? 1u : 0u)
-                || record.m_handleValues.size() != (selected ? 1u : 0u)) return false;
-            if (selected && (record.m_handleValues.front().first != 330
-                || record.m_handleValues.front().second != (record.handle == first ? second : first))) return false;
-            std::size_t ordinary = 0u;
-            for (std::size_t n = 0u; n < values.size(); ++n) {
-                if (values[n].code() == 330) continue;
-                auto identity = [](std::uint32_t h, std::uint32_t& out) { out = h; return true; };
-                std::vector<std::uint32_t> refs;
-                if (!dx_standard_output::valueEqual(values[n],record.m_values[ordinary++],identity,refs)) return false;
-            }
-        }
-        return first != second;
+        return multipleSelectedXrecordsCheck(
+            data, original, branches, dictionary);
     };
     unsigned sources = 0u, exports = 0u, reexports = 0u, lateRetries = 0u, budgetRetries = 0u, isolation = 0u, strictRefusals = 0u, rootAliases = 0u, ownershipRetries = 0u;
     unsigned unqualifiedAc1027Refusals = 0u;
