@@ -912,18 +912,15 @@ void testPersistentManagerPrefixDispatchR24AndRawProfiles(TestContext& t) {
 
 }
 
-void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
+void verifyPersistentManagerAc1032TableContentRecovery(
+        TestContext& t, persistent_manager_test::Options& ac1032ManagerSentinel,
+        persistent_manager_test::Frame& managerSentinelObject) {
     using namespace persistent_manager_test;
     Options ac1032TableContent;
     ac1032TableContent.version = DRW::AC1032;
     ac1032TableContent.classNumber = 700u;
     ac1032TableContent.singleCountBit = true;
-    Options ac1032ManagerSentinel;
-    ac1032ManagerSentinel.version = DRW::AC1032;
-    ac1032ManagerSentinel.classNumber = 601u;
-    ac1032ManagerSentinel.handle = 0xD64u;
-    ac1032ManagerSentinel.hasSubentityCount = true;
-    Frame tableContentObject, managerSentinelObject;
+    Frame tableContentObject;
     std::vector<std::uint8_t> tableContentFrame, managerSentinelFrame;
     const bool tableContentBuilt = makeFrame(ac1032TableContent,
                                               tableContentObject)
@@ -1014,6 +1011,10 @@ void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
         }
     }
 
+}
+
+void verifyPersistentManagerOsnapRawOnlyProfiles(TestContext& t) {
+    using namespace persistent_manager_test;
     Options ac1027RawOsnap;
     ac1027RawOsnap.version = DRW::AC1027;
     ac1027RawOsnap.classNumber = 700u;
@@ -1192,6 +1193,10 @@ void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
         }
     }
 
+}
+
+void verifyPersistentManagerAc1027TableContentRecovery(TestContext& t) {
+    using namespace persistent_manager_test;
     Options ac1027TableContent;
     ac1027TableContent.version = DRW::AC1027;
     ac1027TableContent.classNumber = 700u;
@@ -1285,6 +1290,10 @@ void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
         }
     }
 
+}
+
+void verifyPersistentManagerAc1021Ac1024TableContentProfiles(TestContext& t) {
+    using namespace persistent_manager_test;
     for (const DRW::Version version : {DRW::AC1021, DRW::AC1024}) {
         Options tableContentSource;
         tableContentSource.version = version;
@@ -1386,6 +1395,12 @@ void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
     testAc1021TableContentCellAttributeCountSecurity(t);
     testAc1021TableContentCellCustomItemCountSecurity(t);
 
+}
+
+void verifyPersistentManagerTableContentValueFailureProfiles(
+        TestContext& t, const persistent_manager_test::Options& ac1032ManagerSentinel,
+        const persistent_manager_test::Frame& managerSentinelObject) {
+    using namespace persistent_manager_test;
     GeneratedTableContentObject detachedValueObject;
     const bool detachedValueBuilt = makeGeneratedR24TableContentObject(
         0xE700u, false, detachedValueObject);
@@ -1762,6 +1777,23 @@ void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
             }
         }
     }
+}
+
+void testPersistentManagerPrefixDispatchTableContentProfiles(TestContext& t) {
+    using namespace persistent_manager_test;
+    Options ac1032ManagerSentinel;
+    ac1032ManagerSentinel.version = DRW::AC1032;
+    ac1032ManagerSentinel.classNumber = 601u;
+    ac1032ManagerSentinel.handle = 0xD64u;
+    ac1032ManagerSentinel.hasSubentityCount = true;
+    Frame managerSentinelObject;
+    verifyPersistentManagerAc1032TableContentRecovery(
+        t, ac1032ManagerSentinel, managerSentinelObject);
+    verifyPersistentManagerOsnapRawOnlyProfiles(t);
+    verifyPersistentManagerAc1027TableContentRecovery(t);
+    verifyPersistentManagerAc1021Ac1024TableContentProfiles(t);
+    verifyPersistentManagerTableContentValueFailureProfiles(
+        t, ac1032ManagerSentinel, managerSentinelObject);
 }
 
 void testPersistentManagerPrefixDispatch(TestContext& t) {
