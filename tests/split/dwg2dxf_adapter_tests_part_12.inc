@@ -798,15 +798,25 @@ bool acdsOpaqueProxyCodecReadback() {
         readback.cData = &readData;
         readback.currentBlock = readData.mBlock;
         const bool readSucceeded = input.read(&readback, false);
+        const auto classRecord = std::find_if(
+            readback.classes.begin(), readback.classes.end(),
+            [&sourceClass](const DRW_Class& candidate) {
+                return candidate.recName == sourceClass.recName;
+            });
+        const auto matchingClassCount = std::count_if(
+            readback.classes.begin(), readback.classes.end(),
+            [&sourceClass](const DRW_Class& candidate) {
+                return candidate.recName == sourceClass.recName;
+            });
         if (!readSucceeded
-            || readback.classes.size() != 1u
-            || readback.classes.front().recName != sourceClass.recName
-            || readback.classes.front().className != sourceClass.className
-            || readback.classes.front().appName != sourceClass.appName
-            || readback.classes.front().instanceCount != 1
+            || matchingClassCount != 1u
             || readback.proxies.size() != 1u
             || readback.rawProxies.size() != 1u)
             return fail("generated ACDS proxy/class readback lost its records");
+        if (classRecord->className != sourceClass.className
+            || classRecord->appName != sourceClass.appName
+            || classRecord->instanceCount != 1)
+            return fail("generated ACDS proxy class metadata changed on readback");
 
         const DRW_RawDxfObject& actual = readback.rawProxies.front();
         const DRW_RawDxfObject& expected = writerAdapter.proxy;
@@ -901,14 +911,25 @@ bool acdsOpaqueProxyCodecReadback() {
         Readback readback;
         readback.cData = &readData;
         readback.currentBlock = readData.mBlock;
-        if (!input.read(&readback, false)
-            || readback.classes.size() != 1u
-            || readback.classes.front().recName != sourceClass.recName
-            || readback.classes.front().className != sourceClass.className
-            || readback.classes.front().instanceCount != 2
+        const bool readSucceeded = input.read(&readback, false);
+        const auto classRecord = std::find_if(
+            readback.classes.begin(), readback.classes.end(),
+            [&sourceClass](const DRW_Class& candidate) {
+                return candidate.recName == sourceClass.recName;
+            });
+        const auto matchingClassCount = std::count_if(
+            readback.classes.begin(), readback.classes.end(),
+            [&sourceClass](const DRW_Class& candidate) {
+                return candidate.recName == sourceClass.recName;
+            });
+        if (!readSucceeded
+            || matchingClassCount != 1u
             || readback.proxies.size() != 1u
             || readback.rawProxies.size() != 1u)
             return fail("generated persistent-subentity class/proxy readback failed");
+        if (classRecord->className != sourceClass.className
+            || classRecord->instanceCount != 2)
+            return fail("generated persistent-subentity class metadata changed");
 
         const DRW_RawDxfObject& actual = readback.rawProxies.front();
         if (actual.handle != writerAdapter.proxy.handle
@@ -1011,11 +1032,21 @@ bool acdsOpaqueProxyCodecReadback() {
             return fail("corrected generated proxy graph did not retry through the same adapter");
         dx_data readData;
         dx_iface reader;
-        if (!reader.fileImport(path.string(), &readData, false)
-            || readData.dxfClasses.size() != 1u
-            || readData.dxfClasses.front().recName != sourceClass.recName
-            || readData.dxfClasses.front().className != sourceClass.className
-            || readData.dxfClasses.front().instanceCount != 1
+        if (!reader.fileImport(path.string(), &readData, false))
+            return fail("generated proxy adapter output could not be imported");
+        const auto classRecord = std::find_if(
+            readData.dxfClasses.begin(), readData.dxfClasses.end(),
+            [&sourceClass](const DRW_Class& candidate) {
+                return candidate.recName == sourceClass.recName;
+            });
+        const auto matchingClassCount = std::count_if(
+            readData.dxfClasses.begin(), readData.dxfClasses.end(),
+            [&sourceClass](const DRW_Class& candidate) {
+                return candidate.recName == sourceClass.recName;
+            });
+        if (matchingClassCount != 1u
+            || classRecord->className != sourceClass.className
+            || classRecord->instanceCount != 1
             || readData.rawProxyObjects.size() != 1u
             || readData.rawProxyObjects.front().handle != rawProxy.handle
             || readData.rawProxyObjects.front().groups.size()

@@ -662,6 +662,19 @@ bool buildDwgVisualStyleRaw(DRW::Version sourceVersion,
     return false;
 }
 
+template<typename SourceMap>
+bool resolveStandardDwgName(const SourceMap& sources,
+                            std::uint64_t generation,
+                            std::uint32_t handle, std::string& name) {
+    const std::pair<std::uint64_t, std::uint32_t> key{generation, handle};
+    const auto source = sources.find(key);
+    if (source == sources.end() || !source->second
+        || source->second->handle != handle || source->second->name.empty())
+        return false;
+    name = source->second->name;
+    return true;
+}
+
 } // namespace
 
 bool dx_iface::writeVisualStyleRaw(DRW_RawDxfObject* raw,
@@ -791,28 +804,6 @@ bool dx_iface::collectAc1024AcdsOpaqueProxyObjects(
         const auto addRange = [&addHandle](const auto& records) {
             for (const auto& record : records)
                 addHandle(record.handle);
-        };
-        const auto resolveAppIdName = [&data](std::uint32_t handle,
-                                               std::string& name) {
-            const auto source = data.m_standardDwgAppIdSources.find(
-                {data.importGeneration, handle});
-            if (source == data.m_standardDwgAppIdSources.end()
-                || !source->second || source->second->handle != handle
-                || source->second->name.empty())
-                return false;
-            name = source->second->name;
-            return true;
-        };
-        const auto resolveLayerName = [&data](std::uint32_t handle,
-                                               std::string& name) {
-            const auto source = data.m_standardDwgLayerSources.find(
-                {data.importGeneration, handle});
-            if (source == data.m_standardDwgLayerSources.end()
-                || !source->second || source->second->handle != handle
-                || source->second->name.empty())
-                return false;
-            name = source->second->name;
-            return true;
         };
         const FrameKey first{data.importGeneration, 0u};
         for (auto current = data.m_opaqueDwgSourceFrameIdentities.lower_bound(first);
@@ -955,7 +946,16 @@ bool dx_iface::collectAc1024AcdsOpaqueProxyObjects(
             std::vector<DRW_ProxyObjectIdRef> references;
             if (!makeAc1024OpaqueDwgRawProxyObject(
                     data, frame, raw, sourceClassNumber, references,
-                    resolveAppIdName, resolveLayerName, debug)) {
+                    [&data](std::uint32_t handle, std::string& name) {
+                        return resolveStandardDwgName(
+                            data.m_standardDwgAppIdSources,
+                            data.importGeneration, handle, name);
+                    },
+                    [&data](std::uint32_t handle, std::string& name) {
+                        return resolveStandardDwgName(
+                            data.m_standardDwgLayerSources,
+                            data.importGeneration, handle, name);
+                    }, debug)) {
                 if (debug)
                     std::cerr << "AC1024 ACSH projection frame details: handle="
                               << proxyHandleString(frame.m_handle)

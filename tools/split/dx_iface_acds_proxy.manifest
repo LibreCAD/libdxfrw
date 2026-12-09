@@ -1,0 +1,9 @@
+# Regression check for the AC1024 opaque-proxy source-name resolver extraction.
+source: dwg2dxf/dx_iface/part_03.inc
+baseline: 75feb0c34
+prelude: 0
+verify_only: true
+limit: 2500
+verify: dwg2dxf/dx_iface/part_03.inc
+refactored: dx_iface::collectAc1024AcdsOpaqueProxyObjects
+refactored: resolveStandardDwgName

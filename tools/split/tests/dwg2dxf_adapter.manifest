@@ -13,6 +13,7 @@ refactored: standardDwgObjectSourceCapture
 refactored: sameVariantValue
 refactored: verifyStandardDwgObjectSourceCaptureCases
 baseline: f88b65b9b
+refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
 refactored: sameTableStyleGroups
 refactored: writeRootMLeaderStyleHeader
