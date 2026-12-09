@@ -31,6 +31,13 @@ refactored: testAssocConstraintGroupGeneratedProfile10
 refactored: testAssocConstraintGroupGeneratedProfile11
 refactored: testAssocConstraintGroupGeneratedProfile12
 refactored: testAssocConstraintGroupGeneratedProfile13
+refactored: r2007AlignDataPage32
+refactored: makeR2007DataPagePattern
+refactored: makeR2007RawDataPage
+refactored: makeR2007RsDataPage
+refactored: setR2007DataPageChecksums
+refactored: copyR2007DataPageBytes
+refactored: testR2007DataPageProfiles
 tests/split/dwg_reader_matrix_part_00.inc: 1-1840
 tests/split/dwg_reader_matrix_part_01.inc: 1841-3902
 tests/split/dwg_reader_matrix_part_02.inc: 3903-5862

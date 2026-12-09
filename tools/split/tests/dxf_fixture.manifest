@@ -46,6 +46,7 @@ refactored: mlineLtypeAppIdXdataControls::validateGeometryEntityProviderSourceLi
 refactored: testMaterialRawCapture
 refactored: testDataLinkAdapterExport
 refactored: populateDataLinkAdapterSource
+refactored: appendDataLinkGridFieldContent
 refactored: checkDataLinkAdapterRejectedExports
 refactored: checkDataLinkAdapterPhysicalOutput
 refactored: checkDataLinkAdapterTypedOutput
@@ -53,6 +54,11 @@ refactored: MaterialRawCaptureExpectations::MaterialRawCaptureExpectations
 refactored: testLayoutGraphReadContract
 refactored: LayoutGraphReadProfile::LayoutGraphReadProfile
 refactored: LayoutGraphReadProfile::readSourceControls
+refactored: PointCloudObjectsAllocationWriter::writeObjects
+refactored: installPointCloudObjectsGraph
+refactored: pointCloudObjectsGraphReadbackMatches
+refactored: measurePointCloudObjectsAllocations
+refactored: testPointCloudObjectsAllocationRetry
 refactored: LayoutGraphReadProfile::readInterfaceSourceControls
 refactored: LayoutGraphReadProfile::writerClosureControls
 refactored: LayoutGraphReadProfile::collisionAndOutputControls

@@ -9,6 +9,97 @@ struct DataLinkAdapterFixture {
     DRW_Block_Record attributeBlockRecord;
 };
 
+void appendDataLinkGridFieldContent(dx_data& source, const DRW_Field& field,
+        const DRW_Field& secondField) {
+    DRW_TableContentObject gridFieldContent;
+    gridFieldContent.handle = 0x725u;
+    gridFieldContent.m_parseComplete = true;
+    gridFieldContent.m_semanticContentComplete = true;
+    gridFieldContent.m_content.m_name = "grid field content";
+    gridFieldContent.m_content.m_description =
+        "multiple fields and references in a rectangular grid";
+    for (const char* name : {"First", "Second"}) {
+        DRW_TableColumn gridColumn;
+        gridColumn.m_name = name;
+        gridFieldContent.m_content.m_columns.push_back(gridColumn);
+    }
+    for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
+        DRW_TableRow gridRow;
+        for (std::size_t columnIndex = 0u; columnIndex < 2u;
+             ++columnIndex) {
+            DRW_TableCell gridCell;
+            if (rowIndex == 0u && columnIndex == 0u) {
+                DRW_TableCellContent reference;
+                reference.m_type = 2;
+                reference.m_handle = field.handle;
+                gridCell.m_contents.push_back(reference);
+            } else if (rowIndex == 0u && columnIndex == 1u) {
+                DRW_TableCellContent scalar;
+                scalar.m_type = 1;
+                scalar.m_text = "north-east";
+                scalar.m_value.m_dataType = 4;
+                scalar.m_value.m_value.addString(1, scalar.m_text);
+                gridCell.m_contents.push_back(scalar);
+                DRW_TableCellContent reference;
+                reference.m_type = 2;
+                reference.m_handle = secondField.handle;
+                gridCell.m_contents.push_back(reference);
+            } else if (rowIndex == 1u && columnIndex == 0u) {
+                DRW_TableCellContent firstReference;
+                firstReference.m_type = 2;
+                firstReference.m_handle = field.handle;
+                gridCell.m_contents.push_back(firstReference);
+                DRW_TableCellContent scalar;
+                scalar.m_type = 1;
+                scalar.m_text = "between fields";
+                scalar.m_value.m_dataType = 4;
+                scalar.m_value.m_value.addString(1, scalar.m_text);
+                gridCell.m_contents.push_back(scalar);
+                DRW_TableCellContent secondReference;
+                secondReference.m_type = 2;
+                secondReference.m_handle = secondField.handle;
+                gridCell.m_contents.push_back(secondReference);
+                gridCell.m_contents.push_back(firstReference);
+            } else if (rowIndex == 1u && columnIndex == 1u) {
+                DRW_TableCellContent prefix;
+                prefix.m_type = 1;
+                prefix.m_text = "grid field prefix";
+                prefix.m_value.m_dataType = 4;
+                prefix.m_value.m_value.addString(1, prefix.m_text);
+                gridCell.m_contents.push_back(prefix);
+                DRW_TableCellContent reference;
+                reference.m_type = 2;
+                reference.m_handle = secondField.handle;
+                gridCell.m_contents.push_back(reference);
+            }
+            gridRow.m_cells.push_back(std::move(gridCell));
+        }
+        gridFieldContent.m_content.m_rows.push_back(std::move(gridRow));
+    }
+    auto gridFieldMetadata =
+        std::make_shared<DRW_TableContentDxfMetadata>();
+    gridFieldMetadata->m_columns.resize(2u);
+    for (auto& gridColumn : gridFieldMetadata->m_columns)
+        gridColumn.m_style.m_type = 3;
+    gridFieldMetadata->m_rows.resize(2u);
+    for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
+        auto& metadataRow = gridFieldMetadata->m_rows[rowIndex];
+        metadataRow.m_scope.m_style.m_type = 2;
+        metadataRow.m_cells.resize(2u);
+        for (std::size_t columnIndex = 0u; columnIndex < 2u;
+             ++columnIndex) {
+            auto& metadataCell = metadataRow.m_cells[columnIndex];
+            metadataCell.m_scope.m_style.m_type = 1;
+            metadataCell.m_contentFormats.resize(
+                gridFieldContent.m_content.m_rows[rowIndex]
+                    .m_cells[columnIndex].m_contents.size());
+        }
+    }
+    gridFieldMetadata->m_tableStyle.m_type = 4;
+    gridFieldContent.m_dxfMetadata = std::move(gridFieldMetadata);
+    source.tableContents.push_back(std::move(gridFieldContent));
+}
+
 void populateDataLinkAdapterSource(DataLinkAdapterFixture& fixture) {
     dx_data& source = fixture.source;
     DRW_DataLink link;
@@ -318,93 +409,7 @@ void populateDataLinkAdapterSource(DataLinkAdapterFixture& fixture) {
     fieldMetadata->m_tableStyle.m_type = 4;
     fieldContent.m_dxfMetadata = std::move(fieldMetadata);
     source.tableContents.push_back(std::move(fieldContent));
-    DRW_TableContentObject gridFieldContent;
-    gridFieldContent.handle = 0x725u;
-    gridFieldContent.m_parseComplete = true;
-    gridFieldContent.m_semanticContentComplete = true;
-    gridFieldContent.m_content.m_name = "grid field content";
-    gridFieldContent.m_content.m_description =
-        "multiple fields and references in a rectangular grid";
-    for (const char* name : {"First", "Second"}) {
-        DRW_TableColumn gridColumn;
-        gridColumn.m_name = name;
-        gridFieldContent.m_content.m_columns.push_back(gridColumn);
-    }
-    for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
-        DRW_TableRow gridRow;
-        for (std::size_t columnIndex = 0u; columnIndex < 2u;
-             ++columnIndex) {
-            DRW_TableCell gridCell;
-            if (rowIndex == 0u && columnIndex == 0u) {
-                DRW_TableCellContent reference;
-                reference.m_type = 2;
-                reference.m_handle = field.handle;
-                gridCell.m_contents.push_back(reference);
-            } else if (rowIndex == 0u && columnIndex == 1u) {
-                DRW_TableCellContent scalar;
-                scalar.m_type = 1;
-                scalar.m_text = "north-east";
-                scalar.m_value.m_dataType = 4;
-                scalar.m_value.m_value.addString(1, scalar.m_text);
-                gridCell.m_contents.push_back(scalar);
-                DRW_TableCellContent reference;
-                reference.m_type = 2;
-                reference.m_handle = secondField.handle;
-                gridCell.m_contents.push_back(reference);
-            } else if (rowIndex == 1u && columnIndex == 0u) {
-                DRW_TableCellContent firstReference;
-                firstReference.m_type = 2;
-                firstReference.m_handle = field.handle;
-                gridCell.m_contents.push_back(firstReference);
-                DRW_TableCellContent scalar;
-                scalar.m_type = 1;
-                scalar.m_text = "between fields";
-                scalar.m_value.m_dataType = 4;
-                scalar.m_value.m_value.addString(1, scalar.m_text);
-                gridCell.m_contents.push_back(scalar);
-                DRW_TableCellContent secondReference;
-                secondReference.m_type = 2;
-                secondReference.m_handle = secondField.handle;
-                gridCell.m_contents.push_back(secondReference);
-                gridCell.m_contents.push_back(firstReference);
-            } else if (rowIndex == 1u && columnIndex == 1u) {
-                DRW_TableCellContent prefix;
-                prefix.m_type = 1;
-                prefix.m_text = "grid field prefix";
-                prefix.m_value.m_dataType = 4;
-                prefix.m_value.m_value.addString(1, prefix.m_text);
-                gridCell.m_contents.push_back(prefix);
-                DRW_TableCellContent reference;
-                reference.m_type = 2;
-                reference.m_handle = secondField.handle;
-                gridCell.m_contents.push_back(reference);
-            }
-            gridRow.m_cells.push_back(std::move(gridCell));
-        }
-        gridFieldContent.m_content.m_rows.push_back(std::move(gridRow));
-    }
-    auto gridFieldMetadata =
-        std::make_shared<DRW_TableContentDxfMetadata>();
-    gridFieldMetadata->m_columns.resize(2u);
-    for (auto& gridColumn : gridFieldMetadata->m_columns)
-        gridColumn.m_style.m_type = 3;
-    gridFieldMetadata->m_rows.resize(2u);
-    for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
-        auto& metadataRow = gridFieldMetadata->m_rows[rowIndex];
-        metadataRow.m_scope.m_style.m_type = 2;
-        metadataRow.m_cells.resize(2u);
-        for (std::size_t columnIndex = 0u; columnIndex < 2u;
-             ++columnIndex) {
-            auto& metadataCell = metadataRow.m_cells[columnIndex];
-            metadataCell.m_scope.m_style.m_type = 1;
-            metadataCell.m_contentFormats.resize(
-                gridFieldContent.m_content.m_rows[rowIndex]
-                    .m_cells[columnIndex].m_contents.size());
-        }
-    }
-    gridFieldMetadata->m_tableStyle.m_type = 4;
-    gridFieldContent.m_dxfMetadata = std::move(gridFieldMetadata);
-    source.tableContents.push_back(std::move(gridFieldContent));
+    appendDataLinkGridFieldContent(source, field, secondField);
     DRW_TableContentObject standaloneMultiFieldContent;
     standaloneMultiFieldContent.handle = 0x726u;
     standaloneMultiFieldContent.m_parseComplete = true;

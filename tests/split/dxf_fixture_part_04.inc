@@ -1276,9 +1276,7 @@ void testSectionObjectsAllocationRetry(TestContext& t) {
     }
 }
 
-void testPointCloudObjectsAllocationRetry(TestContext& t) {
-    using Edge = DRW_Dictionary::Entry::DxfHandleCode;
-    class PointCloudObjectsWriter final : public dx_iface {
+class PointCloudObjectsAllocationWriter final : public dx_iface {
     public:
         void writeObjects() override {
             objectsCallbackReached = true;
@@ -1296,7 +1294,138 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
         bool objectsCallbackReached{false};
         long allocationOffset{0L};
         long remainingAllocationCountdown{-1L};
-    };
+};
+
+bool installPointCloudObjectsGraph(
+        PointCloudObjectsAllocationWriter& adapter, dx_data& data) {
+    using Edge = DRW_Dictionary::Entry::DxfHandleCode;
+    constexpr std::uint32_t nodHandle = 0xCu;
+    constexpr std::uint32_t dictionaryHandle = 0xA600u;
+    constexpr std::uint32_t definitionHandle = 0xA601u;
+    constexpr std::uint32_t cloudHandle = 0xA602u;
+    constexpr std::uint32_t reactorHandle = 0xA603u;
+    data.sourceFormat = dx_source_format::Unknown;
+    data.sourceVersion = DRW::AC1032;
+    data.hasNamedObjectDictionary = true;
+    data.namedObjectDictionary.handle = nodHandle;
+    data.namedObjectDictionary.hardOwner = 1;
+    data.namedObjectDictionary.m_entries.push_back(
+        {"ACAD_POINTCLOUD_EX_DICT", dictionaryHandle, Edge::SoftOwner});
+    DRW_Dictionary definitionDictionary;
+    definitionDictionary.handle = dictionaryHandle;
+    definitionDictionary.parentHandle = nodHandle;
+    definitionDictionary.hardOwner = 1;
+    definitionDictionary.m_entries.push_back(
+        {"LOCAL_POINTCLOUD_DEF", definitionHandle, Edge::HardOwner});
+    data.dictionaries.push_back(std::move(definitionDictionary));
+
+    adapter.cData = &data;
+    adapter.currentBlock = data.mBlock;
+    DRW_PointCloudDef definition;
+    definition.m_kind = DRW_PointCloudDef::DefinitionEx;
+    definition.handle = definitionHandle;
+    definition.parentHandle = dictionaryHandle;
+    definition.m_classVersion = 7;
+    definition.m_sourceFilename = "local-point-cloud.rcs";
+    definition.m_pointCount = 17u;
+    definition.m_extentsMin = DRW_Coord{-1.0, -2.0, -3.0};
+    definition.m_extentsMax = DRW_Coord{4.0, 5.0, 6.0};
+    definition.reactorHandles.push_back(reactorHandle);
+    definition.setDwgCommonObjectState(1, 0u, false);
+    adapter.addPointCloudDef(definition);
+
+    DRW_PointCloudDef reactor;
+    reactor.m_kind = DRW_PointCloudDef::ReactorEx;
+    reactor.handle = reactorHandle;
+    reactor.parentHandle = cloudHandle;
+    reactor.m_classVersion = 7;
+    adapter.addPointCloudDef(reactor);
+
+    DRW_PointCloudEx cloud;
+    cloud.handle = cloudHandle;
+    cloud.classVersion = 3u;
+    cloud.definitionHandle = definitionHandle;
+    cloud.reactorHandle = reactorHandle;
+    cloud.name = "LOCAL_POINTCLOUDEX";
+    adapter.addPointCloudEx(&cloud);
+    return !data.pointCloudObjectCaptureFailed
+        && !data.typedEntityCaptureFailed
+        && data.pointCloudDefinitions.size() == 2u
+        && data.mBlock != nullptr && data.mBlock->ent.size() == 1u;
+}
+
+bool pointCloudObjectsGraphReadbackMatches(
+        const std::filesystem::path& outputPath) {
+    dx_data decoded;
+    dx_iface reader;
+    if (!reader.fileImport(outputPath.string(), &decoded, false)
+        || decoded.mBlock == nullptr
+        || decoded.pointCloudDefinitions.size() != 2u
+        || decoded.mBlock->ent.size() != 1u
+        || !decoded.hasNamedObjectDictionary)
+        return false;
+    const DRW_PointCloudDef* definition = nullptr;
+    const DRW_PointCloudDef* reactor = nullptr;
+    for (const DRW_PointCloudDef& object : decoded.pointCloudDefinitions) {
+        if (object.m_kind == DRW_PointCloudDef::DefinitionEx)
+            definition = &object;
+        else if (object.m_kind == DRW_PointCloudDef::ReactorEx)
+            reactor = &object;
+    }
+    const auto* cloud = dynamic_cast<const DRW_PointCloudEx*>(
+        decoded.mBlock->ent.front());
+    const auto rootEntry = std::count_if(
+        decoded.namedObjectDictionary.m_entries.begin(),
+        decoded.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_POINTCLOUD_EX_DICT"
+                && entry.m_handle == 0xA600u;
+        });
+    const auto definitionEntry = std::count_if(
+        decoded.dictionaries.begin(), decoded.dictionaries.end(),
+        [](const DRW_Dictionary& dictionary) {
+            return dictionary.handle == 0xA600u
+                && dictionary.parentHandle == 0xCu
+                && dictionary.m_entries.size() == 1u
+                && dictionary.m_entries.front().m_name == "LOCAL_POINTCLOUD_DEF"
+                && dictionary.m_entries.front().m_handle == 0xA601u;
+        });
+    return definition != nullptr && reactor != nullptr && cloud != nullptr
+        && rootEntry == 1 && definitionEntry == 1
+        && definition->handle == 0xA601u
+        && definition->parentHandle == 0xA600u
+        && definition->m_sourceFilename == "local-point-cloud.rcs"
+        && definition->m_pointCount == 17u
+        && definition->reactorHandles
+            == std::vector<std::uint32_t>{reactor->handle}
+        && reactor->parentHandle == cloud->handle
+        && cloud->definitionHandle == definition->handle
+        && cloud->reactorHandle == reactor->handle
+        && cloud->name == "LOCAL_POINTCLOUDEX";
+}
+
+bool measurePointCloudObjectsAllocations(
+        const std::filesystem::path& outputPath, bool binary,
+        long& allocations) {
+    constexpr long allocationProbe = 1000000L;
+    dx_data data;
+    PointCloudObjectsAllocationWriter adapter;
+    const bool installed = installPointCloudObjectsGraph(adapter, data);
+    adapter.armAllocationFailure = true;
+    adapter.allocationOffset = allocationProbe;
+    const bool written = installed && adapter.fileExport(
+        outputPath.string(), DRW::AC1027, binary, &data, false, true);
+    materialAllocationCountdown = -1;
+    const bool measured = written && adapter.objectsCallbackReached
+        && adapter.remainingAllocationCountdown > 0L
+        && adapter.remainingAllocationCountdown < allocationProbe;
+    allocations = measured
+        ? allocationProbe - adapter.remainingAllocationCountdown : 0L;
+    return measured;
+}
+
+void testPointCloudObjectsAllocationRetry(TestContext& t) {
+    using Edge = DRW_Dictionary::Entry::DxfHandleCode;
 
     const auto nonce = std::chrono::steady_clock::now()
         .time_since_epoch().count();
@@ -1322,133 +1451,10 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
         std::ifstream input(outputPath, std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(input), {});
     };
-    const auto installGraph = [](PointCloudObjectsWriter& adapter,
-                                 dx_data& data) {
-        constexpr std::uint32_t nodHandle = 0xCu;
-        constexpr std::uint32_t dictionaryHandle = 0xA600u;
-        constexpr std::uint32_t definitionHandle = 0xA601u;
-        constexpr std::uint32_t cloudHandle = 0xA602u;
-        constexpr std::uint32_t reactorHandle = 0xA603u;
-        data.sourceFormat = dx_source_format::Unknown;
-        data.sourceVersion = DRW::AC1032;
-        data.hasNamedObjectDictionary = true;
-        data.namedObjectDictionary.handle = nodHandle;
-        data.namedObjectDictionary.hardOwner = 1;
-        data.namedObjectDictionary.m_entries.push_back(
-            {"ACAD_POINTCLOUD_EX_DICT", dictionaryHandle,
-             Edge::SoftOwner});
-        DRW_Dictionary definitionDictionary;
-        definitionDictionary.handle = dictionaryHandle;
-        definitionDictionary.parentHandle = nodHandle;
-        definitionDictionary.hardOwner = 1;
-        definitionDictionary.m_entries.push_back(
-            {"LOCAL_POINTCLOUD_DEF", definitionHandle, Edge::HardOwner});
-        data.dictionaries.push_back(std::move(definitionDictionary));
-
-        adapter.cData = &data;
-        adapter.currentBlock = data.mBlock;
-        DRW_PointCloudDef definition;
-        definition.m_kind = DRW_PointCloudDef::DefinitionEx;
-        definition.handle = definitionHandle;
-        definition.parentHandle = dictionaryHandle;
-        definition.m_classVersion = 7;
-        definition.m_sourceFilename = "local-point-cloud.rcs";
-        definition.m_pointCount = 17u;
-        definition.m_extentsMin = DRW_Coord{-1.0, -2.0, -3.0};
-        definition.m_extentsMax = DRW_Coord{4.0, 5.0, 6.0};
-        definition.reactorHandles.push_back(reactorHandle);
-        definition.setDwgCommonObjectState(1, 0u, false);
-        adapter.addPointCloudDef(definition);
-
-        DRW_PointCloudDef reactor;
-        reactor.m_kind = DRW_PointCloudDef::ReactorEx;
-        reactor.handle = reactorHandle;
-        reactor.parentHandle = cloudHandle;
-        reactor.m_classVersion = 7;
-        adapter.addPointCloudDef(reactor);
-
-        DRW_PointCloudEx cloud;
-        cloud.handle = cloudHandle;
-        cloud.classVersion = 3u;
-        cloud.definitionHandle = definitionHandle;
-        cloud.reactorHandle = reactorHandle;
-        cloud.name = "LOCAL_POINTCLOUDEX";
-        adapter.addPointCloudEx(&cloud);
-        return !data.pointCloudObjectCaptureFailed
-            && !data.typedEntityCaptureFailed
-            && data.pointCloudDefinitions.size() == 2u
-            && data.mBlock != nullptr && data.mBlock->ent.size() == 1u;
-    };
-    const auto graphReadbackMatches = [&]() {
-        dx_data decoded;
-        dx_iface reader;
-        if (!reader.fileImport(outputFilename, &decoded, false)
-            || decoded.mBlock == nullptr
-            || decoded.pointCloudDefinitions.size() != 2u
-            || decoded.mBlock->ent.size() != 1u
-            || !decoded.hasNamedObjectDictionary)
-            return false;
-        const DRW_PointCloudDef* definition = nullptr;
-        const DRW_PointCloudDef* reactor = nullptr;
-        for (const DRW_PointCloudDef& object : decoded.pointCloudDefinitions) {
-            if (object.m_kind == DRW_PointCloudDef::DefinitionEx)
-                definition = &object;
-            else if (object.m_kind == DRW_PointCloudDef::ReactorEx)
-                reactor = &object;
-        }
-        const auto* cloud = dynamic_cast<const DRW_PointCloudEx*>(
-            decoded.mBlock->ent.front());
-        const auto rootEntry = std::count_if(
-            decoded.namedObjectDictionary.m_entries.begin(),
-            decoded.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_POINTCLOUD_EX_DICT"
-                    && entry.m_handle == 0xA600u;
-            });
-        const auto definitionEntry = std::count_if(
-            decoded.dictionaries.begin(), decoded.dictionaries.end(),
-            [](const DRW_Dictionary& dictionary) {
-                return dictionary.handle == 0xA600u
-                    && dictionary.parentHandle == 0xCu
-                    && dictionary.m_entries.size() == 1u
-                    && dictionary.m_entries.front().m_name
-                        == "LOCAL_POINTCLOUD_DEF"
-                    && dictionary.m_entries.front().m_handle == 0xA601u;
-            });
-        return definition != nullptr && reactor != nullptr && cloud != nullptr
-            && rootEntry == 1 && definitionEntry == 1
-            && definition->handle == 0xA601u
-            && definition->parentHandle == 0xA600u
-            && definition->m_sourceFilename == "local-point-cloud.rcs"
-            && definition->m_pointCount == 17u
-            && definition->reactorHandles
-                == std::vector<std::uint32_t>{reactor->handle}
-            && reactor->parentHandle == cloud->handle
-            && cloud->definitionHandle == definition->handle
-            && cloud->reactorHandle == reactor->handle
-            && cloud->name == "LOCAL_POINTCLOUDEX";
-    };
-    const auto measure = [&](bool binary, long& allocations) {
-        constexpr long allocationProbe = 1000000L;
-        dx_data data;
-        PointCloudObjectsWriter adapter;
-        const bool installed = installGraph(adapter, data);
-        adapter.armAllocationFailure = true;
-        adapter.allocationOffset = allocationProbe;
-        const bool written = installed && adapter.fileExport(
-            outputFilename, DRW::AC1027, binary, &data, false, true);
-        materialAllocationCountdown = -1;
-        const bool measured = written && adapter.objectsCallbackReached
-            && adapter.remainingAllocationCountdown > 0L
-            && adapter.remainingAllocationCountdown < allocationProbe;
-        allocations = measured
-            ? allocationProbe - adapter.remainingAllocationCountdown : 0L;
-        return measured;
-    };
-
     for (const bool binary : {false, true}) {
         long allocations = 0L;
-        const bool calibrated = measure(binary, allocations)
+        const bool calibrated = measurePointCloudObjectsAllocations(
+            outputPath, binary, allocations)
             && allocations > 0L;
         bool everyOffsetRolledBack = calibrated;
         bool everyOffsetRetried = calibrated;
@@ -1463,8 +1469,8 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
                 seed << sentinel;
             }
             dx_data data;
-            PointCloudObjectsWriter adapter;
-            const bool installed = installGraph(adapter, data);
+            PointCloudObjectsAllocationWriter adapter;
+            const bool installed = installPointCloudObjectsGraph(adapter, data);
             adapter.armAllocationFailure = true;
             adapter.allocationOffset = offset;
             const std::size_t failuresBefore = materialFailedAllocations;
@@ -1485,7 +1491,7 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
             const bool retried = rolledBack && adapter.fileExport(
                 outputFilename, DRW::AC1027, binary, &data, false, true);
             const bool readback = retried && adapter.objectsCallbackReached
-                && graphReadbackMatches();
+                && pointCloudObjectsGraphReadbackMatches(outputPath);
             everyOffsetRetried = everyOffsetRetried && readback;
             if (rolledBack && !readback && firstRetryFailure < 0L)
                 firstRetryFailure = offset;
@@ -1509,7 +1515,7 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
                      : "ASCII POINTCLOUD OBJECTS allocation sweep retries on the same adapter and reads the closed graph");
     }
 
-    const auto installClassicGraph = [](PointCloudObjectsWriter& adapter,
+    const auto installClassicGraph = [](PointCloudObjectsAllocationWriter& adapter,
                                         dx_data& data) {
         data.sourceFormat = dx_source_format::Unknown;
         data.sourceVersion = DRW::AC1027;
@@ -1666,7 +1672,7 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
         constexpr long allocationProbe = 1000000L;
         {
             dx_data data;
-            PointCloudObjectsWriter adapter;
+            PointCloudObjectsAllocationWriter adapter;
             const bool installed = installClassicGraph(adapter, data);
             adapter.armAllocationFailure = true;
             adapter.allocationOffset = allocationProbe;
@@ -1690,7 +1696,7 @@ void testPointCloudObjectsAllocationRetry(TestContext& t) {
                 seed << sentinel;
             }
             dx_data data;
-            PointCloudObjectsWriter adapter;
+            PointCloudObjectsAllocationWriter adapter;
             const bool installed = installClassicGraph(adapter, data);
             adapter.armAllocationFailure = true;
             adapter.allocationOffset = offset;

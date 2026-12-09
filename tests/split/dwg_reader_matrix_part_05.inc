@@ -1455,99 +1455,108 @@ void testR2007CrcLiteralVectors(TestContext& t) {
     }
 }
 
+bool r2007AlignDataPage32(std::uint64_t value, std::uint64_t& aligned) {
+    std::uint64_t adjusted = 0;
+    if (!dwgSafety::add(value, 31u, adjusted))
+        return false;
+    aligned = adjusted & ~std::uint64_t{31u};
+    return true;
+}
+
+std::vector<std::uint8_t> makeR2007DataPagePattern(
+        std::size_t size, std::uint8_t seed) {
+    std::vector<std::uint8_t> data(size);
+    for (std::size_t i = 0; i < size; ++i)
+        data[i] = static_cast<std::uint8_t>(seed + i * 37u + (i >> 2u));
+    return data;
+}
+
+std::vector<std::uint8_t> makeR2007RawDataPage(
+        const std::vector<std::uint8_t>& payload) {
+    std::uint64_t physicalSize = 0;
+    if (!r2007AlignDataPage32(payload.size(), physicalSize)
+        || physicalSize > std::numeric_limits<std::size_t>::max())
+        return {};
+    std::vector<std::uint8_t> page(
+        static_cast<std::size_t>(physicalSize), 0u);
+    std::copy(payload.begin(), payload.end(), page.begin());
+    return page;
+}
+
+std::vector<std::uint8_t> makeR2007RsDataPage(
+        const std::vector<std::uint8_t>& payload, std::uint64_t encoding) {
+    std::vector<std::uint8_t> page;
+    std::uint64_t alignedSize = 0;
+    std::uint64_t numerator = 0;
+    std::uint64_t blockCount = 0;
+    std::uint64_t paddedSize = 0;
+    std::uint64_t encodedSize = 0;
+    std::uint64_t physicalSize = 0;
+    if (payload.empty()
+        || !dwgSafety::alignUp8(payload.size(), alignedSize)
+        || !dwgSafety::add(alignedSize, 250u, numerator))
+        return page;
+    blockCount = numerator / 251u;
+    if (blockCount == 0
+        || !dwgSafety::multiply(blockCount, 251u, paddedSize)
+        || !dwgSafety::multiply(blockCount, 255u, encodedSize)
+        || !r2007AlignDataPage32(encodedSize, physicalSize)
+        || paddedSize > std::numeric_limits<std::size_t>::max()
+        || encodedSize > std::numeric_limits<std::size_t>::max()
+        || physicalSize > std::numeric_limits<std::size_t>::max())
+        return page;
+    std::vector<std::uint8_t> padded(
+        static_cast<std::size_t>(paddedSize), 0u);
+    std::copy(payload.begin(), payload.end(), padded.begin());
+    page.resize(static_cast<std::size_t>(physicalSize), 0u);
+    const bool encoded = encoding == 1u
+        ? dwgRSCodec::encode251(padded.data(), page.data(),
+                                static_cast<std::uint32_t>(blockCount))
+        : encoding == 4u
+            ? dwgRSCodec::encode251I(
+                  padded.data(), page.data(),
+                  static_cast<std::uint32_t>(blockCount))
+            : false;
+    if (!encoded)
+        page.clear();
+    return page;
+}
+
+void setR2007DataPageChecksums(
+        dwgPageInfo& page, const std::vector<std::uint8_t>& compressed,
+        const std::vector<std::uint8_t>& logical) {
+    page.crc = dwgUtil::crc64Mirrored(
+        dwgUtil::updateSeed1(0u, compressed.size()), compressed.data(),
+        compressed.size());
+    page.checksum = dwgUtil::checksum21(0u, logical.data(), logical.size());
+}
+
+bool copyR2007DataPageBytes(std::vector<std::uint8_t>& file,
+        std::uint64_t address, const std::vector<std::uint8_t>& page) {
+    if (address > file.size()
+        || page.size() > file.size() - static_cast<std::size_t>(address))
+        return false;
+    std::copy(page.begin(), page.end(),
+              file.begin() + static_cast<std::ptrdiff_t>(address));
+    return true;
+}
+
 void testR2007DataPageProfiles(TestContext& t) {
-    const auto align32 = [](std::uint64_t value, std::uint64_t& aligned) {
-        std::uint64_t adjusted = 0;
-        if (!dwgSafety::add(value, 31u, adjusted))
-            return false;
-        aligned = adjusted & ~std::uint64_t{31u};
-        return true;
-    };
-    const auto makePattern = [](std::size_t size, std::uint8_t seed) {
-        std::vector<std::uint8_t> data(size);
-        for (std::size_t i = 0; i < size; ++i)
-            data[i] = static_cast<std::uint8_t>(seed + i * 37u + (i >> 2u));
-        return data;
-    };
-    const auto makeRawPage = [&](const std::vector<std::uint8_t>& payload) {
-        std::uint64_t physicalSize = 0;
-        const bool aligned = align32(payload.size(), physicalSize);
-        if (!aligned || physicalSize > std::numeric_limits<std::size_t>::max())
-            return std::vector<std::uint8_t>{};
-        std::vector<std::uint8_t> page(
-            static_cast<std::size_t>(physicalSize), 0u);
-        std::copy(payload.begin(), payload.end(), page.begin());
-        return page;
-    };
-    const auto makeRsPage = [&](const std::vector<std::uint8_t>& payload,
-                                std::uint64_t encoding) {
-        std::vector<std::uint8_t> page;
-        std::uint64_t alignedSize = 0;
-        std::uint64_t numerator = 0;
-        std::uint64_t blockCount = 0;
-        std::uint64_t paddedSize = 0;
-        std::uint64_t encodedSize = 0;
-        std::uint64_t physicalSize = 0;
-        if (payload.empty()
-            || !dwgSafety::alignUp8(payload.size(), alignedSize)
-            || !dwgSafety::add(alignedSize, 250u, numerator))
-            return page;
-        blockCount = numerator / 251u;
-        if (blockCount == 0
-            || !dwgSafety::multiply(blockCount, 251u, paddedSize)
-            || !dwgSafety::multiply(blockCount, 255u, encodedSize)
-            || !align32(encodedSize, physicalSize)
-            || paddedSize > std::numeric_limits<std::size_t>::max()
-            || encodedSize > std::numeric_limits<std::size_t>::max()
-            || physicalSize > std::numeric_limits<std::size_t>::max())
-            return page;
-        std::vector<std::uint8_t> padded(
-            static_cast<std::size_t>(paddedSize), 0u);
-        std::copy(payload.begin(), payload.end(), padded.begin());
-        page.resize(static_cast<std::size_t>(physicalSize), 0u);
-        const bool encoded = encoding == 1u
-            ? dwgRSCodec::encode251(padded.data(), page.data(),
-                                    static_cast<std::uint32_t>(blockCount))
-            : encoding == 4u
-                ? dwgRSCodec::encode251I(
-                      padded.data(), page.data(),
-                      static_cast<std::uint32_t>(blockCount))
-                : false;
-        if (!encoded)
-            page.clear();
-        return page;
-    };
-    const auto setChecksums = [](dwgPageInfo& page,
-                                 const std::vector<std::uint8_t>& compressed,
-                                 const std::vector<std::uint8_t>& logical) {
-        page.crc = dwgUtil::crc64Mirrored(
-            dwgUtil::updateSeed1(0u, compressed.size()), compressed.data(),
-            compressed.size());
-        page.checksum = dwgUtil::checksum21(0u, logical.data(),
-                                            logical.size());
-    };
-    const auto copyPage = [](std::vector<std::uint8_t>& file,
-                             std::uint64_t address,
-                             const std::vector<std::uint8_t>& page) {
-        if (address > file.size()
-            || page.size() > file.size() - static_cast<std::size_t>(address))
-            return false;
-        std::copy(page.begin(), page.end(),
-                  file.begin() + static_cast<std::ptrdiff_t>(address));
-        return true;
-    };
 
     constexpr std::uint64_t firstAddress = 0x100u;
-    const std::vector<std::uint8_t> firstLogical = makePattern(300u, 0x19u);
-    const std::vector<std::uint8_t> secondLogical = makePattern(300u, 0x83u);
-    const std::vector<std::uint8_t> rawPage = makeRawPage(firstLogical);
+    const std::vector<std::uint8_t> firstLogical =
+        makeR2007DataPagePattern(300u, 0x19u);
+    const std::vector<std::uint8_t> secondLogical =
+        makeR2007DataPagePattern(300u, 0x83u);
+    const std::vector<std::uint8_t> rawPage =
+        makeR2007RawDataPage(firstLogical);
     t.expect(!rawPage.empty(), "AC1021 verbatim page vector is generated");
     if (rawPage.empty())
         return;
 
     for (const std::uint64_t encoding : {1u, 4u}) {
         const std::vector<std::uint8_t> encodedSecond =
-            makeRsPage(secondLogical, encoding);
+            makeR2007RsDataPage(secondLogical, encoding);
         t.expect(!encodedSecond.empty(),
                  "AC1021 RS page vector is generated for section encoding "+
                      std::to_string(encoding));
@@ -1557,8 +1566,8 @@ void testR2007DataPageProfiles(TestContext& t) {
         std::vector<std::uint8_t> file(
             static_cast<std::size_t>(secondAddress + encodedSecond.size()),
             0xccu);
-        const bool pagesCopied = copyPage(file, firstAddress, rawPage)
-            && copyPage(file, secondAddress, encodedSecond);
+        const bool pagesCopied = copyR2007DataPageBytes(file, firstAddress, rawPage)
+            && copyR2007DataPageBytes(file, secondAddress, encodedSecond);
         t.expect(pagesCopied,
                  "AC1021 raw and RS page bytes fit their generated file");
         if (!pagesCopied)
@@ -1575,13 +1584,13 @@ void testR2007DataPageProfiles(TestContext& t) {
         raw.startOffset = 0u;
         raw.cSize = firstLogical.size();
         raw.uSize = firstLogical.size();
-        setChecksums(raw, firstLogical, firstLogical);
+        setR2007DataPageChecksums(raw, firstLogical, firstLogical);
         dwgPageInfo rs(2u, secondAddress, encodedSecond.size());
         rs.dataSize = encodedSecond.size();
         rs.startOffset = firstLogical.size();
         rs.cSize = secondLogical.size();
         rs.uSize = secondLogical.size();
-        setChecksums(rs, secondLogical, secondLogical);
+        setR2007DataPageChecksums(rs, secondLogical, secondLogical);
         section.pages.emplace(raw.Id, raw);
         section.pages.emplace(rs.Id, rs);
         section.pageCount = section.pages.size();
@@ -1612,7 +1621,7 @@ void testR2007DataPageProfiles(TestContext& t) {
     std::vector<std::uint8_t> paddedRawFile(
         static_cast<std::size_t>(paddedRawAddress + paddedRawPage.size()),
         0xccu);
-    const bool paddedRawCopied = copyPage(
+    const bool paddedRawCopied = copyR2007DataPageBytes(
         paddedRawFile, paddedRawAddress, paddedRawPage);
     t.expect(paddedRawCopied,
              "AC1021 verbatim page with additional 32-byte padding is generated");
@@ -1628,7 +1637,7 @@ void testR2007DataPageProfiles(TestContext& t) {
         page.startOffset = 0u;
         page.cSize = firstLogical.size();
         page.uSize = firstLogical.size();
-        setChecksums(page, firstLogical, firstLogical);
+        setR2007DataPageChecksums(page, firstLogical, firstLogical);
         page.crc ^= 1u;
         section.pages.emplace(page.Id, page);
         section.pageCount = section.pages.size();
@@ -1670,11 +1679,11 @@ void testR2007DataPageProfiles(TestContext& t) {
     t.expect(compressedVectorValid,
              "source-authored AC1021 compressed-page stream expands to its fixed logical bytes");
     if (compressedVectorValid) {
-        const std::vector<std::uint8_t> encoded = makeRsPage(compressed, 4u);
+        const std::vector<std::uint8_t> encoded = makeR2007RsDataPage(compressed, 4u);
         constexpr std::uint64_t address = 0x100u;
         std::vector<std::uint8_t> file(
             static_cast<std::size_t>(address + encoded.size()), 0xccu);
-        const bool copied = !encoded.empty() && copyPage(file, address, encoded);
+        const bool copied = !encoded.empty() && copyR2007DataPageBytes(file, address, encoded);
         t.expect(copied, "AC1021 compressed RS page vector is generated");
         if (copied) {
             dwgSectionInfo section;
@@ -1688,7 +1697,7 @@ void testR2007DataPageProfiles(TestContext& t) {
             page.startOffset = 0u;
             page.cSize = compressed.size();
             page.uSize = compressedLogical.size();
-            setChecksums(page, compressed, compressedLogical);
+            setR2007DataPageChecksums(page, compressed, compressedLogical);
             section.pages.emplace(page.Id, page);
             section.pageCount = section.pages.size();
             R21DataPageDecodeProbe reader(file);
@@ -1702,13 +1711,13 @@ void testR2007DataPageProfiles(TestContext& t) {
         }
 
         const std::vector<std::uint8_t> verbatimCompressed =
-            makeRawPage(compressed);
+            makeR2007RawDataPage(compressed);
         constexpr std::uint64_t verbatimAddress = 0x100u;
         std::vector<std::uint8_t> verbatimFile(
             static_cast<std::size_t>(verbatimAddress + verbatimCompressed.size()),
             0xccu);
         const bool verbatimCopied = !verbatimCompressed.empty()
-            && copyPage(verbatimFile, verbatimAddress, verbatimCompressed);
+            && copyR2007DataPageBytes(verbatimFile, verbatimAddress, verbatimCompressed);
         t.expect(verbatimCopied,
                  "AC1021 unencoded compressed-page negative vector is generated");
         if (verbatimCopied) {
@@ -1723,7 +1732,7 @@ void testR2007DataPageProfiles(TestContext& t) {
             page.startOffset = 0u;
             page.cSize = compressed.size();
             page.uSize = compressedLogical.size();
-            setChecksums(page, compressed, compressedLogical);
+            setR2007DataPageChecksums(page, compressed, compressedLogical);
             section.pages.emplace(page.Id, page);
             section.pageCount = section.pages.size();
             R21DataPageDecodeProbe reader(verbatimFile);
@@ -1766,14 +1775,14 @@ void testR2007DataPageProfiles(TestContext& t) {
     t.expect(collisionStreamValid,
              "generated AC1021 compressed collision stream has the declared logical size");
     const std::vector<std::uint8_t> encodedCollision =
-        makeRsPage(compressedCollision, 4u);
+        makeR2007RsDataPage(compressedCollision, 4u);
     constexpr std::uint64_t compressedCollisionAddress = 0x100u;
     std::vector<std::uint8_t> compressedCollisionFile(
         static_cast<std::size_t>(compressedCollisionAddress
                                  + encodedCollision.size()), 0xccu);
     const bool compressedCollisionCopied = collisionStreamValid
         && !encodedCollision.empty()
-        && copyPage(compressedCollisionFile, compressedCollisionAddress,
+        && copyR2007DataPageBytes(compressedCollisionFile, compressedCollisionAddress,
                     encodedCollision);
     t.expect(compressedCollisionCopied,
              "AC1021 compressed page with colliding raw/RS extent is generated");
@@ -1790,7 +1799,7 @@ void testR2007DataPageProfiles(TestContext& t) {
         page.startOffset = 0u;
         page.cSize = compressedCollision.size();
         page.uSize = compressedCollisionLogical.size();
-        setChecksums(page, compressedCollision, compressedCollisionLogical);
+        setR2007DataPageChecksums(page, compressedCollision, compressedCollisionLogical);
         page.crc ^= 1u;
         section.pages.emplace(page.Id, page);
         section.pageCount = section.pages.size();
@@ -1811,14 +1820,14 @@ void testR2007DataPageProfiles(TestContext& t) {
 
     constexpr std::uint64_t ambiguousAddress = 0x100u;
     constexpr std::uint64_t retryAddress = 0x300u;
-    const std::vector<std::uint8_t> ambiguousLogical = makePattern(232u, 0x37u);
-    const std::vector<std::uint8_t> retryLogical = makePattern(300u, 0xd1u);
-    const std::vector<std::uint8_t> ambiguousPage = makeRawPage(ambiguousLogical);
-    const std::vector<std::uint8_t> retryPage = makeRawPage(retryLogical);
+    const std::vector<std::uint8_t> ambiguousLogical = makeR2007DataPagePattern(232u, 0x37u);
+    const std::vector<std::uint8_t> retryLogical = makeR2007DataPagePattern(300u, 0xd1u);
+    const std::vector<std::uint8_t> ambiguousPage = makeR2007RawDataPage(ambiguousLogical);
+    const std::vector<std::uint8_t> retryPage = makeR2007RawDataPage(retryLogical);
     std::vector<std::uint8_t> retryFile(0x500u, 0xccu);
     const bool retryBytesCopied = !ambiguousPage.empty() && !retryPage.empty()
-        && copyPage(retryFile, ambiguousAddress, ambiguousPage)
-        && copyPage(retryFile, retryAddress, retryPage);
+        && copyR2007DataPageBytes(retryFile, ambiguousAddress, ambiguousPage)
+        && copyR2007DataPageBytes(retryFile, retryAddress, retryPage);
     t.expect(retryBytesCopied,
              "ambiguous and retry AC1021 pages fit the generated file");
     if (!retryBytesCopied)
@@ -1835,7 +1844,7 @@ void testR2007DataPageProfiles(TestContext& t) {
     ambiguous.startOffset = 0u;
     ambiguous.cSize = ambiguousLogical.size();
     ambiguous.uSize = ambiguousLogical.size();
-    setChecksums(ambiguous, ambiguousLogical, ambiguousLogical);
+    setR2007DataPageChecksums(ambiguous, ambiguousLogical, ambiguousLogical);
     ambiguousSection.pages.emplace(ambiguous.Id, ambiguous);
     ambiguousSection.pageCount = ambiguousSection.pages.size();
 
@@ -1865,10 +1874,10 @@ void testR2007DataPageProfiles(TestContext& t) {
              "AC1021 ambiguous page without CRC evidence fails closed without publishing bytes");
 
     const std::vector<std::uint8_t> ambiguousRsPage =
-        makeRsPage(ambiguousLogical, 1u);
+        makeR2007RsDataPage(ambiguousLogical, 1u);
     constexpr std::uint64_t ambiguousRsAddress = 0x200u;
     const bool ambiguousRsCopied = !ambiguousRsPage.empty()
-        && copyPage(retryFile, ambiguousRsAddress, ambiguousRsPage);
+        && copyR2007DataPageBytes(retryFile, ambiguousRsAddress, ambiguousRsPage);
     t.expect(ambiguousRsCopied,
              "AC1021 RS page with colliding raw extent is generated");
     if (ambiguousRsCopied) {
@@ -1884,7 +1893,7 @@ void testR2007DataPageProfiles(TestContext& t) {
         ambiguousRs.startOffset = 0u;
         ambiguousRs.cSize = ambiguousLogical.size();
         ambiguousRs.uSize = ambiguousLogical.size();
-        setChecksums(ambiguousRs, ambiguousLogical, ambiguousLogical);
+        setR2007DataPageChecksums(ambiguousRs, ambiguousLogical, ambiguousLogical);
         ambiguousRsSection.pages.emplace(ambiguousRs.Id, ambiguousRs);
         ambiguousRsSection.pageCount = ambiguousRsSection.pages.size();
         std::vector<std::uint8_t> ambiguousRsOutput(
@@ -1907,7 +1916,7 @@ void testR2007DataPageProfiles(TestContext& t) {
     retry.startOffset = 0u;
     retry.cSize = retryLogical.size();
     retry.uSize = retryLogical.size();
-    setChecksums(retry, retryLogical, retryLogical);
+    setR2007DataPageChecksums(retry, retryLogical, retryLogical);
     retrySection.pages.emplace(retry.Id, retry);
     retrySection.pageCount = retrySection.pages.size();
     std::vector<std::uint8_t> retryOutput(retryLogical.size(), 0u);
