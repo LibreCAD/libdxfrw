@@ -1,5 +1,7 @@
 source: tests/dwg_local_roundtrip_tests.cpp
 baseline: 61cea68f2
+refactored: runRawModelerDataStorageReplayContract
+refactored: verifyLocalRawModelerDataStorageReplayReadback
 refactored: verifyLocalDwgWrittenEntityProfiles
 refactored: verifyLocalDwgWrittenObjectProfiles
 refactored: verifyLocalDwgReadEntityProfiles

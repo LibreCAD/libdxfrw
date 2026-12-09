@@ -951,6 +951,142 @@ std::vector<std::uint8_t> withLocalDataStorageSearch(
     return bytes;
 }
 
+template<class Fail>
+bool verifyLocalRawModelerDataStorageReplayReadback(
+        const std::filesystem::path& output,
+        const std::vector<std::uint8_t>& payload,
+        const std::vector<std::uint8_t>& unrelatedPayload,
+        const std::vector<std::uint8_t>& secondPayload,
+        const std::vector<std::uint8_t>& sectionBytes,
+        std::uint32_t expectedUserOwnerHandle, Fail fail) {
+    dwgRW reader(output.string().c_str());
+    LocalRawReplayInterface readIface;
+    if (!reader.read(&readIface, true)
+        || readIface.data_.dataStorageSections.size() != 1u)
+        return fail("paired raw read or AcDs section count");
+    const DRW_DataStorageSection& readStorage =
+        readIface.data_.dataStorageSections.front();
+    const DRW_DataStorageRecord* readRecord =
+        readStorage.findRecordByHandle(0x708u);
+    const DRW_DataStorageRecord* readUnrelatedRecord =
+        readStorage.findRecordByHandle(0x709u);
+    const DRW_DataStorageRecord* readSecondRecord =
+        readStorage.findRecordByHandle(0x704u);
+    // The generated drawing has a validated non-modeler frame at 0x709, so
+    // its deliberately unrelated thumbnail record is unbound (not orphaned).
+    const bool unboundThumbnailFrame = readStorage.unboundRecordCount == 1u
+        && readStorage.orphanRecordCount == 0u
+        && std::count_if(readStorage.diagnostics.begin(),
+                         readStorage.diagnostics.end(),
+            [](const DRW_DataStorageDiagnostic& diagnostic) {
+                return diagnostic.code == "datastorage-unbound-source-frame"
+                    && diagnostic.hasHandle && diagnostic.handle == 0x709u;
+            }) == 1;
+    if (readStorage.parseFailed || !readStorage.structurallyValid
+        || !readStorage.replayAllowed || !unboundThumbnailFrame
+        || readStorage.records.size() != 3u
+        || readStorage.records.front().handle != 0x704u
+        || readStorage.records.back().handle != 0x708u
+        || readRecord == nullptr
+        || readRecord->payload != payload || readUnrelatedRecord == nullptr
+        || readUnrelatedRecord->payload != unrelatedPayload
+        || readUnrelatedRecord->hasPayloadMarker || readSecondRecord == nullptr
+        || readSecondRecord->handleKey != "704"
+        || readSecondRecord->schemaIndex != 7u
+        || readSecondRecord->payload != secondPayload
+        || !readSecondRecord->hasPayloadMarker) {
+        std::cerr << "AcDs readback closure detail: failed="
+                  << readStorage.parseFailed << " valid="
+                  << readStorage.structurallyValid << " replay="
+                  << readStorage.replayAllowed << " orphan="
+                  << readStorage.orphanRecordCount << " unbound="
+                  << readStorage.unboundRecordCount << " records="
+                  << readStorage.records.size() << " first="
+                  << (readStorage.records.empty() ? 0u
+                      : readStorage.records.front().handle) << " last="
+                  << (readStorage.records.empty() ? 0u
+                      : readStorage.records.back().handle)
+                  << " main=" << (readRecord != nullptr)
+                  << " main-payload=" << (readRecord != nullptr
+                      && readRecord->payload == payload)
+                  << " unrelated=" << (readUnrelatedRecord != nullptr)
+                  << " unrelated-payload=" << (readUnrelatedRecord != nullptr
+                      && readUnrelatedRecord->payload == unrelatedPayload)
+                  << " unrelated-marker=" << (readUnrelatedRecord != nullptr
+                      && readUnrelatedRecord->hasPayloadMarker)
+                  << " second=" << (readSecondRecord != nullptr)
+                  << " second-key=" << (readSecondRecord != nullptr
+                      && readSecondRecord->handleKey == "704")
+                  << " second-schema=" << (readSecondRecord != nullptr
+                      && readSecondRecord->schemaIndex == 7u)
+                  << " second-payload=" << (readSecondRecord != nullptr
+                      && readSecondRecord->payload == secondPayload)
+                  << " second-marker=" << (readSecondRecord != nullptr
+                      && readSecondRecord->hasPayloadMarker) << '\n';
+        return fail("read AcDs record closure");
+    }
+    const DRW_ModelerGeometry* readModeler = nullptr;
+    const DRW_ModelerGeometry* readSecondModeler = nullptr;
+    const dx_ifaceBlock* userBlockOwner = nullptr;
+    if (readIface.data_.mBlock != nullptr) {
+        for (const DRW_Entity* entity : readIface.data_.mBlock->ent) {
+            const auto* modeler =
+                dynamic_cast<const DRW_ModelerGeometry*>(entity);
+            if (modeler != nullptr && modeler->handle == 0x708u) {
+                readModeler = modeler;
+            }
+        }
+    }
+    for (const dx_ifaceBlock* block : readIface.data_.blocks) {
+        if (block == nullptr)
+            continue;
+        if (block->name == "LOCAL_ACDS_MODEL_OWNER")
+            userBlockOwner = block;
+        for (const DRW_Entity* entity : block->ent) {
+            const auto* modeler =
+                dynamic_cast<const DRW_ModelerGeometry*>(entity);
+            if (modeler != nullptr && modeler->handle == 0x704u)
+                readSecondModeler = modeler;
+        }
+    }
+    const auto userBlockRecord = std::find_if(
+        readIface.data_.blockRecords.cbegin(),
+        readIface.data_.blockRecords.cend(),
+        [](const DRW_Block_Record& record) {
+            return record.name == "LOCAL_ACDS_MODEL_OWNER";
+        });
+    const auto rawSection = std::find_if(
+        readIface.readSections_.cbegin(), readIface.readSections_.cend(),
+        [](const DRW_RawDwgSection& section) {
+            return section.m_name == "AcDb:AcDsPrototype_1b";
+        });
+    if (readModeler == nullptr || !readModeler->hasDataStorageRecord
+        || !readModeler->hasDataStorageBinaryData()
+        || readModeler->dataStorageHandle != 0x708u
+        || readModeler->dataStorageHandleKey != "708"
+        || readModeler->dataStorageSchemaIndex != 7u
+        || readModeler->dataStorageData != payload
+        || readSecondModeler == nullptr
+        || userBlockOwner == nullptr
+        || userBlockRecord == readIface.data_.blockRecords.cend()
+        || userBlockRecord->handle != expectedUserOwnerHandle
+        || userBlockOwner->parentHandle != expectedUserOwnerHandle
+        || userBlockOwner->ent.size() != 1u
+        || readSecondModeler->parentHandle
+               != expectedUserOwnerHandle
+        || !readSecondModeler->hasDataStorageRecord
+        || !readSecondModeler->hasDataStorageBinaryData()
+        || readSecondModeler->dataStorageHandle != 0x704u
+        || readSecondModeler->dataStorageHandleKey != "704"
+        || readSecondModeler->dataStorageSchemaIndex != 7u
+        || readSecondModeler->dataStorageData != secondPayload
+        || rawSection == readIface.readSections_.cend()
+        || rawSection->m_data != sectionBytes)
+        return fail("read modeler link or raw byte equality");
+
+    return true;
+}
+
 bool runRawModelerDataStorageReplayContract() {
     const auto fail = [](const char* detail) {
         std::cerr << "AcDs/modeler replay test: " << detail << "\n";
@@ -1076,130 +1212,10 @@ bool runRawModelerDataStorageReplayContract() {
         return fail("paired raw write or local mutation refusal");
     }
 
-    dwgRW reader(output.string().c_str());
-    LocalRawReplayInterface readIface;
-    if (!reader.read(&readIface, true)
-        || readIface.data_.dataStorageSections.size() != 1u)
-        return fail("paired raw read or AcDs section count");
-    const DRW_DataStorageSection& readStorage =
-        readIface.data_.dataStorageSections.front();
-    const DRW_DataStorageRecord* readRecord =
-        readStorage.findRecordByHandle(0x708u);
-    const DRW_DataStorageRecord* readUnrelatedRecord =
-        readStorage.findRecordByHandle(0x709u);
-    const DRW_DataStorageRecord* readSecondRecord =
-        readStorage.findRecordByHandle(0x704u);
-    // The generated drawing has a validated non-modeler frame at 0x709, so
-    // its deliberately unrelated thumbnail record is unbound (not orphaned).
-    const bool unboundThumbnailFrame = readStorage.unboundRecordCount == 1u
-        && readStorage.orphanRecordCount == 0u
-        && std::count_if(readStorage.diagnostics.begin(),
-                         readStorage.diagnostics.end(),
-            [](const DRW_DataStorageDiagnostic& diagnostic) {
-                return diagnostic.code == "datastorage-unbound-source-frame"
-                    && diagnostic.hasHandle && diagnostic.handle == 0x709u;
-            }) == 1;
-    if (readStorage.parseFailed || !readStorage.structurallyValid
-        || !readStorage.replayAllowed || !unboundThumbnailFrame
-        || readStorage.records.size() != 3u
-        || readStorage.records.front().handle != 0x704u
-        || readStorage.records.back().handle != 0x708u
-        || readRecord == nullptr
-        || readRecord->payload != payload || readUnrelatedRecord == nullptr
-        || readUnrelatedRecord->payload != unrelatedPayload
-        || readUnrelatedRecord->hasPayloadMarker || readSecondRecord == nullptr
-        || readSecondRecord->handleKey != "704"
-        || readSecondRecord->schemaIndex != 7u
-        || readSecondRecord->payload != secondPayload
-        || !readSecondRecord->hasPayloadMarker) {
-        std::cerr << "AcDs readback closure detail: failed="
-                  << readStorage.parseFailed << " valid="
-                  << readStorage.structurallyValid << " replay="
-                  << readStorage.replayAllowed << " orphan="
-                  << readStorage.orphanRecordCount << " unbound="
-                  << readStorage.unboundRecordCount << " records="
-                  << readStorage.records.size() << " first="
-                  << (readStorage.records.empty() ? 0u
-                      : readStorage.records.front().handle) << " last="
-                  << (readStorage.records.empty() ? 0u
-                      : readStorage.records.back().handle)
-                  << " main=" << (readRecord != nullptr)
-                  << " main-payload=" << (readRecord != nullptr
-                      && readRecord->payload == payload)
-                  << " unrelated=" << (readUnrelatedRecord != nullptr)
-                  << " unrelated-payload=" << (readUnrelatedRecord != nullptr
-                      && readUnrelatedRecord->payload == unrelatedPayload)
-                  << " unrelated-marker=" << (readUnrelatedRecord != nullptr
-                      && readUnrelatedRecord->hasPayloadMarker)
-                  << " second=" << (readSecondRecord != nullptr)
-                  << " second-key=" << (readSecondRecord != nullptr
-                      && readSecondRecord->handleKey == "704")
-                  << " second-schema=" << (readSecondRecord != nullptr
-                      && readSecondRecord->schemaIndex == 7u)
-                  << " second-payload=" << (readSecondRecord != nullptr
-                      && readSecondRecord->payload == secondPayload)
-                  << " second-marker=" << (readSecondRecord != nullptr
-                      && readSecondRecord->hasPayloadMarker) << '\n';
-        return fail("read AcDs record closure");
-    }
-    const DRW_ModelerGeometry* readModeler = nullptr;
-    const DRW_ModelerGeometry* readSecondModeler = nullptr;
-    const dx_ifaceBlock* userBlockOwner = nullptr;
-    if (readIface.data_.mBlock != nullptr) {
-        for (const DRW_Entity* entity : readIface.data_.mBlock->ent) {
-            const auto* modeler =
-                dynamic_cast<const DRW_ModelerGeometry*>(entity);
-            if (modeler != nullptr && modeler->handle == 0x708u) {
-                readModeler = modeler;
-            }
-        }
-    }
-    for (const dx_ifaceBlock* block : readIface.data_.blocks) {
-        if (block == nullptr)
-            continue;
-        if (block->name == "LOCAL_ACDS_MODEL_OWNER")
-            userBlockOwner = block;
-        for (const DRW_Entity* entity : block->ent) {
-            const auto* modeler =
-                dynamic_cast<const DRW_ModelerGeometry*>(entity);
-            if (modeler != nullptr && modeler->handle == 0x704u)
-                readSecondModeler = modeler;
-        }
-    }
-    const auto userBlockRecord = std::find_if(
-        readIface.data_.blockRecords.cbegin(),
-        readIface.data_.blockRecords.cend(),
-        [](const DRW_Block_Record& record) {
-            return record.name == "LOCAL_ACDS_MODEL_OWNER";
-        });
-    const auto rawSection = std::find_if(
-        readIface.readSections_.cbegin(), readIface.readSections_.cend(),
-        [](const DRW_RawDwgSection& section) {
-            return section.m_name == "AcDb:AcDsPrototype_1b";
-        });
-    if (readModeler == nullptr || !readModeler->hasDataStorageRecord
-        || !readModeler->hasDataStorageBinaryData()
-        || readModeler->dataStorageHandle != 0x708u
-        || readModeler->dataStorageHandleKey != "708"
-        || readModeler->dataStorageSchemaIndex != 7u
-        || readModeler->dataStorageData != payload
-        || readSecondModeler == nullptr
-        || userBlockOwner == nullptr
-        || userBlockRecord == readIface.data_.blockRecords.cend()
-        || userBlockRecord->handle != writeIface.secondModelerOwnerHandle_
-        || userBlockOwner->parentHandle != writeIface.secondModelerOwnerHandle_
-        || userBlockOwner->ent.size() != 1u
-        || readSecondModeler->parentHandle
-               != writeIface.secondModelerOwnerHandle_
-        || !readSecondModeler->hasDataStorageRecord
-        || !readSecondModeler->hasDataStorageBinaryData()
-        || readSecondModeler->dataStorageHandle != 0x704u
-        || readSecondModeler->dataStorageHandleKey != "704"
-        || readSecondModeler->dataStorageSchemaIndex != 7u
-        || readSecondModeler->dataStorageData != secondPayload
-        || rawSection == readIface.readSections_.cend()
-        || rawSection->m_data != sectionBytes)
-        return fail("read modeler link or raw byte equality");
+    if (!verifyLocalRawModelerDataStorageReplayReadback(
+            output, payload, unrelatedPayload, secondPayload, sectionBytes,
+            writeIface.secondModelerOwnerHandle_, fail))
+        return false;
 
     std::vector<std::uint8_t> wrongPayloadSection = sectionBytes;
     constexpr std::size_t payloadOffset = 320u + 112u + 4u;
