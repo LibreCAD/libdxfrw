@@ -19,6 +19,11 @@ refactored: testR2010EmbeddedTableReferenceProfiles
 refactored: testR2010EmbeddedTableRemainingBodyCountBounds
 refactored: verifyR2007TableContentPrimaryValueVector
 refactored: testR2007TableContentObjectVector
+refactored: inspectMLeaderRootWire
+refactored: readMLeaderCmc
+refactored: expectedMLeaderColorMethod
+refactored: expectedMLeaderColorPayload
+refactored: expectedMLeaderColorNameFlags
 tests/split/dwg_object_vectors_part_00.inc: 1-2150
 tests/split/dwg_object_vectors_part_01.inc: 2151-4314
 tests/split/dwg_object_vectors_part_02.inc: 4315-6437

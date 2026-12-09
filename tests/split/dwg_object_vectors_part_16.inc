@@ -48,6 +48,52 @@ bool makeMLeaderRootFrame(DRW::Version version, MLeaderCodecProbe& source,
     return frame.rootStartBit < body.bitCount();
 }
 
+bool readMLeaderCmc(dwgBuffer& wire, dwgBuffer& wireStrings,
+                    DRW::Version version, std::uint8_t& method,
+                    std::uint32_t& payload, std::uint8_t& flags,
+                    std::string& name, std::string& bookName,
+                    std::uint64_t* methodBit) {
+    const std::int32_t reservedIndex = wire.getBitShort();
+    const std::uint64_t packedStartBit =
+        wire.getPosition() * 8u + wire.getBitPos();
+    const std::uint32_t packed = static_cast<std::uint32_t>(
+        wire.getBitLong());
+    if (methodBit != nullptr)
+        *methodBit = packedStartBit + 2u + 24u;
+    flags = wire.getRawChar8();
+    method = static_cast<std::uint8_t>(packed >> 24);
+    payload = packed & 0x00FFFFFFu;
+    if ((flags & 1u) != 0u)
+        name = wireStrings.getVariableText(version, false);
+    if ((flags & 2u) != 0u)
+        bookName = wireStrings.getVariableText(version, false);
+    return wire.isGood() && wireStrings.isGood() && reservedIndex == 0;
+}
+
+std::uint8_t expectedMLeaderColorMethod(int scalar, std::int32_t rgb) {
+    if (rgb >= 0)
+        return static_cast<std::uint8_t>(0xC2u);
+    if (scalar == 256)
+        return static_cast<std::uint8_t>(0xC0u);
+    if (scalar == 0)
+        return static_cast<std::uint8_t>(0xC1u);
+    return static_cast<std::uint8_t>(0xC3u);
+}
+
+std::uint32_t expectedMLeaderColorPayload(int scalar, std::int32_t rgb) {
+    if (rgb >= 0)
+        return static_cast<std::uint32_t>(rgb);
+    if (scalar > 0 && scalar < 256)
+        return static_cast<std::uint32_t>(scalar);
+    return 0u;
+}
+
+std::uint8_t expectedMLeaderColorNameFlags(const std::string& name,
+                                          const std::string& bookName) {
+    return static_cast<std::uint8_t>(
+        (!name.empty() ? 1u : 0u) | (!bookName.empty() ? 2u : 0u));
+}
+
 bool inspectMLeaderRootWire(DRW::Version version,
                             const MLeaderRootFrame& frame,
                             const MLeaderCodecProbe& expectedEntity,
@@ -122,28 +168,7 @@ bool inspectMLeaderRootWire(DRW::Version version,
     }
     const std::int32_t lineIndex = wire.getBitLong();
     const std::uint16_t leaderType = wire.getBitShort();
-    const auto readCmc = [&wire, &wireStrings, version](
-            std::uint8_t& method, std::uint32_t& payload,
-            std::uint8_t& flags, std::string& name,
-            std::string& bookName,
-            std::uint64_t *methodBit) {
-        const std::int32_t reservedIndex = wire.getBitShort();
-        const std::uint64_t packedStartBit =
-            wire.getPosition() * 8u + wire.getBitPos();
-        const std::uint32_t packed = static_cast<std::uint32_t>(
-            wire.getBitLong());
-        if (methodBit != nullptr)
-            *methodBit = packedStartBit + 2u + 24u;
-        flags = wire.getRawChar8();
-        method = static_cast<std::uint8_t>(packed >> 24);
-        payload = packed & 0x00FFFFFFu;
-        if ((flags & 1u) != 0u)
-            name = wireStrings.getVariableText(version, false);
-        if ((flags & 2u) != 0u)
-            bookName = wireStrings.getVariableText(version, false);
-        return wire.isGood() && wireStrings.isGood() && reservedIndex == 0;
-    };
-    const bool lineCmcRead = readCmc(
+    const bool lineCmcRead = readMLeaderCmc(wire, wireStrings, version,
         boundaries.lineColorMethod, boundaries.lineColorPayload,
         boundaries.lineColorFlags, boundaries.lineColorName,
         boundaries.lineColorBookName, &boundaries.lineColorMethodBit);
@@ -178,7 +203,8 @@ bool inspectMLeaderRootWire(DRW::Version version,
         (void)wire.getBitDouble();  // boundary height
         (void)wire.getBitDouble();  // line spacing factor
         (void)wire.getBitShort();   // line spacing style
-        contextTextCmcRead = readCmc(boundaries.contextColorMethods[0],
+        contextTextCmcRead = readMLeaderCmc(wire, wireStrings, version,
+            boundaries.contextColorMethods[0],
             boundaries.contextColorPayloads[0],
             boundaries.contextColorFlags[0],
             boundaries.contextColorNames[0],
@@ -186,7 +212,8 @@ bool inspectMLeaderRootWire(DRW::Version version,
             &boundaries.contextColorMethodBits[0]);
         (void)wire.getBitShort();   // alignment
         (void)wire.getBitShort();   // flow direction
-        contextBgCmcRead = readCmc(boundaries.contextColorMethods[1],
+        contextBgCmcRead = readMLeaderCmc(wire, wireStrings, version,
+            boundaries.contextColorMethods[1],
             boundaries.contextColorPayloads[1],
             boundaries.contextColorFlags[1],
             boundaries.contextColorNames[1],
@@ -216,7 +243,8 @@ bool inspectMLeaderRootWire(DRW::Version version,
             (void)wire.get3BitDouble(); // block location
             (void)wire.get3BitDouble(); // block scale
             (void)wire.getBitDouble();  // block rotation
-            contextBlockCmcRead = readCmc(boundaries.contextColorMethods[2],
+            contextBlockCmcRead = readMLeaderCmc(wire, wireStrings, version,
+                boundaries.contextColorMethods[2],
                 boundaries.contextColorPayloads[2],
                 boundaries.contextColorFlags[2],
                 boundaries.contextColorNames[2],
@@ -239,7 +267,8 @@ bool inspectMLeaderRootWire(DRW::Version version,
 
     const std::int32_t entityOverrideFlags = wire.getBitLong();
     const std::uint16_t entityLeaderType = wire.getBitShort();
-    const bool leaderCmcRead = readCmc(boundaries.entityColorMethods[0],
+    const bool leaderCmcRead = readMLeaderCmc(wire, wireStrings, version,
+        boundaries.entityColorMethods[0],
         boundaries.entityColorPayloads[0], boundaries.entityColorFlags[0],
         boundaries.entityColorNames[0],
         boundaries.entityColorBookNames[0],
@@ -254,13 +283,15 @@ bool inspectMLeaderRootWire(DRW::Version version,
     const std::uint16_t entityStyleRightAttach = wire.getBitShort();
     const std::uint16_t entityStyleTextAngleType = wire.getBitShort();
     const std::uint16_t entityUnknown175 = wire.getBitShort();
-    const bool textCmcRead = readCmc(boundaries.entityColorMethods[1],
+    const bool textCmcRead = readMLeaderCmc(wire, wireStrings, version,
+        boundaries.entityColorMethods[1],
         boundaries.entityColorPayloads[1], boundaries.entityColorFlags[1],
         boundaries.entityColorNames[1],
         boundaries.entityColorBookNames[1],
         &boundaries.entityColorMethodBits[1]);
     const bool entityTextFrameEnabled = wire.getBit() != 0u;
-    const bool blockCmcRead = readCmc(boundaries.entityColorMethods[2],
+    const bool blockCmcRead = readMLeaderCmc(wire, wireStrings, version,
+        boundaries.entityColorMethods[2],
         boundaries.entityColorPayloads[2], boundaries.entityColorFlags[2],
         boundaries.entityColorNames[2],
         boundaries.entityColorBookNames[2],
@@ -275,38 +306,19 @@ bool inspectMLeaderRootWire(DRW::Version version,
     const bool extendedToText = version >= DRW::AC1027
         ? wire.getBit() != 0u : false;
 
-    const auto expectedMethod = [](int scalar, std::int32_t rgb) {
-        if (rgb >= 0)
-            return static_cast<std::uint8_t>(0xC2u);
-        if (scalar == 256)
-            return static_cast<std::uint8_t>(0xC0u);
-        if (scalar == 0)
-            return static_cast<std::uint8_t>(0xC1u);
-        return static_cast<std::uint8_t>(0xC3u);
-    };
-    const auto expectedPayload = [](int scalar, std::int32_t rgb) {
-        if (rgb >= 0)
-            return static_cast<std::uint32_t>(rgb);
-        if (scalar > 0 && scalar < 256)
-            return static_cast<std::uint32_t>(scalar);
-        return 0u;
-    };
-    const auto expectedNameFlags = [](const std::string& name,
-                                      const std::string& bookName) {
-        return static_cast<std::uint8_t>(
-            (!name.empty() ? 1u : 0u) | (!bookName.empty() ? 2u : 0u));
-    };
     const bool contextColorFieldsMatch = hasTextContents
         ? contextTextCmcRead && contextBgCmcRead
             && boundaries.contextColorMethods[0]
-                == expectedMethod(expectedEntity.context.textColor,
-                                  expectedEntity.context.textColorRgb)
+                == expectedMLeaderColorMethod(
+                    expectedEntity.context.textColor,
+                    expectedEntity.context.textColorRgb)
             && boundaries.contextColorMethods[0]
                 == expectedEntity.context.textColorDwgMethod
             && boundaries.contextColorPayloads[0]
-                == expectedPayload(expectedEntity.context.textColor,
-                                   expectedEntity.context.textColorRgb)
-            && boundaries.contextColorFlags[0] == expectedNameFlags(
+                == expectedMLeaderColorPayload(
+                    expectedEntity.context.textColor,
+                    expectedEntity.context.textColorRgb)
+            && boundaries.contextColorFlags[0] == expectedMLeaderColorNameFlags(
                 expectedEntity.context.textColorName,
                 expectedEntity.context.textColorBookName)
             && boundaries.contextColorNames[0]
@@ -314,14 +326,16 @@ bool inspectMLeaderRootWire(DRW::Version version,
             && boundaries.contextColorBookNames[0]
                 == expectedEntity.context.textColorBookName
             && boundaries.contextColorMethods[1]
-                == expectedMethod(expectedEntity.context.bgFillColor,
-                                  expectedEntity.context.bgFillColorRgb)
+                == expectedMLeaderColorMethod(
+                    expectedEntity.context.bgFillColor,
+                    expectedEntity.context.bgFillColorRgb)
             && boundaries.contextColorMethods[1]
                 == expectedEntity.context.bgFillColorDwgMethod
             && boundaries.contextColorPayloads[1]
-                == expectedPayload(expectedEntity.context.bgFillColor,
-                                   expectedEntity.context.bgFillColorRgb)
-            && boundaries.contextColorFlags[1] == expectedNameFlags(
+                == expectedMLeaderColorPayload(
+                    expectedEntity.context.bgFillColor,
+                    expectedEntity.context.bgFillColorRgb)
+            && boundaries.contextColorFlags[1] == expectedMLeaderColorNameFlags(
                 expectedEntity.context.bgFillColorName,
                 expectedEntity.context.bgFillColorBookName)
             && boundaries.contextColorNames[1]
@@ -331,14 +345,16 @@ bool inspectMLeaderRootWire(DRW::Version version,
         : hasContentsBlock
             ? contextBlockCmcRead
                 && boundaries.contextColorMethods[2]
-                    == expectedMethod(expectedEntity.context.blockColor,
-                                      expectedEntity.context.blockColorRgb)
+                    == expectedMLeaderColorMethod(
+                        expectedEntity.context.blockColor,
+                        expectedEntity.context.blockColorRgb)
                 && boundaries.contextColorMethods[2]
                     == expectedEntity.context.blockColorDwgMethod
                 && boundaries.contextColorPayloads[2]
-                    == expectedPayload(expectedEntity.context.blockColor,
-                                       expectedEntity.context.blockColorRgb)
-                && boundaries.contextColorFlags[2] == expectedNameFlags(
+                    == expectedMLeaderColorPayload(
+                        expectedEntity.context.blockColor,
+                        expectedEntity.context.blockColorRgb)
+                && boundaries.contextColorFlags[2] == expectedMLeaderColorNameFlags(
                     expectedEntity.context.blockColorName,
                     expectedEntity.context.blockColorBookName)
                 && boundaries.contextColorNames[2]
@@ -355,7 +371,8 @@ bool inspectMLeaderRootWire(DRW::Version version,
         && boundaries.lineColorMethod
             == expectedLine.colorDwgMethod
         && boundaries.lineColorPayload
-            == expectedPayload(expectedLine.color, expectedLine.colorRgb)
+            == expectedMLeaderColorPayload(expectedLine.color,
+                                           expectedLine.colorRgb)
         && boundaries.lineColorFlags
             == (expectedLine.colorDwgMetadataPresent
                     ? expectedLine.colorDwgFlags
@@ -397,12 +414,12 @@ bool inspectMLeaderRootWire(DRW::Version version,
         && entityOverrideFlags == expectedEntity.overrideFlags
         && entityLeaderType == expectedEntity.leaderType
         && boundaries.entityColorMethods[0]
-            == expectedMethod(expectedEntity.leaderColor,
-                              expectedEntity.leaderColorRgb)
+            == expectedMLeaderColorMethod(expectedEntity.leaderColor,
+                                          expectedEntity.leaderColorRgb)
         && boundaries.entityColorPayloads[0]
-            == expectedPayload(expectedEntity.leaderColor,
-                               expectedEntity.leaderColorRgb)
-        && boundaries.entityColorFlags[0] == expectedNameFlags(
+            == expectedMLeaderColorPayload(expectedEntity.leaderColor,
+                                           expectedEntity.leaderColorRgb)
+        && boundaries.entityColorFlags[0] == expectedMLeaderColorNameFlags(
             expectedEntity.leaderColorName,
             expectedEntity.leaderColorBookName)
         && boundaries.entityColorNames[0] == expectedEntity.leaderColorName
@@ -419,12 +436,12 @@ bool inspectMLeaderRootWire(DRW::Version version,
         && entityStyleTextAngleType == expectedEntity.styleTextAngleType
         && entityUnknown175 == expectedEntity.unknown175
         && boundaries.entityColorMethods[1]
-            == expectedMethod(expectedEntity.styleTextColor,
-                              expectedEntity.styleTextColorRgb)
+            == expectedMLeaderColorMethod(expectedEntity.styleTextColor,
+                                          expectedEntity.styleTextColorRgb)
         && boundaries.entityColorPayloads[1]
-            == expectedPayload(expectedEntity.styleTextColor,
-                               expectedEntity.styleTextColorRgb)
-        && boundaries.entityColorFlags[1] == expectedNameFlags(
+            == expectedMLeaderColorPayload(expectedEntity.styleTextColor,
+                                           expectedEntity.styleTextColorRgb)
+        && boundaries.entityColorFlags[1] == expectedMLeaderColorNameFlags(
             expectedEntity.styleTextColorName,
             expectedEntity.styleTextColorBookName)
         && boundaries.entityColorNames[1]
@@ -433,12 +450,12 @@ bool inspectMLeaderRootWire(DRW::Version version,
             == expectedEntity.styleTextColorBookName
         && entityTextFrameEnabled == expectedEntity.styleTextFrameEnabled
         && boundaries.entityColorMethods[2]
-            == expectedMethod(expectedEntity.styleBlockColor,
-                              expectedEntity.styleBlockColorRgb)
+            == expectedMLeaderColorMethod(expectedEntity.styleBlockColor,
+                                          expectedEntity.styleBlockColorRgb)
         && boundaries.entityColorPayloads[2]
-            == expectedPayload(expectedEntity.styleBlockColor,
-                               expectedEntity.styleBlockColorRgb)
-        && boundaries.entityColorFlags[2] == expectedNameFlags(
+            == expectedMLeaderColorPayload(expectedEntity.styleBlockColor,
+                                           expectedEntity.styleBlockColorRgb)
+        && boundaries.entityColorFlags[2] == expectedMLeaderColorNameFlags(
             expectedEntity.styleBlockColorName,
             expectedEntity.styleBlockColorBookName)
         && boundaries.entityColorNames[2]
