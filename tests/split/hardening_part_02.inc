@@ -984,7 +984,8 @@ void testPublicOwnershipParserStateContracts(TestContext& t) {
 
 }
 
-void testPublicOwnershipExtendedParserStateContracts(TestContext& t) {
+static void testPublicOwnershipExtendedParserStateContractsCore(
+        TestContext& t) {
     // This parser-state control uses the modern mesh grammar (93 count,
     // 13/23 source, 14/24 target), so declare v2 rather than archival v1.
     // Version-1 wire meanings are exercised separately in the fixture tests.
@@ -1258,6 +1259,11 @@ void testPublicOwnershipExtendedParserStateContracts(TestContext& t) {
                  && assignedPointPath.m_point.x == 8.0,
              "POINTPATH assignment clears coordinate parser state");
 
+
+}
+
+static void testPublicOwnershipExtendedParserStateContractsTail(
+        TestContext& t) {
     const std::string partialViewingIndexBody =
         "10\n1\n20\n2\n30\n3\n11\n4\n21\n5\n31\n6\n340\nA1\n";
     ExposedPartialViewingIndex partialViewingIndex;
@@ -1446,6 +1452,11 @@ void testPublicOwnershipExtendedParserStateContracts(TestContext& t) {
                  && copiedDimension.extData.front()
                         != sourceDimension.extData.front(),
              "DRW_Dimension copy isolates extended data");
+}
+
+void testPublicOwnershipExtendedParserStateContracts(TestContext& t) {
+    testPublicOwnershipExtendedParserStateContractsCore(t);
+    testPublicOwnershipExtendedParserStateContractsTail(t);
 }
 
 void testPublicOwnershipContracts(TestContext& t) {
