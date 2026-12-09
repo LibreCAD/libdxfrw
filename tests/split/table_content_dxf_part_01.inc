@@ -1356,6 +1356,9 @@ bool tableContentSingleCellStyleMarginWriteTests(
     return true;
 }
 
+bool tableContentTableStyleFormatTextStyleWriteTests(
+        const std::filesystem::path& dir);
+
 bool tableContentTableStyleFormatWriteTests(
         const std::filesystem::path& dir) {
     const auto fail = [](const std::string& why) {
@@ -1606,6 +1609,15 @@ bool tableContentTableStyleFormatWriteTests(
       }
     }
 
+    return tableContentTableStyleFormatTextStyleWriteTests(dir);
+}
+
+bool tableContentTableStyleFormatTextStyleWriteTests(
+        const std::filesystem::path& dir) {
+    const auto fail = [](const std::string& why) {
+        std::cerr << "TABLECONTENT style-scope format: " << why << '\n';
+        return false;
+    };
     constexpr std::uint32_t sourceTextStyleHandle = 0xA714u;
     for (bool multiCell : {false, true}) {
         for (int styleType : {1, 2, 3, 4}) {
