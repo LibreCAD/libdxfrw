@@ -6,6 +6,8 @@ refactored: readRasterVariablesIdentityProfile
 refactored: testRasterAndWipeoutVariablesIdentityRemapping
 refactored: makeAssociativeConstraintGroupFixture
 refactored: testAssociativeConstraintGroupWriter
+refactored: testAssociativeDependencyWriter
+refactored: verifyAssociativeDependencyWireMatrix
 tests/split/wave1_part_00.inc: 1-2139
 tests/split/wave1_part_01.inc: 2140-4227
 tests/split/wave1_part_02.inc: 4228-6426

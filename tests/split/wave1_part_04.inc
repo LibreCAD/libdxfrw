@@ -337,29 +337,10 @@ std::vector<std::string> numericWireProjection(const std::string& bytes,
     return result;
 }
 
-void testAssociativeDependencyWriter(TestContext& t) {
-    const auto handleText = [](std::uint32_t handle) {
-        std::ostringstream value;
-        value << std::uppercase << std::hex << handle;
-        return value.str();
-    };
-    const auto remap = std::map<std::uint32_t, std::uint32_t>{
-        {0x100u, 0x3E8u}, {0x101u, 0x3E9u}, {0x102u, 0x3EAu},
-        {0x103u, 0x3EBu}, {0x104u, 0x3ECu}, {0x105u, 0x3EDu}};
-    DRW_Class baseDependencyClass;
-    DRW_Class valueDependencyClass;
-    dxfRW classProbe("");
-    t.expect(classProbe.dxfClassForRecordName(
-                 "ACDBASSOCDEPENDENCY", baseDependencyClass)
-                 && baseDependencyClass.className == "AcDbAssocDependency"
-                 && baseDependencyClass.proxyFlag == 1025
-                 && classProbe.dxfClassForRecordName(
-                     "ACDBASSOCVALUEDEPENDENCY", valueDependencyClass)
-                 && valueDependencyClass.className
-                     == "AcDbAssocValueDependency"
-                 && valueDependencyClass.proxyFlag == 1025,
-             "associative dependency classes match independent source metadata");
-
+template<class HandleText>
+void verifyAssociativeDependencyWireMatrix(
+        TestContext& t, const std::map<std::uint32_t, std::uint32_t>& remap,
+        const HandleText& handleText) {
     for (const bool binary : {false, true}) {
         for (const char* name : {"ACDBASSOCDEPENDENCY",
                                  "ACDBASSOCVALUEDEPENDENCY",
@@ -477,6 +458,32 @@ void testAssociativeDependencyWriter(TestContext& t) {
             }
         }
     }
+}
+
+void testAssociativeDependencyWriter(TestContext& t) {
+    const auto handleText = [](std::uint32_t handle) {
+        std::ostringstream value;
+        value << std::uppercase << std::hex << handle;
+        return value.str();
+    };
+    const auto remap = std::map<std::uint32_t, std::uint32_t>{
+        {0x100u, 0x3E8u}, {0x101u, 0x3E9u}, {0x102u, 0x3EAu},
+        {0x103u, 0x3EBu}, {0x104u, 0x3ECu}, {0x105u, 0x3EDu}};
+    DRW_Class baseDependencyClass;
+    DRW_Class valueDependencyClass;
+    dxfRW classProbe("");
+    t.expect(classProbe.dxfClassForRecordName(
+                 "ACDBASSOCDEPENDENCY", baseDependencyClass)
+                 && baseDependencyClass.className == "AcDbAssocDependency"
+                 && baseDependencyClass.proxyFlag == 1025
+                 && classProbe.dxfClassForRecordName(
+                     "ACDBASSOCVALUEDEPENDENCY", valueDependencyClass)
+                 && valueDependencyClass.className
+                     == "AcDbAssocValueDependency"
+                 && valueDependencyClass.proxyFlag == 1025,
+             "associative dependency classes match independent source metadata");
+
+    verifyAssociativeDependencyWireMatrix(t, remap, handleText);
 
     for (const bool binary : {false, true}) {
         std::ostringstream output(std::ios::out | std::ios::binary);
