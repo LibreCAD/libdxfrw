@@ -1189,6 +1189,42 @@ bool xrecordDwgCompatibilityCodesOutput() {
 
 enum class StandardDwgProbe { BinaryTransport, ProfileIsolation, ApplicationScope, ApplicationFaults, BinaryApplication, BinaryApplicationFaults, CoordinateApplication, CoordinateApplicationFaults };
 
+enum class StandardDwgTempDirectoryResult { Ready, CreationFailed, Exhausted };
+
+StandardDwgTempDirectoryResult createStandardDwgTempDirectory(std::filesystem::path& directory) {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    for (unsigned n = 0u; n != 64u; ++n) {
+        const auto candidate = std::filesystem::temp_directory_path() / ("libdxfrw-standard-chunks-" + std::to_string(stamp) + "-" + std::to_string(n));
+        std::error_code error;
+        if (std::filesystem::create_directory(candidate,error)) { directory = candidate; return StandardDwgTempDirectoryResult::Ready; }
+        if (error && error != std::errc::file_exists) return StandardDwgTempDirectoryResult::CreationFailed;
+    }
+    return StandardDwgTempDirectoryResult::Exhausted;
+}
+
+bool verifyStandardDwgBinaryTransportCoverage(
+        bool scopeFaultsOnly, bool binaryApplication,
+        bool coordinateApplication, bool profileIsolation,
+        bool applicationScopes, bool compact, unsigned sources,
+        unsigned projections, unsigned closedLegacy,
+        unsigned transportFaultRetries, unsigned strictRefusals,
+        unsigned strictQualified, unsigned partialRefusals,
+        unsigned reexports, unsigned lateRetries, unsigned materialCells) {
+    if (sources != (scopeFaultsOnly ? coordinateApplication ? 2u : binaryApplication ? 14u : 10u : binaryApplication ? 42u : profileIsolation || coordinateApplication ? 6u : 30u)
+        || projections != (scopeFaultsOnly ? 0u : binaryApplication ? 420u : profileIsolation || coordinateApplication ? 60u : 300u)
+        || closedLegacy != (scopeFaultsOnly ? 0u : binaryApplication ? 168u : profileIsolation || coordinateApplication ? 24u : 120u) || transportFaultRetries != (compact ? 0u : 1620u)
+        || strictRefusals != (scopeFaultsOnly ? 0u : binaryApplication ? 42u : profileIsolation || coordinateApplication ? 6u : 30u)
+        || strictQualified != strictRefusals || partialRefusals != (scopeFaultsOnly ? 0u : binaryApplication ? 84u : profileIsolation || coordinateApplication ? 12u : 60u) || materialCells != (profileIsolation ? 24u : 0u)
+        || reexports != (scopeFaultsOnly ? 0u : binaryApplication ? 420u : coordinateApplication ? 60u : applicationScopes ? 300u : 0u)
+        || lateRetries != (scopeFaultsOnly ? coordinateApplication ? 16u : binaryApplication ? 112u : 80u : 0u))
+        return fail("standard chunk source matrix skipped a cell");
+    std::cout << "Standard native chunk sources=" << sources << " projections=" << projections << " legacy unqualified cells=" << closedLegacy
+        << " copied-readback comparison fault/restoration retries=" << transportFaultRetries << " strict refusals=" << strictRefusals
+        << " strict readbacks=" << strictQualified << " AC1027 partial refusals=" << partialRefusals
+        << " actual MATERIAL companion/readback cells=" << materialCells << " application-scope reexports=" << reexports << " late-source retries=" << lateRetries << '\n';
+    return true;
+}
+
 bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::BinaryTransport) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
     const bool profileIsolation = probe == StandardDwgProbe::ProfileIsolation;
@@ -1196,15 +1232,10 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
     const bool applicationScopes = scopeFaultsOnly || probe == StandardDwgProbe::ApplicationScope;
     const bool binaryApplication = probe == StandardDwgProbe::BinaryApplication || probe == StandardDwgProbe::BinaryApplicationFaults;
     const bool coordinateApplication = probe == StandardDwgProbe::CoordinateApplication || probe == StandardDwgProbe::CoordinateApplicationFaults;
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     std::filesystem::path directory;
-    for (unsigned n = 0u; n != 64u; ++n) {
-        const auto candidate = std::filesystem::temp_directory_path() / ("libdxfrw-standard-chunks-" + std::to_string(stamp) + "-" + std::to_string(n));
-        std::error_code error;
-        if (std::filesystem::create_directory(candidate,error)) { directory = candidate; break; }
-        if (error && error != std::errc::file_exists) return fail("standard chunk temporary directory failed");
-    }
-    if (directory.empty()) return fail("standard chunk temporary directory exhausted");
+    const auto directoryResult = createStandardDwgTempDirectory(directory);
+    if (directoryResult == StandardDwgTempDirectoryResult::CreationFailed) return fail("standard chunk temporary directory failed");
+    if (directoryResult == StandardDwgTempDirectoryResult::Exhausted) return fail("standard chunk temporary directory exhausted");
     const auto native = directory / "source.dwg", target = directory / "output.dxf";
     struct Cleanup { std::filesystem::path a, b, directory; ~Cleanup() {
         std::error_code error; std::filesystem::remove(a,error); std::filesystem::remove(b,error); std::filesystem::remove(directory,error);
@@ -1266,6 +1297,28 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
             }
             return values;
         }
+        static bool applicationEqual(const DRW_XRecord& record, unsigned scope, std::uint32_t group, bool dxf = false) {
+            auto values = application(scope,group);
+            if (dxf && scope >= 6u) {
+                std::vector<DRW_Variant> projected;
+                for (const auto& value : values) {
+                    if (value.type() != DRW_Variant::BINARY) { projected.push_back(value); continue; }
+                    const auto& bytes = *value.binary();
+                    if (bytes.empty()) projected.emplace_back(value.code(),std::vector<std::uint8_t>{});
+                    for (std::size_t at = 0u; at < bytes.size(); at += 127u) {
+                        const auto end = std::min(bytes.size(),at + 127u);
+                        projected.emplace_back(value.code(),std::vector<std::uint8_t>(bytes.begin() + at,bytes.begin() + end));
+                    }
+                }
+                values = std::move(projected);
+            }
+            if (record.m_dataEntries.size() != values.size() || !record.appData.empty() || !record.reactorHandles.empty() || record.xDictHandle) return false;
+            auto identity = [](std::uint32_t source, std::uint32_t& output) { output = source; return true; };
+            std::vector<std::uint32_t> references;
+            for (std::size_t n = 0u; n < values.size(); ++n)
+                if (!dx_standard_output::valueEqual(values[n],record.m_dataEntries[n],identity,references)) return false;
+            return true;
+        }
         void writeObjects() override {
             DRW_Dictionary dictionary; dictionary.handle = 0xB010u; dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
             dictionary.cloning = 2; dictionary.hardOwner = 1; dictionary.m_entries = {{"STD_XRECORD",0xB020u}}; common(dictionary);
@@ -1302,30 +1355,6 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
         }
         bool finalizeDxfWrite() override { if (beforeFinalize) beforeFinalize(); return dx_iface::finalizeDxfWrite(); }
     };
-    const auto applicationEqual = [](const DRW_XRecord& record, unsigned scope, std::uint32_t group, bool dxf = false) {
-        auto values = Author::application(scope,group);
-        if (dxf && scope >= 6u) {
-            // Independent expected public DXF chunks, preserving each
-            // adjacent source value's own boundaries, code and byte order.
-            std::vector<DRW_Variant> projected;
-            for (const auto& value : values) {
-                if (value.type() != DRW_Variant::BINARY) { projected.push_back(value); continue; }
-                const auto& bytes = *value.binary();
-                if (bytes.empty()) projected.emplace_back(value.code(),std::vector<std::uint8_t>{});
-                for (std::size_t at = 0u; at < bytes.size(); at += 127u) {
-                    const auto end = std::min(bytes.size(),at + 127u);
-                    projected.emplace_back(value.code(),std::vector<std::uint8_t>(bytes.begin() + at,bytes.begin() + end));
-                }
-            }
-            values = std::move(projected);
-        }
-        if (record.m_dataEntries.size() != values.size() || !record.appData.empty() || !record.reactorHandles.empty() || record.xDictHandle) return false;
-        auto identity = [](std::uint32_t source, std::uint32_t& output) { output = source; return true; };
-        std::vector<std::uint32_t> references;
-        for (std::size_t n = 0u; n < values.size(); ++n)
-            if (!dx_standard_output::valueEqual(values[n],record.m_dataEntries[n],identity,references)) return false;
-        return true;
-    };
     unsigned sources = 0u, projections = 0u, closedLegacy = 0u, transportFaultRetries = 0u, strictRefusals = 0u, strictQualified = 0u, partialRefusals = 0u, materialCells = 0u, reexports = 0u, lateRetries = 0u;
     const bool compact = profileIsolation || applicationScopes || binaryApplication || coordinateApplication;
     const auto sizes = compact ? std::vector<unsigned>{128u} : std::vector<unsigned>{0u,127u,128u,254u,255u};
@@ -1339,7 +1368,7 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
         if (!writer.write(&author,version,true) || !importer.fileImport(native.string(),&data,false)
             || data.hasStandardDwgObjectCaptureFailure() || data.hasStandardDwgObjectPayloadFailure()
             || data.xRecords.size() != 1u || data.groups.size() != 1u || !Access::unchanged(importer)) return fail("standard chunk native source/correlation failed");
-        if (!applicationEqual(data.xRecords.front(),scope,0xB030u)) return fail("native XRECORD application source did not preserve exact values/scope");
+        if (!Author::applicationEqual(data.xRecords.front(),scope,0xB030u)) return fail("native XRECORD application source did not preserve exact values/scope");
         const bool modern = version > DRW::AC1018;
         for (const auto handle : {0xB010u,0xB020u,0xB030u}) {
             const bool legacyGroup = version == DRW::AC1015 && handle == 0xB030u;
@@ -1419,7 +1448,7 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
                     });
                     if (dictionary == actual.dictionaries.end() || dictionary->m_entries.front().m_handle != actual.xRecords.front().handle
                         || actual.xRecords.front().parentHandle != dictionary->handle
-                        || !applicationEqual(actual.xRecords.front(),scope,actual.groups.front().handle,true))
+                        || !Author::applicationEqual(actual.xRecords.front(),scope,actual.groups.front().handle,true))
                         return fail("strict XRECORD output changed its graph or application values");
                     const std::array<const DRW_TableEntry*,3> decoded{{&*dictionary,&actual.xRecords.front(),&actual.groups.front()}};
                     for (std::size_t family = 0u; family < decoded.size(); ++family) {
@@ -1471,7 +1500,7 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
                 return value.m_entries.size() == 1u && value.m_entries.front().m_name == "STD_XRECORD";
             });
             if (dictionary == actual.dictionaries.end()) return fail("standard chunk rooted dictionary lost its XRECORD edge");
-            if (actual.xRecords.front().parentHandle != dictionary->handle || !applicationEqual(actual.xRecords.front(),scope,actual.groups.front().handle,true))
+            if (actual.xRecords.front().parentHandle != dictionary->handle || !Author::applicationEqual(actual.xRecords.front(),scope,actual.groups.front().handle,true))
                 return fail("XRECORD application fields escaped into common owners/reactors/classes or lost mapped references");
             const std::array<const DRW_TableEntry*,3> decoded{{&*dictionary,&actual.xRecords.front(),&actual.groups.front()}};
             for (std::size_t family = 0u; family < decoded.size(); ++family) {
@@ -1522,7 +1551,7 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
                 if (!exporter.fileExport(target.string(),outputVersion,!binary,&actual,false,true)) return fail("actual-import XRECORD application scope reexport refused");
                 dx_data second; dx_iface reread;
                 if (!reread.fileImport(target.string(),&second,false) || second.xRecords.size() != 1u || second.groups.size() != 1u
-                    || !applicationEqual(second.xRecords.front(),scope,second.groups.front().handle,true) || !Access::unchanged(importer))
+                    || !Author::applicationEqual(second.xRecords.front(),scope,second.groups.front().handle,true) || !Access::unchanged(importer))
                     return fail("actual-import XRECORD reexport/readback or immutable native source check failed");
                 const auto secondDictionary = std::find_if(second.dictionaries.begin(),second.dictionaries.end(),[](const auto& value) {
                     return value.m_entries.size() == 1u && value.m_entries.front().m_name == "STD_XRECORD";
@@ -1580,26 +1609,18 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
                 }
                 dx_data readback; dx_iface reread;
                 if (!reread.fileImport(target.string(),&readback,false) || readback.xRecords.size() != 1u || readback.groups.size() != 1u
-                    || !applicationEqual(readback.xRecords.front(),scope,readback.groups.front().handle,true)
+                    || !Author::applicationEqual(readback.xRecords.front(),scope,readback.groups.front().handle,true)
                     || data.hasStandardDwgObjectCaptureFailure() || data.hasStandardDwgObjectPayloadFailure())
                     return fail("restored native XRECORD retry lost exact application values or poisoned source capture");
                 ++lateRetries;
             }
         }
     }
-    if (sources != (scopeFaultsOnly ? coordinateApplication ? 2u : binaryApplication ? 14u : 10u : binaryApplication ? 42u : profileIsolation || coordinateApplication ? 6u : 30u)
-        || projections != (scopeFaultsOnly ? 0u : binaryApplication ? 420u : profileIsolation || coordinateApplication ? 60u : 300u)
-        || closedLegacy != (scopeFaultsOnly ? 0u : binaryApplication ? 168u : profileIsolation || coordinateApplication ? 24u : 120u) || transportFaultRetries != (compact ? 0u : 1620u)
-        || strictRefusals != (scopeFaultsOnly ? 0u : binaryApplication ? 42u : profileIsolation || coordinateApplication ? 6u : 30u)
-        || strictQualified != strictRefusals || partialRefusals != (scopeFaultsOnly ? 0u : binaryApplication ? 84u : profileIsolation || coordinateApplication ? 12u : 60u) || materialCells != (profileIsolation ? 24u : 0u)
-        || reexports != (scopeFaultsOnly ? 0u : binaryApplication ? 420u : coordinateApplication ? 60u : applicationScopes ? 300u : 0u)
-        || lateRetries != (scopeFaultsOnly ? coordinateApplication ? 16u : binaryApplication ? 112u : 80u : 0u))
-        return fail("standard chunk source matrix skipped a cell");
-    std::cout << "Standard native chunk sources=" << sources << " projections=" << projections << " legacy unqualified cells=" << closedLegacy
-        << " copied-readback comparison fault/restoration retries=" << transportFaultRetries << " strict refusals=" << strictRefusals
-        << " strict readbacks=" << strictQualified << " AC1027 partial refusals=" << partialRefusals
-        << " actual MATERIAL companion/readback cells=" << materialCells << " application-scope reexports=" << reexports << " late-source retries=" << lateRetries << '\n';
-    return true;
+    return verifyStandardDwgBinaryTransportCoverage(
+        scopeFaultsOnly, binaryApplication, coordinateApplication,
+        profileIsolation, applicationScopes, compact, sources, projections,
+        closedLegacy, transportFaultRetries, strictRefusals, strictQualified,
+        partialRefusals, reexports, lateRetries, materialCells);
 }
 
 bool generatedDictionaryScalarTransport(bool faultsOnly = false) {

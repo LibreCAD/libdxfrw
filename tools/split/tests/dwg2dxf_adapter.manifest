@@ -4,6 +4,9 @@ refactored: physicalAc1024CivilSelectedAssociativeNetworks
 refactored: generatedSelectedAssociativeNetworksOutput
 refactored: DxIfaceExtensionGraphTestAccess::seedSortEntsSourceProof
 refactored: DwgBlockOwnershipTestAccess::markSortEntsEntriesComplete
+refactored: verifyStandardDwgBinaryTransportCoverage
+refactored: standardDwgBinaryTransport
+refactored: createStandardDwgTempDirectory
 baseline: f88b65b9b
 refactored: tableStyleNestedRawNetPath
 refactored: sameTableStyleGroups
