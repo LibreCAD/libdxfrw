@@ -2,6 +2,8 @@ source: tests/dwg2dxf_adapter_tests.cpp
 baseline: f88b65b9b
 refactored: tableStyleNestedRawNetPath
 refactored: sameTableStyleGroups
+refactored: writeRootMLeaderStyleHeader
+refactored: generateRootMLeaderStyleControl
 refactored: tableStyleRawGroupIndex
 refactored: validateTableStyleNestedRawNetEmission
 refactored: editTableStyleNestedRawNetCore

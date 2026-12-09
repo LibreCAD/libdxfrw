@@ -1053,6 +1053,15 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
     return true;
 }
 
+void writeRootMLeaderStyleHeader(dxfWriter* writer) {
+    writer->setVersion("AC1027", true);
+    writer->writeString(0, "SECTION");
+    writer->writeString(2, "HEADER");
+    writer->writeString(9, "$ACADVER");
+    writer->writeString(1, "AC1027");
+    writer->writeString(0, "ENDSEC");
+}
+
 bool generateRootMLeaderStyleControl(const std::filesystem::path& path,
                                      bool binary, bool includeTargets,
                                      int wrongReferenceKind,
@@ -1086,12 +1095,7 @@ bool generateRootMLeaderStyleControl(const std::filesystem::path& path,
     } else {
         writer = std::make_unique<dxfWriterAscii>(&output);
     }
-    writer->setVersion("AC1027", true);
-    writer->writeString(0, "SECTION");
-    writer->writeString(2, "HEADER");
-    writer->writeString(9, "$ACADVER");
-    writer->writeString(1, "AC1027");
-    writer->writeString(0, "ENDSEC");
+    writeRootMLeaderStyleHeader(writer.get());
     if (includeTargets) {
         writer->writeString(0, "SECTION");
         writer->writeString(2, "TABLES");
