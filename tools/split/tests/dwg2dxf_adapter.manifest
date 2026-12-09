@@ -18,6 +18,10 @@ refactored: tableStyleNestedRawNetPath
 refactored: sameTableStyleGroups
 refactored: writeRootMLeaderStyleHeader
 refactored: generateRootMLeaderStyleControl
+refactored: rootMLineStyleWriterClosure
+refactored: findMLineInData
+refactored: findMLineMutableInData
+refactored: expectRejectedPreservingMLineStyleDestination
 refactored: tableStyleRawGroupIndex
 refactored: validateTableStyleNestedRawNetEmission
 refactored: editTableStyleNestedRawNetCore

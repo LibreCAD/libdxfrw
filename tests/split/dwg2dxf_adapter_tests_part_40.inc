@@ -580,6 +580,85 @@ bool generateUnusedCurrentMLineStyleControl(
     return !writer->hasWriteError() && output.good();
 }
 
+static const DRW_MLine* findMLineInData(const dx_data& data) {
+    const auto findIn = [](const std::list<DRW_Entity*>& entities)
+            -> const DRW_MLine* {
+        for (const DRW_Entity* entity : entities)
+            if (const auto* mline = dynamic_cast<const DRW_MLine*>(entity))
+                return mline;
+        return nullptr;
+    };
+    if (data.mBlock != nullptr)
+        if (const DRW_MLine* mline = findIn(data.mBlock->ent))
+            return mline;
+    for (const dx_ifaceBlock* block : data.blocks)
+        if (block != nullptr)
+            if (const DRW_MLine* mline = findIn(block->ent))
+                return mline;
+    return nullptr;
+}
+
+static DRW_MLine* findMLineMutableInData(dx_data& data) {
+    const auto findIn = [](std::list<DRW_Entity*>& entities) -> DRW_MLine* {
+        for (DRW_Entity* entity : entities)
+            if (auto* mline = dynamic_cast<DRW_MLine*>(entity))
+                return mline;
+        return nullptr;
+    };
+    if (data.mBlock != nullptr)
+        if (DRW_MLine* mline = findIn(data.mBlock->ent))
+            return mline;
+    for (dx_ifaceBlock* block : data.blocks)
+        if (block != nullptr)
+            if (DRW_MLine* mline = findIn(block->ent))
+                return mline;
+    return nullptr;
+}
+
+static bool expectRejectedPreservingMLineStyleDestination(
+        const std::filesystem::path& directory, bool binary,
+        const std::string& sentinel, const std::string& caseName,
+        dx_data& invalid, const std::function<void(dx_data&)>& repair) {
+    const auto rejectedOutput = directory
+        / ("root-mlinestyle-rejected-" + caseName + ".dxf");
+    { std::ofstream previous(rejectedOutput); previous << sentinel; }
+    dx_iface rejectingWriter;
+    if (rejectingWriter.fileExport(rejectedOutput.string(),
+            DRW::AC1027, binary, &invalid, false, true))
+        return fail("invalid MLINE style reference was accepted: " + caseName);
+    std::ifstream preservedInput(rejectedOutput, std::ios::binary);
+    const std::string preserved(
+        (std::istreambuf_iterator<char>(preservedInput)),
+        std::istreambuf_iterator<char>());
+    if (preserved != sentinel)
+        return fail("MLINE style-reference refusal replaced destination: "
+                    + caseName);
+
+    // Reuse the same facade after the failed transaction. A successful
+    // correction proves the refused graph did not leave stale staging or
+    // poison the adapter's next export.
+    repair(invalid);
+    if (!rejectingWriter.fileExport(rejectedOutput.string(),
+            DRW::AC1027, binary, &invalid, false, true))
+        return fail("corrected MLINE style-reference retry failed: "
+            + caseName + ": " + rejectingWriter.extensionGraphFailureDetail());
+    dx_data retried;
+    dx_iface retryReader;
+    if (!retryReader.fileImport(rejectedOutput.string(), &retried, false)
+        || !retried.hasNamedObjectDictionary
+        || retried.mLineStyles.size() != 1u)
+        return fail("corrected MLINE retry did not emit one rooted style: "
+                    + caseName);
+    const DRW_MLine* retriedMLine = findMLineInData(retried);
+    if (retriedMLine == nullptr
+        || retriedMLine->styleName != retried.mLineStyles.front().name
+        || retriedMLine->styleHandle != retried.mLineStyles.front().handle
+        || retriedMLine->styleHandle == 0x1Cu)
+        return fail("corrected MLINE retry lost style identity closure: "
+                    + caseName);
+    return true;
+}
+
 bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
                                  bool binary) {
     const std::string encoding = binary ? "bin" : "ascii";
@@ -653,48 +732,6 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
     if (!namedObjectRootCardinalityAndRetry(directory, source,
             "ACAD_MLINESTYLE", "mlinestyle", DRW::AC1027, binary))
         return false;
-    const auto findMLine = [](const dx_data& data) -> const DRW_MLine* {
-        const auto findIn = [](const std::list<DRW_Entity*>& entities)
-                -> const DRW_MLine* {
-            for (const DRW_Entity* entity : entities) {
-                if (const auto* mline = dynamic_cast<const DRW_MLine*>(entity))
-                    return mline;
-            }
-            return nullptr;
-        };
-        if (data.mBlock != nullptr) {
-            if (const DRW_MLine* mline = findIn(data.mBlock->ent))
-                return mline;
-        }
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (block != nullptr) {
-                if (const DRW_MLine* mline = findIn(block->ent))
-                    return mline;
-            }
-        }
-        return nullptr;
-    };
-    const auto findMLineMutable = [](dx_data& data) -> DRW_MLine* {
-        const auto findIn = [](std::list<DRW_Entity*>& entities)
-                -> DRW_MLine* {
-            for (DRW_Entity* entity : entities) {
-                if (auto* mline = dynamic_cast<DRW_MLine*>(entity))
-                    return mline;
-            }
-            return nullptr;
-        };
-        if (data.mBlock != nullptr) {
-            if (DRW_MLine* mline = findIn(data.mBlock->ent))
-                return mline;
-        }
-        for (dx_ifaceBlock* block : data.blocks) {
-            if (block != nullptr) {
-                if (DRW_MLine* mline = findIn(block->ent))
-                    return mline;
-            }
-        }
-        return nullptr;
-    };
     const auto unusedSource = directory
         / ("root-mlinestyle-unused-current-source-" + encoding + ".dxf");
     if (!generateUnusedCurrentMLineStyleControl(unusedSource, binary))
@@ -710,7 +747,7 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
         || std::string(unusedHeader->second->c_str()) != "STANDARD"
         || !unusedImported.mLineStyles.empty()
         || !unusedImported.rawNamedResourceObjects.empty()
-        || findMLine(unusedImported) != nullptr)
+        || findMLineInData(unusedImported) != nullptr)
         return fail("unused $CMLSTYLE was not retained separately from style objects");
 
     const auto unusedOutput = directory
@@ -740,7 +777,7 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
         || std::string(unusedReadbackHeader->second->c_str()) != "STANDARD"
         || !unusedReadback.mLineStyles.empty()
         || !unusedReadback.rawNamedResourceObjects.empty()
-        || findMLine(unusedReadback) != nullptr
+        || findMLineInData(unusedReadback) != nullptr
         || mlineStyleRootCount != 0u
         || !readDxfObjectsRecordOrder(unusedOutput, binary,
                                       unusedObjectOrder)
@@ -750,7 +787,7 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
             != std::to_string(unusedReadback.namedObjectDictionary.handle))
         return fail("unused $CMLSTYLE output synthesized or lost a style graph");
 
-    const DRW_MLine* importedMLine = findMLine(imported);
+    const DRW_MLine* importedMLine = findMLineInData(imported);
     if (importedMLine == nullptr || importedMLine->styleHandle != 0x1Cu
         || importedMLine->styleName != "STANDARD")
         return fail(std::string("MLINE callback did not retain its rooted style identity: ")
@@ -867,7 +904,7 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
                                == std::toupper(static_cast<unsigned char>(rhs));
                        }))
         return fail("$CMLSTYLE did not identify the rooted MLINESTYLE record");
-    const DRW_MLine* readbackMLine = findMLine(rawReadback);
+    const DRW_MLine* readbackMLine = findMLineInData(rawReadback);
     if (readbackMLine == nullptr
         || readbackMLine->styleName != rawReadback.mLineStyles.front().name
         || readbackMLine->styleHandle
@@ -878,7 +915,7 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
     dx_data missingNameSource;
     if (!reader.fileImport(source.string(), &missingNameSource, false))
         return fail("could not reload MLINE with omitted redundant style name");
-    DRW_MLine* missingNameMLine = findMLineMutable(missingNameSource);
+    DRW_MLine* missingNameMLine = findMLineMutableInData(missingNameSource);
     if (missingNameMLine == nullptr)
         return fail("could not locate MLINE with omitted redundant style name");
     missingNameMLine->styleName.clear();
@@ -902,56 +939,12 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
         return fail("redundant MLINE style-name refusal replaced destination");
 
     const std::string sentinel = "existing output must survive\n";
-    const auto expectRejectedPreservingDestination =
-        [&directory, binary, &sentinel, &findMLine](
-                const std::string& caseName, dx_data& invalid,
-                const std::function<void(dx_data&)>& repair) {
-            const auto rejectedOutput = directory
-                / ("root-mlinestyle-rejected-" + caseName + ".dxf");
-            { std::ofstream previous(rejectedOutput); previous << sentinel; }
-            dx_iface rejectingWriter;
-            if (rejectingWriter.fileExport(rejectedOutput.string(),
-                    DRW::AC1027, binary, &invalid, false, true))
-                return fail("invalid MLINE style reference was accepted: "
-                    + caseName);
-            std::ifstream preservedInput(rejectedOutput, std::ios::binary);
-            const std::string preserved(
-                (std::istreambuf_iterator<char>(preservedInput)),
-                std::istreambuf_iterator<char>());
-            if (preserved != sentinel)
-                return fail("MLINE style-reference refusal replaced destination: "
-                    + caseName);
-
-            // Reuse the same facade after the failed transaction. A successful
-            // correction proves the refused graph did not leave stale staging
-            // or poison the adapter's next export.
-            repair(invalid);
-            if (!rejectingWriter.fileExport(rejectedOutput.string(),
-                    DRW::AC1027, binary, &invalid, false, true))
-                return fail("corrected MLINE style-reference retry failed: "
-                    + caseName + ": "
-                    + rejectingWriter.extensionGraphFailureDetail());
-            dx_data retried;
-            dx_iface retryReader;
-            if (!retryReader.fileImport(rejectedOutput.string(), &retried, false)
-                || !retried.hasNamedObjectDictionary
-                || retried.mLineStyles.size() != 1u)
-                return fail("corrected MLINE retry did not emit one rooted style: "
-                    + caseName);
-            const DRW_MLine* retriedMLine = findMLine(retried);
-            if (retriedMLine == nullptr
-                || retriedMLine->styleName != retried.mLineStyles.front().name
-                || retriedMLine->styleHandle != retried.mLineStyles.front().handle
-                || retriedMLine->styleHandle == 0x1Cu)
-                return fail("corrected MLINE retry lost style identity closure: "
-                    + caseName);
-            return true;
-        };
     dx_data wrongOwner;
     if (!reader.fileImport(source.string(), &wrongOwner, false))
         return fail("could not reload MLINESTYLE wrong-owner control");
     wrongOwner.mLineStyles.front().parentHandle = 0xBu;
-    if (!expectRejectedPreservingDestination("wrong-owner", wrongOwner,
+    if (!expectRejectedPreservingMLineStyleDestination(
+            directory, binary, sentinel, "wrong-owner", wrongOwner,
             [](dx_data& repaired) {
                 repaired.mLineStyles.front().parentHandle = 0xAu;
             }))
@@ -959,13 +952,14 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
     dx_data wrongTarget;
     if (!reader.fileImport(source.string(), &wrongTarget, false))
         return fail("could not reload MLINESTYLE wrong-target control");
-    DRW_MLine* wrongTargetMLine = findMLineMutable(wrongTarget);
+    DRW_MLine* wrongTargetMLine = findMLineMutableInData(wrongTarget);
     if (wrongTargetMLine == nullptr)
         return fail("could not locate MLINE wrong-target control");
     wrongTargetMLine->styleHandle = 0x1Du;
-    if (!expectRejectedPreservingDestination("wrong-target", wrongTarget,
-            [&findMLineMutable](dx_data& repaired) {
-                DRW_MLine* mline = findMLineMutable(repaired);
+    if (!expectRejectedPreservingMLineStyleDestination(
+            directory, binary, sentinel, "wrong-target", wrongTarget,
+            [](dx_data& repaired) {
+                DRW_MLine* mline = findMLineMutableInData(repaired);
                 if (mline != nullptr)
                     mline->styleHandle = 0x1Cu;
             }))
@@ -973,13 +967,14 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
     dx_data wrongName;
     if (!reader.fileImport(source.string(), &wrongName, false))
         return fail("could not reload MLINESTYLE wrong-name control");
-    DRW_MLine* wrongNameMLine = findMLineMutable(wrongName);
+    DRW_MLine* wrongNameMLine = findMLineMutableInData(wrongName);
     if (wrongNameMLine == nullptr)
         return fail("could not locate MLINE wrong-name control");
     wrongNameMLine->styleName = "OTHER_STYLE";
-    if (!expectRejectedPreservingDestination("wrong-name", wrongName,
-            [&findMLineMutable](dx_data& repaired) {
-                DRW_MLine* mline = findMLineMutable(repaired);
+    if (!expectRejectedPreservingMLineStyleDestination(
+            directory, binary, sentinel, "wrong-name", wrongName,
+            [](dx_data& repaired) {
+                DRW_MLine* mline = findMLineMutableInData(repaired);
                 if (mline != nullptr)
                     mline->styleName = "STANDARD";
             }))
@@ -1002,7 +997,7 @@ bool rootMLineStyleWriterClosure(const std::filesystem::path& directory,
         if (!vectorReader.fileImport(vectorPath.string(), &vectorData, false))
             return fail("rooted MLINE vector-order control did not import: "
                         + std::string(family.second));
-        const DRW_MLine* vectorMLine = findMLine(vectorData);
+        const DRW_MLine* vectorMLine = findMLineInData(vectorData);
         const DRW_Line* followingLine = nullptr;
         if (vectorData.mBlock != nullptr) {
             for (const DRW_Entity* entity : vectorData.mBlock->ent) {
