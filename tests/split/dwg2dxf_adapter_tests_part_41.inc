@@ -232,6 +232,75 @@ bool mLeaderStyleRootedReadbackMatches(
         return true;
 }
 
+static bool rejectMLeaderRootConflictAndRetry(
+        const std::filesystem::path& source,
+        const std::filesystem::path& directory,
+        const std::string& encoding, bool binary,
+        const std::string& rootName, const std::string& suffix,
+        const std::string& label) {
+    dx_data invalidCandidate;
+    dx_iface invalidReader;
+    if (!invalidReader.fileImport(source.string(), &invalidCandidate, false))
+        return fail("could not reload MLEADERSTYLE source for " + label);
+    const auto canonicalRoot = std::find_if(
+        invalidCandidate.namedObjectDictionary.m_entries.begin(),
+        invalidCandidate.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_MLEADERSTYLE";
+        });
+    if (canonicalRoot
+        == invalidCandidate.namedObjectDictionary.m_entries.end())
+        return fail("could not find MLEADERSTYLE source root for " + label);
+    invalidCandidate.namedObjectDictionary.m_entries.push_back(
+        {rootName, canonicalRoot->m_handle});
+
+    const auto output = directory
+        / ("root-mleaderstyle-cardinality-" + suffix + "-"
+           + encoding + ".dxf");
+    const std::string sentinel =
+        "existing MLEADERSTYLE root output survives\n";
+    {
+        std::ofstream previous(output,
+            std::ios::binary | std::ios::trunc);
+        if (!previous || !(previous << sentinel))
+            return fail("could not seed MLEADERSTYLE root refusal for "
+                        + label);
+    }
+    dx_iface retryWriter;
+    if (retryWriter.fileExport(output.string(), DRW::AC1027, binary,
+            &invalidCandidate, false, true))
+        return fail("ambiguous MLEADERSTYLE root " + label
+                    + " unexpectedly exported");
+    {
+        std::ifstream previous(output, std::ios::binary);
+        const std::string contents{
+            std::istreambuf_iterator<char>(previous),
+            std::istreambuf_iterator<char>()};
+        if (previous.bad() || contents != sentinel)
+            return fail("ambiguous MLEADERSTYLE root " + label
+                        + " replaced the destination");
+    }
+
+    dx_data correctedSource;
+    dx_iface correctedSourceReader;
+    if (!correctedSourceReader.fileImport(source.string(), &correctedSource,
+            false)
+        || !retryWriter.fileExport(output.string(), DRW::AC1027,
+            binary, &correctedSource, false, true))
+        return fail("corrected MLEADERSTYLE root did not retry after "
+                    + label + ": "
+                    + retryWriter.extensionGraphFailureDetail());
+    dx_data correctedReadback;
+    dx_iface correctedReader;
+    if (!correctedReader.fileImport(output.string(), &correctedReadback,
+            false)
+        || !mLeaderStyleRootedReadbackMatches(correctedReadback, true, 0.0,
+                                               true))
+        return fail("corrected MLEADERSTYLE root lost its graph after "
+                    + label);
+    return true;
+}
+
 bool rootMLeaderStyleGraphAndAdmissionControls(
         const std::filesystem::path& directory, bool binary) {
     const std::string encoding = binary ? "bin" : "ascii";
@@ -284,77 +353,11 @@ bool rootMLeaderStyleGraphAndAdmissionControls(
 
 
 
-    const auto rejectMLeaderRootConflictAndRetry =
-        [&source, &directory, &encoding, binary](
-                const std::string& rootName, const std::string& suffix,
-                const std::string& label) {
-            dx_data invalidCandidate;
-            dx_iface invalidReader;
-            if (!invalidReader.fileImport(source.string(), &invalidCandidate,
-                                          false))
-                return fail("could not reload MLEADERSTYLE source for "
-                            + label);
-            const auto canonicalRoot = std::find_if(
-                invalidCandidate.namedObjectDictionary.m_entries.begin(),
-                invalidCandidate.namedObjectDictionary.m_entries.end(),
-                [](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == "ACAD_MLEADERSTYLE";
-                });
-            if (canonicalRoot
-                == invalidCandidate.namedObjectDictionary.m_entries.end())
-                return fail("could not find MLEADERSTYLE source root for "
-                            + label);
-            invalidCandidate.namedObjectDictionary.m_entries.push_back(
-                {rootName, canonicalRoot->m_handle});
-
-            const auto output = directory
-                / ("root-mleaderstyle-cardinality-" + suffix + "-"
-                   + encoding + ".dxf");
-            const std::string sentinel =
-                "existing MLEADERSTYLE root output survives\n";
-            {
-                std::ofstream previous(output,
-                    std::ios::binary | std::ios::trunc);
-                if (!previous || !(previous << sentinel))
-                    return fail("could not seed MLEADERSTYLE root refusal for "
-                                + label);
-            }
-            dx_iface retryWriter;
-            if (retryWriter.fileExport(output.string(), DRW::AC1027, binary,
-                    &invalidCandidate, false, true))
-                return fail("ambiguous MLEADERSTYLE root " + label
-                            + " unexpectedly exported");
-            {
-                std::ifstream previous(output, std::ios::binary);
-                const std::string contents{
-                    std::istreambuf_iterator<char>(previous),
-                    std::istreambuf_iterator<char>()};
-                if (previous.bad() || contents != sentinel)
-                    return fail("ambiguous MLEADERSTYLE root " + label
-                                + " replaced the destination");
-            }
-
-            dx_data correctedSource;
-            dx_iface correctedSourceReader;
-            if (!correctedSourceReader.fileImport(source.string(),
-                    &correctedSource, false)
-                || !retryWriter.fileExport(output.string(), DRW::AC1027,
-                    binary, &correctedSource, false, true))
-                return fail("corrected MLEADERSTYLE root did not retry after "
-                            + label + ": "
-                            + retryWriter.extensionGraphFailureDetail());
-            dx_data correctedReadback;
-            dx_iface correctedReader;
-            if (!correctedReader.fileImport(output.string(),
-                    &correctedReadback, false)
-                || !mLeaderStyleRootedReadbackMatches(correctedReadback, true, 0.0, true))
-                return fail("corrected MLEADERSTYLE root lost its graph after "
-                            + label);
-            return true;
-        };
-    if (!rejectMLeaderRootConflictAndRetry("acad_mleaderstyle", "duplicate",
+    if (!rejectMLeaderRootConflictAndRetry(source, directory, encoding,
+            binary, "acad_mleaderstyle", "duplicate",
             "a case-folded duplicate root key")
         || !rejectMLeaderRootConflictAndRetry(
+            source, directory, encoding, binary,
             "ACAD_MLEADERSTYLE_ALIAS", "alias",
             "an alias to the same dictionary"))
         return false;
@@ -1068,47 +1071,74 @@ public:
     }
 } lineWeightWriter;
 
+static double readMLeaderStyleDoubleField(
+        const DRW_MLeaderStyle& style, int code) {
+    switch (code) {
+    case 40: return style.firstSegmentAngle;
+    case 41: return style.secondSegmentAngle;
+    case 42: return style.landingGap;
+    case 43: return style.landingDistance;
+    case 44: return style.arrowHeadSize;
+    case 45: return style.textHeight;
+    case 46: return style.alignSpace;
+    case 47: return style.blockScale.x;
+    case 49: return style.blockScale.y;
+    case 140: return style.blockScale.z;
+    case 141: return style.blockRotation;
+    case 142: return style.scaleFactor;
+    case 143: return style.breakSize;
+    default: return std::numeric_limits<double>::quiet_NaN();
+    }
+}
+
+static void writeMLeaderStyleDoubleField(DRW_MLeaderStyle& style, int code,
+                                          double value) {
+    switch (code) {
+    case 40: style.firstSegmentAngle = value; break;
+    case 41: style.secondSegmentAngle = value; break;
+    case 42: style.landingGap = value; break;
+    case 43: style.landingDistance = value; break;
+    case 44: style.arrowHeadSize = value; break;
+    case 45: style.textHeight = value; break;
+    case 46: style.alignSpace = value; break;
+    case 47: style.blockScale.x = value; break;
+    case 49: style.blockScale.y = value; break;
+    case 140: style.blockScale.z = value; break;
+    case 141: style.blockRotation = value; break;
+    case 142: style.scaleFactor = value; break;
+    case 143: style.breakSize = value; break;
+    default: break;
+    }
+}
+
+static bool seedMLeaderStyleOutputSentinel(
+        const std::filesystem::path& path, const std::string& sentinel) {
+    std::ofstream previous(path, std::ios::binary | std::ios::trunc);
+    return previous && static_cast<bool>(previous << sentinel);
+}
+
+static bool mLeaderStyleOutputSentinelSurvives(
+        const std::filesystem::path& path, const std::string& sentinel) {
+    std::ifstream previous(path, std::ios::binary);
+    const std::string preserved(
+        (std::istreambuf_iterator<char>(previous)),
+        std::istreambuf_iterator<char>());
+    return !previous.bad() && preserved == sentinel;
+}
+
+static bool mLeaderStyleHasSingleIntegerField(
+        const DRW_RawDxfObject& object, int code, int value) {
+    return std::count_if(object.groups.begin(), object.groups.end(),
+        [code, value](const DRW_Variant& field) {
+            return field.code() == code
+                && field.type() == DRW_Variant::INTEGER
+                && field.i_val() == value;
+        }) == 1;
+}
+
 bool rootMLeaderStyleDoubleAndLineWeightControls(
         const std::filesystem::path& directory,
         const std::string& encoding, bool binary) {
-    const auto readDoubleField = [](const DRW_MLeaderStyle& style,
-                                    int code) {
-        switch (code) {
-        case 40: return style.firstSegmentAngle;
-        case 41: return style.secondSegmentAngle;
-        case 42: return style.landingGap;
-        case 43: return style.landingDistance;
-        case 44: return style.arrowHeadSize;
-        case 45: return style.textHeight;
-        case 46: return style.alignSpace;
-        case 47: return style.blockScale.x;
-        case 49: return style.blockScale.y;
-        case 140: return style.blockScale.z;
-        case 141: return style.blockRotation;
-        case 142: return style.scaleFactor;
-        case 143: return style.breakSize;
-        default: return std::numeric_limits<double>::quiet_NaN();
-        }
-    };
-    const auto writeDoubleField = [](DRW_MLeaderStyle& style, int code,
-                                     double value) {
-        switch (code) {
-        case 40: style.firstSegmentAngle = value; break;
-        case 41: style.secondSegmentAngle = value; break;
-        case 42: style.landingGap = value; break;
-        case 43: style.landingDistance = value; break;
-        case 44: style.arrowHeadSize = value; break;
-        case 45: style.textHeight = value; break;
-        case 46: style.alignSpace = value; break;
-        case 47: style.blockScale.x = value; break;
-        case 49: style.blockScale.y = value; break;
-        case 140: style.blockScale.z = value; break;
-        case 141: style.blockRotation = value; break;
-        case 142: style.scaleFactor = value; break;
-        case 143: style.breakSize = value; break;
-        default: break;
-        }
-    };
     const std::array<std::pair<int, double>, 13> scalarWitnesses{{
         {40, 0.25}, {41, 0.5}, {42, 0.75}, {43, 1.0},
         {44, 1.25}, {45, 1.5}, {46, 1.75}, {47, 1.0},
@@ -1142,7 +1172,8 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
     std::vector<double> sourceScalarValues;
     sourceScalarValues.reserve(scalarWitnesses.size());
     for (const auto& witness : scalarWitnesses) {
-        const double value = readDoubleField(*scalarStyle, witness.first);
+        const double value = readMLeaderStyleDoubleField(
+            *scalarStyle, witness.first);
         const auto count = std::count_if(
             scalarRaw->groups.begin(), scalarRaw->groups.end(),
             [&witness](const DRW_Variant& field) {
@@ -1158,7 +1189,7 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
         const int code = scalarWitnesses[index].first;
         const double sourceValue = sourceScalarValues[index];
         const double requestedValue = sourceValue + 0.25;
-        writeDoubleField(*scalarStyle, code, requestedValue);
+        writeMLeaderStyleDoubleField(*scalarStyle, code, requestedValue);
         const bool targetBinary = (index % 2u) == 0u ? !binary : binary;
         const auto scalarOutput = directory
             / ("root-mleaderstyle-double-" + std::to_string(code) + "-"
@@ -1182,12 +1213,13 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
                 return candidate.name == "STANDARD";
             });
         if (outputStyle == scalarReadback.mLeaderStyles.end()
-            || readDoubleField(*outputStyle, code) != requestedValue)
+            || readMLeaderStyleDoubleField(*outputStyle, code)
+                != requestedValue)
             return fail("MLEADERSTYLE scalar readback mismatch at group "
                         + std::to_string(code));
         for (std::size_t other = 0u; other < scalarWitnesses.size(); ++other) {
             if (other != index
-                && readDoubleField(*outputStyle,
+                && readMLeaderStyleDoubleField(*outputStyle,
                                    scalarWitnesses[other].first)
                     != sourceScalarValues[other])
                 return fail("MLEADERSTYLE unrelated scalar changed at group "
@@ -1212,7 +1244,7 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
         if (outputFieldCount != 1)
             return fail("MLEADERSTYLE literal scalar output mismatch at group "
                         + std::to_string(code));
-        writeDoubleField(*scalarStyle, code, sourceValue);
+        writeMLeaderStyleDoubleField(*scalarStyle, code, sourceValue);
     }
 
     const auto lineWeightSource = directory
@@ -1261,44 +1293,35 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
         / ("root-mleaderstyle-lineweight-output-" + encoding + ".dxf");
     const std::string lineWeightSentinel =
         "existing MLEADERSTYLE lineweight output survives\n";
-    const auto seedLineWeightSentinel = [&]() {
-        std::ofstream previous(lineWeightOutput,
-            std::ios::binary | std::ios::trunc);
-        return previous
-            && static_cast<bool>(previous << lineWeightSentinel);
-    };
-    const auto lineWeightSentinelSurvives = [&]() {
-        std::ifstream previous(lineWeightOutput, std::ios::binary);
-        const std::string preserved(
-            (std::istreambuf_iterator<char>(previous)),
-            std::istreambuf_iterator<char>());
-        return !previous.bad() && preserved == lineWeightSentinel;
-    };
     LateMLeaderLineWeightWriter lineWeightWriter;
-    if (!seedLineWeightSentinel())
+    if (!seedMLeaderStyleOutputSentinel(lineWeightOutput,
+                                        lineWeightSentinel))
         return fail("could not seed MLEADERSTYLE lineweight refusal");
     lineWeightRaw->groups[sourceLineWeightSlot] = DRW_Variant(92, 26);
     if (lineWeightRaw->hasRawValues && !binary)
         lineWeightRaw->rawValues[sourceLineWeightSlot] = "26";
     if (lineWeightWriter.fileExport(lineWeightOutput.string(), DRW::AC1027,
                                     binary, &lineWeightData, false, true)
-        || !lineWeightSentinelSurvives())
+        || !mLeaderStyleOutputSentinelSurvives(lineWeightOutput,
+                                               lineWeightSentinel))
         return fail("conflicting MLEADERSTYLE group-92 edit was published");
     *lineWeightRaw = originalLineWeightRaw;
 
     lineWeightStyle->textHeight = 1.0;
-    if (!seedLineWeightSentinel()
+    if (!seedMLeaderStyleOutputSentinel(lineWeightOutput, lineWeightSentinel)
         || lineWeightWriter.fileExport(lineWeightOutput.string(), DRW::AC1027,
                                        binary, &lineWeightData, false, true)
-        || !lineWeightSentinelSurvives())
+        || !mLeaderStyleOutputSentinelSurvives(lineWeightOutput,
+                                               lineWeightSentinel))
         return fail("mixed MLEADERSTYLE DOUBLE/INT32 edits were not refused");
     lineWeightStyle->textHeight = 0.0;
 
     lineWeightWriter.mutateLineWeight = true;
-    if (!seedLineWeightSentinel()
+    if (!seedMLeaderStyleOutputSentinel(lineWeightOutput, lineWeightSentinel)
         || lineWeightWriter.fileExport(lineWeightOutput.string(), DRW::AC1027,
                                        binary, &lineWeightData, false, true)
-        || !lineWeightSentinelSurvives())
+        || !mLeaderStyleOutputSentinelSurvives(lineWeightOutput,
+                                               lineWeightSentinel))
         return fail("late MLEADERSTYLE lineweight mutation was published");
     lineWeightWriter.mutateLineWeight = false;
     lineWeightStyle->leaderLineWeight = 50;
@@ -1332,14 +1355,7 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
     if (emittedLineWeightRaw
         == lineWeightReadback.rawNamedResourceObjects.end())
         return fail("MLEADERSTYLE lineweight raw output is missing");
-    const auto emittedLineWeightCount = std::count_if(
-        emittedLineWeightRaw->groups.begin(),
-        emittedLineWeightRaw->groups.end(), [](const DRW_Variant& field) {
-            return field.code() == 92
-                && field.type() == DRW_Variant::INTEGER
-                && field.i_val() == 50;
-        });
-    if (emittedLineWeightCount != 1)
+    if (!mLeaderStyleHasSingleIntegerField(*emittedLineWeightRaw, 92, 50))
         return fail("MLEADERSTYLE output does not contain group-92 INTEGER 50");
 
     const auto lineWeightCrossOutput = directory
@@ -1380,20 +1396,8 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
         / ("root-mleaderstyle-max-leader-points-output-" + encoding + ".dxf");
     const std::string maxLeaderPointsSentinel =
         "existing MLEADERSTYLE max-leader-points output survives\n";
-    const auto seedMaxLeaderPointsSentinel = [&]() {
-        std::ofstream previous(maxLeaderPointsOutput,
-            std::ios::binary | std::ios::trunc);
-        return previous
-            && static_cast<bool>(previous << maxLeaderPointsSentinel);
-    };
-    const auto maxLeaderPointsSentinelSurvives = [&]() {
-        std::ifstream previous(maxLeaderPointsOutput, std::ios::binary);
-        const std::string preserved(
-            (std::istreambuf_iterator<char>(previous)),
-            std::istreambuf_iterator<char>());
-        return !previous.bad() && preserved == maxLeaderPointsSentinel;
-    };
-    if (!seedMaxLeaderPointsSentinel())
+    if (!seedMLeaderStyleOutputSentinel(maxLeaderPointsOutput,
+                                        maxLeaderPointsSentinel))
         return fail("could not seed MLEADERSTYLE group-90 refusal");
     lineWeightRaw->groups[sourceMaxLeaderPointsSlot] = DRW_Variant(90, 1);
     if (lineWeightRaw->hasRawValues && !binary)
@@ -1401,7 +1405,8 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
     if (lineWeightWriter.fileExport(maxLeaderPointsOutput.string(),
                                     DRW::AC1027, binary, &lineWeightData,
                                     false, true)
-        || !maxLeaderPointsSentinelSurvives())
+        || !mLeaderStyleOutputSentinelSurvives(maxLeaderPointsOutput,
+                                               maxLeaderPointsSentinel))
         return fail("conflicting MLEADERSTYLE group-90 edit was published");
     *lineWeightRaw = originalLineWeightRaw;
 
@@ -1436,27 +1441,19 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
         });
     if (composedInt32Raw
         == composedInt32Readback.rawNamedResourceObjects.end()
-        || std::count_if(composedInt32Raw->groups.begin(),
-            composedInt32Raw->groups.end(), [](const DRW_Variant& field) {
-                return field.code() == 90
-                    && field.type() == DRW_Variant::INTEGER
-                    && field.i_val() == 7;
-            }) != 1
-        || std::count_if(composedInt32Raw->groups.begin(),
-            composedInt32Raw->groups.end(), [](const DRW_Variant& field) {
-                return field.code() == 92
-                    && field.type() == DRW_Variant::INTEGER
-                    && field.i_val() == 50;
-            }) != 1)
+        || !mLeaderStyleHasSingleIntegerField(*composedInt32Raw, 90, 7)
+        || !mLeaderStyleHasSingleIntegerField(*composedInt32Raw, 92, 50))
         return fail("composed MLEADERSTYLE INT32 physical fields mismatch");
     lineWeightStyle->leaderLineWeight = 25;
 
     lineWeightWriter.mutateMaxLeaderPoints = true;
-    if (!seedMaxLeaderPointsSentinel()
+    if (!seedMLeaderStyleOutputSentinel(maxLeaderPointsOutput,
+                                        maxLeaderPointsSentinel)
         || lineWeightWriter.fileExport(maxLeaderPointsOutput.string(),
                                        DRW::AC1027, binary, &lineWeightData,
                                        false, true)
-        || !maxLeaderPointsSentinelSurvives())
+        || !mLeaderStyleOutputSentinelSurvives(maxLeaderPointsOutput,
+                                               maxLeaderPointsSentinel))
         return fail("late MLEADERSTYLE max-leader-points mutation was published");
     lineWeightWriter.mutateMaxLeaderPoints = false;
     lineWeightStyle->maxLeaderPoints = 7;
@@ -1491,14 +1488,8 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
     if (emittedMaxLeaderPointsRaw
         == maxLeaderPointsReadback.rawNamedResourceObjects.end())
         return fail("MLEADERSTYLE group-90 raw output is missing");
-    const auto emittedMaxLeaderPointsCount = std::count_if(
-        emittedMaxLeaderPointsRaw->groups.begin(),
-        emittedMaxLeaderPointsRaw->groups.end(), [](const DRW_Variant& field) {
-            return field.code() == 90
-                && field.type() == DRW_Variant::INTEGER
-                && field.i_val() == 7;
-        });
-    if (emittedMaxLeaderPointsCount != 1)
+    if (!mLeaderStyleHasSingleIntegerField(
+            *emittedMaxLeaderPointsRaw, 90, 7))
         return fail("MLEADERSTYLE output does not contain group-90 INTEGER 7");
 
     const auto maxLeaderPointsCrossOutput = directory
