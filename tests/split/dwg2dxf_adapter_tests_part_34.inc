@@ -1643,6 +1643,47 @@ bool physicalAc1018DictionaryVarOutputReadback(
     return true;
 }
 
+using PhysicalDictionaryVarByHandle =
+    std::map<std::uint32_t, const DRW_DictionaryVar*>;
+using PhysicalDictionaryByHandle =
+    std::map<std::uint32_t, const DRW_Dictionary*>;
+
+bool indexPhysicalDictionaryVarSource(
+        const dx_data& data,
+        PhysicalDictionaryVarByHandle& vars,
+        PhysicalDictionaryByHandle& dictionaries) {
+    for (const DRW_DictionaryVar& value : data.dictionaryVars)
+        if (value.handle == 0u || value.handle == DRW::NoHandle
+            || !vars.emplace(value.handle, &value).second)
+            return false;
+    if (data.hasNamedObjectDictionary
+        && (data.namedObjectDictionary.handle == 0u
+            || data.namedObjectDictionary.handle == DRW::NoHandle
+            || !dictionaries.emplace(data.namedObjectDictionary.handle,
+                &data.namedObjectDictionary).second))
+        return false;
+    for (const DRW_Dictionary& dictionary : data.dictionaries)
+        if (dictionary.handle == 0u || dictionary.handle == DRW::NoHandle
+            || !dictionaries.emplace(dictionary.handle, &dictionary).second)
+            return false;
+    return true;
+}
+
+const DRW_Dictionary::Entry* uniqueDictionaryEntryByName(
+        const DRW_Dictionary& dictionary, const std::string& name) {
+    const auto found = std::find_if(dictionary.m_entries.begin(),
+        dictionary.m_entries.end(), [&name](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == name;
+        });
+    const auto count = static_cast<std::size_t>(std::count_if(
+        dictionary.m_entries.begin(), dictionary.m_entries.end(),
+        [&name](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == name;
+        }));
+    return count == 1u && found != dictionary.m_entries.end()
+        ? &*found : nullptr;
+}
+
 bool physicalDictionaryVarOutputReadback(
         const std::filesystem::path& sourcePath) {
     dx_iface sourceReader;
@@ -1655,50 +1696,15 @@ bool physicalDictionaryVarOutputReadback(
         || source.dictionaryVars.size() != 8u)
         return fail("physical DICTIONARYVAR source is not the eight-record AC1024 profile");
 
-    using VarsByHandle = std::map<std::uint32_t, const DRW_DictionaryVar*>;
-    using DictionariesByHandle =
-        std::map<std::uint32_t, const DRW_Dictionary*>;
-    const auto indexVars = [](const dx_data& data, VarsByHandle& indexed) {
-        for (const DRW_DictionaryVar& value : data.dictionaryVars)
-            if (value.handle == 0u || value.handle == DRW::NoHandle
-                || !indexed.emplace(value.handle, &value).second)
-                return false;
-        return true;
-    };
-    const auto indexDictionaries = [](const dx_data& data,
-                                      DictionariesByHandle& indexed) {
-        if (data.hasNamedObjectDictionary
-            && (data.namedObjectDictionary.handle == 0u
-                || data.namedObjectDictionary.handle == DRW::NoHandle
-                || !indexed.emplace(data.namedObjectDictionary.handle,
-                    &data.namedObjectDictionary).second))
-            return false;
-        for (const DRW_Dictionary& dictionary : data.dictionaries)
-            if (dictionary.handle == 0u || dictionary.handle == DRW::NoHandle
-                || !indexed.emplace(dictionary.handle, &dictionary).second)
-                return false;
-        return true;
-    };
-    VarsByHandle sourceByHandle;
-    DictionariesByHandle sourceDictionaries;
-    if (!indexVars(source, sourceByHandle)
-        || !indexDictionaries(source, sourceDictionaries))
+    PhysicalDictionaryVarByHandle sourceByHandle;
+    PhysicalDictionaryByHandle sourceDictionaries;
+    if (!indexPhysicalDictionaryVarSource(
+            source, sourceByHandle, sourceDictionaries))
         return fail("physical DICTIONARYVAR or dictionary handles are ambiguous");
 
-    const auto rootCount = static_cast<std::size_t>(std::count_if(
-        source.namedObjectDictionary.m_entries.begin(),
-        source.namedObjectDictionary.m_entries.end(),
-        [](const DRW_Dictionary::Entry& entry) {
-            return entry.m_name == "AcDbVariableDictionary";
-        }));
-    const auto rootEntry = std::find_if(
-        source.namedObjectDictionary.m_entries.begin(),
-        source.namedObjectDictionary.m_entries.end(),
-        [](const DRW_Dictionary::Entry& entry) {
-            return entry.m_name == "AcDbVariableDictionary";
-        });
-    if (rootCount != 1u
-        || rootEntry == source.namedObjectDictionary.m_entries.end())
+    const DRW_Dictionary::Entry* rootEntry = uniqueDictionaryEntryByName(
+        source.namedObjectDictionary, "AcDbVariableDictionary");
+    if (rootEntry == nullptr)
         return fail("physical DICTIONARYVAR NOD owner route is missing or ambiguous");
     const auto sourceOwnerFound = sourceDictionaries.find(rootEntry->m_handle);
     if (sourceOwnerFound == sourceDictionaries.end()
@@ -1950,14 +1956,14 @@ bool physicalDictionaryVarOutputReadback(
 
         dx_iface outputReader;
         dx_data output;
-        VarsByHandle outputByHandle;
-        DictionariesByHandle outputDictionaries;
+        PhysicalDictionaryVarByHandle outputByHandle;
+        PhysicalDictionaryByHandle outputDictionaries;
         if (!outputReader.fileImport(outputPath.string(), &output, false)
             || output.sourceFormat != dx_source_format::DXF
             || output.sourceVersion != DRW::AC1024
             || output.dictionaryVars.size() != sourceOwners.size()
-            || !indexVars(output, outputByHandle)
-            || !indexDictionaries(output, outputDictionaries)
+            || !indexPhysicalDictionaryVarSource(
+                output, outputByHandle, outputDictionaries)
             || !output.hasNamedObjectDictionary
             || output.namedObjectDictionary.handle != outputRootHandle)
             return fail("physical DICTIONARYVAR output did not reopen with the expected rooted graph");

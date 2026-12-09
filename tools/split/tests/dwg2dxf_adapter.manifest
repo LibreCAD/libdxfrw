@@ -22,6 +22,9 @@ refactored: editTableStyleNestedRawNetCore
 refactored: editTableStyleNestedRawNetDescription
 refactored: editTableStyleNestedRawNetSparseSlots
 refactored: tableStyleNestedRawNetRoundTrip
+refactored: indexPhysicalDictionaryVarSource
+refactored: uniqueDictionaryEntryByName
+refactored: physicalDictionaryVarOutputReadback
 prelude: 52
 limit: 2500
 tests/split/dwg2dxf_adapter_tests_part_00.inc: 53-2209
