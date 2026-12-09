@@ -2,6 +2,8 @@ source: tests/wave1_tests.cpp
 baseline: 25d37e3e752fc0d010e0adc6006a52ce6912e9f6
 prelude: 0
 limit: 2500
+refactored: readRasterVariablesIdentityProfile
+refactored: testRasterAndWipeoutVariablesIdentityRemapping
 tests/split/wave1_part_00.inc: 1-2139
 tests/split/wave1_part_01.inc: 2140-4227
 tests/split/wave1_part_02.inc: 4228-6426

@@ -730,6 +730,33 @@ void testExternalDefinitionIdentityRemapping(TestContext& t) {
         }, readColorMap, colorMapPayloadMatches);
 }
 
+template <typename Probe>
+bool readRasterVariablesIdentityProfile(const std::string& bytes,
+    bool binary, DRW_RasterVariables& value, Probe& probe) {
+    std::istringstream input(bytes);
+    dxfRW readerOwner("");
+    readerOwner.binFile = binary;
+    readerOwner.iface = &probe;
+    readerOwner.reader = binary
+        ? std::unique_ptr<dxfReader>(
+              std::make_unique<dxfReaderBinary>(&input))
+        : std::unique_ptr<dxfReader>(
+              std::make_unique<dxfReaderAscii>(&input));
+    int code = 0;
+    while (readerOwner.reader->readRec(&code)) {
+        if (code != 0)
+            continue;
+        readerOwner.nextentity = readerOwner.reader->getString();
+        if (readerOwner.nextentity == "RASTERVARIABLES") {
+            const bool processed = readerOwner.processRasterVariables();
+            if (processed && probe.rasterFound)
+                value = probe.raster;
+            return processed && probe.rasterFound;
+        }
+    }
+    return false;
+}
+
 void testRasterAndWipeoutVariablesIdentityRemapping(TestContext& t) {
     constexpr std::uint32_t rasterSource = 0xA71u;
     constexpr std::uint32_t rasterOutput = 0xB71u;
@@ -759,29 +786,8 @@ void testRasterAndWipeoutVariablesIdentityRemapping(TestContext& t) {
 
     const auto readRaster = [](const std::string& bytes, bool binary,
                                DRW_RasterVariables& value) {
-        std::istringstream input(bytes);
         VariablesProbe probe;
-        dxfRW readerOwner("");
-        readerOwner.binFile = binary;
-        readerOwner.iface = &probe;
-        readerOwner.reader = binary
-            ? std::unique_ptr<dxfReader>(
-                  std::make_unique<dxfReaderBinary>(&input))
-            : std::unique_ptr<dxfReader>(
-                  std::make_unique<dxfReaderAscii>(&input));
-        int code = 0;
-        while (readerOwner.reader->readRec(&code)) {
-            if (code != 0)
-                continue;
-            readerOwner.nextentity = readerOwner.reader->getString();
-            if (readerOwner.nextentity == "RASTERVARIABLES") {
-                const bool processed = readerOwner.processRasterVariables();
-                if (processed && probe.rasterFound)
-                    value = probe.raster;
-                return processed && probe.rasterFound;
-            }
-        }
-        return false;
+        return readRasterVariablesIdentityProfile(bytes, binary, value, probe);
     };
 
     const auto readWipeout = [](const std::string& bytes, bool binary,
