@@ -250,7 +250,7 @@ void testScaleDwgPositiveUnitDomain(TestContext& t) {
 
 constexpr int kNoDwgObjectVectorCliCase = -1000;
 
-int dwgObjectVectorCliCases00(int argc, char** argv) {
+int dwgObjectVectorCliCases00Part1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--entity-dwg-space-raw-validation") {
         TestContext context;
@@ -462,6 +462,9 @@ int dwgObjectVectorCliCases00(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return kNoDwgObjectVectorCliCase;
+}
+int dwgObjectVectorCliCases00Part2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--field-cadvalue-date-payload") {
         TestContext context;
@@ -669,8 +672,14 @@ int dwgObjectVectorCliCases00(int argc, char** argv) {
     }
     return kNoDwgObjectVectorCliCase;
 }
+int dwgObjectVectorCliCases00(int argc, char** argv) {
+    const int firstResult = dwgObjectVectorCliCases00Part1(argc, argv);
+    if (firstResult != kNoDwgObjectVectorCliCase)
+        return firstResult;
+    return dwgObjectVectorCliCases00Part2(argc, argv);
+}
 
-int dwgObjectVectorCliCases01(int argc, char** argv) {
+int dwgObjectVectorCliCases01Part1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--material-ac1024-typed-profile") {
         TestContext context;
@@ -875,6 +884,9 @@ int dwgObjectVectorCliCases01(int argc, char** argv) {
                 << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
       return context.failures == 0 ? 0 : 1;
     }
+    return kNoDwgObjectVectorCliCase;
+}
+int dwgObjectVectorCliCases01Part2(int argc, char** argv) {
     if (argc == 2 &&
         std::string(argv[1]) == "--block-dwg-encode-allocation-rollback") {
       TestContext context;
@@ -1079,8 +1091,14 @@ int dwgObjectVectorCliCases01(int argc, char** argv) {
     }
     return kNoDwgObjectVectorCliCase;
 }
+int dwgObjectVectorCliCases01(int argc, char** argv) {
+    const int firstResult = dwgObjectVectorCliCases01Part1(argc, argv);
+    if (firstResult != kNoDwgObjectVectorCliCase)
+        return firstResult;
+    return dwgObjectVectorCliCases01Part2(argc, argv);
+}
 
-int dwgObjectVectorCliCases02(int argc, char** argv) {
+int dwgObjectVectorCliCases02Part1(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--mleader-line-cmc-rgb") {
       TestContext context;
       testMLeaderRootFlagFieldOrder(context);
@@ -1285,6 +1303,9 @@ int dwgObjectVectorCliCases02(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    return kNoDwgObjectVectorCliCase;
+}
+int dwgObjectVectorCliCases02Part2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--table-cadvalue-object-id") {
         TestContext context;
@@ -1489,6 +1510,12 @@ int dwgObjectVectorCliCases02(int argc, char** argv) {
         return context.failures == 0 ? 0 : 1;
     }
     return kNoDwgObjectVectorCliCase;
+}
+int dwgObjectVectorCliCases02(int argc, char** argv) {
+    const int firstResult = dwgObjectVectorCliCases02Part1(argc, argv);
+    if (firstResult != kNoDwgObjectVectorCliCase)
+        return firstResult;
+    return dwgObjectVectorCliCases02Part2(argc, argv);
 }
 
 int main(int argc, char** argv) {

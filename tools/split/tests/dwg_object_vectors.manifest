@@ -6,6 +6,12 @@ refactored: main
 refactored: dwgObjectVectorCliCases00
 refactored: dwgObjectVectorCliCases01
 refactored: dwgObjectVectorCliCases02
+refactored: dwgObjectVectorCliCases00Part1
+refactored: dwgObjectVectorCliCases00Part2
+refactored: dwgObjectVectorCliCases01Part1
+refactored: dwgObjectVectorCliCases01Part2
+refactored: dwgObjectVectorCliCases02Part1
+refactored: dwgObjectVectorCliCases02Part2
 refactored: testR2010EmbeddedTableContentLimitsAndReferences
 refactored: testR2010EmbeddedTableOverLimitContentCounts
 refactored: testR2010EmbeddedTableOverLimitOwnedRecordCounts
