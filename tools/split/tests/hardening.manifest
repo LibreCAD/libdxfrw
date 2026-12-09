@@ -7,6 +7,9 @@ refactored: testPublicOwnershipParserStateContracts
 refactored: testPublicOwnershipValueCopyContracts
 refactored: testPublicOwnershipContracts
 refactored: main
+refactored: testDxfBorrowedSubclassMarkers
+refactored: exerciseLongCopiedMarkerRoute
+refactored: exerciseLongMLeaderContextMarker
 refactored: hardeningCliCases00
 refactored: hardeningCliCases01
 refactored: hardeningCliCases02

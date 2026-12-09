@@ -1117,22 +1117,9 @@ void testDxfAsciiCaretEscapes(TestContext& t) {
     std::cout << "ASCII DXF caret/control transport cases: " << cases << '\n';
 }
 
-void testTargetTextTransport(TestContext& t) {
+template <typename WireRow, std::size_t N>
+std::size_t verifyTargetTextWireRows(TestContext& t, const WireRow (&rows)[N]) {
     using Policy = DRW::DxfTextWritePolicy;
-    using Failure = dxfWriter::TextFailure;
-    struct WireRow { const char* page; std::string semantic, legacy, modern; };
-    const WireRow rows[] = {
-        {"ANSI_1252", "plain?", "plain?", "plain?"},
-        {"ANSI_1252", "\xC3\xA9", "\xE9", "\xC3\xA9"},
-        {"ANSI_1252", "\xD0\x90", "\\U+0410", "\xD0\x90"},
-        {"ANSI_932", "\xE6\x97\xA5", "\x93\xFA", "\xE6\x97\xA5"},
-        {"ANSI_950", "\xE4\xB8\xAD", "\xA4\xA4", "\xE4\xB8\xAD"},
-        {"ANSI_1252", "\xEF\xBF\xBD", "\\U+FFFD", "\xEF\xBF\xBD"},
-        {"ANSI_1252", "prefix\\U+0041suffix", "prefix\\U+005CU+0041suffix", "prefix\\U+005CU+0041suffix"},
-        {"ANSI_1252", "\\M+193FA", "\\U+005CM+193FA", "\\U+005CM+193FA"},
-        {"ANSI_1252", "\\U+\\M+", "\\U+005CU+\\U+005CM+", "\\U+005CU+\\U+005CM+"},
-        {"ANSI_1252", "C:\\ordinary\\path\\P{\\fArial;A}\\S1/2;", "C:\\ordinary\\path\\P{\\fArial;A}\\S1/2;", "C:\\ordinary\\path\\P{\\fArial;A}\\S1/2;"}
-    };
     std::size_t wireCases = 0;
     for (const auto& row : rows) for (bool modern : {false, true}) for (bool binary : {false, true}) {
         std::ostringstream output(std::ios::binary);
@@ -1160,6 +1147,26 @@ void testTargetTextTransport(TestContext& t) {
                  "strict semantic quoting is one-pass callback-idempotent in both framings");
         ++wireCases;
     }
+    return wireCases;
+}
+
+void testTargetTextTransport(TestContext& t) {
+    using Policy = DRW::DxfTextWritePolicy;
+    using Failure = dxfWriter::TextFailure;
+    struct WireRow { const char* page; std::string semantic, legacy, modern; };
+    const WireRow rows[] = {
+        {"ANSI_1252", "plain?", "plain?", "plain?"},
+        {"ANSI_1252", "\xC3\xA9", "\xE9", "\xC3\xA9"},
+        {"ANSI_1252", "\xD0\x90", "\\U+0410", "\xD0\x90"},
+        {"ANSI_932", "\xE6\x97\xA5", "\x93\xFA", "\xE6\x97\xA5"},
+        {"ANSI_950", "\xE4\xB8\xAD", "\xA4\xA4", "\xE4\xB8\xAD"},
+        {"ANSI_1252", "\xEF\xBF\xBD", "\\U+FFFD", "\xEF\xBF\xBD"},
+        {"ANSI_1252", "prefix\\U+0041suffix", "prefix\\U+005CU+0041suffix", "prefix\\U+005CU+0041suffix"},
+        {"ANSI_1252", "\\M+193FA", "\\U+005CM+193FA", "\\U+005CM+193FA"},
+        {"ANSI_1252", "\\U+\\M+", "\\U+005CU+\\U+005CM+", "\\U+005CU+\\U+005CM+"},
+        {"ANSI_1252", "C:\\ordinary\\path\\P{\\fArial;A}\\S1/2;", "C:\\ordinary\\path\\P{\\fArial;A}\\S1/2;", "C:\\ordinary\\path\\P{\\fArial;A}\\S1/2;"}
+    };
+    const std::size_t wireCases = verifyTargetTextWireRows(t, rows);
 
     // LibreDWG #1412 describes an unterminated C helper after quoting C0 and
     // MIF text. Exercise the analogous transformations with length-bearing

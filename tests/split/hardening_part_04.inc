@@ -1543,6 +1543,72 @@ void testMTextOrientationState(TestContext& t);
 void testEmbeddedAttributeTextRouting(TestContext& t);
 void testEmbeddedAttributeDefinitionTextRouting(TestContext& t);
 
+template <typename Parser>
+void exerciseLongCopiedMarkerRoute(
+    TestContext& t, const std::string& longUnknownMarker, const char* route,
+    Parser& parser, const char* knownSubclass, bool binary) {
+    std::ostringstream output(std::ios::out | std::ios::binary);
+    std::unique_ptr<dxfWriter> writer = binary
+        ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&output))
+        : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&output));
+    const bool wrote = writer->writeString(100, longUnknownMarker)
+        && writer->writeString(100, knownSubclass)
+        && writer->writeString(100, longUnknownMarker)
+        && writer->writeString(0, "FOLLOWING");
+    writer.reset();
+
+    std::istringstream input(output.str(), std::ios::in | std::ios::binary);
+    std::unique_ptr<dxfReader> reader = binary
+        ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+        : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+    bool parsed = wrote;
+    int code = 0;
+    for (int i = 0; i < 3 && parsed; ++i)
+        parsed = reader->readRec(&code) && code == 100
+            && parser.parseCode(code, reader);
+    const bool following = reader->readRec(&code) && code == 0
+        && reader->getRawValue() == "FOLLOWING";
+    t.expect(parsed && following,
+             std::string(binary ? "Binary " : "ASCII ") + route
+                 + " routes long subclass markers and preserves the following record");
+}
+
+template <typename Parser>
+void exerciseLongMLeaderContextMarker(
+    TestContext& t, const std::string& longUnknownMarker, Parser& parser,
+    const char* route, const std::vector<std::pair<int, const char*>>& prefix,
+    int markerCode, bool binary) {
+    std::ostringstream output(std::ios::out | std::ios::binary);
+    std::unique_ptr<dxfWriter> writer = binary
+        ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&output))
+        : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&output));
+    bool wrote = true;
+    for (const auto& item : prefix)
+        wrote = wrote && writer->writeString(item.first, item.second);
+    wrote = wrote && writer->writeString(markerCode, longUnknownMarker)
+        && writer->writeString(0, "FOLLOWING");
+    writer.reset();
+
+    std::istringstream input(output.str(), std::ios::in | std::ios::binary);
+    std::unique_ptr<dxfReader> reader = binary
+        ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+        : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+    bool prefixParsed = wrote;
+    int code = 0;
+    for (const auto& item : prefix) {
+        prefixParsed = prefixParsed && reader->readRec(&code)
+            && code == item.first && parser.parseCode(code, reader);
+    }
+    const bool markerRead = prefixParsed && reader->readRec(&code)
+        && code == markerCode;
+    const bool rejected = markerRead && !parser.parseCode(code, reader);
+    const bool following = rejected && reader->readRec(&code)
+        && code == 0 && reader->getRawValue() == "FOLLOWING";
+    t.expect(wrote && prefixParsed && markerRead && rejected && following,
+             std::string(binary ? "Binary " : "ASCII ") + route
+                 + " rejects a long nested marker and preserves the following record");
+}
+
 void testDxfBorrowedSubclassMarkers(TestContext& t) {
     class AttribParseProbe final : public DRW_Attrib {
     public:
@@ -1623,66 +1689,17 @@ void testDxfBorrowedSubclassMarkers(TestContext& t) {
                                                 auto& parser,
                                                 const char* knownSubclass,
                                                 bool binary) {
-        std::ostringstream output(std::ios::out | std::ios::binary);
-        std::unique_ptr<dxfWriter> writer = binary
-            ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&output))
-            : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&output));
-        const bool wrote = writer->writeString(100, longUnknownMarker)
-            && writer->writeString(100, knownSubclass)
-            && writer->writeString(100, longUnknownMarker)
-            && writer->writeString(0, "FOLLOWING");
-        writer.reset();
-
-        std::istringstream input(output.str(), std::ios::in | std::ios::binary);
-        std::unique_ptr<dxfReader> reader = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-        bool parsed = wrote;
-        int code = 0;
-        for (int i = 0; i < 3 && parsed; ++i)
-            parsed = reader->readRec(&code) && code == 100
-                && parser.parseCode(code, reader);
-        const bool following = reader->readRec(&code) && code == 0
-            && reader->getRawValue() == "FOLLOWING";
-        t.expect(parsed && following,
-                 std::string(binary ? "Binary " : "ASCII ") + route
-                     + " routes long subclass markers and preserves the following record");
+        exerciseLongCopiedMarkerRoute(
+            t, longUnknownMarker, route, parser, knownSubclass, binary);
     };
 
     const auto exerciseMLeaderContextMarker = [&] (
         const char* route,
         const std::vector<std::pair<int, const char*>>& prefix,
         int markerCode, bool binary) {
-        std::ostringstream output(std::ios::out | std::ios::binary);
-        std::unique_ptr<dxfWriter> writer = binary
-            ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&output))
-            : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&output));
-        bool wrote = true;
-        for (const auto& item : prefix)
-            wrote = wrote && writer->writeString(item.first, item.second);
-        wrote = wrote && writer->writeString(markerCode, longUnknownMarker)
-            && writer->writeString(0, "FOLLOWING");
-        writer.reset();
-
-        std::istringstream input(output.str(), std::ios::in | std::ios::binary);
-        std::unique_ptr<dxfReader> reader = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
         MLeaderParseProbe parser;
-        bool prefixParsed = wrote;
-        int code = 0;
-        for (const auto& item : prefix) {
-            prefixParsed = prefixParsed && reader->readRec(&code)
-                && code == item.first && parser.parseCode(code, reader);
-        }
-        const bool markerRead = prefixParsed && reader->readRec(&code)
-            && code == markerCode;
-        const bool rejected = markerRead && !parser.parseCode(code, reader);
-        const bool following = rejected && reader->readRec(&code)
-            && code == 0 && reader->getRawValue() == "FOLLOWING";
-        t.expect(wrote && prefixParsed && markerRead && rejected && following,
-                 std::string(binary ? "Binary " : "ASCII ") + route
-                     + " rejects a long nested marker and preserves the following record");
+        exerciseLongMLeaderContextMarker(
+            t, longUnknownMarker, parser, route, prefix, markerCode, binary);
     };
 
     for (const bool binary : {false, true}) {

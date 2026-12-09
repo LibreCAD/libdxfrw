@@ -1224,6 +1224,52 @@ bool runSectionSettingsSweep(const std::filesystem::path& directory) {
     return true;
 }
 
+template <typename Adapter>
+bool blockRecordCallerMatches(
+    const Adapter& adapter, const std::string& blockName,
+    const std::vector<std::uint8_t>& preview,
+    const std::vector<std::uint32_t>& insertHandles,
+    const std::vector<DRW_Insert>& original) {
+    if (adapter.blockName != blockName || adapter.overload > 3u
+        || adapter.previewData != preview
+        || adapter.sourceInsertHandles != insertHandles
+        || adapter.xdata.size() != 2u
+        || adapter.xdata[0] != &adapter.appId
+        || adapter.xdata[1] != &adapter.xdataText
+        || adapter.appId.code() != 1001
+        || !adapter.appId.stringEquals("LOCAL_BLOCK_RECORD_APP")
+        || adapter.xdataText.code() != 1000
+        || !adapter.xdataText.stringEquals("block-record metadata")
+        || adapter.block.handle != 0xA300u
+        || adapter.block.name != blockName
+        || adapter.block.basePoint.x != 3.0
+        || adapter.block.basePoint.y != 4.0
+        || adapter.block.basePoint.z != 5.0
+        || adapter.block.description != "generated block envelope"
+        || !adapter.block.hasDescription
+        || !adapter.blockEnd.getIsEnd()
+        || adapter.blockEnd.layer != "LOCAL_BLOCK_FOOTER_LAYER"
+        || adapter.blockEnd.lineType != "DASHED"
+        || adapter.blockEnd.color != 5 || adapter.blockEnd.visible
+        || adapter.blockEnd.ltypeScale != 2.5
+        || adapter.blockEnd.lWeight != DRW_LW_Conv::width09
+        || adapter.blockEnd.transparency != static_cast<int>(0x03000040u)
+        || adapter.inserts.size() != original.size())
+        return false;
+    for (std::size_t index = 0; index < original.size(); ++index) {
+        const DRW_Insert& current = adapter.inserts[index];
+        const DRW_Insert& before = original[index];
+        if (current.handle != before.handle
+            || current.parentHandle != before.parentHandle
+            || current.name != before.name
+            || current.basePoint.x != before.basePoint.x
+            || current.basePoint.y != before.basePoint.y
+            || current.basePoint.z != before.basePoint.z)
+            return false;
+    }
+    return true;
+}
+
 bool runBlockRecordSweep(const std::filesystem::path& directory) {
     const auto fail = [](const char* message) {
         std::cerr << "BLOCK_RECORD allocation transaction: " << message << '\n';
@@ -1487,44 +1533,8 @@ bool runBlockRecordSweep(const std::filesystem::path& directory) {
     };
     const auto sameCaller = [&](const BlockRecordExport& adapter,
                                 const std::vector<DRW_Insert>& original) {
-        if (adapter.blockName != blockName || adapter.overload > 3u
-            || adapter.previewData != preview
-            || adapter.sourceInsertHandles != insertHandles
-            || adapter.xdata.size() != 2u
-            || adapter.xdata[0] != &adapter.appId
-            || adapter.xdata[1] != &adapter.xdataText
-            || adapter.appId.code() != 1001
-            || !adapter.appId.stringEquals("LOCAL_BLOCK_RECORD_APP")
-            || adapter.xdataText.code() != 1000
-            || !adapter.xdataText.stringEquals("block-record metadata")
-            || adapter.block.handle != 0xA300u
-            || adapter.block.name != blockName
-            || adapter.block.basePoint.x != 3.0
-            || adapter.block.basePoint.y != 4.0
-            || adapter.block.basePoint.z != 5.0
-            || adapter.block.description != "generated block envelope"
-            || !adapter.block.hasDescription
-            || !adapter.blockEnd.getIsEnd()
-            || adapter.blockEnd.layer != "LOCAL_BLOCK_FOOTER_LAYER"
-            || adapter.blockEnd.lineType != "DASHED"
-            || adapter.blockEnd.color != 5 || adapter.blockEnd.visible
-            || adapter.blockEnd.ltypeScale != 2.5
-            || adapter.blockEnd.lWeight != DRW_LW_Conv::width09
-            || adapter.blockEnd.transparency != static_cast<int>(0x03000040u)
-            || adapter.inserts.size() != original.size())
-            return false;
-        for (std::size_t index = 0; index < original.size(); ++index) {
-            const DRW_Insert& current = adapter.inserts[index];
-            const DRW_Insert& before = original[index];
-            if (current.handle != before.handle
-                || current.parentHandle != before.parentHandle
-                || current.name != before.name
-                || current.basePoint.x != before.basePoint.x
-                || current.basePoint.y != before.basePoint.y
-                || current.basePoint.z != before.basePoint.z)
-                return false;
-        }
-        return true;
+        return blockRecordCallerMatches(
+            adapter, blockName, preview, insertHandles, original);
     };
     const std::vector<std::pair<DRW::Version, const char *>> versions = {
         {DRW::AC1014, "AC1014"}, {DRW::AC1015, "AC1015"},

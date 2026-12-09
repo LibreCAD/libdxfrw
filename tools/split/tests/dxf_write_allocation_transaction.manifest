@@ -1,5 +1,7 @@
 source: tests/dxf_write_allocation_transaction_tests.cpp
 baseline: 8ea4992d05e8b7b42160b18ce5a74df09bace450
+refactored: runBlockRecordSweep
+refactored: blockRecordCallerMatches
 prelude: 0
 limit: 2500
 refactored: callerRecordsUnchanged

@@ -1752,6 +1752,46 @@ bool readLegacyMTextWire(const std::string& bytes, bool binary,
                         LegacyMTextWireProof& proof);
 std::string readWholeFile(const std::filesystem::path& path);
 
+bool checkLegacyMTextColumnInfoMode(
+    int type, int autoHeight, int columnCount,
+    const std::vector<double>& heights) {
+    DRW_MText text;
+    const auto addString = [&text](int code, const char* value) {
+        text.extData.push_back(std::make_shared<DRW_Variant>(code, value));
+    };
+    const auto addInteger = [&text](int value) {
+        text.extData.push_back(std::make_shared<DRW_Variant>(1070, value));
+    };
+    const auto addReal = [&text](double value) {
+        text.extData.push_back(std::make_shared<DRW_Variant>(1040, value));
+    };
+    addString(1001, "ACAD");
+    addString(1000, "ACAD_MTEXT_COLUMN_INFO_BEGIN");
+    addInteger(75); addInteger(type);
+    addInteger(79); addInteger(autoHeight);
+    addInteger(76); addInteger(columnCount);
+    addInteger(78); addInteger(0);
+    addInteger(48); addReal(40.0);
+    addInteger(49); addReal(5.0);
+    if (!heights.empty()) {
+        addInteger(50);
+        addInteger(static_cast<int>(heights.size()));
+        for (const double height : heights)
+            addReal(height);
+    }
+    addString(1000, "ACAD_MTEXT_COLUMN_INFO_END");
+    DRW_MTextLegacyColumnXData columns;
+    if (text.getLegacyColumnXData(columns)
+            != DRW_MTextLegacyColumnXDataStatus::Valid
+        || !columns.columnInfoPresent || columns.columnType != type
+        || columns.autoHeight != (autoHeight != 0)
+        || columns.declaredColumnCount != columnCount
+        || columns.columnHeights != heights
+        || columns.heightListPresent != !heights.empty())
+        return false;
+    return true;
+}
+
 void testLegacyMTextColumnXdataPreservation(TestContext& t) {
     const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto handleText = [](std::uint32_t handle) {
@@ -1839,50 +1879,9 @@ void testLegacyMTextColumnXdataPreservation(TestContext& t) {
         return exact && typed && separateEntities;
     };
 
-    const auto checkColumnInfoMode = [](int type, int autoHeight,
-                                        int columnCount,
-                                        const std::vector<double>& heights) {
-        DRW_MText text;
-        const auto addString = [&text](int code, const char* value) {
-            text.extData.push_back(std::make_shared<DRW_Variant>(code, value));
-        };
-        const auto addInteger = [&text](int value) {
-            text.extData.push_back(
-                std::make_shared<DRW_Variant>(1070, value));
-        };
-        const auto addReal = [&text](double value) {
-            text.extData.push_back(
-                std::make_shared<DRW_Variant>(1040, value));
-        };
-        addString(1001, "ACAD");
-        addString(1000, "ACAD_MTEXT_COLUMN_INFO_BEGIN");
-        addInteger(75); addInteger(type);
-        addInteger(79); addInteger(autoHeight);
-        addInteger(76); addInteger(columnCount);
-        addInteger(78); addInteger(0);
-        addInteger(48); addReal(40.0);
-        addInteger(49); addReal(5.0);
-        if (!heights.empty()) {
-            addInteger(50);
-            addInteger(static_cast<int>(heights.size()));
-            for (const double height : heights)
-                addReal(height);
-        }
-        addString(1000, "ACAD_MTEXT_COLUMN_INFO_END");
-        DRW_MTextLegacyColumnXData columns;
-        if (text.getLegacyColumnXData(columns)
-                != DRW_MTextLegacyColumnXDataStatus::Valid
-            || !columns.columnInfoPresent || columns.columnType != type
-            || columns.autoHeight != (autoHeight != 0)
-            || columns.declaredColumnCount != columnCount
-            || columns.columnHeights != heights
-            || columns.heightListPresent != !heights.empty())
-            return false;
-        return true;
-    };
-    const bool modeProfiles = checkColumnInfoMode(1, 0, 3, {})
-        && checkColumnInfoMode(2, 1, 0, {})
-        && checkColumnInfoMode(2, 0, 3, {11.0, 12.0, 0.0});
+    const bool modeProfiles = checkLegacyMTextColumnInfoMode(1, 0, 3, {})
+        && checkLegacyMTextColumnInfoMode(2, 1, 0, {})
+        && checkLegacyMTextColumnInfoMode(2, 0, 3, {11.0, 12.0, 0.0});
     t.expect(modeProfiles,
              "typed legacy MTEXT XDATA distinguishes static, dynamic-auto and dynamic-manual modes");
 
