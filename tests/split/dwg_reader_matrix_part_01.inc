@@ -1,190 +1,7 @@
 #line 1841 "tests/dwg_reader_matrix_tests.cpp"
 namespace {
-void testBoundedPolylineStagingGrowth(TestContext& t) {
-    testMappedPolylineCrossBlockOwnership(t);
-    testAc1015LegacyPolylineVertexCycle(t);
-    testPolylineOwnershipPreflightIndex(t);
-    testPolylineStagingAllocationRequestEstimates(t);
-    constexpr std::size_t childLimit = 512u;
-    PolylineStageTestReader baselineReader;
-    const std::size_t initialBucketBytes =
-        baselineReader.ownerMapBucketCount() * sizeof(void *);
-    t.expect(baselineReader.stagingBytes() == initialBucketBytes &&
-                 baselineReader.ownerMapBucketBytes() == initialBucketBytes &&
-                 baselineReader.validateState(),
-             "POLYLINE byte ledger includes both owner maps' initial bucket arrays");
-
-    std::vector<std::uint32_t> vertices;
-    std::size_t vectorGrowths = 0u;
-    bool vectorReservationSucceeded = true;
-    for (std::size_t index = 0; index < childLimit; ++index) {
-        const std::size_t oldCapacity = vertices.capacity();
-        if (!dwgReaderDetail::reserveVectorForOneMore(vertices, childLimit)) {
-            vectorReservationSucceeded = false;
-            break;
-        }
-        vectorGrowths += vertices.capacity() > oldCapacity ? 1u : 0u;
-        vertices.push_back(static_cast<std::uint32_t>(index));
-    }
-    const std::size_t fullVectorCapacity = vertices.capacity();
-    const bool vectorLimitRefused =
-        !dwgReaderDetail::reserveVectorForOneMore(vertices, childLimit);
-    t.expect(vectorReservationSucceeded && vertices.size() == childLimit
-                 && vectorGrowths <= 10u && vectorLimitRefused
-                 && vertices.capacity() == fullVectorCapacity,
-             "POLYLINE orphan vector uses bounded geometric growth through 512 children");
-
-    using TestMap = std::unordered_map<std::uint32_t, std::uint32_t>;
-    TestMap owners;
-    std::size_t mapGrowths = 0u;
-    bool mapReservationSucceeded = true;
-    for (std::size_t index = 0; index < childLimit; ++index) {
-        const std::size_t oldBuckets = owners.bucket_count();
-        if (!dwgReaderDetail::reserveUnorderedMapForOneMore(owners, childLimit)) {
-            mapReservationSucceeded = false;
-            break;
-        }
-        mapGrowths += owners.bucket_count() > oldBuckets ? 1u : 0u;
-        const auto inserted = owners.emplace(static_cast<std::uint32_t>(index),
-                                             static_cast<std::uint32_t>(index));
-        mapReservationSucceeded = mapReservationSucceeded && inserted.second;
-    }
-    const std::size_t fullMapBuckets = owners.bucket_count();
-    const bool mapLimitRefused =
-        !dwgReaderDetail::reserveUnorderedMapForOneMore(owners, childLimit);
-    t.expect(mapReservationSucceeded && owners.size() == childLimit
-                 && mapGrowths <= 12u && mapLimitRefused
-                 && owners.bucket_count() == fullMapBuckets,
-             "POLYLINE pending-owner map grows geometrically and respects its count cap");
-
-    TestMap budgetedOwners;
-    budgetedOwners.reserve(1u);
-    while (budgetedOwners.size() < childLimit) {
-        const long double currentElementCapacity =
-            static_cast<long double>(budgetedOwners.bucket_count()) *
-            static_cast<long double>(budgetedOwners.max_load_factor());
-        const std::size_t elementsToFill =
-            currentElementCapacity >= static_cast<long double>(childLimit)
-                ? childLimit
-                : static_cast<std::size_t>(currentElementCapacity);
-        if (budgetedOwners.size() >= elementsToFill)
-            break;
-        const auto next = static_cast<std::uint32_t>(budgetedOwners.size());
-        budgetedOwners.emplace(next, next);
-    }
-    const std::size_t bucketsBeforeBudgetRefusal =
-        budgetedOwners.bucket_count();
-    std::size_t plannedTarget = 0u;
-    std::size_t upperRetainedBucketBytes = 0u;
-    std::size_t upperTransientBucketBytes = 0u;
-    const bool growthEnvelopeKnown =
-        dwgReaderDetail::planUnorderedMapForOneMore(
-            budgetedOwners, childLimit, plannedTarget) &&
-        plannedTarget != 0u &&
-        dwgReaderDetail::unorderedMapBucketGrowthUpperBound(
-            budgetedOwners, plannedTarget, upperRetainedBucketBytes,
-            upperTransientBucketBytes);
-    std::size_t refusedBucketBytes = 99u;
-    const bool bucketBudgetRefused =
-        !dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
-            budgetedOwners, childLimit, 0u, 0u, refusedBucketBytes);
-    std::size_t refusedPeakBucketBytes = 99u;
-    const bool transientPeakBudgetRefused = growthEnvelopeKnown &&
-        upperTransientBucketBytes > 0u &&
-        !dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
-            budgetedOwners, childLimit,
-            dwgSafety::MaxPolylineStagingBytes,
-            upperTransientBucketBytes - 1u, refusedPeakBucketBytes);
-    const bool refusalPreservedBuckets =
-        budgetedOwners.bucket_count() == bucketsBeforeBudgetRefusal;
-    std::size_t addedBucketBytes = 0u;
-    const bool budgetedReservationSucceeded =
-        dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
-            budgetedOwners, childLimit,
-            dwgSafety::MaxPolylineStagingBytes,
-            upperTransientBucketBytes, addedBucketBytes);
-    const std::size_t bucketsAfterBudgetedReservation =
-        budgetedOwners.bucket_count();
-    const bool bucketBytesMatchGrowth =
-        bucketsAfterBudgetedReservation >= bucketsBeforeBudgetRefusal &&
-        addedBucketBytes ==
-            (bucketsAfterBudgetedReservation - bucketsBeforeBudgetRefusal) *
-                sizeof(void *);
-    const bool transientPeakCoversReplacementArray =
-        bucketsAfterBudgetedReservation <=
-            upperTransientBucketBytes / sizeof(void *) &&
-        upperRetainedBucketBytes >= addedBucketBytes;
-    const auto nextBudgetedOwner =
-        static_cast<std::uint32_t>(budgetedOwners.size());
-    const auto budgetedInsert =
-        budgetedOwners.emplace(nextBudgetedOwner, nextBudgetedOwner);
-    t.expect(growthEnvelopeKnown && bucketBudgetRefused &&
-                 refusedBucketBytes == 0u && transientPeakBudgetRefused &&
-                 refusedPeakBucketBytes == 0u && refusalPreservedBuckets &&
-                 budgetedReservationSucceeded && addedBucketBytes != 0u &&
-                 bucketBytesMatchGrowth && transientPeakCoversReplacementArray &&
-                 addedBucketBytes <= dwgSafety::MaxPolylineStagingBytes &&
-                 budgetedInsert.second,
-             "POLYLINE owner-map admission budgets retained bucket delta and conservative old-plus-replacement rehash peak before reserve");
-
-    std::vector<std::uint32_t, ThrowOnceAllocator<std::uint32_t>> failingVector;
-    RangeAllocationFailure::failNext = true;
-    const bool allocationFailureRejected =
-        !dwgReaderDetail::reserveVectorForOneMore(failingVector, childLimit);
-    RangeAllocationFailure::failNext = false;
-    t.expect(allocationFailureRejected && failingVector.empty()
-                 && failingVector.capacity() == 0u,
-             "POLYLINE staging reservation failure leaves vector state unchanged");
-
-    using FailingMap = std::unordered_map<
-        std::uint32_t, std::uint32_t, std::hash<std::uint32_t>,
-        std::equal_to<std::uint32_t>,
-        ThrowOnceAllocator<std::pair<const std::uint32_t, std::uint32_t>>>;
-    FailingMap failingOwners;
-    std::uint32_t nextFailingOwner = 1u;
-    std::size_t failingMapGrowthTarget = 0u;
-    bool failingMapPrepared = true;
-    while (failingMapPrepared) {
-        if (!dwgReaderDetail::planUnorderedMapForOneMore(
-                failingOwners, childLimit, failingMapGrowthTarget)) {
-            failingMapPrepared = false;
-            break;
-        }
-        if (failingMapGrowthTarget != 0u && !failingOwners.empty())
-            break;
-        failingMapPrepared =
-            dwgReaderDetail::reserveUnorderedMapForOneMore(
-                failingOwners, childLimit) &&
-            failingOwners.emplace(nextFailingOwner, nextFailingOwner).second;
-        ++nextFailingOwner;
-    }
-    const std::size_t failingMapSizeBefore = failingOwners.size();
-    const std::size_t failingMapBucketsBefore = failingOwners.bucket_count();
-    const bool growthWasRequired = failingMapPrepared
-        && !failingOwners.empty() && failingMapGrowthTarget != 0u;
-    RangeAllocationFailure::failNext = true;
-    const bool mapAllocationFailureRejected = growthWasRequired
-        && !dwgReaderDetail::reserveUnorderedMapForOneMore(failingOwners,
-                                                           childLimit);
-    bool mapStatePreserved = failingOwners.size() == failingMapSizeBefore
-        && failingOwners.bucket_count() == failingMapBucketsBefore
-        && failingOwners.find(nextFailingOwner) == failingOwners.end();
-    for (std::uint32_t owner = 1u;
-         owner < nextFailingOwner && mapStatePreserved; ++owner) {
-        const auto found = failingOwners.find(owner);
-        mapStatePreserved = found != failingOwners.end()
-            && found->second == owner;
-    }
-    RangeAllocationFailure::failNext = false;
-    const bool mapReservationRecovered = growthWasRequired
-        && dwgReaderDetail::reserveUnorderedMapForOneMore(failingOwners,
-                                                          childLimit)
-        && failingOwners.emplace(nextFailingOwner, nextFailingOwner).second;
-    t.expect(mapAllocationFailureRejected && mapStatePreserved
-                 && failingOwners.size() == failingMapSizeBefore + 1u
-                 && mapReservationRecovered,
-             "POLYLINE owner-map reservation failure is rejected and same map can retry");
-
+void verifyPolylineVertexOrderingAndClaims(TestContext& t,
+                                             std::size_t childLimit) {
     struct StagedVertexProbe {
         std::uint32_t handle;
     };
@@ -445,6 +262,194 @@ void testBoundedPolylineStagingGrowth(TestContext& t) {
                  underBudgetOrphanCharge == 113u &&
                  underBudgetOrphans.validateAccounting(),
              "orphan ownership index budget refusal is atomic and retry-safe");
+}
+
+void testBoundedPolylineStagingGrowth(TestContext& t) {
+    testMappedPolylineCrossBlockOwnership(t);
+    testAc1015LegacyPolylineVertexCycle(t);
+    testPolylineOwnershipPreflightIndex(t);
+    testPolylineStagingAllocationRequestEstimates(t);
+    constexpr std::size_t childLimit = 512u;
+    PolylineStageTestReader baselineReader;
+    const std::size_t initialBucketBytes =
+        baselineReader.ownerMapBucketCount() * sizeof(void *);
+    t.expect(baselineReader.stagingBytes() == initialBucketBytes &&
+                 baselineReader.ownerMapBucketBytes() == initialBucketBytes &&
+                 baselineReader.validateState(),
+             "POLYLINE byte ledger includes both owner maps' initial bucket arrays");
+
+    std::vector<std::uint32_t> vertices;
+    std::size_t vectorGrowths = 0u;
+    bool vectorReservationSucceeded = true;
+    for (std::size_t index = 0; index < childLimit; ++index) {
+        const std::size_t oldCapacity = vertices.capacity();
+        if (!dwgReaderDetail::reserveVectorForOneMore(vertices, childLimit)) {
+            vectorReservationSucceeded = false;
+            break;
+        }
+        vectorGrowths += vertices.capacity() > oldCapacity ? 1u : 0u;
+        vertices.push_back(static_cast<std::uint32_t>(index));
+    }
+    const std::size_t fullVectorCapacity = vertices.capacity();
+    const bool vectorLimitRefused =
+        !dwgReaderDetail::reserveVectorForOneMore(vertices, childLimit);
+    t.expect(vectorReservationSucceeded && vertices.size() == childLimit
+                 && vectorGrowths <= 10u && vectorLimitRefused
+                 && vertices.capacity() == fullVectorCapacity,
+             "POLYLINE orphan vector uses bounded geometric growth through 512 children");
+
+    using TestMap = std::unordered_map<std::uint32_t, std::uint32_t>;
+    TestMap owners;
+    std::size_t mapGrowths = 0u;
+    bool mapReservationSucceeded = true;
+    for (std::size_t index = 0; index < childLimit; ++index) {
+        const std::size_t oldBuckets = owners.bucket_count();
+        if (!dwgReaderDetail::reserveUnorderedMapForOneMore(owners, childLimit)) {
+            mapReservationSucceeded = false;
+            break;
+        }
+        mapGrowths += owners.bucket_count() > oldBuckets ? 1u : 0u;
+        const auto inserted = owners.emplace(static_cast<std::uint32_t>(index),
+                                             static_cast<std::uint32_t>(index));
+        mapReservationSucceeded = mapReservationSucceeded && inserted.second;
+    }
+    const std::size_t fullMapBuckets = owners.bucket_count();
+    const bool mapLimitRefused =
+        !dwgReaderDetail::reserveUnorderedMapForOneMore(owners, childLimit);
+    t.expect(mapReservationSucceeded && owners.size() == childLimit
+                 && mapGrowths <= 12u && mapLimitRefused
+                 && owners.bucket_count() == fullMapBuckets,
+             "POLYLINE pending-owner map grows geometrically and respects its count cap");
+
+    TestMap budgetedOwners;
+    budgetedOwners.reserve(1u);
+    while (budgetedOwners.size() < childLimit) {
+        const long double currentElementCapacity =
+            static_cast<long double>(budgetedOwners.bucket_count()) *
+            static_cast<long double>(budgetedOwners.max_load_factor());
+        const std::size_t elementsToFill =
+            currentElementCapacity >= static_cast<long double>(childLimit)
+                ? childLimit
+                : static_cast<std::size_t>(currentElementCapacity);
+        if (budgetedOwners.size() >= elementsToFill)
+            break;
+        const auto next = static_cast<std::uint32_t>(budgetedOwners.size());
+        budgetedOwners.emplace(next, next);
+    }
+    const std::size_t bucketsBeforeBudgetRefusal =
+        budgetedOwners.bucket_count();
+    std::size_t plannedTarget = 0u;
+    std::size_t upperRetainedBucketBytes = 0u;
+    std::size_t upperTransientBucketBytes = 0u;
+    const bool growthEnvelopeKnown =
+        dwgReaderDetail::planUnorderedMapForOneMore(
+            budgetedOwners, childLimit, plannedTarget) &&
+        plannedTarget != 0u &&
+        dwgReaderDetail::unorderedMapBucketGrowthUpperBound(
+            budgetedOwners, plannedTarget, upperRetainedBucketBytes,
+            upperTransientBucketBytes);
+    std::size_t refusedBucketBytes = 99u;
+    const bool bucketBudgetRefused =
+        !dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
+            budgetedOwners, childLimit, 0u, 0u, refusedBucketBytes);
+    std::size_t refusedPeakBucketBytes = 99u;
+    const bool transientPeakBudgetRefused = growthEnvelopeKnown &&
+        upperTransientBucketBytes > 0u &&
+        !dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
+            budgetedOwners, childLimit,
+            dwgSafety::MaxPolylineStagingBytes,
+            upperTransientBucketBytes - 1u, refusedPeakBucketBytes);
+    const bool refusalPreservedBuckets =
+        budgetedOwners.bucket_count() == bucketsBeforeBudgetRefusal;
+    std::size_t addedBucketBytes = 0u;
+    const bool budgetedReservationSucceeded =
+        dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
+            budgetedOwners, childLimit,
+            dwgSafety::MaxPolylineStagingBytes,
+            upperTransientBucketBytes, addedBucketBytes);
+    const std::size_t bucketsAfterBudgetedReservation =
+        budgetedOwners.bucket_count();
+    const bool bucketBytesMatchGrowth =
+        bucketsAfterBudgetedReservation >= bucketsBeforeBudgetRefusal &&
+        addedBucketBytes ==
+            (bucketsAfterBudgetedReservation - bucketsBeforeBudgetRefusal) *
+                sizeof(void *);
+    const bool transientPeakCoversReplacementArray =
+        bucketsAfterBudgetedReservation <=
+            upperTransientBucketBytes / sizeof(void *) &&
+        upperRetainedBucketBytes >= addedBucketBytes;
+    const auto nextBudgetedOwner =
+        static_cast<std::uint32_t>(budgetedOwners.size());
+    const auto budgetedInsert =
+        budgetedOwners.emplace(nextBudgetedOwner, nextBudgetedOwner);
+    t.expect(growthEnvelopeKnown && bucketBudgetRefused &&
+                 refusedBucketBytes == 0u && transientPeakBudgetRefused &&
+                 refusedPeakBucketBytes == 0u && refusalPreservedBuckets &&
+                 budgetedReservationSucceeded && addedBucketBytes != 0u &&
+                 bucketBytesMatchGrowth && transientPeakCoversReplacementArray &&
+                 addedBucketBytes <= dwgSafety::MaxPolylineStagingBytes &&
+                 budgetedInsert.second,
+             "POLYLINE owner-map admission budgets retained bucket delta and conservative old-plus-replacement rehash peak before reserve");
+
+    std::vector<std::uint32_t, ThrowOnceAllocator<std::uint32_t>> failingVector;
+    RangeAllocationFailure::failNext = true;
+    const bool allocationFailureRejected =
+        !dwgReaderDetail::reserveVectorForOneMore(failingVector, childLimit);
+    RangeAllocationFailure::failNext = false;
+    t.expect(allocationFailureRejected && failingVector.empty()
+                 && failingVector.capacity() == 0u,
+             "POLYLINE staging reservation failure leaves vector state unchanged");
+
+    using FailingMap = std::unordered_map<
+        std::uint32_t, std::uint32_t, std::hash<std::uint32_t>,
+        std::equal_to<std::uint32_t>,
+        ThrowOnceAllocator<std::pair<const std::uint32_t, std::uint32_t>>>;
+    FailingMap failingOwners;
+    std::uint32_t nextFailingOwner = 1u;
+    std::size_t failingMapGrowthTarget = 0u;
+    bool failingMapPrepared = true;
+    while (failingMapPrepared) {
+        if (!dwgReaderDetail::planUnorderedMapForOneMore(
+                failingOwners, childLimit, failingMapGrowthTarget)) {
+            failingMapPrepared = false;
+            break;
+        }
+        if (failingMapGrowthTarget != 0u && !failingOwners.empty())
+            break;
+        failingMapPrepared =
+            dwgReaderDetail::reserveUnorderedMapForOneMore(
+                failingOwners, childLimit) &&
+            failingOwners.emplace(nextFailingOwner, nextFailingOwner).second;
+        ++nextFailingOwner;
+    }
+    const std::size_t failingMapSizeBefore = failingOwners.size();
+    const std::size_t failingMapBucketsBefore = failingOwners.bucket_count();
+    const bool growthWasRequired = failingMapPrepared
+        && !failingOwners.empty() && failingMapGrowthTarget != 0u;
+    RangeAllocationFailure::failNext = true;
+    const bool mapAllocationFailureRejected = growthWasRequired
+        && !dwgReaderDetail::reserveUnorderedMapForOneMore(failingOwners,
+                                                           childLimit);
+    bool mapStatePreserved = failingOwners.size() == failingMapSizeBefore
+        && failingOwners.bucket_count() == failingMapBucketsBefore
+        && failingOwners.find(nextFailingOwner) == failingOwners.end();
+    for (std::uint32_t owner = 1u;
+         owner < nextFailingOwner && mapStatePreserved; ++owner) {
+        const auto found = failingOwners.find(owner);
+        mapStatePreserved = found != failingOwners.end()
+            && found->second == owner;
+    }
+    RangeAllocationFailure::failNext = false;
+    const bool mapReservationRecovered = growthWasRequired
+        && dwgReaderDetail::reserveUnorderedMapForOneMore(failingOwners,
+                                                          childLimit)
+        && failingOwners.emplace(nextFailingOwner, nextFailingOwner).second;
+    t.expect(mapAllocationFailureRejected && mapStatePreserved
+                 && failingOwners.size() == failingMapSizeBefore + 1u
+                 && mapReservationRecovered,
+             "POLYLINE owner-map reservation failure is rejected and same map can retry");
+
+    verifyPolylineVertexOrderingAndClaims(t, childLimit);
 }
 
 void testResidualDwgEntitySweep(TestContext& t) {
@@ -1107,45 +1112,13 @@ void testLocatedPolylineCallbackPublication(TestContext& t) {
              "production HANDLES parsing seeds source-located POLYLINE/child/SEQEND leases which publish one ordered callback and exact frame-coverage receipts");
 }
 
-void testInsertAttributeStagingIndex(TestContext& t) {
-    constexpr std::size_t attributeCount = 257u;
-    constexpr std::uint32_t parentFirstHandle = 0x21000u;
-    constexpr std::uint32_t sequenceHandle = 0x22000u;
-    constexpr std::uint32_t lineSentinelHandle = 0x23000u;
-    const auto makeHandles = [attributeCount] {
-        std::vector<std::uint32_t> handles;
-        handles.reserve(attributeCount);
-        for (std::size_t index = 0u; index < attributeCount; ++index) {
-            // A coprime stride produces a unique, deliberately nonmonotonic
-            // declaration sequence while keeping handles deterministic.
-            const std::size_t slot = (index * 73u) % attributeCount;
-            handles.push_back(0x30000u +
-                              static_cast<std::uint32_t>(slot * 3u + 1u));
-        }
-        return handles;
-    };
-    const std::vector<std::uint32_t> declaredHandles = makeHandles();
-    const auto addDeclaredHandles = [](DRW_Insert &insert,
-                                       const std::vector<std::uint32_t> &handles) {
-        for (const std::uint32_t handle : handles) {
-            dwgHandle reference;
-            reference.ref = handle;
-            insert.attribHandles.push_back(reference);
-        }
-    };
-    const auto hasDeclaredOrder = [](const DRW_Insert &insert,
-                                     const std::vector<std::uint32_t> &handles) {
-        if (insert.attlist.size() != handles.size())
-            return false;
-        for (std::size_t index = 0u; index < handles.size(); ++index) {
-            if (!insert.attlist[index] ||
-                insert.attlist[index]->handle != handles[index]) {
-                return false;
-            }
-        }
-        return true;
-    };
-
+template <typename AddDeclaredHandles, typename HasDeclaredOrder>
+bool verifyParentFirstInsertAttributeStaging(
+    const std::vector<std::uint32_t>& declaredHandles,
+    std::size_t attributeCount, std::uint32_t parentFirstHandle,
+    std::uint32_t sequenceHandle, std::uint32_t lineSentinelHandle,
+    const AddDeclaredHandles& addDeclaredHandles,
+    const HasDeclaredOrder& hasDeclaredOrder) {
     PolylineStageTestReader parentFirstReader;
     PolylinePublicationSink parentFirstSink;
     DRW_Insert parentFirst;
@@ -1188,6 +1161,53 @@ void testInsertAttributeStagingIndex(TestContext& t) {
         parentFirstReader.ObjectMap.find(lineSentinelHandle) !=
             parentFirstReader.ObjectMap.end() &&
         parentFirstReader.validateState();
+
+    return parentFirstValid;
+}
+
+void testInsertAttributeStagingIndex(TestContext& t) {
+    constexpr std::size_t attributeCount = 257u;
+    constexpr std::uint32_t parentFirstHandle = 0x21000u;
+    constexpr std::uint32_t sequenceHandle = 0x22000u;
+    constexpr std::uint32_t lineSentinelHandle = 0x23000u;
+    const auto makeHandles = [attributeCount] {
+        std::vector<std::uint32_t> handles;
+        handles.reserve(attributeCount);
+        for (std::size_t index = 0u; index < attributeCount; ++index) {
+            // A coprime stride produces a unique, deliberately nonmonotonic
+            // declaration sequence while keeping handles deterministic.
+            const std::size_t slot = (index * 73u) % attributeCount;
+            handles.push_back(0x30000u +
+                              static_cast<std::uint32_t>(slot * 3u + 1u));
+        }
+        return handles;
+    };
+    const std::vector<std::uint32_t> declaredHandles = makeHandles();
+    const auto addDeclaredHandles = [](DRW_Insert &insert,
+                                       const std::vector<std::uint32_t> &handles) {
+        for (const std::uint32_t handle : handles) {
+            dwgHandle reference;
+            reference.ref = handle;
+            insert.attribHandles.push_back(reference);
+        }
+    };
+    const auto hasDeclaredOrder = [](const DRW_Insert &insert,
+                                     const std::vector<std::uint32_t> &handles) {
+        if (insert.attlist.size() != handles.size())
+            return false;
+        for (std::size_t index = 0u; index < handles.size(); ++index) {
+            if (!insert.attlist[index] ||
+                insert.attlist[index]->handle != handles[index]) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const bool parentFirstValid = verifyParentFirstInsertAttributeStaging(
+        declaredHandles, attributeCount, parentFirstHandle,
+        sequenceHandle, lineSentinelHandle, addDeclaredHandles,
+        hasDeclaredOrder);
 
     constexpr std::uint32_t childFirstHandle = 0x24000u;
     PolylineStageTestReader childFirstReader;
