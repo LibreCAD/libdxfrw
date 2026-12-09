@@ -22,6 +22,8 @@ refactored: rootMLineStyleWriterClosure
 refactored: findMLineInData
 refactored: findMLineMutableInData
 refactored: expectRejectedPreservingMLineStyleDestination
+refactored: typedEntityCommonAndClipByteControls
+refactored: typedEntityComplexPayloadByteControls
 refactored: tableStyleRawGroupIndex
 refactored: validateTableStyleNestedRawNetEmission
 refactored: editTableStyleNestedRawNetCore

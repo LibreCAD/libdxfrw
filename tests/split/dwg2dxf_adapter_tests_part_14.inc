@@ -334,182 +334,14 @@ bool commonEntityCollectionsEmpty(const DRW_Entity& entity) {
         && entity.extData.empty() && entity.appData.empty();
 }
 
-template<class SameClipPath>
-bool typedEntityCommonAndClipByteControls(
-    DRW_Line& line, const SameClipPath& sameClipPath) {
-    dx_data entityBytes;
-    dx_iface entityBytesIface;
-    dx_ifaceBlock entityBytesBlock;
-    entityBytesIface.cData = &entityBytes;
-    entityBytesIface.currentBlock = &entityBytesBlock;
-    line.proxyGraphics = "opaque-proxy";
-    entityBytesIface.addLine(line);
-    if (entityBytes.typedEntityCaptureFailed
-        || entityBytes.typedEntityRetainedRecords != 1u
-        || entityBytes.typedEntityRetainedBytes
-            < sizeof(DRW_Line) + line.proxyGraphics.size())
-        return fail("typed entity common dynamic payload was not byte-accounted");
-
-    DRW_Image emptyImage;
-    dx_data emptyImageBytes;
-    dx_iface emptyImageIface;
-    dx_ifaceBlock emptyImageBlock;
-    emptyImageIface.cData = &emptyImageBytes;
-    emptyImageIface.currentBlock = &emptyImageBlock;
-    emptyImageIface.addImage(&emptyImage);
-    constexpr std::size_t imageIndexNodeBytes =
-        sizeof(dx_ifaceImg*) + 2u * sizeof(void*);
+static bool typedEntityComplexPayloadByteControls(
+        const DRW_Image& emptyImage, const DRW_Image& clippedImage,
+        std::size_t expectedEmptyImageBytes,
+        std::size_t expectedImageClipBytes,
+        std::size_t expectedEmptyImageEntityBytes,
+        std::size_t imageIndexNodeBytes) {
     constexpr std::size_t typedEntityListNodeBytes =
         dx_iface::TypedEntityListNodeBytes;
-    if (!commonEntityCollectionsEmpty(emptyImage))
-        return fail("IMAGE retained-byte control assumptions changed");
-    const std::size_t expectedEmptyImageEntityBytes =
-        sizeof(dx_ifaceImg) + commonEntityStringBytes(emptyImage)
-        + typedEntityListNodeBytes;
-    const std::size_t expectedEmptyImageBytes =
-        expectedEmptyImageEntityBytes + imageIndexNodeBytes;
-    if (emptyImageBytes.typedEntityCaptureFailed
-        || emptyImageBytes.typedEntityRetainedBytes
-            != expectedEmptyImageBytes)
-        return fail("IMAGE index-node storage was not byte-accounted exactly");
-    DRW_Image clippedImage;
-    clippedImage.clipPath = {
-        DRW_Coord(1.0, 2.0, 0.0), DRW_Coord(3.0, 4.0, 0.0),
-        DRW_Coord(5.0, 6.0, 0.0)};
-    dx_data clippedImageBytes;
-    dx_iface clippedImageIface;
-    dx_ifaceBlock clippedImageBlock;
-    clippedImageIface.cData = &clippedImageBytes;
-    clippedImageIface.currentBlock = &clippedImageBlock;
-    clippedImageIface.addImage(&clippedImage);
-    const std::size_t expectedImageClipBytes =
-        clippedImage.clipPath.size() * sizeof(DRW_Coord);
-    const auto* capturedImage = clippedImageBlock.ent.empty() ? nullptr
-        : dynamic_cast<const DRW_Image*>(clippedImageBlock.ent.front());
-    if (emptyImageBytes.typedEntityCaptureFailed
-        || clippedImageBytes.typedEntityCaptureFailed
-        || clippedImageBytes.typedEntityRetainedRecords != 1u
-        || clippedImageBytes.images.size() != 1u
-        || capturedImage == nullptr
-        || !sameClipPath(capturedImage->clipPath, clippedImage.clipPath)
-        || clippedImageBytes.typedEntityRetainedBytes
-            != expectedEmptyImageBytes + expectedImageClipBytes)
-        return fail("IMAGE clip-boundary and image-index copies were not byte-accounted");
-
-    DRW_Wipeout emptyWipeout;
-    dx_data emptyWipeoutBytes;
-    dx_iface emptyWipeoutIface;
-    dx_ifaceBlock emptyWipeoutBlock;
-    emptyWipeoutIface.cData = &emptyWipeoutBytes;
-    emptyWipeoutIface.currentBlock = &emptyWipeoutBlock;
-    emptyWipeoutIface.addWipeout(&emptyWipeout);
-    if (!commonEntityCollectionsEmpty(emptyWipeout))
-        return fail("WIPEOUT retained-byte control assumptions changed");
-    const std::size_t expectedEmptyWipeoutBytes =
-        sizeof(DRW_Wipeout) + commonEntityStringBytes(emptyWipeout)
-        + typedEntityListNodeBytes;
-    if (emptyWipeoutBytes.typedEntityCaptureFailed
-        || emptyWipeoutBytes.typedEntityRetainedBytes
-            != expectedEmptyWipeoutBytes)
-        return fail("WIPEOUT base dynamic bytes were not accounted exactly");
-    DRW_Wipeout clippedWipeout;
-    clippedWipeout.clipPath = {
-        DRW_Coord(-2.0, 1.0, 0.0), DRW_Coord(4.0, 1.0, 0.0),
-        DRW_Coord(4.0, 5.0, 0.0), DRW_Coord(-2.0, 5.0, 0.0)};
-    dx_data clippedWipeoutBytes;
-    dx_iface clippedWipeoutIface;
-    dx_ifaceBlock clippedWipeoutBlock;
-    clippedWipeoutIface.cData = &clippedWipeoutBytes;
-    clippedWipeoutIface.currentBlock = &clippedWipeoutBlock;
-    clippedWipeoutIface.addWipeout(&clippedWipeout);
-    const std::size_t expectedWipeoutClipBytes =
-        clippedWipeout.clipPath.size() * sizeof(DRW_Coord);
-    const auto* capturedWipeout = clippedWipeoutBlock.ent.empty() ? nullptr
-        : dynamic_cast<const DRW_Wipeout*>(clippedWipeoutBlock.ent.front());
-    if (emptyWipeoutBytes.typedEntityCaptureFailed
-        || clippedWipeoutBytes.typedEntityCaptureFailed
-        || clippedWipeoutBytes.typedEntityRetainedRecords != 1u
-        || capturedWipeout == nullptr
-        || !sameClipPath(capturedWipeout->clipPath,
-                         clippedWipeout.clipPath)
-        || clippedWipeoutBytes.typedEntityRetainedBytes
-                != emptyWipeoutBytes.typedEntityRetainedBytes
-                    + expectedWipeoutClipBytes)
-        return fail("WIPEOUT clip-boundary copies were not byte-accounted");
-
-    DRW_Viewport emptyViewport;
-    dx_data emptyViewportBytes;
-    dx_iface emptyViewportIface;
-    dx_ifaceBlock emptyViewportBlock;
-    emptyViewportIface.cData = &emptyViewportBytes;
-    emptyViewportIface.currentBlock = &emptyViewportBlock;
-    emptyViewportIface.addViewport(emptyViewport);
-    if (!commonEntityCollectionsEmpty(emptyViewport))
-        return fail("VIEWPORT retained-byte control assumptions changed");
-    const std::size_t expectedEmptyViewportBytes = sizeof(DRW_Viewport)
-        + commonEntityStringBytes(emptyViewport) + 2u
-        + typedEntityListNodeBytes;
-    if (emptyViewportBytes.typedEntityCaptureFailed
-        || emptyViewportBytes.typedEntityRetainedBytes
-            != expectedEmptyViewportBytes)
-        return fail("VIEWPORT empty dynamic payload was not byte-accounted exactly");
-
-    DRW_Viewport populatedViewport;
-    populatedViewport.styleSheet = "viewport-style-sheet";
-    populatedViewport.ambientColorName = "viewport-ambient-color";
-    populatedViewport.frozenLayerHandles = {0xA10u, 0xA20u, 0xA30u};
-    dx_data populatedViewportBytes;
-    dx_iface populatedViewportIface;
-    dx_ifaceBlock populatedViewportBlock;
-    populatedViewportIface.cData = &populatedViewportBytes;
-    populatedViewportIface.currentBlock = &populatedViewportBlock;
-    populatedViewportIface.addViewport(populatedViewport);
-    const std::size_t expectedViewportDynamicBytes =
-        populatedViewport.styleSheet.size()
-        + populatedViewport.ambientColorName.size()
-        + populatedViewport.frozenLayerHandles.size()
-            * sizeof(std::uint32_t);
-    const std::size_t expectedPopulatedViewportBytes =
-        sizeof(DRW_Viewport) + commonEntityStringBytes(populatedViewport)
-        + populatedViewport.styleSheet.size() + 1u
-        + populatedViewport.ambientColorName.size() + 1u
-        + populatedViewport.frozenLayerHandles.size()
-            * sizeof(std::uint32_t)
-        + typedEntityListNodeBytes;
-    const auto* capturedViewport = populatedViewportBlock.ent.empty() ? nullptr
-        : dynamic_cast<const DRW_Viewport*>(
-              populatedViewportBlock.ent.front());
-    if (populatedViewportBytes.typedEntityCaptureFailed
-        || populatedViewportBytes.typedEntityRetainedRecords != 1u
-        || capturedViewport == nullptr
-        || capturedViewport->styleSheet != populatedViewport.styleSheet
-        || capturedViewport->ambientColorName
-            != populatedViewport.ambientColorName
-        || capturedViewport->frozenLayerHandles
-            != populatedViewport.frozenLayerHandles
-        || populatedViewportBytes.typedEntityRetainedBytes
-            != expectedPopulatedViewportBytes
-        || populatedViewportBytes.typedEntityRetainedBytes
-            != expectedEmptyViewportBytes + expectedViewportDynamicBytes)
-        return fail("VIEWPORT strings and frozen-layer handles were not copied and byte-accounted");
-
-    dx_data viewportByteLimited;
-    viewportByteLimited.typedEntityRetainedBytes =
-        dx_iface::TypedEntityCaptureMaxRetainedBytes
-        - expectedPopulatedViewportBytes + 1u;
-    dx_iface viewportByteLimitedIface;
-    dx_ifaceBlock viewportByteLimitedBlock;
-    viewportByteLimitedIface.cData = &viewportByteLimited;
-    viewportByteLimitedIface.currentBlock = &viewportByteLimitedBlock;
-    viewportByteLimitedIface.addViewport(populatedViewport);
-    if (!viewportByteLimited.typedEntityCaptureFailed
-        || viewportByteLimited.typedEntityRetainedRecords != 0u
-        || !viewportByteLimitedBlock.ent.empty()
-        || viewportByteLimited.typedEntityRetainedBytes
-            != dx_iface::TypedEntityCaptureMaxRetainedBytes
-                - expectedPopulatedViewportBytes + 1u)
-        return fail("VIEWPORT dynamic payload bypassed the aggregate byte limit");
-
     DRW_MPolygon emptyMPolygon;
     dx_data emptyMPolygonBytes;
     dx_iface emptyMPolygonIface;
@@ -796,6 +628,190 @@ bool typedEntityCommonAndClipByteControls(
                 - arcTextBaseBytes.typedEntityRetainedBytes - 1u)
         return fail("ARCALIGNEDTEXT extra strings bypassed the aggregate byte limit");
 
+    return true;
+}
+
+template<class SameClipPath>
+bool typedEntityCommonAndClipByteControls(
+    DRW_Line& line, const SameClipPath& sameClipPath) {
+    dx_data entityBytes;
+    dx_iface entityBytesIface;
+    dx_ifaceBlock entityBytesBlock;
+    entityBytesIface.cData = &entityBytes;
+    entityBytesIface.currentBlock = &entityBytesBlock;
+    line.proxyGraphics = "opaque-proxy";
+    entityBytesIface.addLine(line);
+    if (entityBytes.typedEntityCaptureFailed
+        || entityBytes.typedEntityRetainedRecords != 1u
+        || entityBytes.typedEntityRetainedBytes
+            < sizeof(DRW_Line) + line.proxyGraphics.size())
+        return fail("typed entity common dynamic payload was not byte-accounted");
+
+    DRW_Image emptyImage;
+    dx_data emptyImageBytes;
+    dx_iface emptyImageIface;
+    dx_ifaceBlock emptyImageBlock;
+    emptyImageIface.cData = &emptyImageBytes;
+    emptyImageIface.currentBlock = &emptyImageBlock;
+    emptyImageIface.addImage(&emptyImage);
+    constexpr std::size_t imageIndexNodeBytes =
+        sizeof(dx_ifaceImg*) + 2u * sizeof(void*);
+    constexpr std::size_t typedEntityListNodeBytes =
+        dx_iface::TypedEntityListNodeBytes;
+    if (!commonEntityCollectionsEmpty(emptyImage))
+        return fail("IMAGE retained-byte control assumptions changed");
+    const std::size_t expectedEmptyImageEntityBytes =
+        sizeof(dx_ifaceImg) + commonEntityStringBytes(emptyImage)
+        + typedEntityListNodeBytes;
+    const std::size_t expectedEmptyImageBytes =
+        expectedEmptyImageEntityBytes + imageIndexNodeBytes;
+    if (emptyImageBytes.typedEntityCaptureFailed
+        || emptyImageBytes.typedEntityRetainedBytes
+            != expectedEmptyImageBytes)
+        return fail("IMAGE index-node storage was not byte-accounted exactly");
+    DRW_Image clippedImage;
+    clippedImage.clipPath = {
+        DRW_Coord(1.0, 2.0, 0.0), DRW_Coord(3.0, 4.0, 0.0),
+        DRW_Coord(5.0, 6.0, 0.0)};
+    dx_data clippedImageBytes;
+    dx_iface clippedImageIface;
+    dx_ifaceBlock clippedImageBlock;
+    clippedImageIface.cData = &clippedImageBytes;
+    clippedImageIface.currentBlock = &clippedImageBlock;
+    clippedImageIface.addImage(&clippedImage);
+    const std::size_t expectedImageClipBytes =
+        clippedImage.clipPath.size() * sizeof(DRW_Coord);
+    const auto* capturedImage = clippedImageBlock.ent.empty() ? nullptr
+        : dynamic_cast<const DRW_Image*>(clippedImageBlock.ent.front());
+    if (emptyImageBytes.typedEntityCaptureFailed
+        || clippedImageBytes.typedEntityCaptureFailed
+        || clippedImageBytes.typedEntityRetainedRecords != 1u
+        || clippedImageBytes.images.size() != 1u
+        || capturedImage == nullptr
+        || !sameClipPath(capturedImage->clipPath, clippedImage.clipPath)
+        || clippedImageBytes.typedEntityRetainedBytes
+            != expectedEmptyImageBytes + expectedImageClipBytes)
+        return fail("IMAGE clip-boundary and image-index copies were not byte-accounted");
+
+    DRW_Wipeout emptyWipeout;
+    dx_data emptyWipeoutBytes;
+    dx_iface emptyWipeoutIface;
+    dx_ifaceBlock emptyWipeoutBlock;
+    emptyWipeoutIface.cData = &emptyWipeoutBytes;
+    emptyWipeoutIface.currentBlock = &emptyWipeoutBlock;
+    emptyWipeoutIface.addWipeout(&emptyWipeout);
+    if (!commonEntityCollectionsEmpty(emptyWipeout))
+        return fail("WIPEOUT retained-byte control assumptions changed");
+    const std::size_t expectedEmptyWipeoutBytes =
+        sizeof(DRW_Wipeout) + commonEntityStringBytes(emptyWipeout)
+        + typedEntityListNodeBytes;
+    if (emptyWipeoutBytes.typedEntityCaptureFailed
+        || emptyWipeoutBytes.typedEntityRetainedBytes
+            != expectedEmptyWipeoutBytes)
+        return fail("WIPEOUT base dynamic bytes were not accounted exactly");
+    DRW_Wipeout clippedWipeout;
+    clippedWipeout.clipPath = {
+        DRW_Coord(-2.0, 1.0, 0.0), DRW_Coord(4.0, 1.0, 0.0),
+        DRW_Coord(4.0, 5.0, 0.0), DRW_Coord(-2.0, 5.0, 0.0)};
+    dx_data clippedWipeoutBytes;
+    dx_iface clippedWipeoutIface;
+    dx_ifaceBlock clippedWipeoutBlock;
+    clippedWipeoutIface.cData = &clippedWipeoutBytes;
+    clippedWipeoutIface.currentBlock = &clippedWipeoutBlock;
+    clippedWipeoutIface.addWipeout(&clippedWipeout);
+    const std::size_t expectedWipeoutClipBytes =
+        clippedWipeout.clipPath.size() * sizeof(DRW_Coord);
+    const auto* capturedWipeout = clippedWipeoutBlock.ent.empty() ? nullptr
+        : dynamic_cast<const DRW_Wipeout*>(clippedWipeoutBlock.ent.front());
+    if (emptyWipeoutBytes.typedEntityCaptureFailed
+        || clippedWipeoutBytes.typedEntityCaptureFailed
+        || clippedWipeoutBytes.typedEntityRetainedRecords != 1u
+        || capturedWipeout == nullptr
+        || !sameClipPath(capturedWipeout->clipPath,
+                         clippedWipeout.clipPath)
+        || clippedWipeoutBytes.typedEntityRetainedBytes
+                != emptyWipeoutBytes.typedEntityRetainedBytes
+                    + expectedWipeoutClipBytes)
+        return fail("WIPEOUT clip-boundary copies were not byte-accounted");
+
+    DRW_Viewport emptyViewport;
+    dx_data emptyViewportBytes;
+    dx_iface emptyViewportIface;
+    dx_ifaceBlock emptyViewportBlock;
+    emptyViewportIface.cData = &emptyViewportBytes;
+    emptyViewportIface.currentBlock = &emptyViewportBlock;
+    emptyViewportIface.addViewport(emptyViewport);
+    if (!commonEntityCollectionsEmpty(emptyViewport))
+        return fail("VIEWPORT retained-byte control assumptions changed");
+    const std::size_t expectedEmptyViewportBytes = sizeof(DRW_Viewport)
+        + commonEntityStringBytes(emptyViewport) + 2u
+        + typedEntityListNodeBytes;
+    if (emptyViewportBytes.typedEntityCaptureFailed
+        || emptyViewportBytes.typedEntityRetainedBytes
+            != expectedEmptyViewportBytes)
+        return fail("VIEWPORT empty dynamic payload was not byte-accounted exactly");
+
+    DRW_Viewport populatedViewport;
+    populatedViewport.styleSheet = "viewport-style-sheet";
+    populatedViewport.ambientColorName = "viewport-ambient-color";
+    populatedViewport.frozenLayerHandles = {0xA10u, 0xA20u, 0xA30u};
+    dx_data populatedViewportBytes;
+    dx_iface populatedViewportIface;
+    dx_ifaceBlock populatedViewportBlock;
+    populatedViewportIface.cData = &populatedViewportBytes;
+    populatedViewportIface.currentBlock = &populatedViewportBlock;
+    populatedViewportIface.addViewport(populatedViewport);
+    const std::size_t expectedViewportDynamicBytes =
+        populatedViewport.styleSheet.size()
+        + populatedViewport.ambientColorName.size()
+        + populatedViewport.frozenLayerHandles.size()
+            * sizeof(std::uint32_t);
+    const std::size_t expectedPopulatedViewportBytes =
+        sizeof(DRW_Viewport) + commonEntityStringBytes(populatedViewport)
+        + populatedViewport.styleSheet.size() + 1u
+        + populatedViewport.ambientColorName.size() + 1u
+        + populatedViewport.frozenLayerHandles.size()
+            * sizeof(std::uint32_t)
+        + typedEntityListNodeBytes;
+    const auto* capturedViewport = populatedViewportBlock.ent.empty() ? nullptr
+        : dynamic_cast<const DRW_Viewport*>(
+              populatedViewportBlock.ent.front());
+    if (populatedViewportBytes.typedEntityCaptureFailed
+        || populatedViewportBytes.typedEntityRetainedRecords != 1u
+        || capturedViewport == nullptr
+        || capturedViewport->styleSheet != populatedViewport.styleSheet
+        || capturedViewport->ambientColorName
+            != populatedViewport.ambientColorName
+        || capturedViewport->frozenLayerHandles
+            != populatedViewport.frozenLayerHandles
+        || populatedViewportBytes.typedEntityRetainedBytes
+            != expectedPopulatedViewportBytes
+        || populatedViewportBytes.typedEntityRetainedBytes
+            != expectedEmptyViewportBytes + expectedViewportDynamicBytes)
+        return fail("VIEWPORT strings and frozen-layer handles were not copied and byte-accounted");
+
+    dx_data viewportByteLimited;
+    viewportByteLimited.typedEntityRetainedBytes =
+        dx_iface::TypedEntityCaptureMaxRetainedBytes
+        - expectedPopulatedViewportBytes + 1u;
+    dx_iface viewportByteLimitedIface;
+    dx_ifaceBlock viewportByteLimitedBlock;
+    viewportByteLimitedIface.cData = &viewportByteLimited;
+    viewportByteLimitedIface.currentBlock = &viewportByteLimitedBlock;
+    viewportByteLimitedIface.addViewport(populatedViewport);
+    if (!viewportByteLimited.typedEntityCaptureFailed
+        || viewportByteLimited.typedEntityRetainedRecords != 0u
+        || !viewportByteLimitedBlock.ent.empty()
+        || viewportByteLimited.typedEntityRetainedBytes
+            != dx_iface::TypedEntityCaptureMaxRetainedBytes
+                - expectedPopulatedViewportBytes + 1u)
+        return fail("VIEWPORT dynamic payload bypassed the aggregate byte limit");
+
+    if (!typedEntityComplexPayloadByteControls(
+            emptyImage, clippedImage, expectedEmptyImageBytes,
+            expectedImageClipBytes, expectedEmptyImageEntityBytes,
+            imageIndexNodeBytes))
+        return false;
     return true;
 }
 
