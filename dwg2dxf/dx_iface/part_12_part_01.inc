@@ -947,7 +947,7 @@ bool dx_iface::prepareDxfMLeaderStyles(DRW::Version version, bool binary,
                     source.output.groups[slot] = encoded.groups.front();
                 } else if (isMLeaderHandleCode(editedCode)) {
                     source.output.groups[slot] = DRW_Variant(editedCode,
-                        dxfW->toHexStrHandle(
+                        mleaderHandleHex(
                             mleaderHandleValue(projection, editedCode)));
                 } else if (isMLeaderColorCode(editedCode)) {
                     std::int32_t rawColor = 0;

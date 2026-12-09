@@ -861,6 +861,19 @@ bool isMLeaderHandleCode(int code) noexcept {
         || code == mleaderBlockHandleCode;
 }
 
+std::string mleaderHandleHex(std::uint32_t handle) {
+    static constexpr char digits[] = "0123456789ABCDEF";
+    std::string result;
+    do {
+        result.push_back(digits[handle & 0x0Fu]);
+        handle >>= 4u;
+    } while (handle != 0u);
+    for (std::size_t left = 0u, right = result.size() - 1u;
+         left < right; ++left, --right)
+        std::swap(result[left], result[right]);
+    return result;
+}
+
 std::uint32_t mleaderHandleValue(const DRW_MLeaderStyle& style,
                                  int code) noexcept {
     switch (code) {
