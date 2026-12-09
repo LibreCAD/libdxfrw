@@ -817,6 +817,31 @@ bool physicalAc1024MechanicalGlobalMaterialEedWire(
 }
 
 #include "../p4_layerstates_real_writer_controls.h"
+
+bool sameVariantValue(const DRW_Variant& left,
+                      const DRW_Variant& right) {
+    if (left.code() != right.code() || left.type() != right.type())
+        return false;
+    switch (left.type()) {
+    case DRW_Variant::INTEGER: return left.i_val() == right.i_val();
+    case DRW_Variant::INTEGER64: return left.i64_val() == right.i64_val();
+    case DRW_Variant::DOUBLE: return left.d_val() == right.d_val();
+    case DRW_Variant::STRING:
+        return left.content.s != nullptr && right.content.s != nullptr
+            && *left.content.s == *right.content.s;
+    case DRW_Variant::BINARY:
+        return left.binary() != nullptr && right.binary() != nullptr
+            && *left.binary() == *right.binary();
+    case DRW_Variant::COORD: {
+        const auto* a = left.coord();
+        const auto* b = right.coord();
+        return a != nullptr && b != nullptr && a->x == b->x
+            && a->y == b->y && a->z == b->z;
+    }
+    default: return false;
+    }
+}
+
 #include "../p4_advmaterial_writer_controls.h"
 #include "../p4_layout_output_controls.h"
 

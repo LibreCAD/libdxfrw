@@ -10,6 +10,7 @@ refactored: createStandardDwgTempDirectory
 refactored: findRootMLeaderStyle
 refactored: mleaderStylePackedColorProjection
 refactored: standardDwgObjectSourceCapture
+refactored: sameVariantValue
 refactored: verifyStandardDwgObjectSourceCaptureCases
 baseline: f88b65b9b
 refactored: tableStyleNestedRawNetPath

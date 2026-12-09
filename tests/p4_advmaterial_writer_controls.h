@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+bool sameVariantValue(const DRW_Variant& left, const DRW_Variant& right);
+
 bool physicalAc1024SelectedAdvMaterialWriter(
         const std::filesystem::path& sourcePath) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
@@ -677,29 +679,6 @@ bool physicalAc1024SelectedSixFbxAssetWriter(
     plotClass.instanceCount = placeholderClass.instanceCount = 1;
     codec.setDxfClasses({materialClass, plotClass, placeholderClass});
 
-    const auto sameVariant = [](const DRW_Variant& left,
-                                const DRW_Variant& right) {
-        if (left.code() != right.code() || left.type() != right.type())
-            return false;
-        switch (left.type()) {
-        case DRW_Variant::INTEGER: return left.i_val() == right.i_val();
-        case DRW_Variant::INTEGER64: return left.i64_val() == right.i64_val();
-        case DRW_Variant::DOUBLE: return left.d_val() == right.d_val();
-        case DRW_Variant::STRING:
-            return left.content.s != nullptr && right.content.s != nullptr
-                && *left.content.s == *right.content.s;
-        case DRW_Variant::BINARY:
-            return left.binary() != nullptr && right.binary() != nullptr
-                && *left.binary() == *right.binary();
-        case DRW_Variant::COORD: {
-            const auto* a = left.coord();
-            const auto* b = right.coord();
-            return a != nullptr && b != nullptr && a->x == b->x
-                && a->y == b->y && a->z == b->z;
-        }
-        default: return false;
-        }
-    };
     const auto allQualified = [&]() {
         return Access::qualifiedAerialFbxAssets(sourceIface, source);
     };
@@ -782,14 +761,14 @@ bool physicalAc1024SelectedSixFbxAssetWriter(
                  value < expectedMaterial.extData.size(); ++value)
                 if (expectedMaterial.extData[value] == nullptr
                     || outMaterial->extData[value] == nullptr
-                    || !sameVariant(*expectedMaterial.extData[value],
+                    || !sameVariantValue(*expectedMaterial.extData[value],
                                     *outMaterial->extData[value]))
                     return report("MATERIAL EED value");
             for (std::size_t value = 0u;
                  value < expectedRecord.m_dataEntries.size(); ++value)
-                if (!sameVariant(expectedRecord.m_dataEntries[value],
+                if (!sameVariantValue(expectedRecord.m_dataEntries[value],
                                  outRecord->m_dataEntries[value])
-                    || !sameVariant(expectedRecord.m_values[value],
+                    || !sameVariantValue(expectedRecord.m_values[value],
                                     outRecord->m_values[value]))
                     return report("XRECORD value");
         }
@@ -1581,29 +1560,6 @@ bool physicalAc1024CompleteMaterialBranchWriter(
         = placeholderClass.instanceCount = 1;
     codec.setDxfClasses({materialClass, plotClass, placeholderClass});
 
-    const auto sameVariant = [](const DRW_Variant& left,
-                                const DRW_Variant& right) {
-        if (left.code() != right.code() || left.type() != right.type())
-            return false;
-        switch (left.type()) {
-        case DRW_Variant::INTEGER: return left.i_val() == right.i_val();
-        case DRW_Variant::INTEGER64: return left.i64_val() == right.i64_val();
-        case DRW_Variant::DOUBLE: return left.d_val() == right.d_val();
-        case DRW_Variant::STRING:
-            return left.content.s != nullptr && right.content.s != nullptr
-                && *left.content.s == *right.content.s;
-        case DRW_Variant::BINARY:
-            return left.binary() != nullptr && right.binary() != nullptr
-                && *left.binary() == *right.binary();
-        case DRW_Variant::COORD: {
-            const auto* a = left.coord();
-            const auto* b = right.coord();
-            return a != nullptr && b != nullptr && a->x == b->x
-                && a->y == b->y && a->z == b->z;
-        }
-        default: return false;
-        }
-    };
     const auto readback = [&]() {
         dx_iface reopened;
         dx_data actual;
@@ -1632,7 +1588,7 @@ bool physicalAc1024CompleteMaterialBranchWriter(
         for (std::size_t field = 0u; field < material->extData.size(); ++field)
             if (material->extData[field] == nullptr
                 || outMaterial->extData[field] == nullptr
-                || !sameVariant(*material->extData[field],
+                || !sameVariantValue(*material->extData[field],
                                 *outMaterial->extData[field]))
                 return false;
         std::size_t readbackFieldCount = 0u;
@@ -1655,9 +1611,9 @@ bool physicalAc1024CompleteMaterialBranchWriter(
                 || outRecord->m_values.size() != expected.m_values.size())
                 return false;
             for (std::size_t field = 0u; field < expected.m_dataEntries.size(); ++field)
-                if (!sameVariant(expected.m_dataEntries[field],
+                if (!sameVariantValue(expected.m_dataEntries[field],
                                  outRecord->m_dataEntries[field])
-                    || !sameVariant(expected.m_values[field],
+                    || !sameVariantValue(expected.m_values[field],
                                     outRecord->m_values[field]))
                     return false;
             readbackFieldCount += outRecord->m_dataEntries.size();
@@ -1989,29 +1945,6 @@ bool physicalAc1024CompleteMaterialRootWriter(
     plotClass.instanceCount = placeholderClass.instanceCount = 1;
     codec.setDxfClasses({materialClass, plotClass, placeholderClass});
 
-    const auto sameVariant = [](const DRW_Variant& left,
-                                const DRW_Variant& right) {
-        if (left.code() != right.code() || left.type() != right.type())
-            return false;
-        switch (left.type()) {
-        case DRW_Variant::INTEGER: return left.i_val() == right.i_val();
-        case DRW_Variant::INTEGER64: return left.i64_val() == right.i64_val();
-        case DRW_Variant::DOUBLE: return left.d_val() == right.d_val();
-        case DRW_Variant::STRING:
-            return left.content.s != nullptr && right.content.s != nullptr
-                && *left.content.s == *right.content.s;
-        case DRW_Variant::BINARY:
-            return left.binary() != nullptr && right.binary() != nullptr
-                && *left.binary() == *right.binary();
-        case DRW_Variant::COORD: {
-            const auto* a = left.coord();
-            const auto* b = right.coord();
-            return a != nullptr && b != nullptr && a->x == b->x
-                && a->y == b->y && a->z == b->z;
-        }
-        default: return false;
-        }
-    };
     const auto readback = [&]() {
         dx_iface reopened;
         dx_data actual;
@@ -2058,7 +1991,7 @@ bool physicalAc1024CompleteMaterialRootWriter(
             for (std::size_t field = 0u; field < expected.extData.size(); ++field)
                 if (expected.extData[field] == nullptr
                     || outMaterial->extData[field] == nullptr
-                    || !sameVariant(*expected.extData[field],
+                    || !sameVariantValue(*expected.extData[field],
                                     *outMaterial->extData[field]))
                     return false;
         }
@@ -2084,9 +2017,9 @@ bool physicalAc1024CompleteMaterialRootWriter(
                 || outRecord->m_values.size() != expected.m_values.size())
                 return false;
             for (std::size_t field = 0u; field < expected.m_dataEntries.size(); ++field)
-                if (!sameVariant(expected.m_dataEntries[field],
+                if (!sameVariantValue(expected.m_dataEntries[field],
                                  outRecord->m_dataEntries[field])
-                    || !sameVariant(expected.m_values[field],
+                    || !sameVariantValue(expected.m_values[field],
                                     outRecord->m_values[field]))
                     return false;
             readbackFields += outRecord->m_dataEntries.size();
