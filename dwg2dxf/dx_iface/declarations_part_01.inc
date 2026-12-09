@@ -664,6 +664,7 @@
         const dxfRW::DxfObjectsWriteView& view) noexcept;
     bool finalizeDwgViewportOutputQualifications() noexcept;
     bool planLeaderAnnotationHandles();
+    std::string dwgProxyEntityRecordName(const DRW_Entity* entity) const;
     bool planDwgProxyEntityObjectIds();
     bool finalizeDwgProxyEntityObjectIds();
     bool preallocateBlockRecordXdataEntityHandles();

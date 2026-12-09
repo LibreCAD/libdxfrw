@@ -359,6 +359,26 @@ bool dx_iface::planLeaderAnnotationHandles() {
     }
 }
 
+std::string dx_iface::dwgProxyEntityRecordName(
+        const DRW_Entity* entity) const {
+    if (entity == nullptr)
+        return {};
+    if (entity->eType == DRW::PROXYENTITY) {
+        const auto* proxy = dynamic_cast<const DRW_ProxyEntity*>(entity);
+        if (proxy == nullptr || typeid(*entity) != typeid(DRW_ProxyEntity)
+            || !proxy->m_hasProxyClassId || proxy->m_proxyClassId < 500
+            || m_dwgProxyEntityClassIdToOutput.count(
+                   static_cast<std::uint32_t>(proxy->m_proxyClassId)) == 0u)
+            return {};
+        return "ACAD_PROXY_ENTITY";
+    }
+    if (entity->eType == DRW::INSERT
+        && m_tableFallbacks.count(entity->handle) != 0u)
+        return "ACAD_TABLE";
+    const char* name = commonReferenceRecordName(*entity);
+    return name == nullptr ? std::string{} : std::string(name);
+}
+
 bool dx_iface::planDwgProxyEntityObjectIds() {
     m_dwgProxyEntityTargets.clear();
     m_dwgProxyEntityOutputs.clear();
@@ -384,24 +404,6 @@ bool dx_iface::planDwgProxyEntityObjectIds() {
         std::size_t inventoryRecords = 0u;
         std::size_t referenceEdges = 0u;
 
-        const auto entityRecordName = [this](const DRW_Entity* entity) {
-            if (entity == nullptr)
-                return std::string{};
-            if (entity->eType == DRW::PROXYENTITY) {
-                const auto* proxy = dynamic_cast<const DRW_ProxyEntity*>(entity);
-                if (proxy == nullptr || typeid(*entity) != typeid(DRW_ProxyEntity)
-                    || !proxy->m_hasProxyClassId || proxy->m_proxyClassId < 500
-                    || m_dwgProxyEntityClassIdToOutput.count(
-                           static_cast<std::uint32_t>(proxy->m_proxyClassId)) == 0u)
-                    return std::string{};
-                return std::string("ACAD_PROXY_ENTITY");
-            }
-            if (entity->eType == DRW::INSERT
-                && m_tableFallbacks.count(entity->handle) != 0u)
-                return std::string("ACAD_TABLE");
-            const char* name = commonReferenceRecordName(*entity);
-            return name == nullptr ? std::string{} : std::string(name);
-        };
         const auto outputSection = [this](const dx_ifaceBlock* block) {
             return block == cData->mBlock || isFixedSpaceBlock(block)
                 ? std::string("ENTITIES") : std::string("BLOCKS");
@@ -444,7 +446,7 @@ bool dx_iface::planDwgProxyEntityObjectIds() {
                     target.sourceOwnerHandle = entity->parentHandle;
                     target.blockSourceHandle = block->parentHandle;
                     target.type = entity->eType;
-                    target.recordName = entityRecordName(entity);
+                    target.recordName = dwgProxyEntityRecordName(entity);
                     target.sectionName = section;
                     target.ownerHandle = owner;
                 }
