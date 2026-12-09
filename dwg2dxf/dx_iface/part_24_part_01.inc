@@ -234,6 +234,36 @@ bool dx_iface::tableContentDirectReferencesClosed(
     return true;
 }
 
+namespace {
+template<typename Source>
+unsigned tableContentCoreResourceFamily(
+        const Source& source,
+        std::uint32_t handle, dx_tableResourceFamily& family) noexcept {
+    unsigned count = 0u;
+    if (source.tables.count(handle)) {
+        family = dx_tableResourceFamily::Table;
+        ++count;
+    }
+    if (source.contents.count(handle)) {
+        family = dx_tableResourceFamily::TableContent;
+        ++count;
+    }
+    if (source.geometries.count(handle)) {
+        family = dx_tableResourceFamily::TableGeometry;
+        ++count;
+    }
+    if (source.dictionaries.count(handle)) {
+        family = dx_tableResourceFamily::Dictionary;
+        ++count;
+    }
+    if (source.xrecords.count(handle)) {
+        family = dx_tableResourceFamily::XRecord;
+        ++count;
+    }
+    return count;
+}
+} // namespace
+
 dx_iface::TableContentBindingReport dx_iface::tableContentBindingReport(const dx_data& data) noexcept {
     using F=dx_tableResourceFamily;
     using S=TableBindingState;
@@ -279,20 +309,11 @@ dx_iface::TableContentBindingReport dx_iface::tableContentBindingReport(const dx
         if(!workspace(16u*sizeof(void*)+sizeof(handle)+sizeof(std::size_t)))return false;
         queuedBlocks.emplace(handle,pendingBlocks.size());pendingBlocks.push_back(handle);return true;
     };
-    const auto coreFamily=[&](std::uint32_t handle,F& family) {
-        unsigned count=0u;
-        if (source.tables.count(handle)) {family=F::Table;++count;}
-        if (source.contents.count(handle)) {family=F::TableContent;++count;}
-        if (source.geometries.count(handle)) {family=F::TableGeometry;++count;}
-        if (source.dictionaries.count(handle)) {family=F::Dictionary;++count;}
-        if (source.xrecords.count(handle)) {family=F::XRecord;++count;}
-        return count;
-    };
     const auto lookup=[&](std::uint32_t handle,F expected,bool any=false,bool shapeStyle=false,bool blockBody=false)
             ->const dx_data::TableDxfSourceCapture::Resource* {
         const auto found=source.resources.find(handle);
         F core=F::Entity;
-        const unsigned count=coreFamily(handle,core);
+        const unsigned count=tableContentCoreResourceFamily(source,handle,core);
         if (count>1u || (count==1u && found!=source.resources.end() && found->second.family!=core)) {
             fail(S::AmbiguousIdentity,handle);return nullptr;
         }
@@ -445,7 +466,8 @@ dx_iface::TableContentBindingReport dx_iface::tableContentBindingReport(const dx
                 const auto* object=lookup(reference.value,F::Entity,true);
                 F core=F::Entity;
                 if (object || (source.resources.count(reference.value)==0u
-                    && coreFamily(reference.value,core)==1u)) ++report.boundReferences;
+                    && tableContentCoreResourceFamily(
+                        source,reference.value,core)==1u)) ++report.boundReferences;
                 continue;
             }
             case K::UnknownGeometry:fail(S::UnknownRole,reference.value);continue;

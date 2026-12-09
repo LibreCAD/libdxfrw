@@ -1,0 +1,12 @@
+# Regression check for the table-resource family lookup extraction.
+# Preinclude the owner declaration so Clang can resolve the private result type:
+# python3 tools/split_cpp.py --verify tools/split/dx_iface_table_binding.manifest --clang-arg=-include --clang-arg=dwg2dxf/dx_iface.h
+source: dwg2dxf/dx_iface/part_24_part_01.inc
+baseline: 1075b2ddb
+prelude: 0
+verify_only: true
+limit: 2500
+verify_header: dwg2dxf/dx_iface.h
+verify: dwg2dxf/dx_iface/part_24_part_01.inc
+refactored: dx_iface::tableContentBindingReport
+refactored: tableContentCoreResourceFamily
