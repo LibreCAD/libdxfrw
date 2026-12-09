@@ -875,6 +875,78 @@ bool physicalAc1024CivilSelectedAssociativeNetworks(
     return true;
 }
 
+static bool hasRetainedCellStyleMapCount(
+        const dx_data& data, const std::string& expected,
+        bool requireRawSpelling) {
+    if (data.rawCellStyleMaps.size() != 1u)
+        return false;
+    const DRW_RawDxfObject& raw = data.rawCellStyleMaps.front();
+    std::size_t mapCounts = 0u;
+    for (std::size_t index = 0; index < raw.groups.size(); ++index) {
+        if (raw.groups[index].code() != 90)
+            continue;
+        ++mapCounts;
+        if (mapCounts == 1u)
+            return !requireRawSpelling
+                || (raw.hasRawValues
+                    && index < raw.rawValues.size()
+                    && raw.rawValues[index] == expected);
+    }
+    return false;
+}
+
+static bool hasRetainedCellStyleMapString(
+        const dx_data& data, const std::string& expected) {
+    if (data.rawCellStyleMaps.size() != 1u)
+        return false;
+    const DRW_RawDxfObject& raw = data.rawCellStyleMaps.front();
+    return std::any_of(raw.groups.begin(), raw.groups.end(),
+        [&expected](const DRW_Variant& group) {
+            return group.code() == 300
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr
+                && std::string_view(group.c_str()) == expected;
+        });
+}
+
+static bool hasRetainedCellStyleMapClass(
+        const dx_data& data, std::int32_t styleId,
+        std::int32_t styleClass, bool requireRawSpelling) {
+    if (data.rawCellStyleMaps.size() != 1u)
+        return false;
+    const DRW_RawDxfObject& raw = data.rawCellStyleMaps.front();
+    for (std::size_t index = 0; index + 4u < raw.groups.size(); ++index) {
+        const DRW_Variant& marker = raw.groups[index];
+        if (marker.code() != 1 || marker.type() != DRW_Variant::STRING
+            || marker.c_str() == nullptr
+            || std::string_view(marker.c_str()) != "CELLSTYLE_BEGIN")
+            continue;
+        const DRW_Variant& id = raw.groups[index + 1u];
+        const DRW_Variant& cellClass = raw.groups[index + 2u];
+        if (id.code() != 90 || id.type() != DRW_Variant::INTEGER
+            || cellClass.code() != 91
+            || cellClass.type() != DRW_Variant::INTEGER
+            || id.i_val() != styleId
+            || cellClass.i_val() != styleClass)
+            continue;
+        if (!requireRawSpelling)
+            return true;
+        if (!raw.hasRawValues || index + 2u >= raw.rawValues.size())
+            return false;
+        std::string_view spelling(raw.rawValues[index + 2u]);
+        while (!spelling.empty()
+               && std::isspace(
+                   static_cast<unsigned char>(spelling.front())))
+            spelling.remove_prefix(1u);
+        while (!spelling.empty()
+               && std::isspace(
+                   static_cast<unsigned char>(spelling.back())))
+            spelling.remove_suffix(1u);
+        return spelling == std::to_string(styleClass);
+    }
+    return false;
+}
+
 bool cellStyleMapExtensionGraph() {
     const auto populate = [](dx_data& data, const std::string& key,
                              std::uint32_t mapParent) {
@@ -946,75 +1018,6 @@ bool cellStyleMapExtensionGraph() {
             std::filesystem::remove_all(path, ignored);
         }
     } cleanup{directory};
-    const auto hasRetainedCellStyleMapCount = [](
-            const dx_data& data, const std::string& expected,
-            bool requireRawSpelling) {
-        if (data.rawCellStyleMaps.size() != 1u)
-            return false;
-        const DRW_RawDxfObject& raw = data.rawCellStyleMaps.front();
-        std::size_t mapCounts = 0u;
-        for (std::size_t index = 0; index < raw.groups.size(); ++index) {
-            if (raw.groups[index].code() != 90)
-                continue;
-            ++mapCounts;
-            if (mapCounts == 1u)
-                return !requireRawSpelling
-                    || (raw.hasRawValues
-                        && index < raw.rawValues.size()
-                        && raw.rawValues[index] == expected);
-        }
-        return false;
-    };
-    const auto hasRetainedCellStyleMapString = [](
-            const dx_data& data, const std::string& expected) {
-        if (data.rawCellStyleMaps.size() != 1u)
-            return false;
-        const DRW_RawDxfObject& raw = data.rawCellStyleMaps.front();
-        return std::any_of(raw.groups.begin(), raw.groups.end(),
-            [&expected](const DRW_Variant& group) {
-                return group.code() == 300
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr
-                    && std::string_view(group.c_str()) == expected;
-            });
-    };
-    const auto hasRetainedCellStyleMapClass = [](
-            const dx_data& data, std::int32_t styleId,
-            std::int32_t styleClass, bool requireRawSpelling) {
-        if (data.rawCellStyleMaps.size() != 1u)
-            return false;
-        const DRW_RawDxfObject& raw = data.rawCellStyleMaps.front();
-        for (std::size_t index = 0; index + 4u < raw.groups.size(); ++index) {
-            const DRW_Variant& marker = raw.groups[index];
-            if (marker.code() != 1 || marker.type() != DRW_Variant::STRING
-                || marker.c_str() == nullptr
-                || std::string_view(marker.c_str()) != "CELLSTYLE_BEGIN")
-                continue;
-            const DRW_Variant& id = raw.groups[index + 1u];
-            const DRW_Variant& cellClass = raw.groups[index + 2u];
-            if (id.code() != 90 || id.type() != DRW_Variant::INTEGER
-                || cellClass.code() != 91
-                || cellClass.type() != DRW_Variant::INTEGER
-                || id.i_val() != styleId
-                || cellClass.i_val() != styleClass)
-                continue;
-            if (!requireRawSpelling)
-                return true;
-            if (!raw.hasRawValues || index + 2u >= raw.rawValues.size())
-                return false;
-            std::string_view spelling(raw.rawValues[index + 2u]);
-            while (!spelling.empty()
-                   && std::isspace(
-                       static_cast<unsigned char>(spelling.front())))
-                spelling.remove_prefix(1u);
-            while (!spelling.empty()
-                   && std::isspace(
-                       static_cast<unsigned char>(spelling.back())))
-                spelling.remove_suffix(1u);
-            return spelling == std::to_string(styleClass);
-        }
-        return false;
-    };
     for (const bool binary : {false, true}) {
         dx_data source;
         populate(source, canonicalKey, 0x710u);
@@ -1727,6 +1730,118 @@ bool tableContentStyleReferenceCensus() {
     return true;
 }
 
+static DRW_CellStyleMap makeCellStyleMapWriterFirst() {
+    DRW_CellStyleMap map;
+    map.handle = 0xDA01u;
+    map.parentHandle = 0xCu;
+    DRW_TableStyleCellStyle custom;
+    custom.m_type = 1;
+    custom.m_hasData = true;
+    custom.m_propertyOverrideFlags = 0x420u;
+    custom.m_mergeFlags = 0x8000u;
+    custom.m_backgroundColor = 4;
+    custom.m_backgroundColorCmc.m_rgb = 0xDADADA;
+    custom.m_backgroundColorCmc.m_name = "Cloud White";
+    custom.m_backgroundColorCmc.m_bookName = "Generated Background";
+    // DXF carries the RGB and book name, so the absent source method is
+    // normalized to C2 by the parser on readback.
+    custom.m_backgroundColorCmc.m_method = 0u;
+    custom.m_backgroundColorCmc.m_flags = 0x03u;
+    custom.m_contentLayout = 1u;
+    DRW_TableStyleContentFormat& format = custom.m_contentFormat;
+    format.m_propertyOverrideFlags = 0x121u;
+    format.m_propertyFlags = 0x100u;
+    format.m_valueDataType = 1;
+    format.m_valueUnitType = 2;
+    format.m_valueFormatString = "generated-format";
+    format.m_rotation = 1.25;
+    format.m_blockScale = 2.0;
+    format.m_cellAlignment = 5;
+    format.m_contentColor = 7;
+    format.m_contentColorCmc.m_rgb = 0x123456;
+    format.m_contentColorCmc.m_name = "generated-content-color";
+    format.m_contentColorCmc.m_bookName = "generated-book";
+    format.m_contentColorCmc.m_method = 0xC2u;
+    format.m_textStyleHandle = 0xD001u;
+    format.m_textHeight = 2.5;
+    custom.m_marginOverrideFlags = 1;
+    custom.m_verticalMargin = 1.0;
+    custom.m_horizontalMargin = 2.0;
+    custom.m_bottomMargin = 3.0;
+    custom.m_rightMargin = 4.0;
+    custom.m_marginHorizontalSpacing = 5.0;
+    custom.m_marginVerticalSpacing = 6.0;
+    DRW_TableStyleBorder border;
+    border.m_edgeFlags = 1;
+    border.m_propertyOverrideFlags = 0x1F;
+    border.m_borderType = 1;
+    border.m_color = 5;
+    border.m_colorCmc.m_rgb = 0xABCDEF;
+    border.m_colorCmc.m_name = "Olive";
+    border.m_colorCmc.m_bookName = "Generated Border";
+    border.m_colorCmc.m_method = 0xC2u;
+    border.m_colorCmc.m_flags = 0x03u;
+    border.m_lineWeight = 25;
+    border.m_lineTypeHandle = 0xD002u;
+    border.m_visible = 1;
+    border.m_doubleLineSpacing = 0.5;
+    custom.m_borders.push_back(border);
+    custom.m_borders.emplace_back(); // zero edge mask is a real slot.
+    custom.m_id = 101;
+    custom.m_styleClass = 1;
+    custom.m_name = "generated-custom-style";
+    map.m_cellStyles.push_back(custom);
+
+    DRW_TableStyleCellStyle noData;
+    noData.m_type = 2;
+    noData.m_id = 102;
+    noData.m_styleClass = 2;
+    noData.m_name = "generated-empty-style";
+    map.m_cellStyles.push_back(noData);
+    return map;
+}
+
+static bool readCellStyleMapWriterObjects(
+        const std::filesystem::path& path, bool binary,
+        std::vector<std::vector<std::pair<int, std::string>>>& maps) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+        return false;
+    if (binary)
+        input.seekg(22);
+    std::unique_ptr<dxfReader> reader = binary
+        ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+        : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+    std::vector<std::pair<int, std::string>>* current = nullptr;
+    int code = 0;
+    while (reader->readRec(&code)) {
+        if (code == 0) {
+            const std::string type = reader->getString();
+            current = nullptr;
+            if (type == "CELLSTYLEMAP") {
+                maps.emplace_back();
+                current = &maps.back();
+            } else if (!maps.empty()) {
+                break;
+            }
+        } else if (current != nullptr) {
+            std::string value;
+            if (code == 1 || code == 5 || code == 100 || code == 102
+                || code == 300 || code == 301 || code == 302
+                || code == 309 || code == 330 || code == 340
+                || code == 430 || code == 431) {
+                value = reader->getString();
+            } else if (code == 40 || code == 140 || code == 144) {
+                value = std::to_string(reader->getDouble());
+            } else {
+                value = std::to_string(reader->getInt32());
+            }
+            current->emplace_back(code, std::move(value));
+        }
+    }
+    return maps.size() == 2u;
+}
+
 bool cellStyleMapDxfWriter() {
     if (!cellStyleMapExtensionGraph())
         return false;
@@ -1754,116 +1869,6 @@ bool cellStyleMapDxfWriter() {
         }
     };
 
-    const auto makeFirst = []() {
-        DRW_CellStyleMap map;
-        map.handle = 0xDA01u;
-        map.parentHandle = 0xCu;
-        DRW_TableStyleCellStyle custom;
-        custom.m_type = 1;
-        custom.m_hasData = true;
-        custom.m_propertyOverrideFlags = 0x420u;
-        custom.m_mergeFlags = 0x8000u;
-        custom.m_backgroundColor = 4;
-        custom.m_backgroundColorCmc.m_rgb = 0xDADADA;
-        custom.m_backgroundColorCmc.m_name = "Cloud White";
-        custom.m_backgroundColorCmc.m_bookName = "Generated Background";
-        // DXF carries the RGB and book name, so the absent source method is
-        // normalized to C2 by the parser on readback.
-        custom.m_backgroundColorCmc.m_method = 0u;
-        custom.m_backgroundColorCmc.m_flags = 0x03u;
-        custom.m_contentLayout = 1u;
-        DRW_TableStyleContentFormat& format = custom.m_contentFormat;
-        format.m_propertyOverrideFlags = 0x121u;
-        format.m_propertyFlags = 0x100u;
-        format.m_valueDataType = 1;
-        format.m_valueUnitType = 2;
-        format.m_valueFormatString = "generated-format";
-        format.m_rotation = 1.25;
-        format.m_blockScale = 2.0;
-        format.m_cellAlignment = 5;
-        format.m_contentColor = 7;
-        format.m_contentColorCmc.m_rgb = 0x123456;
-        format.m_contentColorCmc.m_name = "generated-content-color";
-        format.m_contentColorCmc.m_bookName = "generated-book";
-        format.m_contentColorCmc.m_method = 0xC2u;
-        format.m_textStyleHandle = 0xD001u;
-        format.m_textHeight = 2.5;
-        custom.m_marginOverrideFlags = 1;
-        custom.m_verticalMargin = 1.0;
-        custom.m_horizontalMargin = 2.0;
-        custom.m_bottomMargin = 3.0;
-        custom.m_rightMargin = 4.0;
-        custom.m_marginHorizontalSpacing = 5.0;
-        custom.m_marginVerticalSpacing = 6.0;
-        DRW_TableStyleBorder border;
-        border.m_edgeFlags = 1;
-        border.m_propertyOverrideFlags = 0x1F;
-        border.m_borderType = 1;
-        border.m_color = 5;
-        border.m_colorCmc.m_rgb = 0xABCDEF;
-        border.m_colorCmc.m_name = "Olive";
-        border.m_colorCmc.m_bookName = "Generated Border";
-        border.m_colorCmc.m_method = 0xC2u;
-        border.m_colorCmc.m_flags = 0x03u;
-        border.m_lineWeight = 25;
-        border.m_lineTypeHandle = 0xD002u;
-        border.m_visible = 1;
-        border.m_doubleLineSpacing = 0.5;
-        custom.m_borders.push_back(border);
-        custom.m_borders.emplace_back(); // zero edge mask is a real slot.
-        custom.m_id = 101;
-        custom.m_styleClass = 1;
-        custom.m_name = "generated-custom-style";
-        map.m_cellStyles.push_back(custom);
-
-        DRW_TableStyleCellStyle noData;
-        noData.m_type = 2;
-        noData.m_id = 102;
-        noData.m_styleClass = 2;
-        noData.m_name = "generated-empty-style";
-        map.m_cellStyles.push_back(noData);
-        return map;
-    };
-    const auto readMaps = [](const std::filesystem::path& path, bool binary,
-            std::vector<std::vector<std::pair<int, std::string>>>& maps) {
-        std::ifstream input(path, std::ios::binary);
-        if (!input)
-            return false;
-        if (binary)
-            input.seekg(22);
-        std::unique_ptr<dxfReader> reader = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-        std::vector<std::pair<int, std::string>>* current = nullptr;
-        int code = 0;
-        while (reader->readRec(&code)) {
-            if (code == 0) {
-                const std::string type = reader->getString();
-                current = nullptr;
-                if (type == "CELLSTYLEMAP") {
-                    maps.emplace_back();
-                    current = &maps.back();
-                } else if (!maps.empty()) {
-                    break;
-                }
-            } else if (current != nullptr) {
-                std::string value;
-                if (code == 1 || code == 5 || code == 100 || code == 102
-                    || code == 300 || code == 301 || code == 302
-                    || code == 309 || code == 330 || code == 340
-                    || code == 430 || code == 431) {
-                    value = reader->getString();
-                } else if (code == 40 || code == 140 || code == 144) {
-                    value = std::to_string(reader->getDouble());
-                } else {
-                    value = std::to_string(reader->getInt32());
-                }
-                current->emplace_back(code, std::move(value));
-            }
-        }
-        return maps.size() == 2u;
-    };
-
     const auto nonce = std::chrono::steady_clock::now()
                            .time_since_epoch().count();
     const std::filesystem::path directory =
@@ -1882,7 +1887,7 @@ bool cellStyleMapDxfWriter() {
 
     for (const bool binary : {false, true}) {
         DirectWriter writer;
-        writer.first = makeFirst();
+        writer.first = makeCellStyleMapWriterFirst();
         writer.second.handle = 0xDA02u;
         writer.second.parentHandle = 0xCu;
         DRW_TableStyleCellStyle builtIn;
@@ -1929,7 +1934,7 @@ bool cellStyleMapDxfWriter() {
                 : "ASCII CELLSTYLEMAP writer failed");
 
         std::vector<std::vector<std::pair<int, std::string>>> maps;
-        if (!readMaps(output, binary, maps))
+        if (!readCellStyleMapWriterObjects(output, binary, maps))
             return fail("CELLSTYLEMAP writer did not emit two readable objects");
         dx_data typedReadback;
         dx_iface typedReader;
@@ -2160,7 +2165,7 @@ bool cellStyleMapDxfWriter() {
 
     // ID 4 is the R24 addition; refusal at AC1021 must remain atomic.
     DirectWriter versioned;
-    versioned.first = makeFirst();
+    versioned.first = makeCellStyleMapWriterFirst();
     versioned.first.m_cellStyles.front().m_id = 4;
     versioned.second.handle = 0xDA02u;
     versioned.second.parentHandle = 0xCu;

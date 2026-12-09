@@ -27,6 +27,13 @@ refactored: tableStyleNestedRawNetRoundTrip
 refactored: indexPhysicalDictionaryVarSource
 refactored: uniqueDictionaryEntryByName
 refactored: physicalDictionaryVarOutputReadback
+refactored: hasRetainedCellStyleMapCount
+refactored: hasRetainedCellStyleMapString
+refactored: hasRetainedCellStyleMapClass
+refactored: cellStyleMapExtensionGraph
+refactored: cellStyleMapDxfWriter
+refactored: makeCellStyleMapWriterFirst
+refactored: readCellStyleMapWriterObjects
 prelude: 52
 limit: 2500
 tests/split/dwg2dxf_adapter_tests_part_00.inc: 53-2209
