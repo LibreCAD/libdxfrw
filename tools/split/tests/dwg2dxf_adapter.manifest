@@ -7,6 +7,10 @@ refactored: DwgBlockOwnershipTestAccess::markSortEntsEntriesComplete
 refactored: verifyStandardDwgBinaryTransportCoverage
 refactored: standardDwgBinaryTransport
 refactored: createStandardDwgTempDirectory
+refactored: findRootMLeaderStyle
+refactored: mleaderStylePackedColorProjection
+refactored: standardDwgObjectSourceCapture
+refactored: verifyStandardDwgObjectSourceCaptureCases
 baseline: f88b65b9b
 refactored: tableStyleNestedRawNetPath
 refactored: sameTableStyleGroups

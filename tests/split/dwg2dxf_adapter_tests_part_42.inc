@@ -1836,6 +1836,69 @@ bool mleaderStyleDoubleCompositionTransaction(
         || fail("composed MLEADERSTYLE late-failure control did not run");
 }
 
+DRW_MLeaderStyle* findRootMLeaderStyle(dx_data& data) {
+    if (!data.hasNamedObjectDictionary)
+        return nullptr;
+    const auto rootEntry = std::find_if(
+        data.namedObjectDictionary.m_entries.begin(),
+        data.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_MLEADERSTYLE";
+        });
+    if (rootEntry == data.namedObjectDictionary.m_entries.end()
+        || std::count_if(data.namedObjectDictionary.m_entries.begin(),
+               data.namedObjectDictionary.m_entries.end(),
+               [](const DRW_Dictionary::Entry& entry) {
+                   return entry.m_name == "ACAD_MLEADERSTYLE";
+               }) != 1)
+        return nullptr;
+    const auto dictionary = std::find_if(data.dictionaries.begin(),
+        data.dictionaries.end(), [&data, rootEntry](
+                const DRW_Dictionary& candidate) {
+            return candidate.handle == rootEntry->m_handle
+                && candidate.parentHandle
+                    == data.namedObjectDictionary.handle;
+        });
+    if (dictionary == data.dictionaries.end()
+        || std::count_if(data.dictionaries.begin(), data.dictionaries.end(),
+               [&data, rootEntry](const DRW_Dictionary& candidate) {
+                   return candidate.handle == rootEntry->m_handle
+                       && candidate.parentHandle
+                           == data.namedObjectDictionary.handle;
+               }) != 1)
+        return nullptr;
+    const auto styleEntry = std::find_if(dictionary->m_entries.begin(),
+        dictionary->m_entries.end(), [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "STANDARD"
+                || entry.m_name == "Standard";
+        });
+    if (styleEntry == dictionary->m_entries.end()
+        || std::count_if(dictionary->m_entries.begin(),
+               dictionary->m_entries.end(),
+               [](const DRW_Dictionary::Entry& entry) {
+                   return entry.m_name == "STANDARD"
+                       || entry.m_name == "Standard";
+               }) != 1)
+        return nullptr;
+    const auto style = std::find_if(data.mLeaderStyles.begin(),
+        data.mLeaderStyles.end(), [dictionary, styleEntry](
+                const DRW_MLeaderStyle& candidate) {
+            return candidate.handle == styleEntry->m_handle
+                && candidate.parentHandle == dictionary->handle
+                && (candidate.name.empty()
+                    || candidate.name == styleEntry->m_name);
+        });
+    if (style == data.mLeaderStyles.end()
+        || std::count_if(data.mLeaderStyles.begin(),
+               data.mLeaderStyles.end(), [dictionary, styleEntry](
+                   const DRW_MLeaderStyle& candidate) {
+                   return candidate.handle == styleEntry->m_handle
+                       && candidate.parentHandle == dictionary->handle;
+               }) != 1)
+        return nullptr;
+    return &*style;
+}
+
 bool mleaderStylePackedColorProjection(
         const std::filesystem::path& directory, bool binary) {
     constexpr std::int32_t byBlock = -1056959948;
@@ -1852,68 +1915,7 @@ bool mleaderStylePackedColorProjection(
             false, false, false, byBlock, rgbColor, aciColor))
         return false;
 
-    const auto findStyle = [](dx_data& data) -> DRW_MLeaderStyle* {
-        if (!data.hasNamedObjectDictionary)
-            return nullptr;
-        const auto rootEntry = std::find_if(
-            data.namedObjectDictionary.m_entries.begin(),
-            data.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_MLEADERSTYLE";
-            });
-        if (rootEntry == data.namedObjectDictionary.m_entries.end()
-            || std::count_if(data.namedObjectDictionary.m_entries.begin(),
-                   data.namedObjectDictionary.m_entries.end(),
-                   [](const DRW_Dictionary::Entry& entry) {
-                       return entry.m_name == "ACAD_MLEADERSTYLE";
-                   }) != 1)
-            return nullptr;
-        const auto dictionary = std::find_if(data.dictionaries.begin(),
-            data.dictionaries.end(), [&data, rootEntry](
-                    const DRW_Dictionary& candidate) {
-                return candidate.handle == rootEntry->m_handle
-                    && candidate.parentHandle
-                        == data.namedObjectDictionary.handle;
-            });
-        if (dictionary == data.dictionaries.end()
-            || std::count_if(data.dictionaries.begin(), data.dictionaries.end(),
-                   [&data, rootEntry](const DRW_Dictionary& candidate) {
-                       return candidate.handle == rootEntry->m_handle
-                           && candidate.parentHandle
-                               == data.namedObjectDictionary.handle;
-                   }) != 1)
-            return nullptr;
-        const auto styleEntry = std::find_if(dictionary->m_entries.begin(),
-            dictionary->m_entries.end(), [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "STANDARD"
-                    || entry.m_name == "Standard";
-            });
-        if (styleEntry == dictionary->m_entries.end()
-            || std::count_if(dictionary->m_entries.begin(),
-                   dictionary->m_entries.end(),
-                   [](const DRW_Dictionary::Entry& entry) {
-                       return entry.m_name == "STANDARD"
-                           || entry.m_name == "Standard";
-                   }) != 1)
-            return nullptr;
-        const auto style = std::find_if(data.mLeaderStyles.begin(),
-            data.mLeaderStyles.end(), [dictionary, styleEntry](
-                    const DRW_MLeaderStyle& candidate) {
-                return candidate.handle == styleEntry->m_handle
-                    && candidate.parentHandle == dictionary->handle
-                    && (candidate.name.empty()
-                        || candidate.name == styleEntry->m_name);
-            });
-        if (style == data.mLeaderStyles.end()
-            || std::count_if(data.mLeaderStyles.begin(),
-                   data.mLeaderStyles.end(), [dictionary, styleEntry](
-                       const DRW_MLeaderStyle& candidate) {
-                       return candidate.handle == styleEntry->m_handle
-                           && candidate.parentHandle == dictionary->handle;
-                   }) != 1)
-            return nullptr;
-        return &*style;
-    };
+    const auto findStyle = findRootMLeaderStyle;
     const auto verifyColors = [&findStyle](dx_data& data,
             int leaderIndex, std::int32_t leaderRgb,
             std::uint8_t leaderMethod, std::int32_t expectedLeaderRaw,

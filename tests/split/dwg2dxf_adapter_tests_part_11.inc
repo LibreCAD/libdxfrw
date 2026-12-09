@@ -998,69 +998,11 @@ bool standardDwgObjectPayloadCorrelation() {
     return true;
 }
 
-bool standardDwgObjectSourceCapture() {
+template<class Setup, class RawFrame, class Publication, class Dictionary>
+bool verifyStandardDwgObjectSourceCaptureCases(
+        const Setup& setup, const RawFrame& rawFrame,
+        const Publication& publication, const Dictionary& dictionary) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
-    const auto setup = [](dx_data& data, dx_iface& iface) {
-        data.sourceFormat = dx_source_format::DWG;
-        data.sourceVersion = DRW::AC1024;
-        data.importGeneration = 1;
-        data.dwgReadOutcome.attempted = true;
-        data.dwgReadOutcome.sourceVersion = DRW::AC1024;
-        data.dwgReadOutcome.sourceCodePageId = 30u;
-        data.dwgReadOutcome.sourceCodePageFieldPresent = true;
-        data.dwgReadOutcome.sourceCodePageRecognized = true;
-        iface.cData = &data;
-    };
-    const auto rawFrame = [](int type, std::uint32_t handle = 0x500u,
-                             std::uint32_t offset = 100u) {
-        DRW_UnsupportedObject raw;
-        raw.m_objectType = type;
-        raw.m_version = DRW::AC1024;
-        raw.m_handle = handle;
-        raw.m_parentHandle = 12u;
-        raw.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);
-        raw.m_numReactors = 1;
-        raw.m_reactorHandles = {12u};
-        raw.m_xDictFlag = 1;
-        raw.m_objectOffset = offset;
-        // Opaque stub bytes test staging/accounting only, not DWG parsing or
-        // semantic/output qualification. No typed model is supplied here.
-        raw.m_rawBytes = {0x10u, 0x20u, 0x30u, 0x40u};
-        raw.m_objectSize = 4;
-        raw.m_bodyBitSize = 8;
-        return raw;
-    };
-    const auto publication = [](const DRW_UnsupportedObject& raw,
-                                std::uint64_t ordinal = 7u) {
-        DRW_DwgFramePublication receipt;
-        receipt.m_version = raw.m_version;
-        receipt.m_handle = raw.m_handle;
-        receipt.m_sourceOffset = static_cast<std::uint32_t>(raw.m_objectOffset);
-        receipt.m_sourceMapOrdinal = ordinal;
-        receipt.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
-        receipt.m_hasSourceLocation = true;
-        receipt.m_encodedType = receipt.m_resolvedType = raw.m_objectType;
-        receipt.setCommonLinkEvidence(raw.m_commonLinkEvidence);
-        receipt.m_parentHandle = raw.m_parentHandle;
-        receipt.m_reactorHandles = raw.m_reactorHandles;
-        receipt.m_numReactors = raw.m_numReactors;
-        receipt.m_xDictFlag = raw.m_xDictFlag;
-        receipt.m_carrier = DRW_DwgFramePublication::Carrier::TypedAndRaw;
-        return receipt;
-    };
-    const auto dictionary = [](const DRW_DwgFramePublication& receipt) {
-        DRW_DwgDictionaryMembership membership;
-        membership.m_version = receipt.m_version;
-        membership.m_dictionaryHandle = receipt.m_handle;
-        membership.m_sourceOffset = receipt.m_sourceOffset;
-        membership.m_sourceMapOrdinal = receipt.m_sourceMapOrdinal;
-        membership.m_sourceOffsetSpace = receipt.m_sourceOffsetSpace;
-        membership.m_hasSourceLocation = true;
-        membership.m_complete = true;
-        membership.m_entries = {{"NULL_ITEM", 0u}, {"CHILD", 0x501u}};
-        return membership;
-    };
-
     for (const int type : {42, 72, 79}) {
         dx_data data;
         dx_iface iface;
@@ -1414,6 +1356,72 @@ bool standardDwgObjectSourceCapture() {
             return fail("an empty failed import poisoned earlier complete source-frame captures");
     }
     return true;
+}
+
+bool standardDwgObjectSourceCapture() {
+    const auto setup = [](dx_data& data, dx_iface& iface) {
+        data.sourceFormat = dx_source_format::DWG;
+        data.sourceVersion = DRW::AC1024;
+        data.importGeneration = 1;
+        data.dwgReadOutcome.attempted = true;
+        data.dwgReadOutcome.sourceVersion = DRW::AC1024;
+        data.dwgReadOutcome.sourceCodePageId = 30u;
+        data.dwgReadOutcome.sourceCodePageFieldPresent = true;
+        data.dwgReadOutcome.sourceCodePageRecognized = true;
+        iface.cData = &data;
+    };
+    const auto rawFrame = [](int type, std::uint32_t handle = 0x500u,
+                             std::uint32_t offset = 100u) {
+        DRW_UnsupportedObject raw;
+        raw.m_objectType = type;
+        raw.m_version = DRW::AC1024;
+        raw.m_handle = handle;
+        raw.m_parentHandle = 12u;
+        raw.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);
+        raw.m_numReactors = 1;
+        raw.m_reactorHandles = {12u};
+        raw.m_xDictFlag = 1;
+        raw.m_objectOffset = offset;
+        // Opaque stub bytes test staging/accounting only, not DWG parsing or
+        // semantic/output qualification. No typed model is supplied here.
+        raw.m_rawBytes = {0x10u, 0x20u, 0x30u, 0x40u};
+        raw.m_objectSize = 4;
+        raw.m_bodyBitSize = 8;
+        return raw;
+    };
+    const auto publication = [](const DRW_UnsupportedObject& raw,
+                                std::uint64_t ordinal = 7u) {
+        DRW_DwgFramePublication receipt;
+        receipt.m_version = raw.m_version;
+        receipt.m_handle = raw.m_handle;
+        receipt.m_sourceOffset = static_cast<std::uint32_t>(raw.m_objectOffset);
+        receipt.m_sourceMapOrdinal = ordinal;
+        receipt.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
+        receipt.m_hasSourceLocation = true;
+        receipt.m_encodedType = receipt.m_resolvedType = raw.m_objectType;
+        receipt.setCommonLinkEvidence(raw.m_commonLinkEvidence);
+        receipt.m_parentHandle = raw.m_parentHandle;
+        receipt.m_reactorHandles = raw.m_reactorHandles;
+        receipt.m_numReactors = raw.m_numReactors;
+        receipt.m_xDictFlag = raw.m_xDictFlag;
+        receipt.m_carrier = DRW_DwgFramePublication::Carrier::TypedAndRaw;
+        return receipt;
+    };
+    const auto dictionary = [](const DRW_DwgFramePublication& receipt) {
+        DRW_DwgDictionaryMembership membership;
+        membership.m_version = receipt.m_version;
+        membership.m_dictionaryHandle = receipt.m_handle;
+        membership.m_sourceOffset = receipt.m_sourceOffset;
+        membership.m_sourceMapOrdinal = receipt.m_sourceMapOrdinal;
+        membership.m_sourceOffsetSpace = receipt.m_sourceOffsetSpace;
+        membership.m_hasSourceLocation = true;
+        membership.m_complete = true;
+        membership.m_entries = {{"NULL_ITEM", 0u}, {"CHILD", 0x501u}};
+        return membership;
+    };
+
+    return verifyStandardDwgObjectSourceCaptureCases(
+        setup, rawFrame, publication, dictionary);
 }
 
 bool dwgBlockRecordControlMembershipCapture() {
