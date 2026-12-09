@@ -1188,6 +1188,36 @@ bool dx_iface::collectAcdsHistoryProxyObjects(
     return objects.size() - startingObjectCount == data.proxyObjects.size();
 }
 
+bool dx_iface::isQualifiedAc1021InlineSabModeler(
+        const DRW_ModelerGeometry& modeler) {
+    if (modeler.eType != DRW::E3DSOLID
+        || modeler.m_dwgSourceVersion != DRW::AC1021
+        || modeler.m_modelerVersion != 2u || modeler.m_isEmpty
+        || !modeler.m_hasModelerData || modeler.m_objectSize == 0u
+        || modeler.m_rawBytes.size() != modeler.m_objectSize
+        || modeler.m_dwgAcisPayload.empty()
+        || modeler.m_payloadRanges.size() != 1u
+        || modeler.hasDataStorageRecord
+        || modeler.hasDataStorageBinaryData()
+        || !modeler.dataStorageData.empty())
+        return false;
+    const DRW_ModelerPayloadRange& range = modeler.m_payloadRanges.front();
+    if (range.m_kind != DRW_ModelerPayloadRange::Kind::Sab
+        || range.m_section != DRW_ModelerPayloadRange::Section::Body
+        || range.m_consistency
+               != DRW_ModelerPayloadRange::Consistency::Exact
+        || range.m_confidence
+               != DRW_ModelerPayloadRange::Confidence::Marker
+        || range.m_length != modeler.m_dwgAcisPayload.size()
+        || range.m_bitOffset >= 8u)
+        return false;
+    DRW_SabData sab;
+    return drw_parseSab(modeler.m_dwgAcisPayload.data(),
+                        modeler.m_dwgAcisPayload.size(), sab)
+        && sab.header.signature == "ACIS BinaryFile"
+        && sab.header.version == 21200;
+}
+
 bool dx_iface::collectAcdsTypedPrimitiveHistoryObjects(
     const dx_data& data, std::vector<DRW_RawDxfObject>& objects,
     std::vector<DRW_EvaluationGraph>& graphs,
@@ -1200,36 +1230,6 @@ bool dx_iface::collectAcdsTypedPrimitiveHistoryObjects(
         }
         return false;
     };
-    const auto isQualifiedAc1021InlineSabModeler = [](
-            const DRW_ModelerGeometry& modeler) {
-        if (modeler.eType != DRW::E3DSOLID
-            || modeler.m_dwgSourceVersion != DRW::AC1021
-            || modeler.m_modelerVersion != 2u || modeler.m_isEmpty
-            || !modeler.m_hasModelerData || modeler.m_objectSize == 0u
-            || modeler.m_rawBytes.size() != modeler.m_objectSize
-            || modeler.m_dwgAcisPayload.empty()
-            || modeler.m_payloadRanges.size() != 1u
-            || modeler.hasDataStorageRecord
-            || modeler.hasDataStorageBinaryData()
-            || !modeler.dataStorageData.empty())
-            return false;
-        const DRW_ModelerPayloadRange& range =
-            modeler.m_payloadRanges.front();
-        if (range.m_kind != DRW_ModelerPayloadRange::Kind::Sab
-            || range.m_section != DRW_ModelerPayloadRange::Section::Body
-            || range.m_consistency
-                   != DRW_ModelerPayloadRange::Consistency::Exact
-            || range.m_confidence
-                   != DRW_ModelerPayloadRange::Confidence::Marker
-            || range.m_length != modeler.m_dwgAcisPayload.size()
-            || range.m_bitOffset >= 8u)
-            return false;
-        DRW_SabData sab;
-        return drw_parseSab(modeler.m_dwgAcisPayload.data(),
-                            modeler.m_dwgAcisPayload.size(), sab)
-            && sab.header.signature == "ACIS BinaryFile"
-            && sab.header.version == 21200;
-    };
     bool hasQualifiedInlineSabModeler = false;
     const auto findInlineSabModeler = [&](const dx_ifaceBlock* block) {
         if (block == nullptr)
@@ -1241,7 +1241,7 @@ bool dx_iface::collectAcdsTypedPrimitiveHistoryObjects(
                 static_cast<const DRW_ModelerGeometry*>(entity);
             if (modeler->m_dwgAcisPayload.empty())
                 continue;
-            if (!isQualifiedAc1021InlineSabModeler(*modeler)
+            if (!dx_iface::isQualifiedAc1021InlineSabModeler(*modeler)
                 || hasQualifiedInlineSabModeler)
                 return false;
             hasQualifiedInlineSabModeler = true;
@@ -1365,8 +1365,7 @@ bool dx_iface::collectAcdsTypedPrimitiveHistoryObjects(
     }
 
     std::vector<const DRW_ModelerGeometry*> modelers;
-    const auto inspect = [&modelers,
-                          &isQualifiedAc1021InlineSabModeler](
+    const auto inspect = [&modelers](
             const dx_ifaceBlock* block) {
         if (block == nullptr)
             return true;
@@ -1376,7 +1375,7 @@ bool dx_iface::collectAcdsTypedPrimitiveHistoryObjects(
                     && !entity->hasDataStorageBinaryData()
                     && entity->dataStorageData.empty()
                     && (entity->eType != DRW::E3DSOLID
-                        || !isQualifiedAc1021InlineSabModeler(
+                        || !dx_iface::isQualifiedAc1021InlineSabModeler(
                             *static_cast<const DRW_ModelerGeometry*>(entity))))) {
                 continue;
             }

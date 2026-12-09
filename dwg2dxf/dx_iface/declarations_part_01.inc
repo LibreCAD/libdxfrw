@@ -981,6 +981,8 @@
     static bool collectAc1024AcdsOpaqueProxyObjects(
         const dx_data& data, std::vector<DRW_RawDxfObject>& objects,
         std::vector<std::uint32_t>& materialHandles, bool debug);
+    static bool isQualifiedAc1021InlineSabModeler(
+        const DRW_ModelerGeometry& modeler);
     static bool collectAcdsTypedPrimitiveHistoryObjects(
         const dx_data& data, std::vector<DRW_RawDxfObject>& objects,
         std::vector<DRW_EvaluationGraph>& graphs,
