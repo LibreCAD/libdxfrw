@@ -1,6 +1,6 @@
 namespace {
 namespace mlineLtypeAppIdXdataControls {
-bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
+bool runMlineMixedSectionEntityHandleProfiles(const std::filesystem::path& input,
                   const std::filesystem::path& output,
                   std::size_t& profiles, std::size_t& readbacks,
                   std::size_t& refusals, std::size_t& retries) {
@@ -140,6 +140,15 @@ bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
         }
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineMixedSectionTypedTargetProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
+    const std::vector<std::uint32_t> mixedTargetHandles{0xA900u,0xA901u};
+    const std::vector<bool> mixedSourceBlocks{false,true};
     const auto runMixedTargetProfile=[&](
             bool traceModelTarget,bool faceBlockTarget,bool solidBlockTarget,
             const char* profileName,const std::vector<DRW::ETYPE>& targetTypes,
@@ -444,6 +453,13 @@ bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
             {DRW::MESH,DRW::THREEDLINE},false,false,true,true)
         ||!runMixedTargetProfile(false,false,false,"MESH/MESH",
             {DRW::MESH,DRW::MESH},false,true,true,false))return false;
+    return true;
+}
+
+bool runMlineMixedSectionCircleProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
     const std::vector<std::uint32_t> circleTargetHandles{0xA900u};
     for(bool sourceBinary:{false,true})for(bool outputBinary:{false,true}) {
         dx_iface adapter;dx_data data;
@@ -544,6 +560,13 @@ bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
         }
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineMixedSectionArcProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
     const std::vector<std::uint32_t> arcTargetHandles{0xA900u};
     for(bool sourceBinary:{false,true})for(bool outputBinary:{false,true}) {
         dx_iface adapter;dx_data data;
@@ -667,6 +690,13 @@ bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
         }
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineMixedSectionBlockGeometryProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
     for(bool sourceBinary:{false,true})for(bool outputBinary:{false,true}) {
         dx_iface adapter;dx_data data;
         if(!write(input,sourceWithBlockCircleEntityHandleXdata(sourceBinary),
@@ -915,6 +945,23 @@ bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
         }
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineMixedSectionProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
+    if (!runMlineMixedSectionEntityHandleProfiles(input, output, profiles, readbacks, refusals, retries))
+        return false;
+    if (!runMlineMixedSectionTypedTargetProfiles(input, output, profiles, readbacks, refusals, retries))
+        return false;
+    if (!runMlineMixedSectionCircleProfiles(input, output, profiles, readbacks, refusals, retries))
+        return false;
+    if (!runMlineMixedSectionArcProfiles(input, output, profiles, readbacks, refusals, retries))
+        return false;
+    if (!runMlineMixedSectionBlockGeometryProfiles(input, output, profiles, readbacks, refusals, retries))
+        return false;
     return true;
 }
 }
