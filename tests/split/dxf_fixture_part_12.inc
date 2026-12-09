@@ -1404,6 +1404,71 @@ void testDxfHeaderUnknownVariables(TestContext& t) {
     }
 }
 
+template <typename MakeSource, typename OutputPath, typename ReadBytes>
+void verifyUcsOrthographicRefusalProfiles(
+    TestContext& t, const DRW_UCS& sourceUcs,
+    const dx_data& nonzero79Data, const MakeSource& makeSource,
+    const OutputPath& outputPath, const ReadBytes& readBytes) {
+    const auto expectRefused = [&](const char* label, DRW::Version version,
+                                   const DRW_UCS& ucs) {
+        const auto path = outputPath(label);
+        const std::string sentinel = "keep prior UCS destination";
+        {
+            std::ofstream output(path, std::ios::binary | std::ios::trunc);
+            output << sentinel;
+        }
+        FixtureInterface writer;
+        dx_data source = makeSource(ucs);
+        const bool written = writer.fileExport(
+            path.string(), version, false, &source, false);
+        t.expect(!written && readBytes(path) == sentinel, label);
+    };
+    DRW_UCS legacyOnly = sourceUcs;
+    legacyOnly.name = "LEGACY_ONLY_ORIGIN";
+    legacyOnly.orthographicOptions.clear();
+    legacyOnly.orthoOrigin = DRW_Coord{1.0, 2.0, 3.0};
+    legacyOnly.orthoType = 0;
+    expectRefused("legacy-only UCS point without an option type preserves destination",
+                  DRW::AC1027, legacyOnly);
+
+    DRW_UCS conflictingMirror = sourceUcs;
+    conflictingMirror.name = "CONFLICTING_UCS_MIRROR";
+    conflictingMirror.orthoOrigin = DRW_Coord{9.0, 8.0, 7.0};
+    expectRefused("conflicting UCS compatibility mirror preserves destination",
+                  DRW::AC1027, conflictingMirror);
+    expectRefused("older UCS target refuses unrepresentable option tuples atomically",
+                  DRW::AC1014, sourceUcs);
+    DRW_UCS unresolvedScalar79 = sourceUcs;
+    unresolvedScalar79.name = "UNRESOLVED_SCALAR_79";
+    unresolvedScalar79.orthoType = 2;
+    expectRefused("unresolved nonzero UCS scalar 79 preserves destination",
+                  DRW::AC1027, unresolvedScalar79);
+    if (nonzero79Data.ucsList.size() == 1u)
+        expectRefused(
+            "parsed nonzero UCS scalar 79 refuses ambiguous re-export atomically",
+            DRW::AC1027, nonzero79Data.ucsList.front());
+    DRW_UCS unresolvedBase = sourceUcs;
+    unresolvedBase.name = "UNRESOLVED_BASE_UCS";
+    unresolvedBase.baseUcsHandle.ref = 0x703u;
+    expectRefused("unresolved UCS base handle preserves destination",
+                  DRW::AC1027, unresolvedBase);
+
+    DRW_UCS tooMany = sourceUcs;
+    tooMany.name = "TOO_MANY_UCS_OPTIONS";
+    tooMany.orthographicOptions.assign(
+        DRW_UCS::kMaxOrthographicOptions + 1u,
+        DRW_UCSOrthoPoint{1, DRW_Coord{0.0, 0.0, 0.0}});
+    tooMany.orthoOrigin = DRW_Coord{0.0, 0.0, 0.0};
+    expectRefused("UCS orthographic option cap preserves destination",
+                  DRW::AC1027, tooMany);
+    DRW_UCS nonFiniteOption = sourceUcs;
+    nonFiniteOption.name = "NONFINITE_UCS_OPTION";
+    nonFiniteOption.orthographicOptions[1].point.x =
+        std::numeric_limits<double>::quiet_NaN();
+    expectRefused("non-finite UCS option refuses before destination replacement",
+                  DRW::AC1027, nonFiniteOption);
+}
+
 void testUcsOrthographicOptions(TestContext& t) {
     const auto nonce = std::chrono::steady_clock::now()
         .time_since_epoch().count();
@@ -1790,64 +1855,9 @@ void testUcsOrthographicOptions(TestContext& t) {
                  && noOptionsRecord.find("33\n") == std::string::npos,
              "UCS with no option vector emits no unpaired orthographic point");
 
-    const auto expectRefused = [&](const char* label, DRW::Version version,
-                                   const DRW_UCS& ucs) {
-        const auto path = outputPath(label);
-        const std::string sentinel = "keep prior UCS destination";
-        {
-            std::ofstream output(path, std::ios::binary | std::ios::trunc);
-            output << sentinel;
-        }
-        FixtureInterface writer;
-        dx_data source = makeSource(ucs);
-        const bool written = writer.fileExport(
-            path.string(), version, false, &source, false);
-        t.expect(!written && readBytes(path) == sentinel, label);
-    };
-    DRW_UCS legacyOnly = sourceUcs;
-    legacyOnly.name = "LEGACY_ONLY_ORIGIN";
-    legacyOnly.orthographicOptions.clear();
-    legacyOnly.orthoOrigin = DRW_Coord{1.0, 2.0, 3.0};
-    legacyOnly.orthoType = 0;
-    expectRefused("legacy-only UCS point without an option type preserves destination",
-                  DRW::AC1027, legacyOnly);
-
-    DRW_UCS conflictingMirror = sourceUcs;
-    conflictingMirror.name = "CONFLICTING_UCS_MIRROR";
-    conflictingMirror.orthoOrigin = DRW_Coord{9.0, 8.0, 7.0};
-    expectRefused("conflicting UCS compatibility mirror preserves destination",
-                  DRW::AC1027, conflictingMirror);
-    expectRefused("older UCS target refuses unrepresentable option tuples atomically",
-                  DRW::AC1014, sourceUcs);
-    DRW_UCS unresolvedScalar79 = sourceUcs;
-    unresolvedScalar79.name = "UNRESOLVED_SCALAR_79";
-    unresolvedScalar79.orthoType = 2;
-    expectRefused("unresolved nonzero UCS scalar 79 preserves destination",
-                  DRW::AC1027, unresolvedScalar79);
-    if (nonzero79Data.ucsList.size() == 1u)
-        expectRefused(
-            "parsed nonzero UCS scalar 79 refuses ambiguous re-export atomically",
-            DRW::AC1027, nonzero79Data.ucsList.front());
-    DRW_UCS unresolvedBase = sourceUcs;
-    unresolvedBase.name = "UNRESOLVED_BASE_UCS";
-    unresolvedBase.baseUcsHandle.ref = 0x703u;
-    expectRefused("unresolved UCS base handle preserves destination",
-                  DRW::AC1027, unresolvedBase);
-
-    DRW_UCS tooMany = sourceUcs;
-    tooMany.name = "TOO_MANY_UCS_OPTIONS";
-    tooMany.orthographicOptions.assign(
-        DRW_UCS::kMaxOrthographicOptions + 1u,
-        DRW_UCSOrthoPoint{1, DRW_Coord{0.0, 0.0, 0.0}});
-    tooMany.orthoOrigin = DRW_Coord{0.0, 0.0, 0.0};
-    expectRefused("UCS orthographic option cap preserves destination",
-                  DRW::AC1027, tooMany);
-    DRW_UCS nonFiniteOption = sourceUcs;
-    nonFiniteOption.name = "NONFINITE_UCS_OPTION";
-    nonFiniteOption.orthographicOptions[1].point.x =
-        std::numeric_limits<double>::quiet_NaN();
-    expectRefused("non-finite UCS option refuses before destination replacement",
-                  DRW::AC1027, nonFiniteOption);
+    verifyUcsOrthographicRefusalProfiles(
+        t, sourceUcs, nonzero79Data, makeSource, outputPath,
+        readBytes);
 }
 
 class CapturedLinearDimension : public DRW_DimLinear {

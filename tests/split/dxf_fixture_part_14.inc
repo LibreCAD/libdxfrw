@@ -1133,6 +1133,160 @@ void testLayerTrueColorVersionLossRefusalAndRetry(TestContext& t) {
     }
 }
 
+template <typename MakePath>
+void verifyDwgViewVportAmbientCmcProfile(
+    TestContext& t, DRW::Version version, const MakePath& makePath) {
+    const std::filesystem::path sourcePath =
+        makePath("source", ".dwg");
+    dwgRW writer(sourcePath.string().c_str());
+    ViewVportCmcDwgInterface writerInterface(&writer);
+
+    DRW_Vport sourceVport;
+    sourceVport.name = "CMC_VPORT";
+    sourceVport.ambientColor = 256u;
+    sourceVport.ambientColorRgb = 0x123456;
+    sourceVport.ambientColorName = "palette$cool blue";
+    writerInterface.data.VPorts.push_back(sourceVport);
+
+    DRW_View sourceView;
+    sourceView.name = "CMC_VIEW";
+    sourceView.m_ambientColor = 42u;
+    sourceView.m_ambientColorName = "book only$";
+    writerInterface.data.views.push_back(sourceView);
+    DRW_View sourceViewEmptyBook;
+    sourceViewEmptyBook.name = "CMC_VIEW_EMPTY_BOOK";
+    sourceViewEmptyBook.m_ambientColor = 43u;
+    sourceViewEmptyBook.m_ambientColorName = "$empty-book color";
+    writerInterface.data.views.push_back(sourceViewEmptyBook);
+
+    const bool wrote = writer.write(&writerInterface, version, true);
+    t.expect(wrote && writerInterface.tableWritesSucceeded(),
+             "generated DWG writes VIEW/VPORT ambient CMC records");
+    if (!wrote || !writerInterface.tableWritesSucceeded())
+        return;
+
+    ViewVportCmcDwgInterface readerInterface;
+    dwgRW reader(sourcePath.string().c_str());
+    const bool read = reader.read(&readerInterface, false)
+        && reader.getError() == DRW::BAD_NONE;
+    const auto parsedVport = std::find_if(
+        readerInterface.data.VPorts.begin(),
+        readerInterface.data.VPorts.end(),
+        [](const DRW_Vport& value) { return value.name == "CMC_VPORT"; });
+    const auto parsedView = std::find_if(
+        readerInterface.data.views.begin(),
+        readerInterface.data.views.end(),
+        [](const DRW_View& value) { return value.name == "CMC_VIEW"; });
+    const auto parsedEmptyBookView = std::find_if(
+        readerInterface.data.views.begin(), readerInterface.data.views.end(),
+        [](const DRW_View& value) {
+            return value.name == "CMC_VIEW_EMPTY_BOOK";
+        });
+    const bool vportMatches = read
+        && parsedVport != readerInterface.data.VPorts.end()
+        && parsedVport->ambientColor == 256u
+        && parsedVport->ambientColorRgb == 0x123456
+        && parsedVport->ambientColorName == "palette$cool blue"
+        && parsedVport->ambientColorDwgCmc().present
+        && parsedVport->ambientColorDwgCmc().method == dwgColor::RGB
+        && parsedVport->ambientColorDwgCmc().flags == 3u
+        && parsedVport->ambientColorDwgCmc().rawIndex == 0u
+        && parsedVport->ambientColorDwgCmc().colorName == "cool blue"
+        && parsedVport->ambientColorDwgCmc().bookName == "palette";
+    const bool viewMatches = read
+        && parsedView != readerInterface.data.views.end()
+        && parsedView->m_ambientColor == 42u
+        && parsedView->m_ambientColorRgb == -1
+        && parsedView->m_ambientColorName == "book only$"
+        && parsedView->ambientColorDwgCmc().present
+        && parsedView->ambientColorDwgCmc().method == dwgColor::ACI
+        && parsedView->ambientColorDwgCmc().flags == 2u
+        && parsedView->ambientColorDwgCmc().rawIndex == 0u
+        && parsedView->ambientColorDwgCmc().colorName.empty()
+        && parsedView->ambientColorDwgCmc().bookName == "book only";
+    const bool emptyBookViewMatches = read
+        && parsedEmptyBookView != readerInterface.data.views.end()
+        && parsedEmptyBookView->m_ambientColor == 43u
+        && parsedEmptyBookView->m_ambientColorName
+            == "$empty-book color"
+        && parsedEmptyBookView->ambientColorDwgCmc().flags == 3u
+        && parsedEmptyBookView->ambientColorDwgCmc().colorName
+            == "empty-book color"
+        && parsedEmptyBookView->ambientColorDwgCmc().bookName.empty();
+    t.expect(vportMatches && viewMatches && emptyBookViewMatches,
+             "DWG VIEW/VPORT retain CMC method, flags, index, and names");
+    if (!vportMatches || !viewMatches || !emptyBookViewMatches)
+        return;
+
+    const DRW_Vport copiedVport = *parsedVport;
+    const DRW_View copiedView = *parsedView;
+    t.expect(copiedVport.ambientColorDwgCmc().flags == 3u
+                 && copiedVport.ambientColorName
+                     == "palette$cool blue"
+                 && copiedView.ambientColorDwgCmc().flags == 2u
+                 && copiedView.m_ambientColorName == "book only$",
+             "VIEW/VPORT copies preserve raw ambient CMC metadata");
+    DRW_Vport resetVport = copiedVport;
+    resetVport.reset();
+    DRW_View resetView = copiedView;
+    resetView.reset();
+    t.expect(!resetVport.ambientColorDwgCmc().present
+                 && resetVport.ambientColorDwgCmc().flags == 0u
+                 && resetVport.ambientColorName.empty()
+                 && !resetView.ambientColorDwgCmc().present
+                 && resetView.ambientColorDwgCmc().flags == 0u
+                 && resetView.m_ambientColorName.empty(),
+             "VIEW/VPORT reset clears ambient CMC provenance");
+
+    const std::filesystem::path replayPath = makePath("replay", ".dwg");
+    dwgRW replayWriter(replayPath.string().c_str());
+    ViewVportCmcDwgInterface replayWriterInterface(&replayWriter);
+    replayWriterInterface.data.VPorts = readerInterface.data.VPorts;
+    replayWriterInterface.data.views = readerInterface.data.views;
+    const bool replayWrote = replayWriter.write(
+        &replayWriterInterface, version, true);
+    ViewVportCmcDwgInterface replayReaderInterface;
+    dwgRW replayReader(replayPath.string().c_str());
+    const bool replayRead = replayWrote
+        && replayWriterInterface.tableWritesSucceeded()
+        && replayReader.read(&replayReaderInterface, false)
+        && replayReader.getError() == DRW::BAD_NONE;
+    const auto replayedVport = std::find_if(
+        replayReaderInterface.data.VPorts.begin(),
+        replayReaderInterface.data.VPorts.end(),
+        [](const DRW_Vport& value) { return value.name == "CMC_VPORT"; });
+    const auto replayedView = std::find_if(
+        replayReaderInterface.data.views.begin(),
+        replayReaderInterface.data.views.end(),
+        [](const DRW_View& value) { return value.name == "CMC_VIEW"; });
+    const auto replayedEmptyBookView = std::find_if(
+        replayReaderInterface.data.views.begin(),
+        replayReaderInterface.data.views.end(),
+        [](const DRW_View& value) {
+            return value.name == "CMC_VIEW_EMPTY_BOOK";
+        });
+    t.expect(replayRead
+                 && replayedVport
+                     != replayReaderInterface.data.VPorts.end()
+                 && replayedVport->ambientColorDwgCmc().method
+                     == dwgColor::RGB
+                 && replayedVport->ambientColorDwgCmc().flags == 3u
+                 && replayedVport->ambientColorName
+                     == "palette$cool blue"
+                 && replayedView
+                     != replayReaderInterface.data.views.end()
+                 && replayedView->ambientColorDwgCmc().method
+                     == dwgColor::ACI
+                 && replayedView->ambientColorDwgCmc().flags == 2u
+                 && replayedView->m_ambientColorName == "book only$"
+                 && replayedEmptyBookView
+                     != replayReaderInterface.data.views.end()
+                 && replayedEmptyBookView->ambientColorDwgCmc().flags == 3u
+                 && replayedEmptyBookView->m_ambientColorName
+                     == "$empty-book color",
+             "DWG VIEW/VPORT CMC metadata replays and rereads");
+}
+
 void testViewVportAmbientColorCmc(TestContext& t) {
     struct TempFiles {
         std::vector<std::filesystem::path> paths;
@@ -1155,155 +1309,7 @@ void testViewVportAmbientColorCmc(TestContext& t) {
     };
 
     for (const DRW::Version version : {DRW::AC1024, DRW::AC1032}) {
-        const std::filesystem::path sourcePath =
-            makePath("source", ".dwg");
-        dwgRW writer(sourcePath.string().c_str());
-        ViewVportCmcDwgInterface writerInterface(&writer);
-
-        DRW_Vport sourceVport;
-        sourceVport.name = "CMC_VPORT";
-        sourceVport.ambientColor = 256u;
-        sourceVport.ambientColorRgb = 0x123456;
-        sourceVport.ambientColorName = "palette$cool blue";
-        writerInterface.data.VPorts.push_back(sourceVport);
-
-        DRW_View sourceView;
-        sourceView.name = "CMC_VIEW";
-        sourceView.m_ambientColor = 42u;
-        sourceView.m_ambientColorName = "book only$";
-        writerInterface.data.views.push_back(sourceView);
-        DRW_View sourceViewEmptyBook;
-        sourceViewEmptyBook.name = "CMC_VIEW_EMPTY_BOOK";
-        sourceViewEmptyBook.m_ambientColor = 43u;
-        sourceViewEmptyBook.m_ambientColorName = "$empty-book color";
-        writerInterface.data.views.push_back(sourceViewEmptyBook);
-
-        const bool wrote = writer.write(&writerInterface, version, true);
-        t.expect(wrote && writerInterface.tableWritesSucceeded(),
-                 "generated DWG writes VIEW/VPORT ambient CMC records");
-        if (!wrote || !writerInterface.tableWritesSucceeded())
-            continue;
-
-        ViewVportCmcDwgInterface readerInterface;
-        dwgRW reader(sourcePath.string().c_str());
-        const bool read = reader.read(&readerInterface, false)
-            && reader.getError() == DRW::BAD_NONE;
-        const auto parsedVport = std::find_if(
-            readerInterface.data.VPorts.begin(),
-            readerInterface.data.VPorts.end(),
-            [](const DRW_Vport& value) { return value.name == "CMC_VPORT"; });
-        const auto parsedView = std::find_if(
-            readerInterface.data.views.begin(),
-            readerInterface.data.views.end(),
-            [](const DRW_View& value) { return value.name == "CMC_VIEW"; });
-        const auto parsedEmptyBookView = std::find_if(
-            readerInterface.data.views.begin(), readerInterface.data.views.end(),
-            [](const DRW_View& value) {
-                return value.name == "CMC_VIEW_EMPTY_BOOK";
-            });
-        const bool vportMatches = read
-            && parsedVport != readerInterface.data.VPorts.end()
-            && parsedVport->ambientColor == 256u
-            && parsedVport->ambientColorRgb == 0x123456
-            && parsedVport->ambientColorName == "palette$cool blue"
-            && parsedVport->ambientColorDwgCmc().present
-            && parsedVport->ambientColorDwgCmc().method == dwgColor::RGB
-            && parsedVport->ambientColorDwgCmc().flags == 3u
-            && parsedVport->ambientColorDwgCmc().rawIndex == 0u
-            && parsedVport->ambientColorDwgCmc().colorName == "cool blue"
-            && parsedVport->ambientColorDwgCmc().bookName == "palette";
-        const bool viewMatches = read
-            && parsedView != readerInterface.data.views.end()
-            && parsedView->m_ambientColor == 42u
-            && parsedView->m_ambientColorRgb == -1
-            && parsedView->m_ambientColorName == "book only$"
-            && parsedView->ambientColorDwgCmc().present
-            && parsedView->ambientColorDwgCmc().method == dwgColor::ACI
-            && parsedView->ambientColorDwgCmc().flags == 2u
-            && parsedView->ambientColorDwgCmc().rawIndex == 0u
-            && parsedView->ambientColorDwgCmc().colorName.empty()
-            && parsedView->ambientColorDwgCmc().bookName == "book only";
-        const bool emptyBookViewMatches = read
-            && parsedEmptyBookView != readerInterface.data.views.end()
-            && parsedEmptyBookView->m_ambientColor == 43u
-            && parsedEmptyBookView->m_ambientColorName
-                == "$empty-book color"
-            && parsedEmptyBookView->ambientColorDwgCmc().flags == 3u
-            && parsedEmptyBookView->ambientColorDwgCmc().colorName
-                == "empty-book color"
-            && parsedEmptyBookView->ambientColorDwgCmc().bookName.empty();
-        t.expect(vportMatches && viewMatches && emptyBookViewMatches,
-                 "DWG VIEW/VPORT retain CMC method, flags, index, and names");
-        if (!vportMatches || !viewMatches || !emptyBookViewMatches)
-            continue;
-
-        const DRW_Vport copiedVport = *parsedVport;
-        const DRW_View copiedView = *parsedView;
-        t.expect(copiedVport.ambientColorDwgCmc().flags == 3u
-                     && copiedVport.ambientColorName
-                         == "palette$cool blue"
-                     && copiedView.ambientColorDwgCmc().flags == 2u
-                     && copiedView.m_ambientColorName == "book only$",
-                 "VIEW/VPORT copies preserve raw ambient CMC metadata");
-        DRW_Vport resetVport = copiedVport;
-        resetVport.reset();
-        DRW_View resetView = copiedView;
-        resetView.reset();
-        t.expect(!resetVport.ambientColorDwgCmc().present
-                     && resetVport.ambientColorDwgCmc().flags == 0u
-                     && resetVport.ambientColorName.empty()
-                     && !resetView.ambientColorDwgCmc().present
-                     && resetView.ambientColorDwgCmc().flags == 0u
-                     && resetView.m_ambientColorName.empty(),
-                 "VIEW/VPORT reset clears ambient CMC provenance");
-
-        const std::filesystem::path replayPath = makePath("replay", ".dwg");
-        dwgRW replayWriter(replayPath.string().c_str());
-        ViewVportCmcDwgInterface replayWriterInterface(&replayWriter);
-        replayWriterInterface.data.VPorts = readerInterface.data.VPorts;
-        replayWriterInterface.data.views = readerInterface.data.views;
-        const bool replayWrote = replayWriter.write(
-            &replayWriterInterface, version, true);
-        ViewVportCmcDwgInterface replayReaderInterface;
-        dwgRW replayReader(replayPath.string().c_str());
-        const bool replayRead = replayWrote
-            && replayWriterInterface.tableWritesSucceeded()
-            && replayReader.read(&replayReaderInterface, false)
-            && replayReader.getError() == DRW::BAD_NONE;
-        const auto replayedVport = std::find_if(
-            replayReaderInterface.data.VPorts.begin(),
-            replayReaderInterface.data.VPorts.end(),
-            [](const DRW_Vport& value) { return value.name == "CMC_VPORT"; });
-        const auto replayedView = std::find_if(
-            replayReaderInterface.data.views.begin(),
-            replayReaderInterface.data.views.end(),
-            [](const DRW_View& value) { return value.name == "CMC_VIEW"; });
-        const auto replayedEmptyBookView = std::find_if(
-            replayReaderInterface.data.views.begin(),
-            replayReaderInterface.data.views.end(),
-            [](const DRW_View& value) {
-                return value.name == "CMC_VIEW_EMPTY_BOOK";
-            });
-        t.expect(replayRead
-                     && replayedVport
-                         != replayReaderInterface.data.VPorts.end()
-                     && replayedVport->ambientColorDwgCmc().method
-                         == dwgColor::RGB
-                     && replayedVport->ambientColorDwgCmc().flags == 3u
-                     && replayedVport->ambientColorName
-                         == "palette$cool blue"
-                     && replayedView
-                         != replayReaderInterface.data.views.end()
-                     && replayedView->ambientColorDwgCmc().method
-                         == dwgColor::ACI
-                     && replayedView->ambientColorDwgCmc().flags == 2u
-                     && replayedView->m_ambientColorName == "book only$"
-                     && replayedEmptyBookView
-                         != replayReaderInterface.data.views.end()
-                     && replayedEmptyBookView->ambientColorDwgCmc().flags == 3u
-                     && replayedEmptyBookView->m_ambientColorName
-                         == "$empty-book color",
-                 "DWG VIEW/VPORT CMC metadata replays and rereads");
+        verifyDwgViewVportAmbientCmcProfile(t, version, makePath);
     }
 
     for (const bool binary : {false, true}) {

@@ -1569,50 +1569,71 @@ void testDxfXdataStructureValidation(TestContext& t) {
              "same writer succeeds after missing XDATA APPID is corrected");
 }
 
-void testDxfReferenceResolver(TestContext& t) {
-    class ResolverInterface final : public dx_iface {
-    public:
-        void attach(dx_data& data) {
-            cData = &data;
-            currentBlock = data.mBlock;
-        }
-        void writeEntities() override {
-            DRW_Line direct;
-            direct.layer = "RESOLVER_LAYER";
-            direct.secPoint = {1, 2, 3};
-            direct.reactorHandles = {0x10u, 0x20u};
-            direct.xDictHandle = 0x20u;
-            direct.extData.push_back(std::make_shared<DRW_Variant>(
-                1001, std::string("RESOLVER_APP")));
-            for (const std::string& value : {"0", "0000", "10"})
-                direct.extData.push_back(
-                    std::make_shared<DRW_Variant>(1005, value));
-            if (includeMalformedXdata)
-                direct.extData.push_back(
-                    std::make_shared<DRW_Variant>(1005, "not-hex"));
-            directWritten = dxfW->writeLine(&direct);
+class ResolverInterface final : public dx_iface {
+public:
+    void attach(dx_data& data) {
+        cData = &data;
+        currentBlock = data.mBlock;
+    }
+    void writeEntities() override {
+        DRW_Line direct;
+        direct.layer = "RESOLVER_LAYER";
+        direct.secPoint = {1, 2, 3};
+        direct.reactorHandles = {0x10u, 0x20u};
+        direct.xDictHandle = 0x20u;
+        direct.extData.push_back(std::make_shared<DRW_Variant>(
+            1001, std::string("RESOLVER_APP")));
+        for (const std::string& value : {"0", "0000", "10"})
+            direct.extData.push_back(
+                std::make_shared<DRW_Variant>(1005, value));
+        if (includeMalformedXdata)
+            direct.extData.push_back(
+                std::make_shared<DRW_Variant>(1005, "not-hex"));
+        directWritten = dxfW->writeLine(&direct);
 
-            grouped = DRW_Line{};
-            grouped.layer = "RESOLVER_LAYER";
-            grouped.basePoint = {4, 5, 6};
-            grouped.secPoint = {7, 8, 9};
-            grouped.appData.push_back({
-                {102, std::string("{ACAD_REACTORS")},
-                {330, std::string("10")}, {330, std::string("20")},
-                {102, std::string("}")}});
-            grouped.appData.push_back({
-                {102, std::string("{ACAD_XDICTIONARY")},
-                {360, std::string("21")}, {102, std::string("}")}});
-            grouped.appData.push_back({
-                {102, std::string("{FOREIGN_META")},
-                {330, std::string("10")}, {102, std::string("}")}});
-            groupedWritten = dxfW->writeLine(&grouped);
+        grouped = DRW_Line{};
+        grouped.layer = "RESOLVER_LAYER";
+        grouped.basePoint = {4, 5, 6};
+        grouped.secPoint = {7, 8, 9};
+        grouped.appData.push_back({
+            {102, std::string("{ACAD_REACTORS")},
+            {330, std::string("10")}, {330, std::string("20")},
+            {102, std::string("}")}});
+        grouped.appData.push_back({
+            {102, std::string("{ACAD_XDICTIONARY")},
+            {360, std::string("21")}, {102, std::string("}")}});
+        grouped.appData.push_back({
+            {102, std::string("{FOREIGN_META")},
+            {330, std::string("10")}, {102, std::string("}")}});
+        groupedWritten = dxfW->writeLine(&grouped);
+    }
+    bool directWritten {false};
+    bool groupedWritten {false};
+    bool includeMalformedXdata {false};
+    DRW_Line grouped;
+};
+
+std::vector<std::string> resolverGroupValues(
+    const TableOwnerRecord& record, const std::string& opener, int code) {
+    std::vector<std::string> values;
+    bool inside = false;
+    for (const auto& group : record.groups) {
+        if (group.first == 102 && group.second == opener) {
+            inside = true;
+            continue;
         }
-        bool directWritten {false};
-        bool groupedWritten {false};
-        bool includeMalformedXdata {false};
-        DRW_Line grouped;
-    };
+        if (inside && group.first == 102 && group.second == "}") {
+            inside = false;
+            continue;
+        }
+        if (inside && group.first == code)
+            values.push_back(group.second);
+    }
+    return values;
+}
+
+void testDxfReferenceResolver(TestContext& t) {
+
 
     const auto stamp = std::chrono::steady_clock::now()
                            .time_since_epoch().count();
@@ -1686,34 +1707,16 @@ void testDxfReferenceResolver(TestContext& t) {
                 && groupValue(record.groups, 2) == "RESOLVER_GROUPED_LAYER")
                 resolvedGroupedLayer = &record;
         }
-        const auto appValues = [](const TableOwnerRecord& record,
-                                  const std::string& opener, int code) {
-            std::vector<std::string> values;
-            bool inside = false;
-            for (const auto& group : record.groups) {
-                if (group.first == 102 && group.second == opener) {
-                    inside = true;
-                    continue;
-                }
-                if (inside && group.first == 102 && group.second == "}") {
-                    inside = false;
-                    continue;
-                }
-                if (inside && group.first == code)
-                    values.push_back(group.second);
-            }
-            return values;
-        };
         if (lines.size() == 2) {
-            t.expect(appValues(*lines[0], "{ACAD_REACTORS", 330)
+            t.expect(resolverGroupValues(*lines[0], "{ACAD_REACTORS", 330)
                          == std::vector<std::string>{"22"}
-                         && appValues(*lines[0], "{ACAD_XDICTIONARY", 360).empty(),
+                         && resolverGroupValues(*lines[0], "{ACAD_XDICTIONARY", 360).empty(),
                      "direct optional references map once and omit zero targets");
-            t.expect(appValues(*lines[1], "{ACAD_REACTORS", 330)
+            t.expect(resolverGroupValues(*lines[1], "{ACAD_REACTORS", 330)
                          == std::vector<std::string>{"22"}
-                         && appValues(*lines[1], "{ACAD_XDICTIONARY", 360)
+                         && resolverGroupValues(*lines[1], "{ACAD_XDICTIONARY", 360)
                              == std::vector<std::string>{"32"}
-                         && appValues(*lines[1], "{FOREIGN_META", 330)
+                         && resolverGroupValues(*lines[1], "{FOREIGN_META", 330)
                              == std::vector<std::string>{"10"},
                      "only known 102 reference groups resolve; outputs are terminal");
             std::vector<std::string> xdata;
@@ -1726,14 +1729,14 @@ void testDxfReferenceResolver(TestContext& t) {
             t.expect(false, "resolver sentinel contains both entity records");
         }
         t.expect(resolvedLayer != nullptr
-                     && appValues(*resolvedLayer, "{ACAD_REACTORS", 330)
+                     && resolverGroupValues(*resolvedLayer, "{ACAD_REACTORS", 330)
                          == std::vector<std::string>{"22"}
-                     && appValues(*resolvedLayer, "{ACAD_XDICTIONARY", 360).empty(),
+                     && resolverGroupValues(*resolvedLayer, "{ACAD_XDICTIONARY", 360).empty(),
                  "table-record optional references resolve and omit absent targets");
         t.expect(resolvedGroupedLayer != nullptr
-                     && appValues(*resolvedGroupedLayer, "{ACAD_REACTORS", 330)
+                     && resolverGroupValues(*resolvedGroupedLayer, "{ACAD_REACTORS", 330)
                          == std::vector<std::string>{"22"}
-                     && appValues(*resolvedGroupedLayer,
+                     && resolverGroupValues(*resolvedGroupedLayer,
                                   "{ACAD_XDICTIONARY", 360)
                          == std::vector<std::string>{"32"},
                  "table-record known application groups resolve exactly once");
@@ -1774,11 +1777,11 @@ void testDxfReferenceResolver(TestContext& t) {
             if (record.kind == "LINE")
                 plainLines.push_back(&record);
         if (plainLines.size() == 2) {
-            t.expect(appValues(*plainLines[1], "{ACAD_REACTORS", 330)
+            t.expect(resolverGroupValues(*plainLines[1], "{ACAD_REACTORS", 330)
                          == std::vector<std::string>{"44", "55"}
-                         && appValues(*plainLines[1], "{ACAD_XDICTIONARY", 360)
+                         && resolverGroupValues(*plainLines[1], "{ACAD_XDICTIONARY", 360)
                              == std::vector<std::string>{"21"}
-                         && appValues(*plainLines[1], "{FOREIGN_META", 330)
+                         && resolverGroupValues(*plainLines[1], "{FOREIGN_META", 330)
                              == std::vector<std::string>{"44"},
                      "without a resolver, ordinary handle remapping still covers known and opaque groups");
         } else {

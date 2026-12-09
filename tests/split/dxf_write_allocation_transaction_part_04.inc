@@ -441,6 +441,93 @@ bool runMeshVersionSweep(const std::filesystem::path& directory) {
     return true;
 }
 
+DRW_Viewport makeAllocationViewport(DRW::Version targetVersion) {
+    DRW_Viewport value;
+    value.handle = 0xDA60u;
+    value.space = DRW::PaperSpace;
+    value.basePoint = DRW_Coord(5.0, 6.0, 7.0);
+    value.pswidth = 210.0;
+    value.psheight = 148.0;
+    value.vpstatus = 1;
+    value.vpID = 2;
+    value.centerPX = 105.0;
+    value.centerPY = 74.0;
+    value.snapPX = 1.5;
+    value.snapPY = 2.5;
+    value.snapSpPX = 3.5;
+    value.snapSpPY = 4.5;
+    value.gridSpX = 5.5;
+    value.gridSpY = 6.5;
+    value.viewDir = DRW_Coord(1.0, 2.0, 3.0);
+    value.viewTarget = DRW_Coord(10.0, 20.0, 30.0);
+    value.viewLength = 55.0;
+    value.frontClip = 0.25;
+    value.backClip = 500.0;
+    value.viewHeight = 90.0;
+    value.snapAngle = 30.0;
+    value.twistAngle = 45.0;
+    value.circleZoom = 137.0;
+    value.majorGridLines = targetVersion > DRW::AC1018 ? 5 : 0;
+    value.statusFlags = 0xA51;
+    value.styleSheet = "viewport-style-sheet";
+    value.renderMode = 2;
+    value.ucsPerViewport = true;
+    value.ucsAtOrigin = true;
+    value.ucsOrigin = DRW_Coord(7.0, 8.0, 9.0);
+    value.ucsXAxis = DRW_Coord(0.0, 1.0, 0.0);
+    value.ucsYAxis = DRW_Coord(-1.0, 0.0, 0.0);
+    value.ucsElevation = 11.0;
+    value.ucsOrthographicType = 4;
+    value.shadePlotMode = targetVersion > DRW::AC1015 ? 3 : 0;
+    if (targetVersion > DRW::AC1018) {
+        value.useDefaultLighting = false;
+        value.defaultLightingType = 0;
+        value.brightness = 0.4;
+        value.contrast = 0.6;
+        value.ambientColor = 42u;
+        value.ambientColorRgb = 0x123456;
+        value.ambientColorName = "Named Ambient";
+    }
+    if (targetVersion <= DRW::AC1009) {
+        const DRW_Viewport defaults;
+        value.snapPX = defaults.snapPX;
+        value.snapPY = defaults.snapPY;
+        value.snapSpPX = defaults.snapSpPX;
+        value.snapSpPY = defaults.snapSpPY;
+        value.gridSpX = defaults.gridSpX;
+        value.gridSpY = defaults.gridSpY;
+        value.viewDir = defaults.viewDir;
+        value.viewTarget = defaults.viewTarget;
+        value.viewLength = defaults.viewLength;
+        value.frontClip = defaults.frontClip;
+        value.backClip = defaults.backClip;
+        value.viewHeight = defaults.viewHeight;
+        value.snapAngle = defaults.snapAngle;
+        value.twistAngle = defaults.twistAngle;
+        value.circleZoom = defaults.circleZoom;
+        value.majorGridLines = defaults.majorGridLines;
+        value.statusFlags = defaults.statusFlags;
+        value.styleSheet = defaults.styleSheet;
+        value.renderMode = defaults.renderMode;
+        value.ucsPerViewport = defaults.ucsPerViewport;
+        value.ucsAtOrigin = defaults.ucsAtOrigin;
+        value.ucsOrigin = defaults.ucsOrigin;
+        value.ucsXAxis = defaults.ucsXAxis;
+        value.ucsYAxis = defaults.ucsYAxis;
+        value.ucsElevation = defaults.ucsElevation;
+        value.ucsOrthographicType = defaults.ucsOrthographicType;
+        value.shadePlotMode = defaults.shadePlotMode;
+        value.useDefaultLighting = defaults.useDefaultLighting;
+        value.defaultLightingType = defaults.defaultLightingType;
+        value.brightness = defaults.brightness;
+        value.contrast = defaults.contrast;
+        value.ambientColor = defaults.ambientColor;
+        value.ambientColorRgb = defaults.ambientColorRgb;
+        value.ambientColorName = defaults.ambientColorName;
+    }
+    return value;
+}
+
 bool runViewportVersionSweep(const std::filesystem::path& directory) {
     const auto fail = [](const char* message) {
         std::cerr << "VIEWPORT version allocation transaction: "
@@ -450,92 +537,6 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
     if (!std::filesystem::create_directories(directory)
         && !std::filesystem::is_directory(directory))
         return fail("could not create scratch directory");
-    const auto makeViewport = [](DRW::Version targetVersion) {
-        DRW_Viewport value;
-        value.handle = 0xDA60u;
-        value.space = DRW::PaperSpace;
-        value.basePoint = DRW_Coord(5.0, 6.0, 7.0);
-        value.pswidth = 210.0;
-        value.psheight = 148.0;
-        value.vpstatus = 1;
-        value.vpID = 2;
-        value.centerPX = 105.0;
-        value.centerPY = 74.0;
-        value.snapPX = 1.5;
-        value.snapPY = 2.5;
-        value.snapSpPX = 3.5;
-        value.snapSpPY = 4.5;
-        value.gridSpX = 5.5;
-        value.gridSpY = 6.5;
-        value.viewDir = DRW_Coord(1.0, 2.0, 3.0);
-        value.viewTarget = DRW_Coord(10.0, 20.0, 30.0);
-        value.viewLength = 55.0;
-        value.frontClip = 0.25;
-        value.backClip = 500.0;
-        value.viewHeight = 90.0;
-        value.snapAngle = 30.0;
-        value.twistAngle = 45.0;
-        value.circleZoom = 137.0;
-        value.majorGridLines = targetVersion > DRW::AC1018 ? 5 : 0;
-        value.statusFlags = 0xA51;
-        value.styleSheet = "viewport-style-sheet";
-        value.renderMode = 2;
-        value.ucsPerViewport = true;
-        value.ucsAtOrigin = true;
-        value.ucsOrigin = DRW_Coord(7.0, 8.0, 9.0);
-        value.ucsXAxis = DRW_Coord(0.0, 1.0, 0.0);
-        value.ucsYAxis = DRW_Coord(-1.0, 0.0, 0.0);
-        value.ucsElevation = 11.0;
-        value.ucsOrthographicType = 4;
-        value.shadePlotMode = targetVersion > DRW::AC1015 ? 3 : 0;
-        if (targetVersion > DRW::AC1018) {
-            value.useDefaultLighting = false;
-            value.defaultLightingType = 0;
-            value.brightness = 0.4;
-            value.contrast = 0.6;
-            value.ambientColor = 42u;
-            value.ambientColorRgb = 0x123456;
-            value.ambientColorName = "Named Ambient";
-        }
-        if (targetVersion <= DRW::AC1009) {
-            const DRW_Viewport defaults;
-            value.snapPX = defaults.snapPX;
-            value.snapPY = defaults.snapPY;
-            value.snapSpPX = defaults.snapSpPX;
-            value.snapSpPY = defaults.snapSpPY;
-            value.gridSpX = defaults.gridSpX;
-            value.gridSpY = defaults.gridSpY;
-            value.viewDir = defaults.viewDir;
-            value.viewTarget = defaults.viewTarget;
-            value.viewLength = defaults.viewLength;
-            value.frontClip = defaults.frontClip;
-            value.backClip = defaults.backClip;
-            value.viewHeight = defaults.viewHeight;
-            value.snapAngle = defaults.snapAngle;
-            value.twistAngle = defaults.twistAngle;
-            value.circleZoom = defaults.circleZoom;
-            value.majorGridLines = defaults.majorGridLines;
-            value.statusFlags = defaults.statusFlags;
-            value.styleSheet = defaults.styleSheet;
-            value.renderMode = defaults.renderMode;
-            value.ucsPerViewport = defaults.ucsPerViewport;
-            value.ucsAtOrigin = defaults.ucsAtOrigin;
-            value.ucsOrigin = defaults.ucsOrigin;
-            value.ucsXAxis = defaults.ucsXAxis;
-            value.ucsYAxis = defaults.ucsYAxis;
-            value.ucsElevation = defaults.ucsElevation;
-            value.ucsOrthographicType = defaults.ucsOrthographicType;
-            value.shadePlotMode = defaults.shadePlotMode;
-            value.useDefaultLighting = defaults.useDefaultLighting;
-            value.defaultLightingType = defaults.defaultLightingType;
-            value.brightness = defaults.brightness;
-            value.contrast = defaults.contrast;
-            value.ambientColor = defaults.ambientColor;
-            value.ambientColorRgb = defaults.ambientColorRgb;
-            value.ambientColorName = defaults.ambientColorName;
-        }
-        return value;
-    };
     const auto sameViewport = [](const DRW_Viewport& a,
                                  const DRW_Viewport& b) {
         return a.basePoint.x == b.basePoint.x
@@ -626,7 +627,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
     };
     const auto readbackMatches = [&](const std::filesystem::path& path,
                                      DRW::Version version) {
-        return readbackMatchesProfile(path, version, makeViewport(version));
+        return readbackMatchesProfile(path, version, makeAllocationViewport(version));
     };
     const std::array<std::pair<DRW::Version, const char*>, 8> versions = {{
         {DRW::AC1009, "AC1009"}, {DRW::AC1014, "AC1014"},
@@ -646,7 +647,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
             const auto expectedPath = directory / (stem + "-expected.dxf");
             if (!clearStagedOutput(output) || !clearStagedOutput(expectedPath))
                 return false;
-            DRW_Viewport source = makeViewport(supportedVersion);
+            DRW_Viewport source = makeAllocationViewport(supportedVersion);
             mutate(source);
             {
                 dxfRW expectedCodec(expectedPath.string().c_str());
@@ -709,7 +710,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
                     return false;
             }
             dxfRW codec(output.string().c_str());
-            ViewportExport adapter(codec, makeViewport(target));
+            ViewportExport adapter(codec, makeAllocationViewport(target));
             mutate(adapter.viewport);
             const auto originalValue = inspect(adapter.viewport);
             const DRW_Viewport original(adapter.viewport);
@@ -771,7 +772,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
             return fail("could not clear refusal/retry staging files");
         {
             dxfRW codec(expectedPath.string().c_str());
-            ViewportExport adapter(codec, makeViewport(DRW::AC1014));
+            ViewportExport adapter(codec, makeAllocationViewport(DRW::AC1014));
             if (!codec.write(&adapter, DRW::AC1014, binary) || !adapter.written)
                 return fail("could not create refusal/retry reference output");
         }
@@ -785,7 +786,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
                 return fail("could not seed refused destination");
         }
         dxfRW codec(output.string().c_str());
-        ViewportExport adapter(codec, makeViewport(DRW::AC1014));
+        ViewportExport adapter(codec, makeAllocationViewport(DRW::AC1014));
         const DRW_Viewport original(adapter.viewport);
         if (codec.write(&adapter, DRW::AC1012, binary) || adapter.written
             || !sameViewport(adapter.viewport, original)
@@ -819,7 +820,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
             std::string expectedBytes;
             {
                 dxfRW codec(output.string().c_str());
-                ViewportExport adapter(codec, makeViewport(version.first));
+                ViewportExport adapter(codec, makeAllocationViewport(version.first));
                 if (!codec.write(&adapter, version.first, binary)
                     || !adapter.written)
                     return fail("calibration write failed");
@@ -828,7 +829,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
             }
             {
                 dxfRW codec(output.string().c_str());
-                ViewportExport adapter(codec, makeViewport(version.first));
+                ViewportExport adapter(codec, makeAllocationViewport(version.first));
                 armAllocationFailure(1000000000L);
                 const bool wrote = codec.write(&adapter, version.first, binary);
                 allocationCount = static_cast<long>(allocationAttempts);
@@ -849,7 +850,7 @@ bool runViewportVersionSweep(const std::filesystem::path& directory) {
                         return fail("could not seed prior destination");
                 }
                 dxfRW codec(output.string().c_str());
-                ViewportExport adapter(codec, makeViewport(version.first));
+                ViewportExport adapter(codec, makeAllocationViewport(version.first));
                 const DRW_Viewport original(adapter.viewport);
                 armAllocationFailure(offset);
                 const bool wrote = codec.write(&adapter, version.first, binary);

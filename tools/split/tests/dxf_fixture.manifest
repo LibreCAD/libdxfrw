@@ -2,6 +2,14 @@ source: tests/dxf_fixture_tests.cpp
 baseline: f018eb679c47cd85f7adc02cb309033c89c160a2
 refactored: testLegacyMTextColumnXdataPreservation
 refactored: checkLegacyMTextColumnInfoMode
+refactored: testViewVportAmbientColorCmc
+refactored: verifyDwgViewVportAmbientCmcProfile
+refactored: testUcsOrthographicOptions
+refactored: verifyUcsOrthographicRefusalProfiles
+refactored: testDxfReferenceResolver
+refactored: ResolverInterface::attach
+refactored: ResolverInterface::writeEntities
+refactored: resolverGroupValues
 prelude: 0
 refactored: main
 refactored: prepareBlockXrefSource
