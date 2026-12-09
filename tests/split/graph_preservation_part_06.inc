@@ -826,6 +826,68 @@ for (const SphereNonFiniteField& field : sphereNonFiniteFields) {
 
 }
 
+std::size_t minimumAcisOutputBudget(const DRW_AcisModel& model) {
+    const std::size_t invalidBudget =
+        std::numeric_limits<std::size_t>::max();
+    DRW_SabParseLimits defaults;
+    std::size_t low = 0u;
+    std::size_t high = defaults.maxOutputItems;
+    while (low < high) {
+        const std::size_t candidate = low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        limits.maxOutputItems = candidate;
+        std::vector<DRW_AcisBodyProjection> projections;
+        DRW_AcisRootedProjectionReport report;
+        if (drw_extractAcisBodyWireframes(model, projections, report,
+                                          limits)) {
+            high = candidate;
+        } else if (report.failure
+                   == DRW_AcisProjectionFailure::ResourceLimit) {
+            low = candidate + 1u;
+        } else {
+            return invalidBudget;
+        }
+    }
+    DRW_SabParseLimits exactLimits;
+    exactLimits.maxOutputItems = low;
+    std::vector<DRW_AcisBodyProjection> exactProjections;
+    DRW_AcisRootedProjectionReport exactReport;
+    return drw_extractAcisBodyWireframes(
+               model, exactProjections, exactReport, exactLimits)
+        ? low : invalidBudget;
+}
+
+std::size_t minimumAcisExtractionWorkUnits(const DRW_AcisModel& model) {
+    const std::size_t invalidBudget =
+        std::numeric_limits<std::size_t>::max();
+    DRW_SabParseLimits defaults;
+    std::size_t low = 0u;
+    std::size_t high = defaults.maxExtractionWorkUnits;
+    while (low < high) {
+        const std::size_t candidate = low + (high - low) / 2u;
+        DRW_SabParseLimits limits;
+        limits.maxExtractionWorkUnits = candidate;
+        std::vector<DRW_AcisBodyProjection> projections;
+        DRW_AcisRootedProjectionReport report;
+        if (drw_extractAcisBodyWireframes(model, projections, report,
+                                          limits)) {
+            high = candidate;
+        } else if (report.failure
+                   == DRW_AcisProjectionFailure::ResourceLimit) {
+            low = candidate + 1u;
+        } else {
+            return invalidBudget;
+        }
+    }
+    DRW_SabParseLimits exactLimits;
+    exactLimits.maxExtractionWorkUnits = low;
+    std::vector<DRW_AcisBodyProjection> exactProjections;
+    DRW_AcisRootedProjectionReport exactReport;
+    return drw_extractAcisBodyWireframes(
+               model, exactProjections, exactReport, exactLimits)
+        ? low : invalidBudget;
+}
+
 void testAcisRootedBodyProjectionUnsupportedSurfaceBudgetCases(TestContext& t, AcisRootedBodyProjectionContext& context) {
     DRW_SabParseLimits& wireProjectionWorkLimit = context.wireProjectionWorkLimit;
     const AcisGraphFixture& orderedUnsupportedCurveFixture = context.orderedUnsupportedCurveFixture;
@@ -958,40 +1020,10 @@ const bool noUnsupportedSurfaceRowParsed =
                     parsedNoUnsupportedSurfaceRow);
 const DRW_AcisModel noUnsupportedSurfaceRowModel =
     drw_buildAcisModel(parsedNoUnsupportedSurfaceRow);
-const auto minimumOutputBudget = [](const DRW_AcisModel& model) {
-    const std::size_t invalidBudget =
-        std::numeric_limits<std::size_t>::max();
-    DRW_SabParseLimits defaults;
-    std::size_t low = 0u;
-    std::size_t high = defaults.maxOutputItems;
-    while (low < high) {
-        const std::size_t candidate = low + (high - low) / 2u;
-        DRW_SabParseLimits limits;
-        limits.maxOutputItems = candidate;
-        std::vector<DRW_AcisBodyProjection> projections;
-        DRW_AcisRootedProjectionReport report;
-        if (drw_extractAcisBodyWireframes(model, projections, report,
-                                          limits)) {
-            high = candidate;
-        } else if (report.failure
-                   == DRW_AcisProjectionFailure::ResourceLimit) {
-            low = candidate + 1u;
-        } else {
-            return invalidBudget;
-        }
-    }
-    DRW_SabParseLimits exactLimits;
-    exactLimits.maxOutputItems = low;
-    std::vector<DRW_AcisBodyProjection> exactProjections;
-    DRW_AcisRootedProjectionReport exactReport;
-    return drw_extractAcisBodyWireframes(
-               model, exactProjections, exactReport, exactLimits)
-        ? low : invalidBudget;
-};
 const DRW_AcisModel complexCoedgeIdentityModel =
     drw_buildAcisModel(complexFixture.data);
 const std::size_t complexCoedgeIdentityBudget =
-    minimumOutputBudget(complexCoedgeIdentityModel);
+    minimumAcisOutputBudget(complexCoedgeIdentityModel);
 DRW_SabParseLimits exactComplexCoedgeIdentityBudget;
 exactComplexCoedgeIdentityBudget.maxOutputItems =
     complexCoedgeIdentityBudget;
@@ -1065,9 +1097,9 @@ t.expect(exactComplexCoedgeIdentityProjected
                     == DRW_AcisProjectionFailure::ResourceLimit,
          "ACIS coedge next/previous/partner rows fit the exact output budget and refuse one item below it transactionally");
 const std::size_t noUnsupportedSurfaceRowBudget =
-    minimumOutputBudget(noUnsupportedSurfaceRowModel);
+    minimumAcisOutputBudget(noUnsupportedSurfaceRowModel);
 const std::size_t sharedUnsupportedSurfaceBudget =
-    minimumOutputBudget(sharedUnsupportedSurfaceModel);
+    minimumAcisOutputBudget(sharedUnsupportedSurfaceModel);
 DRW_SabParseLimits oneUnderUnsupportedSurfaceBudget;
 if (sharedUnsupportedSurfaceBudget
     != std::numeric_limits<std::size_t>::max()
@@ -1125,9 +1157,9 @@ const bool noSharedUnsupportedCurveRowParsed =
 const DRW_AcisModel noSharedUnsupportedCurveRowModel =
     drw_buildAcisModel(parsedNoSharedUnsupportedCurveRow);
 const std::size_t noSharedUnsupportedCurveRowBudget =
-    minimumOutputBudget(noSharedUnsupportedCurveRowModel);
+    minimumAcisOutputBudget(noSharedUnsupportedCurveRowModel);
 const std::size_t sharedUnsupportedAcrossBodiesBudget =
-    minimumOutputBudget(sharedUnsupportedAcrossBodiesModel);
+    minimumAcisOutputBudget(sharedUnsupportedAcrossBodiesModel);
 DRW_SabParseLimits oneUnderSharedUnsupportedAcrossBodiesBudget;
 if (sharedUnsupportedAcrossBodiesBudget
     != std::numeric_limits<std::size_t>::max()
@@ -1187,9 +1219,9 @@ const bool noOrderedUnsupportedCurveRowParsed =
 const DRW_AcisModel noOrderedUnsupportedCurveRowModel =
     drw_buildAcisModel(parsedNoOrderedUnsupportedCurveRow);
 const std::size_t noOrderedUnsupportedCurveRowBudget =
-    minimumOutputBudget(noOrderedUnsupportedCurveRowModel);
+    minimumAcisOutputBudget(noOrderedUnsupportedCurveRowModel);
 const std::size_t orderedUnsupportedCurveRowBudget =
-    minimumOutputBudget(orderedUnsupportedCurveModel);
+    minimumAcisOutputBudget(orderedUnsupportedCurveModel);
 DRW_SabParseLimits oneUnderOrderedUnsupportedCurveRowBudget;
 if (orderedUnsupportedCurveRowBudget
         != std::numeric_limits<std::size_t>::max()
@@ -1219,40 +1251,10 @@ t.expect(orderedUnsupportedCurvePointerCount == 3u
                     == DRW_AcisProjectionFailure::ResourceLimit,
          "ACIS output budget charges every ordered unsupported-curve pointer slot and refuses one item below the exact bound");
 
-const auto minimumExtractionWorkBudget = [](const DRW_AcisModel& model) {
-    const std::size_t invalidBudget =
-        std::numeric_limits<std::size_t>::max();
-    DRW_SabParseLimits defaults;
-    std::size_t low = 0u;
-    std::size_t high = defaults.maxExtractionWorkUnits;
-    while (low < high) {
-        const std::size_t candidate = low + (high - low) / 2u;
-        DRW_SabParseLimits limits;
-        limits.maxExtractionWorkUnits = candidate;
-        std::vector<DRW_AcisBodyProjection> projections;
-        DRW_AcisRootedProjectionReport report;
-        if (drw_extractAcisBodyWireframes(model, projections, report,
-                                          limits)) {
-            high = candidate;
-        } else if (report.failure
-                   == DRW_AcisProjectionFailure::ResourceLimit) {
-            low = candidate + 1u;
-        } else {
-            return invalidBudget;
-        }
-    }
-    DRW_SabParseLimits exactLimits;
-    exactLimits.maxExtractionWorkUnits = low;
-    std::vector<DRW_AcisBodyProjection> exactProjections;
-    DRW_AcisRootedProjectionReport exactReport;
-    return drw_extractAcisBodyWireframes(
-               model, exactProjections, exactReport, exactLimits)
-        ? low : invalidBudget;
-};
 const std::size_t noOrderedUnsupportedCurveWorkBudget =
-    minimumExtractionWorkBudget(noOrderedUnsupportedCurveRowModel);
+    minimumAcisExtractionWorkUnits(noOrderedUnsupportedCurveRowModel);
 const std::size_t orderedUnsupportedCurveWorkBudget =
-    minimumExtractionWorkBudget(orderedUnsupportedCurveModel);
+    minimumAcisExtractionWorkUnits(orderedUnsupportedCurveModel);
 DRW_SabParseLimits oneUnderOrderedUnsupportedCurveWorkBudget;
 if (orderedUnsupportedCurveWorkBudget
         != std::numeric_limits<std::size_t>::max()
@@ -1284,6 +1286,204 @@ wireProjectionWorkLimit = DRW_SabParseLimits();
 wireProjectionWorkLimit.maxExtractionWorkUnits = 0u;
 }
 
+struct WireNonFiniteLocationCase {
+    double value;
+    const char* label;
+};
+const std::array<WireNonFiniteLocationCase, 3> wireNonFiniteLocationCases {{
+    {std::numeric_limits<double>::quiet_NaN(), "NaN"},
+    {std::numeric_limits<double>::infinity(), "+infinity"},
+    {-std::numeric_limits<double>::infinity(), "-infinity"}
+}};
+const std::array<const char*, 3> wireCoordinateNames {{"x", "y", "z"}};
+
+void testAcisWireSafetyZeroBudget(TestContext& t,
+    const DRW_AcisModel& parsedComplexModel, bool parsedComplexProjected,
+    const DRW_SabParseLimits& wireProjectionWorkLimit) {
+    std::vector<DRW_AcisBodyProjection> rejectedWireProjections(1u);
+    DRW_AcisRootedProjectionReport rejectedWireProjectionReport;
+    const bool wireProjectionWithinZeroBudget = drw_extractAcisBodyWireframes(
+        parsedComplexModel, rejectedWireProjections,
+        rejectedWireProjectionReport, wireProjectionWorkLimit);
+    t.expect(parsedComplexProjected && !wireProjectionWithinZeroBudget
+                 && rejectedWireProjections.empty()
+                 && rejectedWireProjectionReport.failure
+                        == DRW_AcisProjectionFailure::ResourceLimit,
+             "parsed complex SAB graph refuses rooted traversal at zero extraction-work budget");
+}
+
+void testAcisWireSafetyNonFiniteOrigins(TestContext& t,
+    const AcisGraphFixture& complexFixture, const SyntheticAcisBody& root,
+    int unsupportedSurface) {
+    for (const WireNonFiniteLocationCase& invalidLocation :
+         wireNonFiniteLocationCases) {
+        for (std::size_t component = 0u; component < wireCoordinateNames.size();
+             ++component) {
+            AcisGraphFixture invalidLocationFixture = complexFixture;
+            bool locationChanged = false;
+            for (DRW_SabToken& token : invalidLocationFixture.data.records[
+                     static_cast<std::size_t>(root.point0)].tokens) {
+                if (token.tag != DRW_SabTag::LocationVec)
+                    continue;
+                if (component == 0u)
+                    token.vec.x = invalidLocation.value;
+                else if (component == 1u)
+                    token.vec.y = invalidLocation.value;
+                else
+                  token.vec.z = invalidLocation.value;
+                locationChanged = true;
+                break;
+            }
+            const std::vector<std::uint8_t> invalidLocationBytes =
+                sab21800FromGraph(invalidLocationFixture.data);
+            DRW_SabData invalidLocationSab;
+            const bool invalidLocationParsed =
+                locationChanged && !invalidLocationBytes.empty() &&
+                drw_parseSab(invalidLocationBytes.data(),
+                             invalidLocationBytes.size(), invalidLocationSab);
+            const DRW_AcisModel invalidLocationModel =
+                drw_buildAcisModel(invalidLocationSab);
+            std::vector<DRW_AcisBodyProjection> invalidLocationProjections(1u);
+            DRW_AcisRootedProjectionReport invalidLocationReport;
+            const bool invalidLocationProjected = drw_extractAcisBodyWireframes(
+                invalidLocationModel, invalidLocationProjections,
+                invalidLocationReport);
+            t.expect(invalidLocationParsed && !invalidLocationProjected &&
+                         invalidLocationProjections.empty() &&
+                         invalidLocationReport.failure ==
+                             DRW_AcisProjectionFailure::InvalidModel &&
+                         invalidLocationReport.failedNodeIndex == root.point0,
+                     std::string("SAB 21800 parser-fed non-finite point ") +
+                         invalidLocation.label + " coordinate " +
+                         wireCoordinateNames[component] +
+                         " refuses rooted projection transactionally");
+        }
+    }
+
+    for (std::size_t component = 0u; component < wireCoordinateNames.size();
+         ++component) {
+      for (const WireNonFiniteLocationCase &invalidSurfaceOrigin :
+           wireNonFiniteLocationCases) {
+        AcisGraphFixture invalidSurfaceFixture = complexFixture;
+        double originComponents[] = {0.0, 0.0, 0.0};
+        originComponents[component] = invalidSurfaceOrigin.value;
+        invalidSurfaceFixture.data
+            .records[static_cast<std::size_t>(unsupportedSurface)] = acisRecord(
+            "plane-surface",
+            {acisPointer(-1),
+             acisLocation(originComponents[0], originComponents[1],
+                          originComponents[2]),
+             acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0)});
+        const std::vector<std::uint8_t> invalidSurfaceBytes =
+            sab21800FromGraph(invalidSurfaceFixture.data);
+        DRW_SabData invalidSurfaceSab;
+        const bool invalidSurfaceParsed =
+            !invalidSurfaceBytes.empty() &&
+            drw_parseSab(invalidSurfaceBytes.data(), invalidSurfaceBytes.size(),
+                         invalidSurfaceSab);
+        const DRW_AcisModel invalidSurfaceModel =
+            drw_buildAcisModel(invalidSurfaceSab);
+        std::vector<DRW_AcisBodyProjection> invalidSurfaceProjections(1u);
+        DRW_AcisRootedProjectionReport invalidSurfaceReport;
+        const bool invalidSurfaceProjected = drw_extractAcisBodyWireframes(
+            invalidSurfaceModel, invalidSurfaceProjections,
+            invalidSurfaceReport);
+        t.expect(invalidSurfaceParsed && !invalidSurfaceProjected &&
+                     invalidSurfaceProjections.empty() &&
+                     invalidSurfaceReport.failure ==
+                         DRW_AcisProjectionFailure::InvalidModel &&
+                     invalidSurfaceReport.failedNodeIndex == unsupportedSurface,
+                 std::string("SAB 21800 parser-fed non-finite plane origin ") +
+                     wireCoordinateNames[component] + " " +
+                     invalidSurfaceOrigin.label +
+                     " refuses at its surface node transactionally");
+      }
+    }
+}
+
+void testAcisWireSafetyNonFiniteTransforms(TestContext& t,
+    const AcisGraphFixture& complexFixture, const SyntheticAcisBody& root) {
+    struct WireNonFiniteTransformCase {
+        const char* value;
+        const char* label;
+    };
+    const std::array<WireNonFiniteTransformCase, 3> nonFiniteTransformCases {{
+        {"nan", "NaN"}, {"inf", "+infinity"}, {"-inf", "-infinity"}
+    }};
+    const auto checkNonFiniteTransformCandidate = [
+        &t, &complexFixture, &root](
+            std::size_t componentCount, std::size_t componentIndex,
+            const WireNonFiniteTransformCase& invalidTransform) {
+            AcisGraphFixture invalidTransformFixture = complexFixture;
+            std::string transformLiteral;
+            for (std::size_t index = 0u; index < componentCount; ++index) {
+                if (index != 0u)
+                    transformLiteral += ' ';
+                transformLiteral += index == componentIndex
+                    ? invalidTransform.value
+                    : std::to_string(index + 1u);
+            }
+            bool transformLiteralChanged = false;
+            for (DRW_SabToken& token : invalidTransformFixture.data.records[
+                     static_cast<std::size_t>(root.transform)].tokens) {
+                if (token.tag == DRW_SabTag::LiteralStr) {
+                    token.sval = transformLiteral;
+                    transformLiteralChanged = true;
+                    break;
+                }
+            }
+            const std::vector<std::uint8_t> invalidTransformBytes =
+                sab21800FromGraph(invalidTransformFixture.data);
+            DRW_SabData invalidTransformSab;
+            const bool invalidTransformParsed = transformLiteralChanged
+                && !invalidTransformBytes.empty()
+                && drw_parseSab(invalidTransformBytes.data(),
+                                invalidTransformBytes.size(),
+                                invalidTransformSab);
+            const DRW_AcisModel invalidTransformModel =
+                drw_buildAcisModel(invalidTransformSab);
+            std::vector<DRW_AcisBodyProjection> invalidTransformProjections;
+            DRW_AcisRootedProjectionReport invalidTransformReport;
+            const bool invalidTransformProjected = drw_extractAcisBodyWireframes(
+                invalidTransformModel, invalidTransformProjections,
+                invalidTransformReport);
+            const bool transformCandidateRefused = invalidTransformProjected
+                && invalidTransformProjections.size() == 1u
+                && invalidTransformProjections.front().transform.state
+                    == DRW_AcisTransformState::Invalid
+                && invalidTransformProjections.front().transform
+                    .rawLiteralPresent
+                && invalidTransformProjections.front().transform.rawLiteral
+                    == transformLiteral
+                && invalidTransformProjections.front().transform
+                    .rawLiteralTokenIndex == 3u
+                && !invalidTransformProjections.front().transform
+                    .candidateComponentsPresent
+                && !invalidTransformProjections.front().report
+                    .bodyTransformsApplied
+                && invalidTransformReport.failure
+                    == DRW_AcisProjectionFailure::NoFailure;
+            t.expect(invalidTransformParsed && transformCandidateRefused,
+                     std::string("SAB 21800 parser-fed non-finite transform ")
+                         + "component " + std::to_string(componentIndex + 1u)
+                         + " of " + std::to_string(componentCount) + " "
+                         + invalidTransform.label
+                         + " remains raw and unapplied with an invalid candidate state");
+    };
+    for (std::size_t componentIndex = 0u; componentIndex < 12u;
+         ++componentIndex) {
+        for (const WireNonFiniteTransformCase& invalidTransform :
+             nonFiniteTransformCases) {
+            checkNonFiniteTransformCandidate(
+                12u, componentIndex, invalidTransform);
+        }
+    }
+    for (const WireNonFiniteTransformCase& invalidTransform :
+         nonFiniteTransformCases) {
+        checkNonFiniteTransformCandidate(13u, 12u, invalidTransform);
+    }
+}
+
 void testAcisRootedBodyProjectionWireSafetyCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
     const DRW_AcisModel& parsedComplexModel = context.parsedComplexModel;
     const bool parsedComplexProjected = context.parsedComplexProjected;
@@ -1292,112 +1492,10 @@ void testAcisRootedBodyProjectionWireSafetyCases(TestContext& t, const AcisRoote
     const SyntheticAcisBody& root = context.root;
     const int unsupportedCurve = context.unsupportedCurve;
     const int unsupportedSurface = context.unsupportedSurface;
-std::vector<DRW_AcisBodyProjection> rejectedWireProjections(1u);
-DRW_AcisRootedProjectionReport rejectedWireProjectionReport;
-const bool wireProjectionWithinZeroBudget = drw_extractAcisBodyWireframes(
-    parsedComplexModel, rejectedWireProjections,
-    rejectedWireProjectionReport, wireProjectionWorkLimit);
-t.expect(parsedComplexProjected && !wireProjectionWithinZeroBudget
-             && rejectedWireProjections.empty()
-             && rejectedWireProjectionReport.failure
-                    == DRW_AcisProjectionFailure::ResourceLimit,
-         "parsed complex SAB graph refuses rooted traversal at zero extraction-work budget");
-
-struct WireNonFiniteLocationCase {
-    double value;
-    const char* label;
-};
-const std::array<WireNonFiniteLocationCase, 3> nonFiniteLocationCases {{
-    {std::numeric_limits<double>::quiet_NaN(), "NaN"},
-    {std::numeric_limits<double>::infinity(), "+infinity"},
-    {-std::numeric_limits<double>::infinity(), "-infinity"}
-}};
-const std::array<const char*, 3> coordinateNames {{"x", "y", "z"}};
-for (const WireNonFiniteLocationCase& invalidLocation :
-     nonFiniteLocationCases) {
-    for (std::size_t component = 0u; component < coordinateNames.size();
-         ++component) {
-        AcisGraphFixture invalidLocationFixture = complexFixture;
-        bool locationChanged = false;
-        for (DRW_SabToken& token : invalidLocationFixture.data.records[
-                 static_cast<std::size_t>(root.point0)].tokens) {
-            if (token.tag != DRW_SabTag::LocationVec)
-                continue;
-            if (component == 0u)
-                token.vec.x = invalidLocation.value;
-            else if (component == 1u)
-                token.vec.y = invalidLocation.value;
-            else
-              token.vec.z = invalidLocation.value;
-            locationChanged = true;
-            break;
-        }
-        const std::vector<std::uint8_t> invalidLocationBytes =
-            sab21800FromGraph(invalidLocationFixture.data);
-        DRW_SabData invalidLocationSab;
-        const bool invalidLocationParsed =
-            locationChanged && !invalidLocationBytes.empty() &&
-            drw_parseSab(invalidLocationBytes.data(),
-                         invalidLocationBytes.size(), invalidLocationSab);
-        const DRW_AcisModel invalidLocationModel =
-            drw_buildAcisModel(invalidLocationSab);
-        std::vector<DRW_AcisBodyProjection> invalidLocationProjections(1u);
-        DRW_AcisRootedProjectionReport invalidLocationReport;
-        const bool invalidLocationProjected = drw_extractAcisBodyWireframes(
-            invalidLocationModel, invalidLocationProjections,
-            invalidLocationReport);
-        t.expect(invalidLocationParsed && !invalidLocationProjected &&
-                     invalidLocationProjections.empty() &&
-                     invalidLocationReport.failure ==
-                         DRW_AcisProjectionFailure::InvalidModel &&
-                     invalidLocationReport.failedNodeIndex == root.point0,
-                 std::string("SAB 21800 parser-fed non-finite point ") +
-                     invalidLocation.label + " coordinate " +
-                     coordinateNames[component] +
-                     " refuses rooted projection transactionally");
-    }
-}
-
-for (std::size_t component = 0u; component < coordinateNames.size();
-     ++component) {
-  for (const WireNonFiniteLocationCase &invalidSurfaceOrigin :
-       nonFiniteLocationCases) {
-    AcisGraphFixture invalidSurfaceFixture = complexFixture;
-    double originComponents[] = {0.0, 0.0, 0.0};
-    originComponents[component] = invalidSurfaceOrigin.value;
-    invalidSurfaceFixture.data
-        .records[static_cast<std::size_t>(unsupportedSurface)] = acisRecord(
-        "plane-surface",
-        {acisPointer(-1),
-         acisLocation(originComponents[0], originComponents[1],
-                      originComponents[2]),
-         acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0)});
-    const std::vector<std::uint8_t> invalidSurfaceBytes =
-        sab21800FromGraph(invalidSurfaceFixture.data);
-    DRW_SabData invalidSurfaceSab;
-    const bool invalidSurfaceParsed =
-        !invalidSurfaceBytes.empty() &&
-        drw_parseSab(invalidSurfaceBytes.data(), invalidSurfaceBytes.size(),
-                     invalidSurfaceSab);
-    const DRW_AcisModel invalidSurfaceModel =
-        drw_buildAcisModel(invalidSurfaceSab);
-    std::vector<DRW_AcisBodyProjection> invalidSurfaceProjections(1u);
-    DRW_AcisRootedProjectionReport invalidSurfaceReport;
-    const bool invalidSurfaceProjected = drw_extractAcisBodyWireframes(
-        invalidSurfaceModel, invalidSurfaceProjections,
-        invalidSurfaceReport);
-    t.expect(invalidSurfaceParsed && !invalidSurfaceProjected &&
-                 invalidSurfaceProjections.empty() &&
-                 invalidSurfaceReport.failure ==
-                     DRW_AcisProjectionFailure::InvalidModel &&
-                 invalidSurfaceReport.failedNodeIndex == unsupportedSurface,
-             std::string("SAB 21800 parser-fed non-finite plane origin ") +
-                 coordinateNames[component] + " " +
-                 invalidSurfaceOrigin.label +
-                 " refuses at its surface node transactionally");
-  }
-}
-
+    testAcisWireSafetyZeroBudget(t, parsedComplexModel,
+        parsedComplexProjected, wireProjectionWorkLimit);
+    testAcisWireSafetyNonFiniteOrigins(
+        t, complexFixture, root, unsupportedSurface);
 struct WireNonFinitePlaneVectorCase {
   int tag;
   std::size_t occurrence;
@@ -1418,7 +1516,7 @@ const std::array<WireNonFinitePlaneVectorCase, 6> nonFinitePlaneVectorCases{
       std::numeric_limits<double>::infinity(), "+infinity"},
      {DRW_SabTag::DirectionVec, 1u, "U direction",
       -std::numeric_limits<double>::infinity(), "-infinity"}}};
-for (std::size_t component = 0u; component < coordinateNames.size();
+for (std::size_t component = 0u; component < wireCoordinateNames.size();
      ++component) {
   for (const WireNonFinitePlaneVectorCase &invalidPlaneVector :
        nonFinitePlaneVectorCases) {
@@ -1467,7 +1565,7 @@ for (std::size_t component = 0u; component < coordinateNames.size();
                 DRW_AcisProjectionFailure::InvalidModel &&
             invalidPlaneVectorReport.failedNodeIndex == unsupportedSurface,
         std::string("SAB 21800 parser-fed non-finite plane ") +
-            invalidPlaneVector.field + " " + coordinateNames[component] +
+            invalidPlaneVector.field + " " + wireCoordinateNames[component] +
             " " + invalidPlaneVector.label +
             " refuses at its surface node transactionally");
   }
@@ -1494,7 +1592,7 @@ const std::array<WireNonFiniteStraightCurveVectorCase, 6>
           std::numeric_limits<double>::infinity(), "+infinity"},
          {DRW_SabTag::DirectionVec, 0u, "direction",
           -std::numeric_limits<double>::infinity(), "-infinity"}}};
-for (std::size_t component = 0u; component < coordinateNames.size();
+for (std::size_t component = 0u; component < wireCoordinateNames.size();
      ++component) {
   for (const WireNonFiniteStraightCurveVectorCase &invalidCurveVector :
        nonFiniteStraightCurveVectorCases) {
@@ -1542,7 +1640,7 @@ for (std::size_t component = 0u; component < coordinateNames.size();
                 DRW_AcisProjectionFailure::InvalidModel &&
             invalidCurveVectorReport.failedNodeIndex == unsupportedCurve,
         std::string("SAB 21800 parser-fed non-finite straight-curve ") +
-            invalidCurveVector.field + " " + coordinateNames[component] +
+            invalidCurveVector.field + " " + wireCoordinateNames[component] +
             " " + invalidCurveVector.label +
             " refuses rooted projection transactionally");
   }
@@ -1567,7 +1665,7 @@ const std::array<WireEllipseFiniteField, 10> ellipseFiniteFields{
      {DRW_SabTag::Double, 0u, -1, "ratio"}}};
 for (const WireEllipseFiniteField &finiteField : ellipseFiniteFields) {
   for (const WireNonFiniteLocationCase &invalidValue :
-       nonFiniteLocationCases) {
+       wireNonFiniteLocationCases) {
     AcisGraphFixture invalidEllipseFixture = complexFixture;
     DRW_SabRecord &ellipseRecord =
         invalidEllipseFixture.data
@@ -1617,7 +1715,7 @@ for (const WireEllipseFiniteField &finiteField : ellipseFiniteFields) {
              std::string("SAB 21800 parser-fed non-finite ellipse ") +
                  finiteField.name + " " +
                  (finiteField.component >= 0
-                      ? coordinateNames[static_cast<std::size_t>(
+                      ? wireCoordinateNames[static_cast<std::size_t>(
                             finiteField.component)] +
                             std::string(" ")
                       : std::string()) +
@@ -1647,11 +1745,11 @@ const std::array<WireSurfaceFiniteField, 11> surfaceFiniteFields{
      {"torus-surface", DRW_SabTag::DirectionVec, 1u, true, "U direction"}}};
 for (const WireSurfaceFiniteField &finiteField : surfaceFiniteFields) {
   const std::size_t componentCount =
-      finiteField.vector ? coordinateNames.size() : 1u;
+      finiteField.vector ? wireCoordinateNames.size() : 1u;
   for (std::size_t component = 0u; component < componentCount;
        ++component) {
     for (const WireNonFiniteLocationCase &invalidValue :
-         nonFiniteLocationCases) {
+         wireNonFiniteLocationCases) {
       AcisGraphFixture invalidSurfaceFixture = complexFixture;
       std::vector<DRW_SabToken> surfaceTokens{acisPointer(-1)};
       if (std::string(finiteField.surfaceType) == "cone-surface") {
@@ -1718,7 +1816,7 @@ for (const WireSurfaceFiniteField &finiteField : surfaceFiniteFields) {
                std::string("SAB 21800 parser-fed non-finite ") +
                    finiteField.surfaceType + " " + finiteField.name +
                    (finiteField.vector
-                        ? std::string(" ") + coordinateNames[component]
+                        ? std::string(" ") + wireCoordinateNames[component]
                         : std::string()) +
                    " " + invalidValue.label +
                    " refuses at its surface node transactionally");
@@ -1729,7 +1827,7 @@ for (const WireSurfaceFiniteField &finiteField : surfaceFiniteFields) {
 for (std::size_t controlPointComponent = 0u; controlPointComponent < 6u;
      ++controlPointComponent) {
   for (const WireNonFiniteLocationCase &invalidValue :
-       nonFiniteLocationCases) {
+       wireNonFiniteLocationCases) {
     AcisGraphFixture invalidIntcurveFixture = complexFixture;
     DRW_SabRecord &intcurveRecord =
         invalidIntcurveFixture.data
@@ -1782,85 +1880,6 @@ for (std::size_t controlPointComponent = 0u; controlPointComponent < 6u;
   }
 }
 
-struct WireNonFiniteTransformCase {
-    const char* value;
-    const char* label;
-};
-const std::array<WireNonFiniteTransformCase, 3> nonFiniteTransformCases {{
-    {"nan", "NaN"}, {"inf", "+infinity"}, {"-inf", "-infinity"}
-}};
-const auto checkNonFiniteTransformCandidate = [
-    &t, &complexFixture, &root](
-        std::size_t componentCount, std::size_t componentIndex,
-        const WireNonFiniteTransformCase& invalidTransform) {
-        AcisGraphFixture invalidTransformFixture = complexFixture;
-        std::string transformLiteral;
-        for (std::size_t index = 0u; index < componentCount; ++index) {
-            if (index != 0u)
-                transformLiteral += ' ';
-            transformLiteral += index == componentIndex
-                ? invalidTransform.value
-                : std::to_string(index + 1u);
-        }
-        bool transformLiteralChanged = false;
-        for (DRW_SabToken& token : invalidTransformFixture.data.records[
-                 static_cast<std::size_t>(root.transform)].tokens) {
-            if (token.tag == DRW_SabTag::LiteralStr) {
-                token.sval = transformLiteral;
-                transformLiteralChanged = true;
-                break;
-            }
-        }
-        const std::vector<std::uint8_t> invalidTransformBytes =
-            sab21800FromGraph(invalidTransformFixture.data);
-        DRW_SabData invalidTransformSab;
-        const bool invalidTransformParsed = transformLiteralChanged
-            && !invalidTransformBytes.empty()
-            && drw_parseSab(invalidTransformBytes.data(),
-                            invalidTransformBytes.size(),
-                            invalidTransformSab);
-        const DRW_AcisModel invalidTransformModel =
-            drw_buildAcisModel(invalidTransformSab);
-        std::vector<DRW_AcisBodyProjection> invalidTransformProjections;
-        DRW_AcisRootedProjectionReport invalidTransformReport;
-        const bool invalidTransformProjected = drw_extractAcisBodyWireframes(
-            invalidTransformModel, invalidTransformProjections,
-            invalidTransformReport);
-        const bool transformCandidateRefused = invalidTransformProjected
-            && invalidTransformProjections.size() == 1u
-            && invalidTransformProjections.front().transform.state
-                == DRW_AcisTransformState::Invalid
-            && invalidTransformProjections.front().transform
-                .rawLiteralPresent
-            && invalidTransformProjections.front().transform.rawLiteral
-                == transformLiteral
-            && invalidTransformProjections.front().transform
-                .rawLiteralTokenIndex == 3u
-            && !invalidTransformProjections.front().transform
-                .candidateComponentsPresent
-            && !invalidTransformProjections.front().report
-                .bodyTransformsApplied
-            && invalidTransformReport.failure
-                == DRW_AcisProjectionFailure::NoFailure;
-        t.expect(invalidTransformParsed && transformCandidateRefused,
-                 std::string("SAB 21800 parser-fed non-finite transform ")
-                     + "component " + std::to_string(componentIndex + 1u)
-                     + " of " + std::to_string(componentCount) + " "
-                     + invalidTransform.label
-                     + " remains raw and unapplied with an invalid candidate state");
-};
-for (std::size_t componentIndex = 0u; componentIndex < 12u;
-     ++componentIndex) {
-    for (const WireNonFiniteTransformCase& invalidTransform :
-         nonFiniteTransformCases) {
-        checkNonFiniteTransformCandidate(
-            12u, componentIndex, invalidTransform);
-    }
-}
-for (const WireNonFiniteTransformCase& invalidTransform :
-     nonFiniteTransformCases) {
-    checkNonFiniteTransformCandidate(13u, 12u, invalidTransform);
-}
-
+    testAcisWireSafetyNonFiniteTransforms(t, complexFixture, root);
 }
 }
