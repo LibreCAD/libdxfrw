@@ -569,6 +569,22 @@ bool dx_iface::hasAc1021LayerStateFrameProvenance(
     } catch (...) { return false; }
 }
 
+namespace {
+template<class Records>
+const typename Records::value_type* uniqueLayerStateOutputRecord(
+        const Records& records, std::uint32_t handle) noexcept {
+    const typename Records::value_type* found = nullptr;
+    for (const auto& row : records) {
+        if (row.handle != handle)
+            continue;
+        if (found != nullptr)
+            return nullptr;
+        found = &row;
+    }
+    return found;
+}
+}
+
 bool dx_iface::prepareDwgLayerStateOutput(
         DRW::Version targetVersion, bool debug) noexcept {
     m_dwgLayerStateOutputSource = {};
@@ -609,31 +625,8 @@ bool dx_iface::prepareDwgLayerStateOutput(
         || extensionHandle == DRW::NoHandle)
         return skip("source LAYER_CONTROL extension edge is absent");
 
-    const auto uniqueDictionary = [this](std::uint32_t handle)
-            -> const DRW_Dictionary* {
-        const DRW_Dictionary* found = nullptr;
-        for (const DRW_Dictionary& row : cData->dictionaries) {
-            if (row.handle != handle)
-                continue;
-            if (found != nullptr)
-                return nullptr;
-            found = &row;
-        }
-        return found;
-    };
-    const auto uniqueXRecord = [this](std::uint32_t handle)
-            -> const DRW_XRecord* {
-        const DRW_XRecord* found = nullptr;
-        for (const DRW_XRecord& row : cData->xRecords) {
-            if (row.handle != handle)
-                continue;
-            if (found != nullptr)
-                return nullptr;
-            found = &row;
-        }
-        return found;
-    };
-    const DRW_Dictionary* extension = uniqueDictionary(extensionHandle);
+    const DRW_Dictionary* extension = uniqueLayerStateOutputRecord(
+        cData->dictionaries, extensionHandle);
     // Recognize an imported LayerStates candidate from its captured baseline
     // even if the editable root was removed, renamed or given extra entries.
     if ((sourceVersion == DRW::AC1021 || sourceVersion == DRW::AC1024)
@@ -720,7 +713,8 @@ bool dx_iface::prepareDwgLayerStateOutput(
                 return entry.m_name == "ACAD_LAYERSTATES";
             }) != 1u)
         return skip("unique ACAD_LAYERSTATES extension entry is absent");
-    const DRW_Dictionary* states = uniqueDictionary(root->m_handle);
+    const DRW_Dictionary* states = uniqueLayerStateOutputRecord(
+        cData->dictionaries, root->m_handle);
     if (states == nullptr || states->handle == 0u
         || states->handle == DRW::NoHandle
         || states->handle == extensionHandle
@@ -755,7 +749,8 @@ bool dx_iface::prepareDwgLayerStateOutput(
             || entry.m_handle == states->handle
             || entry.m_handle == extensionHandle)
             return skip("AC1024 ACAD_LAYERSTATES XRECORD identity is invalid");
-        layerStateRecord = uniqueXRecord(entry.m_handle);
+        layerStateRecord = uniqueLayerStateOutputRecord(
+            cData->xRecords, entry.m_handle);
         if (layerStateRecord == nullptr
             || layerStateRecord->tType != DRW::XRECORD
             || layerStateRecord->parentHandle != states->handle
@@ -889,7 +884,8 @@ bool dx_iface::prepareDwgLayerStateOutput(
                     && entry.m_name != "ACLYDICTIONARY")
                 || !companionNames.insert(entry.m_name).second)
                 return skip("AC1024 LAYER_CONTROL extension has an unadmitted root key");
-            const DRW_Dictionary* companion = uniqueDictionary(entry.m_handle);
+            const DRW_Dictionary* companion = uniqueLayerStateOutputRecord(
+                cData->dictionaries, entry.m_handle);
             if (companion == nullptr || companion->handle == states->handle
                 || companion->parentHandle != extensionHandle
                 || companion->hardOwner != 0 || companion->cloning != 1
@@ -937,9 +933,12 @@ bool dx_iface::prepareDwgLayerStateOutput(
     }
     if (ac1024ThreeRootProfile) {
         const auto* nestedDictionary = layerStateRecord == nullptr ? nullptr
-            : uniqueDictionary(layerStateRecord->xDictHandle);
-        const auto* nestedRecord = !nestedDictionary || nestedDictionary->m_entries.size() != 1u
-            ? nullptr : uniqueXRecord(nestedDictionary->m_entries.front().m_handle);
+            : uniqueLayerStateOutputRecord(
+                cData->dictionaries, layerStateRecord->xDictHandle);
+        const auto* nestedRecord = !nestedDictionary
+                || nestedDictionary->m_entries.size() != 1u
+            ? nullptr : uniqueLayerStateOutputRecord(
+                cData->xRecords, nestedDictionary->m_entries.front().m_handle);
         if (!nestedDictionary || !nestedRecord || nestedRecord->m_handleValues.size() != 1u
             || nestedRecord->m_handleValues.front().first != 330) {
             m_dwgLayerStateOutputSource = {};
@@ -1038,30 +1037,6 @@ bool dx_iface::hasUnchangedDwgLayerStateOutputSource() const noexcept {
         || extensionHandle
             != m_dwgLayerStateOutputSource.extensionDictionary.handle)
         return false;
-    const auto uniqueDictionary = [this](std::uint32_t handle)
-            -> const DRW_Dictionary* {
-        const DRW_Dictionary* found = nullptr;
-        for (const DRW_Dictionary& row : cData->dictionaries) {
-            if (row.handle != handle)
-                continue;
-            if (found != nullptr)
-                return nullptr;
-            found = &row;
-        }
-        return found;
-    };
-    const auto uniqueXRecord = [this](std::uint32_t handle)
-            -> const DRW_XRecord* {
-        const DRW_XRecord* found = nullptr;
-        for (const DRW_XRecord& row : cData->xRecords) {
-            if (row.handle != handle)
-                continue;
-            if (found != nullptr)
-                return nullptr;
-            found = &row;
-        }
-        return found;
-    };
     const auto sameDictionary = [sourceVersion](
                                   const DRW_Dictionary& expected,
                                   const DRW_Dictionary& actual) {
@@ -1136,12 +1111,16 @@ bool dx_iface::hasUnchangedDwgLayerStateOutputSource() const noexcept {
                 || (hasAc1021LayerStateFrameProvenance(source, dwgObjType::XRECORD)
                     && ac1021LayerStateXrecordWireComplete(frame->second.raw, source)));
     };
-    const DRW_Dictionary* extension = uniqueDictionary(extensionHandle);
-    const DRW_Dictionary* states = uniqueDictionary(
+    const DRW_Dictionary* extension = uniqueLayerStateOutputRecord(
+        cData->dictionaries, extensionHandle);
+    const DRW_Dictionary* states = uniqueLayerStateOutputRecord(
+        cData->dictionaries,
         m_dwgLayerStateOutputSource.layerStatesDictionary.handle);
     const DRW_XRecord* layerStateRecord =
         m_dwgLayerStateOutputSource.hasLayerStateRecord
-        ? uniqueXRecord(m_dwgLayerStateOutputSource.layerStateRecord.handle)
+        ? uniqueLayerStateOutputRecord(
+            cData->xRecords,
+            m_dwgLayerStateOutputSource.layerStateRecord.handle)
         : nullptr;
     if (extension == nullptr || states == nullptr
         || !sameDictionary(m_dwgLayerStateOutputSource.extensionDictionary,
@@ -1158,7 +1137,8 @@ bool dx_iface::hasUnchangedDwgLayerStateOutputSource() const noexcept {
         return false;
     for (const DRW_Dictionary& expected :
          m_dwgLayerStateOutputSource.layerStateCompanionDictionaries) {
-        const DRW_Dictionary* actual = uniqueDictionary(expected.handle);
+        const DRW_Dictionary* actual = uniqueLayerStateOutputRecord(
+            cData->dictionaries, expected.handle);
         if (actual == nullptr || !sameDictionary(expected, *actual)
             || actual->parentHandle != extension->handle
             || !actual->m_entries.empty() || !frameMatches(*actual))
@@ -1178,8 +1158,10 @@ bool dx_iface::hasUnchangedDwgLayerStateOutputSource() const noexcept {
             || !snapshot.hasLayerStateRecord || layerStateRecord == nullptr
             || layerStateRecord->xDictHandle != snapshot.nestedDictionary->handle)
             return false;
-        const auto* nestedDictionary = uniqueDictionary(snapshot.nestedDictionary->handle);
-        const auto* nestedRecord = uniqueXRecord(snapshot.nestedRecord->handle);
+        const auto* nestedDictionary = uniqueLayerStateOutputRecord(
+            cData->dictionaries, snapshot.nestedDictionary->handle);
+        const auto* nestedRecord = uniqueLayerStateOutputRecord(
+            cData->xRecords, snapshot.nestedRecord->handle);
         if (!nestedDictionary || !nestedRecord || !sameDictionary(*snapshot.nestedDictionary, *nestedDictionary)
             || !frameMatches(*nestedDictionary)
             || !standardDwgModelsEqual(*snapshot.nestedRecord, *nestedRecord, sourceVersion, dwgObjType::XRECORD)
