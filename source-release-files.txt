@@ -1310,6 +1310,7 @@ tools/split/drw_objects.manifest
 tools/split/dwgreader.manifest
 tools/split/dwgwriter15.manifest
 tools/split/dx_iface.manifest
+tools/split/dx_iface_acds_proxy.manifest
 tools/split/libdwgr.manifest
 tools/split/libdxfrw.manifest
 tools/split/tests/dimassoc_dwg_encoder_allocation.manifest
