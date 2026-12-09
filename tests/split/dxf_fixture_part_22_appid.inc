@@ -1,6 +1,6 @@
 namespace {
 namespace mlineLtypeAppIdXdataControls {
-bool runMlineAppIdProfiles(const std::filesystem::path& input,
+bool runMlineAppIdProviderCountProfiles(const std::filesystem::path& input,
                   const std::filesystem::path& output,
                   std::size_t& profiles, std::size_t& readbacks,
                   std::size_t& refusals, std::size_t& retries) {
@@ -369,6 +369,13 @@ bool runMlineAppIdProfiles(const std::filesystem::path& input,
             ||!eightPairProviderProof(output,outputBinary)||!bound())return false;
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineAppIdNestedBinaryProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
     constexpr std::size_t manyProviderCount=16u;
     const auto manyProviders=indexedAppIdPairs(manyProviderCount);
     for(bool sourceBinary:{false,true})for(bool outputBinary:{false,true}) {
@@ -598,6 +605,13 @@ bool runMlineAppIdProfiles(const std::filesystem::path& input,
             ||!DxIfaceMaterialReferenceTestAccess::mlineLinetypeAppIdProofBound(adapter,appRecordHandle))return false;
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineAppIdChunkLayerProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
     {
         const std::vector<std::vector<std::string>> chunkProfiles{
             {std::string(254u,'A'),"5A"},
@@ -717,6 +731,13 @@ bool runMlineAppIdProfiles(const std::filesystem::path& input,
             ||!DxIfaceMaterialReferenceTestAccess::mlineLinetypeLayerProofBound(adapter,secondLayerHandle))return false;
         ++retries;++readbacks;
     }
+    return true;
+}
+
+bool runMlineAppIdLateMutationProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
     {
         LateAppIdMutation adapter;dx_data data;
         if(!write(input,source(false),false,"AC1027")||!adapter.fileImport(input.string(),&data,false))return false;
@@ -950,6 +971,7 @@ bool runMlineAppIdProfiles(const std::filesystem::path& input,
         ++retries;++readbacks;
     }
     {
+        constexpr std::size_t manyProviderCount=16u;
         const auto manyProviders=indexedAppIdPairs(manyProviderCount);
         LateNamedAppIdMutation adapter(manyProviders.back().first);
         dx_data data;
@@ -976,6 +998,23 @@ bool runMlineAppIdProfiles(const std::filesystem::path& input,
         ++retries;++readbacks;
     }
     return true;
+}
+
+bool runMlineAppIdProfiles(const std::filesystem::path& input,
+                  const std::filesystem::path& output,
+                  std::size_t& profiles, std::size_t& readbacks,
+                  std::size_t& refusals, std::size_t& retries) {
+    if (!runMlineAppIdProviderCountProfiles(input, output, profiles,
+                                            readbacks, refusals, retries))
+        return false;
+    if (!runMlineAppIdNestedBinaryProfiles(input, output, profiles,
+                                          readbacks, refusals, retries))
+        return false;
+    if (!runMlineAppIdChunkLayerProfiles(input, output, profiles,
+                                        readbacks, refusals, retries))
+        return false;
+    return runMlineAppIdLateMutationProfiles(input, output, profiles,
+                                             readbacks, refusals, retries);
 }
 }
 }
