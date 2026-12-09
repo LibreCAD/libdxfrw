@@ -712,13 +712,13 @@ void testTablePlacementVectors(TestContext& t) {
     }
 }
 
-void testR2007TableContentObjectVector(TestContext& t) {
+bool verifyR2007TableContentPrimaryValueVector(TestContext& t) {
     R2007TableContentObjectFrame frame;
     const bool built = makeR2007TableContentObjectFrame(frame);
     t.expect(built,
              "AC1021 standalone TABLECONTENT vector builds from ODA field order");
     if (!built)
-        return;
+        return false;
 
     TableContentObjectCodecProbe tableContent;
     dwgBuffer input(frame.bytes.data(), frame.bytes.size());
@@ -754,7 +754,12 @@ void testR2007TableContentObjectVector(TestContext& t) {
                  && tableContent.m_content.m_tableStyleHandle == 0xA700u
                  && tableContent.parentHandle == 0xA600u,
              "TABLECONTENT preserves row size and rooted style/owner references");
+    return true;
+}
 
+void testR2007TableContentObjectVector(TestContext& t) {
+    if (!verifyR2007TableContentPrimaryValueVector(t))
+        return;
     for (const auto& omittedStyle : {
              std::pair<bool, bool>{true, false},
              std::pair<bool, bool>{false, true}}) {
