@@ -189,6 +189,7 @@ bool generatedSelectedAssociativeNetworksOutput() {
         sortEnts.m_blockOwnerHandle = 0x500u;
         sortEnts.m_entityHandles = {line.handle};
         sortEnts.m_sortHandles = {DRW::NoHandle};
+        DwgBlockOwnershipTestAccess::markSortEntsEntriesComplete(sortEnts);
         sortEnts.reactorHandles = {0x230u};
         converter.addSortEntsTable(sortEnts);
         DRW_DwgSortEntsMembership sortReceipt;
@@ -204,8 +205,23 @@ bool generatedSelectedAssociativeNetworksOutput() {
         sortReceipt.m_className = "AcDbSortentsTable";
         sortReceipt.m_classStreamOrdinal = 4u;
         sortReceipt.m_blockOwnerHandle = 0x500u;
+        sortReceipt.m_resolvedType = 517;
         sortReceipt.m_entries.push_back(
             {line.handle, DRW::NoHandle, 0u, true});
+
+        // This generated graph supplies source-proof-shaped fixtures for the
+        // graph validator; these frames are not physical DWG observations.
+        const auto modelSpaceOwnerDictionary = std::find_if(
+            source.dictionaries.begin(), source.dictionaries.end(),
+            [&sortEnts](const DRW_Dictionary& dictionary) {
+                return dictionary.handle == sortEnts.parentHandle;
+            });
+        if (modelSpaceOwnerDictionary == source.dictionaries.end())
+            return fail("generated SORTENTSTABLE owner dictionary is missing");
+        if (!DxIfaceExtensionGraphTestAccess::seedSortEntsSourceProof(
+                source, *modelSpaceOwnerDictionary, sortEnts,
+                sortReceipt.m_resolvedType))
+            return fail("generated SORTENTSTABLE source proof collided");
         converter.addDwgSortEntsMembership(sortReceipt);
 
         DRW_AssociativeObject root("ACDBASSOCNETWORK");
@@ -417,6 +433,174 @@ bool generatedSelectedAssociativeNetworksOutput() {
                 || retried.associativeObjects.size() != 3u
                 || retried.sortEntsTables.size() != 1u)
                 return fail("corrected post-mutation retry did not read back");
+        }
+    }
+    return true;
+}
+
+bool verifySelectedAssociativeEdgeOutput(
+        const dx_data& source, const dx_data& readback,
+        const std::vector<std::uint32_t>& selected,
+        const std::filesystem::path& output) {
+    const auto associative = [](const dx_data& data, std::uint32_t handle)
+            -> const DRW_AssociativeObject* {
+        const DRW_AssociativeObject* result = nullptr;
+        std::size_t matches = 0u;
+        const auto visit = [&result, &matches, handle](const auto& objects) {
+            for (const DRW_AssociativeObject& object : objects) {
+                if (object.handle != handle)
+                    continue;
+                result = &object;
+                ++matches;
+            }
+        };
+        visit(data.dwgAssociativeObjects);
+        visit(data.associativeObjects);
+        return matches == 1u ? result : nullptr;
+    };
+    std::unordered_map<std::uint32_t, const DRW_AssociativeObject*>
+        sourceAssociativeByHandle;
+    for (const DRW_AssociativeObject& object :
+         source.dwgAssociativeObjects)
+        sourceAssociativeByHandle.emplace(object.handle, &object);
+    std::vector<std::uint32_t> work(selected.begin(), selected.end());
+    std::unordered_set<std::uint32_t> visited;
+    std::set<std::uint32_t> selectedEdgeHandles;
+    const auto enqueueAssociative = [&sourceAssociativeByHandle, &work](
+            std::uint32_t handle) {
+        if (sourceAssociativeByHandle.count(handle) != 0u)
+            work.push_back(handle);
+    };
+    for (std::size_t index = 0u; index < work.size(); ++index) {
+        const std::uint32_t handle = work[index];
+        if (!visited.insert(handle).second)
+            continue;
+        const auto objectAt = sourceAssociativeByHandle.find(handle);
+        if (objectAt == sourceAssociativeByHandle.end())
+            continue;
+        const DRW_AssociativeObject& object = *objectAt->second;
+        if (object.m_recordName == "ACDBASSOCGEOMDEPENDENCY")
+            selectedEdgeHandles.insert(handle);
+        for (const DRW_AssociativeHandleRef& ref : object.m_actions)
+            enqueueAssociative(ref.m_handle);
+        for (const DRW_AssociativeHandleRef& ref : object.m_dependencies)
+            enqueueAssociative(ref.m_handle);
+        for (const DRW_AssociativeHandleRef& ref :
+             object.m_variableOwnedDependencies)
+            enqueueAssociative(ref.m_handle);
+        for (const std::uint32_t ref : object.m_ownedParams)
+            enqueueAssociative(ref);
+        for (const std::uint32_t ref : object.m_ownedActions)
+            enqueueAssociative(ref);
+        for (const std::uint32_t ref : object.m_constraintActions)
+            enqueueAssociative(ref);
+        enqueueAssociative(object.m_readDependencyHandle);
+        enqueueAssociative(object.m_writeDependencyHandle);
+        enqueueAssociative(object.m_dependencyNodeHandle);
+        enqueueAssociative(object.m_dependencyBodyHandle);
+        enqueueAssociative(object.m_dependencyHandle);
+    }
+    if (selectedEdgeHandles.size() != 10u) {
+        std::filesystem::remove(output);
+        return fail("selected physical source did not expose ten reachable Edge records");
+    }
+    const auto entityByHandle = [](const dx_data& data,
+                                   std::uint32_t handle)
+            -> const DRW_Entity* {
+        const DRW_Entity* result = nullptr;
+        std::size_t matches = 0u;
+        const auto visit = [&result, &matches, handle](
+                const dx_ifaceBlock* block) {
+            if (block == nullptr)
+                return;
+            for (const DRW_Entity* entity : block->ent)
+                if (entity != nullptr && entity->handle == handle) {
+                    result = entity;
+                    ++matches;
+                }
+        };
+        visit(data.mBlock);
+        for (const dx_ifaceBlock* block : data.blocks)
+            if (block != data.mBlock)
+                visit(block);
+        return matches == 1u ? result : nullptr;
+    };
+    const auto samePolyline = [](const DRW_LWPolyline& lhs,
+                                 const DRW_LWPolyline& rhs) {
+        if (lhs.layer != rhs.layer || lhs.flags != rhs.flags
+            || lhs.vertexnum != rhs.vertexnum
+            || lhs.vertlist.size() != rhs.vertlist.size()
+            || lhs.elevation != rhs.elevation
+            || lhs.thickness != rhs.thickness || lhs.width != rhs.width
+            || lhs.extPoint.x != rhs.extPoint.x
+            || lhs.extPoint.y != rhs.extPoint.y
+            || lhs.extPoint.z != rhs.extPoint.z)
+            return false;
+        for (std::size_t index = 0u; index < lhs.vertlist.size(); ++index) {
+            const auto& a = lhs.vertlist[index];
+            const auto& b = rhs.vertlist[index];
+            if (a == nullptr || b == nullptr
+                || a->x != b->x || a->y != b->y
+                || a->stawidth != b->stawidth
+                || a->endwidth != b->endwidth || a->bulge != b->bulge)
+                return false;
+        }
+        return true;
+    };
+    for (const std::uint32_t edgeHandle : selectedEdgeHandles) {
+        const auto original = sourceAssociativeByHandle.find(edgeHandle);
+        const DRW_AssociativeObject* actual = associative(
+            readback, edgeHandle);
+        const DRW_Entity* sourceTarget = original
+                == sourceAssociativeByHandle.end()
+            ? nullptr : entityByHandle(source,
+                original->second->m_dependencyHandle);
+        const DRW_Entity* actualTarget = actual == nullptr ? nullptr
+            : entityByHandle(readback, actual->m_dependencyHandle);
+        const auto* sourcePolyline = dynamic_cast<const DRW_LWPolyline*>(
+            sourceTarget);
+        const auto* actualPolyline = dynamic_cast<const DRW_LWPolyline*>(
+            actualTarget);
+        if (original == sourceAssociativeByHandle.end()
+            || actual == nullptr
+            || actual->m_recordName != "ACDBASSOCGEOMDEPENDENCY"
+            || actual->parentHandle != original->second->parentHandle
+            || actual->reactorHandles != original->second->reactorHandles
+            || actual->m_dependencyOrder
+                != original->second->m_dependencyOrder
+            || actual->m_dependencyFieldsParsed
+                != original->second->m_dependencyFieldsParsed
+            || actual->m_dependencyWireComplete
+                != original->second->m_dependencyWireComplete
+            || actual->m_readDependencyHandle
+                != original->second->m_readDependencyHandle
+            || actual->m_writeDependencyHandle
+                != original->second->m_writeDependencyHandle
+            || actual->m_dependencyNodeHandle
+                != original->second->m_dependencyNodeHandle
+            || actual->m_dependencyBodyHandle
+                != original->second->m_dependencyBodyHandle
+            || actual->m_geomDependencyFieldsParsed
+                != original->second->m_geomDependencyFieldsParsed
+            || actual->m_geomClassVersion
+                != original->second->m_geomClassVersion
+            || actual->m_geomEnabled != original->second->m_geomEnabled
+            || actual->m_geomPersistentSubentityClassName
+                != original->second->m_geomPersistentSubentityClassName
+            || actual->m_geomPersistentSubentityFieldsParsed
+                != original->second->m_geomPersistentSubentityFieldsParsed
+            || actual->m_geomPersistentSubentityClassVersion
+                != original->second->m_geomPersistentSubentityClassVersion
+            || actual->m_geomPersistentSubentityIndex1
+                != original->second->m_geomPersistentSubentityIndex1
+            || actual->m_geomPersistentSubentityIndex2
+                != original->second->m_geomPersistentSubentityIndex2
+            || actual->m_geomDependentOnCompoundObject
+                != original->second->m_geomDependentOnCompoundObject
+            || sourcePolyline == nullptr || actualPolyline == nullptr
+            || !samePolyline(*sourcePolyline, *actualPolyline)) {
+            std::filesystem::remove(output);
+            return fail("selected physical Edge fields or linked handles changed on typed readback");
         }
     }
     return true;
@@ -680,151 +864,9 @@ bool physicalAc1024CivilSelectedAssociativeNetworks(
             std::filesystem::remove(output);
             return fail("selected readback did not preserve SORTENTS while excluding the third branch");
         }
-        std::unordered_map<std::uint32_t, const DRW_AssociativeObject*>
-            sourceAssociativeByHandle;
-        for (const DRW_AssociativeObject& object :
-             source.dwgAssociativeObjects)
-            sourceAssociativeByHandle.emplace(object.handle, &object);
-        std::vector<std::uint32_t> work(selected.begin(), selected.end());
-        std::unordered_set<std::uint32_t> visited;
-        std::set<std::uint32_t> selectedEdgeHandles;
-        const auto enqueueAssociative = [&sourceAssociativeByHandle, &work](
-                std::uint32_t handle) {
-            if (sourceAssociativeByHandle.count(handle) != 0u)
-                work.push_back(handle);
-        };
-        for (std::size_t index = 0u; index < work.size(); ++index) {
-            const std::uint32_t handle = work[index];
-            if (!visited.insert(handle).second)
-                continue;
-            const auto objectAt = sourceAssociativeByHandle.find(handle);
-            if (objectAt == sourceAssociativeByHandle.end())
-                continue;
-            const DRW_AssociativeObject& object = *objectAt->second;
-            if (object.m_recordName == "ACDBASSOCGEOMDEPENDENCY")
-                selectedEdgeHandles.insert(handle);
-            for (const DRW_AssociativeHandleRef& ref : object.m_actions)
-                enqueueAssociative(ref.m_handle);
-            for (const DRW_AssociativeHandleRef& ref : object.m_dependencies)
-                enqueueAssociative(ref.m_handle);
-            for (const DRW_AssociativeHandleRef& ref :
-                 object.m_variableOwnedDependencies)
-                enqueueAssociative(ref.m_handle);
-            for (const std::uint32_t ref : object.m_ownedParams)
-                enqueueAssociative(ref);
-            for (const std::uint32_t ref : object.m_ownedActions)
-                enqueueAssociative(ref);
-            for (const std::uint32_t ref : object.m_constraintActions)
-                enqueueAssociative(ref);
-            enqueueAssociative(object.m_readDependencyHandle);
-            enqueueAssociative(object.m_writeDependencyHandle);
-            enqueueAssociative(object.m_dependencyNodeHandle);
-            enqueueAssociative(object.m_dependencyBodyHandle);
-            enqueueAssociative(object.m_dependencyHandle);
-        }
-        if (selectedEdgeHandles.size() != 10u) {
-            std::filesystem::remove(output);
-            return fail("selected physical source did not expose ten reachable Edge records");
-        }
-        const auto entityByHandle = [](const dx_data& data,
-                                       std::uint32_t handle)
-                -> const DRW_Entity* {
-            const DRW_Entity* result = nullptr;
-            std::size_t matches = 0u;
-            const auto visit = [&result, &matches, handle](
-                    const dx_ifaceBlock* block) {
-                if (block == nullptr)
-                    return;
-                for (const DRW_Entity* entity : block->ent)
-                    if (entity != nullptr && entity->handle == handle) {
-                        result = entity;
-                        ++matches;
-                    }
-            };
-            visit(data.mBlock);
-            for (const dx_ifaceBlock* block : data.blocks)
-                if (block != data.mBlock)
-                    visit(block);
-            return matches == 1u ? result : nullptr;
-        };
-        const auto samePolyline = [](const DRW_LWPolyline& lhs,
-                                     const DRW_LWPolyline& rhs) {
-            if (lhs.layer != rhs.layer || lhs.flags != rhs.flags
-                || lhs.vertexnum != rhs.vertexnum
-                || lhs.vertlist.size() != rhs.vertlist.size()
-                || lhs.elevation != rhs.elevation
-                || lhs.thickness != rhs.thickness || lhs.width != rhs.width
-                || lhs.extPoint.x != rhs.extPoint.x
-                || lhs.extPoint.y != rhs.extPoint.y
-                || lhs.extPoint.z != rhs.extPoint.z)
-                return false;
-            for (std::size_t index = 0u; index < lhs.vertlist.size(); ++index) {
-                const auto& a = lhs.vertlist[index];
-                const auto& b = rhs.vertlist[index];
-                if (a == nullptr || b == nullptr
-                    || a->x != b->x || a->y != b->y
-                    || a->stawidth != b->stawidth
-                    || a->endwidth != b->endwidth || a->bulge != b->bulge)
-                    return false;
-            }
-            return true;
-        };
-        for (const std::uint32_t edgeHandle : selectedEdgeHandles) {
-            const auto original = sourceAssociativeByHandle.find(edgeHandle);
-            const DRW_AssociativeObject* actual = associative(
-                readback, edgeHandle);
-            const DRW_Entity* sourceTarget = original
-                    == sourceAssociativeByHandle.end()
-                ? nullptr : entityByHandle(source,
-                    original->second->m_dependencyHandle);
-            const DRW_Entity* actualTarget = actual == nullptr ? nullptr
-                : entityByHandle(readback, actual->m_dependencyHandle);
-            const auto* sourcePolyline = dynamic_cast<const DRW_LWPolyline*>(
-                sourceTarget);
-            const auto* actualPolyline = dynamic_cast<const DRW_LWPolyline*>(
-                actualTarget);
-            if (original == sourceAssociativeByHandle.end()
-                || actual == nullptr
-                || actual->m_recordName != "ACDBASSOCGEOMDEPENDENCY"
-                || actual->parentHandle != original->second->parentHandle
-                || actual->reactorHandles != original->second->reactorHandles
-                || actual->m_dependencyOrder
-                    != original->second->m_dependencyOrder
-                || actual->m_dependencyFieldsParsed
-                    != original->second->m_dependencyFieldsParsed
-                || actual->m_dependencyWireComplete
-                    != original->second->m_dependencyWireComplete
-                || actual->m_readDependencyHandle
-                    != original->second->m_readDependencyHandle
-                || actual->m_writeDependencyHandle
-                    != original->second->m_writeDependencyHandle
-                || actual->m_dependencyNodeHandle
-                    != original->second->m_dependencyNodeHandle
-                || actual->m_dependencyBodyHandle
-                    != original->second->m_dependencyBodyHandle
-                || actual->m_geomDependencyFieldsParsed
-                    != original->second->m_geomDependencyFieldsParsed
-                || actual->m_geomClassVersion
-                    != original->second->m_geomClassVersion
-                || actual->m_geomEnabled != original->second->m_geomEnabled
-                || actual->m_geomPersistentSubentityClassName
-                    != original->second->m_geomPersistentSubentityClassName
-                || actual->m_geomPersistentSubentityFieldsParsed
-                    != original->second->m_geomPersistentSubentityFieldsParsed
-                || actual->m_geomPersistentSubentityClassVersion
-                    != original->second->m_geomPersistentSubentityClassVersion
-                || actual->m_geomPersistentSubentityIndex1
-                    != original->second->m_geomPersistentSubentityIndex1
-                || actual->m_geomPersistentSubentityIndex2
-                    != original->second->m_geomPersistentSubentityIndex2
-                || actual->m_geomDependentOnCompoundObject
-                    != original->second->m_geomDependentOnCompoundObject
-                || sourcePolyline == nullptr || actualPolyline == nullptr
-                || !samePolyline(*sourcePolyline, *actualPolyline)) {
-                std::filesystem::remove(output);
-                return fail("selected physical Edge fields or linked handles changed on typed readback");
-            }
-        }
+        if (!verifySelectedAssociativeEdgeOutput(source, readback, selected,
+                                                 output))
+            return false;
         std::filesystem::remove(output);
     }
     std::cerr << "AC1024 civil associative selected output passed in ASCII/Binary: "

@@ -1,4 +1,9 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: verifySelectedAssociativeEdgeOutput
+refactored: physicalAc1024CivilSelectedAssociativeNetworks
+refactored: generatedSelectedAssociativeNetworksOutput
+refactored: DxIfaceExtensionGraphTestAccess::seedSortEntsSourceProof
+refactored: DwgBlockOwnershipTestAccess::markSortEntsEntriesComplete
 baseline: f88b65b9b
 refactored: tableStyleNestedRawNetPath
 refactored: sameTableStyleGroups

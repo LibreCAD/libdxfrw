@@ -51,6 +51,13 @@
 #include <utility>
 #include <vector>
 
+class DwgBlockOwnershipTestAccess {
+public:
+    static void markSortEntsEntriesComplete(DRW_SortEntsTable& table) {
+        table.m_dwgEntriesComplete = true;
+    }
+};
+
 template <typename T, typename = void>
 struct ExposesDbColorTypedBaseline : std::false_type {};
 template <typename T>
@@ -130,6 +137,39 @@ public:
     }
     static bool validateSortEnts(dx_iface& interface_, const dx_data& data) {
         return interface_.validateSortEntsGraph(data, true);
+    }
+    static bool seedSortEntsSourceProof(
+            dx_data& data, const DRW_Dictionary& ownerDictionary,
+            const DRW_SortEntsTable& table, int resolvedType) {
+        const dx_data::StandardDwgFrameKey ownerKey{
+            data.importGeneration, ownerDictionary.handle};
+        const dx_data::StandardDwgFrameKey tableKey{
+            data.importGeneration, table.handle};
+        dx_data::StandardDwgObjectFrame ownerFrame;
+        ownerFrame.generation = data.importGeneration;
+        ownerFrame.raw.m_handle = ownerDictionary.handle;
+        ownerFrame.raw.m_parentHandle = ownerDictionary.parentHandle;
+        ownerFrame.raw.m_objectType = dwgObjType::DICTIONARY;
+        ownerFrame.raw.m_version = data.sourceVersion;
+        ownerFrame.payloadMatched = true;
+        ownerFrame.typedBaseline =
+            std::make_shared<const DRW_Dictionary>(ownerDictionary);
+        DRW_UnsupportedObject tableFrame;
+        tableFrame.m_handle = table.handle;
+        tableFrame.m_parentHandle = table.parentHandle;
+        tableFrame.m_objectType = resolvedType;
+        tableFrame.m_version = data.sourceVersion;
+        tableFrame.m_isCustomClass = true;
+        tableFrame.m_recordName = "SORTENTSTABLE";
+        tableFrame.m_className = "AcDbSortentsTable";
+        try {
+            return data.m_standardDwgObjectFrames.emplace(
+                       ownerKey, std::move(ownerFrame)).second
+                && data.m_opaqueDwgSourceFrames.emplace(
+                       tableKey, std::move(tableFrame)).second;
+        } catch (...) {
+            return false;
+        }
     }
     static bool seedDimensionAssociationFrame(
             dx_data& data, const DRW_DimensionAssociation& association) {
