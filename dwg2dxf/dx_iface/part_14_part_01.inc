@@ -40,6 +40,126 @@ bool dx_iface::finalizeDwgLayerStateOutputDependencies() const noexcept {
     } catch (...) { return false; }
 }
 
+bool dx_iface::mapDwgLayerStateOutputHandle(
+        std::uint32_t input, std::uint32_t& output) {
+    const auto& source = m_dwgLayerStateOutputSource;
+    output = 0u;
+    if (input == 0u)
+        return true;
+    if (input == source.layerControlHandle) {
+        output = 2u;
+        return true;
+    }
+    if (source.nestedScaleHandle && input == source.nestedScaleHandle) {
+        const auto scale = std::find_if(cData->scales.begin(), cData->scales.end(),
+            [input](const DRW_Scale& value) { return value.handle == input; });
+        const auto* context = dxfW->getWritingContext();
+        if (scale == cData->scales.end() || context == nullptr
+            || context->ambiguousSourceHandles.count(input) != 0u
+            || context->ambiguousSourceHandles.count(scale->parentHandle) != 0u) return false;
+        output = dxfW->remapHandle(input);
+        const auto owner = dxfW->remapHandle(scale->parentHandle);
+        return output && output != DRW::NoHandle && owner && owner != DRW::NoHandle
+            && dxfW->dxfWriteRecordHandleCount(output) == 1u
+            && dxfW->dxfWriteRecordHasIdentity(output, "SCALE", "OBJECTS")
+            && dxfW->dxfWriteRecordHasOwner(output, owner);
+    }
+    const auto* context = dxfW->getWritingContext();
+    if (input == DRW::NoHandle || context == nullptr)
+        return false;
+    const DRW_XRecord& record = source.layerStateRecord;
+    const bool isSelectedPayloadReference = std::any_of(
+        record.m_handleValues.begin(), record.m_handleValues.end(),
+        [input](const auto& reference) {
+            return reference.second == input
+                && (reference.first == 330 || reference.first == 331);
+        });
+    if (isSelectedPayloadReference) {
+        // A payload group 330/331 supplies a typed table-reference
+        // role. Resolve this selected LayerStates XRECORD through its
+        // witnessed LAYER/LTYPE table binding, including when the
+        // source table identity needs remapping.
+        if (input == record.handle || input == record.parentHandle
+            || input == source.layerControlHandle
+            || input == source.extensionDictionary.handle
+            || input == source.layerStatesDictionary.handle
+            || input == record.xDictHandle
+            || std::find(record.reactorHandles.begin(),
+                record.reactorHandles.end(), input)
+                != record.reactorHandles.end()
+            || std::any_of(
+                source.layerStateCompanionDictionaries.begin(),
+                source.layerStateCompanionDictionaries.end(),
+                [input](const DRW_Dictionary& dictionary) {
+                    return dictionary.handle == input;
+                }))
+            return false;
+        bool roleFound = false;
+        std::uint32_t roleOutput = 0u;
+        for (const auto& reference : record.m_handleValues) {
+            if (reference.second != input)
+                continue;
+            std::uint32_t emitted = 0u;
+            if (reference.first == 330) {
+                const auto layer = std::find_if(
+                    cData->layers.begin(), cData->layers.end(),
+                    [input](const DRW_Layer& candidate) {
+                        return candidate.handle == input;
+                    });
+                if (layer == cData->layers.end()
+                    || layer->parentHandle
+                        != source.layerControlHandle
+                    || std::count_if(cData->layers.begin(),
+                        cData->layers.end(), [input](
+                            const DRW_Layer& candidate) {
+                            return candidate.handle == input;
+                        }) != 1u)
+                    return false;
+                emitted = dxfW->dxfWriteEmittedSourceTableHandle(input);
+                if (dxfW->dxfWriteRecordHandleCount(emitted) != 1u
+                    || !dxfW->dxfWriteRecordHasIdentity(
+                        emitted, "LAYER", "TABLES"))
+                    return false;
+            } else if (reference.first == 331) {
+                const auto lineType = std::find_if(
+                    cData->lineTypes.begin(), cData->lineTypes.end(),
+                    [input](const DRW_LType& candidate) {
+                        return candidate.handle == input;
+                    });
+                if (lineType == cData->lineTypes.end()
+                    || std::count_if(cData->lineTypes.begin(),
+                        cData->lineTypes.end(), [input](
+                            const DRW_LType& candidate) {
+                            return candidate.handle == input;
+                        }) != 1u)
+                    return false;
+                emitted = dxfW->dxfWriteSourceLinetypeTargetHandle(
+                    input);
+                if (emitted == 0u || emitted == DRW::NoHandle
+                    || dxfW->dxfWriteRecordHandleCount(emitted) != 1u
+                    || !dxfW->dxfWriteRecordHasIdentity(
+                        emitted, "LTYPE", "TABLES"))
+                    return false;
+            } else {
+                return false;
+            }
+            if (roleFound && roleOutput != emitted)
+                return false;
+            roleFound = true;
+            roleOutput = emitted;
+        }
+        if (!roleFound || roleOutput == 0u
+            || roleOutput == DRW::NoHandle)
+            return false;
+        output = roleOutput;
+        return true;
+    }
+    if (context->ambiguousSourceHandles.count(input) != 0u)
+        return false;
+    output = dxfW->remapHandle(input);
+    return output != 0u && output != DRW::NoHandle;
+}
+
 bool dx_iface::inspectDwgLayerStateOutput(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept {
     m_dwgLayerStateOutputInspected = false;
@@ -74,123 +194,9 @@ bool dx_iface::inspectDwgLayerStateOutput(
         || tableProof.emittedTable != 2u)
         return reject("LAYER_CONTROL to emitted LAYER TABLE proof");
     try {
-        const auto mapHandle = [this, &source](std::uint32_t input,
-                                               std::uint32_t& output) {
-            output = 0u;
-            if (input == 0u)
-                return true;
-            if (input == source.layerControlHandle) {
-                output = 2u;
-                return true;
-            }
-            if (source.nestedScaleHandle && input == source.nestedScaleHandle) {
-                const auto scale = std::find_if(cData->scales.begin(), cData->scales.end(),
-                    [input](const DRW_Scale& value) { return value.handle == input; });
-                const auto* context = dxfW->getWritingContext();
-                if (scale == cData->scales.end() || context == nullptr
-                    || context->ambiguousSourceHandles.count(input) != 0u
-                    || context->ambiguousSourceHandles.count(scale->parentHandle) != 0u) return false;
-                output = dxfW->remapHandle(input);
-                const auto owner = dxfW->remapHandle(scale->parentHandle);
-                return output && output != DRW::NoHandle && owner && owner != DRW::NoHandle
-                    && dxfW->dxfWriteRecordHandleCount(output) == 1u
-                    && dxfW->dxfWriteRecordHasIdentity(output, "SCALE", "OBJECTS")
-                    && dxfW->dxfWriteRecordHasOwner(output, owner);
-            }
-            const auto* context = dxfW->getWritingContext();
-            if (input == DRW::NoHandle || context == nullptr)
-                return false;
-            const DRW_XRecord& record = source.layerStateRecord;
-            const bool isSelectedPayloadReference = std::any_of(
-                record.m_handleValues.begin(), record.m_handleValues.end(),
-                [input](const auto& reference) {
-                    return reference.second == input
-                        && (reference.first == 330 || reference.first == 331);
-                });
-            if (isSelectedPayloadReference) {
-                // A payload group 330/331 supplies a typed table-reference
-                // role. Resolve this selected LayerStates XRECORD through its
-                // witnessed LAYER/LTYPE table binding, including when the
-                // source table identity needs remapping.
-                if (input == record.handle || input == record.parentHandle
-                    || input == source.layerControlHandle
-                    || input == source.extensionDictionary.handle
-                    || input == source.layerStatesDictionary.handle
-                    || input == record.xDictHandle
-                    || std::find(record.reactorHandles.begin(),
-                        record.reactorHandles.end(), input)
-                        != record.reactorHandles.end()
-                    || std::any_of(
-                        source.layerStateCompanionDictionaries.begin(),
-                        source.layerStateCompanionDictionaries.end(),
-                        [input](const DRW_Dictionary& dictionary) {
-                            return dictionary.handle == input;
-                        }))
-                    return false;
-                bool roleFound = false;
-                std::uint32_t roleOutput = 0u;
-                for (const auto& reference : record.m_handleValues) {
-                    if (reference.second != input)
-                        continue;
-                    std::uint32_t emitted = 0u;
-                    if (reference.first == 330) {
-                        const auto layer = std::find_if(
-                            cData->layers.begin(), cData->layers.end(),
-                            [input](const DRW_Layer& candidate) {
-                                return candidate.handle == input;
-                            });
-                        if (layer == cData->layers.end()
-                            || layer->parentHandle
-                                != source.layerControlHandle
-                            || std::count_if(cData->layers.begin(),
-                                cData->layers.end(), [input](
-                                    const DRW_Layer& candidate) {
-                                    return candidate.handle == input;
-                                }) != 1u)
-                            return false;
-                        emitted = dxfW->dxfWriteEmittedSourceTableHandle(input);
-                        if (dxfW->dxfWriteRecordHandleCount(emitted) != 1u
-                            || !dxfW->dxfWriteRecordHasIdentity(
-                                emitted, "LAYER", "TABLES"))
-                            return false;
-                    } else if (reference.first == 331) {
-                        const auto lineType = std::find_if(
-                            cData->lineTypes.begin(), cData->lineTypes.end(),
-                            [input](const DRW_LType& candidate) {
-                                return candidate.handle == input;
-                            });
-                        if (lineType == cData->lineTypes.end()
-                            || std::count_if(cData->lineTypes.begin(),
-                                cData->lineTypes.end(), [input](
-                                    const DRW_LType& candidate) {
-                                    return candidate.handle == input;
-                                }) != 1u)
-                            return false;
-                        emitted = dxfW->dxfWriteSourceLinetypeTargetHandle(
-                            input);
-                        if (emitted == 0u || emitted == DRW::NoHandle
-                            || dxfW->dxfWriteRecordHandleCount(emitted) != 1u
-                            || !dxfW->dxfWriteRecordHasIdentity(
-                                emitted, "LTYPE", "TABLES"))
-                            return false;
-                    } else {
-                        return false;
-                    }
-                    if (roleFound && roleOutput != emitted)
-                        return false;
-                    roleFound = true;
-                    roleOutput = emitted;
-                }
-                if (!roleFound || roleOutput == 0u
-                    || roleOutput == DRW::NoHandle)
-                    return false;
-                output = roleOutput;
-                return true;
-            }
-            if (context->ambiguousSourceHandles.count(input) != 0u)
-                return false;
-            output = dxfW->remapHandle(input);
-            return output != 0u && output != DRW::NoHandle;
+        const auto mapHandle = [this](std::uint32_t input,
+                                      std::uint32_t& output) {
+            return mapDwgLayerStateOutputHandle(input, output);
         };
         std::uint32_t emittedExtension = 0u;
         std::uint32_t emittedStates = 0u;

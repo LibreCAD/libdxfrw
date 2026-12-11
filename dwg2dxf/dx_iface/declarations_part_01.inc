@@ -1234,6 +1234,8 @@
     bool isDwgLayerStateCompatibilityRecord(
         const DRW_XRecord& record) const noexcept;
     bool hasUnchangedDwgLayerStateOutputSource() const noexcept;
+    bool mapDwgLayerStateOutputHandle(
+        std::uint32_t input, std::uint32_t& output);
     bool inspectDwgLayerStateOutput(const dxfRW::DxfObjectsWriteView&,
                                     bool debug) noexcept;
     struct DxfMLineStyleSource {
