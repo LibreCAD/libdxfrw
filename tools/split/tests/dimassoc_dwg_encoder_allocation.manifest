@@ -12,6 +12,13 @@ refactored: sweepVport
 refactored: sweepLtype
 refactored: sweepIndexObject
 refactored: sweepGeoData
+refactored: sweepImageDefinition
+refactored: sweepPlotSettings
+refactored: sweepLayout
+refactored: sweepDictionary
+refactored: sweepDictionaryWithDefault
+refactored: sweepDictionaryVar
+refactored: sweepGroup
 prelude: 1
 limit: 2500
 tests/split/dimassoc_dwg_encoder_allocation_part_00.inc: 2-2201

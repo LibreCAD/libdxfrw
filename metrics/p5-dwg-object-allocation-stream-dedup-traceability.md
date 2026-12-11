@@ -28,7 +28,7 @@ The 105 `sweepIndexObject` calls cover IDBUFFER, LAYER_INDEX, SPATIAL_INDEX, OBJ
 | BodyStringDetachedHandles | body buffer | handle buffer |
 | SeparateStringBodyHandles | string buffer | body buffer |
 
-The table records selector arguments, not a claim that every encoder/version consumes each argument identically. Other nearby selectors with distinct return types or mode behavior were deliberately left unchanged.
+The table records selector arguments, not a claim that every encoder/version consumes each argument identically. At that checkpoint, nearby selectors with distinct return types or mode behavior were left unchanged; the later pair-return consolidation is documented below.
 
 ## Mutation control
 
@@ -39,3 +39,25 @@ The isolated registered allocation CTest passed before the mutation. In a same-w
 ## Focused validation
 
 The `libdxfrw_dwg_object_encoder_allocation_tests` target built in the worktree's normal and ASan/UBSan trees. The registered `libdxfrw_dwg_object_encoder_allocation_retry` CTest passed in each tree (0.34 s and 1.54 s respectively). The split manifest verifier preserved 93 unchanged function bodies and explicitly lists the shared helper and all nine changed callers.
+
+## Pair-return selector consolidation
+
+After `dd1be6c5f`, seven additional selectors in `dimassoc_dwg_encoder_allocation_part_01.inc` reuse the same `selectImageDefinitionStreams` helper and adapt its two pointer fields to the original `std::pair` interface. The six PlotSettings, Layout, Dictionary, DictionaryWithDefault, DictionaryVar and Group selector bodies were byte-identical; IMAGEDEF spelled R13/2004 and Separate as two identical case blocks. Removing that redundant break makes its switch text identical to the others. The common switch was compared with the already retained helper, and replacing the seven wrappers with their original bodies reconstructs the entire source fragment byte-for-byte. The same seven-mode table above therefore applies.
+
+| Retained caller | Driver call sites and version profiles |
+|---|---|
+| `sweepImageDefinition` | 7 modes; AC1012, AC1018 and AC1021 selected by mode |
+| `sweepPlotSettings` | 7 modes; AC1012, AC1018 and AC1021 selected by mode |
+| `sweepLayout` | 7 modes; AC1012, AC1018 and AC1021 selected by mode |
+| `sweepDictionary` | 9 calls spanning AC1012, AC1014, AC1015, AC1018 and AC1021 |
+| `sweepDictionaryWithDefault` | 8 calls spanning AC1012, AC1015, AC1018 and AC1021 |
+| `sweepDictionaryVar` | 7 calls spanning AC1012, AC1018 and AC1021 |
+| `sweepGroup` | 7 modes in `indexAndGroupAllocationSweepFailed` |
+
+All 52 original call sites, version/mode choices, fixture data and per-offset clean/calibration/rollback/retry predicates remain in their original order. The functions retain their own harnesses and output diagnostics; this change does not move their failure checks into `sweepTransactionalEncoder`. The original short-circuit order is unchanged.
+
+For an isolated mutation in `/private/tmp/pr106-mline-fixture-dedup`, the `DRW_PlotSettings::encodeDwg` writer catch handler was changed to swap its staged body into the caller before returning failure. No parser or DWG reader was changed. The registered allocation CTest failed immediately after all seven IMAGEDEF modes passed, where its next control is PlotSettings; its own final message is the generic allocation-transaction failure. The writer was restored byte-for-byte, touched and rebuilt, after which the registered test passed. A first immediate restoration attempt retained the mutant object due to timestamp granularity; a later forced rebuild compiled the restored writer before the passing run. The mutant CTest log SHA-256 is `5b759563e65766236f9ed898a2aea4dd157f922528b7ee00024c888cbe52fe71`; the passing restored log SHA-256 is `245ca70fb954bf45e2781e7bcac83284ff6fc5ba81d6fa49862c9c152677b4f8`. The temporary logs may not persist. This is one PlotSettings rollback mutation for the shared selector group, not separate mutation proof for each record, version or stream mode.
+
+With unrelated working-tree content held constant, the ten-line normalized duplicate-window scan across tracked tests changed from 18,987 out of 474,178 normalized lines to 18,844 out of 474,071. These are local comparison figures, not immutable historical baseline totals.
+
+For the pair-return consolidation, `libdxfrw_dwg_object_encoder_allocation_retry` passed in the normal and ASan/UBSan worktree builds (0.56 s and 2.78 s respectively). The split manifest verifier preserved 86 other function bodies and explicitly names the seven changed callers.

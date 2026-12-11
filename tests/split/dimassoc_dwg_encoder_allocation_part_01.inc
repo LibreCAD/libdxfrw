@@ -363,34 +363,10 @@ bool sweepImageDefinition(ImageDefinitionStreams mode) {
     seed(cleanBody, cleanStrings, cleanHandles);
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
     const auto cleanOutputs = outputs(cleanBody, cleanStrings, cleanHandles);
     if (!definition.encodeDwg(version, &cleanBody, cleanOutputs.first,
@@ -506,31 +482,10 @@ bool sweepPlotSettings(ImageDefinitionStreams mode) {
     seed(cleanBody, cleanStrings, cleanHandles);
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
     const auto cleanOutputs = outputs(cleanBody, cleanStrings, cleanHandles);
     if (!settings.encodeDwg(version, &cleanBody, cleanOutputs.first,
@@ -666,31 +621,10 @@ bool sweepLayout(ImageDefinitionStreams mode) {
     const LayoutProbe layout = makeLayout();
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
 
     dwgBufferW cleanBody(&codec), cleanStrings(&codec), cleanHandles(&codec);
@@ -773,31 +707,10 @@ bool sweepDictionary(DRW::Version version, ImageDefinitionStreams mode) {
     const DictionaryProbe dictionary = makeDictionary();
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
 
     dwgBufferW cleanBody(&codec), cleanStrings(&codec), cleanHandles(&codec);
@@ -877,31 +790,10 @@ bool sweepDictionaryWithDefault(DRW::Version version,
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
 
     dwgBufferW cleanBody(&codec), cleanStrings(&codec), cleanHandles(&codec);
@@ -975,31 +867,10 @@ bool sweepDictionaryVar(DRW::Version version, ImageDefinitionStreams mode) {
     variable.m_value = "ACAD_VARIABLE_VALUE_WITH_HEAP_BACKED_TEXT";
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
 
     dwgBufferW cleanBody(&codec), cleanStrings(&codec), cleanHandles(&codec);
@@ -1236,31 +1107,10 @@ bool sweepGroup(ImageDefinitionStreams mode) {
     seed(cleanBody, cleanStrings, cleanHandles);
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return std::pair<dwgBufferW*, dwgBufferW*>(stringOutput, handleOutput);
+        const EncoderOutputs selected =
+            selectImageDefinitionStreams(mode, body, strings, handles);
+        return std::pair<dwgBufferW*, dwgBufferW*>(
+            selected.stringStream, selected.handleStream);
     };
     const auto cleanOutputs = outputs(cleanBody, cleanStrings, cleanHandles);
     if (!group.encodeDwg(version, &cleanBody, cleanOutputs.first,
