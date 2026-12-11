@@ -1131,13 +1131,9 @@ template<typename SourceInventoryContext>
 bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryContext& graphContext) {
     auto& sourceInventoryState = std::get<3>(graphContext);
     auto& data = std::get<0>(graphContext);
-    auto& includeNamedObjectRoot = std::get<1>(graphContext);
     auto& inventoryFamily = std::get<2>(graphContext);
     auto& reject = std::get<4>(graphContext);
     auto& examineSourceRecord = std::get<5>(graphContext);
-    auto& examineEdge = std::get<6>(graphContext);
-    auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
-    auto& dictionaries = std::get<0>(sourceInventoryState);
     auto& dynamicBlockObjectsByHandle = std::get<12>(sourceInventoryState);
     auto& plotSettings = std::get<34>(sourceInventoryState);
     auto& rasterVariables = std::get<35>(sourceInventoryState);
@@ -1148,14 +1144,7 @@ bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryConte
     auto& blockRepresentationData = std::get<40>(sourceInventoryState);
     auto& sourceHandles = std::get<42>(sourceInventoryState);
     auto& selectedAcdsHistoryOwners = std::get<43>(sourceInventoryState);
-    auto& sourceEntityHandles = std::get<44>(sourceInventoryState);
-    auto& imageDefinitionOwners = std::get<48>(sourceInventoryState);
-    auto& generatedDictionaryOwners = std::get<49>(sourceInventoryState);
-    auto& sourceImageReactors = std::get<50>(sourceInventoryState);
-    auto& rootedImageDictionary = std::get<51>(sourceInventoryState);
     auto& backgroundHandles = std::get<53>(sourceInventoryState);
-    auto& blockDelimiterHandles = std::get<54>(sourceInventoryState);
-    auto& blockRecordHandles = std::get<55>(sourceInventoryState);
     inventoryFamily = "standalone PLOTSETTINGS records";
     for (const DRW_PlotSettings& settings : data->plotSettings) {
         if (!examineSourceRecord())
@@ -1323,6 +1312,28 @@ bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryConte
         backgroundHandles.insert(background.handle);
     }
 
+    return indexExtensionGraphGeneratedOwners(graphContext);
+}
+
+template<typename SourceInventoryContext>
+bool dx_iface::indexExtensionGraphGeneratedOwners(SourceInventoryContext& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& includeNamedObjectRoot = std::get<1>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& examineEdge = std::get<6>(graphContext);
+    auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
+    auto& dictionaries = std::get<0>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
+    auto& sourceEntityHandles = std::get<44>(sourceInventoryState);
+    auto& imageDefinitionOwners = std::get<48>(sourceInventoryState);
+    auto& generatedDictionaryOwners = std::get<49>(sourceInventoryState);
+    auto& sourceImageReactors = std::get<50>(sourceInventoryState);
+    auto& rootedImageDictionary = std::get<51>(sourceInventoryState);
+    auto& blockDelimiterHandles = std::get<54>(sourceInventoryState);
+    auto& blockRecordHandles = std::get<55>(sourceInventoryState);
     inventoryFamily = "BLOCK and ENDBLK delimiter roots";
     const auto indexDelimiter = [&](const DRW_Block& delimiter,
                                     const char* kind) {
