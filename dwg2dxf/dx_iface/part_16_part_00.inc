@@ -101,6 +101,55 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
+bool dx_iface::collectDxfMLineLiveBlock(
+        const dx_ifaceBlock* block,
+        std::unordered_map<std::uint32_t,DxfMLineLiveConsumer>& live,
+        std::size_t& bytes) {
+    if (!block) return true;
+    for (const auto* entity:block->ent) if (entity && entity->eType==DRW::MLINE) {
+        const auto* value=dynamic_cast<const DRW_MLine*>(entity);
+        std::size_t modelBytes=0u;
+        if (!value || typeid(*value)!=typeid(DRW_MLine) || !value->handle || value->handle==DRW::NoHandle
+            || live.size()>=100000u
+            || !estimateTypedEntityRetainedBytes(*value,sizeof(DRW_MLine),modelBytes)
+            || !chargeNamedResourceBytes(bytes,modelBytes)
+            || !chargeNamedResourceBytes(bytes,sizeof(DxfMLineConsumerSource)+sizeof(DxfMLineLiveConsumer)+12u*sizeof(void*))
+            || !live.emplace(value->handle,DxfMLineLiveConsumer{value,block}).second) return false;
+    }
+    return true;
+}
+
+template<typename Visit>
+const DRW_MLineStyle* dx_iface::dxfMLineGeometrySourceStyle(
+        std::uint32_t handle,
+        std::unordered_map<std::uint32_t,DxfMLineGeometrySourceStyle>& geometrySourceStyles,
+        std::size_t& bytes, const Visit& visitProjection) {
+    if (!visitProjection(1u)) return nullptr;
+    const auto cached=geometrySourceStyles.find(handle);
+    if (cached!=geometrySourceStyles.end()) return &cached->second.model;
+    const auto source=m_dxfMLineStyles.find(handle);
+    const auto saved=cData->m_mlineStyleBodyBaselines.find(handle);
+    if (source==m_dxfMLineStyles.end() || !source->second.baseline
+        || !source->second.dictionaryOrigin
+        || saved==cData->m_mlineStyleBodyBaselines.end() || !saved->second
+        || source->second.baseline.get()!=saved->second.get()
+        || source->second.baseline.owner_before(saved->second)
+        || saved->second.owner_before(source->second.baseline)
+        || geometrySourceStyles.size()>=kMaxAdapterBasicTableRecords) return nullptr;
+    const auto& baseline=*saved->second;
+    std::size_t rawBytes=0u,typedBytes=0u,items=0u;
+    if (!estimateRawDxfObjectBytes(baseline,rawBytes)
+        || !estimateMLineStyleTypedBytes(source->second.model,typedBytes,items)
+        || !visitProjection(baseline.groups.size()) || !visitProjection(items)
+        || !chargeNamedResourceBytes(bytes,rawBytes) || !chargeNamedResourceBytes(bytes,typedBytes)
+        || !chargeNamedResourceBytes(bytes,sizeof(DxfMLineGeometrySourceStyle)+16u*sizeof(void*))) return nullptr;
+    DxfMLineGeometrySourceStyle qualified;MlineSlots slots;std::size_t insertion=0u;bool reactor=false;
+    if (!mlineRetargetCoreBody(baseline,reactor)
+        || !decodeMlineBody(baseline,baseline,qualified.model,slots,insertion)
+        || qualified.model.handle!=handle || !mlineRetargetGeometryKnown(qualified.model)) return nullptr;
+    return &geometrySourceStyles.emplace(handle,std::move(qualified)).first->second.model;
+}
+
 bool dx_iface::prepareDxfMLineConsumers(DRW::Version version,bool binary) noexcept {
     m_dxfMLineConsumers.clear();m_dxfMLineConsumerInspected=0u;
     if (!cData) return false;
@@ -113,24 +162,9 @@ bool dx_iface::prepareDxfMLineConsumers(DRW::Version version,bool binary) noexce
         using BlockOrigin=Capture::BlockOriginAudit;
         const auto& captured=cData->m_tableDxfSource;
         std::size_t bytes=0u;
-        struct Live {const DRW_MLine* model;const dx_ifaceBlock* block;};
-        std::unordered_map<std::uint32_t,Live> live;
-        const auto addLive=[&](const dx_ifaceBlock* block) {
-            if (!block) return true;
-            for (const auto* entity:block->ent) if (entity && entity->eType==DRW::MLINE) {
-                const auto* value=dynamic_cast<const DRW_MLine*>(entity);
-                std::size_t modelBytes=0u;
-                if (!value || typeid(*value)!=typeid(DRW_MLine) || !value->handle || value->handle==DRW::NoHandle
-                    || live.size()>=100000u
-                    || !estimateTypedEntityRetainedBytes(*value,sizeof(DRW_MLine),modelBytes)
-                    || !chargeNamedResourceBytes(bytes,modelBytes)
-                    || !chargeNamedResourceBytes(bytes,sizeof(DxfMLineConsumerSource)+sizeof(Live)+12u*sizeof(void*))
-                    || !live.emplace(value->handle,Live{value,block}).second) return false;
-            }
-            return true;
-        };
-        if (!addLive(cData->mBlock)) return false;
-        for (const auto* block:cData->blocks) if (!addLive(block)) return false;
+        std::unordered_map<std::uint32_t,DxfMLineLiveConsumer> live;
+        if (!collectDxfMLineLiveBlock(cData->mBlock,live,bytes)) return false;
+        for (const auto* block:cData->blocks) if (!collectDxfMLineLiveBlock(block,live,bytes)) return false;
         // Keep the common 2D route free of additional physical-source scans.
         if (live.empty()) return true;
         if (version!=cData->sourceVersion) return false;
@@ -154,39 +188,12 @@ bool dx_iface::prepareDxfMLineConsumers(DRW::Version version,bool binary) noexce
             return a.ordinal==b.ordinal && a.beginOffset==b.beginOffset && a.endOffset==b.endOffset
                 && a.ignoredComment==b.ignoredComment;
         };
-        struct GeometrySourceStyle {DRW_MLineStyle model;};
-        std::unordered_map<std::uint32_t,GeometrySourceStyle> geometrySourceStyles;
+        std::unordered_map<std::uint32_t,DxfMLineGeometrySourceStyle> geometrySourceStyles;
         std::size_t projectionWork=0u;
         const auto visitProjection=[&](std::size_t count) {
             if (projectionWork>kMaxAdapterBasicTableItems
                 || count>kMaxAdapterBasicTableItems-projectionWork) return false;
             projectionWork+=count;return true;
-        };
-        const auto geometrySourceStyle=[&](std::uint32_t handle)->const DRW_MLineStyle* {
-            if (!visitProjection(1u)) return nullptr;
-            const auto cached=geometrySourceStyles.find(handle);
-            if (cached!=geometrySourceStyles.end()) return &cached->second.model;
-            const auto source=m_dxfMLineStyles.find(handle);
-            const auto saved=cData->m_mlineStyleBodyBaselines.find(handle);
-            if (source==m_dxfMLineStyles.end() || !source->second.baseline
-                || !source->second.dictionaryOrigin
-                || saved==cData->m_mlineStyleBodyBaselines.end() || !saved->second
-                || source->second.baseline.get()!=saved->second.get()
-                || source->second.baseline.owner_before(saved->second)
-                || saved->second.owner_before(source->second.baseline)
-                || geometrySourceStyles.size()>=kMaxAdapterBasicTableRecords) return nullptr;
-            const auto& baseline=*saved->second;
-            std::size_t rawBytes=0u,typedBytes=0u,items=0u;
-            if (!estimateRawDxfObjectBytes(baseline,rawBytes)
-                || !estimateMLineStyleTypedBytes(source->second.model,typedBytes,items)
-                || !visitProjection(baseline.groups.size()) || !visitProjection(items)
-                || !chargeNamedResourceBytes(bytes,rawBytes) || !chargeNamedResourceBytes(bytes,typedBytes)
-                || !chargeNamedResourceBytes(bytes,sizeof(GeometrySourceStyle)+16u*sizeof(void*))) return nullptr;
-            GeometrySourceStyle qualified;MlineSlots slots;std::size_t insertion=0u;bool reactor=false;
-            if (!mlineRetargetCoreBody(baseline,reactor)
-                || !decodeMlineBody(baseline,baseline,qualified.model,slots,insertion)
-                || qualified.model.handle!=handle || !mlineRetargetGeometryKnown(qualified.model)) return nullptr;
-            return &geometrySourceStyles.emplace(handle,std::move(qualified)).first->second.model;
         };
         struct RetargetStyle {
             DRW_MLineStyle original;
@@ -351,7 +358,7 @@ bool dx_iface::prepareDxfMLineConsumers(DRW::Version version,bool binary) noexce
             // must pass the narrow geometry reprojection below.
             if ((style->second.geometryChanged || style->second.countChanged)
                 && value.styleHandle==original->styleHandle) {
-                const auto* before=geometrySourceStyle(original->styleHandle);
+                const auto* before=dxfMLineGeometrySourceStyle(original->styleHandle,geometrySourceStyles,bytes,visitProjection);
                 const auto variant=[&](const DRW_Variant& a,const DRW_Variant& b) {
                     return standardDwgVariantEqual(a,b,version);
                 };

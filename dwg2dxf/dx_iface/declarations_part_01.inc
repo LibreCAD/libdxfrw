@@ -1383,6 +1383,13 @@
     };
     std::unordered_map<std::uint32_t,DxfMLineConsumerSource> m_dxfMLineConsumers;
     std::uint8_t m_dxfMLineConsumerInspected{0};
+    struct DxfMLineLiveConsumer {const DRW_MLine* model;const dx_ifaceBlock* block;};
+    struct DxfMLineGeometrySourceStyle {DRW_MLineStyle model;};
+    bool collectDxfMLineLiveBlock(const dx_ifaceBlock*,
+        std::unordered_map<std::uint32_t,DxfMLineLiveConsumer>&,std::size_t&);
+    template<typename Visit> const DRW_MLineStyle* dxfMLineGeometrySourceStyle(
+        std::uint32_t,std::unordered_map<std::uint32_t,DxfMLineGeometrySourceStyle>&,
+        std::size_t&,const Visit&);
     bool prepareDxfMLineConsumers(DRW::Version,bool) noexcept;
     bool hasUnchangedDxfMLineConsumers() const noexcept;
     std::uint32_t dxfMLineConsumerOwnerToWrite(const DxfMLineConsumerSource&) const;
