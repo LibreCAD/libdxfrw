@@ -22,6 +22,9 @@ refactored: materialTypedFieldsMatch
 refactored: verifyMaterialCopyAndReset
 refactored: runMaterialCrossEncodingProfiles
 refactored: runMaterialGraphRefusalProfiles
+refactored: TypedMaterialWriter::writeObjects
+refactored: populateTypedMaterialWriter
+refactored: verifyTypedMaterialWriterRefusals
 prelude: 0
 refactored: main
 refactored: verifyLayerCmcDxfExportProfiles
