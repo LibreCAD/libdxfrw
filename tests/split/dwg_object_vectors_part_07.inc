@@ -703,9 +703,8 @@ bool testR2007TableCellTypeReaderCellOverrideVectors(
     return true;
 }
 
-bool testR2007TableCellTypeReaderAtomicPreflightVectors(
-        TestContext& t, TableDwgCodecProbe& table,
-        TableWriterPreflight& preflight) {
+void testAc1018TableCellPreflightRefusals(
+        TestContext& t, TableWriterPreflight& preflight) {
     preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects unsupported version without writing",
         DRW::AC1021,
@@ -876,6 +875,12 @@ bool testR2007TableCellTypeReaderAtomicPreflightVectors(
             cell.m_edgeFlags = 1;
             cell.m_borders[0].m_lineWeight = -1;
         });
+}
+
+bool testR2007TableCellTypeReaderAtomicPreflightVectors(
+        TestContext& t, TableDwgCodecProbe& table,
+        TableWriterPreflight& preflight) {
+    testAc1018TableCellPreflightRefusals(t, preflight);
     preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects a missing BLOCK_RECORD handle without writing",
         DRW::AC1018,

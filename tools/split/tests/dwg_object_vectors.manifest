@@ -19,6 +19,8 @@ refactored: testR2010EmbeddedTableReferenceProfiles
 refactored: testR2010EmbeddedTableRemainingBodyCountBounds
 refactored: verifyR2007TableContentPrimaryValueVector
 refactored: testR2007TableContentObjectVector
+refactored: testAc1018TableCellPreflightRefusals
+refactored: testR2007TableCellTypeReaderAtomicPreflightVectors
 refactored: inspectMLeaderRootWire
 refactored: readMLeaderCmc
 refactored: expectedMLeaderColorMethod
