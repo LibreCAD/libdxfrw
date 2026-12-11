@@ -396,6 +396,44 @@ bool dx_iface::hasCurrentDwgLayerControlSourceProof(
         source, data.m_dwgLayerControlPublication);
 }
 
+void dx_iface::retainAc1021DictionaryVarPublication(
+        const DRW_DwgFramePublication& data) {
+    // This exact-profile observation cannot authorize output. A callback must
+    // occur during the actual class-read attempt, once, on the original reader.
+    if (data.m_version == DRW::AC1021 && data.m_handle == 0x5acu) {
+        const auto reject = [this]() noexcept {
+            cData->m_ac1021DictionaryVarCaptureFailed = true;
+            cData->m_ac1021DictionaryVarPublication = {};
+        };
+        if (cData->m_ac1021DictionaryVarCaptureFailed
+            || cData->m_ac1021DictionaryVarSourceOwner != nullptr
+            || typeid(*this) != typeid(dx_iface)
+            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+            || cData->m_classEvidenceOwner != this
+            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
+            || cData->m_classEvidenceGeneration != cData->importGeneration
+            || data.m_recordName != "DICTIONARYVAR"
+            || data.m_className != "AcDbDictionaryVar"
+            || data.m_encodedType != 504 || data.m_resolvedType != 504
+            || data.m_isEntity || !data.m_isCustomClass
+            || data.m_carrier != DRW_DwgFramePublication::Carrier::TypedAndRaw
+            || !data.m_classStreamOrdinal || !data.m_hasSourceLocation
+            || (data.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile
+                && data.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer)
+            || data.m_numReactors != 1 || data.m_reactorHandles.size() != 1u
+            || !data.m_controlHandles.empty()) {
+            reject();
+        } else {
+            try {
+                cData->m_ac1021DictionaryVarPublication.publication = data;
+                cData->m_ac1021DictionaryVarPublication.generation = cData->importGeneration;
+                cData->m_ac1021DictionaryVarPublication.attempt = m_classEvidenceReadAttempt;
+                cData->m_ac1021DictionaryVarSourceOwner = cData;
+            } catch (...) { reject(); }
+        }
+    }
+}
+
 void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
     if (cData == nullptr || !cData->dwgReadOutcome.attempted)
         return;
@@ -433,40 +471,7 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
     retainAerialDwgTableStylePublication(data);
     retainAerialDwgVisualStylePublication(data);
     retainAerialDwgByBlockMaterialPublication(data);
-    // This exact-profile observation cannot authorize output. A callback must
-    // occur during the actual class-read attempt, once, on the original reader.
-    if (data.m_version == DRW::AC1021 && data.m_handle == 0x5acu) {
-        const auto reject = [this]() noexcept {
-            cData->m_ac1021DictionaryVarCaptureFailed = true;
-            cData->m_ac1021DictionaryVarPublication = {};
-        };
-        if (cData->m_ac1021DictionaryVarCaptureFailed
-            || cData->m_ac1021DictionaryVarSourceOwner != nullptr
-            || typeid(*this) != typeid(dx_iface)
-            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
-            || cData->m_classEvidenceOwner != this
-            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
-            || cData->m_classEvidenceGeneration != cData->importGeneration
-            || data.m_recordName != "DICTIONARYVAR"
-            || data.m_className != "AcDbDictionaryVar"
-            || data.m_encodedType != 504 || data.m_resolvedType != 504
-            || data.m_isEntity || !data.m_isCustomClass
-            || data.m_carrier != DRW_DwgFramePublication::Carrier::TypedAndRaw
-            || !data.m_classStreamOrdinal || !data.m_hasSourceLocation
-            || (data.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile
-                && data.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer)
-            || data.m_numReactors != 1 || data.m_reactorHandles.size() != 1u
-            || !data.m_controlHandles.empty()) {
-            reject();
-        } else {
-            try {
-                cData->m_ac1021DictionaryVarPublication.publication = data;
-                cData->m_ac1021DictionaryVarPublication.generation = cData->importGeneration;
-                cData->m_ac1021DictionaryVarPublication.attempt = m_classEvidenceReadAttempt;
-                cData->m_ac1021DictionaryVarSourceOwner = cData;
-            } catch (...) { reject(); }
-        }
-    }
+    retainAc1021DictionaryVarPublication(data);
     if (typeid(*this) == typeid(dx_iface) && m_classEvidenceReadData == cData
         && m_classEvidenceReadAttempt && cData->importGeneration == cData->m_classEvidenceGeneration
         && data.m_version == DRW::AC1027 && data.m_encodedType == 51) {

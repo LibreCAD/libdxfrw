@@ -1837,6 +1837,8 @@
     void finishAerialMaterialAppIdSource(bool success) noexcept;
     void retainAerialMaterialAppIdPublication(
         const DRW_DwgFramePublication& publication) noexcept;
+    void retainAc1021DictionaryVarPublication(
+        const DRW_DwgFramePublication& publication);
     bool hasQualifiedAerialMaterialAppIdSource() const noexcept;
     bool hasQualifiedMechanicalMaterialAppIdSource() const noexcept;
     bool hasQualifiedMaterialAppIdSource(bool mechanical) const noexcept;
