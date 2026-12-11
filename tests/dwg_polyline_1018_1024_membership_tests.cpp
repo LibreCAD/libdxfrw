@@ -21,25 +21,7 @@
 void drwThrowNextAc1021PolylineForTest();
 void drwThrowNextAc1021PolylineLateForTest();
 
-class DrwEntityEncodeTestAccess {
-public:
-    static void seed(DRW_Entity& value) {
-        value.dwgEedLayerWriteRefs.push_back({7u, 0x1234u, 0x123456789ABCDEF0ULL, true});
-        value.dwgEedAppIdWriteRefs.push_back({9u, 0x2345u, 0xFEDCBA9876543210ULL, true});
-    }
-    static bool preserved(const DRW_Entity& value) {
-        return value.dwgEedLayerWriteRefs.size() == 1u
-            && value.dwgEedAppIdWriteRefs.size() == 1u
-            && value.dwgEedLayerWriteRefs[0].indexInExtData == 7u
-            && value.dwgEedLayerWriteRefs[0].handleRef == 0x1234u
-            && value.dwgEedLayerWriteRefs[0].rawHandleRef == 0x123456789ABCDEF0ULL
-            && value.dwgEedLayerWriteRefs[0].useRawHandleRef
-            && value.dwgEedAppIdWriteRefs[0].indexInExtData == 9u
-            && value.dwgEedAppIdWriteRefs[0].handleRef == 0x2345u
-            && value.dwgEedAppIdWriteRefs[0].rawHandleRef == 0xFEDCBA9876543210ULL
-            && value.dwgEedAppIdWriteRefs[0].useRawHandleRef;
-    }
-};
+#include "support/dwg_polyline_eed_test_access.h"
 
 class DwgBlockRecordXrefWireTestAccess {
 public:
@@ -361,16 +343,7 @@ public:
     bool targetChild {true}, registered {false}, wrotePolyline {false}, wroteGroup {false}, threeD {false}, reciprocal {false};
 };
 
-class GroupReader final : public LC3CompatCheck {
-public:
-    void addGroup(const DRW_Group& group) override {
-        if (group.handle == 0x900u
-            && group.parentHandle == DRW::DwgAcadGroupDictionaryHandle
-            && group.m_entityHandles == std::vector<std::uint32_t>{0x451u})
-            parentGroup = true;
-    }
-    bool parentGroup {false};
-};
+#include "support/dwg_polyline_group_reader.h"
 
 int main() {
     for (const auto version : {DRW::AC1018, DRW::AC1024}) for (const bool late : {false, true}) {

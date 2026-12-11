@@ -1238,6 +1238,9 @@ EXTRA_DIST = \
     tests/style_font_controls.h \
     tests/sun_owner_override_allocation_tests.cpp \
     tests/sunstudy_objects_allocation_tests.cpp \
+    tests/support/dwg_polyline_eed_test_access.h \
+    tests/support/dwg_polyline_exception_adapter.h \
+    tests/support/dwg_polyline_group_reader.h \
     tests/support/dwg_source_verifiers.cpp \
     tests/support/dwg_source_verifiers.h \
     tests/symbol_origin_controls.h \
