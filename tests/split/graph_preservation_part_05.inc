@@ -835,13 +835,13 @@ t.expect(wrongTypeFaceLoopOwnerParsedAndProjected
 
 }
 
-void testAcisRootedBodyProjectionCoedgeCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+void testAcisEdgeUseIndexCases(
+        TestContext& t, const AcisRootedBodyProjectionContext& context) {
     const AcisGraphFixture& complexFixture = context.fixture;
     const SyntheticAcisBody& root = context.root;
     const int secondCoedge = context.secondCoedge;
     const int thirdCoedge = context.thirdCoedge;
     const int fourthCoedge = context.fourthCoedge;
-    const int secondEdge = context.secondEdge;
     const AcisGraphFixture& matchingPartnerEdgeFixture = context.matchingPartnerEdgeFixture;
 AcisGraphFixture missingStartVertexFixture = complexFixture;
 missingStartVertexFixture.link(root.edge, 1u, -1);
@@ -1048,6 +1048,12 @@ t.expect(missingEdgeCoedgeBacklinkParsed
              && missingEdgeCoedgeBacklinkProjected
              && missingEdgeCoedgeBacklinkObserved,
          "SAB 21800 parser-fed missing coedge back-link remains a known projection gap");
+}
+
+void testAcisMissingFaceAndEndpointCases(
+        TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
 AcisGraphFixture missingFaceShellFixture = complexFixture;
 missingFaceShellFixture.link(root.face, 3u, -1);
 const std::vector<std::uint8_t> missingFaceShellBytes =
@@ -1148,6 +1154,17 @@ const bool missingEdgeEndpointObserved = missingEdgeEndpointProjected
         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps;
 t.expect(missingEdgeEndpointObserved,
          "ACIS parser-fed face-loop projection preserves an unresolved edge endpoint as a known gap");
+}
+
+void testAcisRootedBodyProjectionCoedgeCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const SyntheticAcisBody& root = context.root;
+    const int secondCoedge = context.secondCoedge;
+    const int thirdCoedge = context.thirdCoedge;
+    const int fourthCoedge = context.fourthCoedge;
+    const int secondEdge = context.secondEdge;
+testAcisEdgeUseIndexCases(t, context);
+testAcisMissingFaceAndEndpointCases(t, context);
 AcisGraphFixture missingCoedgePreviousFixture = complexFixture;
 missingCoedgePreviousFixture.link(root.coedge, 2u, -1);
 const std::vector<std::uint8_t> missingCoedgePreviousBytes =
