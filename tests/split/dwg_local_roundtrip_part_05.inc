@@ -1,69 +1,9 @@
 namespace {
-bool runDxfTypedAcdsPrimitiveRoundTrip(
-    bool binary, const std::filesystem::path& directory, bool keepOutput,
-    int cmcMutation = 0, bool historylessCompanion = false,
-    DRW::Version targetVersion = DRW::AC1027, bool torus = false,
-    int torusMutation = 0, bool explicitNullPlotStyle = false) {
-    if (targetVersion != DRW::AC1027 && targetVersion != DRW::AC1032) return false;
-    const std::filesystem::path output = directory /
-        (std::string("libdxfrw-ac1027-typed-acds-")
-         + (torus ? "torus-" : "box-")
-         + (binary ? "binary" : "ascii")
-         + (targetVersion == DRW::AC1032 ? "-AC1032" : "")
-         + (historylessCompanion ? "-historyless-companion" : "")
-         + (cmcMutation == 0 ? "" : "-cmc-refusal-"
-            + std::to_string(cmcMutation)) + ".dxf");
-    std::error_code ec;
-    std::filesystem::remove(output, ec);
-
-    constexpr std::uint32_t modelerHandle = 0xFC20u;
-    constexpr std::uint32_t historyHandle = 0xFC21u;
-    constexpr std::uint32_t graphHandle = 0xFC22u;
-    constexpr std::uint32_t boxHandle = 0xFC23u;
-    constexpr std::uint32_t materialHandle = 0x96u;
-    const std::vector<std::uint8_t> payload = makeLocalSabCarrierToken(0x21u);
-
-    dx_data source;
-    if (explicitNullPlotStyle) {
-        // Keep the ACDS/MATERIAL graph test independent of the separate
-        // strict replay profile for a nonzero default plot-style reference.
-        DRW_Layer layer;
-        layer.name = "0";
-        layer.handlePlotS = "0";
-        source.layers.push_back(layer);
-    }
-    auto* modeler = new DRW_ModelerGeometry(DRW::E3DSOLID);
-    modeler->handle = modelerHandle;
-    modeler->m_modelerVersion = 2;
-    modeler->m_dwgSourceVersion = targetVersion;
-    setLocallyAuthoredModelerShell(*modeler);
-    modeler->m_hasModelerData = true;
-    modeler->m_historyHandle = historyHandle;
-    modeler->setHasDataStorageBinaryData(true);
-    modeler->hasDataStorageRecord = true;
-    modeler->dataStorageHandle = modelerHandle;
-    modeler->dataStorageHandleKey = "FC20";
-    modeler->dataStorageSchemaIndex = 5u;
-    modeler->dataStorageData = payload;
-    source.mBlock->ent.push_back(modeler);
-    source.dataStorageSections.push_back(
-        makeLocalAcadSharpDataStorageSection(modelerHandle, payload));
-    source.dataStorageSections.front().m_version = targetVersion;
-    DRW_ModelerGeometry* companion = nullptr;
-    std::vector<std::uint8_t> companionPayload = payload;
-    companionPayload.back() ^= 1u;
-    if (historylessCompanion) {
-        companion = new DRW_ModelerGeometry(*modeler);
-        companion->handle = 0xFC24u;
-        companion->m_historyHandle = 0u;
-        companion->dataStorageHandle = companion->handle;
-        companion->dataStorageHandleKey = "FC24";
-        companion->dataStorageData = companionPayload;
-        source.mBlock->ent.push_back(companion);
-        const auto second = makeLocalAcadSharpDataStorageSection(companion->handle, companionPayload);
-        source.dataStorageSections.front().records.push_back(second.records.front());
-    }
-
+void populateLocalAcshPrimitiveGraph(
+        dx_data& source, std::uint32_t modelerHandle,
+        std::uint32_t historyHandle, std::uint32_t graphHandle,
+        std::uint32_t boxHandle, std::uint32_t materialHandle,
+        bool torus, int torusMutation, int cmcMutation) {
     source.dwgClassCoverage.m_status =
         DRW_DwgClassCoverageStatus::FinalizedComplete;
     source.dwgClassCoverage.m_complete = true;
@@ -181,6 +121,77 @@ bool runDxfTypedAcdsPrimitiveRoundTrip(
             source.materials.push_back(std::move(material));
         }
     }
+
+}
+
+bool runDxfTypedAcdsPrimitiveRoundTrip(
+    bool binary, const std::filesystem::path& directory, bool keepOutput,
+    int cmcMutation = 0, bool historylessCompanion = false,
+    DRW::Version targetVersion = DRW::AC1027, bool torus = false,
+    int torusMutation = 0, bool explicitNullPlotStyle = false) {
+    if (targetVersion != DRW::AC1027 && targetVersion != DRW::AC1032) return false;
+    const std::filesystem::path output = directory /
+        (std::string("libdxfrw-ac1027-typed-acds-")
+         + (torus ? "torus-" : "box-")
+         + (binary ? "binary" : "ascii")
+         + (targetVersion == DRW::AC1032 ? "-AC1032" : "")
+         + (historylessCompanion ? "-historyless-companion" : "")
+         + (cmcMutation == 0 ? "" : "-cmc-refusal-"
+            + std::to_string(cmcMutation)) + ".dxf");
+    std::error_code ec;
+    std::filesystem::remove(output, ec);
+
+    constexpr std::uint32_t modelerHandle = 0xFC20u;
+    constexpr std::uint32_t historyHandle = 0xFC21u;
+    constexpr std::uint32_t graphHandle = 0xFC22u;
+    constexpr std::uint32_t boxHandle = 0xFC23u;
+    constexpr std::uint32_t materialHandle = 0x96u;
+    const std::vector<std::uint8_t> payload = makeLocalSabCarrierToken(0x21u);
+
+    dx_data source;
+    if (explicitNullPlotStyle) {
+        // Keep the ACDS/MATERIAL graph test independent of the separate
+        // strict replay profile for a nonzero default plot-style reference.
+        DRW_Layer layer;
+        layer.name = "0";
+        layer.handlePlotS = "0";
+        source.layers.push_back(layer);
+    }
+    auto* modeler = new DRW_ModelerGeometry(DRW::E3DSOLID);
+    modeler->handle = modelerHandle;
+    modeler->m_modelerVersion = 2;
+    modeler->m_dwgSourceVersion = targetVersion;
+    setLocallyAuthoredModelerShell(*modeler);
+    modeler->m_hasModelerData = true;
+    modeler->m_historyHandle = historyHandle;
+    modeler->setHasDataStorageBinaryData(true);
+    modeler->hasDataStorageRecord = true;
+    modeler->dataStorageHandle = modelerHandle;
+    modeler->dataStorageHandleKey = "FC20";
+    modeler->dataStorageSchemaIndex = 5u;
+    modeler->dataStorageData = payload;
+    source.mBlock->ent.push_back(modeler);
+    source.dataStorageSections.push_back(
+        makeLocalAcadSharpDataStorageSection(modelerHandle, payload));
+    source.dataStorageSections.front().m_version = targetVersion;
+    DRW_ModelerGeometry* companion = nullptr;
+    std::vector<std::uint8_t> companionPayload = payload;
+    companionPayload.back() ^= 1u;
+    if (historylessCompanion) {
+        companion = new DRW_ModelerGeometry(*modeler);
+        companion->handle = 0xFC24u;
+        companion->m_historyHandle = 0u;
+        companion->dataStorageHandle = companion->handle;
+        companion->dataStorageHandleKey = "FC24";
+        companion->dataStorageData = companionPayload;
+        source.mBlock->ent.push_back(companion);
+        const auto second = makeLocalAcadSharpDataStorageSection(companion->handle, companionPayload);
+        source.dataStorageSections.front().records.push_back(second.records.front());
+    }
+
+    populateLocalAcshPrimitiveGraph(source, modelerHandle, historyHandle,
+        graphHandle, boxHandle, materialHandle, torus, torusMutation,
+        cmcMutation);
 
     const auto verifyCompanion = [&](const dx_data& data) {
         if (data.rawDxfSections.size() != 1u || data.evaluationGraphs.size() != 1u) return false;

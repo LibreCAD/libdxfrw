@@ -8,6 +8,8 @@ refactored: verifyLocalDwgReadEntityProfiles
 refactored: verifyLocalDwgReadObjectProfiles
 refactored: runLocalDwgVersionRoundTrips
 prelude: 0
+refactored: populateLocalAcshPrimitiveGraph
+refactored: runDxfTypedAcdsPrimitiveRoundTrip
 limit: 2500
 tests/split/dwg_local_roundtrip_part_00.inc: 1-2182
 tests/split/dwg_local_roundtrip_part_01.inc: 2183-4038
