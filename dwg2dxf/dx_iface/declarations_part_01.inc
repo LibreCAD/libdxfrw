@@ -908,6 +908,8 @@
     template<typename SourceInventoryContext>
     bool indexExtensionGraphRootAndOwnedRecords(SourceInventoryContext& graphContext);
     template<typename SourceInventoryContext>
+    bool indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryContext& graphContext);
+    template<typename SourceInventoryContext>
     bool indexExtensionGraphNamedResourceRecords(SourceInventoryContext& graphContext);
     template<typename SourceInventoryContext>
     bool indexExtensionGraphStyleResourceRecords(SourceInventoryContext& graphContext);

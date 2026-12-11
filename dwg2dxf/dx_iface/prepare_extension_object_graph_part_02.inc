@@ -191,33 +191,17 @@ template<typename SourceInventoryContext>
 bool dx_iface::indexExtensionGraphRootAndOwnedRecords(SourceInventoryContext& graphContext) {
     auto& sourceInventoryState = std::get<3>(graphContext);
     auto& allowDxfAssociativeTraversal = std::get<59>(sourceInventoryState);
-    auto& headerPlotStyleHandle = std::get<8>(graphContext);
-    auto& hasNonNullHeaderPlotStyle = std::get<9>(graphContext);
     auto& data = std::get<0>(graphContext);
     auto& includeNamedObjectRoot = std::get<1>(graphContext);
     auto& inventoryFamily = std::get<2>(graphContext);
     auto& reject = std::get<4>(graphContext);
     auto& examineSourceRecord = std::get<5>(graphContext);
-    auto& examineEdge = std::get<6>(graphContext);
-    auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
-    auto& dictionaries = std::get<0>(sourceInventoryState);
-    auto& sortEntsOutput = std::get<1>(sourceInventoryState);
-    auto& groups = std::get<2>(sourceInventoryState);
-    auto& dictionariesWithDefault = std::get<3>(sourceInventoryState);
-    auto& placeholders = std::get<4>(sourceInventoryState);
-    auto& rawDictionariesWithDefault = std::get<5>(sourceInventoryState);
-    auto& rawPlaceholders = std::get<6>(sourceInventoryState);
-    auto& materials = std::get<8>(sourceInventoryState);
-    auto& underlayDefinitions = std::get<9>(sourceInventoryState);
     auto& associativeRecords = std::get<10>(sourceInventoryState);
     auto& dimensionAssociations = std::get<11>(sourceInventoryState);
     auto& associativeEntityTargets = std::get<13>(sourceInventoryState);
-    auto& dbColors = std::get<41>(sourceInventoryState);
     auto& sourceHandles = std::get<42>(sourceInventoryState);
     auto& layerHandles = std::get<45>(sourceInventoryState);
     auto& linetypeHandles = std::get<46>(sourceInventoryState);
-    auto& groupReferenceHandles = std::get<47>(sourceInventoryState);
-    auto& rootedGroupDictionary = std::get<52>(sourceInventoryState);
     if (includeNamedObjectRoot && data->hasNamedObjectDictionary) {
         inventoryFamily = "named-object dictionary root";
         const std::uint32_t rootHandle =
@@ -340,6 +324,34 @@ bool dx_iface::indexExtensionGraphRootAndOwnedRecords(SourceInventoryContext& gr
                 return false;
         }
     }
+    return indexExtensionGraphDictionaryAndOwnedRecords(graphContext);
+}
+
+template<typename SourceInventoryContext>
+bool dx_iface::indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryContext& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& headerPlotStyleHandle = std::get<8>(graphContext);
+    auto& hasNonNullHeaderPlotStyle = std::get<9>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& includeNamedObjectRoot = std::get<1>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& examineEdge = std::get<6>(graphContext);
+    auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
+    auto& dictionaries = std::get<0>(sourceInventoryState);
+    auto& sortEntsOutput = std::get<1>(sourceInventoryState);
+    auto& groups = std::get<2>(sourceInventoryState);
+    auto& dictionariesWithDefault = std::get<3>(sourceInventoryState);
+    auto& placeholders = std::get<4>(sourceInventoryState);
+    auto& rawDictionariesWithDefault = std::get<5>(sourceInventoryState);
+    auto& rawPlaceholders = std::get<6>(sourceInventoryState);
+    auto& materials = std::get<8>(sourceInventoryState);
+    auto& underlayDefinitions = std::get<9>(sourceInventoryState);
+    auto& dbColors = std::get<41>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
+    auto& groupReferenceHandles = std::get<47>(sourceInventoryState);
+    auto& rootedGroupDictionary = std::get<52>(sourceInventoryState);
     inventoryFamily = "DICTIONARY records";
     for (const DRW_Dictionary& dictionary : data->dictionaries) {
         if (!examineSourceRecord())
