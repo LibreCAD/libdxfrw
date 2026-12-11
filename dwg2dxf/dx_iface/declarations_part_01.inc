@@ -924,6 +924,8 @@
     template<typename GraphContext>
     bool validateExtensionGraphXRecordOutputReferences(GraphContext& graphContext);
     template<typename GraphContext>
+    bool validateExtensionGraphNamedRecordOwners(GraphContext& graphContext);
+    template<typename GraphContext>
     bool validateExtensionGraphRemainingOutputClosure(GraphContext& graphContext);
     template<typename GraphContext>
     bool captureExtensionGraphOutputSources(GraphContext& graphContext);

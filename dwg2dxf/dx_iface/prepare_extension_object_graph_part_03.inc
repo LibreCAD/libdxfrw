@@ -421,36 +421,20 @@ bool dx_iface::validateExtensionGraphXRecordOutputReferences(GraphContext& graph
 }
 
 template<typename GraphContext>
-bool dx_iface::validateExtensionGraphRemainingOutputClosure(GraphContext& graphContext) {
-    auto& data = std::get<0>(graphContext);
-    auto& includeNamedObjectRoot = std::get<1>(graphContext);
-    auto& inventoryFamily = std::get<2>(graphContext);
+bool dx_iface::validateExtensionGraphNamedRecordOwners(GraphContext& graphContext) {
     auto& reject = std::get<5>(graphContext);
     auto& examineEdge = std::get<6>(graphContext);
-    auto& examineSourceRecord = std::get<7>(graphContext);
     auto& hasParent = std::get<11>(graphContext);
     auto& graphState = std::get<3>(graphContext);
-    auto& sourceInventoryState = std::get<4>(graphContext);
-    auto& cellStyleMaps = std::get<25>(graphState);
-    auto& dbColors = std::get<37>(graphState);
     auto& detailViewStyles = std::get<26>(graphState);
-    auto& dictionaries = std::get<0>(graphState);
     auto& dictionaryVars = std::get<13>(graphState);
-    auto& materials = std::get<7>(graphState);
     auto& mleaderStyles = std::get<19>(graphState);
     auto& mlineStyles = std::get<17>(graphState);
     auto& plotSettings = std::get<30>(graphState);
     auto& renderSettings = std::get<34>(graphState);
     auto& scales = std::get<15>(graphState);
     auto& sectionViewStyles = std::get<28>(graphState);
-    auto& selectedAcdsHistoryOwners = std::get<43>(sourceInventoryState);
-    auto& sourceHandles = std::get<42>(sourceInventoryState);
-    auto& tableStyleExtensionOwners = std::get<75>(graphState);
     auto& tableStyles = std::get<23>(graphState);
-    auto& visitedCellStyleMaps = std::get<54>(graphState);
-    auto& visitedDbColors = std::get<64>(graphState);
-    auto& visitedMaterials = std::get<63>(graphState);
-    auto& visitedTableStyles = std::get<53>(graphState);
     auto& visualStyles = std::get<21>(graphState);
     for (std::uint32_t handle : m_extensionDictionaryVarHandles) {
         const auto source = dictionaryVars.find(handle);
@@ -602,6 +586,34 @@ bool dx_iface::validateExtensionGraphRemainingOutputClosure(GraphContext& graphC
                     + std::to_string(handle) + " parent="
                     + std::to_string(settings->parentHandle));
     }
+    return true;
+}
+
+template<typename GraphContext>
+bool dx_iface::validateExtensionGraphRemainingOutputClosure(GraphContext& graphContext) {
+    auto& data = std::get<0>(graphContext);
+    auto& includeNamedObjectRoot = std::get<1>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<5>(graphContext);
+    auto& examineEdge = std::get<6>(graphContext);
+    auto& examineSourceRecord = std::get<7>(graphContext);
+    auto& hasParent = std::get<11>(graphContext);
+    auto& graphState = std::get<3>(graphContext);
+    auto& sourceInventoryState = std::get<4>(graphContext);
+    auto& cellStyleMaps = std::get<25>(graphState);
+    auto& dbColors = std::get<37>(graphState);
+    auto& dictionaries = std::get<0>(graphState);
+    auto& materials = std::get<7>(graphState);
+    auto& selectedAcdsHistoryOwners = std::get<43>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
+    auto& tableStyleExtensionOwners = std::get<75>(graphState);
+    auto& tableStyles = std::get<23>(graphState);
+    auto& visitedCellStyleMaps = std::get<54>(graphState);
+    auto& visitedDbColors = std::get<64>(graphState);
+    auto& visitedMaterials = std::get<63>(graphState);
+    auto& visitedTableStyles = std::get<53>(graphState);
+    if (!validateExtensionGraphNamedRecordOwners(graphContext))
+        return false;
     if (data->dataStorageSections.empty()) {
         inventoryFamily = "EvaluationGraph owner references";
         const auto hasEvaluationGraphOwner = [&hasParent, data](
