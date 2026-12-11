@@ -1238,6 +1238,7 @@ EXTRA_DIST = \
     tests/style_font_controls.h \
     tests/sun_owner_override_allocation_tests.cpp \
     tests/sunstudy_objects_allocation_tests.cpp \
+    tests/support/attempt_counted_allocation_failure.h \
     tests/support/dwg_ac1021_geometry_wire_test_helpers.h \
     tests/support/dwg_ac1024_mleader_count_test_helpers.h \
     tests/support/dwg_polyline_eed_test_access.h \
