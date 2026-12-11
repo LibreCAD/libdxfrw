@@ -967,9 +967,9 @@ bool dx_iface::writeObjectsStyleRecords(const char*& objectWritePhase, std::uint
         return true;
 }
 
-bool dx_iface::writeObjectsRemainingRecords(const char*& objectWritePhase) {
-        objectWritePhase = "proxy records";
-        std::unordered_set<std::uint32_t> rawProxyHandles;
+bool dx_iface::writeObjectsProxyAndAcdsRecords(
+        const char*& objectWritePhase,
+        std::unordered_set<std::uint32_t>& rawProxyHandles) {
         for (DRW_RawDxfObject& object : cData->rawProxyObjects) {
             if (object.handle == 0
                 || !rawProxyHandles.insert(object.handle).second
@@ -1025,6 +1025,63 @@ bool dx_iface::writeObjectsRemainingRecords(const char*& objectWritePhase) {
                 }
             }
         }
+    return true;
+}
+
+bool dx_iface::writeObjectsFieldAndTableContentRecords(
+        const char*& objectWritePhase,
+        std::unordered_set<std::uint32_t>& tableFieldHandles) {
+        if (!cData->fields.empty()) {
+            if (!hasTableContentFieldOutputProfile(
+                    *cData, dxfW->getVersion())) {
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+            try {
+                tableFieldHandles.reserve(cData->fields.size());
+                for (const DRW_Field& field : cData->fields) {
+                    if (!tableFieldHandles.insert(field.handle).second) {
+                        dxfW->writeRawDxfObject(nullptr);
+                        return false;
+                    }
+                }
+            } catch (...) {
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+            for (DRW_Field& field : cData->fields) {
+                if (!dxfW->writeField(&field))
+                    return false;
+            }
+            for (DRW_FieldList& fieldList : cData->fieldLists) {
+                if (!dxfW->writeFieldList(&fieldList))
+                    return false;
+            }
+        }
+        objectWritePhase = "TABLECONTENT records";
+        for (DRW_TableContentObject& content : cData->tableContents) {
+            if (!tableContentDirectReferencesClosed(
+                    content, tableFieldHandles)) {
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+            if (!dxfW->writeTableContent(&content))
+                return false;
+        }
+        objectWritePhase = "TABLEGEOMETRY records";
+        for (DRW_TableGeometry& geometry : cData->tableGeometries) {
+            if (!dxfW->writeTableGeometry(&geometry))
+                return false;
+        }
+    return true;
+}
+
+bool dx_iface::writeObjectsRemainingRecords(const char*& objectWritePhase) {
+        objectWritePhase = "proxy records";
+        std::unordered_set<std::uint32_t> rawProxyHandles;
+        if (!writeObjectsProxyAndAcdsRecords(
+                objectWritePhase, rawProxyHandles))
+            return false;
         objectWritePhase = "MATERIAL records";
         for (const std::uint32_t handle : m_extensionMaterialHandles) {
             std::size_t matches = 0u;
@@ -1122,48 +1179,9 @@ bool dx_iface::writeObjectsRemainingRecords(const char*& objectWritePhase) {
         }
         objectWritePhase = "FIELD and FIELDLIST records";
         std::unordered_set<std::uint32_t> tableFieldHandles;
-        if (!cData->fields.empty()) {
-            if (!hasTableContentFieldOutputProfile(
-                    *cData, dxfW->getVersion())) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            try {
-                tableFieldHandles.reserve(cData->fields.size());
-                for (const DRW_Field& field : cData->fields) {
-                    if (!tableFieldHandles.insert(field.handle).second) {
-                        dxfW->writeRawDxfObject(nullptr);
-                        return false;
-                    }
-                }
-            } catch (...) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            for (DRW_Field& field : cData->fields) {
-                if (!dxfW->writeField(&field))
-                    return false;
-            }
-            for (DRW_FieldList& fieldList : cData->fieldLists) {
-                if (!dxfW->writeFieldList(&fieldList))
-                    return false;
-            }
-        }
-        objectWritePhase = "TABLECONTENT records";
-        for (DRW_TableContentObject& content : cData->tableContents) {
-            if (!tableContentDirectReferencesClosed(
-                    content, tableFieldHandles)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            if (!dxfW->writeTableContent(&content))
-                return false;
-        }
-        objectWritePhase = "TABLEGEOMETRY records";
-        for (DRW_TableGeometry& geometry : cData->tableGeometries) {
-            if (!dxfW->writeTableGeometry(&geometry))
-                return false;
-        }
+        if (!writeObjectsFieldAndTableContentRecords(
+                objectWritePhase, tableFieldHandles))
+            return false;
         objectWritePhase = "associative records";
         if (m_dxfAssociativeReplayPrepared) {
             for (DxfAssociativeReplaySource& source :
