@@ -519,6 +519,235 @@ void testTypedDataLinkWriter(TestContext& t) {
     }
 }
 
+void populateTableContentBlockGrid(
+        dx_data& source, const std::array<std::uint32_t, 2>& blockRecordHandles,
+        std::uint32_t attributeDefinitionHandle,
+        const std::array<std::string, 2>& blockNames) {
+    for (std::size_t index = 0; index < blockNames.size(); ++index) {
+        DRW_Block_Record record;
+        record.handle = blockRecordHandles[index];
+        record.parentHandle = 0x1u;
+        record.name = blockNames[index];
+        source.blockRecords.push_back(record);
+
+        auto* block = new dx_ifaceBlock();
+        block->handle = static_cast<std::uint32_t>(0x820u + index);
+        block->parentHandle = record.handle;
+        block->name = record.name;
+        if (index == 0u) {
+            auto* definition = new DRW_Attdef();
+            definition->handle = attributeDefinitionHandle;
+            definition->parentHandle = record.handle;
+            definition->tag = "GRID_BLOCK_A_TAG";
+            definition->text = "grid block default";
+            block->ent.push_back(definition);
+        }
+        source.blocks.push_back(block);
+    }
+
+    DRW_TableContentObject table;
+    table.handle = 0x830u;
+    table.m_parseComplete = true;
+    table.m_semanticContentComplete = true;
+    table.m_content.m_name = "block content grid";
+    table.m_content.m_description =
+        "block-backed cells with a mixed scalar prefix and attribute";
+    table.m_content.m_columns.resize(2u);
+    table.m_content.m_columns[0].m_name = "Left";
+    table.m_content.m_columns[1].m_name = "Right";
+    table.m_content.m_rows.resize(2u);
+    for (DRW_TableRow& row : table.m_content.m_rows)
+        row.m_cells.resize(2u);
+    const auto setBlockCell = [&table](std::size_t row,
+            std::size_t column, std::uint32_t blockRecord) {
+        DRW_TableCellContent content;
+        content.m_type = 4;
+        content.m_handle = blockRecord;
+        table.m_content.m_rows[row].m_cells[column].m_contents.push_back(
+            std::move(content));
+    };
+    const auto setTextCell = [&table](std::size_t row,
+            std::size_t column, const std::string& text) {
+        DRW_TableCellContent content;
+        content.m_type = 1;
+        content.m_text = text;
+        content.m_value.m_dataType = 4;
+        content.m_value.m_value.addString(1, text);
+        table.m_content.m_rows[row].m_cells[column].m_contents.push_back(
+            std::move(content));
+    };
+    setTextCell(0u, 0u, "scalar before block content");
+    setBlockCell(0u, 0u, blockRecordHandles[0]);
+    DRW_TableCellAttribute gridAttribute;
+    gridAttribute.m_attdefHandle = attributeDefinitionHandle;
+    gridAttribute.m_index = 1;
+    gridAttribute.m_text = "grid block attribute";
+    gridAttribute.m_contentIndex = 1u;
+    table.m_content.m_rows[0].m_cells[0].m_attributes.push_back(
+        gridAttribute);
+    setTextCell(0u, 1u, "scalar between blocks");
+    setTextCell(1u, 0u, "second row scalar");
+    setBlockCell(1u, 1u, blockRecordHandles[1]);
+    source.tableContents.push_back(std::move(table));
+
+    DRW_TableContentObject repeatedBlockTable;
+    repeatedBlockTable.handle = 0x832u;
+    repeatedBlockTable.m_parseComplete = true;
+    repeatedBlockTable.m_semanticContentComplete = true;
+    repeatedBlockTable.m_content.m_name =
+        "repeated block content cell";
+    repeatedBlockTable.m_content.m_description =
+        "two identical block references followed by a string";
+    repeatedBlockTable.m_content.m_columns.resize(2u);
+    repeatedBlockTable.m_content.m_columns[0].m_name = "Blocks";
+    repeatedBlockTable.m_content.m_columns[1].m_name = "Scalar";
+    repeatedBlockTable.m_content.m_rows.resize(1u);
+    repeatedBlockTable.m_content.m_rows[0].m_cells.resize(2u);
+    DRW_TableCell& repeatedBlockCell =
+        repeatedBlockTable.m_content.m_rows[0].m_cells[0];
+    for (std::size_t index = 0u; index < 2u; ++index) {
+        DRW_TableCellContent blockContent;
+        blockContent.m_type = 4;
+        blockContent.m_handle = blockRecordHandles[0];
+        repeatedBlockCell.m_contents.push_back(std::move(blockContent));
+    }
+    DRW_TableCellContent repeatedBlockText;
+    repeatedBlockText.m_type = 1;
+    repeatedBlockText.m_text = "Cell with 2 blocks";
+    repeatedBlockText.m_value.m_dataType = 4;
+    repeatedBlockText.m_value.m_value.addString(
+        1, repeatedBlockText.m_text);
+    repeatedBlockCell.m_contents.push_back(std::move(repeatedBlockText));
+    DRW_TableCell& repeatedScalarCell =
+        repeatedBlockTable.m_content.m_rows[0].m_cells[1];
+    DRW_TableCellContent repeatedScalar;
+    repeatedScalar.m_type = 1;
+    repeatedScalar.m_text = "plain peer cell";
+    repeatedScalar.m_value.m_dataType = 4;
+    repeatedScalar.m_value.m_value.addString(1, repeatedScalar.m_text);
+    repeatedScalarCell.m_contents.push_back(std::move(repeatedScalar));
+    source.tableContents.push_back(std::move(repeatedBlockTable));
+
+}
+
+template <typename IntegerFieldEquals, typename HandleFieldValue>
+bool verifyRepeatedTableContentBlockWire(
+        const std::vector<std::pair<int, std::string>>& outputFields,
+        const DRW_TableContentObject* emittedRepeatedBlockTable,
+        const std::array<std::uint32_t, 2>& emittedBlockRecords,
+        const IntegerFieldEquals& integerFieldEquals,
+        const HandleFieldValue& handleFieldValue) {
+    bool exactRepeatedBlockContentWire = false;
+    if (emittedRepeatedBlockTable != nullptr) {
+        std::size_t repeatedBegin = outputFields.size();
+        std::size_t repeatedEnd = outputFields.size();
+        for (std::size_t index = 0u; index + 1u < outputFields.size();
+             ++index) {
+            if (outputFields[index]
+                    != std::make_pair(0, std::string("TABLECONTENT")))
+                continue;
+            std::uint32_t candidateHandle = 0u;
+            if (!handleFieldValue(outputFields, index + 1u, 5,
+                    candidateHandle)
+                || candidateHandle != emittedRepeatedBlockTable->handle)
+                continue;
+            repeatedBegin = index + 1u;
+            repeatedEnd = repeatedBegin;
+            while (repeatedEnd < outputFields.size()
+                && outputFields[repeatedEnd].first != 0)
+                ++repeatedEnd;
+            break;
+        }
+        std::vector<std::uint32_t> repeatedWireTargets;
+        std::size_t repeatedScalarCount = 0u;
+        bool exactRepeatedBlockContentCount = false;
+        exactRepeatedBlockContentWire = repeatedBegin < repeatedEnd;
+        if (exactRepeatedBlockContentWire) {
+            for (std::size_t index = repeatedBegin;
+                 index + 1u < repeatedEnd; ++index) {
+                if (outputFields[index]
+                        != std::make_pair(1,
+                            std::string(
+                                "LINKEDTABLEDATACELL_BEGIN")))
+                    continue;
+                for (std::size_t member = index + 1u;
+                     member < repeatedEnd; ++member) {
+                    if (outputFields[member]
+                        == std::make_pair(302,
+                            std::string("CONTENT")))
+                        break;
+                    if (outputFields[member].first == 95) {
+                        exactRepeatedBlockContentCount =
+                            integerFieldEquals(outputFields[member],
+                                95, 3);
+                        break;
+                    }
+                }
+                break;
+            }
+            std::size_t contentCount = 0u;
+            for (std::size_t index = repeatedBegin;
+                 index + 2u < repeatedEnd; ++index) {
+                if (outputFields[index]
+                        != std::make_pair(302,
+                            std::string("CONTENT"))
+                    || outputFields[index + 1u]
+                        != std::make_pair(1,
+                            std::string("CELLCONTENT_BEGIN")))
+                    continue;
+                ++contentCount;
+                if (!integerFieldEquals(outputFields[index + 2u],
+                        90, contentCount < 3u ? 4 : 1)) {
+                    exactRepeatedBlockContentWire = false;
+                    break;
+                }
+                if (contentCount < 3u) {
+                    std::uint32_t target = 0u;
+                    if (index + 4u >= repeatedEnd
+                        || !handleFieldValue(outputFields, index + 3u,
+                            340, target)
+                        || !integerFieldEquals(outputFields[index + 4u],
+                            91, 0)) {
+                        exactRepeatedBlockContentWire = false;
+                        break;
+                    }
+                    repeatedWireTargets.push_back(target);
+                } else {
+                    const std::string expectedText = contentCount == 3u
+                        ? "Cell with 2 blocks" : "plain peer cell";
+                    bool foundExpectedText = false;
+                    for (std::size_t member = index + 3u;
+                         member < repeatedEnd
+                            && outputFields[member]
+                                != std::make_pair(302,
+                                    std::string("CONTENT"));
+                         ++member) {
+                        foundExpectedText = foundExpectedText
+                            || outputFields[member]
+                                == std::make_pair(1,
+                                    expectedText);
+                    }
+                    if (!foundExpectedText) {
+                        exactRepeatedBlockContentWire = false;
+                        break;
+                    }
+                    ++repeatedScalarCount;
+                }
+            }
+            exactRepeatedBlockContentWire =
+                exactRepeatedBlockContentWire
+                && exactRepeatedBlockContentCount
+                && contentCount == 4u
+                && repeatedScalarCount == 2u
+                && repeatedWireTargets.size() == 2u
+                && repeatedWireTargets[0] == emittedBlockRecords[0]
+                && repeatedWireTargets[1] == emittedBlockRecords[0];
+        }
+    }
+
+    return exactRepeatedBlockContentWire;
+}
+
 void testTableContentMultiCellBlockReferences(TestContext& t) {
     const auto integerFieldEquals = [](
             const std::pair<int, std::string>& field,
@@ -571,110 +800,8 @@ void testTableContentMultiCellBlockReferences(TestContext& t) {
         const std::uint32_t attributeDefinitionHandle = 0x840u;
         const std::array<std::string, 2> blockNames = {
             "TABLE_GRID_BLOCK_A", "TABLE_GRID_BLOCK_B"};
-        for (std::size_t index = 0; index < blockNames.size(); ++index) {
-            DRW_Block_Record record;
-            record.handle = blockRecordHandles[index];
-            record.parentHandle = 0x1u;
-            record.name = blockNames[index];
-            source.blockRecords.push_back(record);
-
-            auto* block = new dx_ifaceBlock();
-            block->handle = static_cast<std::uint32_t>(0x820u + index);
-            block->parentHandle = record.handle;
-            block->name = record.name;
-            if (index == 0u) {
-                auto* definition = new DRW_Attdef();
-                definition->handle = attributeDefinitionHandle;
-                definition->parentHandle = record.handle;
-                definition->tag = "GRID_BLOCK_A_TAG";
-                definition->text = "grid block default";
-                block->ent.push_back(definition);
-            }
-            source.blocks.push_back(block);
-        }
-
-        DRW_TableContentObject table;
-        table.handle = 0x830u;
-        table.m_parseComplete = true;
-        table.m_semanticContentComplete = true;
-        table.m_content.m_name = "block content grid";
-        table.m_content.m_description =
-            "block-backed cells with a mixed scalar prefix and attribute";
-        table.m_content.m_columns.resize(2u);
-        table.m_content.m_columns[0].m_name = "Left";
-        table.m_content.m_columns[1].m_name = "Right";
-        table.m_content.m_rows.resize(2u);
-        for (DRW_TableRow& row : table.m_content.m_rows)
-            row.m_cells.resize(2u);
-        const auto setBlockCell = [&table](std::size_t row,
-                std::size_t column, std::uint32_t blockRecord) {
-            DRW_TableCellContent content;
-            content.m_type = 4;
-            content.m_handle = blockRecord;
-            table.m_content.m_rows[row].m_cells[column].m_contents.push_back(
-                std::move(content));
-        };
-        const auto setTextCell = [&table](std::size_t row,
-                std::size_t column, const std::string& text) {
-            DRW_TableCellContent content;
-            content.m_type = 1;
-            content.m_text = text;
-            content.m_value.m_dataType = 4;
-            content.m_value.m_value.addString(1, text);
-            table.m_content.m_rows[row].m_cells[column].m_contents.push_back(
-                std::move(content));
-        };
-        setTextCell(0u, 0u, "scalar before block content");
-        setBlockCell(0u, 0u, blockRecordHandles[0]);
-        DRW_TableCellAttribute gridAttribute;
-        gridAttribute.m_attdefHandle = attributeDefinitionHandle;
-        gridAttribute.m_index = 1;
-        gridAttribute.m_text = "grid block attribute";
-        gridAttribute.m_contentIndex = 1u;
-        table.m_content.m_rows[0].m_cells[0].m_attributes.push_back(
-            gridAttribute);
-        setTextCell(0u, 1u, "scalar between blocks");
-        setTextCell(1u, 0u, "second row scalar");
-        setBlockCell(1u, 1u, blockRecordHandles[1]);
-        source.tableContents.push_back(std::move(table));
-
-        DRW_TableContentObject repeatedBlockTable;
-        repeatedBlockTable.handle = 0x832u;
-        repeatedBlockTable.m_parseComplete = true;
-        repeatedBlockTable.m_semanticContentComplete = true;
-        repeatedBlockTable.m_content.m_name =
-            "repeated block content cell";
-        repeatedBlockTable.m_content.m_description =
-            "two identical block references followed by a string";
-        repeatedBlockTable.m_content.m_columns.resize(2u);
-        repeatedBlockTable.m_content.m_columns[0].m_name = "Blocks";
-        repeatedBlockTable.m_content.m_columns[1].m_name = "Scalar";
-        repeatedBlockTable.m_content.m_rows.resize(1u);
-        repeatedBlockTable.m_content.m_rows[0].m_cells.resize(2u);
-        DRW_TableCell& repeatedBlockCell =
-            repeatedBlockTable.m_content.m_rows[0].m_cells[0];
-        for (std::size_t index = 0u; index < 2u; ++index) {
-            DRW_TableCellContent blockContent;
-            blockContent.m_type = 4;
-            blockContent.m_handle = blockRecordHandles[0];
-            repeatedBlockCell.m_contents.push_back(std::move(blockContent));
-        }
-        DRW_TableCellContent repeatedBlockText;
-        repeatedBlockText.m_type = 1;
-        repeatedBlockText.m_text = "Cell with 2 blocks";
-        repeatedBlockText.m_value.m_dataType = 4;
-        repeatedBlockText.m_value.m_value.addString(
-            1, repeatedBlockText.m_text);
-        repeatedBlockCell.m_contents.push_back(std::move(repeatedBlockText));
-        DRW_TableCell& repeatedScalarCell =
-            repeatedBlockTable.m_content.m_rows[0].m_cells[1];
-        DRW_TableCellContent repeatedScalar;
-        repeatedScalar.m_type = 1;
-        repeatedScalar.m_text = "plain peer cell";
-        repeatedScalar.m_value.m_dataType = 4;
-        repeatedScalar.m_value.m_value.addString(1, repeatedScalar.m_text);
-        repeatedScalarCell.m_contents.push_back(std::move(repeatedScalar));
-        source.tableContents.push_back(std::move(repeatedBlockTable));
+        populateTableContentBlockGrid(
+            source, blockRecordHandles, attributeDefinitionHandle, blockNames);
 
         const std::string sentinel = "table block-grid sentinel\n";
         const auto readFileBytes = [](const std::filesystem::path& file) {
@@ -885,113 +1012,10 @@ void testTableContentMultiCellBlockReferences(TestContext& t) {
             && wireBlockTargets[0] == emittedBlockRecords[0]
             && wireBlockTargets[1] == emittedBlockRecords[1];
 
-        bool exactRepeatedBlockContentWire = false;
-        if (emittedRepeatedBlockTable != nullptr) {
-            std::size_t repeatedBegin = outputFields.size();
-            std::size_t repeatedEnd = outputFields.size();
-            for (std::size_t index = 0u; index + 1u < outputFields.size();
-                 ++index) {
-                if (outputFields[index]
-                        != std::make_pair(0, std::string("TABLECONTENT")))
-                    continue;
-                std::uint32_t candidateHandle = 0u;
-                if (!handleFieldValue(outputFields, index + 1u, 5,
-                        candidateHandle)
-                    || candidateHandle != emittedRepeatedBlockTable->handle)
-                    continue;
-                repeatedBegin = index + 1u;
-                repeatedEnd = repeatedBegin;
-                while (repeatedEnd < outputFields.size()
-                    && outputFields[repeatedEnd].first != 0)
-                    ++repeatedEnd;
-                break;
-            }
-            std::vector<std::uint32_t> repeatedWireTargets;
-            std::size_t repeatedScalarCount = 0u;
-            bool exactRepeatedBlockContentCount = false;
-            exactRepeatedBlockContentWire = repeatedBegin < repeatedEnd;
-            if (exactRepeatedBlockContentWire) {
-                for (std::size_t index = repeatedBegin;
-                     index + 1u < repeatedEnd; ++index) {
-                    if (outputFields[index]
-                            != std::make_pair(1,
-                                std::string(
-                                    "LINKEDTABLEDATACELL_BEGIN")))
-                        continue;
-                    for (std::size_t member = index + 1u;
-                         member < repeatedEnd; ++member) {
-                        if (outputFields[member]
-                            == std::make_pair(302,
-                                std::string("CONTENT")))
-                            break;
-                        if (outputFields[member].first == 95) {
-                            exactRepeatedBlockContentCount =
-                                integerFieldEquals(outputFields[member],
-                                    95, 3);
-                            break;
-                        }
-                    }
-                    break;
-                }
-                std::size_t contentCount = 0u;
-                for (std::size_t index = repeatedBegin;
-                     index + 2u < repeatedEnd; ++index) {
-                    if (outputFields[index]
-                            != std::make_pair(302,
-                                std::string("CONTENT"))
-                        || outputFields[index + 1u]
-                            != std::make_pair(1,
-                                std::string("CELLCONTENT_BEGIN")))
-                        continue;
-                    ++contentCount;
-                    if (!integerFieldEquals(outputFields[index + 2u],
-                            90, contentCount < 3u ? 4 : 1)) {
-                        exactRepeatedBlockContentWire = false;
-                        break;
-                    }
-                    if (contentCount < 3u) {
-                        std::uint32_t target = 0u;
-                        if (index + 4u >= repeatedEnd
-                            || !handleFieldValue(outputFields, index + 3u,
-                                340, target)
-                            || !integerFieldEquals(outputFields[index + 4u],
-                                91, 0)) {
-                            exactRepeatedBlockContentWire = false;
-                            break;
-                        }
-                        repeatedWireTargets.push_back(target);
-                    } else {
-                        const std::string expectedText = contentCount == 3u
-                            ? "Cell with 2 blocks" : "plain peer cell";
-                        bool foundExpectedText = false;
-                        for (std::size_t member = index + 3u;
-                             member < repeatedEnd
-                                && outputFields[member]
-                                    != std::make_pair(302,
-                                        std::string("CONTENT"));
-                             ++member) {
-                            foundExpectedText = foundExpectedText
-                                || outputFields[member]
-                                    == std::make_pair(1,
-                                        expectedText);
-                        }
-                        if (!foundExpectedText) {
-                            exactRepeatedBlockContentWire = false;
-                            break;
-                        }
-                        ++repeatedScalarCount;
-                    }
-                }
-                exactRepeatedBlockContentWire =
-                    exactRepeatedBlockContentWire
-                    && exactRepeatedBlockContentCount
-                    && contentCount == 4u
-                    && repeatedScalarCount == 2u
-                    && repeatedWireTargets.size() == 2u
-                    && repeatedWireTargets[0] == emittedBlockRecords[0]
-                    && repeatedWireTargets[1] == emittedBlockRecords[0];
-            }
-        }
+        const bool exactRepeatedBlockContentWire =
+            verifyRepeatedTableContentBlockWire(
+                outputFields, emittedRepeatedBlockTable, emittedBlockRecords,
+                integerFieldEquals, handleFieldValue);
 
         bool typedGridReadback = false;
         if (emittedTable != nullptr && emittedBlocks[0] && emittedBlocks[1]

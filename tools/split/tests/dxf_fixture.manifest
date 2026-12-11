@@ -13,6 +13,9 @@ refactored: resolverGroupValues
 refactored: testDxfOriginTableContentFieldReplay
 refactored: populateDxfOriginFieldReplayGraph
 refactored: dxfOriginFieldReplayWireReference
+refactored: testTableContentMultiCellBlockReferences
+refactored: populateTableContentBlockGrid
+refactored: verifyRepeatedTableContentBlockWire
 prelude: 0
 refactored: main
 refactored: verifyLayerCmcDxfExportProfiles
