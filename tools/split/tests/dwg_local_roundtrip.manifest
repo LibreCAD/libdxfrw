@@ -7,6 +7,9 @@ refactored: verifyLocalDwgWrittenObjectProfiles
 refactored: verifyLocalDwgReadEntityProfiles
 refactored: verifyLocalDwgReadObjectProfiles
 refactored: runLocalDwgVersionRoundTrips
+refactored: runDxfAcdsBlockModelerProjection
+refactored: localAcdsHistoryProxyClosure
+refactored: localAcdsBlockOwnerClosure
 prelude: 0
 refactored: populateLocalAcshPrimitiveGraph
 refactored: runDxfTypedAcdsPrimitiveRoundTrip

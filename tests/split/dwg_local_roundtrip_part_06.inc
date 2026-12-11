@@ -1109,6 +1109,367 @@ bool runDxfAcdsDataStorageProjection(
     return result;
 }
 
+bool localAcdsHistoryProxyClosure(
+        const dx_data& data, const DRW_ModelerGeometry& solid) {
+    if (data.proxyObjects.size() != 3u
+        || data.rawProxyObjects.size() != 3u) {
+        return false;
+    }
+
+    const auto findUniqueProxy = [&data](std::uint32_t handle)
+        -> const DRW_ProxyObject* {
+        const DRW_ProxyObject* found = nullptr;
+        for (const DRW_ProxyObject& proxy : data.proxyObjects) {
+            if (proxy.handle != handle)
+                continue;
+            if (found != nullptr)
+                return nullptr;
+            found = &proxy;
+        }
+        return found;
+    };
+    const DRW_ProxyObject* history = findUniqueProxy(0x20Eu);
+    const DRW_ProxyObject* evaluation = findUniqueProxy(0x20Du);
+    const DRW_ProxyObject* operation = findUniqueProxy(0x20Cu);
+    if (history == nullptr || evaluation == nullptr || operation == nullptr)
+        return false;
+
+    const auto hasReference = [](const DRW_ProxyObject& proxy,
+                                 int code, std::uint8_t handleCode,
+                                 std::uint32_t handle) {
+        return std::any_of(
+            proxy.m_objectIdRefs.begin(), proxy.m_objectIdRefs.end(),
+            [code, handleCode, handle](
+                const DRW_ProxyObjectIdRef& reference) {
+                return reference.m_dxfCode == code
+                    && reference.m_handleCode == handleCode
+                    && reference.m_handle == handle;
+            });
+    };
+    const auto hasPayload = [](const DRW_ProxyObject& proxy,
+                               std::uint32_t bits, std::uint8_t byte) {
+        if (proxy.m_objectDataBitSize != bits
+            || proxy.m_objectData.size() != (bits + 7u) / 8u) {
+            return false;
+        }
+        for (std::size_t index = 0; index < proxy.m_objectData.size();
+             ++index) {
+            const std::uint8_t expected =
+                index + 1u == proxy.m_objectData.size()
+                    && (bits & 7u) != 0u
+                    ? static_cast<std::uint8_t>(
+                          byte & (0xFFu << (8u - (bits & 7u))))
+                    : byte;
+            if (proxy.m_objectData[index] != expected)
+                return false;
+        }
+        return true;
+    };
+
+    const std::size_t materialCount = static_cast<std::size_t>(
+        std::count_if(data.materials.begin(), data.materials.end(),
+                      [](const DRW_Material& material) {
+                          return material.handle == 0x96u;
+                      }));
+    const bool materialOwnerMatches = std::any_of(
+        data.materials.begin(), data.materials.end(),
+        [](const DRW_Material& material) {
+            return material.handle == 0x96u
+                && material.parentHandle == 0x72u
+                && material.m_name == "ByLayer";
+        });
+    const std::size_t materialDictionaryCount = static_cast<std::size_t>(
+        std::count_if(data.dictionaries.begin(), data.dictionaries.end(),
+                      [](const DRW_Dictionary& dictionary) {
+                          return dictionary.handle == 0x72u;
+                      }));
+    const bool materialDictionaryMatches = std::any_of(
+        data.dictionaries.begin(), data.dictionaries.end(),
+        [](const DRW_Dictionary& dictionary) {
+            return dictionary.handle == 0x72u
+                && dictionary.parentHandle == 0xCu
+                && dictionary.m_entries.size() == 3u
+                && std::count_if(
+                       dictionary.m_entries.begin(),
+                       dictionary.m_entries.end(),
+                       [](const DRW_Dictionary::Entry& entry) {
+                           return entry.m_name == "ByLayer"
+                               && entry.m_handle == 0x96u;
+                       }) == 1;
+        });
+
+    return solid.m_historyHandle == history->handle
+        && history->parentHandle == solid.handle
+        && evaluation->parentHandle == history->handle
+        && operation->parentHandle == evaluation->handle
+        && history->m_hasProxyClassId && history->m_proxyClassId == 500
+        && evaluation->m_hasProxyClassId
+        && evaluation->m_proxyClassId == 501
+        && operation->m_hasProxyClassId
+        && operation->m_proxyClassId == 502
+        && hasReference(*history, 360, 3u, evaluation->handle)
+        && hasReference(*evaluation, 360, 3u, operation->handle)
+        && hasReference(*operation, 340, 5u, 0x96u)
+        && hasPayload(*history, 32u, 0x0Eu)
+        && hasPayload(*evaluation, 190u, 0x0Du)
+        && hasPayload(*operation, 558u, 0x0Cu)
+        && materialCount == 1u && materialOwnerMatches
+        && materialDictionaryCount == 1u
+        && materialDictionaryMatches;
+}
+
+bool localAcdsBlockOwnerClosure(
+        const dx_data& data, const std::vector<std::uint8_t>& payload,
+        const std::vector<std::uint8_t>& regionPayload,
+        const std::string& blockName) {
+    const std::string outerBlockName = "LOCAL_ACDS_OUTER_BLOCK";
+    const auto innerBlock = std::find_if(
+        data.blocks.begin(), data.blocks.end(),
+        [&blockName](const dx_ifaceBlock* candidate) {
+            return candidate != nullptr && candidate->name == blockName;
+        });
+    const auto innerBlockRecord = std::find_if(
+        data.blockRecords.begin(), data.blockRecords.end(),
+        [&blockName](const DRW_Block_Record& candidate) {
+            return candidate.name == blockName;
+        });
+    const auto outerBlock = std::find_if(
+        data.blocks.begin(), data.blocks.end(),
+        [&outerBlockName](const dx_ifaceBlock* candidate) {
+            return candidate != nullptr
+                && candidate->name == outerBlockName;
+        });
+    const auto outerBlockRecord = std::find_if(
+        data.blockRecords.begin(), data.blockRecords.end(),
+        [&outerBlockName](const DRW_Block_Record& candidate) {
+            return candidate.name == outerBlockName;
+        });
+    const std::size_t blockNameCount = static_cast<std::size_t>(
+        std::count_if(data.blocks.begin(), data.blocks.end(),
+                      [&blockName](const dx_ifaceBlock* candidate) {
+                          return candidate != nullptr
+                              && candidate->name == blockName;
+                      }));
+    const std::size_t recordNameCount = static_cast<std::size_t>(
+        std::count_if(data.blockRecords.begin(), data.blockRecords.end(),
+                      [&blockName](const DRW_Block_Record& candidate) {
+                          return candidate.name == blockName;
+                      }));
+    const std::size_t outerBlockNameCount = static_cast<std::size_t>(
+        std::count_if(data.blocks.begin(), data.blocks.end(),
+                      [&outerBlockName](const dx_ifaceBlock* candidate) {
+                          return candidate != nullptr
+                              && candidate->name == outerBlockName;
+                      }));
+    const std::size_t outerRecordNameCount = static_cast<std::size_t>(
+        std::count_if(data.blockRecords.begin(), data.blockRecords.end(),
+                      [&outerBlockName](const DRW_Block_Record& candidate) {
+                          return candidate.name == outerBlockName;
+                      }));
+    if (innerBlock == data.blocks.end()
+        || innerBlockRecord == data.blockRecords.end()
+        || outerBlock == data.blocks.end()
+        || outerBlockRecord == data.blockRecords.end()
+        || blockNameCount != 1u || recordNameCount != 1u
+        || outerBlockNameCount != 1u || outerRecordNameCount != 1u
+        || (*innerBlock)->ent.size() != 2u
+        || (*outerBlock)->ent.size() != 2u
+        || (*innerBlock)->parentHandle != innerBlockRecord->handle
+        || (*outerBlock)->parentHandle != outerBlockRecord->handle
+        || (*innerBlock)->handle == 0 || innerBlockRecord->handle == 0
+        || (*outerBlock)->handle == 0 || outerBlockRecord->handle == 0
+        || (*innerBlock)->handle == innerBlockRecord->handle
+        || (*outerBlock)->handle == outerBlockRecord->handle
+        || (*innerBlock)->basePoint.x != 3.0
+        || (*innerBlock)->basePoint.y != -2.0
+        || (*innerBlock)->basePoint.z != 5.0
+        || (*outerBlock)->basePoint.x != -4.0
+        || (*outerBlock)->basePoint.y != 1.0
+        || (*outerBlock)->basePoint.z != 0.0
+        || data.mBlock == nullptr || data.mBlock->ent.size() != 3u
+        || data.rawDxfSections.size() != 1u
+        || data.rawDxfSections.front().m_name != "ACDSDATA") {
+        std::cerr << "ACDS block closure metadata mismatch: blocks="
+                  << data.blocks.size() << " blockRecords="
+                  << data.blockRecords.size() << " namedBlocks="
+                  << blockNameCount << "/" << outerBlockNameCount
+                  << " namedRecords=" << recordNameCount << "/"
+                  << outerRecordNameCount
+                  << " sections=" << data.rawDxfSections.size() << '\n';
+        return false;
+    }
+
+    const DRW_ModelerGeometry* solid = nullptr;
+    const DRW_ModelerGeometry* region = nullptr;
+    for (const DRW_Entity* entity : (*innerBlock)->ent) {
+        const auto* candidate =
+            dynamic_cast<const DRW_ModelerGeometry*>(entity);
+        if (candidate == nullptr
+            || candidate->parentHandle != innerBlockRecord->handle
+            || candidate->handle == 0) {
+            return false;
+        }
+        if (candidate->eType == DRW::E3DSOLID && solid == nullptr)
+            solid = candidate;
+        else if (candidate->eType == DRW::REGION && region == nullptr)
+            region = candidate;
+        else
+            return false;
+    }
+    if (solid == nullptr || region == nullptr
+        || solid->handle == region->handle
+        || solid->m_historyHandle == 0
+        || region->m_historyHandle != 0) {
+        std::cerr << "ACDS block modeler identity mismatch: solid="
+                  << (solid != nullptr)
+                  << " region=" << (region != nullptr)
+                  << " solidHandle=" << (solid == nullptr ? 0u : solid->handle)
+                  << " regionHandle=" << (region == nullptr ? 0u : region->handle)
+                  << " solidHistory=" << (solid == nullptr ? 0u
+                      : solid->m_historyHandle)
+                  << " regionHistory=" << (region == nullptr ? 0u
+                      : region->m_historyHandle) << '\n';
+        return false;
+    }
+
+    const auto ownerKey = [](std::uint32_t handle) {
+        char text[9] = {};
+        std::snprintf(text, sizeof(text), "%X", handle);
+        return std::string(text);
+    };
+    std::map<std::string, std::vector<std::uint8_t>> expectedPayloads;
+    expectedPayloads.emplace(ownerKey(solid->handle), payload);
+    expectedPayloads.emplace(ownerKey(region->handle), regionPayload);
+    std::vector<LocalAcdsRecordPayload> observedRecords;
+    const bool entityOrderMatches =
+        (*innerBlock)->ent.front() != nullptr
+        && (*innerBlock)->ent.front()->eType == DRW::E3DSOLID
+        && (*innerBlock)->ent.back() != nullptr
+        && (*innerBlock)->ent.back()->eType == DRW::REGION;
+    if (expectedPayloads.size() != 2u
+        || !collectAcdsRecordPayloads(data.rawDxfSections.front(),
+                                      "ASM_Data", observedRecords)
+        || observedRecords.size() != expectedPayloads.size()
+        || !entityOrderMatches
+        || observedRecords.front().first != ownerKey(region->handle)
+        || observedRecords.back().first != ownerKey(solid->handle)) {
+        std::cerr << "ACDS block payload record census mismatch: expected=2 observed="
+                  << observedRecords.size()
+                  << " entityOrder=" << entityOrderMatches
+                  << " firstRecord=" << (observedRecords.empty()
+                      ? std::string("<none>")
+                      : observedRecords.front().first)
+                  << " region=" << ownerKey(region->handle)
+                  << " lastRecord=" << (observedRecords.empty()
+                      ? std::string("<none>")
+                      : observedRecords.back().first)
+                  << " solid=" << ownerKey(solid->handle) << '\n';
+        return false;
+    }
+    for (const LocalAcdsRecordPayload& record : observedRecords) {
+        const auto expected = expectedPayloads.find(record.first);
+        if (expected == expectedPayloads.end()
+            || expected->second != record.second) {
+            std::cerr << "ACDS block payload mapping mismatch: key="
+                      << record.first << " bytes=" << record.second.size()
+                      << '\n';
+            return false;
+        }
+    }
+
+    const bool historyProxyClosureMatches =
+        localAcdsHistoryProxyClosure(data, *solid);
+    const bool insertReachesBlock = std::any_of(
+        data.mBlock->ent.begin(), data.mBlock->ent.end(),
+        [&outerBlockName](const DRW_Entity* entity) {
+            const auto* candidate = dynamic_cast<const DRW_Insert*>(entity);
+            return candidate != nullptr
+                && candidate->name == outerBlockName
+                && candidate->basePoint.x == 11.0
+                && candidate->basePoint.y == 13.0
+                && candidate->basePoint.z == 17.0
+                && candidate->xscale == 2.0
+                && candidate->yscale == 3.0
+                && candidate->zscale == 4.0
+                && candidate->angle == 0.5;
+        });
+    const std::size_t outerInsertCount = static_cast<std::size_t>(
+        std::count_if(data.mBlock->ent.begin(), data.mBlock->ent.end(),
+                      [&outerBlockName](const DRW_Entity* entity) {
+                          const auto* candidate =
+                              dynamic_cast<const DRW_Insert*>(entity);
+                          return candidate != nullptr
+                              && candidate->name == outerBlockName;
+                      }));
+    const bool secondInsertReachesSharedBlock = std::any_of(
+        data.mBlock->ent.begin(), data.mBlock->ent.end(),
+        [&outerBlockName](const DRW_Entity* entity) {
+            const auto* candidate = dynamic_cast<const DRW_Insert*>(entity);
+            return candidate != nullptr
+                && candidate->name == outerBlockName
+                && candidate->basePoint.x == -19.0
+                && candidate->basePoint.y == 23.0
+                && candidate->basePoint.z == 29.0
+                && candidate->xscale == 0.5
+                && candidate->yscale == 1.5
+                && candidate->zscale == 2.5
+                && candidate->angle == -0.75;
+        });
+    const bool nestedInsertReachesInnerBlock = std::any_of(
+        (*outerBlock)->ent.begin(), (*outerBlock)->ent.end(),
+        [&blockName, &outerBlockRecord](const DRW_Entity* entity) {
+            const auto* candidate = dynamic_cast<const DRW_Insert*>(entity);
+            return candidate != nullptr && candidate->name == blockName
+                && candidate->parentHandle == outerBlockRecord->handle
+                && candidate->basePoint.x == 7.0
+                && candidate->basePoint.y == -1.0
+                && candidate->basePoint.z == 3.0
+                && candidate->xscale == 1.25
+                && candidate->yscale == 0.75
+                && candidate->zscale == 2.0
+                && candidate->angle == -0.25;
+        });
+    const bool mixedBlockLineSurvives = std::any_of(
+        (*outerBlock)->ent.begin(), (*outerBlock)->ent.end(),
+        [&outerBlockRecord](const DRW_Entity* entity) {
+            const auto* candidate = dynamic_cast<const DRW_Line*>(entity);
+            return candidate != nullptr
+                && candidate->parentHandle == outerBlockRecord->handle
+                && candidate->basePoint.x == -2.0
+                && candidate->basePoint.y == 4.0
+                && candidate->basePoint.z == 1.0
+                && candidate->secPoint.x == 3.0
+                && candidate->secPoint.y == 8.0
+                && candidate->secPoint.z == -1.0;
+        });
+    const bool neighboringLineSurvives = std::any_of(
+        data.mBlock->ent.begin(), data.mBlock->ent.end(),
+        [](const DRW_Entity* entity) {
+            const auto* candidate = dynamic_cast<const DRW_Line*>(entity);
+            return candidate != nullptr
+                && candidate->basePoint.x == 1.0
+                && candidate->basePoint.y == 2.0
+                && candidate->basePoint.z == 3.0
+                && candidate->secPoint.x == 4.0
+                && candidate->secPoint.y == 5.0
+                && candidate->secPoint.z == 6.0;
+        });
+    if (!historyProxyClosureMatches || !insertReachesBlock
+        || !secondInsertReachesSharedBlock || outerInsertCount != 2u
+        || !nestedInsertReachesInnerBlock || !mixedBlockLineSurvives
+        || !neighboringLineSurvives) {
+        std::cerr << "ACDS block closure links mismatch: historyProxyClosure="
+                  << historyProxyClosureMatches << " insert=" << insertReachesBlock
+                  << " sharedInsert=" << secondInsertReachesSharedBlock
+                  << " insertCount=" << outerInsertCount
+                  << " nestedInsert=" << nestedInsertReachesInnerBlock
+                  << " blockLine=" << mixedBlockLineSurvives
+                  << " neighborLine=" << neighboringLineSurvives << '\n';
+        return false;
+    }
+    return true;
+}
+
 bool runDxfAcdsBlockModelerProjection(
     bool binary, const std::filesystem::path& directory, bool keepOutputs) {
     const std::string encoding = binary ? "binary" : "ascii";
@@ -1231,366 +1592,6 @@ bool runDxfAcdsBlockModelerProjection(
     secondInsert->angle = -0.75;
     source.mBlock->ent.push_back(secondInsert);
 
-    const auto hasHistoryProxyClosure = [](
-        const dx_data& data, const DRW_ModelerGeometry& solid) {
-        if (data.proxyObjects.size() != 3u
-            || data.rawProxyObjects.size() != 3u) {
-            return false;
-        }
-
-        const auto findUniqueProxy = [&data](std::uint32_t handle)
-            -> const DRW_ProxyObject* {
-            const DRW_ProxyObject* found = nullptr;
-            for (const DRW_ProxyObject& proxy : data.proxyObjects) {
-                if (proxy.handle != handle)
-                    continue;
-                if (found != nullptr)
-                    return nullptr;
-                found = &proxy;
-            }
-            return found;
-        };
-        const DRW_ProxyObject* history = findUniqueProxy(0x20Eu);
-        const DRW_ProxyObject* evaluation = findUniqueProxy(0x20Du);
-        const DRW_ProxyObject* operation = findUniqueProxy(0x20Cu);
-        if (history == nullptr || evaluation == nullptr || operation == nullptr)
-            return false;
-
-        const auto hasReference = [](const DRW_ProxyObject& proxy,
-                                     int code, std::uint8_t handleCode,
-                                     std::uint32_t handle) {
-            return std::any_of(
-                proxy.m_objectIdRefs.begin(), proxy.m_objectIdRefs.end(),
-                [code, handleCode, handle](
-                    const DRW_ProxyObjectIdRef& reference) {
-                    return reference.m_dxfCode == code
-                        && reference.m_handleCode == handleCode
-                        && reference.m_handle == handle;
-                });
-        };
-        const auto hasPayload = [](const DRW_ProxyObject& proxy,
-                                   std::uint32_t bits, std::uint8_t byte) {
-            if (proxy.m_objectDataBitSize != bits
-                || proxy.m_objectData.size() != (bits + 7u) / 8u) {
-                return false;
-            }
-            for (std::size_t index = 0; index < proxy.m_objectData.size();
-                 ++index) {
-                const std::uint8_t expected =
-                    index + 1u == proxy.m_objectData.size()
-                        && (bits & 7u) != 0u
-                        ? static_cast<std::uint8_t>(
-                              byte & (0xFFu << (8u - (bits & 7u))))
-                        : byte;
-                if (proxy.m_objectData[index] != expected)
-                    return false;
-            }
-            return true;
-        };
-
-        const std::size_t materialCount = static_cast<std::size_t>(
-            std::count_if(data.materials.begin(), data.materials.end(),
-                          [](const DRW_Material& material) {
-                              return material.handle == 0x96u;
-                          }));
-        const bool materialOwnerMatches = std::any_of(
-            data.materials.begin(), data.materials.end(),
-            [](const DRW_Material& material) {
-                return material.handle == 0x96u
-                    && material.parentHandle == 0x72u
-                    && material.m_name == "ByLayer";
-            });
-        const std::size_t materialDictionaryCount = static_cast<std::size_t>(
-            std::count_if(data.dictionaries.begin(), data.dictionaries.end(),
-                          [](const DRW_Dictionary& dictionary) {
-                              return dictionary.handle == 0x72u;
-                          }));
-        const bool materialDictionaryMatches = std::any_of(
-            data.dictionaries.begin(), data.dictionaries.end(),
-            [](const DRW_Dictionary& dictionary) {
-                return dictionary.handle == 0x72u
-                    && dictionary.parentHandle == 0xCu
-                    && dictionary.m_entries.size() == 3u
-                    && std::count_if(
-                           dictionary.m_entries.begin(),
-                           dictionary.m_entries.end(),
-                           [](const DRW_Dictionary::Entry& entry) {
-                               return entry.m_name == "ByLayer"
-                                   && entry.m_handle == 0x96u;
-                           }) == 1;
-            });
-
-        return solid.m_historyHandle == history->handle
-            && history->parentHandle == solid.handle
-            && evaluation->parentHandle == history->handle
-            && operation->parentHandle == evaluation->handle
-            && history->m_hasProxyClassId && history->m_proxyClassId == 500
-            && evaluation->m_hasProxyClassId
-            && evaluation->m_proxyClassId == 501
-            && operation->m_hasProxyClassId
-            && operation->m_proxyClassId == 502
-            && hasReference(*history, 360, 3u, evaluation->handle)
-            && hasReference(*evaluation, 360, 3u, operation->handle)
-            && hasReference(*operation, 340, 5u, 0x96u)
-            && hasPayload(*history, 32u, 0x0Eu)
-            && hasPayload(*evaluation, 190u, 0x0Du)
-            && hasPayload(*operation, 558u, 0x0Cu)
-            && materialCount == 1u && materialOwnerMatches
-            && materialDictionaryCount == 1u
-            && materialDictionaryMatches;
-    };
-
-    const auto hasBlockOwnerClosure = [&payload, &regionPayload, &blockName,
-                                       &hasHistoryProxyClosure](
-        const dx_data& data) {
-        const std::string outerBlockName = "LOCAL_ACDS_OUTER_BLOCK";
-        const auto innerBlock = std::find_if(
-            data.blocks.begin(), data.blocks.end(),
-            [&blockName](const dx_ifaceBlock* candidate) {
-                return candidate != nullptr && candidate->name == blockName;
-            });
-        const auto innerBlockRecord = std::find_if(
-            data.blockRecords.begin(), data.blockRecords.end(),
-            [&blockName](const DRW_Block_Record& candidate) {
-                return candidate.name == blockName;
-            });
-        const auto outerBlock = std::find_if(
-            data.blocks.begin(), data.blocks.end(),
-            [&outerBlockName](const dx_ifaceBlock* candidate) {
-                return candidate != nullptr
-                    && candidate->name == outerBlockName;
-            });
-        const auto outerBlockRecord = std::find_if(
-            data.blockRecords.begin(), data.blockRecords.end(),
-            [&outerBlockName](const DRW_Block_Record& candidate) {
-                return candidate.name == outerBlockName;
-            });
-        const std::size_t blockNameCount = static_cast<std::size_t>(
-            std::count_if(data.blocks.begin(), data.blocks.end(),
-                          [&blockName](const dx_ifaceBlock* candidate) {
-                              return candidate != nullptr
-                                  && candidate->name == blockName;
-                          }));
-        const std::size_t recordNameCount = static_cast<std::size_t>(
-            std::count_if(data.blockRecords.begin(), data.blockRecords.end(),
-                          [&blockName](const DRW_Block_Record& candidate) {
-                              return candidate.name == blockName;
-                          }));
-        const std::size_t outerBlockNameCount = static_cast<std::size_t>(
-            std::count_if(data.blocks.begin(), data.blocks.end(),
-                          [&outerBlockName](const dx_ifaceBlock* candidate) {
-                              return candidate != nullptr
-                                  && candidate->name == outerBlockName;
-                          }));
-        const std::size_t outerRecordNameCount = static_cast<std::size_t>(
-            std::count_if(data.blockRecords.begin(), data.blockRecords.end(),
-                          [&outerBlockName](const DRW_Block_Record& candidate) {
-                              return candidate.name == outerBlockName;
-                          }));
-        if (innerBlock == data.blocks.end()
-            || innerBlockRecord == data.blockRecords.end()
-            || outerBlock == data.blocks.end()
-            || outerBlockRecord == data.blockRecords.end()
-            || blockNameCount != 1u || recordNameCount != 1u
-            || outerBlockNameCount != 1u || outerRecordNameCount != 1u
-            || (*innerBlock)->ent.size() != 2u
-            || (*outerBlock)->ent.size() != 2u
-            || (*innerBlock)->parentHandle != innerBlockRecord->handle
-            || (*outerBlock)->parentHandle != outerBlockRecord->handle
-            || (*innerBlock)->handle == 0 || innerBlockRecord->handle == 0
-            || (*outerBlock)->handle == 0 || outerBlockRecord->handle == 0
-            || (*innerBlock)->handle == innerBlockRecord->handle
-            || (*outerBlock)->handle == outerBlockRecord->handle
-            || (*innerBlock)->basePoint.x != 3.0
-            || (*innerBlock)->basePoint.y != -2.0
-            || (*innerBlock)->basePoint.z != 5.0
-            || (*outerBlock)->basePoint.x != -4.0
-            || (*outerBlock)->basePoint.y != 1.0
-            || (*outerBlock)->basePoint.z != 0.0
-            || data.mBlock == nullptr || data.mBlock->ent.size() != 3u
-            || data.rawDxfSections.size() != 1u
-            || data.rawDxfSections.front().m_name != "ACDSDATA") {
-            std::cerr << "ACDS block closure metadata mismatch: blocks="
-                      << data.blocks.size() << " blockRecords="
-                      << data.blockRecords.size() << " namedBlocks="
-                      << blockNameCount << "/" << outerBlockNameCount
-                      << " namedRecords=" << recordNameCount << "/"
-                      << outerRecordNameCount
-                      << " sections=" << data.rawDxfSections.size() << '\n';
-            return false;
-        }
-
-        const DRW_ModelerGeometry* solid = nullptr;
-        const DRW_ModelerGeometry* region = nullptr;
-        for (const DRW_Entity* entity : (*innerBlock)->ent) {
-            const auto* candidate =
-                dynamic_cast<const DRW_ModelerGeometry*>(entity);
-            if (candidate == nullptr
-                || candidate->parentHandle != innerBlockRecord->handle
-                || candidate->handle == 0) {
-                return false;
-            }
-            if (candidate->eType == DRW::E3DSOLID && solid == nullptr)
-                solid = candidate;
-            else if (candidate->eType == DRW::REGION && region == nullptr)
-                region = candidate;
-            else
-                return false;
-        }
-        if (solid == nullptr || region == nullptr
-            || solid->handle == region->handle
-            || solid->m_historyHandle == 0
-            || region->m_historyHandle != 0) {
-            std::cerr << "ACDS block modeler identity mismatch: solid="
-                      << (solid != nullptr)
-                      << " region=" << (region != nullptr)
-                      << " solidHandle=" << (solid == nullptr ? 0u : solid->handle)
-                      << " regionHandle=" << (region == nullptr ? 0u : region->handle)
-                      << " solidHistory=" << (solid == nullptr ? 0u
-                          : solid->m_historyHandle)
-                      << " regionHistory=" << (region == nullptr ? 0u
-                          : region->m_historyHandle) << '\n';
-            return false;
-        }
-
-        const auto ownerKey = [](std::uint32_t handle) {
-            char text[9] = {};
-            std::snprintf(text, sizeof(text), "%X", handle);
-            return std::string(text);
-        };
-        std::map<std::string, std::vector<std::uint8_t>> expectedPayloads;
-        expectedPayloads.emplace(ownerKey(solid->handle), payload);
-        expectedPayloads.emplace(ownerKey(region->handle), regionPayload);
-        std::vector<LocalAcdsRecordPayload> observedRecords;
-        const bool entityOrderMatches =
-            (*innerBlock)->ent.front() != nullptr
-            && (*innerBlock)->ent.front()->eType == DRW::E3DSOLID
-            && (*innerBlock)->ent.back() != nullptr
-            && (*innerBlock)->ent.back()->eType == DRW::REGION;
-        if (expectedPayloads.size() != 2u
-            || !collectAcdsRecordPayloads(data.rawDxfSections.front(),
-                                          "ASM_Data", observedRecords)
-            || observedRecords.size() != expectedPayloads.size()
-            || !entityOrderMatches
-            || observedRecords.front().first != ownerKey(region->handle)
-            || observedRecords.back().first != ownerKey(solid->handle)) {
-            std::cerr << "ACDS block payload record census mismatch: expected=2 observed="
-                      << observedRecords.size()
-                      << " entityOrder=" << entityOrderMatches
-                      << " firstRecord=" << (observedRecords.empty()
-                          ? std::string("<none>")
-                          : observedRecords.front().first)
-                      << " region=" << ownerKey(region->handle)
-                      << " lastRecord=" << (observedRecords.empty()
-                          ? std::string("<none>")
-                          : observedRecords.back().first)
-                      << " solid=" << ownerKey(solid->handle) << '\n';
-            return false;
-        }
-        for (const LocalAcdsRecordPayload& record : observedRecords) {
-            const auto expected = expectedPayloads.find(record.first);
-            if (expected == expectedPayloads.end()
-                || expected->second != record.second) {
-                std::cerr << "ACDS block payload mapping mismatch: key="
-                          << record.first << " bytes=" << record.second.size()
-                          << '\n';
-                return false;
-            }
-        }
-
-        const bool historyProxyClosureMatches =
-            hasHistoryProxyClosure(data, *solid);
-        const bool insertReachesBlock = std::any_of(
-            data.mBlock->ent.begin(), data.mBlock->ent.end(),
-            [&outerBlockName](const DRW_Entity* entity) {
-                const auto* candidate = dynamic_cast<const DRW_Insert*>(entity);
-                return candidate != nullptr
-                    && candidate->name == outerBlockName
-                    && candidate->basePoint.x == 11.0
-                    && candidate->basePoint.y == 13.0
-                    && candidate->basePoint.z == 17.0
-                    && candidate->xscale == 2.0
-                    && candidate->yscale == 3.0
-                    && candidate->zscale == 4.0
-                    && candidate->angle == 0.5;
-            });
-        const std::size_t outerInsertCount = static_cast<std::size_t>(
-            std::count_if(data.mBlock->ent.begin(), data.mBlock->ent.end(),
-                          [&outerBlockName](const DRW_Entity* entity) {
-                              const auto* candidate =
-                                  dynamic_cast<const DRW_Insert*>(entity);
-                              return candidate != nullptr
-                                  && candidate->name == outerBlockName;
-                          }));
-        const bool secondInsertReachesSharedBlock = std::any_of(
-            data.mBlock->ent.begin(), data.mBlock->ent.end(),
-            [&outerBlockName](const DRW_Entity* entity) {
-                const auto* candidate = dynamic_cast<const DRW_Insert*>(entity);
-                return candidate != nullptr
-                    && candidate->name == outerBlockName
-                    && candidate->basePoint.x == -19.0
-                    && candidate->basePoint.y == 23.0
-                    && candidate->basePoint.z == 29.0
-                    && candidate->xscale == 0.5
-                    && candidate->yscale == 1.5
-                    && candidate->zscale == 2.5
-                    && candidate->angle == -0.75;
-            });
-        const bool nestedInsertReachesInnerBlock = std::any_of(
-            (*outerBlock)->ent.begin(), (*outerBlock)->ent.end(),
-            [&blockName, &outerBlockRecord](const DRW_Entity* entity) {
-                const auto* candidate = dynamic_cast<const DRW_Insert*>(entity);
-                return candidate != nullptr && candidate->name == blockName
-                    && candidate->parentHandle == outerBlockRecord->handle
-                    && candidate->basePoint.x == 7.0
-                    && candidate->basePoint.y == -1.0
-                    && candidate->basePoint.z == 3.0
-                    && candidate->xscale == 1.25
-                    && candidate->yscale == 0.75
-                    && candidate->zscale == 2.0
-                    && candidate->angle == -0.25;
-            });
-        const bool mixedBlockLineSurvives = std::any_of(
-            (*outerBlock)->ent.begin(), (*outerBlock)->ent.end(),
-            [&outerBlockRecord](const DRW_Entity* entity) {
-                const auto* candidate = dynamic_cast<const DRW_Line*>(entity);
-                return candidate != nullptr
-                    && candidate->parentHandle == outerBlockRecord->handle
-                    && candidate->basePoint.x == -2.0
-                    && candidate->basePoint.y == 4.0
-                    && candidate->basePoint.z == 1.0
-                    && candidate->secPoint.x == 3.0
-                    && candidate->secPoint.y == 8.0
-                    && candidate->secPoint.z == -1.0;
-            });
-        const bool neighboringLineSurvives = std::any_of(
-            data.mBlock->ent.begin(), data.mBlock->ent.end(),
-            [](const DRW_Entity* entity) {
-                const auto* candidate = dynamic_cast<const DRW_Line*>(entity);
-                return candidate != nullptr
-                    && candidate->basePoint.x == 1.0
-                    && candidate->basePoint.y == 2.0
-                    && candidate->basePoint.z == 3.0
-                    && candidate->secPoint.x == 4.0
-                    && candidate->secPoint.y == 5.0
-                    && candidate->secPoint.z == 6.0;
-            });
-        if (!historyProxyClosureMatches || !insertReachesBlock
-            || !secondInsertReachesSharedBlock || outerInsertCount != 2u
-            || !nestedInsertReachesInnerBlock || !mixedBlockLineSurvives
-            || !neighboringLineSurvives) {
-            std::cerr << "ACDS block closure links mismatch: historyProxyClosure="
-                      << historyProxyClosureMatches << " insert=" << insertReachesBlock
-                      << " sharedInsert=" << secondInsertReachesSharedBlock
-                      << " insertCount=" << outerInsertCount
-                      << " nestedInsert=" << nestedInsertReachesInnerBlock
-                      << " blockLine=" << mixedBlockLineSurvives
-                      << " neighborLine=" << neighboringLineSurvives << '\n';
-            return false;
-        }
-        return true;
-    };
-
     dx_iface exporter;
     dx_data imported;
     dx_iface importer;
@@ -1598,7 +1599,7 @@ bool runDxfAcdsBlockModelerProjection(
         output.string(), DRW::AC1027, binary, &source, false);
     const bool importSucceeded = exportSucceeded
         && importer.fileImport(output.string(), &imported, false);
-    bool result = importSucceeded && hasBlockOwnerClosure(imported);
+    bool result = importSucceeded && localAcdsBlockOwnerClosure(imported, payload, regionPayload, blockName);
     if (!result) {
         std::cerr << "ACDS block projection failed: encoding=" << encoding
                   << " export=" << exportSucceeded
@@ -1626,7 +1627,7 @@ bool runDxfAcdsBlockModelerProjection(
             std::cerr << '\n';
         }
         result = replayExported && replayImported
-            && hasBlockOwnerClosure(replayed);
+            && localAcdsBlockOwnerClosure(replayed, payload, regionPayload, blockName);
     }
 
     if (!keepOutputs && result) {
