@@ -1,4 +1,195 @@
 namespace {
+void populateDxfOriginFieldReplayGraph(dx_data& authored) {
+    DRW_Field field;
+    field.handle = 0x740u;
+    field.m_evaluatorId = "AcExpr";
+    field.m_fieldCode = "%<test-expression>%";
+    field.m_value.m_dataType = 4;
+    field.m_value.m_value.addString(1, "42");
+    authored.fields.push_back(field);
+    DRW_Field secondField;
+    secondField.handle = 0x741u;
+    secondField.m_evaluatorId = "AcExpr";
+    secondField.m_fieldCode = "%<second-test-expression>%";
+    secondField.m_value.m_dataType = 4;
+    secondField.m_value.m_value.addString(1, "84");
+    authored.fields.push_back(secondField);
+
+    DRW_TableContentObject tableContent;
+    tableContent.handle = 0x724u;
+    tableContent.m_parseComplete = true;
+    tableContent.m_semanticContentComplete = true;
+    tableContent.m_content.m_name = "field content";
+    tableContent.m_content.m_description = "one field reference";
+    tableContent.m_content.m_columns.emplace_back();
+    tableContent.m_content.m_columns.front().m_name = "Field";
+    DRW_TableCellContent scalar;
+    scalar.m_type = 1;
+    scalar.m_text = "scalar before field";
+    scalar.m_value.m_dataType = 4;
+    scalar.m_value.m_value.addString(1, scalar.m_text);
+    DRW_TableCellContent reference;
+    reference.m_type = 2;
+    reference.m_handle = field.handle;
+    DRW_TableCellContent secondReference;
+    secondReference.m_type = 2;
+    secondReference.m_handle = secondField.handle;
+    DRW_TableColumn secondColumn;
+    secondColumn.m_name = "Second field";
+    tableContent.m_content.m_columns.push_back(secondColumn);
+    for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
+        DRW_TableRow row;
+        for (std::size_t columnIndex = 0u; columnIndex < 2u;
+             ++columnIndex) {
+            DRW_TableCell cell;
+            if (rowIndex == 0u && columnIndex == 0u) {
+                cell.m_contents.push_back(scalar);
+                cell.m_contents.push_back(reference);
+            } else if (rowIndex == 0u && columnIndex == 1u) {
+                cell.m_contents.push_back(secondReference);
+            } else if (rowIndex == 1u && columnIndex == 0u) {
+                cell.m_contents.push_back(reference);
+                DRW_TableCellContent middleScalar = scalar;
+                middleScalar.m_text = "inside cell";
+                middleScalar.m_value.m_value.addString(
+                    1, middleScalar.m_text);
+                cell.m_contents.push_back(middleScalar);
+                cell.m_contents.push_back(secondReference);
+                cell.m_contents.push_back(reference);
+            } else {
+                DRW_TableCellContent lastScalar = scalar;
+                lastScalar.m_text = "last cell";
+                lastScalar.m_value.m_value.addString(1, lastScalar.m_text);
+                cell.m_contents.push_back(lastScalar);
+            }
+            row.m_cells.push_back(std::move(cell));
+        }
+        tableContent.m_content.m_rows.push_back(std::move(row));
+    }
+    auto metadata = std::make_shared<DRW_TableContentDxfMetadata>();
+    metadata->m_columns.resize(2u);
+    for (auto& column : metadata->m_columns)
+        column.m_style.m_type = 3;
+    metadata->m_rows.resize(2u);
+    for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
+        auto& metadataRow = metadata->m_rows[rowIndex];
+        metadataRow.m_scope.m_style.m_type = 2;
+        metadataRow.m_cells.resize(2u);
+        for (std::size_t columnIndex = 0u; columnIndex < 2u;
+             ++columnIndex) {
+            auto& metadataCell = metadataRow.m_cells[columnIndex];
+            metadataCell.m_scope.m_style.m_type = 1;
+            metadataCell.m_contentFormats.resize(
+                tableContent.m_content.m_rows[rowIndex]
+                    .m_cells[columnIndex].m_contents.size());
+        }
+    }
+    metadata->m_tableStyle.m_type = 4;
+    tableContent.m_dxfMetadata = std::move(metadata);
+    authored.tableContents.push_back(std::move(tableContent));
+    DRW_TableContentObject standaloneTableContent;
+    standaloneTableContent.handle = 0x726u;
+    standaloneTableContent.m_parseComplete = true;
+    standaloneTableContent.m_semanticContentComplete = true;
+    standaloneTableContent.m_content.m_name = "standalone field content";
+    standaloneTableContent.m_content.m_description =
+        "multiple references in one cell";
+    standaloneTableContent.m_content.m_columns.emplace_back();
+    standaloneTableContent.m_content.m_columns.front().m_name = "Fields";
+    DRW_TableRow standaloneRow;
+    DRW_TableCell standaloneCell;
+    standaloneCell.m_contents.push_back(reference);
+    DRW_TableCellContent standaloneMiddleScalar = scalar;
+    standaloneMiddleScalar.m_text = "standalone middle";
+    standaloneMiddleScalar.m_value.m_value.addString(
+        1, standaloneMiddleScalar.m_text);
+    standaloneCell.m_contents.push_back(standaloneMiddleScalar);
+    standaloneCell.m_contents.push_back(secondReference);
+    standaloneCell.m_contents.push_back(reference);
+    standaloneRow.m_cells.push_back(std::move(standaloneCell));
+    standaloneTableContent.m_content.m_rows.push_back(
+        std::move(standaloneRow));
+    auto standaloneMetadata =
+        std::make_shared<DRW_TableContentDxfMetadata>();
+    standaloneMetadata->m_columns.resize(1u);
+    standaloneMetadata->m_columns.front().m_style.m_type = 3;
+    standaloneMetadata->m_rows.resize(1u);
+    standaloneMetadata->m_rows.front().m_scope.m_style.m_type = 2;
+    standaloneMetadata->m_rows.front().m_cells.resize(1u);
+    standaloneMetadata->m_rows.front().m_cells.front()
+        .m_scope.m_style.m_type = 1;
+    standaloneMetadata->m_rows.front().m_cells.front()
+        .m_contentFormats.resize(4u);
+    standaloneMetadata->m_tableStyle.m_type = 4;
+    standaloneTableContent.m_dxfMetadata = std::move(standaloneMetadata);
+    authored.tableContents.push_back(std::move(standaloneTableContent));
+    authored.standaloneTableContentPresent = true;
+    authored.tableContentRetainedRecords = 2u;
+
+}
+
+bool dxfOriginFieldReplayWireReference(
+        const std::filesystem::path& replayPath, bool binary) {
+    const auto tags = materialBodyControls::physicalTags(replayPath, binary);
+    std::size_t fieldIndex = tags.size();
+    std::size_t tableContentIndex = tags.size();
+    for (std::size_t index = 0u; index + 1u < tags.size(); ++index) {
+        if (tags[index] == std::make_pair(0, std::string("FIELD"))
+            && tags[index + 1u]
+                == std::make_pair(5, std::string("2740")))
+            fieldIndex = index;
+        if (tags[index]
+                == std::make_pair(0, std::string("TABLECONTENT"))
+            && tags[index + 1u]
+                == std::make_pair(5, std::string("2724")))
+            tableContentIndex = index;
+    }
+    bool exactWireReference = fieldIndex < tableContentIndex;
+    if (exactWireReference) {
+        std::size_t firstContent = tags.size();
+        std::size_t secondContent = tags.size();
+        std::size_t contentEnd = tableContentIndex + 1u;
+        while (contentEnd < tags.size() && tags[contentEnd].first != 0)
+            ++contentEnd;
+        for (std::size_t index = tableContentIndex + 1u;
+             index + 2u < contentEnd; ++index) {
+            if (tags[index]
+                != std::make_pair(302, std::string("CONTENT")))
+                continue;
+            if (firstContent == tags.size())
+                firstContent = index;
+            else {
+                secondContent = index;
+                break;
+            }
+        }
+        const auto integerEquals = [&tags](std::size_t index,
+                int code, int expected) {
+            if (index >= tags.size() || tags[index].first != code)
+                return false;
+            try {
+                return std::stoi(tags[index].second) == expected;
+            } catch (...) {
+                return false;
+            }
+        };
+        const auto scalarValue = std::find(
+            tags.begin() + static_cast<std::ptrdiff_t>(firstContent),
+            tags.begin() + static_cast<std::ptrdiff_t>(secondContent),
+            std::make_pair(1, std::string("scalar before field")));
+        exactWireReference = firstContent < secondContent
+            && firstContent + 2u < secondContent
+            && integerEquals(firstContent + 2u, 90, 1)
+            && scalarValue
+                != tags.begin() + static_cast<std::ptrdiff_t>(secondContent)
+            && secondContent + 4u < contentEnd
+            && integerEquals(secondContent + 2u, 90, 2)
+            && tags[secondContent + 3u]
+                == std::make_pair(340, std::string("2740"));
+    }
+    return exactWireReference;
+}
+
 void testDxfOriginTableContentFieldReplay(TestContext& t) {
     class HandleMappingInterface final : public dx_iface {
     public:
@@ -34,131 +225,7 @@ void testDxfOriginTableContentFieldReplay(TestContext& t) {
         } cleanup{sourcePath, replayPath, reverseReplayPath};
 
         dx_data authored;
-        DRW_Field field;
-        field.handle = 0x740u;
-        field.m_evaluatorId = "AcExpr";
-        field.m_fieldCode = "%<test-expression>%";
-        field.m_value.m_dataType = 4;
-        field.m_value.m_value.addString(1, "42");
-        authored.fields.push_back(field);
-        DRW_Field secondField;
-        secondField.handle = 0x741u;
-        secondField.m_evaluatorId = "AcExpr";
-        secondField.m_fieldCode = "%<second-test-expression>%";
-        secondField.m_value.m_dataType = 4;
-        secondField.m_value.m_value.addString(1, "84");
-        authored.fields.push_back(secondField);
-
-        DRW_TableContentObject tableContent;
-        tableContent.handle = 0x724u;
-        tableContent.m_parseComplete = true;
-        tableContent.m_semanticContentComplete = true;
-        tableContent.m_content.m_name = "field content";
-        tableContent.m_content.m_description = "one field reference";
-        tableContent.m_content.m_columns.emplace_back();
-        tableContent.m_content.m_columns.front().m_name = "Field";
-        DRW_TableCellContent scalar;
-        scalar.m_type = 1;
-        scalar.m_text = "scalar before field";
-        scalar.m_value.m_dataType = 4;
-        scalar.m_value.m_value.addString(1, scalar.m_text);
-        DRW_TableCellContent reference;
-        reference.m_type = 2;
-        reference.m_handle = field.handle;
-        DRW_TableCellContent secondReference;
-        secondReference.m_type = 2;
-        secondReference.m_handle = secondField.handle;
-        DRW_TableColumn secondColumn;
-        secondColumn.m_name = "Second field";
-        tableContent.m_content.m_columns.push_back(secondColumn);
-        for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
-            DRW_TableRow row;
-            for (std::size_t columnIndex = 0u; columnIndex < 2u;
-                 ++columnIndex) {
-                DRW_TableCell cell;
-                if (rowIndex == 0u && columnIndex == 0u) {
-                    cell.m_contents.push_back(scalar);
-                    cell.m_contents.push_back(reference);
-                } else if (rowIndex == 0u && columnIndex == 1u) {
-                    cell.m_contents.push_back(secondReference);
-                } else if (rowIndex == 1u && columnIndex == 0u) {
-                    cell.m_contents.push_back(reference);
-                    DRW_TableCellContent middleScalar = scalar;
-                    middleScalar.m_text = "inside cell";
-                    middleScalar.m_value.m_value.addString(
-                        1, middleScalar.m_text);
-                    cell.m_contents.push_back(middleScalar);
-                    cell.m_contents.push_back(secondReference);
-                    cell.m_contents.push_back(reference);
-                } else {
-                    DRW_TableCellContent lastScalar = scalar;
-                    lastScalar.m_text = "last cell";
-                    lastScalar.m_value.m_value.addString(1, lastScalar.m_text);
-                    cell.m_contents.push_back(lastScalar);
-                }
-                row.m_cells.push_back(std::move(cell));
-            }
-            tableContent.m_content.m_rows.push_back(std::move(row));
-        }
-        auto metadata = std::make_shared<DRW_TableContentDxfMetadata>();
-        metadata->m_columns.resize(2u);
-        for (auto& column : metadata->m_columns)
-            column.m_style.m_type = 3;
-        metadata->m_rows.resize(2u);
-        for (std::size_t rowIndex = 0u; rowIndex < 2u; ++rowIndex) {
-            auto& metadataRow = metadata->m_rows[rowIndex];
-            metadataRow.m_scope.m_style.m_type = 2;
-            metadataRow.m_cells.resize(2u);
-            for (std::size_t columnIndex = 0u; columnIndex < 2u;
-                 ++columnIndex) {
-                auto& metadataCell = metadataRow.m_cells[columnIndex];
-                metadataCell.m_scope.m_style.m_type = 1;
-                metadataCell.m_contentFormats.resize(
-                    tableContent.m_content.m_rows[rowIndex]
-                        .m_cells[columnIndex].m_contents.size());
-            }
-        }
-        metadata->m_tableStyle.m_type = 4;
-        tableContent.m_dxfMetadata = std::move(metadata);
-        authored.tableContents.push_back(std::move(tableContent));
-        DRW_TableContentObject standaloneTableContent;
-        standaloneTableContent.handle = 0x726u;
-        standaloneTableContent.m_parseComplete = true;
-        standaloneTableContent.m_semanticContentComplete = true;
-        standaloneTableContent.m_content.m_name = "standalone field content";
-        standaloneTableContent.m_content.m_description =
-            "multiple references in one cell";
-        standaloneTableContent.m_content.m_columns.emplace_back();
-        standaloneTableContent.m_content.m_columns.front().m_name = "Fields";
-        DRW_TableRow standaloneRow;
-        DRW_TableCell standaloneCell;
-        standaloneCell.m_contents.push_back(reference);
-        DRW_TableCellContent standaloneMiddleScalar = scalar;
-        standaloneMiddleScalar.m_text = "standalone middle";
-        standaloneMiddleScalar.m_value.m_value.addString(
-            1, standaloneMiddleScalar.m_text);
-        standaloneCell.m_contents.push_back(standaloneMiddleScalar);
-        standaloneCell.m_contents.push_back(secondReference);
-        standaloneCell.m_contents.push_back(reference);
-        standaloneRow.m_cells.push_back(std::move(standaloneCell));
-        standaloneTableContent.m_content.m_rows.push_back(
-            std::move(standaloneRow));
-        auto standaloneMetadata =
-            std::make_shared<DRW_TableContentDxfMetadata>();
-        standaloneMetadata->m_columns.resize(1u);
-        standaloneMetadata->m_columns.front().m_style.m_type = 3;
-        standaloneMetadata->m_rows.resize(1u);
-        standaloneMetadata->m_rows.front().m_scope.m_style.m_type = 2;
-        standaloneMetadata->m_rows.front().m_cells.resize(1u);
-        standaloneMetadata->m_rows.front().m_cells.front()
-            .m_scope.m_style.m_type = 1;
-        standaloneMetadata->m_rows.front().m_cells.front()
-            .m_contentFormats.resize(4u);
-        standaloneMetadata->m_tableStyle.m_type = 4;
-        standaloneTableContent.m_dxfMetadata = std::move(standaloneMetadata);
-        authored.tableContents.push_back(std::move(standaloneTableContent));
-        authored.standaloneTableContentPresent = true;
-        authored.tableContentRetainedRecords = 2u;
+        populateDxfOriginFieldReplayGraph(authored);
 
         HandleMappingInterface sourceWriter;
         sourceWriter.remap = {{0x724u, 0x1724u}, {0x726u, 0x1726u},
@@ -361,63 +428,8 @@ void testDxfOriginTableContentFieldReplay(TestContext& t) {
                 && contents[3].m_type == 2
                 && contents[3].m_handle == 0x2740u;
         }
-        const auto tags = materialBodyControls::physicalTags(replayPath, binary);
-        std::size_t fieldIndex = tags.size();
-        std::size_t tableContentIndex = tags.size();
-        for (std::size_t index = 0u; index + 1u < tags.size(); ++index) {
-            if (tags[index] == std::make_pair(0, std::string("FIELD"))
-                && tags[index + 1u]
-                    == std::make_pair(5, std::string("2740")))
-                fieldIndex = index;
-            if (tags[index]
-                    == std::make_pair(0, std::string("TABLECONTENT"))
-                && tags[index + 1u]
-                    == std::make_pair(5, std::string("2724")))
-                tableContentIndex = index;
-        }
-        bool exactWireReference = fieldIndex < tableContentIndex;
-        if (exactWireReference) {
-            std::size_t firstContent = tags.size();
-            std::size_t secondContent = tags.size();
-            std::size_t contentEnd = tableContentIndex + 1u;
-            while (contentEnd < tags.size() && tags[contentEnd].first != 0)
-                ++contentEnd;
-            for (std::size_t index = tableContentIndex + 1u;
-                 index + 2u < contentEnd; ++index) {
-                if (tags[index]
-                    != std::make_pair(302, std::string("CONTENT")))
-                    continue;
-                if (firstContent == tags.size())
-                    firstContent = index;
-                else {
-                    secondContent = index;
-                    break;
-                }
-            }
-            const auto integerEquals = [&tags](std::size_t index,
-                    int code, int expected) {
-                if (index >= tags.size() || tags[index].first != code)
-                    return false;
-                try {
-                    return std::stoi(tags[index].second) == expected;
-                } catch (...) {
-                    return false;
-                }
-            };
-            const auto scalarValue = std::find(
-                tags.begin() + static_cast<std::ptrdiff_t>(firstContent),
-                tags.begin() + static_cast<std::ptrdiff_t>(secondContent),
-                std::make_pair(1, std::string("scalar before field")));
-            exactWireReference = firstContent < secondContent
-                && firstContent + 2u < secondContent
-                && integerEquals(firstContent + 2u, 90, 1)
-                && scalarValue
-                    != tags.begin() + static_cast<std::ptrdiff_t>(secondContent)
-                && secondContent + 4u < contentEnd
-                && integerEquals(secondContent + 2u, 90, 2)
-                && tags[secondContent + 3u]
-                    == std::make_pair(340, std::string("2740"));
-        }
+        const bool exactWireReference =
+            dxfOriginFieldReplayWireReference(replayPath, binary);
         t.expect(replayWritten,
                  "DXF-origin simple FIELD replay passes export preflight");
         t.expect(replayImported,

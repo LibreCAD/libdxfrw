@@ -10,6 +10,9 @@ refactored: testDxfReferenceResolver
 refactored: ResolverInterface::attach
 refactored: ResolverInterface::writeEntities
 refactored: resolverGroupValues
+refactored: testDxfOriginTableContentFieldReplay
+refactored: populateDxfOriginFieldReplayGraph
+refactored: dxfOriginFieldReplayWireReference
 prelude: 0
 refactored: main
 refactored: verifyLayerCmcDxfExportProfiles
