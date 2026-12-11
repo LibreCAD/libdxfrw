@@ -1219,14 +1219,8 @@ static bool binaryDxfXdataIntegerFileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previousPoints=sink.pointCallbacks;
-            const unsigned previousLines=sink.lineCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.pointCallbacks!=previousPoints+1u
-                ||sink.lineCallbacks!=previousLines)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.pointCallbacks!=previousPoints+2u
-                ||sink.lineCallbacks!=previousLines+1u)return false;
+            if(!checkXdataMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1286,14 +1280,8 @@ static bool binaryDxfXdataUnknownTypeFileCallbackBoundary(
         if(!malformedInput)return false;
         const std::string malformed(
             (std::istreambuf_iterator<char>(malformedInput)),{});
-        const unsigned previousPoints=sink.pointCallbacks;
-        const unsigned previousLines=sink.lineCallbacks;
-        if(!writeFile(path,malformed)||reader.read(&sink,false)
-            ||sink.pointCallbacks!=previousPoints+1u
-            ||sink.lineCallbacks!=previousLines)return false;
-        if(!writeFile(path,complete)||!reader.read(&sink,false)
-            ||sink.pointCallbacks!=previousPoints+2u
-            ||sink.lineCallbacks!=previousLines+1u)return false;
+        if(!checkXdataMalformedAndRetry(
+               reader,sink,path,malformed,complete))return false;
     }
     return true;
 }
