@@ -1337,6 +1337,18 @@ static bool writeBinaryDxfXrecordI64Groups160To169CliCorpus(
     }
     return true;
 }
+template <typename Sink>
+static bool checkXrecordMalformedAndRetry(
+    dxfRW& reader,Sink& sink,const std::filesystem::path& path,
+    const std::string& malformed,const std::string& complete){
+    const unsigned previous=sink.xrecordCallbacks;
+    if(!writeFile(path,malformed)||reader.read(&sink,false)
+        ||sink.xrecordCallbacks!=previous)return false;
+    if(!writeFile(path,complete)||!reader.read(&sink,false)
+        ||sink.xrecordCallbacks!=previous+1u
+        ||!sink.xrecordValuesValid)return false;
+    return true;
+}
 class BinaryDxfXrecordI64Sink:public Bare{
 public:
     unsigned xrecordCallbacks=0u;
@@ -1373,12 +1385,8 @@ static bool binaryDxfXrecordI64Groups160To169FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1455,12 +1463,8 @@ static bool binaryDxfXrecordI16Groups170To179FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1537,12 +1541,8 @@ static bool binaryDxfXrecordI16Groups60To79FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1619,12 +1619,8 @@ static bool binaryDxfXrecordI16Groups270To279FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1701,12 +1697,8 @@ static bool binaryDxfXrecordI32Groups90To99FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1783,12 +1775,8 @@ static bool binaryDxfXrecordDoubles140To149FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1870,12 +1858,8 @@ static bool binaryDxfXrecordDoubles38To59FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -1951,12 +1935,8 @@ static bool binaryDxfXrecordTextGroups1To4FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
@@ -2028,12 +2008,8 @@ static bool binaryDxfXrecordTextGroups6To9FileCallbackBoundary(
             if(!malformedInput)return false;
             const std::string malformed(
                 (std::istreambuf_iterator<char>(malformedInput)),{});
-            const unsigned previous=sink.xrecordCallbacks;
-            if(!writeFile(path,malformed)||reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous)return false;
-            if(!writeFile(path,complete)||!reader.read(&sink,false)
-                ||sink.xrecordCallbacks!=previous+1u
-                ||!sink.xrecordValuesValid)return false;
+            if(!checkXrecordMalformedAndRetry(
+                   reader,sink,path,malformed,complete))return false;
         }
     }
     return true;
