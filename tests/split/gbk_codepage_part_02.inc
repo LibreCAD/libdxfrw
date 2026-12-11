@@ -1533,104 +1533,9 @@ void testTargetTextTransport(TestContext& t) {
               << ", profile/caps/raw=4\n";
 }
 
-void testTargetTextFacade(TestContext& t) {
+std::size_t testTargetTextSourceBoundCifHandoffs(
+        TestContext& t, const std::filesystem::path& directory) {
     using Policy = DRW::DxfTextWritePolicy;
-    const auto directory = std::filesystem::temp_directory_path()
-        / ("libdxfrw-target-text-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::filesystem::create_directory(directory);
-    const auto bytes = [](const std::filesystem::path& path) {
-        std::ifstream input(path, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(input), {});
-    };
-    const std::string sentinel = "target transport destination sentinel\n";
-    const auto makeData = [](int field, const std::string& payload) {
-        auto data = std::make_unique<dx_data>();
-        data->headerC.addStr("$DWGCODEPAGE", "ANSI_1252", 3);
-        auto* line = new DRW_Line();
-        line->basePoint = {34, 35, 36}; line->secPoint = {37, 38, 39};
-        data->mBlock->ent.push_back(line);
-        if (field == 0 || field == 1) {
-            DRW_Text* text = field == 0 ? new DRW_Text() : new DRW_MText();
-            text->height = 1; text->text = payload;
-            data->mBlock->ent.push_front(text);
-        } else if (field == 2) {
-            DRW_Layer layer; layer.name = payload; data->layers.push_back(layer);
-        } else if (field == 3) {
-            data->headerC.addStr("$DIMPOST", payload, 1);
-        } else if (field == 4 || field == 5) {
-            auto* block = new dx_ifaceBlock(); block->name = field == 4 ? payload : "TARGET";
-            data->blocks.push_back(block);
-            auto* insert = new DRW_Insert(); insert->name = block->name;
-            if (field == 5) {
-                auto attribute = std::make_shared<DRW_Attrib>();
-                attribute->tag = "TAG"; attribute->height = 1; attribute->text = payload;
-                insert->attlist.push_back(attribute);
-            }
-            data->mBlock->ent.push_front(insert);
-        } else if (field == 6) {
-            line->extData.push_back(std::make_shared<DRW_Variant>(1001, std::string("ACAD")));
-            line->extData.push_back(std::make_shared<DRW_Variant>(1000, payload));
-        } else {
-            std::list<DRW_Variant> group;
-            group.emplace_back(102, std::string("AUTHORED_APP"));
-            group.emplace_back(1, payload); group.emplace_back(102, std::string("}"));
-            line->appData.push_back(std::move(group));
-        }
-        return data;
-    };
-    std::size_t cases = 0;
-    for (int field = 0; field < 8; ++field) for (bool modern : {false, true}) for (bool binary : {false, true}) {
-        const auto path = directory / (std::to_string(cases) + ".dxf");
-        auto data = makeData(field, field == 7 ? "\xC3\xA9" : "\x80");
-        PreparedDxInterface adapter; adapter.attach(data.get());
-        dxfRW codec(path.string().c_str()); adapter.attachWriter(&codec);
-        t.expect(codec.dxfTextWritePolicy() == Policy::Compatible,
-                 "ordinary facade writer default remains compatible");
-        codec.setDxfTextWritePolicy(Policy::RequireLossless);
-        { std::ofstream output(path, std::ios::binary); output << sentinel; }
-        const auto version = modern ? DRW::AC1021 : DRW::AC1018;
-        const auto firstHandle = data->mBlock->ent.front()->handle;
-        const auto lastHandle = data->mBlock->ent.back()->handle;
-        t.expect(!codec.write(&adapter, version, binary) && bytes(path) == sentinel
-                     && codec.getError() != DRW::BAD_NONE && codec.getLastDiagnostic().failed()
-                     && data->mBlock->ent.front()->handle == firstHandle
-                     && data->mBlock->ent.back()->handle == lastHandle,
-                 "target refusal preserves destination and publishes a primary failure for every required owner");
-        if (field == 0 || field == 1) static_cast<DRW_Text*>(data->mBlock->ent.front())->text = "corrected";
-        else if (field == 2) data->layers.front().name = "corrected";
-        else if (field == 3) data->headerC.addStr("$DIMPOST", "corrected", 1);
-        else if (field == 4) {
-            data->blocks.front()->name = "corrected";
-            static_cast<DRW_Insert*>(data->mBlock->ent.front())->name = "corrected";
-        } else if (field == 5) static_cast<DRW_Insert*>(data->mBlock->ent.front())->attlist.front()->text = "corrected";
-        else if (field == 6) data->mBlock->ent.back()->extData.back()->addString(1000, "corrected");
-        else {
-            auto value = data->mBlock->ent.back()->appData.front().begin();
-            (++value)->addString(1, "corrected");
-        }
-        t.expect(codec.write(&adapter, version, binary) && bytes(path) != sentinel,
-                 "same facade and corrected same model clear target failure and publish the retry");
-        ++cases;
-    }
-    std::size_t idempotence = 0;
-    for (int field : {0, 1}) for (bool modern : {false, true}) for (bool binary : {false, true}) {
-        const auto path = directory / ("semantic-" + std::to_string(idempotence) + ".dxf");
-        const auto source = std::string(248, 'A') + "\\U+0041\\M+193FA\\P{\\fArial;" + "\xE4\xB8\xAD" + "}\\S1/2;";
-        auto data = makeData(field, source);
-        PreparedDxInterface adapter; adapter.attach(data.get());
-        dxfRW codec(path.string().c_str()); adapter.attachWriter(&codec);
-        codec.setDxfTextWritePolicy(Policy::RequireLossless);
-        const auto version = modern ? DRW::AC1021 : DRW::AC1018;
-        for (int pass = 0; pass < 2; ++pass) {
-            t.expect(codec.write(&adapter, version, binary), "strict valid literal text exports");
-            dx_data read; dx_iface importer;
-            const bool imported = importer.fileImport(path.string(), &read, false);
-            const auto* text = read.mBlock->ent.empty() ? nullptr : dynamic_cast<const DRW_Text*>(read.mBlock->ent.front());
-            t.expect(imported && text != nullptr && text->text == source,
-                     "valid literal backslashes and MTEXT formatting survive repeated callback export/read");
-        }
-        ++idempotence;
-    }
     struct CifHandoffRow {
         const char* rawSource;
         const char* semantic;
@@ -1693,115 +1598,6 @@ void testTargetTextFacade(TestContext& t) {
         }
         return result;
     };
-    {
-        const auto path = directory / "ascii-caret-public-text.dxf";
-        const std::string semantic = std::string("caret ^ and BEL ") + '\x07' + " end";
-        auto data = makeData(0, semantic);
-        PreparedDxInterface adapter;
-        adapter.attach(data.get());
-        dxfRW codec(path.string().c_str());
-        adapter.attachWriter(&codec);
-        t.expect(codec.write(&adapter, DRW::AC1021, false),
-                 "public ASCII DXF export routes semantic TEXT through caret encoding");
-        const std::string wire = bytes(path);
-        t.expect(wire.find("caret ^  and BEL ^G end") != std::string::npos
-                     && wire.find(std::string(1, '\x07')) == std::string::npos,
-                 "public ASCII output contains printable caret wire bytes, not the control scalar");
-        dx_data imported;
-        dx_iface importer;
-        const bool read = importer.fileImport(path.string(), &imported, false);
-        const auto* text = imported.mBlock->ent.empty() ? nullptr
-            : dynamic_cast<const DRW_Text*>(imported.mBlock->ent.front());
-        t.expect(read && text != nullptr && text->text == semantic,
-                 "public ASCII TEXT import restores the exact semantic control/caret string");
-    }
-    {
-        const auto path = directory / "ascii-caret-public-xdata.dxf";
-        const std::string semantic = std::string("XDATA ") + '\x1B' + " ^ tail";
-        auto data = makeData(6, semantic);
-        PreparedDxInterface adapter;
-        adapter.attach(data.get());
-        dxfRW codec(path.string().c_str());
-        adapter.attachWriter(&codec);
-        const bool exported = codec.write(&adapter, DRW::AC1018, false);
-        t.expect(exported,
-                 "public legacy ASCII DXF export routes typed XDATA text through caret encoding");
-        const std::string wire = bytes(path);
-        dx_data imported;
-        dx_iface importer;
-        const bool read = importer.fileImport(path.string(), &imported, false);
-        const auto* line = imported.mBlock->ent.empty() ? nullptr
-            : dynamic_cast<const DRW_Line*>(imported.mBlock->ent.back());
-        const bool hasXdata = line != nullptr
-            && line->extData.size() >= 2u
-            && line->extData.back()->code() == 1000
-            && line->extData.back()->type() == DRW_Variant::STRING
-            && std::string(line->extData.back()->c_str()) == semantic;
-        t.expect(read && wire.find("XDATA ^[ ^  tail") != std::string::npos
-                     && wire.find(std::string(1, '\x1B')) == std::string::npos
-                     && hasXdata,
-                 "public ASCII XDATA control escape restores semantic bytes without disturbing the owner");
-    }
-    {
-        const auto path = directory / "ascii-caret-xdata-expanded-limit.dxf";
-        const std::string sentinel = "caret-expanded-length sentinel\n";
-        { std::ofstream existing(path, std::ios::binary); existing << sentinel; }
-        auto data = makeData(6, std::string(254u, 'X') + '^');
-        PreparedDxInterface adapter;
-        adapter.attach(data.get());
-        dxfRW codec(path.string().c_str());
-        adapter.attachWriter(&codec);
-        const bool exported = codec.write(&adapter, DRW::AC1021, false);
-        t.expect(!exported && bytes(path) == sentinel
-                     && codec.getLastDiagnostic().code == "xdata-text-length",
-                 "caret expansion is included in the XDATA group-byte preflight before publication");
-    }
-    {
-        const auto path = directory / "ascii-caret-public-attrib.dxf";
-        const std::string semantic = std::string("ATTRIB ^ ") + '\x1B' + " tail";
-        auto data = makeData(5, semantic);
-        PreparedDxInterface adapter;
-        adapter.attach(data.get());
-        dxfRW codec(path.string().c_str());
-        adapter.attachWriter(&codec);
-        const bool exported = codec.write(&adapter, DRW::AC1021, false);
-        dx_data imported;
-        dx_iface importer;
-        const bool read = exported
-            && importer.fileImport(path.string(), &imported, false);
-        const auto* insert = imported.mBlock->ent.empty() ? nullptr
-            : dynamic_cast<const DRW_Insert*>(imported.mBlock->ent.front());
-        const bool hasAttribute = insert != nullptr && !insert->attlist.empty()
-            && insert->attlist.front()->text == semantic;
-        t.expect(exported && read && hasAttribute,
-                 "public nested ATTRIB caret/control text survives ASCII export and import");
-    }
-    {
-        const auto path = directory / "ascii-caret-public-attdef.dxf";
-        const std::string semantic = std::string("ATTDEF ^ ") + '\x07' + " tail";
-        auto data = std::make_unique<dx_data>();
-        auto* attdef = new DRW_Attdef();
-        attdef->height = 1.0;
-        attdef->tag = "TAG";
-        attdef->prompt = "Prompt";
-        attdef->style = "Standard";
-        attdef->text = semantic;
-        data->mBlock->ent.push_back(attdef);
-        PreparedDxInterface adapter;
-        adapter.attach(data.get());
-        dxfRW codec(path.string().c_str());
-        adapter.attachWriter(&codec);
-        const bool exported = codec.write(&adapter, DRW::AC1021, false);
-        dx_data imported;
-        dx_iface importer;
-        const bool read = exported
-            && importer.fileImport(path.string(), &imported, false);
-        const auto* importedAttdef = imported.mBlock->ent.empty() ? nullptr
-            : dynamic_cast<const DRW_Attdef*>(imported.mBlock->ent.front());
-        t.expect(exported && read && importedAttdef != nullptr
-                     && importedAttdef->text == semantic,
-                 "public ATTDEF caret/control text survives ASCII export and import");
-    }
     std::size_t sourceBoundHandoffs = 0;
     for (const auto& row : cifRows) for (bool mtext : {false, true})
         for (bool modern : {false, true}) for (bool binary : {false, true}) {
@@ -1925,6 +1721,218 @@ void testTargetTextFacade(TestContext& t) {
         }
         ++sourceBoundHandoffs;
     }
+    return sourceBoundHandoffs;
+}
+
+void testTargetTextFacade(TestContext& t) {
+    using Policy = DRW::DxfTextWritePolicy;
+    const auto directory = std::filesystem::temp_directory_path()
+        / ("libdxfrw-target-text-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directory(directory);
+    const auto bytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {});
+    };
+    const std::string sentinel = "target transport destination sentinel\n";
+    const auto makeData = [](int field, const std::string& payload) {
+        auto data = std::make_unique<dx_data>();
+        data->headerC.addStr("$DWGCODEPAGE", "ANSI_1252", 3);
+        auto* line = new DRW_Line();
+        line->basePoint = {34, 35, 36}; line->secPoint = {37, 38, 39};
+        data->mBlock->ent.push_back(line);
+        if (field == 0 || field == 1) {
+            DRW_Text* text = field == 0 ? new DRW_Text() : new DRW_MText();
+            text->height = 1; text->text = payload;
+            data->mBlock->ent.push_front(text);
+        } else if (field == 2) {
+            DRW_Layer layer; layer.name = payload; data->layers.push_back(layer);
+        } else if (field == 3) {
+            data->headerC.addStr("$DIMPOST", payload, 1);
+        } else if (field == 4 || field == 5) {
+            auto* block = new dx_ifaceBlock(); block->name = field == 4 ? payload : "TARGET";
+            data->blocks.push_back(block);
+            auto* insert = new DRW_Insert(); insert->name = block->name;
+            if (field == 5) {
+                auto attribute = std::make_shared<DRW_Attrib>();
+                attribute->tag = "TAG"; attribute->height = 1; attribute->text = payload;
+                insert->attlist.push_back(attribute);
+            }
+            data->mBlock->ent.push_front(insert);
+        } else if (field == 6) {
+            line->extData.push_back(std::make_shared<DRW_Variant>(1001, std::string("ACAD")));
+            line->extData.push_back(std::make_shared<DRW_Variant>(1000, payload));
+        } else {
+            std::list<DRW_Variant> group;
+            group.emplace_back(102, std::string("AUTHORED_APP"));
+            group.emplace_back(1, payload); group.emplace_back(102, std::string("}"));
+            line->appData.push_back(std::move(group));
+        }
+        return data;
+    };
+    std::size_t cases = 0;
+    for (int field = 0; field < 8; ++field) for (bool modern : {false, true}) for (bool binary : {false, true}) {
+        const auto path = directory / (std::to_string(cases) + ".dxf");
+        auto data = makeData(field, field == 7 ? "\xC3\xA9" : "\x80");
+        PreparedDxInterface adapter; adapter.attach(data.get());
+        dxfRW codec(path.string().c_str()); adapter.attachWriter(&codec);
+        t.expect(codec.dxfTextWritePolicy() == Policy::Compatible,
+                 "ordinary facade writer default remains compatible");
+        codec.setDxfTextWritePolicy(Policy::RequireLossless);
+        { std::ofstream output(path, std::ios::binary); output << sentinel; }
+        const auto version = modern ? DRW::AC1021 : DRW::AC1018;
+        const auto firstHandle = data->mBlock->ent.front()->handle;
+        const auto lastHandle = data->mBlock->ent.back()->handle;
+        t.expect(!codec.write(&adapter, version, binary) && bytes(path) == sentinel
+                     && codec.getError() != DRW::BAD_NONE && codec.getLastDiagnostic().failed()
+                     && data->mBlock->ent.front()->handle == firstHandle
+                     && data->mBlock->ent.back()->handle == lastHandle,
+                 "target refusal preserves destination and publishes a primary failure for every required owner");
+        if (field == 0 || field == 1) static_cast<DRW_Text*>(data->mBlock->ent.front())->text = "corrected";
+        else if (field == 2) data->layers.front().name = "corrected";
+        else if (field == 3) data->headerC.addStr("$DIMPOST", "corrected", 1);
+        else if (field == 4) {
+            data->blocks.front()->name = "corrected";
+            static_cast<DRW_Insert*>(data->mBlock->ent.front())->name = "corrected";
+        } else if (field == 5) static_cast<DRW_Insert*>(data->mBlock->ent.front())->attlist.front()->text = "corrected";
+        else if (field == 6) data->mBlock->ent.back()->extData.back()->addString(1000, "corrected");
+        else {
+            auto value = data->mBlock->ent.back()->appData.front().begin();
+            (++value)->addString(1, "corrected");
+        }
+        t.expect(codec.write(&adapter, version, binary) && bytes(path) != sentinel,
+                 "same facade and corrected same model clear target failure and publish the retry");
+        ++cases;
+    }
+    std::size_t idempotence = 0;
+    for (int field : {0, 1}) for (bool modern : {false, true}) for (bool binary : {false, true}) {
+        const auto path = directory / ("semantic-" + std::to_string(idempotence) + ".dxf");
+        const auto source = std::string(248, 'A') + "\\U+0041\\M+193FA\\P{\\fArial;" + "\xE4\xB8\xAD" + "}\\S1/2;";
+        auto data = makeData(field, source);
+        PreparedDxInterface adapter; adapter.attach(data.get());
+        dxfRW codec(path.string().c_str()); adapter.attachWriter(&codec);
+        codec.setDxfTextWritePolicy(Policy::RequireLossless);
+        const auto version = modern ? DRW::AC1021 : DRW::AC1018;
+        for (int pass = 0; pass < 2; ++pass) {
+            t.expect(codec.write(&adapter, version, binary), "strict valid literal text exports");
+            dx_data read; dx_iface importer;
+            const bool imported = importer.fileImport(path.string(), &read, false);
+            const auto* text = read.mBlock->ent.empty() ? nullptr : dynamic_cast<const DRW_Text*>(read.mBlock->ent.front());
+            t.expect(imported && text != nullptr && text->text == source,
+                     "valid literal backslashes and MTEXT formatting survive repeated callback export/read");
+        }
+        ++idempotence;
+    }
+    {
+        const auto path = directory / "ascii-caret-public-text.dxf";
+        const std::string semantic = std::string("caret ^ and BEL ") + '\x07' + " end";
+        auto data = makeData(0, semantic);
+        PreparedDxInterface adapter;
+        adapter.attach(data.get());
+        dxfRW codec(path.string().c_str());
+        adapter.attachWriter(&codec);
+        t.expect(codec.write(&adapter, DRW::AC1021, false),
+                 "public ASCII DXF export routes semantic TEXT through caret encoding");
+        const std::string wire = bytes(path);
+        t.expect(wire.find("caret ^  and BEL ^G end") != std::string::npos
+                     && wire.find(std::string(1, '\x07')) == std::string::npos,
+                 "public ASCII output contains printable caret wire bytes, not the control scalar");
+        dx_data imported;
+        dx_iface importer;
+        const bool read = importer.fileImport(path.string(), &imported, false);
+        const auto* text = imported.mBlock->ent.empty() ? nullptr
+            : dynamic_cast<const DRW_Text*>(imported.mBlock->ent.front());
+        t.expect(read && text != nullptr && text->text == semantic,
+                 "public ASCII TEXT import restores the exact semantic control/caret string");
+    }
+    {
+        const auto path = directory / "ascii-caret-public-xdata.dxf";
+        const std::string semantic = std::string("XDATA ") + '\x1B' + " ^ tail";
+        auto data = makeData(6, semantic);
+        PreparedDxInterface adapter;
+        adapter.attach(data.get());
+        dxfRW codec(path.string().c_str());
+        adapter.attachWriter(&codec);
+        const bool exported = codec.write(&adapter, DRW::AC1018, false);
+        t.expect(exported,
+                 "public legacy ASCII DXF export routes typed XDATA text through caret encoding");
+        const std::string wire = bytes(path);
+        dx_data imported;
+        dx_iface importer;
+        const bool read = importer.fileImport(path.string(), &imported, false);
+        const auto* line = imported.mBlock->ent.empty() ? nullptr
+            : dynamic_cast<const DRW_Line*>(imported.mBlock->ent.back());
+        const bool hasXdata = line != nullptr
+            && line->extData.size() >= 2u
+            && line->extData.back()->code() == 1000
+            && line->extData.back()->type() == DRW_Variant::STRING
+            && std::string(line->extData.back()->c_str()) == semantic;
+        t.expect(read && wire.find("XDATA ^[ ^  tail") != std::string::npos
+                     && wire.find(std::string(1, '\x1B')) == std::string::npos
+                     && hasXdata,
+                 "public ASCII XDATA control escape restores semantic bytes without disturbing the owner");
+    }
+    {
+        const auto path = directory / "ascii-caret-xdata-expanded-limit.dxf";
+        const std::string sentinel = "caret-expanded-length sentinel\n";
+        { std::ofstream existing(path, std::ios::binary); existing << sentinel; }
+        auto data = makeData(6, std::string(254u, 'X') + '^');
+        PreparedDxInterface adapter;
+        adapter.attach(data.get());
+        dxfRW codec(path.string().c_str());
+        adapter.attachWriter(&codec);
+        const bool exported = codec.write(&adapter, DRW::AC1021, false);
+        t.expect(!exported && bytes(path) == sentinel
+                     && codec.getLastDiagnostic().code == "xdata-text-length",
+                 "caret expansion is included in the XDATA group-byte preflight before publication");
+    }
+    {
+        const auto path = directory / "ascii-caret-public-attrib.dxf";
+        const std::string semantic = std::string("ATTRIB ^ ") + '\x1B' + " tail";
+        auto data = makeData(5, semantic);
+        PreparedDxInterface adapter;
+        adapter.attach(data.get());
+        dxfRW codec(path.string().c_str());
+        adapter.attachWriter(&codec);
+        const bool exported = codec.write(&adapter, DRW::AC1021, false);
+        dx_data imported;
+        dx_iface importer;
+        const bool read = exported
+            && importer.fileImport(path.string(), &imported, false);
+        const auto* insert = imported.mBlock->ent.empty() ? nullptr
+            : dynamic_cast<const DRW_Insert*>(imported.mBlock->ent.front());
+        const bool hasAttribute = insert != nullptr && !insert->attlist.empty()
+            && insert->attlist.front()->text == semantic;
+        t.expect(exported && read && hasAttribute,
+                 "public nested ATTRIB caret/control text survives ASCII export and import");
+    }
+    {
+        const auto path = directory / "ascii-caret-public-attdef.dxf";
+        const std::string semantic = std::string("ATTDEF ^ ") + '\x07' + " tail";
+        auto data = std::make_unique<dx_data>();
+        auto* attdef = new DRW_Attdef();
+        attdef->height = 1.0;
+        attdef->tag = "TAG";
+        attdef->prompt = "Prompt";
+        attdef->style = "Standard";
+        attdef->text = semantic;
+        data->mBlock->ent.push_back(attdef);
+        PreparedDxInterface adapter;
+        adapter.attach(data.get());
+        dxfRW codec(path.string().c_str());
+        adapter.attachWriter(&codec);
+        const bool exported = codec.write(&adapter, DRW::AC1021, false);
+        dx_data imported;
+        dx_iface importer;
+        const bool read = exported
+            && importer.fileImport(path.string(), &imported, false);
+        const auto* importedAttdef = imported.mBlock->ent.empty() ? nullptr
+            : dynamic_cast<const DRW_Attdef*>(imported.mBlock->ent.front());
+        t.expect(exported && read && importedAttdef != nullptr
+                     && importedAttdef->text == semantic,
+                 "public ATTDEF caret/control text survives ASCII export and import");
+    }
+    const std::size_t sourceBoundHandoffs =
+        testTargetTextSourceBoundCifHandoffs(t, directory);
     for (bool binary : {false, true}) {
         dx_data data;
         const auto path = directory / (binary ? "geo-binary.dxf" : "geo-ascii.dxf");
