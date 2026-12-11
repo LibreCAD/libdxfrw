@@ -815,39 +815,7 @@ bool typedEntityCommonAndClipByteControls(
     return true;
 }
 
-bool typedEntityModelerAndBlockByteControls() {
-    dx_data modelerBytes;
-    dx_iface modelerBytesIface;
-    dx_ifaceBlock modelerBytesBlock;
-    modelerBytesIface.cData = &modelerBytes;
-    modelerBytesIface.currentBlock = &modelerBytesBlock;
-    DRW_ModelerGeometry modeler;
-    modeler.m_rawBytes.assign(128u, 0x41u);
-    modeler.m_dwgAcisPayload.assign(256u, 0x42u);
-    modeler.dataStorageData.assign(64u, 0x43u);
-    modelerBytesIface.addModelerGeometry(modeler);
-    if (modelerBytes.typedEntityCaptureFailed
-        || modelerBytes.typedEntityRetainedRecords != 1u
-        || modelerBytes.typedEntityRetainedBytes
-            < sizeof(DRW_ModelerGeometry) + modeler.m_rawBytes.size()
-                + modeler.m_dwgAcisPayload.size()
-                + modeler.dataStorageData.size())
-        return fail("modeler carrier and owner payload copies were not byte-accounted");
-
-    const std::size_t afterModelerBytes =
-        modelerBytes.typedEntityRetainedBytes;
-    DRW_ExtrudedSurface surface;
-    surface.rawAcisData.assign(32u, 0x44u);
-    surface.dxfBinaryData.assign(48u, 0x45u);
-    modelerBytesIface.addSurface(&surface);
-    if (modelerBytes.typedEntityCaptureFailed
-        || modelerBytes.typedEntityRetainedRecords != 2u
-        || modelerBytes.typedEntityRetainedBytes
-            < afterModelerBytes + sizeof(DRW_ExtrudedSurface)
-                + surface.rawAcisData.size()
-                + surface.dxfBinaryData.size())
-        return fail("ACIS surface carrier copies were not byte-accounted");
-
+bool typedEntitySurfaceDispatchControls() {
     dx_data surfaceTypes;
     dx_iface surfaceTypesIface;
     dx_ifaceBlock surfaceTypesBlock;
@@ -1021,6 +989,45 @@ bool typedEntityModelerAndBlockByteControls() {
             ++threeDDispatchCases;
         }
     }
+
+    return true;
+}
+
+bool typedEntityModelerAndBlockByteControls() {
+    dx_data modelerBytes;
+    dx_iface modelerBytesIface;
+    dx_ifaceBlock modelerBytesBlock;
+    modelerBytesIface.cData = &modelerBytes;
+    modelerBytesIface.currentBlock = &modelerBytesBlock;
+    DRW_ModelerGeometry modeler;
+    modeler.m_rawBytes.assign(128u, 0x41u);
+    modeler.m_dwgAcisPayload.assign(256u, 0x42u);
+    modeler.dataStorageData.assign(64u, 0x43u);
+    modelerBytesIface.addModelerGeometry(modeler);
+    if (modelerBytes.typedEntityCaptureFailed
+        || modelerBytes.typedEntityRetainedRecords != 1u
+        || modelerBytes.typedEntityRetainedBytes
+            < sizeof(DRW_ModelerGeometry) + modeler.m_rawBytes.size()
+                + modeler.m_dwgAcisPayload.size()
+                + modeler.dataStorageData.size())
+        return fail("modeler carrier and owner payload copies were not byte-accounted");
+
+    const std::size_t afterModelerBytes =
+        modelerBytes.typedEntityRetainedBytes;
+    DRW_ExtrudedSurface surface;
+    surface.rawAcisData.assign(32u, 0x44u);
+    surface.dxfBinaryData.assign(48u, 0x45u);
+    modelerBytesIface.addSurface(&surface);
+    if (modelerBytes.typedEntityCaptureFailed
+        || modelerBytes.typedEntityRetainedRecords != 2u
+        || modelerBytes.typedEntityRetainedBytes
+            < afterModelerBytes + sizeof(DRW_ExtrudedSurface)
+                + surface.rawAcisData.size()
+                + surface.dxfBinaryData.size())
+        return fail("ACIS surface carrier copies were not byte-accounted");
+
+    if (!typedEntitySurfaceDispatchControls())
+        return false;
 
     const std::size_t afterSurfaceBytes =
         modelerBytes.typedEntityRetainedBytes;

@@ -54,6 +54,8 @@ refactored: sortEntsNamedBlockProfiles
 refactored: sortEntsDwgSourceProfiles
 refactored: verifyExtensionInventoryLimits
 refactored: verifyExtensionVisualStyleLimits
+refactored: typedEntityModelerAndBlockByteControls
+refactored: typedEntitySurfaceDispatchControls
 prelude: 52
 limit: 2500
 tests/split/dwg2dxf_adapter_tests_part_00.inc: 53-2209
