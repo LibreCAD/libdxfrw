@@ -628,79 +628,9 @@ void testCellStyleMapIdentityDomains(TestContext& t) {
     }
 }
 
-void testCellStyleMapDwgEncodeRoundTrip(TestContext& t) {
-    constexpr DRW::Version version = DRW::AC1021;
-    CellStyleMapCodecProbe source;
-    source.handle = 0xA100u;
-    source.parentHandle = 0xA200u;
-    source.reactorHandles = {0xA210u};
-    source.xDictHandle = 0xA300u;
-    source.setDwgCommonObjectState(1, 0, false);
-
-    DRW_TableStyleCellStyle title;
-    title.m_type = 1;
-    title.m_id = 1;
-    title.m_styleClass = 2;
-    title.m_name = "Title";
-
-    DRW_TableStyleCellStyle custom;
-    custom.m_type = 2;
-    custom.m_hasData = true;
-    custom.m_propertyOverrideFlags = 0x401u;
-    custom.m_mergeFlags = 0x8000u;
-    custom.m_backgroundColor = 256;
-    custom.m_backgroundColorCmc.m_rgb = 0x123456;
-    custom.m_contentLayout = 3u;
-    custom.m_contentFormat.m_propertyOverrideFlags = 0x141u;
-    custom.m_contentFormat.m_propertyFlags = 0x100u;
-    custom.m_contentFormat.m_valueDataType = 1;
-    custom.m_contentFormat.m_valueUnitType = 2;
-    custom.m_contentFormat.m_valueFormatString = "0.000";
-    custom.m_contentFormat.m_rotation = 0.25;
-    custom.m_contentFormat.m_blockScale = 2.0;
-    custom.m_contentFormat.m_cellAlignment = 5;
-    custom.m_contentFormat.m_contentColor = 7;
-    custom.m_contentFormat.m_textStyleHandle = 0xA400u;
-    custom.m_contentFormat.m_textHeight = 2.5;
-    custom.m_marginOverrideFlags = 1;
-    custom.m_verticalMargin = 1.25;
-    custom.m_horizontalMargin = 2.5;
-    custom.m_bottomMargin = 3.75;
-    custom.m_rightMargin = 5.0;
-    custom.m_marginHorizontalSpacing = 6.25;
-    custom.m_marginVerticalSpacing = 7.5;
-    custom.m_id = 101;
-    custom.m_styleClass = 1;
-    custom.m_name = "Generated custom style";
-
-    DRW_TableStyleBorder topBorder;
-    topBorder.m_edgeFlags = 1;
-    topBorder.m_propertyOverrideFlags = 0x11;
-    topBorder.m_borderType = 2;
-    topBorder.m_color = 256;
-    topBorder.m_colorCmc.m_rgb = 0xABCDEF;
-    topBorder.m_lineWeight = -2;
-    topBorder.m_lineTypeHandle = 0xA500u;
-    topBorder.m_visible = 1;
-    topBorder.m_doubleLineSpacing = 0.75;
-    custom.m_borders.push_back(topBorder);
-    custom.m_borders.emplace_back(); // zero-edge slot has no trailing payload
-    DRW_TableStyleBorder rightBorder;
-    rightBorder.m_edgeFlags = 2;
-    rightBorder.m_color = 3;
-    rightBorder.m_lineWeight = 5;
-    rightBorder.m_doubleLineSpacing = 1.25;
-    custom.m_borders.push_back(rightBorder);
-
-    DRW_TableStyleCellStyle data;
-    data.m_type = 3;
-    data.m_id = 102;
-    data.m_styleClass = 0;
-    data.m_name = "Generated data style";
-    source.m_cellStyles = {title, custom, data};
-
-    DRW_TextCodec codec;
-    codec.setVersion(version, false);
+void testCellStyleMapEncodingRollback(
+        TestContext& t, DRW::Version version, DRW_TextCodec& codec,
+        const CellStyleMapCodecProbe& source) {
     CellStyleMapCodecProbe cleanSource = source;
     dwgBufferW expectedBody(&codec), expectedStrings(&codec),
         expectedHandles(&codec);
@@ -884,6 +814,82 @@ void testCellStyleMapDwgEncodeRoundTrip(TestContext& t) {
              "AC1021 CELLSTYLEMAP staging preserves aliased output-buffer routing");
     std::cout << "AC1021 CELLSTYLEMAP allocation rollback/retry: "
               << allocationFailures << " injected failures, same-object retries PASS\n";
+}
+
+void testCellStyleMapDwgEncodeRoundTrip(TestContext& t) {
+    constexpr DRW::Version version = DRW::AC1021;
+    CellStyleMapCodecProbe source;
+    source.handle = 0xA100u;
+    source.parentHandle = 0xA200u;
+    source.reactorHandles = {0xA210u};
+    source.xDictHandle = 0xA300u;
+    source.setDwgCommonObjectState(1, 0, false);
+
+    DRW_TableStyleCellStyle title;
+    title.m_type = 1;
+    title.m_id = 1;
+    title.m_styleClass = 2;
+    title.m_name = "Title";
+
+    DRW_TableStyleCellStyle custom;
+    custom.m_type = 2;
+    custom.m_hasData = true;
+    custom.m_propertyOverrideFlags = 0x401u;
+    custom.m_mergeFlags = 0x8000u;
+    custom.m_backgroundColor = 256;
+    custom.m_backgroundColorCmc.m_rgb = 0x123456;
+    custom.m_contentLayout = 3u;
+    custom.m_contentFormat.m_propertyOverrideFlags = 0x141u;
+    custom.m_contentFormat.m_propertyFlags = 0x100u;
+    custom.m_contentFormat.m_valueDataType = 1;
+    custom.m_contentFormat.m_valueUnitType = 2;
+    custom.m_contentFormat.m_valueFormatString = "0.000";
+    custom.m_contentFormat.m_rotation = 0.25;
+    custom.m_contentFormat.m_blockScale = 2.0;
+    custom.m_contentFormat.m_cellAlignment = 5;
+    custom.m_contentFormat.m_contentColor = 7;
+    custom.m_contentFormat.m_textStyleHandle = 0xA400u;
+    custom.m_contentFormat.m_textHeight = 2.5;
+    custom.m_marginOverrideFlags = 1;
+    custom.m_verticalMargin = 1.25;
+    custom.m_horizontalMargin = 2.5;
+    custom.m_bottomMargin = 3.75;
+    custom.m_rightMargin = 5.0;
+    custom.m_marginHorizontalSpacing = 6.25;
+    custom.m_marginVerticalSpacing = 7.5;
+    custom.m_id = 101;
+    custom.m_styleClass = 1;
+    custom.m_name = "Generated custom style";
+
+    DRW_TableStyleBorder topBorder;
+    topBorder.m_edgeFlags = 1;
+    topBorder.m_propertyOverrideFlags = 0x11;
+    topBorder.m_borderType = 2;
+    topBorder.m_color = 256;
+    topBorder.m_colorCmc.m_rgb = 0xABCDEF;
+    topBorder.m_lineWeight = -2;
+    topBorder.m_lineTypeHandle = 0xA500u;
+    topBorder.m_visible = 1;
+    topBorder.m_doubleLineSpacing = 0.75;
+    custom.m_borders.push_back(topBorder);
+    custom.m_borders.emplace_back(); // zero-edge slot has no trailing payload
+    DRW_TableStyleBorder rightBorder;
+    rightBorder.m_edgeFlags = 2;
+    rightBorder.m_color = 3;
+    rightBorder.m_lineWeight = 5;
+    rightBorder.m_doubleLineSpacing = 1.25;
+    custom.m_borders.push_back(rightBorder);
+
+    DRW_TableStyleCellStyle data;
+    data.m_type = 3;
+    data.m_id = 102;
+    data.m_styleClass = 0;
+    data.m_name = "Generated data style";
+    source.m_cellStyles = {title, custom, data};
+
+    DRW_TextCodec codec;
+    codec.setVersion(version, false);
+    testCellStyleMapEncodingRollback(t, version, codec, source);
 
     t.expect(source.validateDwgPayload(version),
              "AC1021 CELLSTYLEMAP validates a complete generated style set");
