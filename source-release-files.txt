@@ -1236,6 +1236,7 @@ tests/structural_source_controls.h
 tests/style_font_controls.h
 tests/sun_owner_override_allocation_tests.cpp
 tests/sunstudy_objects_allocation_tests.cpp
+tests/support/dwg_ac1021_geometry_wire_test_helpers.h
 tests/support/dwg_polyline_eed_test_access.h
 tests/support/dwg_polyline_exception_adapter.h
 tests/support/dwg_polyline_group_controls.h
