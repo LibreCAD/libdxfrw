@@ -1,5 +1,189 @@
 #line 14280 "tests/wave1_tests.cpp"
 namespace {
+enum class StandardObjectIdentityFault { None, LateFailure, DuplicateDictionary, DuplicateXRecord,
+    DuplicateGroup, EntityCollision, PlannedEntity, PlannedTable,
+    MissingMember, DictionaryAppend, XRecordAppend, Throw, FinalizeReject,
+    GroupEntityCollision, GroupPlannedEntity, GroupPlannedTable,
+    GroupRedirect, LateGroupChange, SharedGroupDestination, FixedGroupDestination,
+    LateNamedDictionaryChange };
+class StandardObjectIdentityWriter final : public dx_iface {
+public:
+    StandardObjectIdentityWriter() {
+        cData = &storage;
+        currentBlock = storage.mBlock;
+        dictionary.handle = 0xA500u;
+        dictionary.parentHandle = 0xCu;
+        dictionary.m_entries = {{"VALUE", 0xA502u}};
+        xrecord.handle = 0xA502u;
+        xrecord.parentHandle = 0xA500u;
+        xrecord.m_values.emplace_back(1, "source-object-identity");
+    }
+    void writeEntities() override {
+        plannedObjectsUnpublished = dxfW->getWritingContext() != nullptr
+            && dxfW->getWritingContext()->sourceHandleToWrittenObjectMap.empty()
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA503u, dxfW->remapObjectHandle(0xA503u), "GROUP", "OBJECTS");
+        if (fault == StandardObjectIdentityFault::GroupPlannedEntity)
+            (void)dxfW->preallocateEntityHandle(0xA503u);
+        if (fault == StandardObjectIdentityFault::GroupPlannedTable)
+            (void)dxfW->preallocateTableRecordHandle(0xA503u);
+        if (fault == StandardObjectIdentityFault::GroupRedirect)
+            dxfW->setHandleRemap({{0xA500u, 0xA510u}, {0xA501u, 0xA511u},
+                                 {0xA502u, 0xA512u}, {0xA503u, 0xB503u}});
+        if (fault == StandardObjectIdentityFault::LateGroupChange) {
+            DRW_Group replacement;
+            replacement.name = "LATE_REPLACEMENT";
+            dxfW->setGroups({replacement});
+        }
+        if (fault == StandardObjectIdentityFault::LateNamedDictionaryChange) {
+            DRW_Dictionary replacement;
+            replacement.handle = dxfW->remapObjectHandle(0xA503u);
+            dxfW->setNamedDictObjects({replacement});
+        }
+        if (fault == StandardObjectIdentityFault::PlannedEntity)
+            (void)dxfW->preallocateEntityHandle(dictionary.handle);
+        if (fault == StandardObjectIdentityFault::PlannedTable)
+            (void)dxfW->preallocateTableRecordHandle(xrecord.handle);
+        DRW_Line line;
+        line.handle = fault == StandardObjectIdentityFault::GroupEntityCollision ? 0xA503u : 0xA100u;
+        line.secPoint = DRW_Coord(1, 2, 3);
+        if (referenceGroups)
+            line.reactorHandles = {0xA503u};
+        if (secondaryGroup)
+            line.reactorHandles.push_back(0xA504u);
+        (void)dxfW->writeLine(&line);
+    }
+    void writeObjects() override {
+        callbacksEntered = true;
+        auto* context = dxfW->getWritingContext();
+        // Generated named dictionaries and GROUP records have already
+        // serialized into the enclosing, still-uncommitted OBJECTS scope.
+        stagedObjectsObserved = context != nullptr
+            && context->sourceHandleToWrittenObjectMap.count(0xA501u) == 1u
+            && (anonymousGroup
+                || context->sourceHandleToWrittenObjectMap.count(0xA503u) == 1u);
+        closedBeforeFinalize = !dxfW->dxfWriteSourceObjectHasIdentity(
+            0xA501u, 0xA511u, "DICTIONARY", "OBJECTS");
+        const auto appendFails = [this](bool dict) {
+            RejectingStreambuf rejected;
+            std::ostream sink(&rejected);
+            std::ostream* parent = dxfW->writer->stream();
+            dxfW->writer->setStream(&sink);
+            const bool wrote = dict ? dxfW->writeDictionary(&dictionary)
+                                    : dxfW->writeXRecord(&xrecord);
+            dxfW->writer->setStream(parent);
+            const auto* result = dxfW->getWritingContext();
+            innerAppendRolledBack = !wrote && result != nullptr
+                && result->sourceHandleToWrittenObjectMap.count(
+                    dict ? dictionary.handle : xrecord.handle) == 0u
+                && result->sourceHandleToWrittenObjectMap.count(0xA501u) == 1u;
+        };
+        if (fault == StandardObjectIdentityFault::DictionaryAppend) {
+            appendFails(true);
+            return;
+        }
+        if (!dxfW->writeDictionary(&dictionary))
+            return;
+        if (fault == StandardObjectIdentityFault::DuplicateDictionary) {
+            (void)dxfW->writeDictionary(&dictionary);
+            return;
+        }
+        if (fault == StandardObjectIdentityFault::XRecordAppend) {
+            appendFails(false);
+            return;
+        }
+        if (!dxfW->writeXRecord(&xrecord))
+            return;
+        if (fault == StandardObjectIdentityFault::DuplicateXRecord) {
+            (void)dxfW->writeXRecord(&xrecord);
+            return;
+        }
+        if (fault == StandardObjectIdentityFault::Throw)
+            throw 17;
+        if (fault == StandardObjectIdentityFault::LateFailure) {
+            DRW_XRecord invalid;
+            invalid.handle = 0xA599u;
+            invalid.m_cloning = 6;
+            (void)dxfW->writeXRecord(&invalid);
+        }
+    }
+    bool finalizeDxfWrite() override {
+        const auto* context = dxfW->getWritingContext();
+        if (context == nullptr || dxfW->writer == nullptr)
+            return false;
+        inventory.clear();
+        for (const auto& row : dxfW->writer->emittedRecords()) {
+            const auto* record = dxfW->writer->recordInventoryName(row.recordName);
+            const auto* section = dxfW->writer->recordInventoryName(row.sectionName);
+            if (record == nullptr || section == nullptr ||
+                row.handle > UINT32_MAX || row.ownerHandle > UINT32_MAX)
+                return false;
+            inventory.push_back({static_cast<std::uint32_t>(row.handle), *record, *section,
+                                 static_cast<std::uint32_t>(row.ownerHandle), row.hasOwnerHandle});
+        }
+        const auto primary = context->sourceHandleToWrittenObjectMap.find(0xA503u);
+        const auto group = std::find_if(inventory.begin(), inventory.end(),
+            [this, context, primary](const auto& row) {
+                return row.recordName == "GROUP" && (anonymousGroup
+                    || (primary != context->sourceHandleToWrittenObjectMap.end()
+                        && row.handle == primary->second));
+            });
+        if (group == inventory.end())
+            return false;
+        const auto valid = [this](std::uint32_t source, std::uint32_t emitted,
+                                  const char* type, std::uint32_t owner) {
+            return dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "OBJECTS")
+                && (targetVersion <= DRW::AC1014
+                    || dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "OBJECTS", owner))
+                && !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "ENTITIES")
+                && !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted + 1u, type, "OBJECTS")
+                && !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, "LINE", "OBJECTS")
+                && (targetVersion <= DRW::AC1014
+                    || !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "OBJECTS", 0xFFFFu));
+        };
+        identitiesObserved = valid(0xA500u, 0xA510u, "DICTIONARY", 0xCu)
+            && valid(0xA501u, 0xA511u, "DICTIONARY", 0xCu)
+            && valid(0xA502u, expectedXRecordHandle, "XRECORD", 0xA510u)
+            && (anonymousGroup
+                ? !dxfW->dxfWriteSourceObjectHasIdentity(0u, group->handle, "GROUP", "OBJECTS")
+                : valid(0xA503u, group->handle, "GROUP", 0xDu))
+            && !dxfW->dxfWriteSourceObjectHasIdentity(0xA5FFu, 0xA510u, "DICTIONARY", "OBJECTS")
+            && !dxfW->dxfWriteSourceObjectHasIdentity(0xA100u, group->handle, "GROUP", "OBJECTS")
+            && (nodSource == 0u
+                ? !dxfW->dxfWriteSourceObjectHasIdentity(0xCu, 0xCu, "DICTIONARY", "OBJECTS")
+                : valid(nodSource, 0xCu, "DICTIONARY", 0u))
+            && (groupDictionarySource == 0u
+                || valid(groupDictionarySource, 0xDu, "DICTIONARY", 0xCu))
+            && (!secondaryGroup
+                || (context->sourceHandleToWrittenObjectMap.count(0xA504u) == 1u
+                    && valid(0xA504u, context->sourceHandleToWrittenObjectMap.at(0xA504u),
+                             "GROUP", 0xDu)))
+            && context->sourceHandleToWrittenObjectMap.size()
+                == (anonymousGroup ? 3u : 4u) + (nodSource != 0u ? 1u : 0u)
+                    + (groupDictionarySource != 0u ? 1u : 0u) + (secondaryGroup ? 1u : 0u);
+        return plannedObjectsUnpublished && stagedObjectsObserved && closedBeforeFinalize && identitiesObserved
+            && fault != StandardObjectIdentityFault::FinalizeReject;
+    }
+    dx_data storage;
+    DRW_Dictionary dictionary;
+    DRW_XRecord xrecord;
+    StandardObjectIdentityFault fault{StandardObjectIdentityFault::None};
+    DRW::Version targetVersion{DRW::AC1032};
+    bool anonymousGroup{false};
+    bool referenceGroups{false};
+    bool secondaryGroup{false};
+    std::uint32_t nodSource{0u};
+    std::uint32_t groupDictionarySource{0u};
+    std::uint32_t expectedXRecordHandle{0xA512u};
+    bool callbacksEntered{false};
+    bool plannedObjectsUnpublished{false};
+    bool stagedObjectsObserved{false};
+    bool closedBeforeFinalize{false};
+    bool innerAppendRolledBack{false};
+    bool identitiesObserved{false};
+    std::vector<TestDxfRecordIdentity> inventory;
+};
+
 void testDxfStandardObjectIdentities(TestContext& t) {
     HandleAllocator planned;
     planned.reserve(0x40u);
@@ -17,189 +201,6 @@ void testDxfStandardObjectIdentities(TestContext& t) {
     catch (const std::overflow_error&) { overflow = true; }
     t.expect(overflow && exhausted.next() == 0x30u,
              "unrepresentable destination reservation fails before changing allocator state");
-    enum class Fault { None, LateFailure, DuplicateDictionary, DuplicateXRecord,
-        DuplicateGroup, EntityCollision, PlannedEntity, PlannedTable,
-        MissingMember, DictionaryAppend, XRecordAppend, Throw, FinalizeReject,
-        GroupEntityCollision, GroupPlannedEntity, GroupPlannedTable,
-        GroupRedirect, LateGroupChange, SharedGroupDestination, FixedGroupDestination,
-        LateNamedDictionaryChange };
-    class Interface final : public dx_iface {
-    public:
-        Interface() {
-            cData = &storage;
-            currentBlock = storage.mBlock;
-            dictionary.handle = 0xA500u;
-            dictionary.parentHandle = 0xCu;
-            dictionary.m_entries = {{"VALUE", 0xA502u}};
-            xrecord.handle = 0xA502u;
-            xrecord.parentHandle = 0xA500u;
-            xrecord.m_values.emplace_back(1, "source-object-identity");
-        }
-        void writeEntities() override {
-            plannedObjectsUnpublished = dxfW->getWritingContext() != nullptr
-                && dxfW->getWritingContext()->sourceHandleToWrittenObjectMap.empty()
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA503u, dxfW->remapObjectHandle(0xA503u), "GROUP", "OBJECTS");
-            if (fault == Fault::GroupPlannedEntity)
-                (void)dxfW->preallocateEntityHandle(0xA503u);
-            if (fault == Fault::GroupPlannedTable)
-                (void)dxfW->preallocateTableRecordHandle(0xA503u);
-            if (fault == Fault::GroupRedirect)
-                dxfW->setHandleRemap({{0xA500u, 0xA510u}, {0xA501u, 0xA511u},
-                                     {0xA502u, 0xA512u}, {0xA503u, 0xB503u}});
-            if (fault == Fault::LateGroupChange) {
-                DRW_Group replacement;
-                replacement.name = "LATE_REPLACEMENT";
-                dxfW->setGroups({replacement});
-            }
-            if (fault == Fault::LateNamedDictionaryChange) {
-                DRW_Dictionary replacement;
-                replacement.handle = dxfW->remapObjectHandle(0xA503u);
-                dxfW->setNamedDictObjects({replacement});
-            }
-            if (fault == Fault::PlannedEntity)
-                (void)dxfW->preallocateEntityHandle(dictionary.handle);
-            if (fault == Fault::PlannedTable)
-                (void)dxfW->preallocateTableRecordHandle(xrecord.handle);
-            DRW_Line line;
-            line.handle = fault == Fault::GroupEntityCollision ? 0xA503u : 0xA100u;
-            line.secPoint = DRW_Coord(1, 2, 3);
-            if (referenceGroups)
-                line.reactorHandles = {0xA503u};
-            if (secondaryGroup)
-                line.reactorHandles.push_back(0xA504u);
-            (void)dxfW->writeLine(&line);
-        }
-        void writeObjects() override {
-            callbacksEntered = true;
-            auto* context = dxfW->getWritingContext();
-            // Generated named dictionaries and GROUP records have already
-            // serialized into the enclosing, still-uncommitted OBJECTS scope.
-            stagedObjectsObserved = context != nullptr
-                && context->sourceHandleToWrittenObjectMap.count(0xA501u) == 1u
-                && (anonymousGroup
-                    || context->sourceHandleToWrittenObjectMap.count(0xA503u) == 1u);
-            closedBeforeFinalize = !dxfW->dxfWriteSourceObjectHasIdentity(
-                0xA501u, 0xA511u, "DICTIONARY", "OBJECTS");
-            const auto appendFails = [this](bool dict) {
-                RejectingStreambuf rejected;
-                std::ostream sink(&rejected);
-                std::ostream* parent = dxfW->writer->stream();
-                dxfW->writer->setStream(&sink);
-                const bool wrote = dict ? dxfW->writeDictionary(&dictionary)
-                                        : dxfW->writeXRecord(&xrecord);
-                dxfW->writer->setStream(parent);
-                const auto* result = dxfW->getWritingContext();
-                innerAppendRolledBack = !wrote && result != nullptr
-                    && result->sourceHandleToWrittenObjectMap.count(
-                        dict ? dictionary.handle : xrecord.handle) == 0u
-                    && result->sourceHandleToWrittenObjectMap.count(0xA501u) == 1u;
-            };
-            if (fault == Fault::DictionaryAppend) {
-                appendFails(true);
-                return;
-            }
-            if (!dxfW->writeDictionary(&dictionary))
-                return;
-            if (fault == Fault::DuplicateDictionary) {
-                (void)dxfW->writeDictionary(&dictionary);
-                return;
-            }
-            if (fault == Fault::XRecordAppend) {
-                appendFails(false);
-                return;
-            }
-            if (!dxfW->writeXRecord(&xrecord))
-                return;
-            if (fault == Fault::DuplicateXRecord) {
-                (void)dxfW->writeXRecord(&xrecord);
-                return;
-            }
-            if (fault == Fault::Throw)
-                throw 17;
-            if (fault == Fault::LateFailure) {
-                DRW_XRecord invalid;
-                invalid.handle = 0xA599u;
-                invalid.m_cloning = 6;
-                (void)dxfW->writeXRecord(&invalid);
-            }
-        }
-        bool finalizeDxfWrite() override {
-            const auto* context = dxfW->getWritingContext();
-            if (context == nullptr || dxfW->writer == nullptr)
-                return false;
-            inventory.clear();
-            for (const auto& row : dxfW->writer->emittedRecords()) {
-                const auto* record = dxfW->writer->recordInventoryName(row.recordName);
-                const auto* section = dxfW->writer->recordInventoryName(row.sectionName);
-                if (record == nullptr || section == nullptr ||
-                    row.handle > UINT32_MAX || row.ownerHandle > UINT32_MAX)
-                    return false;
-                inventory.push_back({static_cast<std::uint32_t>(row.handle), *record, *section,
-                                     static_cast<std::uint32_t>(row.ownerHandle), row.hasOwnerHandle});
-            }
-            const auto primary = context->sourceHandleToWrittenObjectMap.find(0xA503u);
-            const auto group = std::find_if(inventory.begin(), inventory.end(),
-                [this, context, primary](const auto& row) {
-                    return row.recordName == "GROUP" && (anonymousGroup
-                        || (primary != context->sourceHandleToWrittenObjectMap.end()
-                            && row.handle == primary->second));
-                });
-            if (group == inventory.end())
-                return false;
-            const auto valid = [this](std::uint32_t source, std::uint32_t emitted,
-                                      const char* type, std::uint32_t owner) {
-                return dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "OBJECTS")
-                    && (targetVersion <= DRW::AC1014
-                        || dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "OBJECTS", owner))
-                    && !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "ENTITIES")
-                    && !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted + 1u, type, "OBJECTS")
-                    && !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, "LINE", "OBJECTS")
-                    && (targetVersion <= DRW::AC1014
-                        || !dxfW->dxfWriteSourceObjectHasIdentity(source, emitted, type, "OBJECTS", 0xFFFFu));
-            };
-            identitiesObserved = valid(0xA500u, 0xA510u, "DICTIONARY", 0xCu)
-                && valid(0xA501u, 0xA511u, "DICTIONARY", 0xCu)
-                && valid(0xA502u, expectedXRecordHandle, "XRECORD", 0xA510u)
-                && (anonymousGroup
-                    ? !dxfW->dxfWriteSourceObjectHasIdentity(0u, group->handle, "GROUP", "OBJECTS")
-                    : valid(0xA503u, group->handle, "GROUP", 0xDu))
-                && !dxfW->dxfWriteSourceObjectHasIdentity(0xA5FFu, 0xA510u, "DICTIONARY", "OBJECTS")
-                && !dxfW->dxfWriteSourceObjectHasIdentity(0xA100u, group->handle, "GROUP", "OBJECTS")
-                && (nodSource == 0u
-                    ? !dxfW->dxfWriteSourceObjectHasIdentity(0xCu, 0xCu, "DICTIONARY", "OBJECTS")
-                    : valid(nodSource, 0xCu, "DICTIONARY", 0u))
-                && (groupDictionarySource == 0u
-                    || valid(groupDictionarySource, 0xDu, "DICTIONARY", 0xCu))
-                && (!secondaryGroup
-                    || (context->sourceHandleToWrittenObjectMap.count(0xA504u) == 1u
-                        && valid(0xA504u, context->sourceHandleToWrittenObjectMap.at(0xA504u),
-                                 "GROUP", 0xDu)))
-                && context->sourceHandleToWrittenObjectMap.size()
-                    == (anonymousGroup ? 3u : 4u) + (nodSource != 0u ? 1u : 0u)
-                        + (groupDictionarySource != 0u ? 1u : 0u) + (secondaryGroup ? 1u : 0u);
-            return plannedObjectsUnpublished && stagedObjectsObserved && closedBeforeFinalize && identitiesObserved
-                && fault != Fault::FinalizeReject;
-        }
-        dx_data storage;
-        DRW_Dictionary dictionary;
-        DRW_XRecord xrecord;
-        Fault fault{Fault::None};
-        DRW::Version targetVersion{DRW::AC1032};
-        bool anonymousGroup{false};
-        bool referenceGroups{false};
-        bool secondaryGroup{false};
-        std::uint32_t nodSource{0u};
-        std::uint32_t groupDictionarySource{0u};
-        std::uint32_t expectedXRecordHandle{0xA512u};
-        bool callbacksEntered{false};
-        bool plannedObjectsUnpublished{false};
-        bool stagedObjectsObserved{false};
-        bool closedBeforeFinalize{false};
-        bool innerAppendRolledBack{false};
-        bool identitiesObserved{false};
-        std::vector<TestDxfRecordIdentity> inventory;
-    };
     const auto path = std::filesystem::temp_directory_path()
         / ("libdxfrw-standard-object-identities-" + std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
@@ -214,27 +215,27 @@ void testDxfStandardObjectIdentities(TestContext& t) {
     for (const bool binary : {false, true}) {
       for (const auto version : {DRW::AC1014, DRW::AC1015, DRW::AC1018,
               DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
-       for (const auto fault : {Fault::None, Fault::LateFailure, Fault::DuplicateDictionary,
-               Fault::DuplicateXRecord, Fault::DuplicateGroup, Fault::EntityCollision,
-               Fault::PlannedEntity, Fault::PlannedTable, Fault::MissingMember,
-               Fault::DictionaryAppend, Fault::XRecordAppend, Fault::Throw, Fault::FinalizeReject,
-               Fault::GroupEntityCollision, Fault::GroupPlannedEntity, Fault::GroupPlannedTable,
-               Fault::GroupRedirect, Fault::LateGroupChange, Fault::SharedGroupDestination,
-               Fault::FixedGroupDestination, Fault::LateNamedDictionaryChange}) {
-        if (version != DRW::AC1021 && fault != Fault::None)
+       for (const auto fault : {StandardObjectIdentityFault::None, StandardObjectIdentityFault::LateFailure, StandardObjectIdentityFault::DuplicateDictionary,
+               StandardObjectIdentityFault::DuplicateXRecord, StandardObjectIdentityFault::DuplicateGroup, StandardObjectIdentityFault::EntityCollision,
+               StandardObjectIdentityFault::PlannedEntity, StandardObjectIdentityFault::PlannedTable, StandardObjectIdentityFault::MissingMember,
+               StandardObjectIdentityFault::DictionaryAppend, StandardObjectIdentityFault::XRecordAppend, StandardObjectIdentityFault::Throw, StandardObjectIdentityFault::FinalizeReject,
+               StandardObjectIdentityFault::GroupEntityCollision, StandardObjectIdentityFault::GroupPlannedEntity, StandardObjectIdentityFault::GroupPlannedTable,
+               StandardObjectIdentityFault::GroupRedirect, StandardObjectIdentityFault::LateGroupChange, StandardObjectIdentityFault::SharedGroupDestination,
+               StandardObjectIdentityFault::FixedGroupDestination, StandardObjectIdentityFault::LateNamedDictionaryChange}) {
+        if (version != DRW::AC1021 && fault != StandardObjectIdentityFault::None)
             continue; // run the full fault/retry matrix once per encoding
-        Interface source;
+        StandardObjectIdentityWriter source;
         source.fault = fault;
         source.targetVersion = version;
-        if (fault == Fault::EntityCollision) source.dictionary.handle = 0xA100u;
+        if (fault == StandardObjectIdentityFault::EntityCollision) source.dictionary.handle = 0xA100u;
         dxfRW codec(path.string().c_str());
         source.dxfW = &codec;
         codec.setDxfWriteRecordInventoryEnabled(true, 4096u);
         codec.setHandleRemap({{0xA500u, 0xA510u}, {0xA501u, 0xA511u}, {0xA502u, 0xA512u}});
-        if (fault == Fault::SharedGroupDestination || fault == Fault::FixedGroupDestination)
+        if (fault == StandardObjectIdentityFault::SharedGroupDestination || fault == StandardObjectIdentityFault::FixedGroupDestination)
             codec.setHandleRemap({{0xA500u, 0xA510u}, {0xA501u, 0xA511u},
                                  {0xA502u, 0xA512u},
-                                 {0xA503u, fault == Fault::FixedGroupDestination ? 0xCu : 0xA512u}});
+                                 {0xA503u, fault == StandardObjectIdentityFault::FixedGroupDestination ? 0xCu : 0xA512u}});
         DRW_Dictionary named;
         named.handle = 0xA501u;
         named.parentHandle = 0xCu;
@@ -244,9 +245,9 @@ void testDxfStandardObjectIdentities(TestContext& t) {
         group.handle = 0xA503u;
         group.name = "IDENTITY_GROUP";
         group.m_entityHandles = {0xA100u};
-        if (fault == Fault::MissingMember) group.m_entityHandles.push_back(0xA199u);
+        if (fault == StandardObjectIdentityFault::MissingMember) group.m_entityHandles.push_back(0xA199u);
         auto groups = std::vector<DRW_Group>{group};
-        if (fault == Fault::DuplicateGroup) {
+        if (fault == StandardObjectIdentityFault::DuplicateGroup) {
             group.name = "SECOND_IDENTITY_GROUP";
             groups.push_back(group);
         }
@@ -254,7 +255,7 @@ void testDxfStandardObjectIdentities(TestContext& t) {
         const std::string sentinel = "STANDARD_OBJECT_IDENTITY_SENTINEL\n";
         { std::ofstream prior(path, std::ios::binary); prior << sentinel; }
         const bool written = codec.write(&source, version, binary);
-        if (fault != Fault::None) {
+        if (fault != StandardObjectIdentityFault::None) {
             std::ifstream prior(path, std::ios::binary);
             const std::string bytes(std::istreambuf_iterator<char>(prior), {});
             const auto* context = codec.getWritingContext();
@@ -264,10 +265,10 @@ void testDxfStandardObjectIdentities(TestContext& t) {
                          && codec.m_plannedDxfGroupHandles.empty()
                          && !codec.m_dxfGroupPlanFrozen,
                      "source-object failure rolls back OBJECTS bindings and preserves destination");
-            if (fault == Fault::DictionaryAppend || fault == Fault::XRecordAppend)
+            if (fault == StandardObjectIdentityFault::DictionaryAppend || fault == StandardObjectIdentityFault::XRecordAppend)
                 t.expect(source.innerAppendRolledBack,
                          "inner append failure retracts its object binding before outer rollback");
-            source.fault = Fault::None;
+            source.fault = StandardObjectIdentityFault::None;
             source.dictionary.handle = 0xA500u;
             codec.setHandleRemap({{0xA500u, 0xA510u}, {0xA501u, 0xA511u},
                                   {0xA502u, 0xA512u}});
@@ -277,7 +278,7 @@ void testDxfStandardObjectIdentities(TestContext& t) {
             source.callbacksEntered = source.identitiesObserved = false;
             source.stagedObjectsObserved = source.closedBeforeFinalize = false;
         }
-        const bool retried = fault == Fault::None ? written : codec.write(&source, version, binary);
+        const bool retried = fault == StandardObjectIdentityFault::None ? written : codec.write(&source, version, binary);
         std::vector<TestDxfRecordIdentity> actual;
         const bool readBack = retried && readPublishedDxfRecordInventory(path, binary, actual);
         const bool sameInventory = readBack && sameTestDxfRecordInventory(source.inventory, actual);
@@ -297,7 +298,7 @@ void testDxfStandardObjectIdentities(TestContext& t) {
       }
       // Legacy callers may author a GROUP without a source handle. It still
       // serializes, but no source identity is invented for that record.
-      Interface source;
+      StandardObjectIdentityWriter source;
       source.anonymousGroup = true;
       source.targetVersion = DRW::AC1032;
       dxfRW codec(path.string().c_str()); source.dxfW = &codec;
@@ -310,7 +311,7 @@ void testDxfStandardObjectIdentities(TestContext& t) {
       t.expect(codec.write(&source, DRW::AC1032, binary) && source.identitiesObserved,
                "authored zero-source GROUP preserves its existing route without an invented binding");
       for (int aliasMode = 0; aliasMode < 3; ++aliasMode) {
-        Interface aliased;
+        StandardObjectIdentityWriter aliased;
         aliased.nodSource = aliasMode == 1 ? 0xCu : 0xA5F0u;
         aliased.groupDictionarySource = aliasMode == 1 ? 0xDu
             : aliasMode == 2 ? 0u : 0xA5F1u;
@@ -352,7 +353,7 @@ void testDxfStandardObjectIdentities(TestContext& t) {
                      "a failed temporary remap destination does not leak into the next write allocator");
         }
       }
-      Interface high;
+      StandardObjectIdentityWriter high;
       high.expectedXRecordHandle = (std::numeric_limits<std::uint32_t>::max)() - 1u;
       dxfRW highCodec(path.string().c_str()); high.dxfW = &highCodec;
       highCodec.setDxfWriteRecordInventoryEnabled(true);
@@ -369,7 +370,7 @@ void testDxfStandardObjectIdentities(TestContext& t) {
       for (const auto referenceVersion : {DRW::AC1014, DRW::AC1015, DRW::AC1018,
               DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
        for (const bool explicitGroupTargets : {false, true}) {
-      Interface referenced;
+      StandardObjectIdentityWriter referenced;
       referenced.targetVersion = referenceVersion;
       referenced.referenceGroups = true;
       referenced.secondaryGroup = true;
