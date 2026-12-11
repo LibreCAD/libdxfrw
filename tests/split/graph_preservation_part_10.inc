@@ -1,860 +1,906 @@
 namespace {
+void testAcisWireframeDecodeInputControls(TestContext& t, const std::vector<std::uint8_t>& bytes,
+        const DRW_SabParseLimits& exactLimits,
+        const DRW_SabParseOutcome& graphBaseline,
+        const DRW_SabParseLimits& decodeDefaults,
+        DRW_SabParseLimits& decodeLimits, DRW_AcisBrep& decoded) {
+    DRW_SabParseOutcome decodedOutcome;
+    DRW_AcisBrep decodeBaselineBrep;
+    DRW_SabParseOutcome decodeBaseline;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
+                 decodeBaselineBrep, decodeBaseline, decodeDefaults)
+                 && decodeBaselineBrep.vertices.size() == 1u
+                 && decodeBaseline.extractionWorkUnitsProcessed > 0u
+                 && decodeBaseline.outputItemsAccounted > 0u,
+             "SAB decoder reports bounded extraction and output counters");
+
+    decodeLimits = exactLimits;
+    decodeLimits.maxStringBytes = 1024u * 1024u;
+    decodeLimits.maxCumulativeStringBytes = decodeBaseline.stringBytesAccounted;
+    decodeLimits.maxGraphWorkUnits = graphBaseline.graphWorkUnitsProcessed;
+    decodeLimits.maxGraphItems = graphBaseline.graphItemsAccounted;
+    decodeLimits.maxExtractionWorkUnits =
+        decodeBaseline.extractionWorkUnitsProcessed;
+    decodeLimits.maxOutputItems = decodeBaseline.outputItemsAccounted;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
+                 decoded, decodedOutcome, decodeLimits)
+                 && decodedOutcome.complete
+                 && decodedOutcome.graphWorkUnitsProcessed
+                        == graphBaseline.graphWorkUnitsProcessed
+                 && decodedOutcome.graphItemsAccounted
+                        == graphBaseline.graphItemsAccounted
+                 && decodedOutcome.stringBytesAccounted
+                        == decodeLimits.maxCumulativeStringBytes
+                 && decodedOutcome.extractionWorkUnitsProcessed
+                        == decodeLimits.maxExtractionWorkUnits
+                 && decodedOutcome.outputItemsAccounted
+                        == decodeLimits.maxOutputItems
+                 && decoded.vertices.size() == 1u,
+             "SAB convenience decoder shares exact parser, graph, and projection budgets");
+
+    std::vector<unsigned char> prefixed {0xAAu, 0xBBu, 0xCCu};
+    prefixed.insert(prefixed.end(), bytes.begin(), bytes.end());
+    DRW_SabParseLimits prefixedLimits = decodeLimits;
+    prefixedLimits.maxInputBytes = prefixed.size();
+    DRW_SabParseOutcome prefixedOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 prefixed, decoded, prefixedOutcome, prefixedLimits)
+                 && prefixedOutcome.complete
+                 && prefixedOutcome.sourceByteCount == bytes.size()
+                 && prefixedOutcome.graphWorkUnitsProcessed
+                        == graphBaseline.graphWorkUnitsProcessed
+                 && prefixedOutcome.outputItemsAccounted
+                        == decodeBaseline.outputItemsAccounted
+                 && decoded.vertices.size() == 1u,
+             "SAB signature prefix is excluded from candidate parse accounting");
+
+    const std::vector<std::uint8_t> shiftedBytes = shiftSabBits(bytes, 3u);
+    DRW_AcisBrep shiftedDecoded;
+    DRW_SabParseOutcome shiftedOutcome;
+    DRW_SabParseLimits shiftedLimits = decodeDefaults;
+    shiftedLimits.maxInputBytes = shiftedBytes.size();
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(shiftedBytes.begin(),
+                                            shiftedBytes.end()),
+                 shiftedDecoded, shiftedOutcome, shiftedLimits)
+                 && shiftedOutcome.complete
+                 && shiftedOutcome.sourceByteCount == bytes.size()
+                 && shiftedOutcome.consumedByteCount == bytes.size()
+                 && shiftedOutcome.trailingByteCount == 0u
+                 && shiftedDecoded.vertices.size() == 1u
+                 && shiftedDecoded.vertices[0].valid
+                 && shiftedDecoded.vertices[0].point.x == 1.0
+                 && shiftedDecoded.vertices[0].point.y == 2.0
+                 && shiftedDecoded.vertices[0].point.z == 3.0,
+             "SAB bit-shifted stream parses without a realigned candidate copy");
+}
+
+void testAcisWireframeLoopCycleProjection(TestContext& t, const DRW_SabParseLimits& decodeDefaults,
+        std::vector<std::uint8_t>& loopCycleBytes,
+        DRW_SabParseOutcome& loopCycleOutcome) {
+    loopCycleBytes = repeatedLoopCycleSab(4u, 4u, 4u);
+    DRW_AcisBrep loopCycleBrep;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(loopCycleBytes.begin(),
+                                            loopCycleBytes.end()),
+                 loopCycleBrep, loopCycleOutcome, decodeDefaults)
+                 && loopCycleBrep.faces.size() == 4u
+                 && loopCycleBrep.faces[0].loops.size() == 4u
+                 && loopCycleBrep.faces[1].loops.size() == 4u
+                 && loopCycleBrep.faces[2].loops.size() == 4u
+                 && loopCycleBrep.faces[3].loops.size() == 4u
+                 && loopCycleBrep.faces[0].loops[0].nodeIndex
+                        == loopCycleBrep.faces[3].loops[0].nodeIndex
+                 && loopCycleBrep.faces[0].loops[0].coedgeCount == 4
+                 && loopCycleBrep.faces[0].loops[0].coedgeNodeIndices
+                        == std::vector<int>{8, 9, 10, 11}
+                 && loopCycleBrep.faces[0].loops[0].coedgeEdgeNodeIndices
+                        == std::vector<int>{-1, -1, -1, -1}
+                 && loopCycleBrep.faces[0].loops[3].coedgeCount == 4
+                 && loopCycleOutcome.extractionWorkUnitsProcessed > 0u,
+             "SAB extraction preserves shared 4x4 cyclic output across faces");
+    bool sharedLoopOutputPreserved = loopCycleBrep.faces.size() == 4u;
+    for (const DRW_AcisFace& face : loopCycleBrep.faces) {
+        sharedLoopOutputPreserved = sharedLoopOutputPreserved
+            && face.loops.size() == 4u;
+        for (std::size_t i = 0; i < face.loops.size(); ++i) {
+            sharedLoopOutputPreserved = sharedLoopOutputPreserved
+                && face.loops[i].nodeIndex
+                    == loopCycleBrep.faces.front().loops[i].nodeIndex
+                && face.loops[i].coedgeCount == 4
+                && face.loops[i].coedgeNodeIndices
+                    == loopCycleBrep.faces.front().loops[i]
+                           .coedgeNodeIndices
+                && face.loops[i].coedgeEdgeNodeIndices
+                    == loopCycleBrep.faces.front().loops[i]
+                           .coedgeEdgeNodeIndices;
+        }
+    }
+    t.expect(sharedLoopOutputPreserved,
+             "SAB shared-loop memoization preserves each face's ordered loop projection");
+
+    const std::vector<std::uint8_t> oneLoopCycleBytes =
+        repeatedLoopCycleSab(1u, 4u, 4u);
+    DRW_AcisBrep oneLoopCycleBrep;
+    DRW_SabParseOutcome oneLoopCycleOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneLoopCycleBytes.begin(),
+                                            oneLoopCycleBytes.end()),
+                 oneLoopCycleBrep, oneLoopCycleOutcome, decodeDefaults)
+                 && oneLoopCycleBrep.faces.size() == 1u
+                 && loopCycleOutcome.extractionWorkUnitsProcessed
+                        > oneLoopCycleOutcome.extractionWorkUnitsProcessed,
+             "SAB shared-cycle work counter includes per-face loop-chain visits");
+    t.expect(loopCycleOutcome.extractionWorkUnitsProcessed
+                 < oneLoopCycleOutcome.extractionWorkUnitsProcessed * 4u,
+             "SAB shared-loop ring and next-link scans are cached without deduplicating face output");
+}
+
+void testAcisWireframeSharedVertexAndSurfaceControls(TestContext& t, const DRW_SabParseLimits& decodeDefaults) {
+    const std::vector<std::uint8_t> oneSharedVertexEdgeBytes =
+        sharedVertexEdgesSab(1u);
+    DRW_AcisBrep oneSharedVertexEdgeBrep;
+    DRW_SabParseOutcome oneSharedVertexEdgeOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneSharedVertexEdgeBytes.begin(),
+                                            oneSharedVertexEdgeBytes.end()),
+                 oneSharedVertexEdgeBrep, oneSharedVertexEdgeOutcome,
+                 decodeDefaults)
+                 && oneSharedVertexEdgeBrep.vertices.size() == 1u
+                 && oneSharedVertexEdgeBrep.edges.size() == 1u
+                 && oneSharedVertexEdgeBrep.edges[0].hasStart
+                 && oneSharedVertexEdgeBrep.edges[0].hasEnd
+                 && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].start,
+                                  1.0, 2.0, 3.0)
+                 && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].end,
+                                  1.0, 2.0, 3.0),
+             "SAB shared-vertex baseline resolves both edge endpoints");
+
+    const std::vector<std::uint8_t> sharedVertexEdges =
+        sharedVertexEdgesSab(8u);
+    DRW_AcisBrep sharedVertexEdgesBrep;
+    DRW_SabParseOutcome sharedVertexEdgesOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedVertexEdges.begin(),
+                                            sharedVertexEdges.end()),
+                 sharedVertexEdgesBrep, sharedVertexEdgesOutcome,
+                 decodeDefaults)
+                 && sharedVertexEdgesBrep.vertices.size() == 1u
+                 && sharedVertexEdgesBrep.edges.size() == 8u
+                 && std::all_of(
+                     sharedVertexEdgesBrep.edges.begin(),
+                     sharedVertexEdgesBrep.edges.end(),
+                     [](const DRW_AcisEdge& edge) {
+                         return edge.hasStart && edge.hasEnd
+                             && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
+                             && acisCoordNear(edge.end, 1.0, 2.0, 3.0);
+                     })
+                 && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
+                        > oneSharedVertexEdgeOutcome
+                              .extractionWorkUnitsProcessed
+                 && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
+                        < oneSharedVertexEdgeOutcome
+                                  .extractionWorkUnitsProcessed * 8u,
+             "SAB shared-vertex projection retains eight edges without rescanning point tokens per endpoint");
+
+    DRW_SabParseLimits sharedVertexExact;
+    sharedVertexExact.maxExtractionWorkUnits =
+        sharedVertexEdgesOutcome.extractionWorkUnitsProcessed;
+    sharedVertexExact.maxOutputItems =
+        sharedVertexEdgesOutcome.outputItemsAccounted;
+    DRW_AcisBrep sharedVertexExactBrep;
+    DRW_SabParseOutcome sharedVertexExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedVertexEdges.begin(),
+                                            sharedVertexEdges.end()),
+                 sharedVertexExactBrep, sharedVertexExactOutcome,
+                 sharedVertexExact)
+                 && sharedVertexExactOutcome.extractionWorkUnitsProcessed
+                        == sharedVertexExact.maxExtractionWorkUnits
+                 && sharedVertexExactOutcome.outputItemsAccounted
+                        == sharedVertexExact.maxOutputItems,
+             "SAB shared-vertex cache admits exact extraction and cache-item budgets");
+
+    DRW_SabParseLimits sharedVertexOver = sharedVertexExact;
+    --sharedVertexOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedSharedVertexBrep;
+    DRW_SabParseOutcome rejectedSharedVertexOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedVertexEdges.begin(),
+                                            sharedVertexEdges.end()),
+                 rejectedSharedVertexBrep, rejectedSharedVertexOutcome,
+                 sharedVertexOver)
+                 && rejectedSharedVertexBrep.empty()
+                 && rejectedSharedVertexOutcome.resourceLimitExceeded,
+             "SAB shared-vertex projection refuses one work unit below its measured bound");
+
+    const std::vector<std::uint8_t> oneSharedSurfaceFaceBytes =
+        sharedSurfaceFacesSab(1u);
+    DRW_AcisBrep oneSharedSurfaceFaceBrep;
+    DRW_SabParseOutcome oneSharedSurfaceFaceOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneSharedSurfaceFaceBytes.begin(),
+                                            oneSharedSurfaceFaceBytes.end()),
+                 oneSharedSurfaceFaceBrep, oneSharedSurfaceFaceOutcome,
+                 decodeDefaults)
+                 && oneSharedSurfaceFaceBrep.faces.size() == 1u
+                 && oneSharedSurfaceFaceBrep.faces[0].surfaceType
+                        == DRW_AcisSurface::Plane
+                 && oneSharedSurfaceFaceBrep.faces[0].hasSurface
+                 && oneSharedSurfaceFaceBrep.faces[0].hasUDir
+                 && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p0,
+                                  1.0, 2.0, 3.0)
+                 && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p1,
+                                  0.0, 0.0, 1.0)
+                 && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p2,
+                                  1.0, 0.0, 0.0),
+             "SAB shared-surface baseline projects complete plane parameters");
+
+    const std::vector<std::uint8_t> sharedSurfaceFaces =
+        sharedSurfaceFacesSab(8u);
+    DRW_AcisBrep sharedSurfaceFacesBrep;
+    DRW_SabParseOutcome sharedSurfaceFacesOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedSurfaceFaces.begin(),
+                                            sharedSurfaceFaces.end()),
+                 sharedSurfaceFacesBrep, sharedSurfaceFacesOutcome,
+                 decodeDefaults)
+                 && sharedSurfaceFacesBrep.faces.size() == 8u
+                 && std::all_of(
+                     sharedSurfaceFacesBrep.faces.begin(),
+                     sharedSurfaceFacesBrep.faces.end(),
+                     [](const DRW_AcisFace& face) {
+                         return face.surfaceType == DRW_AcisSurface::Plane
+                             && face.hasSurface && face.hasUDir
+                             && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
+                             && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
+                             && acisCoordNear(face.p2, 1.0, 0.0, 0.0);
+                     })
+                 && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
+                        > oneSharedSurfaceFaceOutcome
+                              .extractionWorkUnitsProcessed
+                 && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
+                        < oneSharedSurfaceFaceOutcome
+                                  .extractionWorkUnitsProcessed * 8u,
+             "SAB shared-surface memoization preserves each face projection without rescanning surface tokens");
+
+    DRW_SabParseLimits sharedSurfaceExact;
+    sharedSurfaceExact.maxExtractionWorkUnits =
+        sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed;
+    sharedSurfaceExact.maxOutputItems =
+        sharedSurfaceFacesOutcome.outputItemsAccounted;
+    DRW_AcisBrep sharedSurfaceExactBrep;
+    DRW_SabParseOutcome sharedSurfaceExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedSurfaceFaces.begin(),
+                                            sharedSurfaceFaces.end()),
+                 sharedSurfaceExactBrep, sharedSurfaceExactOutcome,
+                 sharedSurfaceExact)
+                 && sharedSurfaceExactOutcome.extractionWorkUnitsProcessed
+                        == sharedSurfaceExact.maxExtractionWorkUnits
+                 && sharedSurfaceExactOutcome.outputItemsAccounted
+                        == sharedSurfaceExact.maxOutputItems,
+             "SAB shared-surface cache admits exact extraction and cache-item budgets");
+
+    DRW_SabParseLimits sharedSurfaceOver = sharedSurfaceExact;
+    --sharedSurfaceOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedSharedSurfaceBrep;
+    DRW_SabParseOutcome rejectedSharedSurfaceOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedSurfaceFaces.begin(),
+                                            sharedSurfaceFaces.end()),
+                 rejectedSharedSurfaceBrep, rejectedSharedSurfaceOutcome,
+                 sharedSurfaceOver)
+                 && rejectedSharedSurfaceBrep.empty()
+                 && rejectedSharedSurfaceOutcome.resourceLimitExceeded,
+             "SAB shared-surface projection refuses one work unit below its measured bound");
+}
+
+void testAcisWireframeOrderedFaceControls(TestContext& t, const DRW_SabParseLimits& decodeDefaults) {
+    const std::vector<std::uint8_t> oneOrderedFaceBytes =
+        orderedFaceLinksSab(1u);
+    DRW_AcisBrep oneOrderedFaceBrep;
+    DRW_SabParseOutcome oneOrderedFaceOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneOrderedFaceBytes.begin(),
+                                            oneOrderedFaceBytes.end()),
+                 oneOrderedFaceBrep, oneOrderedFaceOutcome, decodeDefaults)
+                 && oneOrderedFaceBrep.faces.size() == 1u
+                 && oneOrderedFaceBrep.faces[0].surfaceType
+                        == DRW_AcisSurface::Plane
+                 && oneOrderedFaceBrep.faces[0].hasSurface
+                 && oneOrderedFaceBrep.faces[0].hasUDir
+                 && acisCoordNear(oneOrderedFaceBrep.faces[0].p0,
+                                  1.0, 2.0, 3.0)
+                 && acisCoordNear(oneOrderedFaceBrep.faces[0].p1,
+                                  0.0, 0.0, 1.0)
+                 && acisCoordNear(oneOrderedFaceBrep.faces[0].p2,
+                                  1.0, 0.0, 0.0)
+                 && oneOrderedFaceBrep.faces[0].loops.size() == 1u
+                 && oneOrderedFaceBrep.faces[0].loops[0].nodeIndex == 2
+                 && oneOrderedFaceBrep.faces[0].loops[0].coedgeCount == 0u,
+             "SAB ordered face-link baseline preserves first matching surface and loop");
+
+    const std::vector<std::uint8_t> orderedFaces = orderedFaceLinksSab(8u);
+    DRW_AcisBrep orderedFacesBrep;
+    DRW_SabParseOutcome orderedFacesOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(orderedFaces.begin(),
+                                            orderedFaces.end()),
+                 orderedFacesBrep, orderedFacesOutcome, decodeDefaults)
+                 && orderedFacesBrep.faces.size() == 8u
+                 && std::all_of(
+                     orderedFacesBrep.faces.begin(),
+                     orderedFacesBrep.faces.end(),
+                     [](const DRW_AcisFace& face) {
+                         return face.surfaceType == DRW_AcisSurface::Plane
+                             && face.hasSurface && face.hasUDir
+                             && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
+                             && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
+                             && acisCoordNear(face.p2, 1.0, 0.0, 0.0)
+                             && face.loops.size() == 1u
+                             && face.loops[0].nodeIndex == 2
+                             && face.loops[0].coedgeCount == 0u;
+                     })
+                 && orderedFacesOutcome.extractionWorkUnitsProcessed
+                        == oneOrderedFaceOutcome.extractionWorkUnitsProcessed
+                               + 49u,
+             "SAB combined face-reference scan preserves first matches at exactly seven work units per added face");
+
+    DRW_SabParseLimits orderedFacesExact;
+    orderedFacesExact.maxExtractionWorkUnits =
+        orderedFacesOutcome.extractionWorkUnitsProcessed;
+    orderedFacesExact.maxOutputItems = orderedFacesOutcome.outputItemsAccounted;
+    DRW_AcisBrep orderedFacesExactBrep;
+    DRW_SabParseOutcome orderedFacesExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(orderedFaces.begin(),
+                                            orderedFaces.end()),
+                 orderedFacesExactBrep, orderedFacesExactOutcome,
+                 orderedFacesExact)
+                 && orderedFacesExactOutcome.extractionWorkUnitsProcessed
+                        == orderedFacesExact.maxExtractionWorkUnits
+                 && orderedFacesExactOutcome.outputItemsAccounted
+                        == orderedFacesExact.maxOutputItems,
+             "SAB combined face-reference scan admits exact work and output-item limits");
+
+    DRW_SabParseLimits orderedFacesUnder = orderedFacesExact;
+    --orderedFacesUnder.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedOrderedFacesBrep;
+    DRW_SabParseOutcome rejectedOrderedFacesOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(orderedFaces.begin(),
+                                            orderedFaces.end()),
+                 rejectedOrderedFacesBrep, rejectedOrderedFacesOutcome,
+                 orderedFacesUnder)
+                 && rejectedOrderedFacesBrep.empty()
+                 && rejectedOrderedFacesOutcome.resourceLimitExceeded,
+             "SAB combined face-reference scan refuses one work unit below its measured bound");
+}
+
+void testAcisWireframeCurveAndEdgeReferenceControls(TestContext& t, const DRW_SabParseLimits& decodeDefaults) {
+    const std::vector<std::uint8_t> oneSharedCurveEdgeBytes =
+        sharedCurveEdgesSab(1u);
+    DRW_AcisBrep oneSharedCurveEdgeBrep;
+    DRW_SabParseOutcome oneSharedCurveEdgeOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneSharedCurveEdgeBytes.begin(),
+                                            oneSharedCurveEdgeBytes.end()),
+                 oneSharedCurveEdgeBrep, oneSharedCurveEdgeOutcome,
+                 decodeDefaults)
+                 && oneSharedCurveEdgeBrep.edges.size() == 1u
+                 && oneSharedCurveEdgeBrep.edges[0].curveType
+                        == DRW_AcisCurve::Straight
+                 && oneSharedCurveEdgeBrep.edges[0].hasCurve
+                 && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p0,
+                                  10.0, 20.0, 30.0)
+                 && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p1,
+                                  1.0, 0.0, 0.0),
+             "SAB shared-curve baseline projects scalar straight-curve parameters");
+
+    const std::vector<std::uint8_t> sharedCurveEdges =
+        sharedCurveEdgesSab(8u);
+    DRW_AcisBrep sharedCurveEdgesBrep;
+    DRW_SabParseOutcome sharedCurveEdgesOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedCurveEdges.begin(),
+                                            sharedCurveEdges.end()),
+                 sharedCurveEdgesBrep, sharedCurveEdgesOutcome,
+                 decodeDefaults)
+                 && sharedCurveEdgesBrep.edges.size() == 8u
+                 && std::all_of(
+                     sharedCurveEdgesBrep.edges.begin(),
+                     sharedCurveEdgesBrep.edges.end(),
+                     [](const DRW_AcisEdge& edge) {
+                         return edge.curveType == DRW_AcisCurve::Straight
+                             && edge.hasCurve
+                             && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
+                             && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
+                     })
+                 && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
+                        > oneSharedCurveEdgeOutcome
+                              .extractionWorkUnitsProcessed
+                 && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
+                        < oneSharedCurveEdgeOutcome
+                                  .extractionWorkUnitsProcessed * 8u,
+             "SAB shared scalar curve memoization preserves each edge without rescanning curve tokens");
+
+    DRW_SabParseLimits sharedCurveExact;
+    sharedCurveExact.maxExtractionWorkUnits =
+        sharedCurveEdgesOutcome.extractionWorkUnitsProcessed;
+    sharedCurveExact.maxOutputItems =
+        sharedCurveEdgesOutcome.outputItemsAccounted;
+    DRW_AcisBrep sharedCurveExactBrep;
+    DRW_SabParseOutcome sharedCurveExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedCurveEdges.begin(),
+                                            sharedCurveEdges.end()),
+                 sharedCurveExactBrep, sharedCurveExactOutcome,
+                 sharedCurveExact)
+                 && sharedCurveExactOutcome.extractionWorkUnitsProcessed
+                        == sharedCurveExact.maxExtractionWorkUnits
+                 && sharedCurveExactOutcome.outputItemsAccounted
+                        == sharedCurveExact.maxOutputItems,
+             "SAB shared scalar curve cache admits exact extraction and cache-item budgets");
+
+    DRW_SabParseLimits sharedCurveOver = sharedCurveExact;
+    --sharedCurveOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedSharedCurveBrep;
+    DRW_SabParseOutcome rejectedSharedCurveOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedCurveEdges.begin(),
+                                            sharedCurveEdges.end()),
+                 rejectedSharedCurveBrep, rejectedSharedCurveOutcome,
+                 sharedCurveOver)
+                 && rejectedSharedCurveBrep.empty()
+                 && rejectedSharedCurveOutcome.resourceLimitExceeded,
+             "SAB shared scalar curve projection refuses one work unit below its measured bound");
+
+    const std::vector<std::uint8_t> oneSharedEdgeReferenceBytes =
+        sharedEndpointCurveEdgesSab(1u);
+    DRW_AcisBrep oneSharedEdgeReferenceBrep;
+    DRW_SabParseOutcome oneSharedEdgeReferenceOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneSharedEdgeReferenceBytes.begin(),
+                                            oneSharedEdgeReferenceBytes.end()),
+                 oneSharedEdgeReferenceBrep, oneSharedEdgeReferenceOutcome,
+                 decodeDefaults)
+                 && oneSharedEdgeReferenceBrep.edges.size() == 1u
+                 && oneSharedEdgeReferenceBrep.edges[0].hasStart
+                 && oneSharedEdgeReferenceBrep.edges[0].hasEnd
+                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].start,
+                                  1.0, 2.0, 3.0)
+                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].end,
+                                  4.0, 5.0, 6.0)
+                 && oneSharedEdgeReferenceBrep.edges[0].curveType
+                        == DRW_AcisCurve::Straight
+                 && oneSharedEdgeReferenceBrep.edges[0].hasCurve
+                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p0,
+                                  10.0, 20.0, 30.0)
+                 && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p1,
+                                  1.0, 0.0, 0.0),
+             "SAB edge-reference baseline preserves endpoint and curve selection");
+
+    const std::vector<std::uint8_t> sharedEdgeReferenceBytes =
+        sharedEndpointCurveEdgesSab(8u);
+    DRW_AcisBrep sharedEdgeReferenceBrep;
+    DRW_SabParseOutcome sharedEdgeReferenceOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
+                                            sharedEdgeReferenceBytes.end()),
+                 sharedEdgeReferenceBrep, sharedEdgeReferenceOutcome,
+                 decodeDefaults)
+                 && sharedEdgeReferenceBrep.edges.size() == 8u
+                 && std::all_of(
+                     sharedEdgeReferenceBrep.edges.begin(),
+                     sharedEdgeReferenceBrep.edges.end(),
+                     [](const DRW_AcisEdge& edge) {
+                         return edge.hasStart && edge.hasEnd
+                             && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
+                             && acisCoordNear(edge.end, 4.0, 5.0, 6.0)
+                             && edge.curveType == DRW_AcisCurve::Straight
+                             && edge.hasCurve
+                             && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
+                             && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
+                     })
+                 && sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
+                        - oneSharedEdgeReferenceOutcome
+                              .extractionWorkUnitsProcessed
+                        == 7u * 6u,
+             "SAB edge endpoint/curve projection selects first references in one pass");
+
+    DRW_SabParseLimits sharedEdgeReferenceExact;
+    sharedEdgeReferenceExact.maxExtractionWorkUnits =
+        sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed;
+    sharedEdgeReferenceExact.maxOutputItems =
+        sharedEdgeReferenceOutcome.outputItemsAccounted;
+    DRW_AcisBrep exactSharedEdgeReferenceBrep;
+    DRW_SabParseOutcome exactSharedEdgeReferenceOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
+                                            sharedEdgeReferenceBytes.end()),
+                 exactSharedEdgeReferenceBrep,
+                 exactSharedEdgeReferenceOutcome, sharedEdgeReferenceExact)
+                 && exactSharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
+                        == sharedEdgeReferenceExact.maxExtractionWorkUnits
+                 && exactSharedEdgeReferenceOutcome.outputItemsAccounted
+                        == sharedEdgeReferenceExact.maxOutputItems,
+             "SAB combined edge-reference scan admits exact work/output limits");
+
+    DRW_SabParseLimits sharedEdgeReferenceOver = sharedEdgeReferenceExact;
+    --sharedEdgeReferenceOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedSharedEdgeReferenceBrep;
+    DRW_SabParseOutcome rejectedSharedEdgeReferenceOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
+                                            sharedEdgeReferenceBytes.end()),
+                 rejectedSharedEdgeReferenceBrep,
+                 rejectedSharedEdgeReferenceOutcome, sharedEdgeReferenceOver)
+                 && rejectedSharedEdgeReferenceBrep.empty()
+                 && rejectedSharedEdgeReferenceOutcome.resourceLimitExceeded,
+             "SAB combined edge-reference scan refuses one unit below measured work");
+
+    const std::vector<std::uint8_t> oneSharedIntcurveEdgeBytes =
+        sharedIntcurveEdgesSab(1u);
+    DRW_AcisBrep oneSharedIntcurveEdgeBrep;
+    DRW_SabParseOutcome oneSharedIntcurveEdgeOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneSharedIntcurveEdgeBytes.begin(),
+                                            oneSharedIntcurveEdgeBytes.end()),
+                 oneSharedIntcurveEdgeBrep, oneSharedIntcurveEdgeOutcome,
+                 decodeDefaults)
+                 && oneSharedIntcurveEdgeBrep.edges.size() == 1u
+                 && oneSharedIntcurveEdgeBrep.edges[0].curveType
+                        == DRW_AcisCurve::Intcurve
+                 && oneSharedIntcurveEdgeBrep.edges[0].hasCurve
+                 && oneSharedIntcurveEdgeBrep.edges[0].controlPoints.size() == 2u
+                 && acisCoordNear(
+                     oneSharedIntcurveEdgeBrep.edges[0].controlPoints[0],
+                     7.0, 8.0, 9.0)
+                 && acisCoordNear(
+                     oneSharedIntcurveEdgeBrep.edges[0].controlPoints[1],
+                     10.0, 11.0, 12.0),
+             "SAB shared-intcurve baseline recovers its control polygon");
+
+    const std::vector<std::uint8_t> sharedIntcurveEdges =
+        sharedIntcurveEdgesSab(8u);
+    DRW_AcisBrep sharedIntcurveEdgesBrep;
+    DRW_SabParseOutcome sharedIntcurveEdgesOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedIntcurveEdges.begin(),
+                                            sharedIntcurveEdges.end()),
+                 sharedIntcurveEdgesBrep, sharedIntcurveEdgesOutcome,
+                 decodeDefaults)
+                 && sharedIntcurveEdgesBrep.edges.size() == 8u
+                 && std::all_of(
+                     sharedIntcurveEdgesBrep.edges.begin(),
+                     sharedIntcurveEdgesBrep.edges.end(),
+                     [](const DRW_AcisEdge& edge) {
+                         return edge.curveType == DRW_AcisCurve::Intcurve
+                             && edge.hasCurve
+                             && edge.controlPoints.size() == 2u
+                             && acisCoordNear(edge.controlPoints[0],
+                                              7.0, 8.0, 9.0)
+                             && acisCoordNear(edge.controlPoints[1],
+                                              10.0, 11.0, 12.0);
+                     })
+                 && sharedIntcurveEdgesBrep.edges[0].controlPoints.data()
+                        != sharedIntcurveEdgesBrep.edges[1].controlPoints.data()
+                 && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
+                        > oneSharedIntcurveEdgeOutcome
+                              .extractionWorkUnitsProcessed
+                 && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
+                        < oneSharedIntcurveEdgeOutcome
+                                  .extractionWorkUnitsProcessed * 8u,
+             "SAB shared intcurve memoization preserves separate edge vectors without rescanning subtype knots");
+
+    DRW_SabParseLimits sharedIntcurveExact;
+    sharedIntcurveExact.maxExtractionWorkUnits =
+        sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed;
+    sharedIntcurveExact.maxOutputItems =
+        sharedIntcurveEdgesOutcome.outputItemsAccounted;
+    DRW_AcisBrep sharedIntcurveExactBrep;
+    DRW_SabParseOutcome sharedIntcurveExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedIntcurveEdges.begin(),
+                                            sharedIntcurveEdges.end()),
+                 sharedIntcurveExactBrep, sharedIntcurveExactOutcome,
+                 sharedIntcurveExact)
+                 && sharedIntcurveExactOutcome.extractionWorkUnitsProcessed
+                        == sharedIntcurveExact.maxExtractionWorkUnits
+                 && sharedIntcurveExactOutcome.outputItemsAccounted
+                        == sharedIntcurveExact.maxOutputItems,
+             "SAB shared intcurve cache admits exact extraction and output-item budgets");
+
+    DRW_SabParseLimits sharedIntcurveOver = sharedIntcurveExact;
+    --sharedIntcurveOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedSharedIntcurveBrep;
+    DRW_SabParseOutcome rejectedSharedIntcurveOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(sharedIntcurveEdges.begin(),
+                                            sharedIntcurveEdges.end()),
+                 rejectedSharedIntcurveBrep, rejectedSharedIntcurveOutcome,
+                 sharedIntcurveOver)
+                 && rejectedSharedIntcurveBrep.empty()
+                 && rejectedSharedIntcurveOutcome.resourceLimitExceeded,
+             "SAB shared intcurve projection refuses one work unit below its measured bound");
+}
+
+void testAcisWireframeUnprojectedRecordControls(TestContext& t, const DRW_SabParseLimits& decodeDefaults) {
+    const std::vector<std::uint8_t> oneUnprojectedRecord =
+        unprojectedRecordsSab(1u);
+    DRW_AcisBrep oneUnprojectedBrep;
+    DRW_SabParseOutcome oneUnprojectedOutcome;
+    const std::vector<std::uint8_t> eightUnprojectedRecords =
+        unprojectedRecordsSab(8u);
+    DRW_AcisBrep eightUnprojectedBrep;
+    DRW_SabParseOutcome eightUnprojectedOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(oneUnprojectedRecord.begin(),
+                                            oneUnprojectedRecord.end()),
+                 oneUnprojectedBrep, oneUnprojectedOutcome, decodeDefaults)
+                 && drw_decodeAcisWireframeWithLimits(
+                     std::vector<unsigned char>(eightUnprojectedRecords.begin(),
+                                                eightUnprojectedRecords.end()),
+                     eightUnprojectedBrep, eightUnprojectedOutcome,
+                     decodeDefaults)
+                 && oneUnprojectedBrep.empty()
+                 && eightUnprojectedBrep.empty()
+                 && eightUnprojectedOutcome.extractionWorkUnitsProcessed
+                        - oneUnprojectedOutcome.extractionWorkUnitsProcessed
+                        == 7u,
+             "SAB unprojected nodes incur one candidate scan each");
+
+    DRW_SabParseLimits unprojectedExact;
+    unprojectedExact.maxExtractionWorkUnits =
+        eightUnprojectedOutcome.extractionWorkUnitsProcessed;
+    unprojectedExact.maxOutputItems =
+        eightUnprojectedOutcome.outputItemsAccounted;
+    DRW_AcisBrep unprojectedExactBrep;
+    DRW_SabParseOutcome unprojectedExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(eightUnprojectedRecords.begin(),
+                                            eightUnprojectedRecords.end()),
+                 unprojectedExactBrep, unprojectedExactOutcome,
+                 unprojectedExact)
+                 && unprojectedExactOutcome.extractionWorkUnitsProcessed
+                        == unprojectedExact.maxExtractionWorkUnits
+                 && unprojectedExactOutcome.outputItemsAccounted
+                        == unprojectedExact.maxOutputItems,
+             "SAB single-pass candidate scan admits exact work/output budgets");
+
+    DRW_SabParseLimits unprojectedOver = unprojectedExact;
+    --unprojectedOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedUnprojectedBrep;
+    DRW_SabParseOutcome rejectedUnprojectedOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(eightUnprojectedRecords.begin(),
+                                            eightUnprojectedRecords.end()),
+                 rejectedUnprojectedBrep, rejectedUnprojectedOutcome,
+                 unprojectedOver)
+                 && rejectedUnprojectedBrep.empty()
+                 && rejectedUnprojectedOutcome.resourceLimitExceeded,
+             "SAB single-pass candidate scan refuses one work unit below its bound");
+}
+
+void testAcisWireframeLoopCycleBudgetControls(TestContext& t, const DRW_SabParseLimits& decodeDefaults,
+        const std::vector<std::uint8_t>& loopCycleBytes,
+        const DRW_SabParseOutcome& loopCycleOutcome) {
+    const std::vector<std::uint8_t> largerLoopCycleBytes =
+        repeatedLoopCycleSab(8u, 8u, 8u);
+    DRW_AcisBrep largerLoopCycleBrep;
+    DRW_SabParseOutcome largerLoopCycleOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(largerLoopCycleBytes.begin(),
+                                            largerLoopCycleBytes.end()),
+                 largerLoopCycleBrep, largerLoopCycleOutcome, decodeDefaults)
+                 && largerLoopCycleBrep.faces.size() == 8u
+                 && largerLoopCycleBrep.faces[0].loops.size() == 8u
+                 && largerLoopCycleBrep.faces[7].loops.size() == 8u
+                 && largerLoopCycleBrep.faces[0].loops[7].coedgeCount == 8
+                 && largerLoopCycleOutcome.extractionWorkUnitsProcessed
+                        > loopCycleOutcome.extractionWorkUnitsProcessed,
+             "SAB extraction bounds the generated shared 8x8 cycle workload");
+
+    DRW_SabParseLimits loopCycleExact = decodeDefaults;
+    loopCycleExact.maxInputBytes = loopCycleBytes.size();
+    loopCycleExact.maxRecords = loopCycleOutcome.recordsProcessed;
+    loopCycleExact.maxTags = loopCycleOutcome.tagsProcessed;
+    loopCycleExact.maxCumulativeStringBytes =
+        loopCycleOutcome.stringBytesAccounted;
+    loopCycleExact.maxGraphWorkUnits =
+        loopCycleOutcome.graphWorkUnitsProcessed;
+    loopCycleExact.maxGraphItems = loopCycleOutcome.graphItemsAccounted;
+    loopCycleExact.maxExtractionWorkUnits =
+        loopCycleOutcome.extractionWorkUnitsProcessed;
+    loopCycleExact.maxOutputItems = loopCycleOutcome.outputItemsAccounted;
+    loopCycleExact.maxTokenCapacityItems =
+        loopCycleOutcome.tokenCapacityItemsAccounted;
+    loopCycleExact.maxTypePartCapacityItems =
+        loopCycleOutcome.typePartCapacityPeakItems;
+    DRW_AcisBrep exactLoopCycleBrep;
+    DRW_SabParseOutcome exactLoopCycleOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(loopCycleBytes.begin(),
+                                            loopCycleBytes.end()),
+                 exactLoopCycleBrep, exactLoopCycleOutcome, loopCycleExact)
+                 && exactLoopCycleBrep.faces.size() == 4u
+                 && exactLoopCycleOutcome.extractionWorkUnitsProcessed
+                        == loopCycleExact.maxExtractionWorkUnits,
+             "SAB cyclic shared-reference extraction admits exact work budget");
+
+    DRW_SabParseLimits loopCycleOver = loopCycleExact;
+    --loopCycleOver.maxExtractionWorkUnits;
+    DRW_AcisBrep rejectedLoopCycleBrep;
+    DRW_SabParseOutcome rejectedLoopCycleOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(loopCycleBytes.begin(),
+                                            loopCycleBytes.end()),
+                 rejectedLoopCycleBrep, rejectedLoopCycleOutcome,
+                 loopCycleOver)
+                 && rejectedLoopCycleBrep.empty()
+                 && rejectedLoopCycleOutcome.resourceLimitExceeded
+                 && rejectedLoopCycleOutcome.complete,
+             "SAB cyclic revisits stop at one under the shared work budget");
+}
+
+void testAcisWireframeDecodeFailureBudgetControls(TestContext& t, const std::vector<std::uint8_t>& bytes,
+        const DRW_SabParseLimits& decodeLimits, DRW_AcisBrep& decoded) {
+    DRW_SabParseLimits graphDecodeOver = decodeLimits;
+    graphDecodeOver.maxGraphItems = 0u;
+    DRW_SabParseOutcome graphDecodeOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
+                 decoded, graphDecodeOutcome, graphDecodeOver)
+                 && decoded.empty()
+                 && graphDecodeOutcome.resourceLimitExceeded
+                 && graphDecodeOutcome.complete,
+             "SAB convenience decoder reports graph-cap failure after valid framing");
+
+    DRW_SabParseLimits extractionDecodeOver = decodeLimits;
+    --extractionDecodeOver.maxExtractionWorkUnits;
+    DRW_SabParseOutcome extractionDecodeOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
+                 decoded, extractionDecodeOutcome, extractionDecodeOver)
+                 && decoded.empty()
+                 && extractionDecodeOutcome.resourceLimitExceeded
+                 && extractionDecodeOutcome.complete,
+             "SAB decoder rejects extraction revisits beyond their cap");
+
+    DRW_SabParseLimits outputDecodeOver = decodeLimits;
+    --outputDecodeOver.maxOutputItems;
+    DRW_SabParseOutcome outputDecodeOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
+                 decoded, outputDecodeOutcome, outputDecodeOver)
+                 && decoded.empty()
+                 && outputDecodeOutcome.resourceLimitExceeded
+                 && outputDecodeOutcome.complete,
+             "SAB decoder rejects projected output beyond its cap");
+}
+
+void testAcisWireframeDiagnosticBudgetControls(TestContext& t, DRW_AcisBrep& decoded) {
+    const std::vector<std::uint8_t> unresolvedVertexSab =
+        vertexSab(21800u, 3u, 99u);
+    DRW_AcisBrep unresolvedVertex;
+    DRW_SabParseOutcome unresolvedOutcome;
+    DRW_SabParseLimits unresolvedLimits;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                            unresolvedVertexSab.end()),
+                 unresolvedVertex, unresolvedOutcome, unresolvedLimits)
+                 && unresolvedVertex.vertices.size() == 1u
+                 && unresolvedVertex.diagnostics.size() == 1u,
+             "SAB projection keeps the bounded missing-point diagnostic");
+
+    const std::vector<std::uint8_t> resolvedVertexSab =
+        vertexSab(21800u, 3u, 0u);
+    DRW_AcisBrep resolvedVertex;
+    DRW_SabParseOutcome resolvedOutcome;
+    t.expect(drw_decodeAcisWireframeWithOutcome(
+                 std::vector<unsigned char>(resolvedVertexSab.begin(),
+                                            resolvedVertexSab.end()),
+                 resolvedVertex, resolvedOutcome)
+                 && resolvedVertex.diagnostics.empty()
+                 && unresolvedOutcome.outputItemsAccounted
+                        >= resolvedOutcome.outputItemsAccounted
+                 && unresolvedOutcome.outputItemsAccounted
+                            - resolvedOutcome.outputItemsAccounted
+                        == 2u,
+             "SAB diagnostic budget counts staging and published result slots");
+
+    DRW_SabParseLimits diagnosticExactLimits = unresolvedLimits;
+    diagnosticExactLimits.maxInputBytes = unresolvedVertexSab.size();
+    diagnosticExactLimits.maxRecords = unresolvedOutcome.recordsProcessed;
+    diagnosticExactLimits.maxTags = unresolvedOutcome.tagsProcessed;
+    diagnosticExactLimits.maxStringBytes = 29u;
+    diagnosticExactLimits.maxCumulativeStringBytes =
+        unresolvedOutcome.stringBytesAccounted;
+    diagnosticExactLimits.maxGraphWorkUnits =
+        unresolvedOutcome.graphWorkUnitsProcessed;
+    diagnosticExactLimits.maxGraphItems = unresolvedOutcome.graphItemsAccounted;
+    diagnosticExactLimits.maxExtractionWorkUnits =
+        unresolvedOutcome.extractionWorkUnitsProcessed;
+    diagnosticExactLimits.maxOutputItems = unresolvedOutcome.outputItemsAccounted;
+    DRW_AcisBrep diagnosticExactOutput;
+    DRW_SabParseOutcome diagnosticExactOutcome;
+    t.expect(drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                            unresolvedVertexSab.end()),
+                 diagnosticExactOutput, diagnosticExactOutcome,
+                 diagnosticExactLimits)
+                 && diagnosticExactOutput.diagnostics.size() == 1u
+                 && diagnosticExactOutcome.stringBytesAccounted
+                        == diagnosticExactLimits.maxCumulativeStringBytes
+                 && diagnosticExactOutcome.outputItemsAccounted
+                        == diagnosticExactLimits.maxOutputItems,
+             "SAB diagnostic construction admits exact work and string caps");
+
+    DRW_SabParseLimits diagnosticStringOver;
+    diagnosticStringOver.maxStringBytes = 28u;
+    DRW_SabParseOutcome diagnosticStringOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                            unresolvedVertexSab.end()),
+                 decoded, diagnosticStringOutcome, diagnosticStringOver)
+                 && decoded.empty()
+                 && diagnosticStringOutcome.resourceLimitExceeded
+                 && diagnosticStringOutcome.complete,
+             "SAB decoder pre-admits generated diagnostic string limits");
+
+    DRW_SabParseLimits diagnosticOutputOver = unresolvedLimits;
+    diagnosticOutputOver.maxOutputItems =
+        unresolvedOutcome.outputItemsAccounted - 1u;
+    DRW_SabParseOutcome diagnosticOutputOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(unresolvedVertexSab.begin(),
+                                            unresolvedVertexSab.end()),
+                 decoded, diagnosticOutputOutcome, diagnosticOutputOver)
+                 && decoded.empty()
+                 && diagnosticOutputOutcome.resourceLimitExceeded
+                 && diagnosticOutputOutcome.complete,
+             "SAB decoder pre-admits diagnostic and geometry vector growth");
+}
+
+void testAcisWireframeInputByteBudgetControls(TestContext& t, const std::vector<std::uint8_t>& bytes,
+        const DRW_SabParseLimits& exactLimits, DRW_AcisBrep& decoded) {
+    DRW_SabParseLimits decodeOver = exactLimits;
+    --decodeOver.maxInputBytes;
+    DRW_SabParseOutcome decodeOutcome;
+    t.expect(!drw_decodeAcisWireframeWithLimits(
+                 std::vector<unsigned char>(bytes.begin(), bytes.end()),
+                 decoded, decodeOutcome, decodeOver)
+                 && decoded.empty()
+                 && decodeOutcome.resourceLimitExceeded,
+             "SAB convenience decoder refuses an over-budget raw carrier");
+}
+
 void testAcisWireframeDecodeBudgets(
     TestContext& t, const std::vector<std::uint8_t>& bytes,
     const DRW_SabParseLimits& exactLimits,
     const DRW_SabParseOutcome& graphBaseline) {
-DRW_AcisBrep decoded;
-DRW_SabParseOutcome decodedOutcome;
-DRW_AcisBrep decodeBaselineBrep;
-DRW_SabParseOutcome decodeBaseline;
-DRW_SabParseLimits decodeDefaults;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(bytes.begin(), bytes.end()),
-             decodeBaselineBrep, decodeBaseline, decodeDefaults)
-             && decodeBaselineBrep.vertices.size() == 1u
-             && decodeBaseline.extractionWorkUnitsProcessed > 0u
-             && decodeBaseline.outputItemsAccounted > 0u,
-         "SAB decoder reports bounded extraction and output counters");
-
-DRW_SabParseLimits decodeLimits = exactLimits;
-decodeLimits.maxStringBytes = 1024u * 1024u;
-decodeLimits.maxCumulativeStringBytes = decodeBaseline.stringBytesAccounted;
-decodeLimits.maxGraphWorkUnits = graphBaseline.graphWorkUnitsProcessed;
-decodeLimits.maxGraphItems = graphBaseline.graphItemsAccounted;
-decodeLimits.maxExtractionWorkUnits =
-    decodeBaseline.extractionWorkUnitsProcessed;
-decodeLimits.maxOutputItems = decodeBaseline.outputItemsAccounted;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(bytes.begin(), bytes.end()),
-             decoded, decodedOutcome, decodeLimits)
-             && decodedOutcome.complete
-             && decodedOutcome.graphWorkUnitsProcessed
-                    == graphBaseline.graphWorkUnitsProcessed
-             && decodedOutcome.graphItemsAccounted
-                    == graphBaseline.graphItemsAccounted
-             && decodedOutcome.stringBytesAccounted
-                    == decodeLimits.maxCumulativeStringBytes
-             && decodedOutcome.extractionWorkUnitsProcessed
-                    == decodeLimits.maxExtractionWorkUnits
-             && decodedOutcome.outputItemsAccounted
-                    == decodeLimits.maxOutputItems
-             && decoded.vertices.size() == 1u,
-         "SAB convenience decoder shares exact parser, graph, and projection budgets");
-
-std::vector<unsigned char> prefixed {0xAAu, 0xBBu, 0xCCu};
-prefixed.insert(prefixed.end(), bytes.begin(), bytes.end());
-DRW_SabParseLimits prefixedLimits = decodeLimits;
-prefixedLimits.maxInputBytes = prefixed.size();
-DRW_SabParseOutcome prefixedOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             prefixed, decoded, prefixedOutcome, prefixedLimits)
-             && prefixedOutcome.complete
-             && prefixedOutcome.sourceByteCount == bytes.size()
-             && prefixedOutcome.graphWorkUnitsProcessed
-                    == graphBaseline.graphWorkUnitsProcessed
-             && prefixedOutcome.outputItemsAccounted
-                    == decodeBaseline.outputItemsAccounted
-             && decoded.vertices.size() == 1u,
-         "SAB signature prefix is excluded from candidate parse accounting");
-
-const std::vector<std::uint8_t> shiftedBytes = shiftSabBits(bytes, 3u);
-DRW_AcisBrep shiftedDecoded;
-DRW_SabParseOutcome shiftedOutcome;
-DRW_SabParseLimits shiftedLimits = decodeDefaults;
-shiftedLimits.maxInputBytes = shiftedBytes.size();
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(shiftedBytes.begin(),
-                                        shiftedBytes.end()),
-             shiftedDecoded, shiftedOutcome, shiftedLimits)
-             && shiftedOutcome.complete
-             && shiftedOutcome.sourceByteCount == bytes.size()
-             && shiftedOutcome.consumedByteCount == bytes.size()
-             && shiftedOutcome.trailingByteCount == 0u
-             && shiftedDecoded.vertices.size() == 1u
-             && shiftedDecoded.vertices[0].valid
-             && shiftedDecoded.vertices[0].point.x == 1.0
-             && shiftedDecoded.vertices[0].point.y == 2.0
-             && shiftedDecoded.vertices[0].point.z == 3.0,
-         "SAB bit-shifted stream parses without a realigned candidate copy");
-
-const std::vector<std::uint8_t> loopCycleBytes =
-    repeatedLoopCycleSab(4u, 4u, 4u);
-DRW_AcisBrep loopCycleBrep;
-DRW_SabParseOutcome loopCycleOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(loopCycleBytes.begin(),
-                                        loopCycleBytes.end()),
-             loopCycleBrep, loopCycleOutcome, decodeDefaults)
-             && loopCycleBrep.faces.size() == 4u
-             && loopCycleBrep.faces[0].loops.size() == 4u
-             && loopCycleBrep.faces[1].loops.size() == 4u
-             && loopCycleBrep.faces[2].loops.size() == 4u
-             && loopCycleBrep.faces[3].loops.size() == 4u
-             && loopCycleBrep.faces[0].loops[0].nodeIndex
-                    == loopCycleBrep.faces[3].loops[0].nodeIndex
-             && loopCycleBrep.faces[0].loops[0].coedgeCount == 4
-             && loopCycleBrep.faces[0].loops[0].coedgeNodeIndices
-                    == std::vector<int>{8, 9, 10, 11}
-             && loopCycleBrep.faces[0].loops[0].coedgeEdgeNodeIndices
-                    == std::vector<int>{-1, -1, -1, -1}
-             && loopCycleBrep.faces[0].loops[3].coedgeCount == 4
-             && loopCycleOutcome.extractionWorkUnitsProcessed > 0u,
-         "SAB extraction preserves shared 4x4 cyclic output across faces");
-bool sharedLoopOutputPreserved = loopCycleBrep.faces.size() == 4u;
-for (const DRW_AcisFace& face : loopCycleBrep.faces) {
-    sharedLoopOutputPreserved = sharedLoopOutputPreserved
-        && face.loops.size() == 4u;
-    for (std::size_t i = 0; i < face.loops.size(); ++i) {
-        sharedLoopOutputPreserved = sharedLoopOutputPreserved
-            && face.loops[i].nodeIndex
-                == loopCycleBrep.faces.front().loops[i].nodeIndex
-            && face.loops[i].coedgeCount == 4
-            && face.loops[i].coedgeNodeIndices
-                == loopCycleBrep.faces.front().loops[i]
-                       .coedgeNodeIndices
-            && face.loops[i].coedgeEdgeNodeIndices
-                == loopCycleBrep.faces.front().loops[i]
-                       .coedgeEdgeNodeIndices;
-    }
-}
-t.expect(sharedLoopOutputPreserved,
-         "SAB shared-loop memoization preserves each face's ordered loop projection");
-
-const std::vector<std::uint8_t> oneLoopCycleBytes =
-    repeatedLoopCycleSab(1u, 4u, 4u);
-DRW_AcisBrep oneLoopCycleBrep;
-DRW_SabParseOutcome oneLoopCycleOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneLoopCycleBytes.begin(),
-                                        oneLoopCycleBytes.end()),
-             oneLoopCycleBrep, oneLoopCycleOutcome, decodeDefaults)
-             && oneLoopCycleBrep.faces.size() == 1u
-             && loopCycleOutcome.extractionWorkUnitsProcessed
-                    > oneLoopCycleOutcome.extractionWorkUnitsProcessed,
-         "SAB shared-cycle work counter includes per-face loop-chain visits");
-t.expect(loopCycleOutcome.extractionWorkUnitsProcessed
-             < oneLoopCycleOutcome.extractionWorkUnitsProcessed * 4u,
-         "SAB shared-loop ring and next-link scans are cached without deduplicating face output");
-
-const std::vector<std::uint8_t> oneSharedVertexEdgeBytes =
-    sharedVertexEdgesSab(1u);
-DRW_AcisBrep oneSharedVertexEdgeBrep;
-DRW_SabParseOutcome oneSharedVertexEdgeOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneSharedVertexEdgeBytes.begin(),
-                                        oneSharedVertexEdgeBytes.end()),
-             oneSharedVertexEdgeBrep, oneSharedVertexEdgeOutcome,
-             decodeDefaults)
-             && oneSharedVertexEdgeBrep.vertices.size() == 1u
-             && oneSharedVertexEdgeBrep.edges.size() == 1u
-             && oneSharedVertexEdgeBrep.edges[0].hasStart
-             && oneSharedVertexEdgeBrep.edges[0].hasEnd
-             && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].start,
-                              1.0, 2.0, 3.0)
-             && acisCoordNear(oneSharedVertexEdgeBrep.edges[0].end,
-                              1.0, 2.0, 3.0),
-         "SAB shared-vertex baseline resolves both edge endpoints");
-
-const std::vector<std::uint8_t> sharedVertexEdges =
-    sharedVertexEdgesSab(8u);
-DRW_AcisBrep sharedVertexEdgesBrep;
-DRW_SabParseOutcome sharedVertexEdgesOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedVertexEdges.begin(),
-                                        sharedVertexEdges.end()),
-             sharedVertexEdgesBrep, sharedVertexEdgesOutcome,
-             decodeDefaults)
-             && sharedVertexEdgesBrep.vertices.size() == 1u
-             && sharedVertexEdgesBrep.edges.size() == 8u
-             && std::all_of(
-                 sharedVertexEdgesBrep.edges.begin(),
-                 sharedVertexEdgesBrep.edges.end(),
-                 [](const DRW_AcisEdge& edge) {
-                     return edge.hasStart && edge.hasEnd
-                         && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
-                         && acisCoordNear(edge.end, 1.0, 2.0, 3.0);
-                 })
-             && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
-                    > oneSharedVertexEdgeOutcome
-                          .extractionWorkUnitsProcessed
-             && sharedVertexEdgesOutcome.extractionWorkUnitsProcessed
-                    < oneSharedVertexEdgeOutcome
-                              .extractionWorkUnitsProcessed * 8u,
-         "SAB shared-vertex projection retains eight edges without rescanning point tokens per endpoint");
-
-DRW_SabParseLimits sharedVertexExact;
-sharedVertexExact.maxExtractionWorkUnits =
-    sharedVertexEdgesOutcome.extractionWorkUnitsProcessed;
-sharedVertexExact.maxOutputItems =
-    sharedVertexEdgesOutcome.outputItemsAccounted;
-DRW_AcisBrep sharedVertexExactBrep;
-DRW_SabParseOutcome sharedVertexExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedVertexEdges.begin(),
-                                        sharedVertexEdges.end()),
-             sharedVertexExactBrep, sharedVertexExactOutcome,
-             sharedVertexExact)
-             && sharedVertexExactOutcome.extractionWorkUnitsProcessed
-                    == sharedVertexExact.maxExtractionWorkUnits
-             && sharedVertexExactOutcome.outputItemsAccounted
-                    == sharedVertexExact.maxOutputItems,
-         "SAB shared-vertex cache admits exact extraction and cache-item budgets");
-
-DRW_SabParseLimits sharedVertexOver = sharedVertexExact;
---sharedVertexOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedSharedVertexBrep;
-DRW_SabParseOutcome rejectedSharedVertexOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedVertexEdges.begin(),
-                                        sharedVertexEdges.end()),
-             rejectedSharedVertexBrep, rejectedSharedVertexOutcome,
-             sharedVertexOver)
-             && rejectedSharedVertexBrep.empty()
-             && rejectedSharedVertexOutcome.resourceLimitExceeded,
-         "SAB shared-vertex projection refuses one work unit below its measured bound");
-
-const std::vector<std::uint8_t> oneSharedSurfaceFaceBytes =
-    sharedSurfaceFacesSab(1u);
-DRW_AcisBrep oneSharedSurfaceFaceBrep;
-DRW_SabParseOutcome oneSharedSurfaceFaceOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneSharedSurfaceFaceBytes.begin(),
-                                        oneSharedSurfaceFaceBytes.end()),
-             oneSharedSurfaceFaceBrep, oneSharedSurfaceFaceOutcome,
-             decodeDefaults)
-             && oneSharedSurfaceFaceBrep.faces.size() == 1u
-             && oneSharedSurfaceFaceBrep.faces[0].surfaceType
-                    == DRW_AcisSurface::Plane
-             && oneSharedSurfaceFaceBrep.faces[0].hasSurface
-             && oneSharedSurfaceFaceBrep.faces[0].hasUDir
-             && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p0,
-                              1.0, 2.0, 3.0)
-             && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p1,
-                              0.0, 0.0, 1.0)
-             && acisCoordNear(oneSharedSurfaceFaceBrep.faces[0].p2,
-                              1.0, 0.0, 0.0),
-         "SAB shared-surface baseline projects complete plane parameters");
-
-const std::vector<std::uint8_t> sharedSurfaceFaces =
-    sharedSurfaceFacesSab(8u);
-DRW_AcisBrep sharedSurfaceFacesBrep;
-DRW_SabParseOutcome sharedSurfaceFacesOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedSurfaceFaces.begin(),
-                                        sharedSurfaceFaces.end()),
-             sharedSurfaceFacesBrep, sharedSurfaceFacesOutcome,
-             decodeDefaults)
-             && sharedSurfaceFacesBrep.faces.size() == 8u
-             && std::all_of(
-                 sharedSurfaceFacesBrep.faces.begin(),
-                 sharedSurfaceFacesBrep.faces.end(),
-                 [](const DRW_AcisFace& face) {
-                     return face.surfaceType == DRW_AcisSurface::Plane
-                         && face.hasSurface && face.hasUDir
-                         && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
-                         && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
-                         && acisCoordNear(face.p2, 1.0, 0.0, 0.0);
-                 })
-             && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
-                    > oneSharedSurfaceFaceOutcome
-                          .extractionWorkUnitsProcessed
-             && sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed
-                    < oneSharedSurfaceFaceOutcome
-                              .extractionWorkUnitsProcessed * 8u,
-         "SAB shared-surface memoization preserves each face projection without rescanning surface tokens");
-
-DRW_SabParseLimits sharedSurfaceExact;
-sharedSurfaceExact.maxExtractionWorkUnits =
-    sharedSurfaceFacesOutcome.extractionWorkUnitsProcessed;
-sharedSurfaceExact.maxOutputItems =
-    sharedSurfaceFacesOutcome.outputItemsAccounted;
-DRW_AcisBrep sharedSurfaceExactBrep;
-DRW_SabParseOutcome sharedSurfaceExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedSurfaceFaces.begin(),
-                                        sharedSurfaceFaces.end()),
-             sharedSurfaceExactBrep, sharedSurfaceExactOutcome,
-             sharedSurfaceExact)
-             && sharedSurfaceExactOutcome.extractionWorkUnitsProcessed
-                    == sharedSurfaceExact.maxExtractionWorkUnits
-             && sharedSurfaceExactOutcome.outputItemsAccounted
-                    == sharedSurfaceExact.maxOutputItems,
-         "SAB shared-surface cache admits exact extraction and cache-item budgets");
-
-DRW_SabParseLimits sharedSurfaceOver = sharedSurfaceExact;
---sharedSurfaceOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedSharedSurfaceBrep;
-DRW_SabParseOutcome rejectedSharedSurfaceOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedSurfaceFaces.begin(),
-                                        sharedSurfaceFaces.end()),
-             rejectedSharedSurfaceBrep, rejectedSharedSurfaceOutcome,
-             sharedSurfaceOver)
-             && rejectedSharedSurfaceBrep.empty()
-             && rejectedSharedSurfaceOutcome.resourceLimitExceeded,
-         "SAB shared-surface projection refuses one work unit below its measured bound");
-
-const std::vector<std::uint8_t> oneOrderedFaceBytes =
-    orderedFaceLinksSab(1u);
-DRW_AcisBrep oneOrderedFaceBrep;
-DRW_SabParseOutcome oneOrderedFaceOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneOrderedFaceBytes.begin(),
-                                        oneOrderedFaceBytes.end()),
-             oneOrderedFaceBrep, oneOrderedFaceOutcome, decodeDefaults)
-             && oneOrderedFaceBrep.faces.size() == 1u
-             && oneOrderedFaceBrep.faces[0].surfaceType
-                    == DRW_AcisSurface::Plane
-             && oneOrderedFaceBrep.faces[0].hasSurface
-             && oneOrderedFaceBrep.faces[0].hasUDir
-             && acisCoordNear(oneOrderedFaceBrep.faces[0].p0,
-                              1.0, 2.0, 3.0)
-             && acisCoordNear(oneOrderedFaceBrep.faces[0].p1,
-                              0.0, 0.0, 1.0)
-             && acisCoordNear(oneOrderedFaceBrep.faces[0].p2,
-                              1.0, 0.0, 0.0)
-             && oneOrderedFaceBrep.faces[0].loops.size() == 1u
-             && oneOrderedFaceBrep.faces[0].loops[0].nodeIndex == 2
-             && oneOrderedFaceBrep.faces[0].loops[0].coedgeCount == 0u,
-         "SAB ordered face-link baseline preserves first matching surface and loop");
-
-const std::vector<std::uint8_t> orderedFaces = orderedFaceLinksSab(8u);
-DRW_AcisBrep orderedFacesBrep;
-DRW_SabParseOutcome orderedFacesOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(orderedFaces.begin(),
-                                        orderedFaces.end()),
-             orderedFacesBrep, orderedFacesOutcome, decodeDefaults)
-             && orderedFacesBrep.faces.size() == 8u
-             && std::all_of(
-                 orderedFacesBrep.faces.begin(),
-                 orderedFacesBrep.faces.end(),
-                 [](const DRW_AcisFace& face) {
-                     return face.surfaceType == DRW_AcisSurface::Plane
-                         && face.hasSurface && face.hasUDir
-                         && acisCoordNear(face.p0, 1.0, 2.0, 3.0)
-                         && acisCoordNear(face.p1, 0.0, 0.0, 1.0)
-                         && acisCoordNear(face.p2, 1.0, 0.0, 0.0)
-                         && face.loops.size() == 1u
-                         && face.loops[0].nodeIndex == 2
-                         && face.loops[0].coedgeCount == 0u;
-                 })
-             && orderedFacesOutcome.extractionWorkUnitsProcessed
-                    == oneOrderedFaceOutcome.extractionWorkUnitsProcessed
-                           + 49u,
-         "SAB combined face-reference scan preserves first matches at exactly seven work units per added face");
-
-DRW_SabParseLimits orderedFacesExact;
-orderedFacesExact.maxExtractionWorkUnits =
-    orderedFacesOutcome.extractionWorkUnitsProcessed;
-orderedFacesExact.maxOutputItems = orderedFacesOutcome.outputItemsAccounted;
-DRW_AcisBrep orderedFacesExactBrep;
-DRW_SabParseOutcome orderedFacesExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(orderedFaces.begin(),
-                                        orderedFaces.end()),
-             orderedFacesExactBrep, orderedFacesExactOutcome,
-             orderedFacesExact)
-             && orderedFacesExactOutcome.extractionWorkUnitsProcessed
-                    == orderedFacesExact.maxExtractionWorkUnits
-             && orderedFacesExactOutcome.outputItemsAccounted
-                    == orderedFacesExact.maxOutputItems,
-         "SAB combined face-reference scan admits exact work and output-item limits");
-
-DRW_SabParseLimits orderedFacesUnder = orderedFacesExact;
---orderedFacesUnder.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedOrderedFacesBrep;
-DRW_SabParseOutcome rejectedOrderedFacesOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(orderedFaces.begin(),
-                                        orderedFaces.end()),
-             rejectedOrderedFacesBrep, rejectedOrderedFacesOutcome,
-             orderedFacesUnder)
-             && rejectedOrderedFacesBrep.empty()
-             && rejectedOrderedFacesOutcome.resourceLimitExceeded,
-         "SAB combined face-reference scan refuses one work unit below its measured bound");
-
-const std::vector<std::uint8_t> oneSharedCurveEdgeBytes =
-    sharedCurveEdgesSab(1u);
-DRW_AcisBrep oneSharedCurveEdgeBrep;
-DRW_SabParseOutcome oneSharedCurveEdgeOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneSharedCurveEdgeBytes.begin(),
-                                        oneSharedCurveEdgeBytes.end()),
-             oneSharedCurveEdgeBrep, oneSharedCurveEdgeOutcome,
-             decodeDefaults)
-             && oneSharedCurveEdgeBrep.edges.size() == 1u
-             && oneSharedCurveEdgeBrep.edges[0].curveType
-                    == DRW_AcisCurve::Straight
-             && oneSharedCurveEdgeBrep.edges[0].hasCurve
-             && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p0,
-                              10.0, 20.0, 30.0)
-             && acisCoordNear(oneSharedCurveEdgeBrep.edges[0].p1,
-                              1.0, 0.0, 0.0),
-         "SAB shared-curve baseline projects scalar straight-curve parameters");
-
-const std::vector<std::uint8_t> sharedCurveEdges =
-    sharedCurveEdgesSab(8u);
-DRW_AcisBrep sharedCurveEdgesBrep;
-DRW_SabParseOutcome sharedCurveEdgesOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedCurveEdges.begin(),
-                                        sharedCurveEdges.end()),
-             sharedCurveEdgesBrep, sharedCurveEdgesOutcome,
-             decodeDefaults)
-             && sharedCurveEdgesBrep.edges.size() == 8u
-             && std::all_of(
-                 sharedCurveEdgesBrep.edges.begin(),
-                 sharedCurveEdgesBrep.edges.end(),
-                 [](const DRW_AcisEdge& edge) {
-                     return edge.curveType == DRW_AcisCurve::Straight
-                         && edge.hasCurve
-                         && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
-                         && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
-                 })
-             && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
-                    > oneSharedCurveEdgeOutcome
-                          .extractionWorkUnitsProcessed
-             && sharedCurveEdgesOutcome.extractionWorkUnitsProcessed
-                    < oneSharedCurveEdgeOutcome
-                              .extractionWorkUnitsProcessed * 8u,
-         "SAB shared scalar curve memoization preserves each edge without rescanning curve tokens");
-
-DRW_SabParseLimits sharedCurveExact;
-sharedCurveExact.maxExtractionWorkUnits =
-    sharedCurveEdgesOutcome.extractionWorkUnitsProcessed;
-sharedCurveExact.maxOutputItems =
-    sharedCurveEdgesOutcome.outputItemsAccounted;
-DRW_AcisBrep sharedCurveExactBrep;
-DRW_SabParseOutcome sharedCurveExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedCurveEdges.begin(),
-                                        sharedCurveEdges.end()),
-             sharedCurveExactBrep, sharedCurveExactOutcome,
-             sharedCurveExact)
-             && sharedCurveExactOutcome.extractionWorkUnitsProcessed
-                    == sharedCurveExact.maxExtractionWorkUnits
-             && sharedCurveExactOutcome.outputItemsAccounted
-                    == sharedCurveExact.maxOutputItems,
-         "SAB shared scalar curve cache admits exact extraction and cache-item budgets");
-
-DRW_SabParseLimits sharedCurveOver = sharedCurveExact;
---sharedCurveOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedSharedCurveBrep;
-DRW_SabParseOutcome rejectedSharedCurveOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedCurveEdges.begin(),
-                                        sharedCurveEdges.end()),
-             rejectedSharedCurveBrep, rejectedSharedCurveOutcome,
-             sharedCurveOver)
-             && rejectedSharedCurveBrep.empty()
-             && rejectedSharedCurveOutcome.resourceLimitExceeded,
-         "SAB shared scalar curve projection refuses one work unit below its measured bound");
-
-const std::vector<std::uint8_t> oneSharedEdgeReferenceBytes =
-    sharedEndpointCurveEdgesSab(1u);
-DRW_AcisBrep oneSharedEdgeReferenceBrep;
-DRW_SabParseOutcome oneSharedEdgeReferenceOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneSharedEdgeReferenceBytes.begin(),
-                                        oneSharedEdgeReferenceBytes.end()),
-             oneSharedEdgeReferenceBrep, oneSharedEdgeReferenceOutcome,
-             decodeDefaults)
-             && oneSharedEdgeReferenceBrep.edges.size() == 1u
-             && oneSharedEdgeReferenceBrep.edges[0].hasStart
-             && oneSharedEdgeReferenceBrep.edges[0].hasEnd
-             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].start,
-                              1.0, 2.0, 3.0)
-             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].end,
-                              4.0, 5.0, 6.0)
-             && oneSharedEdgeReferenceBrep.edges[0].curveType
-                    == DRW_AcisCurve::Straight
-             && oneSharedEdgeReferenceBrep.edges[0].hasCurve
-             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p0,
-                              10.0, 20.0, 30.0)
-             && acisCoordNear(oneSharedEdgeReferenceBrep.edges[0].p1,
-                              1.0, 0.0, 0.0),
-         "SAB edge-reference baseline preserves endpoint and curve selection");
-
-const std::vector<std::uint8_t> sharedEdgeReferenceBytes =
-    sharedEndpointCurveEdgesSab(8u);
-DRW_AcisBrep sharedEdgeReferenceBrep;
-DRW_SabParseOutcome sharedEdgeReferenceOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
-                                        sharedEdgeReferenceBytes.end()),
-             sharedEdgeReferenceBrep, sharedEdgeReferenceOutcome,
-             decodeDefaults)
-             && sharedEdgeReferenceBrep.edges.size() == 8u
-             && std::all_of(
-                 sharedEdgeReferenceBrep.edges.begin(),
-                 sharedEdgeReferenceBrep.edges.end(),
-                 [](const DRW_AcisEdge& edge) {
-                     return edge.hasStart && edge.hasEnd
-                         && acisCoordNear(edge.start, 1.0, 2.0, 3.0)
-                         && acisCoordNear(edge.end, 4.0, 5.0, 6.0)
-                         && edge.curveType == DRW_AcisCurve::Straight
-                         && edge.hasCurve
-                         && acisCoordNear(edge.p0, 10.0, 20.0, 30.0)
-                         && acisCoordNear(edge.p1, 1.0, 0.0, 0.0);
-                 })
-             && sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
-                    - oneSharedEdgeReferenceOutcome
-                          .extractionWorkUnitsProcessed
-                    == 7u * 6u,
-         "SAB edge endpoint/curve projection selects first references in one pass");
-
-DRW_SabParseLimits sharedEdgeReferenceExact;
-sharedEdgeReferenceExact.maxExtractionWorkUnits =
-    sharedEdgeReferenceOutcome.extractionWorkUnitsProcessed;
-sharedEdgeReferenceExact.maxOutputItems =
-    sharedEdgeReferenceOutcome.outputItemsAccounted;
-DRW_AcisBrep exactSharedEdgeReferenceBrep;
-DRW_SabParseOutcome exactSharedEdgeReferenceOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
-                                        sharedEdgeReferenceBytes.end()),
-             exactSharedEdgeReferenceBrep,
-             exactSharedEdgeReferenceOutcome, sharedEdgeReferenceExact)
-             && exactSharedEdgeReferenceOutcome.extractionWorkUnitsProcessed
-                    == sharedEdgeReferenceExact.maxExtractionWorkUnits
-             && exactSharedEdgeReferenceOutcome.outputItemsAccounted
-                    == sharedEdgeReferenceExact.maxOutputItems,
-         "SAB combined edge-reference scan admits exact work/output limits");
-
-DRW_SabParseLimits sharedEdgeReferenceOver = sharedEdgeReferenceExact;
---sharedEdgeReferenceOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedSharedEdgeReferenceBrep;
-DRW_SabParseOutcome rejectedSharedEdgeReferenceOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedEdgeReferenceBytes.begin(),
-                                        sharedEdgeReferenceBytes.end()),
-             rejectedSharedEdgeReferenceBrep,
-             rejectedSharedEdgeReferenceOutcome, sharedEdgeReferenceOver)
-             && rejectedSharedEdgeReferenceBrep.empty()
-             && rejectedSharedEdgeReferenceOutcome.resourceLimitExceeded,
-         "SAB combined edge-reference scan refuses one unit below measured work");
-
-const std::vector<std::uint8_t> oneSharedIntcurveEdgeBytes =
-    sharedIntcurveEdgesSab(1u);
-DRW_AcisBrep oneSharedIntcurveEdgeBrep;
-DRW_SabParseOutcome oneSharedIntcurveEdgeOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneSharedIntcurveEdgeBytes.begin(),
-                                        oneSharedIntcurveEdgeBytes.end()),
-             oneSharedIntcurveEdgeBrep, oneSharedIntcurveEdgeOutcome,
-             decodeDefaults)
-             && oneSharedIntcurveEdgeBrep.edges.size() == 1u
-             && oneSharedIntcurveEdgeBrep.edges[0].curveType
-                    == DRW_AcisCurve::Intcurve
-             && oneSharedIntcurveEdgeBrep.edges[0].hasCurve
-             && oneSharedIntcurveEdgeBrep.edges[0].controlPoints.size() == 2u
-             && acisCoordNear(
-                 oneSharedIntcurveEdgeBrep.edges[0].controlPoints[0],
-                 7.0, 8.0, 9.0)
-             && acisCoordNear(
-                 oneSharedIntcurveEdgeBrep.edges[0].controlPoints[1],
-                 10.0, 11.0, 12.0),
-         "SAB shared-intcurve baseline recovers its control polygon");
-
-const std::vector<std::uint8_t> sharedIntcurveEdges =
-    sharedIntcurveEdgesSab(8u);
-DRW_AcisBrep sharedIntcurveEdgesBrep;
-DRW_SabParseOutcome sharedIntcurveEdgesOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedIntcurveEdges.begin(),
-                                        sharedIntcurveEdges.end()),
-             sharedIntcurveEdgesBrep, sharedIntcurveEdgesOutcome,
-             decodeDefaults)
-             && sharedIntcurveEdgesBrep.edges.size() == 8u
-             && std::all_of(
-                 sharedIntcurveEdgesBrep.edges.begin(),
-                 sharedIntcurveEdgesBrep.edges.end(),
-                 [](const DRW_AcisEdge& edge) {
-                     return edge.curveType == DRW_AcisCurve::Intcurve
-                         && edge.hasCurve
-                         && edge.controlPoints.size() == 2u
-                         && acisCoordNear(edge.controlPoints[0],
-                                          7.0, 8.0, 9.0)
-                         && acisCoordNear(edge.controlPoints[1],
-                                          10.0, 11.0, 12.0);
-                 })
-             && sharedIntcurveEdgesBrep.edges[0].controlPoints.data()
-                    != sharedIntcurveEdgesBrep.edges[1].controlPoints.data()
-             && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
-                    > oneSharedIntcurveEdgeOutcome
-                          .extractionWorkUnitsProcessed
-             && sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed
-                    < oneSharedIntcurveEdgeOutcome
-                              .extractionWorkUnitsProcessed * 8u,
-         "SAB shared intcurve memoization preserves separate edge vectors without rescanning subtype knots");
-
-DRW_SabParseLimits sharedIntcurveExact;
-sharedIntcurveExact.maxExtractionWorkUnits =
-    sharedIntcurveEdgesOutcome.extractionWorkUnitsProcessed;
-sharedIntcurveExact.maxOutputItems =
-    sharedIntcurveEdgesOutcome.outputItemsAccounted;
-DRW_AcisBrep sharedIntcurveExactBrep;
-DRW_SabParseOutcome sharedIntcurveExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedIntcurveEdges.begin(),
-                                        sharedIntcurveEdges.end()),
-             sharedIntcurveExactBrep, sharedIntcurveExactOutcome,
-             sharedIntcurveExact)
-             && sharedIntcurveExactOutcome.extractionWorkUnitsProcessed
-                    == sharedIntcurveExact.maxExtractionWorkUnits
-             && sharedIntcurveExactOutcome.outputItemsAccounted
-                    == sharedIntcurveExact.maxOutputItems,
-         "SAB shared intcurve cache admits exact extraction and output-item budgets");
-
-DRW_SabParseLimits sharedIntcurveOver = sharedIntcurveExact;
---sharedIntcurveOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedSharedIntcurveBrep;
-DRW_SabParseOutcome rejectedSharedIntcurveOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(sharedIntcurveEdges.begin(),
-                                        sharedIntcurveEdges.end()),
-             rejectedSharedIntcurveBrep, rejectedSharedIntcurveOutcome,
-             sharedIntcurveOver)
-             && rejectedSharedIntcurveBrep.empty()
-             && rejectedSharedIntcurveOutcome.resourceLimitExceeded,
-         "SAB shared intcurve projection refuses one work unit below its measured bound");
-
-const std::vector<std::uint8_t> oneUnprojectedRecord =
-    unprojectedRecordsSab(1u);
-DRW_AcisBrep oneUnprojectedBrep;
-DRW_SabParseOutcome oneUnprojectedOutcome;
-const std::vector<std::uint8_t> eightUnprojectedRecords =
-    unprojectedRecordsSab(8u);
-DRW_AcisBrep eightUnprojectedBrep;
-DRW_SabParseOutcome eightUnprojectedOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(oneUnprojectedRecord.begin(),
-                                        oneUnprojectedRecord.end()),
-             oneUnprojectedBrep, oneUnprojectedOutcome, decodeDefaults)
-             && drw_decodeAcisWireframeWithLimits(
-                 std::vector<unsigned char>(eightUnprojectedRecords.begin(),
-                                            eightUnprojectedRecords.end()),
-                 eightUnprojectedBrep, eightUnprojectedOutcome,
-                 decodeDefaults)
-             && oneUnprojectedBrep.empty()
-             && eightUnprojectedBrep.empty()
-             && eightUnprojectedOutcome.extractionWorkUnitsProcessed
-                    - oneUnprojectedOutcome.extractionWorkUnitsProcessed
-                    == 7u,
-         "SAB unprojected nodes incur one candidate scan each");
-
-DRW_SabParseLimits unprojectedExact;
-unprojectedExact.maxExtractionWorkUnits =
-    eightUnprojectedOutcome.extractionWorkUnitsProcessed;
-unprojectedExact.maxOutputItems =
-    eightUnprojectedOutcome.outputItemsAccounted;
-DRW_AcisBrep unprojectedExactBrep;
-DRW_SabParseOutcome unprojectedExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(eightUnprojectedRecords.begin(),
-                                        eightUnprojectedRecords.end()),
-             unprojectedExactBrep, unprojectedExactOutcome,
-             unprojectedExact)
-             && unprojectedExactOutcome.extractionWorkUnitsProcessed
-                    == unprojectedExact.maxExtractionWorkUnits
-             && unprojectedExactOutcome.outputItemsAccounted
-                    == unprojectedExact.maxOutputItems,
-         "SAB single-pass candidate scan admits exact work/output budgets");
-
-DRW_SabParseLimits unprojectedOver = unprojectedExact;
---unprojectedOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedUnprojectedBrep;
-DRW_SabParseOutcome rejectedUnprojectedOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(eightUnprojectedRecords.begin(),
-                                        eightUnprojectedRecords.end()),
-             rejectedUnprojectedBrep, rejectedUnprojectedOutcome,
-             unprojectedOver)
-             && rejectedUnprojectedBrep.empty()
-             && rejectedUnprojectedOutcome.resourceLimitExceeded,
-         "SAB single-pass candidate scan refuses one work unit below its bound");
-
-const std::vector<std::uint8_t> largerLoopCycleBytes =
-    repeatedLoopCycleSab(8u, 8u, 8u);
-DRW_AcisBrep largerLoopCycleBrep;
-DRW_SabParseOutcome largerLoopCycleOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(largerLoopCycleBytes.begin(),
-                                        largerLoopCycleBytes.end()),
-             largerLoopCycleBrep, largerLoopCycleOutcome, decodeDefaults)
-             && largerLoopCycleBrep.faces.size() == 8u
-             && largerLoopCycleBrep.faces[0].loops.size() == 8u
-             && largerLoopCycleBrep.faces[7].loops.size() == 8u
-             && largerLoopCycleBrep.faces[0].loops[7].coedgeCount == 8
-             && largerLoopCycleOutcome.extractionWorkUnitsProcessed
-                    > loopCycleOutcome.extractionWorkUnitsProcessed,
-         "SAB extraction bounds the generated shared 8x8 cycle workload");
-
-DRW_SabParseLimits loopCycleExact = decodeDefaults;
-loopCycleExact.maxInputBytes = loopCycleBytes.size();
-loopCycleExact.maxRecords = loopCycleOutcome.recordsProcessed;
-loopCycleExact.maxTags = loopCycleOutcome.tagsProcessed;
-loopCycleExact.maxCumulativeStringBytes =
-    loopCycleOutcome.stringBytesAccounted;
-loopCycleExact.maxGraphWorkUnits =
-    loopCycleOutcome.graphWorkUnitsProcessed;
-loopCycleExact.maxGraphItems = loopCycleOutcome.graphItemsAccounted;
-loopCycleExact.maxExtractionWorkUnits =
-    loopCycleOutcome.extractionWorkUnitsProcessed;
-loopCycleExact.maxOutputItems = loopCycleOutcome.outputItemsAccounted;
-loopCycleExact.maxTokenCapacityItems =
-    loopCycleOutcome.tokenCapacityItemsAccounted;
-loopCycleExact.maxTypePartCapacityItems =
-    loopCycleOutcome.typePartCapacityPeakItems;
-DRW_AcisBrep exactLoopCycleBrep;
-DRW_SabParseOutcome exactLoopCycleOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(loopCycleBytes.begin(),
-                                        loopCycleBytes.end()),
-             exactLoopCycleBrep, exactLoopCycleOutcome, loopCycleExact)
-             && exactLoopCycleBrep.faces.size() == 4u
-             && exactLoopCycleOutcome.extractionWorkUnitsProcessed
-                    == loopCycleExact.maxExtractionWorkUnits,
-         "SAB cyclic shared-reference extraction admits exact work budget");
-
-DRW_SabParseLimits loopCycleOver = loopCycleExact;
---loopCycleOver.maxExtractionWorkUnits;
-DRW_AcisBrep rejectedLoopCycleBrep;
-DRW_SabParseOutcome rejectedLoopCycleOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(loopCycleBytes.begin(),
-                                        loopCycleBytes.end()),
-             rejectedLoopCycleBrep, rejectedLoopCycleOutcome,
-             loopCycleOver)
-             && rejectedLoopCycleBrep.empty()
-             && rejectedLoopCycleOutcome.resourceLimitExceeded
-             && rejectedLoopCycleOutcome.complete,
-         "SAB cyclic revisits stop at one under the shared work budget");
-
-DRW_SabParseLimits graphDecodeOver = decodeLimits;
-graphDecodeOver.maxGraphItems = 0u;
-DRW_SabParseOutcome graphDecodeOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(bytes.begin(), bytes.end()),
-             decoded, graphDecodeOutcome, graphDecodeOver)
-             && decoded.empty()
-             && graphDecodeOutcome.resourceLimitExceeded
-             && graphDecodeOutcome.complete,
-         "SAB convenience decoder reports graph-cap failure after valid framing");
-
-DRW_SabParseLimits extractionDecodeOver = decodeLimits;
---extractionDecodeOver.maxExtractionWorkUnits;
-DRW_SabParseOutcome extractionDecodeOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(bytes.begin(), bytes.end()),
-             decoded, extractionDecodeOutcome, extractionDecodeOver)
-             && decoded.empty()
-             && extractionDecodeOutcome.resourceLimitExceeded
-             && extractionDecodeOutcome.complete,
-         "SAB decoder rejects extraction revisits beyond their cap");
-
-DRW_SabParseLimits outputDecodeOver = decodeLimits;
---outputDecodeOver.maxOutputItems;
-DRW_SabParseOutcome outputDecodeOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(bytes.begin(), bytes.end()),
-             decoded, outputDecodeOutcome, outputDecodeOver)
-             && decoded.empty()
-             && outputDecodeOutcome.resourceLimitExceeded
-             && outputDecodeOutcome.complete,
-         "SAB decoder rejects projected output beyond its cap");
-
-const std::vector<std::uint8_t> unresolvedVertexSab =
-    vertexSab(21800u, 3u, 99u);
-DRW_AcisBrep unresolvedVertex;
-DRW_SabParseOutcome unresolvedOutcome;
-DRW_SabParseLimits unresolvedLimits;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                        unresolvedVertexSab.end()),
-             unresolvedVertex, unresolvedOutcome, unresolvedLimits)
-             && unresolvedVertex.vertices.size() == 1u
-             && unresolvedVertex.diagnostics.size() == 1u,
-         "SAB projection keeps the bounded missing-point diagnostic");
-
-const std::vector<std::uint8_t> resolvedVertexSab =
-    vertexSab(21800u, 3u, 0u);
-DRW_AcisBrep resolvedVertex;
-DRW_SabParseOutcome resolvedOutcome;
-t.expect(drw_decodeAcisWireframeWithOutcome(
-             std::vector<unsigned char>(resolvedVertexSab.begin(),
-                                        resolvedVertexSab.end()),
-             resolvedVertex, resolvedOutcome)
-             && resolvedVertex.diagnostics.empty()
-             && unresolvedOutcome.outputItemsAccounted
-                    >= resolvedOutcome.outputItemsAccounted
-             && unresolvedOutcome.outputItemsAccounted
-                        - resolvedOutcome.outputItemsAccounted
-                    == 2u,
-         "SAB diagnostic budget counts staging and published result slots");
-
-DRW_SabParseLimits diagnosticExactLimits = unresolvedLimits;
-diagnosticExactLimits.maxInputBytes = unresolvedVertexSab.size();
-diagnosticExactLimits.maxRecords = unresolvedOutcome.recordsProcessed;
-diagnosticExactLimits.maxTags = unresolvedOutcome.tagsProcessed;
-diagnosticExactLimits.maxStringBytes = 29u;
-diagnosticExactLimits.maxCumulativeStringBytes =
-    unresolvedOutcome.stringBytesAccounted;
-diagnosticExactLimits.maxGraphWorkUnits =
-    unresolvedOutcome.graphWorkUnitsProcessed;
-diagnosticExactLimits.maxGraphItems = unresolvedOutcome.graphItemsAccounted;
-diagnosticExactLimits.maxExtractionWorkUnits =
-    unresolvedOutcome.extractionWorkUnitsProcessed;
-diagnosticExactLimits.maxOutputItems = unresolvedOutcome.outputItemsAccounted;
-DRW_AcisBrep diagnosticExactOutput;
-DRW_SabParseOutcome diagnosticExactOutcome;
-t.expect(drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                        unresolvedVertexSab.end()),
-             diagnosticExactOutput, diagnosticExactOutcome,
-             diagnosticExactLimits)
-             && diagnosticExactOutput.diagnostics.size() == 1u
-             && diagnosticExactOutcome.stringBytesAccounted
-                    == diagnosticExactLimits.maxCumulativeStringBytes
-             && diagnosticExactOutcome.outputItemsAccounted
-                    == diagnosticExactLimits.maxOutputItems,
-         "SAB diagnostic construction admits exact work and string caps");
-
-DRW_SabParseLimits diagnosticStringOver;
-diagnosticStringOver.maxStringBytes = 28u;
-DRW_SabParseOutcome diagnosticStringOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                        unresolvedVertexSab.end()),
-             decoded, diagnosticStringOutcome, diagnosticStringOver)
-             && decoded.empty()
-             && diagnosticStringOutcome.resourceLimitExceeded
-             && diagnosticStringOutcome.complete,
-         "SAB decoder pre-admits generated diagnostic string limits");
-
-DRW_SabParseLimits diagnosticOutputOver = unresolvedLimits;
-diagnosticOutputOver.maxOutputItems =
-    unresolvedOutcome.outputItemsAccounted - 1u;
-DRW_SabParseOutcome diagnosticOutputOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(unresolvedVertexSab.begin(),
-                                        unresolvedVertexSab.end()),
-             decoded, diagnosticOutputOutcome, diagnosticOutputOver)
-             && decoded.empty()
-             && diagnosticOutputOutcome.resourceLimitExceeded
-             && diagnosticOutputOutcome.complete,
-         "SAB decoder pre-admits diagnostic and geometry vector growth");
-
-DRW_SabParseLimits decodeOver = exactLimits;
---decodeOver.maxInputBytes;
-DRW_SabParseOutcome decodeOutcome;
-t.expect(!drw_decodeAcisWireframeWithLimits(
-             std::vector<unsigned char>(bytes.begin(), bytes.end()),
-             decoded, decodeOutcome, decodeOver)
-             && decoded.empty()
-             && decodeOutcome.resourceLimitExceeded,
-         "SAB convenience decoder refuses an over-budget raw carrier");
+    DRW_SabParseLimits decodeDefaults;
+    DRW_SabParseLimits decodeLimits;
+    DRW_AcisBrep decoded;
+    std::vector<std::uint8_t> loopCycleBytes;
+    DRW_SabParseOutcome loopCycleOutcome;
+    testAcisWireframeDecodeInputControls(t, bytes, exactLimits, graphBaseline,
+        decodeDefaults, decodeLimits, decoded);
+    testAcisWireframeLoopCycleProjection(t, decodeDefaults, loopCycleBytes,
+                                         loopCycleOutcome);
+    testAcisWireframeSharedVertexAndSurfaceControls(t, decodeDefaults);
+    testAcisWireframeOrderedFaceControls(t, decodeDefaults);
+    testAcisWireframeCurveAndEdgeReferenceControls(t, decodeDefaults);
+    testAcisWireframeUnprojectedRecordControls(t, decodeDefaults);
+    testAcisWireframeLoopCycleBudgetControls(t, decodeDefaults,
+        loopCycleBytes, loopCycleOutcome);
+    testAcisWireframeDecodeFailureBudgetControls(t, bytes, decodeLimits,
+                                                  decoded);
+    testAcisWireframeDiagnosticBudgetControls(t, decoded);
+    testAcisWireframeInputByteBudgetControls(t, bytes, exactLimits, decoded);
 }
 
 void testAcisParseBudgets(TestContext& t) {
