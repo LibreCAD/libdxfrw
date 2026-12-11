@@ -1,5 +1,8 @@
 source: tests/dwg_object_vectors_tests.cpp
 baseline: 2a77a77850e8160187d0800da4ec979a8c2de538
+refactored: testR2007TableCellTypeReaderScalarAndCellVectors
+refactored: testAc1018TableScalarMaskVectors
+refactored: testAc1018TableRowStyleVectors
 prelude: 0
 limit: 2500
 refactored: main

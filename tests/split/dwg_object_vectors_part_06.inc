@@ -1150,8 +1150,7 @@ bool testR2007TableCellTypeReaderGridVectors(
     return true;
 }
 
-bool testR2007TableCellTypeReaderScalarAndCellVectors(
-        TestContext& t, TableDwgCodecProbe& table) {
+bool testAc1018TableScalarMaskVectors(TestContext& t) {
     TableDwgCodecProbe scalarOverrideTable = makeEncodableAc1018Table();
     scalarOverrideTable.m_tableOverrideFlags = 0x0000001Fu;
     scalarOverrideTable.m_titleSuppressed = true;
@@ -1299,46 +1298,10 @@ bool testR2007TableCellTypeReaderScalarAndCellVectors(
                  "AC1018 TABLE false title-suppression override preserves body sentinel");
     }
 
-    TableDwgCodecProbe textHeightTable = makeEncodableAc1018Table();
-    DRW_TableCell& textHeightCell =
-        textHeightTable.m_content.m_rows.front().m_cells.front();
-    textHeightCell.m_overrideFlags = 0x00000020u;
-    textHeightCell.m_textHeight = 2.75;
-    dwgBufferW textHeightBody;
-    dwgBufferW textHeightHandles;
-    dwgBufferW textHeightTypePrefix;
-    textHeightTypePrefix.putObjType(DRW::AC1018, 562u);
-    const std::uint64_t textHeightObjectSizeBit =
-        textHeightTypePrefix.bitCount();
-    const bool textHeightEncoded = textHeightTable.encodeAsTableClass(
-        DRW::AC1018, textHeightBody, textHeightHandles);
-    const std::uint64_t textHeightBodyEndBit = textHeightBody.bitCount();
-    constexpr std::int32_t textHeightSentinel = 0x51CA2020;
-    textHeightBody.putBitLong(textHeightSentinel);
-    textHeightBody.patchRawLong32AtBit(
-        textHeightObjectSizeBit,
-        static_cast<std::uint32_t>(textHeightBody.bitCount()));
-    appendBits(textHeightBody, textHeightHandles);
-    dwgBuffer textHeightInput(textHeightBody.data().data(),
-                              textHeightBody.data().size());
-    TableDwgCodecProbe textHeightReadback;
-    const bool textHeightRead = textHeightEncoded
-        && textHeightReadback.parseDwg(DRW::AC1018, &textHeightInput);
-    const bool textHeightMatches = textHeightRead && textHeightInput.isGood()
-        && textHeightReadback.m_semanticContentComplete
-        && textHeightReadback.m_content.m_rows.front().m_cells.front()
-            .m_overrideFlags == 0x20u
-        && textHeightReadback.m_content.m_rows.front().m_cells.front()
-            .m_textHeight == 2.75
-        && cursorBit(textHeightInput) == textHeightBodyEndBit;
-    t.expect(textHeightMatches,
-             "AC1018 TABLE text-height cell override follows ODA field order and reads back exactly");
-    if (textHeightMatches) {
-        const std::int32_t sentinel = textHeightInput.getBitLong();
-        t.expect(textHeightInput.isGood() && sentinel == textHeightSentinel,
-                 "AC1018 TABLE text-height cell override preserves following body sentinel");
-    }
+    return true;
+}
 
+void testAc1018TableRowStyleVectors(TestContext& t) {
     TableDwgCodecProbe rowTextStyleTable = makeEncodableAc1018Table();
     rowTextStyleTable.m_tableOverrideFlags = 0x000E0000u;
     rowTextStyleTable.m_tableRowTextStyleHandles = {{0xA900u, 0xAA00u, 0xAB00u}};
@@ -1542,6 +1505,55 @@ bool testR2007TableCellTypeReaderScalarAndCellVectors(
         t.expect(wireOrderMatches,
                  "AC1018 TABLE emits fill-none booleans then fill CMCs before row alignments");
     }
+
+}
+
+bool testR2007TableCellTypeReaderScalarAndCellVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
+    if (!testAc1018TableScalarMaskVectors(t))
+        return false;
+
+    TableDwgCodecProbe textHeightTable = makeEncodableAc1018Table();
+    DRW_TableCell& textHeightCell =
+        textHeightTable.m_content.m_rows.front().m_cells.front();
+    textHeightCell.m_overrideFlags = 0x00000020u;
+    textHeightCell.m_textHeight = 2.75;
+    dwgBufferW textHeightBody;
+    dwgBufferW textHeightHandles;
+    dwgBufferW textHeightTypePrefix;
+    textHeightTypePrefix.putObjType(DRW::AC1018, 562u);
+    const std::uint64_t textHeightObjectSizeBit =
+        textHeightTypePrefix.bitCount();
+    const bool textHeightEncoded = textHeightTable.encodeAsTableClass(
+        DRW::AC1018, textHeightBody, textHeightHandles);
+    const std::uint64_t textHeightBodyEndBit = textHeightBody.bitCount();
+    constexpr std::int32_t textHeightSentinel = 0x51CA2020;
+    textHeightBody.putBitLong(textHeightSentinel);
+    textHeightBody.patchRawLong32AtBit(
+        textHeightObjectSizeBit,
+        static_cast<std::uint32_t>(textHeightBody.bitCount()));
+    appendBits(textHeightBody, textHeightHandles);
+    dwgBuffer textHeightInput(textHeightBody.data().data(),
+                              textHeightBody.data().size());
+    TableDwgCodecProbe textHeightReadback;
+    const bool textHeightRead = textHeightEncoded
+        && textHeightReadback.parseDwg(DRW::AC1018, &textHeightInput);
+    const bool textHeightMatches = textHeightRead && textHeightInput.isGood()
+        && textHeightReadback.m_semanticContentComplete
+        && textHeightReadback.m_content.m_rows.front().m_cells.front()
+            .m_overrideFlags == 0x20u
+        && textHeightReadback.m_content.m_rows.front().m_cells.front()
+            .m_textHeight == 2.75
+        && cursorBit(textHeightInput) == textHeightBodyEndBit;
+    t.expect(textHeightMatches,
+             "AC1018 TABLE text-height cell override follows ODA field order and reads back exactly");
+    if (textHeightMatches) {
+        const std::int32_t sentinel = textHeightInput.getBitLong();
+        t.expect(textHeightInput.isGood() && sentinel == textHeightSentinel,
+                 "AC1018 TABLE text-height cell override preserves following body sentinel");
+    }
+
+    testAc1018TableRowStyleVectors(t);
 
     TableDwgCodecProbe tableBorderOverrides = makeEncodableAc1018Table();
     tableBorderOverrides.m_borderLineweightOverrideFlags = 0x00020001u;
