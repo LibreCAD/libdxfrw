@@ -1,241 +1,12 @@
 namespace {
-void testDataStorageBlobPageAggregateControls(TestContext& t, const BlobPageTestState& state) {
-    const std::size_t recordOffset = state.recordOffset;
-
-constexpr std::size_t segmentIndexOffset = 64u;
-constexpr std::size_t dataIndexOffset = 256u;
-constexpr std::size_t dataOffset = 384u;
-const auto putU32 = [](std::vector<std::uint8_t>& bytes,
-                   std::size_t offset, std::uint32_t value) {
-for (unsigned byte = 0; byte < 4u; ++byte)
-    bytes[offset + byte] =
-        static_cast<std::uint8_t>(value >> (byte * 8u));
-};
-const auto putU64 = [&putU32](std::vector<std::uint8_t>& bytes,
-                          std::size_t offset, std::uint64_t value) {
-putU32(bytes, offset, static_cast<std::uint32_t>(value));
-putU32(bytes, offset + 4u, static_cast<std::uint32_t>(value >> 32));
-};
-
-    const BlobFixture& fixture = state.fixture;
-    const std::vector<std::uint8_t>& payload = state.payload;
-    const std::vector<std::uint8_t>& sentinel = state.sentinel;
-    const std::string& acisMarker = state.acisMarker;
-    const std::size_t firstPageSize = state.firstPageSize;
-// A small AcDs section may reference the same blob pages from multiple
-// records. Bound the aggregate copied payload, not just each individual
-// blob, while keeping the section itself structurally replayable.
-BlobFixture repeatedBlobs = fixture;
-constexpr std::size_t insertedDataRecordBytes = 256u;
-constexpr std::size_t repeatedDataSegmentSize = 448u;
-const std::size_t pageOneSegmentOffset = dataOffset + 192u;
-repeatedBlobs.bytes.insert(
-    repeatedBlobs.bytes.begin()
-        + static_cast<std::ptrdiff_t>(pageOneSegmentOffset),
-    insertedDataRecordBytes, 0u);
-putU32(repeatedBlobs.bytes, 52u,
-       static_cast<std::uint32_t>(repeatedBlobs.bytes.size()));
-putU32(repeatedBlobs.bytes, dataOffset + 16u,
-       repeatedDataSegmentSize);
-putU32(repeatedBlobs.bytes,
-       segmentIndexOffset + 48u + 2u * 12u + 8u,
-       repeatedDataSegmentSize);
-putU32(repeatedBlobs.bytes, dataOffset + 36u, 10u);
-repeatedBlobs.pageOneHeaderOffset += insertedDataRecordBytes;
-repeatedBlobs.pageZeroHeaderOffset += insertedDataRecordBytes;
-const std::size_t pageOneIndexEntry = segmentIndexOffset + 48u + 3u * 12u;
-const std::size_t pageZeroIndexEntry = segmentIndexOffset + 48u + 4u * 12u;
-putU64(repeatedBlobs.bytes, pageOneIndexEntry,
-       pageOneSegmentOffset + insertedDataRecordBytes);
-putU64(repeatedBlobs.bytes,
-       pageZeroIndexEntry,
-       pageOneSegmentOffset + insertedDataRecordBytes
-           + repeatedBlobs.pageSegmentSize);
-constexpr std::size_t repeatedBlobCount = 5u;
-constexpr std::size_t dataRecordHeaderStart = dataOffset + 48u;
-constexpr std::size_t repeatedDataRegionOffset = dataOffset + 160u;
-putU32(repeatedBlobs.bytes, dataIndexOffset + 48u,
-       repeatedBlobCount);
-for (std::size_t index = 0; index < repeatedBlobCount; ++index) {
-    const std::size_t directoryEntry = dataIndexOffset + 56u + index * 12u;
-    const std::size_t recordHeader =
-        dataRecordHeaderStart
-        + index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-    putU32(repeatedBlobs.bytes, directoryEntry, 2u);
-    putU32(repeatedBlobs.bytes, directoryEntry + 4u,
-           static_cast<std::uint32_t>(
-               index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
-    putU32(repeatedBlobs.bytes, directoryEntry + 8u, 7u);
-    putU32(repeatedBlobs.bytes, recordHeader,
-           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-    putU64(repeatedBlobs.bytes, recordHeader + 8u,
-           0xb00u + index);
-    putU32(repeatedBlobs.bytes, recordHeader + 16u,
-           static_cast<std::uint32_t>(index * 52u));
-
-    const std::size_t descriptor = repeatedDataRegionOffset + index * 52u;
-    putU32(repeatedBlobs.bytes, descriptor,
-           DRW_DataStorageConst::DATA_BLOB_REFERENCE_MARKER);
-    const std::size_t blobDescriptor = descriptor + 4u;
-    putU64(repeatedBlobs.bytes, blobDescriptor, payload.size());
-    putU32(repeatedBlobs.bytes, blobDescriptor + 8u, 2u);
-    putU32(repeatedBlobs.bytes, blobDescriptor + 12u,
-           DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
-               + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
-    putU32(repeatedBlobs.bytes, blobDescriptor + 16u,
-           static_cast<std::uint32_t>(firstPageSize));
-    putU32(repeatedBlobs.bytes, blobDescriptor + 20u,
-           static_cast<std::uint32_t>(firstPageSize));
-    putU32(repeatedBlobs.bytes, blobDescriptor + 32u, 4u);
-    putU32(repeatedBlobs.bytes, blobDescriptor + 36u,
-           static_cast<std::uint32_t>(firstPageSize));
-    putU32(repeatedBlobs.bytes, blobDescriptor + 40u, 3u);
-    putU32(repeatedBlobs.bytes, blobDescriptor + 44u,
-           static_cast<std::uint32_t>(firstPageSize));
-}
-DRW_DataStorageSection repeatedBlobsParsed =
-    DRW_parseDataStorage(repeatedBlobs.bytes, DRW::AC1027);
-const bool hasRetentionBudgetDiagnostic = std::any_of(
-    repeatedBlobsParsed.diagnostics.cbegin(),
-    repeatedBlobsParsed.diagnostics.cend(),
-    [](const DRW_DataStorageDiagnostic& diagnostic) {
-        return diagnostic.code
-                == "datastorage-payload-retention-budget-exceeded"
-            && diagnostic.kind
-                   == DRW_DataStorageDiagnostic::Kind::SupportedOpaque;
-    });
-bool firstFourBlobsRetained = repeatedBlobsParsed.records.size() == 5u;
-for (std::size_t index = 0;
-     firstFourBlobsRetained && index < repeatedBlobCount - 1u; ++index) {
-    const DRW_DataStorageRecord* repeatedRecord =
-        repeatedBlobsParsed.findRecordByHandle(0xb00u + index);
-    firstFourBlobsRetained = repeatedRecord != nullptr
-        && repeatedRecord->isBlobReference
-        && repeatedRecord->blobPayloadRetained
-        && repeatedRecord->payload == payload;
-}
-const DRW_DataStorageRecord* budgetOmittedBlob =
-    repeatedBlobsParsed.findRecordByHandle(0xb04u);
-t.expect(repeatedBlobsParsed.structurallyValid
-             && repeatedBlobsParsed.replayAllowed
-             && !repeatedBlobsParsed.payloadsRetained
-             && firstFourBlobsRetained && budgetOmittedBlob != nullptr
-             && budgetOmittedBlob->isBlobReference
-             && !budgetOmittedBlob->blobPayloadRetained
-             && budgetOmittedBlob->payload.empty()
-             && hasRetentionBudgetDiagnostic,
-         "DataStorage aggregate payload retention cap preserves replay while omitting over-budget blob copies");
-
-std::vector<std::uint8_t> aggregateLinkReaderBacking{0u};
-dwgRW aggregateLinkParent(nullptr);
-DataStorageLinkTestReader aggregateLinkReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        aggregateLinkReaderBacking.data(),
-        aggregateLinkReaderBacking.size())),
-    &aggregateLinkParent);
-aggregateLinkReader.setFormatVersion(DRW::AC1027);
-aggregateLinkReader.m_dataStorageSections.push_back(
-    std::move(repeatedBlobsParsed));
-std::array<DRW_ModelerGeometry, 4> aggregateLinkedBodies;
-std::size_t expectedLinkedPayloadBytes = 0u;
-bool allAggregateSourcesFound = true;
-for (std::size_t index = 0; index < aggregateLinkedBodies.size(); ++index) {
-    DRW_ModelerGeometry& linkedBody = aggregateLinkedBodies[index];
-    const DRW_DataStorageRecord* sourceRecord =
-        aggregateLinkReader.m_dataStorageSections.front()
-            .findRecordByHandle(0xb00u + index);
-    if (sourceRecord == nullptr) {
-        allAggregateSourcesFound = false;
-        continue;
-    }
-    linkedBody.eType = DRW::E3DSOLID;
-    linkedBody.handle = 0xc00u + static_cast<std::uint32_t>(index);
-    linkedBody.setHasDataStorageBinaryData(true);
-    linkedBody.dataStorageHandle = sourceRecord->handle;
-    linkedBody.dataStorageHandleKey = sourceRecord->handleKey;
-    expectedLinkedPayloadBytes += sourceRecord->payload.size();
-    aggregateLinkReader.linkDataStorage(linkedBody);
-}
-aggregateLinkReader.linkDataStorage(aggregateLinkedBodies.front());
-aggregateLinkReader.finalizeDataStorageLinks();
-bool allAggregateCopiesMatch = allAggregateSourcesFound;
-for (const DRW_ModelerGeometry& linkedBody : aggregateLinkedBodies) {
-    allAggregateCopiesMatch = allAggregateCopiesMatch
-        && linkedBody.hasDataStorageRecord
-        && linkedBody.dataStorageData == payload;
-}
-t.expect(allAggregateCopiesMatch
-             && expectedLinkedPayloadBytes
-                    == aggregateLinkReader.m_dataStorageLinkedPayloadBytes
-             && aggregateLinkReader.m_dataStorageLinkedPayloadBytes
-                    <= DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
-             && aggregateLinkReader.m_dataStorageLinkedRecords.size() == 4u
-             && aggregateLinkReader.m_dataStorageLinkFailures == 0u
-             && aggregateLinkReader.m_dataStorageOrphanRecords == 1u,
-         "DataStorage linked entity payload copies remain cumulatively budgeted and idempotent");
-
-DRW_DataStorageSection linkBudgetSection;
-linkBudgetSection.m_version = DRW::AC1027;
-const auto appendLinkBudgetRecord = [&linkBudgetSection](
-    std::uint64_t handle, const UTF8STRING& handleKey,
-    std::vector<std::uint8_t> payload) {
-    DRW_DataStorageRecord record;
-    record.handle = handle;
-    record.handleKey = handleKey;
-    record.payload = std::move(payload);
-    const std::size_t index = linkBudgetSection.records.size();
-    linkBudgetSection.recordIndexByHandle.emplace(handle, index);
-    linkBudgetSection.recordIndexByHandleKey.emplace(handleKey, index);
-    linkBudgetSection.records.push_back(std::move(record));
-};
-std::vector<std::uint8_t> exactLinkBudgetPayload(
-    DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP, 0x5au);
-appendLinkBudgetRecord(0xc10u, "C10", std::move(exactLinkBudgetPayload));
-appendLinkBudgetRecord(0xc11u, "C11", {0xa5u});
-
-std::vector<std::uint8_t> linkBudgetReaderBacking{0u};
-dwgRW linkBudgetParent(nullptr);
-DataStorageLinkTestReader linkBudgetReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        linkBudgetReaderBacking.data(), linkBudgetReaderBacking.size())),
-    &linkBudgetParent);
-linkBudgetReader.setFormatVersion(DRW::AC1027);
-linkBudgetReader.m_dataStorageSections.push_back(
-    std::move(linkBudgetSection));
-DRW_ModelerGeometry atLinkBudget(DRW::E3DSOLID);
-atLinkBudget.handle = 0xc20u;
-atLinkBudget.setHasDataStorageBinaryData(true);
-atLinkBudget.dataStorageHandle = 0xc10u;
-atLinkBudget.dataStorageHandleKey = "C10";
-linkBudgetReader.linkDataStorage(atLinkBudget);
-DRW_ModelerGeometry overLinkBudget(DRW::E3DSOLID);
-overLinkBudget.handle = 0xc21u;
-overLinkBudget.setHasDataStorageBinaryData(true);
-overLinkBudget.dataStorageHandle = 0xc11u;
-overLinkBudget.dataStorageHandleKey = "C11";
-overLinkBudget.m_isEmpty = true;
-overLinkBudget.m_modelerVersion = 168u;
-linkBudgetReader.linkDataStorage(overLinkBudget);
-linkBudgetReader.finalizeDataStorageLinks();
-const DRW_DataStorageSection& linkBudgetLinkedSection =
-    linkBudgetReader.m_dataStorageSections.front();
-t.expect(atLinkBudget.hasDataStorageRecord
-             && atLinkBudget.dataStorageData.size()
-                    == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
-             && atLinkBudget.dataStorageData
-                    == linkBudgetLinkedSection.records[0].payload
-             && !overLinkBudget.hasDataStorageRecord
-             && overLinkBudget.dataStorageData.empty()
-             && overLinkBudget.m_isEmpty
-             && overLinkBudget.m_modelerVersion == 168u
-             && linkBudgetReader.m_dataStorageLinkedPayloadBytes
-                    == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
-             && linkBudgetReader.m_dataStorageLinkedRecords.size() == 1u
-             && linkBudgetReader.m_dataStorageLinkFailures == 1u
-             && linkBudgetReader.m_dataStorageOrphanRecords == 1u
-             && linkBudgetLinkedSection.orphanRecordCount == 1u,
-         "over-budget DataStorage link is refused atomically without changing prior links or modeler state");
-
+template <typename PutU32, typename PutU64>
+void testDataStorageBlobPageInvalidControls(
+    TestContext& t, const BlobPageTestState& state,
+    const PutU32& putU32, const PutU64& putU64) {
+const std::size_t recordOffset = state.recordOffset;
+const std::vector<std::uint8_t>& payload = state.payload;
+const std::vector<std::uint8_t>& sentinel = state.sentinel;
+const std::size_t firstPageSize = state.firstPageSize;
 const auto rejectsBlobAndKeepsSuffix = [&](BlobFixture changed,
                                             const std::string& label) {
     const DRW_DataStorageSection rejected =
@@ -481,6 +252,415 @@ t.expect(!rejectedDescriptor.structurallyValid
 
 }
 
+void testDataStorageBlobPageAggregateControls(TestContext& t, const BlobPageTestState& state) {
+
+constexpr std::size_t segmentIndexOffset = 64u;
+constexpr std::size_t dataIndexOffset = 256u;
+constexpr std::size_t dataOffset = 384u;
+const auto putU32 = [](std::vector<std::uint8_t>& bytes,
+                   std::size_t offset, std::uint32_t value) {
+for (unsigned byte = 0; byte < 4u; ++byte)
+    bytes[offset + byte] =
+        static_cast<std::uint8_t>(value >> (byte * 8u));
+};
+const auto putU64 = [&putU32](std::vector<std::uint8_t>& bytes,
+                          std::size_t offset, std::uint64_t value) {
+putU32(bytes, offset, static_cast<std::uint32_t>(value));
+putU32(bytes, offset + 4u, static_cast<std::uint32_t>(value >> 32));
+};
+
+    const BlobFixture& fixture = state.fixture;
+    const std::vector<std::uint8_t>& payload = state.payload;
+    const std::size_t firstPageSize = state.firstPageSize;
+// A small AcDs section may reference the same blob pages from multiple
+// records. Bound the aggregate copied payload, not just each individual
+// blob, while keeping the section itself structurally replayable.
+BlobFixture repeatedBlobs = fixture;
+constexpr std::size_t insertedDataRecordBytes = 256u;
+constexpr std::size_t repeatedDataSegmentSize = 448u;
+const std::size_t pageOneSegmentOffset = dataOffset + 192u;
+repeatedBlobs.bytes.insert(
+    repeatedBlobs.bytes.begin()
+        + static_cast<std::ptrdiff_t>(pageOneSegmentOffset),
+    insertedDataRecordBytes, 0u);
+putU32(repeatedBlobs.bytes, 52u,
+       static_cast<std::uint32_t>(repeatedBlobs.bytes.size()));
+putU32(repeatedBlobs.bytes, dataOffset + 16u,
+       repeatedDataSegmentSize);
+putU32(repeatedBlobs.bytes,
+       segmentIndexOffset + 48u + 2u * 12u + 8u,
+       repeatedDataSegmentSize);
+putU32(repeatedBlobs.bytes, dataOffset + 36u, 10u);
+repeatedBlobs.pageOneHeaderOffset += insertedDataRecordBytes;
+repeatedBlobs.pageZeroHeaderOffset += insertedDataRecordBytes;
+const std::size_t pageOneIndexEntry = segmentIndexOffset + 48u + 3u * 12u;
+const std::size_t pageZeroIndexEntry = segmentIndexOffset + 48u + 4u * 12u;
+putU64(repeatedBlobs.bytes, pageOneIndexEntry,
+       pageOneSegmentOffset + insertedDataRecordBytes);
+putU64(repeatedBlobs.bytes,
+       pageZeroIndexEntry,
+       pageOneSegmentOffset + insertedDataRecordBytes
+           + repeatedBlobs.pageSegmentSize);
+constexpr std::size_t repeatedBlobCount = 5u;
+constexpr std::size_t dataRecordHeaderStart = dataOffset + 48u;
+constexpr std::size_t repeatedDataRegionOffset = dataOffset + 160u;
+putU32(repeatedBlobs.bytes, dataIndexOffset + 48u,
+       repeatedBlobCount);
+for (std::size_t index = 0; index < repeatedBlobCount; ++index) {
+    const std::size_t directoryEntry = dataIndexOffset + 56u + index * 12u;
+    const std::size_t recordHeader =
+        dataRecordHeaderStart
+        + index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+    putU32(repeatedBlobs.bytes, directoryEntry, 2u);
+    putU32(repeatedBlobs.bytes, directoryEntry + 4u,
+           static_cast<std::uint32_t>(
+               index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
+    putU32(repeatedBlobs.bytes, directoryEntry + 8u, 7u);
+    putU32(repeatedBlobs.bytes, recordHeader,
+           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+    putU64(repeatedBlobs.bytes, recordHeader + 8u,
+           0xb00u + index);
+    putU32(repeatedBlobs.bytes, recordHeader + 16u,
+           static_cast<std::uint32_t>(index * 52u));
+
+    const std::size_t descriptor = repeatedDataRegionOffset + index * 52u;
+    putU32(repeatedBlobs.bytes, descriptor,
+           DRW_DataStorageConst::DATA_BLOB_REFERENCE_MARKER);
+    const std::size_t blobDescriptor = descriptor + 4u;
+    putU64(repeatedBlobs.bytes, blobDescriptor, payload.size());
+    putU32(repeatedBlobs.bytes, blobDescriptor + 8u, 2u);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 12u,
+           DRW_DataStorageConst::DATA_BLOB_REFERENCE_FIXED_SIZE
+               + 2u * DRW_DataStorageConst::DATA_BLOB_PAGE_ENTRY_SIZE);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 16u,
+           static_cast<std::uint32_t>(firstPageSize));
+    putU32(repeatedBlobs.bytes, blobDescriptor + 20u,
+           static_cast<std::uint32_t>(firstPageSize));
+    putU32(repeatedBlobs.bytes, blobDescriptor + 32u, 4u);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 36u,
+           static_cast<std::uint32_t>(firstPageSize));
+    putU32(repeatedBlobs.bytes, blobDescriptor + 40u, 3u);
+    putU32(repeatedBlobs.bytes, blobDescriptor + 44u,
+           static_cast<std::uint32_t>(firstPageSize));
+}
+DRW_DataStorageSection repeatedBlobsParsed =
+    DRW_parseDataStorage(repeatedBlobs.bytes, DRW::AC1027);
+const bool hasRetentionBudgetDiagnostic = std::any_of(
+    repeatedBlobsParsed.diagnostics.cbegin(),
+    repeatedBlobsParsed.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code
+                == "datastorage-payload-retention-budget-exceeded"
+            && diagnostic.kind
+                   == DRW_DataStorageDiagnostic::Kind::SupportedOpaque;
+    });
+bool firstFourBlobsRetained = repeatedBlobsParsed.records.size() == 5u;
+for (std::size_t index = 0;
+     firstFourBlobsRetained && index < repeatedBlobCount - 1u; ++index) {
+    const DRW_DataStorageRecord* repeatedRecord =
+        repeatedBlobsParsed.findRecordByHandle(0xb00u + index);
+    firstFourBlobsRetained = repeatedRecord != nullptr
+        && repeatedRecord->isBlobReference
+        && repeatedRecord->blobPayloadRetained
+        && repeatedRecord->payload == payload;
+}
+const DRW_DataStorageRecord* budgetOmittedBlob =
+    repeatedBlobsParsed.findRecordByHandle(0xb04u);
+t.expect(repeatedBlobsParsed.structurallyValid
+             && repeatedBlobsParsed.replayAllowed
+             && !repeatedBlobsParsed.payloadsRetained
+             && firstFourBlobsRetained && budgetOmittedBlob != nullptr
+             && budgetOmittedBlob->isBlobReference
+             && !budgetOmittedBlob->blobPayloadRetained
+             && budgetOmittedBlob->payload.empty()
+             && hasRetentionBudgetDiagnostic,
+         "DataStorage aggregate payload retention cap preserves replay while omitting over-budget blob copies");
+
+std::vector<std::uint8_t> aggregateLinkReaderBacking{0u};
+dwgRW aggregateLinkParent(nullptr);
+DataStorageLinkTestReader aggregateLinkReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        aggregateLinkReaderBacking.data(),
+        aggregateLinkReaderBacking.size())),
+    &aggregateLinkParent);
+aggregateLinkReader.setFormatVersion(DRW::AC1027);
+aggregateLinkReader.m_dataStorageSections.push_back(
+    std::move(repeatedBlobsParsed));
+std::array<DRW_ModelerGeometry, 4> aggregateLinkedBodies;
+std::size_t expectedLinkedPayloadBytes = 0u;
+bool allAggregateSourcesFound = true;
+for (std::size_t index = 0; index < aggregateLinkedBodies.size(); ++index) {
+    DRW_ModelerGeometry& linkedBody = aggregateLinkedBodies[index];
+    const DRW_DataStorageRecord* sourceRecord =
+        aggregateLinkReader.m_dataStorageSections.front()
+            .findRecordByHandle(0xb00u + index);
+    if (sourceRecord == nullptr) {
+        allAggregateSourcesFound = false;
+        continue;
+    }
+    linkedBody.eType = DRW::E3DSOLID;
+    linkedBody.handle = 0xc00u + static_cast<std::uint32_t>(index);
+    linkedBody.setHasDataStorageBinaryData(true);
+    linkedBody.dataStorageHandle = sourceRecord->handle;
+    linkedBody.dataStorageHandleKey = sourceRecord->handleKey;
+    expectedLinkedPayloadBytes += sourceRecord->payload.size();
+    aggregateLinkReader.linkDataStorage(linkedBody);
+}
+aggregateLinkReader.linkDataStorage(aggregateLinkedBodies.front());
+aggregateLinkReader.finalizeDataStorageLinks();
+bool allAggregateCopiesMatch = allAggregateSourcesFound;
+for (const DRW_ModelerGeometry& linkedBody : aggregateLinkedBodies) {
+    allAggregateCopiesMatch = allAggregateCopiesMatch
+        && linkedBody.hasDataStorageRecord
+        && linkedBody.dataStorageData == payload;
+}
+t.expect(allAggregateCopiesMatch
+             && expectedLinkedPayloadBytes
+                    == aggregateLinkReader.m_dataStorageLinkedPayloadBytes
+             && aggregateLinkReader.m_dataStorageLinkedPayloadBytes
+                    <= DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
+             && aggregateLinkReader.m_dataStorageLinkedRecords.size() == 4u
+             && aggregateLinkReader.m_dataStorageLinkFailures == 0u
+             && aggregateLinkReader.m_dataStorageOrphanRecords == 1u,
+         "DataStorage linked entity payload copies remain cumulatively budgeted and idempotent");
+
+DRW_DataStorageSection linkBudgetSection;
+linkBudgetSection.m_version = DRW::AC1027;
+const auto appendLinkBudgetRecord = [&linkBudgetSection](
+    std::uint64_t handle, const UTF8STRING& handleKey,
+    std::vector<std::uint8_t> payload) {
+    DRW_DataStorageRecord record;
+    record.handle = handle;
+    record.handleKey = handleKey;
+    record.payload = std::move(payload);
+    const std::size_t index = linkBudgetSection.records.size();
+    linkBudgetSection.recordIndexByHandle.emplace(handle, index);
+    linkBudgetSection.recordIndexByHandleKey.emplace(handleKey, index);
+    linkBudgetSection.records.push_back(std::move(record));
+};
+std::vector<std::uint8_t> exactLinkBudgetPayload(
+    DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP, 0x5au);
+appendLinkBudgetRecord(0xc10u, "C10", std::move(exactLinkBudgetPayload));
+appendLinkBudgetRecord(0xc11u, "C11", {0xa5u});
+
+std::vector<std::uint8_t> linkBudgetReaderBacking{0u};
+dwgRW linkBudgetParent(nullptr);
+DataStorageLinkTestReader linkBudgetReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        linkBudgetReaderBacking.data(), linkBudgetReaderBacking.size())),
+    &linkBudgetParent);
+linkBudgetReader.setFormatVersion(DRW::AC1027);
+linkBudgetReader.m_dataStorageSections.push_back(
+    std::move(linkBudgetSection));
+DRW_ModelerGeometry atLinkBudget(DRW::E3DSOLID);
+atLinkBudget.handle = 0xc20u;
+atLinkBudget.setHasDataStorageBinaryData(true);
+atLinkBudget.dataStorageHandle = 0xc10u;
+atLinkBudget.dataStorageHandleKey = "C10";
+linkBudgetReader.linkDataStorage(atLinkBudget);
+DRW_ModelerGeometry overLinkBudget(DRW::E3DSOLID);
+overLinkBudget.handle = 0xc21u;
+overLinkBudget.setHasDataStorageBinaryData(true);
+overLinkBudget.dataStorageHandle = 0xc11u;
+overLinkBudget.dataStorageHandleKey = "C11";
+overLinkBudget.m_isEmpty = true;
+overLinkBudget.m_modelerVersion = 168u;
+linkBudgetReader.linkDataStorage(overLinkBudget);
+linkBudgetReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& linkBudgetLinkedSection =
+    linkBudgetReader.m_dataStorageSections.front();
+t.expect(atLinkBudget.hasDataStorageRecord
+             && atLinkBudget.dataStorageData.size()
+                    == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
+             && atLinkBudget.dataStorageData
+                    == linkBudgetLinkedSection.records[0].payload
+             && !overLinkBudget.hasDataStorageRecord
+             && overLinkBudget.dataStorageData.empty()
+             && overLinkBudget.m_isEmpty
+             && overLinkBudget.m_modelerVersion == 168u
+             && linkBudgetReader.m_dataStorageLinkedPayloadBytes
+                    == DRW_DataStorageConst::PAYLOAD_BLOB_SECTION_CAP
+             && linkBudgetReader.m_dataStorageLinkedRecords.size() == 1u
+             && linkBudgetReader.m_dataStorageLinkFailures == 1u
+             && linkBudgetReader.m_dataStorageOrphanRecords == 1u
+             && linkBudgetLinkedSection.orphanRecordCount == 1u,
+         "over-budget DataStorage link is refused atomically without changing prior links or modeler state");
+
+testDataStorageBlobPageInvalidControls(t, state, putU32, putU64);
+
+}
+
+void testDataStorageBlobPageLinkIdentityControls(
+    TestContext& t, const BlobPageTestState& state) {
+const BlobFixture& fixture = state.fixture;
+const std::vector<std::uint8_t>& payload = state.payload;
+std::vector<std::uint8_t> unqualifiedBodyReaderBacking{0u};
+dwgRW unqualifiedBodyParent(nullptr);
+DataStorageLinkTestReader unqualifiedBodyReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        unqualifiedBodyReaderBacking.data(),
+        unqualifiedBodyReaderBacking.size())),
+    &unqualifiedBodyParent);
+unqualifiedBodyReader.setFormatVersion(DRW::AC1027);
+unqualifiedBodyReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry unqualifiedBody(DRW::BODY);
+unqualifiedBody.handle = 0xb19u;
+unqualifiedBody.setHasDataStorageBinaryData(true);
+unqualifiedBody.dataStorageHandle = 0xa17u;
+unqualifiedBody.dataStorageHandleKey = "A17";
+unqualifiedBody.m_modelerVersion = 168u;
+unqualifiedBodyReader.linkDataStorage(unqualifiedBody);
+unqualifiedBodyReader.finalizeDataStorageLinks();
+t.expect(unqualifiedBody.hasDataStorageRecord
+             && unqualifiedBody.dataStorageData == payload
+             && unqualifiedBody.dataStorageHandle == 0xa17u
+             && unqualifiedBody.m_dwgSourceVersion == DRW::UNKNOWNV
+             && unqualifiedBody.m_modelerVersion == 168u
+             && !unqualifiedBody.m_hasModelerData
+             && unqualifiedBodyReader.m_dataStorageLinkFailures == 0u
+             && unqualifiedBodyReader.m_dataStorageOrphanRecords == 1u,
+         "BODY keeps exact AcDs bytes opaque without REGION/3DSOLID SAB normalization");
+
+std::vector<std::uint8_t> orphanReaderBacking{0u};
+dwgRW orphanParent(nullptr);
+DataStorageLinkTestReader orphanReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        orphanReaderBacking.data(), orphanReaderBacking.size())),
+    &orphanParent);
+orphanReader.setFormatVersion(DRW::AC1027);
+orphanReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry onlyFirstBody(DRW::E3DSOLID);
+onlyFirstBody.setHasDataStorageBinaryData(true);
+onlyFirstBody.dataStorageHandle = 0xa17u;
+onlyFirstBody.dataStorageHandleKey = "A17";
+orphanReader.linkDataStorage(onlyFirstBody);
+orphanReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& orphanSection =
+    orphanReader.m_dataStorageSections.front();
+const bool hasOrphanDiagnostic = std::any_of(
+    orphanSection.diagnostics.cbegin(), orphanSection.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code == "datastorage-orphan-record"
+            && diagnostic.handle == 0xa18u;
+    });
+t.expect(orphanReader.m_dataStorageOrphanRecords == 1u
+             && orphanSection.orphanRecordCount == 1u
+             && hasOrphanDiagnostic,
+         "parsed DataStorage finalization reports unattached record by handle");
+
+std::vector<std::uint8_t> sourceMappedReaderBacking{0u};
+dwgRW sourceMappedParent(nullptr);
+DataStorageLinkTestReader sourceMappedReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        sourceMappedReaderBacking.data(),
+        sourceMappedReaderBacking.size())),
+    &sourceMappedParent);
+sourceMappedReader.setFormatVersion(DRW::AC1027);
+sourceMappedReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+sourceMappedReader.addSourceFrame(0xa18u);
+DRW_ModelerGeometry sourceMappedBody(DRW::E3DSOLID);
+sourceMappedBody.setHasDataStorageBinaryData(true);
+sourceMappedBody.dataStorageHandle = 0xa17u;
+sourceMappedBody.dataStorageHandleKey = "A17";
+sourceMappedReader.linkDataStorage(sourceMappedBody);
+sourceMappedReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& sourceMappedSection =
+    sourceMappedReader.m_dataStorageSections.front();
+const bool hasUnboundSourceDiagnostic = std::any_of(
+    sourceMappedSection.diagnostics.cbegin(),
+    sourceMappedSection.diagnostics.cend(),
+    [](const DRW_DataStorageDiagnostic& diagnostic) {
+        return diagnostic.code == "datastorage-unbound-source-frame" &&
+            diagnostic.handle == 0xa18u && diagnostic.hasOffset &&
+            diagnostic.kind ==
+                DRW_DataStorageDiagnostic::Kind::Informational;
+    });
+t.expect(sourceMappedReader.m_dataStorageOrphanRecords == 0u &&
+             sourceMappedSection.orphanRecordCount == 0u &&
+             sourceMappedSection.unboundRecordCount == 1u &&
+             hasUnboundSourceDiagnostic,
+         "unlinked DataStorage record with a validated source handle is reported separately from a dangling record");
+
+std::vector<std::uint8_t> invalidSourceMapReaderBacking{0u};
+dwgRW invalidSourceMapParent(nullptr);
+DataStorageLinkTestReader invalidSourceMapReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        invalidSourceMapReaderBacking.data(),
+        invalidSourceMapReaderBacking.size())),
+    &invalidSourceMapParent);
+invalidSourceMapReader.setFormatVersion(DRW::AC1027);
+invalidSourceMapReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+invalidSourceMapReader.m_dwgSourceFrameIndexes.emplace(0xa18u, 0u);
+invalidSourceMapReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& invalidSourceMapSection =
+    invalidSourceMapReader.m_dataStorageSections.front();
+t.expect(invalidSourceMapReader.m_dataStorageOrphanRecords == 2u &&
+             invalidSourceMapSection.orphanRecordCount == 2u &&
+             invalidSourceMapSection.unboundRecordCount == 0u,
+         "stale source-frame index cannot suppress DataStorage orphan diagnostics");
+
+std::vector<std::uint8_t> mismatchReaderBacking{0u};
+dwgRW mismatchParent(nullptr);
+DataStorageLinkTestReader mismatchReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        mismatchReaderBacking.data(), mismatchReaderBacking.size())),
+    &mismatchParent);
+mismatchReader.setFormatVersion(DRW::AC1027);
+mismatchReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry mismatchedIdentity(DRW::E3DSOLID);
+mismatchedIdentity.setHasDataStorageBinaryData(true);
+mismatchedIdentity.dataStorageHandle = 0xa17u;
+mismatchedIdentity.dataStorageHandleKey = "A18";
+mismatchReader.linkDataStorage(mismatchedIdentity);
+mismatchReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& mismatchSection =
+    mismatchReader.m_dataStorageSections.front();
+t.expect(!mismatchedIdentity.hasDataStorageRecord
+             && mismatchedIdentity.dataStorageData.empty()
+             && mismatchReader.m_dataStorageLinkFailures == 1u
+             && mismatchReader.m_dataStorageLinkedRecords.empty()
+             && mismatchReader.m_dataStorageOrphanRecords == 2u
+             && mismatchSection.orphanRecordCount == 2u,
+         "DataStorage rejects conflicting lexical and numeric body identities atomically");
+
+std::vector<std::uint8_t> duplicateReaderBacking{0u};
+dwgRW duplicateParent(nullptr);
+DataStorageLinkTestReader duplicateReader(
+    std::unique_ptr<dwgBuffer>(new dwgBuffer(
+        duplicateReaderBacking.data(), duplicateReaderBacking.size())),
+    &duplicateParent);
+duplicateReader.setFormatVersion(DRW::AC1027);
+duplicateReader.m_dataStorageSections.push_back(
+    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
+DRW_ModelerGeometry firstClaim(DRW::E3DSOLID);
+firstClaim.setHasDataStorageBinaryData(true);
+firstClaim.dataStorageHandle = 0xa17u;
+firstClaim.dataStorageHandleKey = "A17";
+DRW_ModelerGeometry duplicateClaim(DRW::REGION);
+duplicateClaim.setHasDataStorageBinaryData(true);
+duplicateClaim.dataStorageHandle = 0xa17u;
+duplicateClaim.dataStorageHandleKey = "A17";
+duplicateReader.linkDataStorage(firstClaim);
+duplicateReader.linkDataStorage(duplicateClaim);
+duplicateReader.finalizeDataStorageLinks();
+const DRW_DataStorageSection& duplicateSection =
+    duplicateReader.m_dataStorageSections.front();
+t.expect(firstClaim.hasDataStorageRecord
+             && firstClaim.dataStorageData == payload
+             && !duplicateClaim.hasDataStorageRecord
+             && duplicateClaim.dataStorageData.empty()
+             && duplicateReader.m_dataStorageLinkFailures == 1u
+             && duplicateReader.m_dataStorageLinkedRecords.size() == 1u
+             && duplicateReader.m_dataStorageOrphanRecords == 1u
+             && duplicateSection.orphanRecordCount == 1u,
+         "DataStorage rejects a second entity claim without stealing the first body link");
+}
+
 void testDataStorageBlobPageDirectControls(TestContext& t, BlobPageTestState& state) {
     const auto putU32 = [](std::vector<std::uint8_t>& bytes,
                            std::size_t offset, std::uint32_t value) {
@@ -494,11 +674,8 @@ void testDataStorageBlobPageDirectControls(TestContext& t, BlobPageTestState& st
         putU32(bytes, offset + 4u, static_cast<std::uint32_t>(value >> 32));
     };
 
-    const BlobFixture& fixture = state.fixture;
     const std::vector<std::uint8_t>& payload = state.payload;
     const std::vector<std::uint8_t>& sentinel = state.sentinel;
-    const std::string& acisMarker = state.acisMarker;
-    const std::size_t firstPageSize = state.firstPageSize;
 struct DirectFixture {
     std::vector<std::uint8_t> bytes;
     std::vector<std::uint8_t> suffix;
@@ -843,171 +1020,7 @@ t.expect(anchoredBody.hasDataStorageRecord
              && anchoredReader.m_dataStorageOrphanRecords == 1u,
          "header-anchored DataStorage payload resolves to its entity handle");
 
-std::vector<std::uint8_t> unqualifiedBodyReaderBacking{0u};
-dwgRW unqualifiedBodyParent(nullptr);
-DataStorageLinkTestReader unqualifiedBodyReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        unqualifiedBodyReaderBacking.data(),
-        unqualifiedBodyReaderBacking.size())),
-    &unqualifiedBodyParent);
-unqualifiedBodyReader.setFormatVersion(DRW::AC1027);
-unqualifiedBodyReader.m_dataStorageSections.push_back(
-    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-DRW_ModelerGeometry unqualifiedBody(DRW::BODY);
-unqualifiedBody.handle = 0xb19u;
-unqualifiedBody.setHasDataStorageBinaryData(true);
-unqualifiedBody.dataStorageHandle = 0xa17u;
-unqualifiedBody.dataStorageHandleKey = "A17";
-unqualifiedBody.m_modelerVersion = 168u;
-unqualifiedBodyReader.linkDataStorage(unqualifiedBody);
-unqualifiedBodyReader.finalizeDataStorageLinks();
-t.expect(unqualifiedBody.hasDataStorageRecord
-             && unqualifiedBody.dataStorageData == payload
-             && unqualifiedBody.dataStorageHandle == 0xa17u
-             && unqualifiedBody.m_dwgSourceVersion == DRW::UNKNOWNV
-             && unqualifiedBody.m_modelerVersion == 168u
-             && !unqualifiedBody.m_hasModelerData
-             && unqualifiedBodyReader.m_dataStorageLinkFailures == 0u
-             && unqualifiedBodyReader.m_dataStorageOrphanRecords == 1u,
-         "BODY keeps exact AcDs bytes opaque without REGION/3DSOLID SAB normalization");
-
-std::vector<std::uint8_t> orphanReaderBacking{0u};
-dwgRW orphanParent(nullptr);
-DataStorageLinkTestReader orphanReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        orphanReaderBacking.data(), orphanReaderBacking.size())),
-    &orphanParent);
-orphanReader.setFormatVersion(DRW::AC1027);
-orphanReader.m_dataStorageSections.push_back(
-    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-DRW_ModelerGeometry onlyFirstBody(DRW::E3DSOLID);
-onlyFirstBody.setHasDataStorageBinaryData(true);
-onlyFirstBody.dataStorageHandle = 0xa17u;
-onlyFirstBody.dataStorageHandleKey = "A17";
-orphanReader.linkDataStorage(onlyFirstBody);
-orphanReader.finalizeDataStorageLinks();
-const DRW_DataStorageSection& orphanSection =
-    orphanReader.m_dataStorageSections.front();
-const bool hasOrphanDiagnostic = std::any_of(
-    orphanSection.diagnostics.cbegin(), orphanSection.diagnostics.cend(),
-    [](const DRW_DataStorageDiagnostic& diagnostic) {
-        return diagnostic.code == "datastorage-orphan-record"
-            && diagnostic.handle == 0xa18u;
-    });
-t.expect(orphanReader.m_dataStorageOrphanRecords == 1u
-             && orphanSection.orphanRecordCount == 1u
-             && hasOrphanDiagnostic,
-         "parsed DataStorage finalization reports unattached record by handle");
-
-std::vector<std::uint8_t> sourceMappedReaderBacking{0u};
-dwgRW sourceMappedParent(nullptr);
-DataStorageLinkTestReader sourceMappedReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        sourceMappedReaderBacking.data(),
-        sourceMappedReaderBacking.size())),
-    &sourceMappedParent);
-sourceMappedReader.setFormatVersion(DRW::AC1027);
-sourceMappedReader.m_dataStorageSections.push_back(
-    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-sourceMappedReader.addSourceFrame(0xa18u);
-DRW_ModelerGeometry sourceMappedBody(DRW::E3DSOLID);
-sourceMappedBody.setHasDataStorageBinaryData(true);
-sourceMappedBody.dataStorageHandle = 0xa17u;
-sourceMappedBody.dataStorageHandleKey = "A17";
-sourceMappedReader.linkDataStorage(sourceMappedBody);
-sourceMappedReader.finalizeDataStorageLinks();
-const DRW_DataStorageSection& sourceMappedSection =
-    sourceMappedReader.m_dataStorageSections.front();
-const bool hasUnboundSourceDiagnostic = std::any_of(
-    sourceMappedSection.diagnostics.cbegin(),
-    sourceMappedSection.diagnostics.cend(),
-    [](const DRW_DataStorageDiagnostic& diagnostic) {
-        return diagnostic.code == "datastorage-unbound-source-frame" &&
-            diagnostic.handle == 0xa18u && diagnostic.hasOffset &&
-            diagnostic.kind ==
-                DRW_DataStorageDiagnostic::Kind::Informational;
-    });
-t.expect(sourceMappedReader.m_dataStorageOrphanRecords == 0u &&
-             sourceMappedSection.orphanRecordCount == 0u &&
-             sourceMappedSection.unboundRecordCount == 1u &&
-             hasUnboundSourceDiagnostic,
-         "unlinked DataStorage record with a validated source handle is reported separately from a dangling record");
-
-std::vector<std::uint8_t> invalidSourceMapReaderBacking{0u};
-dwgRW invalidSourceMapParent(nullptr);
-DataStorageLinkTestReader invalidSourceMapReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        invalidSourceMapReaderBacking.data(),
-        invalidSourceMapReaderBacking.size())),
-    &invalidSourceMapParent);
-invalidSourceMapReader.setFormatVersion(DRW::AC1027);
-invalidSourceMapReader.m_dataStorageSections.push_back(
-    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-invalidSourceMapReader.m_dwgSourceFrameIndexes.emplace(0xa18u, 0u);
-invalidSourceMapReader.finalizeDataStorageLinks();
-const DRW_DataStorageSection& invalidSourceMapSection =
-    invalidSourceMapReader.m_dataStorageSections.front();
-t.expect(invalidSourceMapReader.m_dataStorageOrphanRecords == 2u &&
-             invalidSourceMapSection.orphanRecordCount == 2u &&
-             invalidSourceMapSection.unboundRecordCount == 0u,
-         "stale source-frame index cannot suppress DataStorage orphan diagnostics");
-
-std::vector<std::uint8_t> mismatchReaderBacking{0u};
-dwgRW mismatchParent(nullptr);
-DataStorageLinkTestReader mismatchReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        mismatchReaderBacking.data(), mismatchReaderBacking.size())),
-    &mismatchParent);
-mismatchReader.setFormatVersion(DRW::AC1027);
-mismatchReader.m_dataStorageSections.push_back(
-    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-DRW_ModelerGeometry mismatchedIdentity(DRW::E3DSOLID);
-mismatchedIdentity.setHasDataStorageBinaryData(true);
-mismatchedIdentity.dataStorageHandle = 0xa17u;
-mismatchedIdentity.dataStorageHandleKey = "A18";
-mismatchReader.linkDataStorage(mismatchedIdentity);
-mismatchReader.finalizeDataStorageLinks();
-const DRW_DataStorageSection& mismatchSection =
-    mismatchReader.m_dataStorageSections.front();
-t.expect(!mismatchedIdentity.hasDataStorageRecord
-             && mismatchedIdentity.dataStorageData.empty()
-             && mismatchReader.m_dataStorageLinkFailures == 1u
-             && mismatchReader.m_dataStorageLinkedRecords.empty()
-             && mismatchReader.m_dataStorageOrphanRecords == 2u
-             && mismatchSection.orphanRecordCount == 2u,
-         "DataStorage rejects conflicting lexical and numeric body identities atomically");
-
-std::vector<std::uint8_t> duplicateReaderBacking{0u};
-dwgRW duplicateParent(nullptr);
-DataStorageLinkTestReader duplicateReader(
-    std::unique_ptr<dwgBuffer>(new dwgBuffer(
-        duplicateReaderBacking.data(), duplicateReaderBacking.size())),
-    &duplicateParent);
-duplicateReader.setFormatVersion(DRW::AC1027);
-duplicateReader.m_dataStorageSections.push_back(
-    DRW_parseDataStorage(fixture.bytes, DRW::AC1027));
-DRW_ModelerGeometry firstClaim(DRW::E3DSOLID);
-firstClaim.setHasDataStorageBinaryData(true);
-firstClaim.dataStorageHandle = 0xa17u;
-firstClaim.dataStorageHandleKey = "A17";
-DRW_ModelerGeometry duplicateClaim(DRW::REGION);
-duplicateClaim.setHasDataStorageBinaryData(true);
-duplicateClaim.dataStorageHandle = 0xa17u;
-duplicateClaim.dataStorageHandleKey = "A17";
-duplicateReader.linkDataStorage(firstClaim);
-duplicateReader.linkDataStorage(duplicateClaim);
-duplicateReader.finalizeDataStorageLinks();
-const DRW_DataStorageSection& duplicateSection =
-    duplicateReader.m_dataStorageSections.front();
-t.expect(firstClaim.hasDataStorageRecord
-             && firstClaim.dataStorageData == payload
-             && !duplicateClaim.hasDataStorageRecord
-             && duplicateClaim.dataStorageData.empty()
-             && duplicateReader.m_dataStorageLinkFailures == 1u
-             && duplicateReader.m_dataStorageLinkedRecords.size() == 1u
-             && duplicateReader.m_dataStorageOrphanRecords == 1u
-             && duplicateSection.orphanRecordCount == 1u,
-         "DataStorage rejects a second entity claim without stealing the first body link");
+testDataStorageBlobPageLinkIdentityControls(t, state);
 }
 
 void testDataStorageBlobPages(TestContext& t) {
