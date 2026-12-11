@@ -400,84 +400,10 @@ bool verify3DConsumerCoordinateProfiles(
 }
 
 template <typename ExpectEntityField, typename ExpectEntityDouble>
-bool verify3DConsumerAdvancedProfiles(
+bool verify3DConsumerSurfaceProfiles(
     const SemanticSink& consumer, const SemanticSink& legacyConsumer,
     ExpectEntityField& expectEntityField,
     ExpectEntityDouble& expectEntityDouble) {
-    // DXF ELLIPSE stores its center and major-axis vector in WCS. Unlike ARC
-    // and CIRCLE, the oblique-normal vector must not rotate those coordinates
-    // when the legacy 2D extrusion option is enabled.
-    const auto expectEllipses = [&](const SemanticSink& sink) {
-        const std::string defaultEllipseLayer = "probe_ellipse_default";
-        const std::string tiltedEllipseLayer = "probe_ellipse_tilted_partial";
-        return expectEntityField(
-                   sink, "ELLIPSE", defaultEllipseLayer, "center",
-                   pointJson(DRW_Coord{1.0, 2.0, 3.0}))
-            && expectEntityField(
-                   sink, "ELLIPSE", defaultEllipseLayer, "majorAxis",
-                   pointJson(DRW_Coord{5.0, 0.0, 0.0}))
-            && expectEntityField(
-                   sink, "ELLIPSE", defaultEllipseLayer, "extrusion",
-                   pointJson(DRW_Coord{0.0, 0.0, 1.0}))
-            && expectEntityDouble(
-                   sink, "ELLIPSE", defaultEllipseLayer, "ratio", 0.5)
-            && expectEntityDouble(
-                   sink, "ELLIPSE", defaultEllipseLayer,
-                   "startParameter", 0.0)
-            && expectEntityDouble(
-                   sink, "ELLIPSE", defaultEllipseLayer,
-                   "endParameter", 2.0 * M_PI)
-            && expectEntityField(
-                   sink, "ELLIPSE", tiltedEllipseLayer, "center",
-                   pointJson(DRW_Coord{-2.0, 4.0, 6.0}))
-            && expectEntityField(
-                   sink, "ELLIPSE", tiltedEllipseLayer, "majorAxis",
-                   pointJson(DRW_Coord{2.0, -1.0, 0.0}))
-            && expectEntityField(
-                   sink, "ELLIPSE", tiltedEllipseLayer, "extrusion",
-                   pointJson(DRW_Coord{1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0}))
-            && expectEntityDouble(
-                   sink, "ELLIPSE", tiltedEllipseLayer, "ratio", 0.4)
-            && expectEntityDouble(
-                   sink, "ELLIPSE", tiltedEllipseLayer,
-                   "startParameter", 0.25)
-            && expectEntityDouble(
-                   sink, "ELLIPSE", tiltedEllipseLayer,
-                   "endParameter", 1.75);
-    };
-    if (!expectEllipses(consumer) || !expectEllipses(legacyConsumer))
-        return false;
-
-    const auto expectHelix = [&](const SemanticSink& sink) {
-        const std::string layer = "probe_helix";
-        return expectEntityField(sink, "HELIX", layer, "degree", "2")
-            && expectEntityField(sink, "HELIX", layer, "flags", "4")
-            && expectEntityField(sink, "HELIX", layer, "knotCount", "6")
-            && expectEntityDouble(sink, "HELIX", layer, "knot.3", 1.0)
-            && expectEntityField(sink, "HELIX", layer, "weightCount", "3")
-            && expectEntityDouble(sink, "HELIX", layer, "weight.1", 0.75)
-            && expectEntityField(sink, "HELIX", layer,
-                                 "controlPoint.2.position",
-                                 "{\"x\":56,\"y\":57,\"z\":58}")
-            && expectEntityField(sink, "HELIX", layer,
-                                 "helixMajorVersion", "1")
-            && expectEntityField(sink, "HELIX", layer,
-                                 "helixMaintenanceVersion", "2")
-            && expectEntityField(sink, "HELIX", layer, "axisBasePoint",
-                                 "{\"x\":60,\"y\":61,\"z\":62}")
-            && expectEntityField(sink, "HELIX", layer, "startPoint",
-                                 "{\"x\":63,\"y\":64,\"z\":65}")
-            && expectEntityField(sink, "HELIX", layer, "axisVector",
-                                 "{\"x\":0,\"y\":0,\"z\":1}")
-            && expectEntityDouble(sink, "HELIX", layer, "radius", 2.5)
-            && expectEntityDouble(sink, "HELIX", layer, "turns", 3.25)
-            && expectEntityDouble(sink, "HELIX", layer, "turnHeight", 4.5)
-            && expectEntityField(sink, "HELIX", layer, "handedness", "true")
-            && expectEntityField(sink, "HELIX", layer, "constraintType", "2");
-    };
-    if (!expectHelix(consumer) || !expectHelix(legacyConsumer))
-        return false;
-
     const auto expectNurbsSurface = [&](const SemanticSink& sink) {
         const std::string layer = "probe_nurbs_surface";
         return expectEntityField(sink, "NURBSURFACE", layer,
@@ -654,6 +580,92 @@ bool verify3DConsumerAdvancedProfiles(
     if (!expectSweptSurface(consumer) || !expectSweptSurface(legacyConsumer)
         || !expectSweptCarriers(consumer)
         || !expectSweptCarriers(legacyConsumer))
+        return false;
+
+    return true;
+}
+
+template <typename ExpectEntityField, typename ExpectEntityDouble>
+bool verify3DConsumerAdvancedProfiles(
+    const SemanticSink& consumer, const SemanticSink& legacyConsumer,
+    ExpectEntityField& expectEntityField,
+    ExpectEntityDouble& expectEntityDouble) {
+    // DXF ELLIPSE stores its center and major-axis vector in WCS. Unlike ARC
+    // and CIRCLE, the oblique-normal vector must not rotate those coordinates
+    // when the legacy 2D extrusion option is enabled.
+    const auto expectEllipses = [&](const SemanticSink& sink) {
+        const std::string defaultEllipseLayer = "probe_ellipse_default";
+        const std::string tiltedEllipseLayer = "probe_ellipse_tilted_partial";
+        return expectEntityField(
+                   sink, "ELLIPSE", defaultEllipseLayer, "center",
+                   pointJson(DRW_Coord{1.0, 2.0, 3.0}))
+            && expectEntityField(
+                   sink, "ELLIPSE", defaultEllipseLayer, "majorAxis",
+                   pointJson(DRW_Coord{5.0, 0.0, 0.0}))
+            && expectEntityField(
+                   sink, "ELLIPSE", defaultEllipseLayer, "extrusion",
+                   pointJson(DRW_Coord{0.0, 0.0, 1.0}))
+            && expectEntityDouble(
+                   sink, "ELLIPSE", defaultEllipseLayer, "ratio", 0.5)
+            && expectEntityDouble(
+                   sink, "ELLIPSE", defaultEllipseLayer,
+                   "startParameter", 0.0)
+            && expectEntityDouble(
+                   sink, "ELLIPSE", defaultEllipseLayer,
+                   "endParameter", 2.0 * M_PI)
+            && expectEntityField(
+                   sink, "ELLIPSE", tiltedEllipseLayer, "center",
+                   pointJson(DRW_Coord{-2.0, 4.0, 6.0}))
+            && expectEntityField(
+                   sink, "ELLIPSE", tiltedEllipseLayer, "majorAxis",
+                   pointJson(DRW_Coord{2.0, -1.0, 0.0}))
+            && expectEntityField(
+                   sink, "ELLIPSE", tiltedEllipseLayer, "extrusion",
+                   pointJson(DRW_Coord{1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0}))
+            && expectEntityDouble(
+                   sink, "ELLIPSE", tiltedEllipseLayer, "ratio", 0.4)
+            && expectEntityDouble(
+                   sink, "ELLIPSE", tiltedEllipseLayer,
+                   "startParameter", 0.25)
+            && expectEntityDouble(
+                   sink, "ELLIPSE", tiltedEllipseLayer,
+                   "endParameter", 1.75);
+    };
+    if (!expectEllipses(consumer) || !expectEllipses(legacyConsumer))
+        return false;
+
+    const auto expectHelix = [&](const SemanticSink& sink) {
+        const std::string layer = "probe_helix";
+        return expectEntityField(sink, "HELIX", layer, "degree", "2")
+            && expectEntityField(sink, "HELIX", layer, "flags", "4")
+            && expectEntityField(sink, "HELIX", layer, "knotCount", "6")
+            && expectEntityDouble(sink, "HELIX", layer, "knot.3", 1.0)
+            && expectEntityField(sink, "HELIX", layer, "weightCount", "3")
+            && expectEntityDouble(sink, "HELIX", layer, "weight.1", 0.75)
+            && expectEntityField(sink, "HELIX", layer,
+                                 "controlPoint.2.position",
+                                 "{\"x\":56,\"y\":57,\"z\":58}")
+            && expectEntityField(sink, "HELIX", layer,
+                                 "helixMajorVersion", "1")
+            && expectEntityField(sink, "HELIX", layer,
+                                 "helixMaintenanceVersion", "2")
+            && expectEntityField(sink, "HELIX", layer, "axisBasePoint",
+                                 "{\"x\":60,\"y\":61,\"z\":62}")
+            && expectEntityField(sink, "HELIX", layer, "startPoint",
+                                 "{\"x\":63,\"y\":64,\"z\":65}")
+            && expectEntityField(sink, "HELIX", layer, "axisVector",
+                                 "{\"x\":0,\"y\":0,\"z\":1}")
+            && expectEntityDouble(sink, "HELIX", layer, "radius", 2.5)
+            && expectEntityDouble(sink, "HELIX", layer, "turns", 3.25)
+            && expectEntityDouble(sink, "HELIX", layer, "turnHeight", 4.5)
+            && expectEntityField(sink, "HELIX", layer, "handedness", "true")
+            && expectEntityField(sink, "HELIX", layer, "constraintType", "2");
+    };
+    if (!expectHelix(consumer) || !expectHelix(legacyConsumer))
+        return false;
+
+    if (!verify3DConsumerSurfaceProfiles(
+            consumer, legacyConsumer, expectEntityField, expectEntityDouble))
         return false;
 
     const auto expectNestedInsertFields = [&](const SemanticSink& sink,
