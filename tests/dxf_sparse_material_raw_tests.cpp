@@ -281,267 +281,8 @@ bool ezdxfDefaultSource(const std::filesystem::path& path,bool binary,int mode,c
  return s(0,"ENDSEC")&&s(0,"EOF")&&!w->hasWriteError();
 }
 }
-int main(){
- const auto dir=std::filesystem::temp_directory_path()/("sparse-material-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directories(dir);
- struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}}cleanup{dir};
- for(bool binary:{false,true})for(int mode=0;mode<=12;++mode){
-  if(binary&&(mode==7||mode==12))continue; // comment and CRLF controls are ASCII
-  if(!physicalHeaderSource(dir/"physical-header.dxf",binary,mode)){
-   std::cerr<<"physical header source failed: binary="<<binary<<" mode="<<mode<<'\n';return 95;
-  }
- }
- for(bool binary:{false,true})for(const auto version:{DRW::AC1014,DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032})
-  if(!rootEntryVersion(dir/"root-entry.dxf",binary,version)){
-   std::cerr<<"root version control failed: binary="<<binary<<" version="<<static_cast<int>(version)<<'\n';return 107;
-  }
- for(bool binary:{false,true}){
-  const auto inputPath=dir/(binary?"in-binary.dxf":"in-ascii.dxf");const auto inputName=inputPath.string();dxfRW input(inputName.c_str());
-  Reader r;
-  for(int mode:{1,2,3,4,5,6,7,8,9,11,12,0}){
-   if(!source(inputPath,binary,mode,"ByBlock"))return 1;
-   r.materials.clear();r.raw.clear();const bool ok=input.read(&r,false);
-   if(mode!=0){if(ok||!r.materials.empty()){std::cerr<<"invalid accepted "<<mode<<'\n';return 1;}continue;}
-   if(!ok||r.materials.size()!=2u||r.raw.size()!=2u){std::cerr<<"input missing\n";return 1;}
-  }
-  for(const char* name:{"ByLayer","Global"}){if(!source(inputPath,binary,0,name))return 1;Reader other;if(!input.read(&other,false)||other.materials.size()!=2u||!other.materials[0].requiresRawDxfMaterialReplay())return 1;}
-  if(!source(inputPath,binary,0,"ByBlock"))return 1;
-  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks){std::cerr<<"legacy consumer admitted\n";return 1;}
-  Reader opt;opt.enabled=false;if(input.read(&opt,false)||!opt.materials.empty()||!opt.raw.empty()){std::cerr<<"disabled facet admitted\n";return 1;}
-  opt.enabled=true;if(!input.read(&opt,false)||opt.materials.size()!=2u||opt.raw.size()!=2u||!opt.materials[0].requiresRawDxfMaterialReplay()){std::cerr<<"facet retry failed\n";return 1;}
-  const auto original=r.materials[0];
-  if(!original.requiresRawDxfMaterialReplay()||original.hasDxfMaterialImplicitTail()
-    ||!original.m_hasDiffuseColorMethod||original.m_diffuseColorMethod!=1u
-    ||!original.m_hasDiffuseColorValue||original.m_diffuseColorValue!=0xC2FFFFFFu
-    ||!original.m_hasDiffuseMapSource||original.m_diffuseMapSource!=1u
-    ||original.m_hasRefractionMapSource||!original.m_hasChannelFlags||original.m_channelFlags!=63
-    ||r.materials[1].requiresRawDxfMaterialReplay())return 1;
-  DRW_Material copied=original;DRW_Material moved=std::move(copied);if(!moved.requiresRawDxfMaterialReplay())return 1;
-  DRW_Material assigned;assigned=moved;if(!assigned.requiresRawDxfMaterialReplay())return 1;
-  assigned.m_hasChannelFlags=false;if(!assigned.requiresRawDxfMaterialReplay())return 1;
-  moved.reset();if(moved.requiresRawDxfMaterialReplay()||!original.requiresRawDxfMaterialReplay())return 1;
-  DwgProbe probe;static_cast<DRW_Material&>(probe)=original;dwgBufferW data,strings,handles;
-  if(probe.encodeDwg(DRW::AC1027,&data,&strings,&handles)||!data.data().empty()||!strings.data().empty()||!handles.data().empty())return 1;
-  const auto dest=dir/(binary?"out-binary.dxf":"out-ascii.dxf");{std::ofstream f(dest);f<<"prior";}
-  const auto destName=dest.string();dxfRW writer(destName.c_str());DxfWriter adapter(writer);adapter.value=original;adapter.raw=r.raw[0];
-  if(writer.write(&adapter,DRW::AC1027,binary)||adapter.ok||bytes(dest)!="prior"){std::cerr<<"typed output was not refused\n";return 1;}
-  adapter.useRaw=true;adapter.ok=false;
-  const auto frozen=adapter.raw;
-  std::vector<const DRW_RawDxfObject*> expectedFrames{&frozen};
-  const dxfRW::DxfObjectsWriteView outside{{},DRW::AC1027,binary,{},dxfRW::DxfCompatibilityProfile::StandaloneSafe};
-  if(writer.inspectDxfRawMaterialRecords(outside,expectedFrames))return 46;
-  unsigned inspected=0;
-  if(!writer.setDxfObjectsWriteInspector([&](const auto& view){++inspected;return writer.inspectDxfRawMaterialRecords(view,expectedFrames);}))return 47;
-  if(!writer.write(&adapter,DRW::AC1027,binary)||!adapter.ok||inspected!=1u){std::cerr<<"raw retry failed\n";return 1;}
-  {std::ofstream f(dest);f<<"prior";}
-  adapter.raw.groups.back()=DRW_Variant(94,62);
-  if(adapter.raw.hasRawValues)adapter.raw.rawValues.back()="62";
-  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 48;
-  adapter.raw=frozen;
-  if(!writer.write(&adapter,DRW::AC1027,binary))return 49;
-  {std::ofstream f(dest);f<<"prior";}
-  expectedFrames.push_back(&frozen);
-  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 50;
-  expectedFrames.pop_back();
-  if(!writer.write(&adapter,DRW::AC1027,binary))return 51;
-  {std::ofstream f(dest);f<<"prior";}
-  auto wrongSource=frozen;wrongSource.m_version=DRW::AC1024;expectedFrames[0]=&wrongSource;
-  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 78;
-  wrongSource=frozen;wrongSource.name="OTHER";
-  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 79;
-  expectedFrames[0]=&frozen;
-  if(!writer.write(&adapter,DRW::AC1027,binary))return 80;
-  Reader reread;dxfRW check(destName.c_str());if(!check.read(&reread,false)||reread.materials.size()!=1u||!reread.materials[0].requiresRawDxfMaterialReplay())return 1;
-  std::vector<int> actual;for(const auto& g:reread.raw[0].groups)actual.push_back(g.code());
-  const std::vector<int> expected={5,102,330,102,330,100,1,71,91,72,273,94};if(actual!=expected
-    ||reread.raw[0].groups[7].i_val()!=1||reread.raw[0].groups[9].i_val()!=1
-    ||reread.raw[0].groups[10].i_val()!=1||reread.raw[0].groups[11].i_val()!=63
-    ||reread.materials[0].m_diffuseColorValue!=0xC2FFFFFFu)return 1;
-  const auto dwgPath=dir/"out.dwg";{std::ofstream f(dwgPath);f<<"prior dwg";}
-  const auto dwgName=dwgPath.string();dwgRW dwg(dwgName.c_str());DwgWriter dwgAdapter(dwg);dwgAdapter.value=original;
-  if(dwg.write(&dwgAdapter,DRW::AC1027,true)||!dwgAdapter.registered||dwgAdapter.written||bytes(dwgPath)!="prior dwg")return 1;
-  // A fresh manually authored MATERIAL has no qualified modern DWG body.
-  // Exercise same-writer correction using the supported legacy codec instead.
-  dwgAdapter.registered=dwgAdapter.written=false;
-  if(dwg.write(&dwgAdapter,DRW::AC1018,true)||!dwgAdapter.registered||dwgAdapter.written||bytes(dwgPath)!="prior dwg")return 1;
-  dwgAdapter.value.reset();dwgAdapter.value.handle=0xF000u;dwgAdapter.value.m_name="corrected";
-  dwgAdapter.registered=dwgAdapter.written=false;
-  if(!dwg.write(&dwgAdapter,DRW::AC1018,true)||!dwgAdapter.registered||!dwgAdapter.written){std::cerr<<"DWG retry failed\n";return 1;}
-  if(!source(inputPath,binary,13,"ByBlock"))return 33;
-  Reader ac1032;dxfRW ac1032Reader(inputName.c_str());
-  if(!ac1032Reader.read(&ac1032,false)||ac1032.materials.size()!=2u
-     ||ac1032.raw.size()!=2u||!ac1032.materials.front().requiresRawDxfMaterialReplay()
-     ||!ac1032.materials.front().m_hasChannelFlags
-     ||ac1032.materials.front().m_channelFlags!=63
-     ||!ac1032.materials.back().requiresRawDxfMaterialReplay()
-     ||ac1032.raw.front().groups.size()!=11u
-     ||ac1032.raw.back().groups.size()!=8u
-     ||ac1032.raw.back().groups.back().code()!=1000
-     ||std::string(ac1032.raw.back().groups.back().c_str())!="raw-tail")return 34;
-  LegacyReader ac1032Legacy;
-  if(ac1032Reader.read(&ac1032Legacy,false)||ac1032Legacy.materialCallbacks
-     ||ac1032Legacy.rawCallbacks)return 42;
-  Reader ac1032Disabled;ac1032Disabled.enabled=false;
-  if(ac1032Reader.read(&ac1032Disabled,false)||!ac1032Disabled.materials.empty()
-     ||!ac1032Disabled.raw.empty())return 43;
-  ac1032Disabled.enabled=true;
-  if(!ac1032Reader.read(&ac1032Disabled,false)||ac1032Disabled.materials.size()!=2u
-     ||ac1032Disabled.raw.size()!=2u
-     ||!ac1032Disabled.materials.front().requiresRawDxfMaterialReplay())return 44;
-  const std::vector<int> ac1032Expected={5,102,360,102,102,330,102,330,100,1,94};
-  std::vector<int> ac1032Observed;
-  for(const auto& group:ac1032.raw.front().groups)ac1032Observed.push_back(group.code());
-  if(ac1032Observed!=ac1032Expected||ac1032.raw.front().groups.back().i_val()!=63)return 35;
-  const auto ac1032Dest=dir/(binary?"ac1032-out-binary.dxf":"ac1032-out-ascii.dxf");
-  {std::ofstream f(ac1032Dest);f<<"sentinel";}
-  const auto ac1032DestName=ac1032Dest.string();dxfRW ac1032Writer(ac1032DestName.c_str());
-  DxfWriter ac1032Adapter(ac1032Writer);ac1032Adapter.value=ac1032.materials.front();
-  ac1032Adapter.raw=ac1032.raw.front();
-  if(ac1032Writer.write(&ac1032Adapter,DRW::AC1032,binary)||ac1032Adapter.ok||bytes(ac1032Dest)!="sentinel")return 36;
-  ac1032Adapter.useRaw=true;
-  if(!ac1032Writer.write(&ac1032Adapter,DRW::AC1032,binary)||!ac1032Adapter.ok)return 37;
-  Reader ac1032Readback;dxfRW ac1032Check(ac1032DestName.c_str());
-  if(!ac1032Check.read(&ac1032Readback,false)||ac1032Readback.materials.size()!=1u
-     ||ac1032Readback.raw.size()!=1u
-     ||!ac1032Readback.materials.front().requiresRawDxfMaterialReplay()
-     ||ac1032Readback.raw.front().groups.size()!=11u)return 38;
-  const auto tailDest=dir/(binary?"ac1032-tail-binary.dxf":"ac1032-tail-ascii.dxf");
-  {std::ofstream f(tailDest);f<<"sentinel";}
-  const auto tailDestName=tailDest.string();dxfRW tailWriter(tailDestName.c_str());
-  DxfWriter tailAdapter(tailWriter);tailAdapter.value=ac1032.materials.back();
-  tailAdapter.raw=ac1032.raw.back();
-  if(tailWriter.write(&tailAdapter,DRW::AC1032,binary)||tailAdapter.ok||bytes(tailDest)!="sentinel")return 39;
-  tailAdapter.useRaw=true;
-  if(!tailWriter.write(&tailAdapter,DRW::AC1032,binary)||!tailAdapter.ok)return 40;
-  Reader tailReadback;dxfRW tailCheck(tailDestName.c_str());
-  if(!tailCheck.read(&tailReadback,false)||tailReadback.materials.size()!=1u
-     ||tailReadback.raw.size()!=1u
-     ||!tailReadback.materials.front().requiresRawDxfMaterialReplay()
-     ||tailReadback.raw.front().groups.size()!=8u
-     ||tailReadback.raw.front().groups.back().code()!=1000
-     ||std::string(tailReadback.raw.front().groups.back().c_str())!="raw-tail")return 41;
- }
- for(bool binary:{false,true}){
-  const auto inputPath=dir/(binary?"minimal-channel-binary.dxf":"minimal-channel-ascii.dxf");
-  if(!minimalChannelSource(inputPath,binary))return 62;
-  const auto inputName=inputPath.string();dxfRW input(inputName.c_str());
-  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 63;
-  Reader disabled;disabled.enabled=false;
-  if(input.read(&disabled,false)||!disabled.materials.empty()||!disabled.raw.empty())return 64;
-  disabled.enabled=true;
-  if(!input.read(&disabled,false)||disabled.materials.size()!=1u||disabled.raw.size()!=1u
-     ||!disabled.materials.front().requiresRawDxfMaterialReplay()
-     ||!disabled.materials.front().m_hasChannelFlags||disabled.materials.front().m_channelFlags!=63)return 65;
-  if(!minimalChannelSource(inputPath,binary,false))return 114;
-  LegacyReader versionlessLegacy;
-  if(input.read(&versionlessLegacy,false)||versionlessLegacy.materialCallbacks||versionlessLegacy.rawCallbacks)return 115;
-  Reader versionlessDisabled;versionlessDisabled.enabled=false;
-  if(input.read(&versionlessDisabled,false)||!versionlessDisabled.materials.empty()||!versionlessDisabled.raw.empty())return 116;
-  versionlessDisabled.enabled=true;
-  if(!input.read(&versionlessDisabled,false)||versionlessDisabled.materials.size()!=1u||versionlessDisabled.raw.size()!=1u
-     ||input.getSourceVersion()!=DRW::UNKNOWNV||versionlessDisabled.raw.front().m_version!=DRW::UNKNOWNV
-     ||!versionlessDisabled.materials.front().requiresRawDxfMaterialReplay()
-     ||versionlessDisabled.materials.front().m_hasChannelFlags
-     ||versionlessDisabled.raw.front().groups.back().code()!=94
-     ||versionlessDisabled.raw.front().groups.back().i_val()!=63)return 117;
-  const auto output=dir/(binary?"versionless-out-binary.dxf":"versionless-out-ascii.dxf");
-  {std::ofstream f(output);f<<"sentinel";}
-  dxfRW writer(output.string().c_str());DxfWriter adapter(writer);adapter.value=versionlessDisabled.materials.front();
-  if(writer.write(&adapter,DRW::AC1021,binary)||adapter.ok||bytes(output)!="sentinel")return 118;
-  if(!minimalChannelSource(inputPath,binary,false,true))return 119;
-  Reader malformed;
-  if(input.read(&malformed,false)||!malformed.materials.empty()||!malformed.raw.empty())return 120;
-  if(!minimalChannelSource(inputPath,binary,false))return 121;
-  if(!input.read(&malformed,false)||malformed.materials.size()!=1u||malformed.raw.size()!=1u)return 122;
- }
- for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027}){
-  const char* name=version==DRW::AC1024?"AC1024":"AC1027";
-  const auto inputPath=dir/(binary?"minimal-later-binary.dxf":"minimal-later-ascii.dxf");
-  const auto inputName=inputPath.string();dxfRW input(inputName.c_str());
-  if(!minimalChannelSource(inputPath,binary,true,false,name))return 130;
-  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 131;
-  Reader disabled;disabled.enabled=false;if(input.read(&disabled,false)||!disabled.materials.empty()||!disabled.raw.empty())return 132;
-  disabled.enabled=true;
-  if(!input.read(&disabled,false)||disabled.materials.size()!=1u||disabled.raw.size()!=1u
-     ||!disabled.materials.front().requiresRawDxfMaterialReplay()||disabled.materials.front().m_hasChannelFlags
-     ||disabled.raw.front().m_version!=version||disabled.raw.front().groups.size()!=5u
-     ||disabled.raw.front().groups.back().code()!=94||disabled.raw.front().groups.back().i_val()!=63)return 133;
-  const auto output=dir/(binary?"minimal-later-output-binary.dxf":"minimal-later-output-ascii.dxf");
-  {std::ofstream f(output);f<<"sentinel";}
-  dxfRW writer(output.string().c_str());DxfWriter adapter(writer);adapter.value=disabled.materials.front();adapter.raw=disabled.raw.front();
-  if(writer.write(&adapter,version,binary)||adapter.ok||bytes(output)!="sentinel")return 134;
-  adapter.useRaw=true;
-  if(!writer.write(&adapter,version,binary)||!adapter.ok)return 135;
-  Reader reread;dxfRW check(output.string().c_str());
-  if(!check.read(&reread,false)||reread.raw.size()!=1u||reread.materials.size()!=1u
-     ||reread.materials.front().m_hasChannelFlags||reread.raw.front().groups.back().i_val()!=63)return 136;
-  if(!writer.write(&adapter,version,!binary)||!adapter.ok)return 142;
-  Reader otherEncoding;dxfRW checkOther(output.string().c_str());
-  if(!checkOther.read(&otherEncoding,false)||otherEncoding.raw.size()!=1u||otherEncoding.materials.size()!=1u
-     ||otherEncoding.materials.front().m_hasChannelFlags||otherEncoding.raw.front().groups.back().i_val()!=63)return 143;
-  {std::ofstream f(output);f<<"sentinel";}
-  if(writer.write(&adapter,version==DRW::AC1024?DRW::AC1027:DRW::AC1024,binary)||bytes(output)!="sentinel")return 137;
-  for(int mode:{0,1}){
-   if(!minimalChannelSource(inputPath,binary,true,mode==1,name,mode==0?62:63))return 138;
-   Reader bad;if(input.read(&bad,false)||!bad.materials.empty()||!bad.raw.empty())return 139;
-   if(!minimalChannelSource(inputPath,binary,true,false,name))return 140;
-   Reader retry;if(!input.read(&retry,false)||retry.materials.size()!=1u||retry.raw.size()!=1u)return 141;
-  }
- }
- for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032}){
-  const auto inputPath=dir/(binary?"ezdxf-binary.dxf":"ezdxf-ascii.dxf");
-  const auto inputName=inputPath.string();dxfRW input(inputName.c_str());Reader sink;
-  for(int mode:{1,2,3,4,5,6,10,7,8,9,0}){
-   const char* versionName=version==DRW::AC1024?"AC1024":version==DRW::AC1027?"AC1027":"AC1032";
-   if(!ezdxfDefaultSource(inputPath,binary,mode,"1F",versionName))return 45;
-   sink.materials.clear();sink.raw.clear();const bool ok=input.read(&sink,false);
-   if((mode>=1&&mode<=6)||mode==10){if(ok||!sink.materials.empty()||!sink.raw.empty())return 46;continue;}
-   if(!ok||sink.materials.size()!=1u||sink.raw.size()!=1u
-      ||!sink.materials[0].requiresRawDxfMaterialReplay()
-      ||sink.materials[0].m_hasSpecularColorMethod
-      ||sink.materials[0].m_hasChannelFlags
-      ||sink.raw[0].groups.size()!=61u||sink.raw[0].groups[20].code()!=73
-      ||sink.raw[0].groups[20].i_val()!=(mode==7?1:0)||sink.raw[0].groups.back().i_val()!=63)return 47;
-  }
-  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 48;
-  Reader disabled;disabled.enabled=false;if(input.read(&disabled,false)||!disabled.raw.empty())return 49;
-  disabled.enabled=true;if(!input.read(&disabled,false)||disabled.materials.size()!=1u)return 50;
-  DwgProbe probe;static_cast<DRW_Material&>(probe)=sink.materials[0];dwgBufferW data,strings,handles;
-  if(probe.encodeDwg(DRW::AC1024,&data,&strings,&handles)
-     ||!data.data().empty()||!strings.data().empty()||!handles.data().empty())return 61;
-  const auto dest=dir/(binary?"ezdxf-out-binary.dxf":"ezdxf-out-ascii.dxf");
-  {std::ofstream f(dest);f<<"prior";}
-  const auto destName=dest.string();dxfRW writer(destName.c_str());DxfWriter adapter(writer);
-  adapter.value=sink.materials[0];adapter.raw=sink.raw[0];
-  // 1F is the source material's handle but the writer reserves it for the
-  // model-space BLOCK_RECORD; move the source identity before raw replay.
-  writer.setHandleRemap({{0x1Fu,0xF000u}});
-  if(writer.write(&adapter,version,binary)||adapter.ok||bytes(dest)!="prior")return 51;
-  const auto sourceFrame=adapter.raw;
-  const std::vector<const DRW_RawDxfObject*> selected{&sourceFrame};
-  if(!writer.setDxfObjectsWriteInspector([&](const auto& view){return writer.inspectDxfRawMaterialRecords(view,selected);}))return 76;
-  adapter.useRaw=true;adapter.ok=false;
-  if(!writer.write(&adapter,version,binary)||!adapter.ok){
-   const auto diagnostic=writer.getLastDiagnostic();
-   std::cerr<<"raw retry: "<<diagnostic.code<<": "<<diagnostic.message<<'\n';return 52;
-  }
-  Reader reread;dxfRW check(destName.c_str());
-  if(!check.read(&reread,false)||reread.raw.size()!=1u
-     ||reread.raw[0].groups.size()!=61u||reread.raw[0].groups[20].code()!=73
-     ||reread.raw[0].groups[20].i_val()!=0||!reread.materials[0].requiresRawDxfMaterialReplay())return 53;
-  for(std::size_t index=0;index<sink.raw[0].groups.size();++index){
-   const auto& a=sink.raw[0].groups[index];const auto& b=reread.raw[0].groups[index];
-   if(a.code()!=b.code()||a.type()!=b.type())return 54;
-   if(index==0){if(std::string(b.c_str())!="F000")return 55;continue;}
-   if(a.type()==DRW_Variant::STRING&&std::string(a.c_str())!=std::string(b.c_str()))return 56;
-   if(a.type()==DRW_Variant::INTEGER&&a.i_val()!=b.i_val())return 57;
-   if(a.type()==DRW_Variant::DOUBLE&&a.d_val()!=b.d_val())return 58;
-  }
-  {std::ofstream f(dest);f<<"prior version";}
-  adapter.ok=false;
-  if(writer.write(&adapter,version==DRW::AC1024?DRW::AC1027:DRW::AC1024,binary)||adapter.ok||bytes(dest)!="prior version")return 59;
-  adapter.ok=false;
-  if(!writer.write(&adapter,version,binary)||!adapter.ok)return 60;
- }
+namespace {
+int testSparseMaterialGraphProfiles(const std::filesystem::path& dir) {
  // A selected graph with three raw-only materials and colliding source
  // handles. This verifies emitted references, not general graph admission.
  for(const auto profile:{dxfRW::DxfCompatibilityProfile::StandaloneSafe,
@@ -903,5 +644,271 @@ int main(){
    return 114;
   }
  }
+ return 0;
+}
+}
+int main(){
+ const auto dir=std::filesystem::temp_directory_path()/("sparse-material-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directories(dir);
+ struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}}cleanup{dir};
+ for(bool binary:{false,true})for(int mode=0;mode<=12;++mode){
+  if(binary&&(mode==7||mode==12))continue; // comment and CRLF controls are ASCII
+  if(!physicalHeaderSource(dir/"physical-header.dxf",binary,mode)){
+   std::cerr<<"physical header source failed: binary="<<binary<<" mode="<<mode<<'\n';return 95;
+  }
+ }
+ for(bool binary:{false,true})for(const auto version:{DRW::AC1014,DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032})
+  if(!rootEntryVersion(dir/"root-entry.dxf",binary,version)){
+   std::cerr<<"root version control failed: binary="<<binary<<" version="<<static_cast<int>(version)<<'\n';return 107;
+  }
+ for(bool binary:{false,true}){
+  const auto inputPath=dir/(binary?"in-binary.dxf":"in-ascii.dxf");const auto inputName=inputPath.string();dxfRW input(inputName.c_str());
+  Reader r;
+  for(int mode:{1,2,3,4,5,6,7,8,9,11,12,0}){
+   if(!source(inputPath,binary,mode,"ByBlock"))return 1;
+   r.materials.clear();r.raw.clear();const bool ok=input.read(&r,false);
+   if(mode!=0){if(ok||!r.materials.empty()){std::cerr<<"invalid accepted "<<mode<<'\n';return 1;}continue;}
+   if(!ok||r.materials.size()!=2u||r.raw.size()!=2u){std::cerr<<"input missing\n";return 1;}
+  }
+  for(const char* name:{"ByLayer","Global"}){if(!source(inputPath,binary,0,name))return 1;Reader other;if(!input.read(&other,false)||other.materials.size()!=2u||!other.materials[0].requiresRawDxfMaterialReplay())return 1;}
+  if(!source(inputPath,binary,0,"ByBlock"))return 1;
+  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks){std::cerr<<"legacy consumer admitted\n";return 1;}
+  Reader opt;opt.enabled=false;if(input.read(&opt,false)||!opt.materials.empty()||!opt.raw.empty()){std::cerr<<"disabled facet admitted\n";return 1;}
+  opt.enabled=true;if(!input.read(&opt,false)||opt.materials.size()!=2u||opt.raw.size()!=2u||!opt.materials[0].requiresRawDxfMaterialReplay()){std::cerr<<"facet retry failed\n";return 1;}
+  const auto original=r.materials[0];
+  if(!original.requiresRawDxfMaterialReplay()||original.hasDxfMaterialImplicitTail()
+    ||!original.m_hasDiffuseColorMethod||original.m_diffuseColorMethod!=1u
+    ||!original.m_hasDiffuseColorValue||original.m_diffuseColorValue!=0xC2FFFFFFu
+    ||!original.m_hasDiffuseMapSource||original.m_diffuseMapSource!=1u
+    ||original.m_hasRefractionMapSource||!original.m_hasChannelFlags||original.m_channelFlags!=63
+    ||r.materials[1].requiresRawDxfMaterialReplay())return 1;
+  DRW_Material copied=original;DRW_Material moved=std::move(copied);if(!moved.requiresRawDxfMaterialReplay())return 1;
+  DRW_Material assigned;assigned=moved;if(!assigned.requiresRawDxfMaterialReplay())return 1;
+  assigned.m_hasChannelFlags=false;if(!assigned.requiresRawDxfMaterialReplay())return 1;
+  moved.reset();if(moved.requiresRawDxfMaterialReplay()||!original.requiresRawDxfMaterialReplay())return 1;
+  DwgProbe probe;static_cast<DRW_Material&>(probe)=original;dwgBufferW data,strings,handles;
+  if(probe.encodeDwg(DRW::AC1027,&data,&strings,&handles)||!data.data().empty()||!strings.data().empty()||!handles.data().empty())return 1;
+  const auto dest=dir/(binary?"out-binary.dxf":"out-ascii.dxf");{std::ofstream f(dest);f<<"prior";}
+  const auto destName=dest.string();dxfRW writer(destName.c_str());DxfWriter adapter(writer);adapter.value=original;adapter.raw=r.raw[0];
+  if(writer.write(&adapter,DRW::AC1027,binary)||adapter.ok||bytes(dest)!="prior"){std::cerr<<"typed output was not refused\n";return 1;}
+  adapter.useRaw=true;adapter.ok=false;
+  const auto frozen=adapter.raw;
+  std::vector<const DRW_RawDxfObject*> expectedFrames{&frozen};
+  const dxfRW::DxfObjectsWriteView outside{{},DRW::AC1027,binary,{},dxfRW::DxfCompatibilityProfile::StandaloneSafe};
+  if(writer.inspectDxfRawMaterialRecords(outside,expectedFrames))return 46;
+  unsigned inspected=0;
+  if(!writer.setDxfObjectsWriteInspector([&](const auto& view){++inspected;return writer.inspectDxfRawMaterialRecords(view,expectedFrames);}))return 47;
+  if(!writer.write(&adapter,DRW::AC1027,binary)||!adapter.ok||inspected!=1u){std::cerr<<"raw retry failed\n";return 1;}
+  {std::ofstream f(dest);f<<"prior";}
+  adapter.raw.groups.back()=DRW_Variant(94,62);
+  if(adapter.raw.hasRawValues)adapter.raw.rawValues.back()="62";
+  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 48;
+  adapter.raw=frozen;
+  if(!writer.write(&adapter,DRW::AC1027,binary))return 49;
+  {std::ofstream f(dest);f<<"prior";}
+  expectedFrames.push_back(&frozen);
+  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 50;
+  expectedFrames.pop_back();
+  if(!writer.write(&adapter,DRW::AC1027,binary))return 51;
+  {std::ofstream f(dest);f<<"prior";}
+  auto wrongSource=frozen;wrongSource.m_version=DRW::AC1024;expectedFrames[0]=&wrongSource;
+  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 78;
+  wrongSource=frozen;wrongSource.name="OTHER";
+  if(writer.write(&adapter,DRW::AC1027,binary)||bytes(dest)!="prior")return 79;
+  expectedFrames[0]=&frozen;
+  if(!writer.write(&adapter,DRW::AC1027,binary))return 80;
+  Reader reread;dxfRW check(destName.c_str());if(!check.read(&reread,false)||reread.materials.size()!=1u||!reread.materials[0].requiresRawDxfMaterialReplay())return 1;
+  std::vector<int> actual;for(const auto& g:reread.raw[0].groups)actual.push_back(g.code());
+  const std::vector<int> expected={5,102,330,102,330,100,1,71,91,72,273,94};if(actual!=expected
+    ||reread.raw[0].groups[7].i_val()!=1||reread.raw[0].groups[9].i_val()!=1
+    ||reread.raw[0].groups[10].i_val()!=1||reread.raw[0].groups[11].i_val()!=63
+    ||reread.materials[0].m_diffuseColorValue!=0xC2FFFFFFu)return 1;
+  const auto dwgPath=dir/"out.dwg";{std::ofstream f(dwgPath);f<<"prior dwg";}
+  const auto dwgName=dwgPath.string();dwgRW dwg(dwgName.c_str());DwgWriter dwgAdapter(dwg);dwgAdapter.value=original;
+  if(dwg.write(&dwgAdapter,DRW::AC1027,true)||!dwgAdapter.registered||dwgAdapter.written||bytes(dwgPath)!="prior dwg")return 1;
+  // A fresh manually authored MATERIAL has no qualified modern DWG body.
+  // Exercise same-writer correction using the supported legacy codec instead.
+  dwgAdapter.registered=dwgAdapter.written=false;
+  if(dwg.write(&dwgAdapter,DRW::AC1018,true)||!dwgAdapter.registered||dwgAdapter.written||bytes(dwgPath)!="prior dwg")return 1;
+  dwgAdapter.value.reset();dwgAdapter.value.handle=0xF000u;dwgAdapter.value.m_name="corrected";
+  dwgAdapter.registered=dwgAdapter.written=false;
+  if(!dwg.write(&dwgAdapter,DRW::AC1018,true)||!dwgAdapter.registered||!dwgAdapter.written){std::cerr<<"DWG retry failed\n";return 1;}
+  if(!source(inputPath,binary,13,"ByBlock"))return 33;
+  Reader ac1032;dxfRW ac1032Reader(inputName.c_str());
+  if(!ac1032Reader.read(&ac1032,false)||ac1032.materials.size()!=2u
+     ||ac1032.raw.size()!=2u||!ac1032.materials.front().requiresRawDxfMaterialReplay()
+     ||!ac1032.materials.front().m_hasChannelFlags
+     ||ac1032.materials.front().m_channelFlags!=63
+     ||!ac1032.materials.back().requiresRawDxfMaterialReplay()
+     ||ac1032.raw.front().groups.size()!=11u
+     ||ac1032.raw.back().groups.size()!=8u
+     ||ac1032.raw.back().groups.back().code()!=1000
+     ||std::string(ac1032.raw.back().groups.back().c_str())!="raw-tail")return 34;
+  LegacyReader ac1032Legacy;
+  if(ac1032Reader.read(&ac1032Legacy,false)||ac1032Legacy.materialCallbacks
+     ||ac1032Legacy.rawCallbacks)return 42;
+  Reader ac1032Disabled;ac1032Disabled.enabled=false;
+  if(ac1032Reader.read(&ac1032Disabled,false)||!ac1032Disabled.materials.empty()
+     ||!ac1032Disabled.raw.empty())return 43;
+  ac1032Disabled.enabled=true;
+  if(!ac1032Reader.read(&ac1032Disabled,false)||ac1032Disabled.materials.size()!=2u
+     ||ac1032Disabled.raw.size()!=2u
+     ||!ac1032Disabled.materials.front().requiresRawDxfMaterialReplay())return 44;
+  const std::vector<int> ac1032Expected={5,102,360,102,102,330,102,330,100,1,94};
+  std::vector<int> ac1032Observed;
+  for(const auto& group:ac1032.raw.front().groups)ac1032Observed.push_back(group.code());
+  if(ac1032Observed!=ac1032Expected||ac1032.raw.front().groups.back().i_val()!=63)return 35;
+  const auto ac1032Dest=dir/(binary?"ac1032-out-binary.dxf":"ac1032-out-ascii.dxf");
+  {std::ofstream f(ac1032Dest);f<<"sentinel";}
+  const auto ac1032DestName=ac1032Dest.string();dxfRW ac1032Writer(ac1032DestName.c_str());
+  DxfWriter ac1032Adapter(ac1032Writer);ac1032Adapter.value=ac1032.materials.front();
+  ac1032Adapter.raw=ac1032.raw.front();
+  if(ac1032Writer.write(&ac1032Adapter,DRW::AC1032,binary)||ac1032Adapter.ok||bytes(ac1032Dest)!="sentinel")return 36;
+  ac1032Adapter.useRaw=true;
+  if(!ac1032Writer.write(&ac1032Adapter,DRW::AC1032,binary)||!ac1032Adapter.ok)return 37;
+  Reader ac1032Readback;dxfRW ac1032Check(ac1032DestName.c_str());
+  if(!ac1032Check.read(&ac1032Readback,false)||ac1032Readback.materials.size()!=1u
+     ||ac1032Readback.raw.size()!=1u
+     ||!ac1032Readback.materials.front().requiresRawDxfMaterialReplay()
+     ||ac1032Readback.raw.front().groups.size()!=11u)return 38;
+  const auto tailDest=dir/(binary?"ac1032-tail-binary.dxf":"ac1032-tail-ascii.dxf");
+  {std::ofstream f(tailDest);f<<"sentinel";}
+  const auto tailDestName=tailDest.string();dxfRW tailWriter(tailDestName.c_str());
+  DxfWriter tailAdapter(tailWriter);tailAdapter.value=ac1032.materials.back();
+  tailAdapter.raw=ac1032.raw.back();
+  if(tailWriter.write(&tailAdapter,DRW::AC1032,binary)||tailAdapter.ok||bytes(tailDest)!="sentinel")return 39;
+  tailAdapter.useRaw=true;
+  if(!tailWriter.write(&tailAdapter,DRW::AC1032,binary)||!tailAdapter.ok)return 40;
+  Reader tailReadback;dxfRW tailCheck(tailDestName.c_str());
+  if(!tailCheck.read(&tailReadback,false)||tailReadback.materials.size()!=1u
+     ||tailReadback.raw.size()!=1u
+     ||!tailReadback.materials.front().requiresRawDxfMaterialReplay()
+     ||tailReadback.raw.front().groups.size()!=8u
+     ||tailReadback.raw.front().groups.back().code()!=1000
+     ||std::string(tailReadback.raw.front().groups.back().c_str())!="raw-tail")return 41;
+ }
+ for(bool binary:{false,true}){
+  const auto inputPath=dir/(binary?"minimal-channel-binary.dxf":"minimal-channel-ascii.dxf");
+  if(!minimalChannelSource(inputPath,binary))return 62;
+  const auto inputName=inputPath.string();dxfRW input(inputName.c_str());
+  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 63;
+  Reader disabled;disabled.enabled=false;
+  if(input.read(&disabled,false)||!disabled.materials.empty()||!disabled.raw.empty())return 64;
+  disabled.enabled=true;
+  if(!input.read(&disabled,false)||disabled.materials.size()!=1u||disabled.raw.size()!=1u
+     ||!disabled.materials.front().requiresRawDxfMaterialReplay()
+     ||!disabled.materials.front().m_hasChannelFlags||disabled.materials.front().m_channelFlags!=63)return 65;
+  if(!minimalChannelSource(inputPath,binary,false))return 114;
+  LegacyReader versionlessLegacy;
+  if(input.read(&versionlessLegacy,false)||versionlessLegacy.materialCallbacks||versionlessLegacy.rawCallbacks)return 115;
+  Reader versionlessDisabled;versionlessDisabled.enabled=false;
+  if(input.read(&versionlessDisabled,false)||!versionlessDisabled.materials.empty()||!versionlessDisabled.raw.empty())return 116;
+  versionlessDisabled.enabled=true;
+  if(!input.read(&versionlessDisabled,false)||versionlessDisabled.materials.size()!=1u||versionlessDisabled.raw.size()!=1u
+     ||input.getSourceVersion()!=DRW::UNKNOWNV||versionlessDisabled.raw.front().m_version!=DRW::UNKNOWNV
+     ||!versionlessDisabled.materials.front().requiresRawDxfMaterialReplay()
+     ||versionlessDisabled.materials.front().m_hasChannelFlags
+     ||versionlessDisabled.raw.front().groups.back().code()!=94
+     ||versionlessDisabled.raw.front().groups.back().i_val()!=63)return 117;
+  const auto output=dir/(binary?"versionless-out-binary.dxf":"versionless-out-ascii.dxf");
+  {std::ofstream f(output);f<<"sentinel";}
+  dxfRW writer(output.string().c_str());DxfWriter adapter(writer);adapter.value=versionlessDisabled.materials.front();
+  if(writer.write(&adapter,DRW::AC1021,binary)||adapter.ok||bytes(output)!="sentinel")return 118;
+  if(!minimalChannelSource(inputPath,binary,false,true))return 119;
+  Reader malformed;
+  if(input.read(&malformed,false)||!malformed.materials.empty()||!malformed.raw.empty())return 120;
+  if(!minimalChannelSource(inputPath,binary,false))return 121;
+  if(!input.read(&malformed,false)||malformed.materials.size()!=1u||malformed.raw.size()!=1u)return 122;
+ }
+ for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027}){
+  const char* name=version==DRW::AC1024?"AC1024":"AC1027";
+  const auto inputPath=dir/(binary?"minimal-later-binary.dxf":"minimal-later-ascii.dxf");
+  const auto inputName=inputPath.string();dxfRW input(inputName.c_str());
+  if(!minimalChannelSource(inputPath,binary,true,false,name))return 130;
+  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 131;
+  Reader disabled;disabled.enabled=false;if(input.read(&disabled,false)||!disabled.materials.empty()||!disabled.raw.empty())return 132;
+  disabled.enabled=true;
+  if(!input.read(&disabled,false)||disabled.materials.size()!=1u||disabled.raw.size()!=1u
+     ||!disabled.materials.front().requiresRawDxfMaterialReplay()||disabled.materials.front().m_hasChannelFlags
+     ||disabled.raw.front().m_version!=version||disabled.raw.front().groups.size()!=5u
+     ||disabled.raw.front().groups.back().code()!=94||disabled.raw.front().groups.back().i_val()!=63)return 133;
+  const auto output=dir/(binary?"minimal-later-output-binary.dxf":"minimal-later-output-ascii.dxf");
+  {std::ofstream f(output);f<<"sentinel";}
+  dxfRW writer(output.string().c_str());DxfWriter adapter(writer);adapter.value=disabled.materials.front();adapter.raw=disabled.raw.front();
+  if(writer.write(&adapter,version,binary)||adapter.ok||bytes(output)!="sentinel")return 134;
+  adapter.useRaw=true;
+  if(!writer.write(&adapter,version,binary)||!adapter.ok)return 135;
+  Reader reread;dxfRW check(output.string().c_str());
+  if(!check.read(&reread,false)||reread.raw.size()!=1u||reread.materials.size()!=1u
+     ||reread.materials.front().m_hasChannelFlags||reread.raw.front().groups.back().i_val()!=63)return 136;
+  if(!writer.write(&adapter,version,!binary)||!adapter.ok)return 142;
+  Reader otherEncoding;dxfRW checkOther(output.string().c_str());
+  if(!checkOther.read(&otherEncoding,false)||otherEncoding.raw.size()!=1u||otherEncoding.materials.size()!=1u
+     ||otherEncoding.materials.front().m_hasChannelFlags||otherEncoding.raw.front().groups.back().i_val()!=63)return 143;
+  {std::ofstream f(output);f<<"sentinel";}
+  if(writer.write(&adapter,version==DRW::AC1024?DRW::AC1027:DRW::AC1024,binary)||bytes(output)!="sentinel")return 137;
+  for(int mode:{0,1}){
+   if(!minimalChannelSource(inputPath,binary,true,mode==1,name,mode==0?62:63))return 138;
+   Reader bad;if(input.read(&bad,false)||!bad.materials.empty()||!bad.raw.empty())return 139;
+   if(!minimalChannelSource(inputPath,binary,true,false,name))return 140;
+   Reader retry;if(!input.read(&retry,false)||retry.materials.size()!=1u||retry.raw.size()!=1u)return 141;
+  }
+ }
+ for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032}){
+  const auto inputPath=dir/(binary?"ezdxf-binary.dxf":"ezdxf-ascii.dxf");
+  const auto inputName=inputPath.string();dxfRW input(inputName.c_str());Reader sink;
+  for(int mode:{1,2,3,4,5,6,10,7,8,9,0}){
+   const char* versionName=version==DRW::AC1024?"AC1024":version==DRW::AC1027?"AC1027":"AC1032";
+   if(!ezdxfDefaultSource(inputPath,binary,mode,"1F",versionName))return 45;
+   sink.materials.clear();sink.raw.clear();const bool ok=input.read(&sink,false);
+   if((mode>=1&&mode<=6)||mode==10){if(ok||!sink.materials.empty()||!sink.raw.empty())return 46;continue;}
+   if(!ok||sink.materials.size()!=1u||sink.raw.size()!=1u
+      ||!sink.materials[0].requiresRawDxfMaterialReplay()
+      ||sink.materials[0].m_hasSpecularColorMethod
+      ||sink.materials[0].m_hasChannelFlags
+      ||sink.raw[0].groups.size()!=61u||sink.raw[0].groups[20].code()!=73
+      ||sink.raw[0].groups[20].i_val()!=(mode==7?1:0)||sink.raw[0].groups.back().i_val()!=63)return 47;
+  }
+  LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 48;
+  Reader disabled;disabled.enabled=false;if(input.read(&disabled,false)||!disabled.raw.empty())return 49;
+  disabled.enabled=true;if(!input.read(&disabled,false)||disabled.materials.size()!=1u)return 50;
+  DwgProbe probe;static_cast<DRW_Material&>(probe)=sink.materials[0];dwgBufferW data,strings,handles;
+  if(probe.encodeDwg(DRW::AC1024,&data,&strings,&handles)
+     ||!data.data().empty()||!strings.data().empty()||!handles.data().empty())return 61;
+  const auto dest=dir/(binary?"ezdxf-out-binary.dxf":"ezdxf-out-ascii.dxf");
+  {std::ofstream f(dest);f<<"prior";}
+  const auto destName=dest.string();dxfRW writer(destName.c_str());DxfWriter adapter(writer);
+  adapter.value=sink.materials[0];adapter.raw=sink.raw[0];
+  // 1F is the source material's handle but the writer reserves it for the
+  // model-space BLOCK_RECORD; move the source identity before raw replay.
+  writer.setHandleRemap({{0x1Fu,0xF000u}});
+  if(writer.write(&adapter,version,binary)||adapter.ok||bytes(dest)!="prior")return 51;
+  const auto sourceFrame=adapter.raw;
+  const std::vector<const DRW_RawDxfObject*> selected{&sourceFrame};
+  if(!writer.setDxfObjectsWriteInspector([&](const auto& view){return writer.inspectDxfRawMaterialRecords(view,selected);}))return 76;
+  adapter.useRaw=true;adapter.ok=false;
+  if(!writer.write(&adapter,version,binary)||!adapter.ok){
+   const auto diagnostic=writer.getLastDiagnostic();
+   std::cerr<<"raw retry: "<<diagnostic.code<<": "<<diagnostic.message<<'\n';return 52;
+  }
+  Reader reread;dxfRW check(destName.c_str());
+  if(!check.read(&reread,false)||reread.raw.size()!=1u
+     ||reread.raw[0].groups.size()!=61u||reread.raw[0].groups[20].code()!=73
+     ||reread.raw[0].groups[20].i_val()!=0||!reread.materials[0].requiresRawDxfMaterialReplay())return 53;
+  for(std::size_t index=0;index<sink.raw[0].groups.size();++index){
+   const auto& a=sink.raw[0].groups[index];const auto& b=reread.raw[0].groups[index];
+   if(a.code()!=b.code()||a.type()!=b.type())return 54;
+   if(index==0){if(std::string(b.c_str())!="F000")return 55;continue;}
+   if(a.type()==DRW_Variant::STRING&&std::string(a.c_str())!=std::string(b.c_str()))return 56;
+   if(a.type()==DRW_Variant::INTEGER&&a.i_val()!=b.i_val())return 57;
+   if(a.type()==DRW_Variant::DOUBLE&&a.d_val()!=b.d_val())return 58;
+  }
+  {std::ofstream f(dest);f<<"prior version";}
+  adapter.ok=false;
+  if(writer.write(&adapter,version==DRW::AC1024?DRW::AC1027:DRW::AC1024,binary)||adapter.ok||bytes(dest)!="prior version")return 59;
+  adapter.ok=false;
+  if(!writer.write(&adapter,version,binary)||!adapter.ok)return 60;
+ }
+ const int graphResult = testSparseMaterialGraphProfiles(dir);
+ if (graphResult != 0) return graphResult;
  return 0;
 }
