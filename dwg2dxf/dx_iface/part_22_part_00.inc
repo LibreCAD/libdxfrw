@@ -790,6 +790,138 @@ bool dx_iface::hasUnchangedDwgModelDocViewStyleOutputSources() const noexcept {
     }
 }
 
+namespace {
+template <typename MapHandle, typename ReactorsMatch>
+bool inspectMappedDetailViewStyle(const DRW_DetailViewStyle& source,
+        const DRW_DetailViewStyle& actual, std::uint32_t handle,
+        const std::map<std::uint32_t, std::uint32_t>& owners,
+        const MapHandle& mapHandle,
+        const ReactorsMatch& reactorsMatch) {
+    DRW_DetailViewStyle expected = source;
+    std::uint32_t owner = 0u, xdict = 0u;
+    if (!mapHandle(owners.at(handle), owner)
+        || !mapHandle(source.xDictHandle, xdict)
+        || !mapHandle(expected.m_identifierStyleHandle,
+                      expected.m_identifierStyleHandle)
+        || !mapHandle(expected.m_viewLabelTextStyleHandle,
+                      expected.m_viewLabelTextStyleHandle)
+        || !mapHandle(expected.m_boundaryLineTypeHandle,
+                      expected.m_boundaryLineTypeHandle)
+        || !mapHandle(expected.m_connectionLineTypeHandle,
+                      expected.m_connectionLineTypeHandle)
+        || !mapHandle(expected.m_borderLineTypeHandle,
+                      expected.m_borderLineTypeHandle))
+        return false;
+    expected.handle = handle;
+    expected.parentHandle = owner;
+    expected.xDictHandle = xdict;
+    expected.m_colorCmc = {};
+    const std::array<int*, 6> colors{{
+        &expected.m_identifierColor,
+        &expected.m_arrowSymbolColor,
+        &expected.m_boundaryLineColor,
+        &expected.m_viewLabelTextColor,
+        &expected.m_connectionLineColor,
+        &expected.m_borderLineColor}};
+    const std::array<int, 6> sourceColors{{
+        source.m_identifierColor,
+        source.m_arrowSymbolColor,
+        source.m_boundaryLineColor,
+        source.m_viewLabelTextColor,
+        source.m_connectionLineColor,
+        source.m_borderLineColor}};
+    for (std::size_t index = 0u;
+         index < colors.size(); ++index)
+        if (!viewStyleCmcProjectsToDxfAci(
+                source.m_colorCmc[index],
+                sourceColors[index]))
+            return false;
+        else
+            *colors[index] = viewStyleDxfAciValue(
+                source.m_colorCmc[index],
+                sourceColors[index]);
+    const bool payload = detailViewStylePayloadEqual(
+        expected, actual);
+    const bool identity = actual.handle == expected.handle
+        && actual.parentHandle == expected.parentHandle
+        && actual.xDictHandle == expected.xDictHandle
+        && reactorsMatch(source.reactorHandles,
+                         actual.reactorHandles);
+    if (!payload || !identity) {
+        DRW_DBG("ModelDocViewStyle detail body fields mismatch handle=");
+        DRW_DBGH(handle); DRW_DBG(" payload/identity=");
+        DRW_DBG(payload ? 1 : 0); DRW_DBG("/");
+        DRW_DBG(identity ? 1 : 0); DRW_DBG("\n");
+    }
+    return payload && identity;
+}
+
+template <typename MapHandle, typename ReactorsMatch>
+bool inspectMappedSectionViewStyle(const DRW_SectionViewStyle& source,
+        const DRW_SectionViewStyle& actual, std::uint32_t handle,
+        const std::map<std::uint32_t, std::uint32_t>& owners,
+        const MapHandle& mapHandle,
+        const ReactorsMatch& reactorsMatch) {
+    DRW_SectionViewStyle expected = source;
+    std::uint32_t owner = 0u, xdict = 0u;
+    if (!mapHandle(owners.at(handle), owner)
+        || !mapHandle(source.xDictHandle, xdict)
+        || !mapHandle(expected.m_identifierStyleHandle,
+                      expected.m_identifierStyleHandle)
+        || !mapHandle(expected.m_viewLabelTextStyleHandle,
+                      expected.m_viewLabelTextStyleHandle)
+        || !mapHandle(expected.m_planeLineTypeHandle,
+                      expected.m_planeLineTypeHandle)
+        || !mapHandle(expected.m_bendLineTypeHandle,
+                      expected.m_bendLineTypeHandle))
+        return false;
+    expected.handle = handle;
+    expected.parentHandle = owner;
+    expected.xDictHandle = xdict;
+    expected.m_colorCmc = {};
+    std::array<int*, 7> colors{{
+        &expected.m_identifierColor,
+        &expected.m_arrowSymbolColor,
+        &expected.m_planeLineColor,
+        &expected.m_bendLineColor,
+        &expected.m_viewLabelTextColor,
+        &expected.m_hatchColor,
+        &expected.m_hatchBackgroundColor}};
+    const std::array<int, 7> sourceColors{{
+        source.m_identifierColor,
+        source.m_arrowSymbolColor,
+        source.m_planeLineColor,
+        source.m_bendLineColor,
+        source.m_viewLabelTextColor,
+        source.m_hatchColor,
+        source.m_hatchBackgroundColor}};
+    for (std::size_t index = 0u;
+         index < colors.size(); ++index)
+        if (!viewStyleCmcProjectsToDxfAci(
+                source.m_colorCmc[index],
+                sourceColors[index]))
+            return false;
+        else
+            *colors[index] = viewStyleDxfAciValue(
+                source.m_colorCmc[index],
+                sourceColors[index]);
+    const bool payload = sectionViewStylePayloadEqual(
+        expected, actual);
+    const bool identity = actual.handle == expected.handle
+        && actual.parentHandle == expected.parentHandle
+        && actual.xDictHandle == expected.xDictHandle
+        && reactorsMatch(source.reactorHandles,
+                         actual.reactorHandles);
+    if (!payload || !identity) {
+        DRW_DBG("ModelDocViewStyle section body fields mismatch handle=");
+        DRW_DBGH(handle); DRW_DBG(" payload/identity=");
+        DRW_DBG(payload ? 1 : 0); DRW_DBG("/");
+        DRW_DBG(identity ? 1 : 0); DRW_DBG("\n");
+    }
+    return payload && identity;
+}
+} // namespace
+
 bool dx_iface::inspectDwgModelDocViewStylesOutput(
         const dxfRW::DxfObjectsWriteView& view) noexcept {
     m_dwgModelDocViewStylesInspected = false;
@@ -1100,63 +1232,10 @@ bool dx_iface::inspectDwgModelDocViewStylesOutput(
                     const DRW_DetailViewStyle& source = *detail->second;
                     const bool decoded = decoder.decodeRecord<DRW_DetailViewStyle>(
                         body, [&](const DRW_DetailViewStyle& actual) {
-                            DRW_DetailViewStyle expected = source;
-                            std::uint32_t owner = 0u, xdict = 0u;
-                            if (!mapHandle(detailOwners.at(shape.handle), owner)
-                                || !mapHandle(source.xDictHandle, xdict)
-                                || !mapHandle(expected.m_identifierStyleHandle,
-                                              expected.m_identifierStyleHandle)
-                                || !mapHandle(expected.m_viewLabelTextStyleHandle,
-                                              expected.m_viewLabelTextStyleHandle)
-                                || !mapHandle(expected.m_boundaryLineTypeHandle,
-                                              expected.m_boundaryLineTypeHandle)
-                                || !mapHandle(expected.m_connectionLineTypeHandle,
-                                              expected.m_connectionLineTypeHandle)
-                                || !mapHandle(expected.m_borderLineTypeHandle,
-                                              expected.m_borderLineTypeHandle))
-                                return false;
-                            expected.handle = shape.handle;
-                            expected.parentHandle = owner;
-                            expected.xDictHandle = xdict;
-                            expected.m_colorCmc = {};
-                            const std::array<int*, 6> colors{{
-                                &expected.m_identifierColor,
-                                &expected.m_arrowSymbolColor,
-                                &expected.m_boundaryLineColor,
-                                &expected.m_viewLabelTextColor,
-                                &expected.m_connectionLineColor,
-                                &expected.m_borderLineColor}};
-                            const std::array<int, 6> sourceColors{{
-                                source.m_identifierColor,
-                                source.m_arrowSymbolColor,
-                                source.m_boundaryLineColor,
-                                source.m_viewLabelTextColor,
-                                source.m_connectionLineColor,
-                                source.m_borderLineColor}};
-                            for (std::size_t index = 0u;
-                                 index < colors.size(); ++index)
-                                if (!viewStyleCmcProjectsToDxfAci(
-                                        source.m_colorCmc[index],
-                                        sourceColors[index]))
-                                    return false;
-                                else
-                                    *colors[index] = viewStyleDxfAciValue(
-                                        source.m_colorCmc[index],
-                                        sourceColors[index]);
-                            const bool payload = detailViewStylePayloadEqual(
-                                expected, actual);
-                            const bool identity = actual.handle == expected.handle
-                                && actual.parentHandle == expected.parentHandle
-                                && actual.xDictHandle == expected.xDictHandle
-                                && reactorsMatch(source.reactorHandles,
-                                                 actual.reactorHandles);
-                            if (!payload || !identity) {
-                                DRW_DBG("ModelDocViewStyle detail body fields mismatch handle=");
-                                DRW_DBGH(shape.handle); DRW_DBG(" payload/identity=");
-                                DRW_DBG(payload ? 1 : 0); DRW_DBG("/");
-                                DRW_DBG(identity ? 1 : 0); DRW_DBG("\n");
-                            }
-                            return payload && identity;
+                            return inspectMappedDetailViewStyle(
+                                source, actual, shape.handle,
+                                detailOwners, mapHandle,
+                                reactorsMatch);
                         });
                     if (!decoded) {
                         DRW_DBG("ModelDocViewStyle detail body decode failed handle=");
@@ -1171,63 +1250,10 @@ bool dx_iface::inspectDwgModelDocViewStylesOutput(
                     const DRW_SectionViewStyle& source = *section->second;
                     const bool decoded = decoder.decodeRecord<DRW_SectionViewStyle>(
                         body, [&](const DRW_SectionViewStyle& actual) {
-                            DRW_SectionViewStyle expected = source;
-                            std::uint32_t owner = 0u, xdict = 0u;
-                            if (!mapHandle(sectionOwners.at(shape.handle), owner)
-                                || !mapHandle(source.xDictHandle, xdict)
-                                || !mapHandle(expected.m_identifierStyleHandle,
-                                              expected.m_identifierStyleHandle)
-                                || !mapHandle(expected.m_viewLabelTextStyleHandle,
-                                              expected.m_viewLabelTextStyleHandle)
-                                || !mapHandle(expected.m_planeLineTypeHandle,
-                                              expected.m_planeLineTypeHandle)
-                                || !mapHandle(expected.m_bendLineTypeHandle,
-                                              expected.m_bendLineTypeHandle))
-                                return false;
-                            expected.handle = shape.handle;
-                            expected.parentHandle = owner;
-                            expected.xDictHandle = xdict;
-                            expected.m_colorCmc = {};
-                            std::array<int*, 7> colors{{
-                                &expected.m_identifierColor,
-                                &expected.m_arrowSymbolColor,
-                                &expected.m_planeLineColor,
-                                &expected.m_bendLineColor,
-                                &expected.m_viewLabelTextColor,
-                                &expected.m_hatchColor,
-                                &expected.m_hatchBackgroundColor}};
-                            const std::array<int, 7> sourceColors{{
-                                source.m_identifierColor,
-                                source.m_arrowSymbolColor,
-                                source.m_planeLineColor,
-                                source.m_bendLineColor,
-                                source.m_viewLabelTextColor,
-                                source.m_hatchColor,
-                                source.m_hatchBackgroundColor}};
-                            for (std::size_t index = 0u;
-                                 index < colors.size(); ++index)
-                                if (!viewStyleCmcProjectsToDxfAci(
-                                        source.m_colorCmc[index],
-                                        sourceColors[index]))
-                                    return false;
-                                else
-                                    *colors[index] = viewStyleDxfAciValue(
-                                        source.m_colorCmc[index],
-                                        sourceColors[index]);
-                            const bool payload = sectionViewStylePayloadEqual(
-                                expected, actual);
-                            const bool identity = actual.handle == expected.handle
-                                && actual.parentHandle == expected.parentHandle
-                                && actual.xDictHandle == expected.xDictHandle
-                                && reactorsMatch(source.reactorHandles,
-                                                 actual.reactorHandles);
-                            if (!payload || !identity) {
-                                DRW_DBG("ModelDocViewStyle section body fields mismatch handle=");
-                                DRW_DBGH(shape.handle); DRW_DBG(" payload/identity=");
-                                DRW_DBG(payload ? 1 : 0); DRW_DBG("/");
-                                DRW_DBG(identity ? 1 : 0); DRW_DBG("\n");
-                            }
-                            return payload && identity;
+                            return inspectMappedSectionViewStyle(
+                                source, actual, shape.handle,
+                                sectionOwners, mapHandle,
+                                reactorsMatch);
                         });
                     if (!decoded) {
                         DRW_DBG("ModelDocViewStyle section body decode failed handle=");
