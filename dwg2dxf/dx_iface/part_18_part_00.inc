@@ -894,6 +894,134 @@ bool dx_iface::finalizeDwgAssociativeVariables() const noexcept {
     return true;
 }
 
+namespace {
+template <typename IsDimensionDependency, typename CompletePrefix,
+          typename Reject>
+bool validateDynamicParameterDependencies(
+        dx_data* cData,
+        const std::unordered_map<std::uint32_t,
+            const DRW_AssociativeObject*>& associativeByHandle,
+        bool selectedGraph, const std::unordered_set<std::uint32_t>& selected,
+        const IsDimensionDependency& isDimensionDependency,
+        const CompletePrefix& completePrefix, const Reject& reject) {
+    std::size_t dynamicDependencyCount = 0u;
+    std::unordered_set<std::uint32_t> dynamicDependencyBodies;
+    for (const DRW_AssociativeObject& dependency :
+         cData->dwgAssociativeObjects) {
+        if (!asciiIdentifierEquals(dependency.m_recordName,
+                                   "ACDBASSOCDEPENDENCY")
+            || isDimensionDependency(dependency)
+            || (selectedGraph
+                && selected.count(dependency.handle) == 0u))
+            continue;
+        const auto body = std::find_if(
+            cData->dynamicBlockObjects.begin(),
+            cData->dynamicBlockObjects.end(),
+            [&dependency](const DRW_DynamicBlockObject& candidate) {
+                return candidate.handle
+                        == dependency.m_dependencyBodyHandle;
+            });
+        const auto parameter = std::find_if(
+            cData->dynamicBlockObjects.begin(),
+            cData->dynamicBlockObjects.end(),
+            [&dependency](const DRW_DynamicBlockObject& candidate) {
+                return candidate.handle == dependency.m_dependencyHandle;
+            });
+        const auto owner = associativeByHandle.find(
+            static_cast<std::uint32_t>(dependency.parentHandle));
+        const bool parameterProfile =
+            parameter != cData->dynamicBlockObjects.end()
+            && parameter->m_bodyFullyDecoded
+            && parameter->m_evalExprParsed
+            && parameter->m_elementParsed
+            && (parameter->m_kind
+                    == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter
+                || parameter->m_kind
+                    == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter);
+        const bool bodyProfile =
+            body != cData->dynamicBlockObjects.end()
+            && body->m_kind
+                == DRW_DynamicBlockObject::Kind::ParameterDependencyBody
+            && body->m_recordName == "BLOCKPARAMDEPENDENCYBODY"
+            && body->m_bodyFullyDecoded
+            && body->parentHandle == dependency.handle
+            && body->m_adbVersion == 1
+            && body->m_dimensionBaseVersion == 1
+            && body->m_classVersion == 0
+            && !body->m_dependencyName.empty()
+            && body->xDictHandle == 0u
+            && body->appData.empty()
+            && body->extData.empty()
+            && body->reactorHandles.empty();
+        const std::size_t bodyOwners = static_cast<std::size_t>(
+            std::count_if(cData->dwgAssociativeObjects.begin(),
+                cData->dwgAssociativeObjects.end(), [&dependency](
+                    const DRW_AssociativeObject& candidate) {
+                    return candidate.m_dependencyBodyHandle
+                        == dependency.m_dependencyBodyHandle;
+                }));
+        const bool ownerProfile = dependency.parentHandle
+                <= (std::numeric_limits<std::uint32_t>::max)()
+            && owner != associativeByHandle.end()
+            && asciiIdentifierEquals(owner->second->m_recordName,
+                "ACDBASSOC2DCONSTRAINTGROUP")
+            && owner->second->m_constraintActionsParsed
+            && std::count(owner->second->m_constraintActions.begin(),
+                owner->second->m_constraintActions.end(),
+                dependency.handle) == 1;
+        const std::array<std::uint32_t, 3> links{{
+            dependency.m_readDependencyHandle,
+            dependency.m_writeDependencyHandle,
+            dependency.m_dependencyNodeHandle}};
+        const bool linksProfile = std::all_of(links.begin(), links.end(),
+            [&associativeByHandle, &dependency](std::uint32_t handle) {
+                if (handle == 0u)
+                    return true;
+                const auto peer = associativeByHandle.find(handle);
+                return peer != associativeByHandle.end()
+                    && asciiIdentifierEquals(
+                        peer->second->m_recordName,
+                        "ACDBASSOCDEPENDENCY")
+                    && peer->second->m_dependencyHandle
+                        == dependency.m_dependencyHandle;
+            });
+        if (dependency.tType != DRW::ASSOCIATIVEOBJECT
+            || !dependency.m_dependencyFieldsParsed
+            || !dependency.m_dependencyWireComplete
+            || dependency.m_classVersion != 1u
+            || dependency.m_status != 0
+            || dependency.m_dependencyOrder != 0
+            || dependency.m_dependencyIsRead
+            || !dependency.m_dependencyIsWrite
+            || dependency.m_dependencyIsAttachedToObject
+            || !dependency.m_dependencyIsDelegatingToOwningAction
+            || dependency.m_dependencyHandle == 0u
+            || dependency.m_dependencyHandle == DRW::NoHandle
+            || dependency.m_dependencyBodyHandle == 0u
+            || dependency.m_dependencyBodyHandle == DRW::NoHandle
+            || dependency.m_dependencyNamePresent
+            || !dependency.m_dependencyName.empty()
+            || dependency.xDictHandle != 0u
+            || !dependency.appData.empty()
+            || !dependency.extData.empty()
+            || !dependency.reactorHandles.empty()
+            || dependency.m_prefixStatuses.size() != 1u
+            || !completePrefix(dependency,
+                DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency,
+                1u, 4u, 0u, 0)
+            || !parameterProfile || !bodyProfile || bodyOwners != 1u
+            || !ownerProfile || !linksProfile
+            || !dynamicDependencyBodies.insert(
+                dependency.m_dependencyBodyHandle).second)
+            return reject("non-dimension dependency is outside the decoded AC1024 dynamic-parameter profile");
+        ++dynamicDependencyCount;
+    }
+    if (dynamicDependencyCount != dynamicDependencyBodies.size())
+        return reject("dynamic parameter dependency bodies are not uniquely owned");
+    return true;
+}
+} // namespace
+
 bool dx_iface::prepareDwgAssociativeDimensionDependencies(
         DRW::Version version, bool binary, bool debug) noexcept {
     const auto reject = [debug](const char* reason) {
@@ -1040,120 +1168,10 @@ bool dx_iface::prepareDwgAssociativeDimensionDependencies(
             return body != associativeByHandle.end()
                 && isDimensionBodyName(body->second->m_recordName);
         };
-        std::size_t dynamicDependencyCount = 0u;
-        std::unordered_set<std::uint32_t> dynamicDependencyBodies;
-        for (const DRW_AssociativeObject& dependency :
-             cData->dwgAssociativeObjects) {
-            if (!asciiIdentifierEquals(dependency.m_recordName,
-                                       "ACDBASSOCDEPENDENCY")
-                || isDimensionDependency(dependency)
-                || (selectedGraph
-                    && selected.count(dependency.handle) == 0u))
-                continue;
-            const auto body = std::find_if(
-                cData->dynamicBlockObjects.begin(),
-                cData->dynamicBlockObjects.end(),
-                [&dependency](const DRW_DynamicBlockObject& candidate) {
-                    return candidate.handle
-                            == dependency.m_dependencyBodyHandle;
-                });
-            const auto parameter = std::find_if(
-                cData->dynamicBlockObjects.begin(),
-                cData->dynamicBlockObjects.end(),
-                [&dependency](const DRW_DynamicBlockObject& candidate) {
-                    return candidate.handle == dependency.m_dependencyHandle;
-                });
-            const auto owner = associativeByHandle.find(
-                static_cast<std::uint32_t>(dependency.parentHandle));
-            const bool parameterProfile =
-                parameter != cData->dynamicBlockObjects.end()
-                && parameter->m_bodyFullyDecoded
-                && parameter->m_evalExprParsed
-                && parameter->m_elementParsed
-                && (parameter->m_kind
-                        == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter
-                    || parameter->m_kind
-                        == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter);
-            const bool bodyProfile =
-                body != cData->dynamicBlockObjects.end()
-                && body->m_kind
-                    == DRW_DynamicBlockObject::Kind::ParameterDependencyBody
-                && body->m_recordName == "BLOCKPARAMDEPENDENCYBODY"
-                && body->m_bodyFullyDecoded
-                && body->parentHandle == dependency.handle
-                && body->m_adbVersion == 1
-                && body->m_dimensionBaseVersion == 1
-                && body->m_classVersion == 0
-                && !body->m_dependencyName.empty()
-                && body->xDictHandle == 0u
-                && body->appData.empty()
-                && body->extData.empty()
-                && body->reactorHandles.empty();
-            const std::size_t bodyOwners = static_cast<std::size_t>(
-                std::count_if(cData->dwgAssociativeObjects.begin(),
-                    cData->dwgAssociativeObjects.end(), [&dependency](
-                        const DRW_AssociativeObject& candidate) {
-                        return candidate.m_dependencyBodyHandle
-                            == dependency.m_dependencyBodyHandle;
-                    }));
-            const bool ownerProfile = dependency.parentHandle
-                    <= (std::numeric_limits<std::uint32_t>::max)()
-                && owner != associativeByHandle.end()
-                && asciiIdentifierEquals(owner->second->m_recordName,
-                    "ACDBASSOC2DCONSTRAINTGROUP")
-                && owner->second->m_constraintActionsParsed
-                && std::count(owner->second->m_constraintActions.begin(),
-                    owner->second->m_constraintActions.end(),
-                    dependency.handle) == 1;
-            const std::array<std::uint32_t, 3> links{{
-                dependency.m_readDependencyHandle,
-                dependency.m_writeDependencyHandle,
-                dependency.m_dependencyNodeHandle}};
-            const bool linksProfile = std::all_of(links.begin(), links.end(),
-                [&associativeByHandle, &dependency](std::uint32_t handle) {
-                    if (handle == 0u)
-                        return true;
-                    const auto peer = associativeByHandle.find(handle);
-                    return peer != associativeByHandle.end()
-                        && asciiIdentifierEquals(
-                            peer->second->m_recordName,
-                            "ACDBASSOCDEPENDENCY")
-                        && peer->second->m_dependencyHandle
-                            == dependency.m_dependencyHandle;
-                });
-            if (dependency.tType != DRW::ASSOCIATIVEOBJECT
-                || !dependency.m_dependencyFieldsParsed
-                || !dependency.m_dependencyWireComplete
-                || dependency.m_classVersion != 1u
-                || dependency.m_status != 0
-                || dependency.m_dependencyOrder != 0
-                || dependency.m_dependencyIsRead
-                || !dependency.m_dependencyIsWrite
-                || dependency.m_dependencyIsAttachedToObject
-                || !dependency.m_dependencyIsDelegatingToOwningAction
-                || dependency.m_dependencyHandle == 0u
-                || dependency.m_dependencyHandle == DRW::NoHandle
-                || dependency.m_dependencyBodyHandle == 0u
-                || dependency.m_dependencyBodyHandle == DRW::NoHandle
-                || dependency.m_dependencyNamePresent
-                || !dependency.m_dependencyName.empty()
-                || dependency.xDictHandle != 0u
-                || !dependency.appData.empty()
-                || !dependency.extData.empty()
-                || !dependency.reactorHandles.empty()
-                || dependency.m_prefixStatuses.size() != 1u
-                || !completePrefix(dependency,
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency,
-                    1u, 4u, 0u, 0)
-                || !parameterProfile || !bodyProfile || bodyOwners != 1u
-                || !ownerProfile || !linksProfile
-                || !dynamicDependencyBodies.insert(
-                    dependency.m_dependencyBodyHandle).second)
-                return reject("non-dimension dependency is outside the decoded AC1024 dynamic-parameter profile");
-            ++dynamicDependencyCount;
-        }
-        if (dynamicDependencyCount != dynamicDependencyBodies.size())
-            return reject("dynamic parameter dependency bodies are not uniquely owned");
+        if (!validateDynamicParameterDependencies(
+                cData, associativeByHandle, selectedGraph, selected,
+                isDimensionDependency, completePrefix, reject))
+            return false;
         std::size_t retainedBytes = 0u;
         for (const DRW_AssociativeObject& dependency :
              cData->dwgAssociativeObjects) {
