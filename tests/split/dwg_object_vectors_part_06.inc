@@ -1,88 +1,6 @@
 namespace {
-bool testR2007TableCellTypeReaderAc1018EncoderVectors(
-        TestContext& t, TableDwgCodecProbe& table) {
-    TableDwgCodecProbe encodedAc1018Table;
-    encodedAc1018Table.handle = 0xA500u;
-    encodedAc1018Table.name = "*T1";
-    encodedAc1018Table.setDwgLayerHandle(DRW::DwgLayer0Handle);
-    encodedAc1018Table.blockRecH = handle(0xA600u);
-    encodedAc1018Table.m_tableStyleHandle = 0xA700u;
-    encodedAc1018Table.basePoint = DRW_Coord{4.0, 5.0, 0.0};
-    encodedAc1018Table.extPoint = DRW_Coord{0.0, 0.0, 1.0};
-    encodedAc1018Table.m_horizontalDirection = DRW_Coord{1.0, 0.0, 0.0};
-    DRW_TableColumn encodedColumn;
-    encodedColumn.m_width = 8.0;
-    encodedAc1018Table.m_content.m_columns.push_back(encodedColumn);
-    DRW_TableRow encodedRow;
-    encodedRow.m_height = 3.0;
-    DRW_TableCell encodedCell;
-    encodedCell.m_type = 1;
-    encodedCell.m_mergedWidth = 1;
-    encodedCell.m_mergedHeight = 1;
-    DRW_TableCellContent encodedContent;
-    encodedContent.m_type = 1;
-    encodedContent.m_text = "encoded AC1018 plain text";
-    encodedCell.m_contents.push_back(encodedContent);
-    encodedRow.m_cells.push_back(encodedCell);
-    encodedAc1018Table.m_content.m_rows.push_back(encodedRow);
-
-    dwgBufferW encodedTableBody;
-    dwgBufferW encodedTableHandles;
-    dwgBufferW encodedTableTypePrefix;
-    encodedTableTypePrefix.putObjType(DRW::AC1018, 562u);
-    const std::uint64_t encodedTableObjectSizeBit =
-        encodedTableTypePrefix.bitCount();
-    const bool encodedTableBuilt = encodedAc1018Table.encodeAsTableClass(
-        DRW::AC1018, encodedTableBody, encodedTableHandles);
-    t.expect(encodedTableBuilt,
-             "AC1018 plain-text TABLE profile encodes from scratch");
-    if (!encodedTableBuilt)
-        return false;
-    const std::uint64_t encodedTableContentEndBit =
-        encodedTableBody.bitCount();
-    constexpr std::int32_t encodedTableSentinel = 0x71C0A18;
-    encodedTableBody.putBitLong(encodedTableSentinel);
-    encodedTableBody.patchRawLong32AtBit(encodedTableObjectSizeBit,
-                                         encodedTableBody.bitCount());
-    appendBits(encodedTableBody, encodedTableHandles);
-    dwgBuffer encodedTableInput(encodedTableBody.data().data(),
-                                encodedTableBody.data().size());
-    TableDwgCodecProbe encodedTableReadback;
-    const bool encodedTableRead = encodedTableReadback.parseDwg(
-        DRW::AC1018, &encodedTableInput);
-    t.expect(encodedTableRead,
-             "AC1018 plain-text TABLE encoder output parses");
-    t.expect(encodedTableInput.isGood(),
-             "AC1018 plain-text TABLE encoder output leaves a valid cursor");
-    const DRW_TableCell* encodedTableCell =
-        encodedTableReadback.m_content.m_rows.size() == 1u
-            && encodedTableReadback.m_content.m_rows.front().m_cells.size() == 1u
-        ? &encodedTableReadback.m_content.m_rows.front().m_cells.front()
-        : nullptr;
-    const bool encodedTableFieldsMatch = encodedTableRead
-        && encodedTableInput.isGood()
-        && encodedTableReadback.m_semanticContentComplete
-        && encodedTableReadback.blockRecH.ref == 0xA600u
-        && encodedTableReadback.m_tableStyleHandle == 0xA700u
-        && encodedTableReadback.basePoint.x == 4.0
-        && encodedTableReadback.basePoint.y == 5.0
-        && encodedTableReadback.m_content.m_columns.size() == 1u
-        && encodedTableReadback.m_content.m_columns.front().m_width == 8.0
-        && encodedTableReadback.m_content.m_rows.front().m_height == 3.0
-        && encodedTableCell != nullptr && encodedTableCell->m_type == 1
-        && encodedTableCell->m_contents.size() == 1u
-        && encodedTableCell->m_contents.front().m_text
-            == "encoded AC1018 plain text"
-        && cursorBit(encodedTableInput) == encodedTableContentEndBit;
-    t.expect(encodedTableFieldsMatch,
-             "AC1018 plain-text TABLE encoder readback matches the bounded model and handle roles");
-    if (encodedTableFieldsMatch) {
-        const std::int32_t sentinel = encodedTableInput.getBitLong();
-        t.expect(encodedTableInput.isGood()
-                     && sentinel == encodedTableSentinel,
-                 "AC1018 plain-text TABLE encoder preserves the following body sentinel");
-    }
-
+void testAc1018NonemptyTableOverride(
+        TestContext& t, const TableDwgCodecProbe& encodedAc1018Table) {
     TableDwgCodecProbe nonemptyOverrideSource = encodedAc1018Table;
     DRW_TableCell& nonemptyOverrideCell =
         nonemptyOverrideSource.m_content.m_rows.front().m_cells.front();
@@ -197,6 +115,10 @@ bool testR2007TableCellTypeReaderAc1018EncoderVectors(
         }
     }
 
+}
+
+void testAc1018VirtualTableEdge(
+        TestContext& t, const TableDwgCodecProbe& encodedAc1018Table) {
     TableDwgCodecProbe virtualEdgeTable = encodedAc1018Table;
     virtualEdgeTable.colcount = 2;
     virtualEdgeTable.rowcount = 1;
@@ -313,6 +235,52 @@ bool testR2007TableCellTypeReaderAc1018EncoderVectors(
         }
     }
 
+}
+
+void testAc1018ExplicitTableMerge(
+        TestContext& t, const TableDwgCodecProbe& mergedAc1018Table,
+        std::uint64_t mergedTableObjectSizeBit) {
+    TableDwgCodecProbe explicitMergedAc1018Table = mergedAc1018Table;
+    explicitMergedAc1018Table.m_content.m_rows[0].m_cells[0].m_isMerged = true;
+    explicitMergedAc1018Table.m_content.m_rows[0].m_cells[1].m_isMerged = false;
+    explicitMergedAc1018Table.m_content.m_rows[1].m_cells[0].m_isMerged = false;
+    explicitMergedAc1018Table.m_content.m_rows[1].m_cells[1].m_isMerged = false;
+    dwgBufferW explicitMergedTableBody;
+    dwgBufferW explicitMergedTableHandles;
+    const bool explicitMergedTableBuilt =
+        explicitMergedAc1018Table.encodeAsTableClass(
+            DRW::AC1018, explicitMergedTableBody, explicitMergedTableHandles);
+    t.expect(explicitMergedTableBuilt,
+             "AC1018 plain-text TABLE accepts a bounded explicit-anchor merge profile");
+    if (explicitMergedTableBuilt) {
+        const std::uint64_t contentEndBit = explicitMergedTableBody.bitCount();
+        explicitMergedTableBody.patchRawLong32AtBit(
+            mergedTableObjectSizeBit, contentEndBit);
+        appendBits(explicitMergedTableBody, explicitMergedTableHandles);
+        dwgBuffer explicitMergedInput(explicitMergedTableBody.data().data(),
+                                      explicitMergedTableBody.data().size());
+        TableDwgCodecProbe explicitMergedReadback;
+        const bool explicitMergedRead = explicitMergedReadback.parseDwg(
+            DRW::AC1018, &explicitMergedInput);
+        const auto& rows = explicitMergedReadback.m_content.m_rows;
+        t.expect(explicitMergedRead && explicitMergedInput.isGood()
+                     && explicitMergedReadback.m_semanticContentComplete
+                     && rows.size() == 2u && rows[0].m_cells.size() == 2u
+                     && rows[1].m_cells.size() == 2u
+                     && rows[0].m_cells[0].m_isMerged
+                     && rows[0].m_cells[0].m_mergedWidth == 2
+                     && rows[0].m_cells[0].m_mergedHeight == 2
+                     && !rows[0].m_cells[1].m_isMerged
+                     && !rows[1].m_cells[0].m_isMerged
+                     && !rows[1].m_cells[1].m_isMerged
+                     && cursorBit(explicitMergedInput) == contentEndBit,
+                 "AC1018 explicit-anchor merge flags and spans survive exact body readback");
+    }
+
+
+}
+
+void testAc1018TableMergeProfiles(TestContext& t) {
     TableDwgCodecProbe mergedAc1018Table;
     mergedAc1018Table.handle = 0xA500u;
     mergedAc1018Table.name = "*T1";
@@ -704,44 +672,11 @@ bool testR2007TableCellTypeReaderAc1018EncoderVectors(
                  "AC1018 TABLE rejects orphaned merge roles atomically and accepts corrected same-object retry");
     }
 
-    TableDwgCodecProbe explicitMergedAc1018Table = mergedAc1018Table;
-    explicitMergedAc1018Table.m_content.m_rows[0].m_cells[0].m_isMerged = true;
-    explicitMergedAc1018Table.m_content.m_rows[0].m_cells[1].m_isMerged = false;
-    explicitMergedAc1018Table.m_content.m_rows[1].m_cells[0].m_isMerged = false;
-    explicitMergedAc1018Table.m_content.m_rows[1].m_cells[1].m_isMerged = false;
-    dwgBufferW explicitMergedTableBody;
-    dwgBufferW explicitMergedTableHandles;
-    const bool explicitMergedTableBuilt =
-        explicitMergedAc1018Table.encodeAsTableClass(
-            DRW::AC1018, explicitMergedTableBody, explicitMergedTableHandles);
-    t.expect(explicitMergedTableBuilt,
-             "AC1018 plain-text TABLE accepts a bounded explicit-anchor merge profile");
-    if (explicitMergedTableBuilt) {
-        const std::uint64_t contentEndBit = explicitMergedTableBody.bitCount();
-        explicitMergedTableBody.patchRawLong32AtBit(
-            mergedTableObjectSizeBit, contentEndBit);
-        appendBits(explicitMergedTableBody, explicitMergedTableHandles);
-        dwgBuffer explicitMergedInput(explicitMergedTableBody.data().data(),
-                                      explicitMergedTableBody.data().size());
-        TableDwgCodecProbe explicitMergedReadback;
-        const bool explicitMergedRead = explicitMergedReadback.parseDwg(
-            DRW::AC1018, &explicitMergedInput);
-        const auto& rows = explicitMergedReadback.m_content.m_rows;
-        t.expect(explicitMergedRead && explicitMergedInput.isGood()
-                     && explicitMergedReadback.m_semanticContentComplete
-                     && rows.size() == 2u && rows[0].m_cells.size() == 2u
-                     && rows[1].m_cells.size() == 2u
-                     && rows[0].m_cells[0].m_isMerged
-                     && rows[0].m_cells[0].m_mergedWidth == 2
-                     && rows[0].m_cells[0].m_mergedHeight == 2
-                     && !rows[0].m_cells[1].m_isMerged
-                     && !rows[1].m_cells[0].m_isMerged
-                     && !rows[1].m_cells[1].m_isMerged
-                     && cursorBit(explicitMergedInput) == contentEndBit,
-                 "AC1018 explicit-anchor merge flags and spans survive exact body readback");
-    }
+    testAc1018ExplicitTableMerge(
+        t, mergedAc1018Table, mergedTableObjectSizeBit);
+}
 
-
+void testAc1018TableAllocationRetry(TestContext& t) {
     {
         TableDwgCodecProbe table = makeEncodableAc1018Table();
         DRW_TableCell& cell = table.m_content.m_rows.front().m_cells.front();
@@ -836,6 +771,97 @@ bool testR2007TableCellTypeReaderAc1018EncoderVectors(
                   << (atomicRollback ? "PASS" : "FAIL") << " retry="
                   << (retryAfterEveryFailure ? "PASS" : "FAIL") << '\n';
     }
+
+}
+
+bool testR2007TableCellTypeReaderAc1018EncoderVectors(
+        TestContext& t, TableDwgCodecProbe& table) {
+    TableDwgCodecProbe encodedAc1018Table;
+    encodedAc1018Table.handle = 0xA500u;
+    encodedAc1018Table.name = "*T1";
+    encodedAc1018Table.setDwgLayerHandle(DRW::DwgLayer0Handle);
+    encodedAc1018Table.blockRecH = handle(0xA600u);
+    encodedAc1018Table.m_tableStyleHandle = 0xA700u;
+    encodedAc1018Table.basePoint = DRW_Coord{4.0, 5.0, 0.0};
+    encodedAc1018Table.extPoint = DRW_Coord{0.0, 0.0, 1.0};
+    encodedAc1018Table.m_horizontalDirection = DRW_Coord{1.0, 0.0, 0.0};
+    DRW_TableColumn encodedColumn;
+    encodedColumn.m_width = 8.0;
+    encodedAc1018Table.m_content.m_columns.push_back(encodedColumn);
+    DRW_TableRow encodedRow;
+    encodedRow.m_height = 3.0;
+    DRW_TableCell encodedCell;
+    encodedCell.m_type = 1;
+    encodedCell.m_mergedWidth = 1;
+    encodedCell.m_mergedHeight = 1;
+    DRW_TableCellContent encodedContent;
+    encodedContent.m_type = 1;
+    encodedContent.m_text = "encoded AC1018 plain text";
+    encodedCell.m_contents.push_back(encodedContent);
+    encodedRow.m_cells.push_back(encodedCell);
+    encodedAc1018Table.m_content.m_rows.push_back(encodedRow);
+
+    dwgBufferW encodedTableBody;
+    dwgBufferW encodedTableHandles;
+    dwgBufferW encodedTableTypePrefix;
+    encodedTableTypePrefix.putObjType(DRW::AC1018, 562u);
+    const std::uint64_t encodedTableObjectSizeBit =
+        encodedTableTypePrefix.bitCount();
+    const bool encodedTableBuilt = encodedAc1018Table.encodeAsTableClass(
+        DRW::AC1018, encodedTableBody, encodedTableHandles);
+    t.expect(encodedTableBuilt,
+             "AC1018 plain-text TABLE profile encodes from scratch");
+    if (!encodedTableBuilt)
+        return false;
+    const std::uint64_t encodedTableContentEndBit =
+        encodedTableBody.bitCount();
+    constexpr std::int32_t encodedTableSentinel = 0x71C0A18;
+    encodedTableBody.putBitLong(encodedTableSentinel);
+    encodedTableBody.patchRawLong32AtBit(encodedTableObjectSizeBit,
+                                         encodedTableBody.bitCount());
+    appendBits(encodedTableBody, encodedTableHandles);
+    dwgBuffer encodedTableInput(encodedTableBody.data().data(),
+                                encodedTableBody.data().size());
+    TableDwgCodecProbe encodedTableReadback;
+    const bool encodedTableRead = encodedTableReadback.parseDwg(
+        DRW::AC1018, &encodedTableInput);
+    t.expect(encodedTableRead,
+             "AC1018 plain-text TABLE encoder output parses");
+    t.expect(encodedTableInput.isGood(),
+             "AC1018 plain-text TABLE encoder output leaves a valid cursor");
+    const DRW_TableCell* encodedTableCell =
+        encodedTableReadback.m_content.m_rows.size() == 1u
+            && encodedTableReadback.m_content.m_rows.front().m_cells.size() == 1u
+        ? &encodedTableReadback.m_content.m_rows.front().m_cells.front()
+        : nullptr;
+    const bool encodedTableFieldsMatch = encodedTableRead
+        && encodedTableInput.isGood()
+        && encodedTableReadback.m_semanticContentComplete
+        && encodedTableReadback.blockRecH.ref == 0xA600u
+        && encodedTableReadback.m_tableStyleHandle == 0xA700u
+        && encodedTableReadback.basePoint.x == 4.0
+        && encodedTableReadback.basePoint.y == 5.0
+        && encodedTableReadback.m_content.m_columns.size() == 1u
+        && encodedTableReadback.m_content.m_columns.front().m_width == 8.0
+        && encodedTableReadback.m_content.m_rows.front().m_height == 3.0
+        && encodedTableCell != nullptr && encodedTableCell->m_type == 1
+        && encodedTableCell->m_contents.size() == 1u
+        && encodedTableCell->m_contents.front().m_text
+            == "encoded AC1018 plain text"
+        && cursorBit(encodedTableInput) == encodedTableContentEndBit;
+    t.expect(encodedTableFieldsMatch,
+             "AC1018 plain-text TABLE encoder readback matches the bounded model and handle roles");
+    if (encodedTableFieldsMatch) {
+        const std::int32_t sentinel = encodedTableInput.getBitLong();
+        t.expect(encodedTableInput.isGood()
+                     && sentinel == encodedTableSentinel,
+                 "AC1018 plain-text TABLE encoder preserves the following body sentinel");
+    }
+
+    testAc1018NonemptyTableOverride(t, encodedAc1018Table);
+    testAc1018VirtualTableEdge(t, encodedAc1018Table);
+    testAc1018TableMergeProfiles(t);
+    testAc1018TableAllocationRetry(t);
 
     return true;
 }

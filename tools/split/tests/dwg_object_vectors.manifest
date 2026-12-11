@@ -1,6 +1,12 @@
 source: tests/dwg_object_vectors_tests.cpp
 baseline: 2a77a77850e8160187d0800da4ec979a8c2de538
 refactored: testR2007TableCellTypeReaderScalarAndCellVectors
+refactored: testR2007TableCellTypeReaderAc1018EncoderVectors
+refactored: testAc1018NonemptyTableOverride
+refactored: testAc1018VirtualTableEdge
+refactored: testAc1018ExplicitTableMerge
+refactored: testAc1018TableMergeProfiles
+refactored: testAc1018TableAllocationRetry
 refactored: testAc1018TableScalarMaskVectors
 refactored: testAc1018TableRowStyleVectors
 refactored: testR2007TableCellTypeReaderAc1021Vectors
