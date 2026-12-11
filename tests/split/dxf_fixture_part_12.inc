@@ -43,34 +43,8 @@ std::string dxfHeaderCustomPropertyInput(
 
 std::string dxfHeaderCustomPropertyOutput(bool binary, DRW::Version version,
                                           DRW_Header& header) {
-    const char* versionName = dxfCustomPropertyVersionName(version);
-    if (versionName == nullptr)
-        return {};
-    std::ostringstream bytes;
-    if (binary)
-        bytes.write("AutoCAD Binary DXF\r\n\x1A\0", 22);
-    std::unique_ptr<dxfWriter> writer = binary
-        ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&bytes))
-        : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&bytes));
-    writer->setVersion(versionName, true);
-    bool written = writer->writeString(0, "SECTION");
-    header.write(writer, version);
-    written = written && !writer->hasWriteError()
-        && writer->writeString(0, "ENDSEC")
-        && writer->writeString(0, "SECTION")
-        && writer->writeString(2, "ENTITIES")
-        && writer->writeString(0, "LINE")
-        && writer->writeString(5, "A0")
-        && writer->writeString(8, "0")
-        && writer->writeDouble(10, 1.0)
-        && writer->writeDouble(20, 2.0)
-        && writer->writeDouble(30, 3.0)
-        && writer->writeDouble(11, 4.0)
-        && writer->writeDouble(21, 5.0)
-        && writer->writeDouble(31, 6.0)
-        && writer->writeString(0, "ENDSEC")
-        && writer->writeString(0, "EOF");
-    return written && !writer->hasWriteError() ? bytes.str() : std::string{};
+    return dxfHeaderGeneratedOutput(binary, version, header,
+                                    dxfCustomPropertyVersionName(version));
 }
 
 bool readDxfHeaderCustomPropertyEvents(
@@ -374,34 +348,8 @@ std::string dxfHeaderRequiredVersionsInput(
 
 std::string dxfHeaderRequiredVersionsOutput(bool binary, DRW::Version version,
                                            DRW_Header& header) {
-    const char* versionName = dxfRequiredVersionsVersionName(version);
-    if (versionName == nullptr)
-        return {};
-    std::ostringstream bytes;
-    if (binary)
-        bytes.write("AutoCAD Binary DXF\r\n\x1A\0", 22);
-    std::unique_ptr<dxfWriter> writer = binary
-        ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&bytes))
-        : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&bytes));
-    writer->setVersion(versionName, true);
-    bool written = writer->writeString(0, "SECTION");
-    header.write(writer, version);
-    written = written && !writer->hasWriteError()
-        && writer->writeString(0, "ENDSEC")
-        && writer->writeString(0, "SECTION")
-        && writer->writeString(2, "ENTITIES")
-        && writer->writeString(0, "LINE")
-        && writer->writeString(5, "A0")
-        && writer->writeString(8, "0")
-        && writer->writeDouble(10, 1.0)
-        && writer->writeDouble(20, 2.0)
-        && writer->writeDouble(30, 3.0)
-        && writer->writeDouble(11, 4.0)
-        && writer->writeDouble(21, 5.0)
-        && writer->writeDouble(31, 6.0)
-        && writer->writeString(0, "ENDSEC")
-        && writer->writeString(0, "EOF");
-    return written && !writer->hasWriteError() ? bytes.str() : std::string{};
+    return dxfHeaderGeneratedOutput(binary, version, header,
+                                    dxfRequiredVersionsVersionName(version));
 }
 
 bool readDxfHeaderRequiredVersionsWire(

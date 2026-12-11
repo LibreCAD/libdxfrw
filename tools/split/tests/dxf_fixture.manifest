@@ -25,6 +25,10 @@ refactored: runMaterialGraphRefusalProfiles
 refactored: TypedMaterialWriter::writeObjects
 refactored: populateTypedMaterialWriter
 refactored: verifyTypedMaterialWriterRefusals
+refactored: dxfHeaderGeneratedOutput
+refactored: dxfHeaderWideVariableOutput
+refactored: dxfHeaderCustomPropertyOutput
+refactored: dxfHeaderRequiredVersionsOutput
 prelude: 0
 refactored: main
 refactored: verifyLayerCmcDxfExportProfiles

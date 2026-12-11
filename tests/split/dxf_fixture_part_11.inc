@@ -1971,9 +1971,9 @@ std::string dxfHeaderWideVariableInput(bool binary, DRW::Version version,
     return written && !writer->hasWriteError() ? bytes.str() : std::string{};
 }
 
-std::string dxfHeaderWideVariableOutput(bool binary, DRW::Version version,
-                                        DRW_Header& header) {
-    const char* versionName = dxfHeaderVersionName(version);
+std::string dxfHeaderGeneratedOutput(
+        bool binary, DRW::Version version, DRW_Header& header,
+        const char* versionName) {
     if (versionName == nullptr)
         return {};
     std::ostringstream bytes;
@@ -2001,6 +2001,12 @@ std::string dxfHeaderWideVariableOutput(bool binary, DRW::Version version,
         && writer->writeString(0, "ENDSEC")
         && writer->writeString(0, "EOF");
     return written && !writer->hasWriteError() ? bytes.str() : std::string{};
+}
+
+std::string dxfHeaderWideVariableOutput(bool binary, DRW::Version version,
+                                        DRW_Header& header) {
+    return dxfHeaderGeneratedOutput(binary, version, header,
+                                    dxfHeaderVersionName(version));
 }
 
 struct HeaderWireScalar {
