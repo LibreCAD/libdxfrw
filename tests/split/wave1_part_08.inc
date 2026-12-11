@@ -1,184 +1,8 @@
 #line 15888 "tests/wave1_tests.cpp"
 namespace {
-void testGeoDataVersionedWriter(TestContext& t) {
-    const auto makeLegacy = []() {
-        DRW_GeoData geo;
-        geo.handle = 0x700u;
-        geo.parentHandle = 0x2u;
-        geo.m_hostBlockHandle = 0x3u;
-        geo.m_version = 1;
-        geo.m_legacy.m_controlFlags = 2;
-        geo.m_designPoint = DRW_Coord{10.125, 20.125, 30.125};
-        geo.m_legacy.m_secondWcsPoint = DRW_Coord{11.125, 21.125, 31.125};
-        geo.m_legacy.m_geolocation = {{40.125, 41.125, 42.125}};
-        geo.m_legacy.m_drawingScales = {{43.125, 44.125, 45.125}};
-        geo.m_legacy.m_mapUnits = 46.125;
-        geo.m_legacy.m_northDirectionAngle = 52.125;
-        geo.m_upDirection = DRW_Coord{210.125, 220.125, 230.125};
-        geo.m_coordinateSystemDefinition = "legacy-coordinate-definition";
-        geo.m_geoRssTag = "legacy-georss";
-        geo.m_legacy.m_coordinateSystemDescription =
-            "legacy-coordinate-description";
-        geo.m_legacy.m_coordinateSystemDatum = "legacy-datum";
-        geo.m_observationFromTag = "legacy-observation-tag";
-        geo.m_observationToTag = "legacy-observation-to";
-        geo.m_observationCoverageTag = "legacy-observation-coverage";
-        geo.m_legacy.m_dwgUnits = 91;
-        geo.m_points = {{{12.125, 22.125, 0.0}, {13.125, 23.125, 0.0}}};
-        geo.m_faces = {{1, 2, 3}};
-        DRW_GeoDataLegacyCivil& civil = geo.m_legacy.m_civil;
-        civil.m_present = true;
-        civil.m_transformLocalToGrid = true;
-        civil.m_localReferencePoint = {{14.125, 24.125}};
-        civil.m_gridReferencePoint = {{15.125, 25.125}};
-        civil.m_localReferencePointNumber = 1;
-        civil.m_gridReferencePointNumber = 94;
-        civil.m_useRotationPoints = true;
-        civil.m_localRotationPoint = {{16.125, 26.125}};
-        civil.m_gridRotationPoint = {{17.125, 27.125}};
-        civil.m_rotationAngle = 54.125;
-        civil.m_gridAzimuth = 140.125;
-        civil.m_scaleEstimationMethod = 2;
-        civil.m_ambiguous141Value = 141.125;
-        civil.m_enableSeaLevelCorrection = true;
-        civil.m_seaLevelElevation = 142.125;
-        civil.m_coordinateProjectionRadius = 143.125;
-        return geo;
-    };
-
-    const auto codesOf = [](const std::vector<std::string>& projection) {
-        std::vector<int> codes;
-        for (const std::string& tag : projection) {
-            const std::size_t colon = tag.find(':');
-            if (colon == std::string::npos)
-                return std::vector<int>{};
-            codes.push_back(std::stoi(tag.substr(0, colon)));
-        }
-        return codes;
-    };
-    const auto readGeoData = [](const std::string& bytes, bool binary,
-                                DRW_GeoData& decoded) {
-        std::istringstream input(bytes);
-        dxfRW parser("");
-        parser.binFile = binary;
-        if (binary)
-            parser.reader = std::make_unique<dxfReaderBinary>(&input);
-        else
-            parser.reader = std::make_unique<dxfReaderAscii>(&input);
-        parser.reader->setVersion("AC1027", true);
-        DRW_RawDxfObject raw;
-        bool reading = false;
-        bool parsed = true;
-        int code = 0;
-        while (parser.reader->readRec(&code)) {
-            if (code == 0) {
-                const std::string record = parser.reader->getString();
-                if (record == "GEODATA") {
-                    reading = true;
-                    raw.name = record;
-                } else if (reading || record == "WIRE_END") {
-                    break;
-                }
-            } else if (reading) {
-                parsed = parser.captureAndParseRawDxfGroup(raw, code, decoded)
-                    && parsed;
-            }
-        }
-        return reading && parsed;
-    };
-
-    for (const bool binary : {false, true}) {
-        for (const bool horizontal : {false, true}) {
-            for (const std::int32_t invalidValue : {-1, 25}) {
-                std::ostringstream output(std::ios::out | std::ios::binary);
-                dxfRW owner("");
-                owner.version = DRW::AC1027;
-                owner.binFile = binary;
-                owner.writer = binary
-                    ? std::unique_ptr<dxfWriter>(
-                          new dxfWriterBinary(&output))
-                    : std::unique_ptr<dxfWriter>(
-                          new dxfWriterAscii(&output));
-                owner.writer->setVersion("AC1027", true);
-                t.expect(owner.writer->writeString(1, "PRESERVED_PREFIX"),
-                         "GEODATA unit-domain setup writes prefix");
-                const std::string beforeReject = output.str();
-
-                DRW_GeoData geo;
-                geo.handle = 0x705u;
-                geo.parentHandle = 0x2u;
-                geo.m_hostBlockHandle = 0x3u;
-                geo.m_version = 2;
-                geo.m_coordinatesType = 2;
-                geo.m_horizontalUnits = horizontal ? invalidValue : 6;
-                geo.m_verticalUnits = horizontal ? 6 : invalidValue;
-                const bool rejected = !owner.writeGeoData(&geo)
-                    && output.str() == beforeReject
-                    && geo.handle == 0x705u
-                    && !owner.m_writeError
-                    && !owner.writer->hasWriteError();
-
-                if (horizontal)
-                    geo.m_horizontalUnits = invalidValue < 0 ? 0 : 24;
-                else
-                    geo.m_verticalUnits = invalidValue < 0 ? 0 : 24;
-                const bool retried = owner.writeGeoData(&geo)
-                    && owner.writer->writeString(0, "WIRE_END");
-                DRW_GeoData decoded;
-                const bool readback = retried
-                    && readGeoData(output.str(), binary, decoded)
-                    && decoded.m_horizontalUnits == geo.m_horizontalUnits
-                    && decoded.m_verticalUnits == geo.m_verticalUnits;
-                t.expect(rejected && retried && readback,
-                         "modern GEODATA unit enum rejects outside 0..24 atomically and retries with typed readback");
-            }
-        }
-    }
-
-    for (const std::int32_t objectVersion : {2, 3}) {
-        for (const bool binary : {false, true}) {
-            for (const std::int32_t invalidValue : {-1, 0, 5}) {
-                std::ostringstream output(std::ios::out | std::ios::binary);
-                dxfRW owner("");
-                owner.version = DRW::AC1027;
-                owner.binFile = binary;
-                owner.writer = binary
-                    ? std::unique_ptr<dxfWriter>(
-                          new dxfWriterBinary(&output))
-                    : std::unique_ptr<dxfWriter>(
-                          new dxfWriterAscii(&output));
-                owner.writer->setVersion("AC1027", true);
-                t.expect(owner.writer->writeString(1, "PRESERVED_PREFIX"),
-                         "GEODATA scale-method setup writes prefix");
-                const std::string beforeReject = output.str();
-
-                DRW_GeoData geo;
-                geo.handle = 0x706u;
-                geo.parentHandle = 0x2u;
-                geo.m_hostBlockHandle = 0x3u;
-                geo.m_version = objectVersion;
-                geo.m_coordinatesType = 2;
-                geo.m_scaleEstimationMethod = invalidValue;
-                const bool rejected = !owner.writeGeoData(&geo)
-                    && output.str() == beforeReject
-                    && geo.handle == 0x706u
-                    && !owner.m_writeError
-                    && !owner.writer->hasWriteError();
-
-                geo.m_scaleEstimationMethod = invalidValue < 1 ? 1 : 4;
-                const bool retried = owner.writeGeoData(&geo)
-                    && owner.writer->writeString(0, "WIRE_END");
-                DRW_GeoData decoded;
-                const bool readback = retried
-                    && readGeoData(output.str(), binary, decoded)
-                    && decoded.m_scaleEstimationMethod
-                        == geo.m_scaleEstimationMethod;
-                t.expect(rejected && retried && readback,
-                         "modern GEODATA scale method rejects outside 1..4 atomically and retries with typed readback");
-            }
-        }
-    }
-
+template <typename MakeLegacy, typename CodesOf>
+void testGeoDataLegacyWriterProfiles(TestContext& t,
+        const MakeLegacy& makeLegacy, const CodesOf& codesOf) {
     std::vector<std::string> asciiProjection;
     for (const bool binary : {false, true}) {
         std::ostringstream output;
@@ -400,6 +224,11 @@ void testGeoDataVersionedWriter(TestContext& t) {
         }
     }
 
+}
+
+template <typename CodesOf, typename ReadGeoData>
+void testGeoDataModernWriterProfiles(TestContext& t,
+        const CodesOf& codesOf, const ReadGeoData& readGeoData) {
     for (const std::int32_t objectVersion : {2, 3}) {
         std::vector<std::string> modernAsciiProjection;
         for (const bool binary : {false, true}) {
@@ -617,6 +446,190 @@ void testGeoDataVersionedWriter(TestContext& t) {
             }
         }
     }
+
+}
+
+void testGeoDataVersionedWriter(TestContext& t) {
+    const auto makeLegacy = []() {
+        DRW_GeoData geo;
+        geo.handle = 0x700u;
+        geo.parentHandle = 0x2u;
+        geo.m_hostBlockHandle = 0x3u;
+        geo.m_version = 1;
+        geo.m_legacy.m_controlFlags = 2;
+        geo.m_designPoint = DRW_Coord{10.125, 20.125, 30.125};
+        geo.m_legacy.m_secondWcsPoint = DRW_Coord{11.125, 21.125, 31.125};
+        geo.m_legacy.m_geolocation = {{40.125, 41.125, 42.125}};
+        geo.m_legacy.m_drawingScales = {{43.125, 44.125, 45.125}};
+        geo.m_legacy.m_mapUnits = 46.125;
+        geo.m_legacy.m_northDirectionAngle = 52.125;
+        geo.m_upDirection = DRW_Coord{210.125, 220.125, 230.125};
+        geo.m_coordinateSystemDefinition = "legacy-coordinate-definition";
+        geo.m_geoRssTag = "legacy-georss";
+        geo.m_legacy.m_coordinateSystemDescription =
+            "legacy-coordinate-description";
+        geo.m_legacy.m_coordinateSystemDatum = "legacy-datum";
+        geo.m_observationFromTag = "legacy-observation-tag";
+        geo.m_observationToTag = "legacy-observation-to";
+        geo.m_observationCoverageTag = "legacy-observation-coverage";
+        geo.m_legacy.m_dwgUnits = 91;
+        geo.m_points = {{{12.125, 22.125, 0.0}, {13.125, 23.125, 0.0}}};
+        geo.m_faces = {{1, 2, 3}};
+        DRW_GeoDataLegacyCivil& civil = geo.m_legacy.m_civil;
+        civil.m_present = true;
+        civil.m_transformLocalToGrid = true;
+        civil.m_localReferencePoint = {{14.125, 24.125}};
+        civil.m_gridReferencePoint = {{15.125, 25.125}};
+        civil.m_localReferencePointNumber = 1;
+        civil.m_gridReferencePointNumber = 94;
+        civil.m_useRotationPoints = true;
+        civil.m_localRotationPoint = {{16.125, 26.125}};
+        civil.m_gridRotationPoint = {{17.125, 27.125}};
+        civil.m_rotationAngle = 54.125;
+        civil.m_gridAzimuth = 140.125;
+        civil.m_scaleEstimationMethod = 2;
+        civil.m_ambiguous141Value = 141.125;
+        civil.m_enableSeaLevelCorrection = true;
+        civil.m_seaLevelElevation = 142.125;
+        civil.m_coordinateProjectionRadius = 143.125;
+        return geo;
+    };
+
+    const auto codesOf = [](const std::vector<std::string>& projection) {
+        std::vector<int> codes;
+        for (const std::string& tag : projection) {
+            const std::size_t colon = tag.find(':');
+            if (colon == std::string::npos)
+                return std::vector<int>{};
+            codes.push_back(std::stoi(tag.substr(0, colon)));
+        }
+        return codes;
+    };
+    const auto readGeoData = [](const std::string& bytes, bool binary,
+                                DRW_GeoData& decoded) {
+        std::istringstream input(bytes);
+        dxfRW parser("");
+        parser.binFile = binary;
+        if (binary)
+            parser.reader = std::make_unique<dxfReaderBinary>(&input);
+        else
+            parser.reader = std::make_unique<dxfReaderAscii>(&input);
+        parser.reader->setVersion("AC1027", true);
+        DRW_RawDxfObject raw;
+        bool reading = false;
+        bool parsed = true;
+        int code = 0;
+        while (parser.reader->readRec(&code)) {
+            if (code == 0) {
+                const std::string record = parser.reader->getString();
+                if (record == "GEODATA") {
+                    reading = true;
+                    raw.name = record;
+                } else if (reading || record == "WIRE_END") {
+                    break;
+                }
+            } else if (reading) {
+                parsed = parser.captureAndParseRawDxfGroup(raw, code, decoded)
+                    && parsed;
+            }
+        }
+        return reading && parsed;
+    };
+
+    for (const bool binary : {false, true}) {
+        for (const bool horizontal : {false, true}) {
+            for (const std::int32_t invalidValue : {-1, 25}) {
+                std::ostringstream output(std::ios::out | std::ios::binary);
+                dxfRW owner("");
+                owner.version = DRW::AC1027;
+                owner.binFile = binary;
+                owner.writer = binary
+                    ? std::unique_ptr<dxfWriter>(
+                          new dxfWriterBinary(&output))
+                    : std::unique_ptr<dxfWriter>(
+                          new dxfWriterAscii(&output));
+                owner.writer->setVersion("AC1027", true);
+                t.expect(owner.writer->writeString(1, "PRESERVED_PREFIX"),
+                         "GEODATA unit-domain setup writes prefix");
+                const std::string beforeReject = output.str();
+
+                DRW_GeoData geo;
+                geo.handle = 0x705u;
+                geo.parentHandle = 0x2u;
+                geo.m_hostBlockHandle = 0x3u;
+                geo.m_version = 2;
+                geo.m_coordinatesType = 2;
+                geo.m_horizontalUnits = horizontal ? invalidValue : 6;
+                geo.m_verticalUnits = horizontal ? 6 : invalidValue;
+                const bool rejected = !owner.writeGeoData(&geo)
+                    && output.str() == beforeReject
+                    && geo.handle == 0x705u
+                    && !owner.m_writeError
+                    && !owner.writer->hasWriteError();
+
+                if (horizontal)
+                    geo.m_horizontalUnits = invalidValue < 0 ? 0 : 24;
+                else
+                    geo.m_verticalUnits = invalidValue < 0 ? 0 : 24;
+                const bool retried = owner.writeGeoData(&geo)
+                    && owner.writer->writeString(0, "WIRE_END");
+                DRW_GeoData decoded;
+                const bool readback = retried
+                    && readGeoData(output.str(), binary, decoded)
+                    && decoded.m_horizontalUnits == geo.m_horizontalUnits
+                    && decoded.m_verticalUnits == geo.m_verticalUnits;
+                t.expect(rejected && retried && readback,
+                         "modern GEODATA unit enum rejects outside 0..24 atomically and retries with typed readback");
+            }
+        }
+    }
+
+    for (const std::int32_t objectVersion : {2, 3}) {
+        for (const bool binary : {false, true}) {
+            for (const std::int32_t invalidValue : {-1, 0, 5}) {
+                std::ostringstream output(std::ios::out | std::ios::binary);
+                dxfRW owner("");
+                owner.version = DRW::AC1027;
+                owner.binFile = binary;
+                owner.writer = binary
+                    ? std::unique_ptr<dxfWriter>(
+                          new dxfWriterBinary(&output))
+                    : std::unique_ptr<dxfWriter>(
+                          new dxfWriterAscii(&output));
+                owner.writer->setVersion("AC1027", true);
+                t.expect(owner.writer->writeString(1, "PRESERVED_PREFIX"),
+                         "GEODATA scale-method setup writes prefix");
+                const std::string beforeReject = output.str();
+
+                DRW_GeoData geo;
+                geo.handle = 0x706u;
+                geo.parentHandle = 0x2u;
+                geo.m_hostBlockHandle = 0x3u;
+                geo.m_version = objectVersion;
+                geo.m_coordinatesType = 2;
+                geo.m_scaleEstimationMethod = invalidValue;
+                const bool rejected = !owner.writeGeoData(&geo)
+                    && output.str() == beforeReject
+                    && geo.handle == 0x706u
+                    && !owner.m_writeError
+                    && !owner.writer->hasWriteError();
+
+                geo.m_scaleEstimationMethod = invalidValue < 1 ? 1 : 4;
+                const bool retried = owner.writeGeoData(&geo)
+                    && owner.writer->writeString(0, "WIRE_END");
+                DRW_GeoData decoded;
+                const bool readback = retried
+                    && readGeoData(output.str(), binary, decoded)
+                    && decoded.m_scaleEstimationMethod
+                        == geo.m_scaleEstimationMethod;
+                t.expect(rejected && retried && readback,
+                         "modern GEODATA scale method rejects outside 1..4 atomically and retries with typed readback");
+            }
+        }
+    }
+
+    testGeoDataLegacyWriterProfiles(t, makeLegacy, codesOf);
+    testGeoDataModernWriterProfiles(t, codesOf, readGeoData);
 
     for (const bool binary : {false, true}) {
         std::ostringstream output;
