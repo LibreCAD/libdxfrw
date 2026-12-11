@@ -1114,6 +1114,8 @@
     bool hasUnchangedDxfMLeaderStyles() const noexcept;
     bool hasUnchangedDwgMLeaderStyleOutputSources() const noexcept;
     bool inspectDxfMLeaderStyles(const dxfRW::DxfObjectsWriteView&) noexcept;
+    bool mapDwgMLeaderStyleOutputHandle(
+        std::uint32_t source, std::uint32_t& emitted);
     bool inspectDwgMLeaderStyles(const dxfRW::DxfObjectsWriteView&) noexcept;
     struct DwgMLineStyleOutputSource {
         DRW_MLineStyle model;

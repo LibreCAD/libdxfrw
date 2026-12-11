@@ -101,6 +101,54 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
+bool dx_iface::mapDwgMLeaderStyleOutputHandle(
+        std::uint32_t source, std::uint32_t& emitted) {
+    emitted = 0u;
+    if (source == 0u)
+        return true;
+    const DRW_WritingContext* context =
+        dxfW->getWritingContext();
+    if (source == DRW::NoHandle || context == nullptr
+        || context->ambiguousSourceHandles.count(source) != 0u)
+        return false;
+    emitted = dxfW->remapHandle(source);
+    bool bound = emitted != source;
+    const DRW_Block_Record* blockRecord = nullptr;
+    for (const DRW_Block_Record& candidate : cData->blockRecords) {
+        if (candidate.handle != source)
+            continue;
+        if (blockRecord != nullptr)
+            return false;
+        blockRecord = &candidate;
+    }
+    if (blockRecord != nullptr) {
+        const std::string key = layoutSymbolKey(blockRecord->name);
+        if (key == "*MODEL_SPACE")
+            emitted = DRW::DxfModelSpaceBlockRecordHandle;
+        else if (key == "*PAPER_SPACE")
+            emitted = DRW::DxfPaperSpaceBlockRecordHandle;
+        else
+            emitted = dxfW->getBlockRecordHandleToWrite(
+                blockRecord->name);
+        if (emitted == 0u || emitted == DRW::NoHandle)
+            return false;
+        bound = true;
+    }
+    for (const auto* aliases : {
+            &context->sourceHandleToWrittenTableMap,
+            &context->sourceHandleToWrittenObjectMap,
+            &context->sourceHandleToMintedMap}) {
+        const auto found = aliases->find(source);
+        if (found == aliases->end())
+            continue;
+        if (bound && emitted != found->second)
+            return false;
+        emitted = found->second;
+        bound = true;
+    }
+    return emitted != 0u && emitted != DRW::NoHandle;
+}
+
 bool dx_iface::inspectDwgMLeaderStyles(
         const dxfRW::DxfObjectsWriteView& view) noexcept {
     m_dwgMLeaderStylesInspected = false;
@@ -166,50 +214,7 @@ bool dx_iface::inspectDwgMLeaderStyles(
         }
         const auto mapHandle = [this](std::uint32_t source,
                                       std::uint32_t& emitted) {
-            emitted = 0u;
-            if (source == 0u)
-                return true;
-            const DRW_WritingContext* context =
-                dxfW->getWritingContext();
-            if (source == DRW::NoHandle || context == nullptr
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            emitted = dxfW->remapHandle(source);
-            bool bound = emitted != source;
-            const DRW_Block_Record* blockRecord = nullptr;
-            for (const DRW_Block_Record& candidate : cData->blockRecords) {
-                if (candidate.handle != source)
-                    continue;
-                if (blockRecord != nullptr)
-                    return false;
-                blockRecord = &candidate;
-            }
-            if (blockRecord != nullptr) {
-                const std::string key = layoutSymbolKey(blockRecord->name);
-                if (key == "*MODEL_SPACE")
-                    emitted = DRW::DxfModelSpaceBlockRecordHandle;
-                else if (key == "*PAPER_SPACE")
-                    emitted = DRW::DxfPaperSpaceBlockRecordHandle;
-                else
-                    emitted = dxfW->getBlockRecordHandleToWrite(
-                        blockRecord->name);
-                if (emitted == 0u || emitted == DRW::NoHandle)
-                    return false;
-                bound = true;
-            }
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap,
-                    &context->sourceHandleToMintedMap}) {
-                const auto found = aliases->find(source);
-                if (found == aliases->end())
-                    continue;
-                if (bound && emitted != found->second)
-                    return false;
-                emitted = found->second;
-                bound = true;
-            }
-            return emitted != 0u && emitted != DRW::NoHandle;
+            return mapDwgMLeaderStyleOutputHandle(source, emitted);
         };
         const auto findDictionary = [this](std::uint32_t handle)
                 -> const DRW_Dictionary* {
