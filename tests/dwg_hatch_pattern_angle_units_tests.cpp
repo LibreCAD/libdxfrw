@@ -2,6 +2,7 @@
 #include "libdwgr.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "support/dwg_hatch_boundary_controls.h"
 #include "intern/dwgwriter21.h"
 #include "drw_header.h"
 #include <algorithm>
@@ -26,38 +27,6 @@ public:
     using T::parseDwg;
     bool common(dwgBuffer& b){return DRW_Entity::parseDwgCommon(DRW::AC1021,&b,0u);}
 };
-
-template<class T> bool checkBoundary(DRW::Version version) {
-    BoundaryProbe<T> h;
-    auto loop=std::make_shared<DRW_HatchLoop>(1);
-    auto line=std::make_shared<DRW_Line>(); line->basePoint={0.,1.,0.}; line->secPoint={2.,3.,0.};
-    auto arc=std::make_shared<DRW_Arc>(); arc->basePoint={4.,5.,0.}; arc->radious=2.; arc->staangle=.25; arc->endangle=1.5; arc->isccw=1;
-    auto ellipse=std::make_shared<DRW_Ellipse>(); ellipse->basePoint={6.,7.,0.}; ellipse->secPoint={4.,0.,0.}; ellipse->ratio=.5; ellipse->staparam=.25; ellipse->endparam=1.5; ellipse->isccw=1;
-    auto spline=std::make_shared<DRW_Spline>(); spline->degree=2; spline->knotslist={0.,0.,0.,1.,1.,1.};
-    spline->controllist={std::make_shared<DRW_Coord>(0.,0.,0.),std::make_shared<DRW_Coord>(1.,2.,0.),std::make_shared<DRW_Coord>(3.,0.,0.)};
-    loop->objlist={line,arc,ellipse,spline}; loop->m_boundaryHandles={0x51u,0x52u}; loop->update(); h.appendLoop(loop);
-    dwgBufferW out;
-    if (!h.encodeDwgBoundaryData(version,&out,true)) return false;
-    out.putRawLong32(0xA1B2C3D4u);
-    dwgBuffer in(out.data().data(),out.data().size());
-    if (in.getBitLong()!=1 || in.getBitLong()!=1 || in.getBitLong()!=4) return false;
-    if (in.getRawChar8()!=1u || in.getRawDouble()!=0. || in.getRawDouble()!=1.
-        || in.getRawDouble()!=2. || in.getRawDouble()!=3.) return false;
-    if (in.getRawChar8()!=2u || in.getRawDouble()!=4. || in.getRawDouble()!=5.
-        || in.getBitDouble()!=2. || in.getBitDouble()!=.25 || in.getBitDouble()!=1.5 || in.getBit()!=1u) return false;
-    if (in.getRawChar8()!=3u || in.getRawDouble()!=6. || in.getRawDouble()!=7.
-        || in.getRawDouble()!=4. || in.getRawDouble()!=0. || in.getBitDouble()!=.5
-        || in.getBitDouble()!=.25 || in.getBitDouble()!=1.5 || in.getBit()!=1u) return false;
-    if (in.getRawChar8()!=4u || in.getBitLong()!=2 || in.getBit()!=0u || in.getBit()!=0u
-        || in.getBitLong()!=6 || in.getBitLong()!=3) return false;
-    for (double expected : {0.,0.,0.,1.,1.,1.}) if (in.getBitDouble()!=expected) return false;
-    for (double expected : {0.,0.,1.,2.,3.,0.}) if (in.getRawDouble()!=expected) return false;
-    if (version > DRW::AC1021) {
-        if (in.getBitLong()!=0) return false;
-        for (int i=0; i<4; ++i) if (in.getRawDouble()!=0.) return false;
-    }
-    return in.getBitLong()==2 && in.getRawLong32()==0xA1B2C3D4u && in.isGood();
-}
 
 static bool hasBD(const dwgBufferW& stream,double value) {
  dwgBufferW probe;probe.putBitDouble(value);const auto bit=[](const std::vector<std::uint8_t>& b,std::size_t i){return (b[i/8]>>(7-i%8))&1u;};
@@ -207,7 +176,7 @@ int main(){
     if (!widePatternLineCountRoundTrip<DRW_MPolygon>()) return 35;
     {DRW_Header h;dwgWriter21 w(nullptr,&h);if(!w.prepareDwgClassManifest()||!w.writeFileHeaderStub()||!w.writeDwgHeader()||!w.writeDwgClasses()||!w.writeDwgObjects())return 8;DRW_Hatch h1;h1.name="ANSI31";h1.solid=0;h1.angle=30./ARAD;h1.scale=1.;DRW_Hatch::PatternLine p;p.angle=75./ARAD;h1.patternLines.push_back(p);if(!w.encodeEntity(&h1))return 9;std::vector<std::uint8_t> bytes;if(!DwgBlockRecordXrefWireTestAccess::frame(w,h1.handle,bytes))return 10;BoundaryProbe<DRW_Hatch> parsed;dwgBuffer structural(bytes.data(),bytes.size());if(!parsed.common(structural))return 24;for(int i=0;i<2;++i)(void)structural.getBitLong();(void)structural.getBitDouble();(void)structural.getBitDouble();(void)structural.getBitLong();(void)structural.getBitDouble();if(structural.getBitLong()!=0)return 25;(void)structural.getBitDouble();(void)structural.get3BitDouble();if(structural.getBit()!=0||structural.getBit()!=0||structural.getBitLong()!=0)return 26;(void)structural.getBitShort();(void)structural.getBitShort();const auto overallStart=structural.getPosition()*8u+structural.getBitPos();if(std::fabs(structural.getBitDouble()-30./ARAD)>1e-12||structural.getBitDouble()!=1.||structural.getBit()!=0||structural.getBitShort()!=1)return 27;const auto lineStart=structural.getPosition()*8u+structural.getBitPos();if(std::fabs(structural.getBitDouble()-75./ARAD)>1e-12)return 28;for(int i=0;i<4;++i)if(structural.getBitDouble()!=0.)return 29;if(structural.getBitShort()!=0||structural.getBitLong()!=0||!structural.isGood())return 30;for(auto start:{overallStart,lineStart}){auto corrupt=bytes;dwgBufferW encoded;encoded.putBitDouble(std::numeric_limits<double>::infinity());if(encoded.bitCount()!=66u)return 31;for(std::size_t i=0;i<encoded.bitCount();++i){const auto mask=static_cast<std::uint8_t>(0x80u>>((start+i)%8u));if((encoded.data()[i/8u]>>(7u-i%8u))&1u)corrupt[(start+i)/8u]|=mask;else corrupt[(start+i)/8u]&=static_cast<std::uint8_t>(~mask);}dwgBuffer invalid(corrupt.data(),corrupt.size());if(parsed.parseDwg(DRW::AC1021,&invalid,0)||!parsed.patternLines.empty())return 32;}dwgBuffer b1(bytes.data(),bytes.size());if(!parsed.parseDwg(DRW::AC1021,&b1,0)||std::fabs(parsed.angle-30./ARAD)>1e-10||parsed.patternLines.size()!=1||std::fabs(parsed.patternLines[0].angle-75./ARAD)>1e-10)return 11;auto truncated=bytes;truncated.pop_back();dwgBuffer shortBuf(truncated.data(),truncated.size());if(parsed.parseDwg(DRW::AC1021,&shortBuf,0)||!parsed.patternLines.empty())return 12;dwgBuffer retry(bytes.data(),bytes.size());if(!parsed.parseDwg(DRW::AC1021,&retry,0)||std::fabs(parsed.angle-30./ARAD)>1e-10||parsed.patternLines.size()!=1)return 13;}
     for(auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
-        if(!checkBoundary<DRW_Hatch>(version)||!checkBoundary<DRW_MPolygon>(version)||!literal<DRW_Hatch>(version,false)||!literal<DRW_MPolygon>(version,true)||!guards<DRW_Hatch>(version,false)) {
+        if(!checkHatchBoundary<BoundaryProbe<DRW_Hatch>>(version)||!checkHatchBoundary<BoundaryProbe<DRW_MPolygon>>(version)||!literal<DRW_Hatch>(version,false)||!literal<DRW_MPolygon>(version,true)||!guards<DRW_Hatch>(version,false)) {
             std::cerr<<"boundary fields failed revision "<<static_cast<int>(version)<<'\n'; return 1;
         }
     }
