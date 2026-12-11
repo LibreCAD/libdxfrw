@@ -1,7 +1,5 @@
 namespace {
-void LocalDwgInterface::writeEntities()  {
-        if (writer_ == nullptr)
-            return;
+void LocalDwgInterface::writeBasicAndImageEntityProfiles() {
         DRW_Line line;
         line.basePoint = DRW_Coord(1.0, 2.0, 3.0);
         line.secPoint = DRW_Coord(4.0, 5.0, 6.0);
@@ -200,6 +198,9 @@ void LocalDwgInterface::writeEntities()  {
         rejectedMalformedHelix_ = !writer_->writeHelix(&invalidHelix)
             && invalidHelix.handle == 0xEE01u;
 
+    }
+
+void LocalDwgInterface::writeSpecialEntityProfiles() {
         if (expectedVersion_ < DRW::AC1018) {
             wroteCamera_ = false;
             rejectedMalformedCamera_ = true;
@@ -441,6 +442,9 @@ void LocalDwgInterface::writeEntities()  {
             && invalidNavisworks.handle == 0xF901u;
         }
 
+    }
+
+void LocalDwgInterface::writeUnderlayAndSurfaceEntityProfiles() {
         if (expectedVersion_ < DRW::AC1018) {
             wroteUnderlay_ = false;
             rejectedMalformedUnderlay_ = true;
@@ -620,6 +624,9 @@ void LocalDwgInterface::writeEntities()  {
                 && rejectedMismatchedSurface && rejectedBaseSurface;
         }
 
+    }
+
+void LocalDwgInterface::writeHatchAndRemainingEntityProfiles() {
         DRW_Hatch hatch;
         hatch.name = "SOLID";
         hatch.solid = 1;
@@ -856,6 +863,15 @@ void LocalDwgInterface::writeEntities()  {
             && stagingGrowthPolyline.handle != 0u;
         if (wroteStagingGrowthPolyline_)
             recordWrittenPolyline(stagingGrowthPolyline);
+    }
+
+void LocalDwgInterface::writeEntities()  {
+        if (writer_ == nullptr)
+            return;
+        writeBasicAndImageEntityProfiles();
+        writeSpecialEntityProfiles();
+        writeUnderlayAndSurfaceEntityProfiles();
+        writeHatchAndRemainingEntityProfiles();
     }
 
 void LocalDwgInterface::addLine(const DRW_Line& data)  {

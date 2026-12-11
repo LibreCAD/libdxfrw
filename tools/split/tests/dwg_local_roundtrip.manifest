@@ -18,6 +18,11 @@ refactored: localAcdsExactPagedWire
 refactored: verifyShortAcdsCarrierRefusal
 refactored: verifyAcdsPagedFaultRefusal
 refactored: verifyShortDxfOriginAcdsReplay
+refactored: LocalDwgInterface::writeEntities
+refactored: LocalDwgInterface::writeBasicAndImageEntityProfiles
+refactored: LocalDwgInterface::writeSpecialEntityProfiles
+refactored: LocalDwgInterface::writeUnderlayAndSurfaceEntityProfiles
+refactored: LocalDwgInterface::writeHatchAndRemainingEntityProfiles
 prelude: 0
 refactored: LocalDwgInterface::writeMaterialAndIndexObjects
 refactored: LocalDwgInterface::writeMalformedMaterialAndIndexObjects

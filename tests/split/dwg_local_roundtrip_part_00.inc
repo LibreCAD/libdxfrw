@@ -900,6 +900,10 @@ public:
     void writeAppId() override;
 
     void writeEntities() override;
+    void writeBasicAndImageEntityProfiles();
+    void writeSpecialEntityProfiles();
+    void writeUnderlayAndSurfaceEntityProfiles();
+    void writeHatchAndRemainingEntityProfiles();
 
     void addLine(const DRW_Line& data) override;
     void addPoint(const DRW_Point&) override;
