@@ -1,4 +1,251 @@
 namespace {
+void runMaterialCrossEncodingProfiles(
+        TestContext& t, bool binary, const std::filesystem::path& directory,
+        dx_data& data, const MaterialRawCaptureExpectations& expected) {
+    const auto crossEncoding = directory / (binary
+        ? "binary-to-ascii.dxf" : "ascii-to-binary.dxf");
+    dx_iface crossExporter;
+    const bool crossExported = crossExporter.fileExport(
+        crossEncoding.string(), DRW::AC1027, !binary, &data, false);
+    dx_iface crossReader;
+    dx_data crossData;
+    const bool crossRead = crossExported
+        && crossReader.fileImport(crossEncoding.string(), &crossData,
+                                  false);
+    t.expect(crossRead && crossData.materials.size() == 1u
+                 && crossData.materials.front().m_ambientColorValue
+                        == expected.expectedColors[0]
+                 && crossData.materials.front().m_diffuseColorValue
+                        == expected.expectedColors[1]
+                 && crossData.materials.front().m_specularColorValue
+                        == expected.expectedColors[2]
+                 && crossData.materials.front().m_specularMapFileName
+                        == "specular-map.hdr"
+                 && crossData.materials.front().m_specularMapTransform[15]
+                        == 315.0
+                 && crossData.materials.front().m_reflectionMapBlendFactor
+                        == 0.35
+                 && crossData.materials.front().m_reflectionMapFileName
+                        == "reflection-map.exr"
+                 && crossData.materials.front().m_reflectionMapTransform[15]
+                        == 515.0
+                 && crossData.materials.front().m_opacityPercent == 0.7
+                 && crossData.materials.front().m_opacityMapBlendFactor
+                        == 0.4
+                 && crossData.materials.front().m_opacityMapFileName
+                        == "opacity-map.png"
+                 && crossData.materials.front().m_opacityMapTransform[15]
+                        == 715.0
+                 && crossData.materials.front().m_bumpMapBlendFactor
+                        == 0.5
+                 && crossData.materials.front().m_bumpMapFileName
+                        == "bump-map.png"
+                 && crossData.materials.front().m_bumpMapTransform[15]
+                        == 915.0
+                 && crossData.materials.front().m_refractionIndex == 1.33
+                 && crossData.materials.front().m_refractionMapBlendFactor
+                        == 0.45
+                 && crossData.materials.front().m_refractionMapSource == 1u
+                 && crossData.materials.front().m_refractionMapFileName
+                        == "refraction-map.exr"
+                 && crossData.materials.front().m_refractionMapProjection
+                        == 3u
+                 && crossData.materials.front().m_refractionMapTiling == 2u
+                 && crossData.materials.front().m_refractionMapAutoTransform
+                        == 5u
+                 && crossData.materials.front().m_refractionMapTransform[15]
+                        == 1115.0
+                 && crossData.materials.front().m_colorBleedScale == 0.6
+                 && crossData.materials.front().m_indirectDumpScale == 0.7
+                 && crossData.materials.front().m_reflectanceScale == 0.8
+                 && crossData.materials.front().m_transmittanceScale == 0.9
+                 && crossData.materials.front().m_twoSidedMaterial
+                 && crossData.materials.front().m_luminance == 0.2
+                 && crossData.materials.front().m_luminanceMode == 3
+                 && crossData.materials.front().m_normalMapMethod == 2
+                 && crossData.materials.front().m_normalMapStrength == 0.5
+                 && crossData.materials.front().m_normalMapBlendFactor
+                        == 0.75
+                 && crossData.materials.front().m_normalMapSource == 0u
+                 && crossData.materials.front().m_normalMapFileName
+                        == "normal-map.png"
+                 && crossData.materials.front().m_normalMapProjection == 4u
+                 && crossData.materials.front().m_normalMapTiling == 2u
+                 && crossData.materials.front().m_normalMapAutoTransform
+                        == 4u
+                 && crossData.materials.front().m_normalMapTransform[15]
+                        == 215.0,
+             binary
+                 ? "binary MATERIAL colors, physical controls, and all map families project to ASCII without loss"
+                 : "ASCII MATERIAL colors, physical controls, and all map families project to Binary without loss");
+
+}
+
+template <typename RootEntryIterator>
+void runMaterialGraphRefusalProfiles(
+        TestContext& t, bool binary, const std::filesystem::path& projected,
+        const std::filesystem::path& path, dx_iface& importer, dx_data& data,
+        const DRW_RawDxfObject& raw, RootEntryIterator materialRootEntry) {
+    const std::string sentinel = "MATERIAL-GRAPH-SENTINEL";
+    {
+        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
+        output << sentinel;
+    }
+    const std::uint32_t originalMaterialHandle =
+        data.mBlock->ent.front()->material;
+    data.mBlock->ent.front()->material = 0x999u;
+    dx_iface rejectedExporter;
+    const bool rejected = !rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    std::ifstream preservedFile(projected, std::ios::binary);
+    const std::string preserved(
+        (std::istreambuf_iterator<char>(preservedFile)),
+        std::istreambuf_iterator<char>());
+    t.expect(rejected && preserved == sentinel,
+             "dangling group-347 reference fails before replacing destination");
+    data.mBlock->ent.front()->material = originalMaterialHandle;
+
+    const bool correctedRetry = rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    t.expect(correctedRetry,
+             "same adapter retries successfully after correcting a dangling material reference");
+
+    const DRW_Dictionary::Entry savedRootEntry = *materialRootEntry;
+    const auto rootToRemove = std::find_if(
+        data.namedObjectDictionary.m_entries.begin(),
+        data.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_MATERIAL";
+        });
+    data.namedObjectDictionary.m_entries.erase(rootToRemove);
+    {
+        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
+        output << sentinel;
+    }
+    const bool missingRootRejected = !rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    std::ifstream missingRootPreservedFile(projected, std::ios::binary);
+    const std::string missingRootPreserved(
+        (std::istreambuf_iterator<char>(missingRootPreservedFile)),
+        std::istreambuf_iterator<char>());
+    t.expect(missingRootRejected && missingRootPreserved == sentinel,
+             "missing ACAD_MATERIAL root fails before replacing destination");
+    data.namedObjectDictionary.m_entries.push_back(savedRootEntry);
+    const bool missingRootRetry = rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    t.expect(missingRootRetry,
+             "same adapter retries after restoring the ACAD_MATERIAL root");
+
+    const auto rejectRootMutation = [&](const char* key,
+                                         const char* description) {
+        {
+            std::ofstream output(projected,
+                                 std::ios::binary | std::ios::trunc);
+            output << sentinel;
+        }
+        data.namedObjectDictionary.m_entries.push_back(
+            {key, savedRootEntry.m_handle});
+        const bool rejectedRoot = !rejectedExporter.fileExport(
+            projected.string(), DRW::AC1027, binary, &data, false);
+        std::ifstream preservedRootFile(projected, std::ios::binary);
+        const std::string preservedRoot(
+            (std::istreambuf_iterator<char>(preservedRootFile)),
+            std::istreambuf_iterator<char>());
+        data.namedObjectDictionary.m_entries.pop_back();
+        const bool correctedRootRetry = rejectedExporter.fileExport(
+            projected.string(), DRW::AC1027, binary, &data, false);
+        t.expect(rejectedRoot && preservedRoot == sentinel
+                     && correctedRootRetry,
+                 description);
+    };
+    rejectRootMutation(
+        "ACAD_MATERIAL",
+        "duplicate ACAD_MATERIAL root is refused atomically and retries after correction");
+    rejectRootMutation(
+        "GENERATED_MATERIAL_ALIAS",
+        "ACAD_MATERIAL dictionary alias is refused atomically and retries after correction");
+
+    const DRW_Dictionary::Entry duplicateTarget{"PaintAlias", 0x2u};
+    auto dictionaryToCorrupt = std::find_if(
+        data.dictionaries.begin(), data.dictionaries.end(),
+        [](const DRW_Dictionary& dictionary) {
+            return dictionary.handle == 0x1u;
+        });
+    dictionaryToCorrupt->m_entries.push_back(duplicateTarget);
+    {
+        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
+        output << sentinel;
+    }
+    const bool duplicateTargetRejected = !rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    std::ifstream duplicateTargetPreservedFile(projected,
+                                                std::ios::binary);
+    const std::string duplicateTargetPreserved(
+        (std::istreambuf_iterator<char>(duplicateTargetPreservedFile)),
+        std::istreambuf_iterator<char>());
+    t.expect(duplicateTargetRejected
+                 && duplicateTargetPreserved == sentinel,
+             "duplicate ACAD_MATERIAL target fails before replacing destination");
+    dictionaryToCorrupt->m_entries.pop_back();
+    const bool duplicateTargetRetry = rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    t.expect(duplicateTargetRetry,
+             "same adapter retries after correcting a duplicate material target");
+
+    auto& rawMaterial = data.rawMaterialObjects.front();
+    const auto rawOwnerGroup = std::find_if(
+        rawMaterial.groups.begin(), rawMaterial.groups.end(),
+        [](const DRW_Variant& group) { return group.code() == 330; });
+    const std::size_t rawOwnerIndex = static_cast<std::size_t>(
+        std::distance(rawMaterial.groups.begin(), rawOwnerGroup));
+    const DRW_Variant savedRawOwnerGroup = *rawOwnerGroup;
+    const std::string savedRawOwnerSpelling = rawMaterial.hasRawValues
+        ? rawMaterial.rawValues[rawOwnerIndex] : std::string();
+    *rawOwnerGroup = DRW_Variant(330, std::string("C"));
+    if (rawMaterial.hasRawValues)
+        rawMaterial.rawValues[rawOwnerIndex] = "C";
+    {
+        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
+        output << sentinel;
+    }
+    const bool rawOwnerRejected = !rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    std::ifstream rawOwnerPreservedFile(projected, std::ios::binary);
+    const std::string rawOwnerPreserved(
+        (std::istreambuf_iterator<char>(rawOwnerPreservedFile)),
+        std::istreambuf_iterator<char>());
+    t.expect(rawOwnerRejected && rawOwnerPreserved == sentinel,
+             "raw MATERIAL owner group must match the rooted dictionary before publication");
+    *rawOwnerGroup = savedRawOwnerGroup;
+    if (rawMaterial.hasRawValues)
+        rawMaterial.rawValues[rawOwnerIndex] = savedRawOwnerSpelling;
+    const bool rawOwnerRetry = rejectedExporter.fileExport(
+        projected.string(), DRW::AC1027, binary, &data, false);
+    t.expect(rawOwnerRetry,
+             "same adapter retries after restoring raw MATERIAL owner identity");
+
+    const std::uint32_t rawOwner = raw.parentHandle;
+    data.rawMaterialObjects.front().parentHandle = rawOwner + 1u;
+    t.expect(!data.hasSingleSuccessfulMaterialImport(),
+             "MATERIAL receipt rejects a raw/typed owner mismatch");
+    data.rawMaterialObjects.front().parentHandle = rawOwner;
+    const std::uint32_t typedHandle = data.materials.front().handle;
+    data.materials.front().handle = typedHandle + 1u;
+    t.expect(!data.hasSingleSuccessfulMaterialImport(),
+             "MATERIAL receipt rejects a raw/typed handle mismatch");
+    data.materials.front().handle = typedHandle;
+    t.expect(data.hasSingleSuccessfulMaterialImport(),
+             "restoring captured identity and owner restores the source receipt");
+
+    t.expect(importer.fileImport(path.string(), &data, false)
+                 && data.materialImport.generation == 2u
+                 && data.materials.size() == 2u
+                 && data.rawMaterialObjects.size() == 2u
+                 && !data.hasSingleSuccessfulMaterialImport(),
+             "MATERIAL capture receipt refuses a reused multi-generation container");
+
+}
+
 void runMaterialRawCaptureGraphProfiles(
     TestContext& t, MaterialRawCaptureState& state,
     const MaterialRawCaptureExpectations& expected) {
@@ -327,82 +574,7 @@ void runMaterialRawCaptureGraphProfiles(
                         == outputData.materials.front().handle,
              "ASCII/binary MATERIAL projection preserves payload, rooted dictionary, and remapped group-347 target");
 
-    const auto crossEncoding = directory / (binary
-        ? "binary-to-ascii.dxf" : "ascii-to-binary.dxf");
-    dx_iface crossExporter;
-    const bool crossExported = crossExporter.fileExport(
-        crossEncoding.string(), DRW::AC1027, !binary, &data, false);
-    dx_iface crossReader;
-    dx_data crossData;
-    const bool crossRead = crossExported
-        && crossReader.fileImport(crossEncoding.string(), &crossData,
-                                  false);
-    t.expect(crossRead && crossData.materials.size() == 1u
-                 && crossData.materials.front().m_ambientColorValue
-                        == expected.expectedColors[0]
-                 && crossData.materials.front().m_diffuseColorValue
-                        == expected.expectedColors[1]
-                 && crossData.materials.front().m_specularColorValue
-                        == expected.expectedColors[2]
-                 && crossData.materials.front().m_specularMapFileName
-                        == "specular-map.hdr"
-                 && crossData.materials.front().m_specularMapTransform[15]
-                        == 315.0
-                 && crossData.materials.front().m_reflectionMapBlendFactor
-                        == 0.35
-                 && crossData.materials.front().m_reflectionMapFileName
-                        == "reflection-map.exr"
-                 && crossData.materials.front().m_reflectionMapTransform[15]
-                        == 515.0
-                 && crossData.materials.front().m_opacityPercent == 0.7
-                 && crossData.materials.front().m_opacityMapBlendFactor
-                        == 0.4
-                 && crossData.materials.front().m_opacityMapFileName
-                        == "opacity-map.png"
-                 && crossData.materials.front().m_opacityMapTransform[15]
-                        == 715.0
-                 && crossData.materials.front().m_bumpMapBlendFactor
-                        == 0.5
-                 && crossData.materials.front().m_bumpMapFileName
-                        == "bump-map.png"
-                 && crossData.materials.front().m_bumpMapTransform[15]
-                        == 915.0
-                 && crossData.materials.front().m_refractionIndex == 1.33
-                 && crossData.materials.front().m_refractionMapBlendFactor
-                        == 0.45
-                 && crossData.materials.front().m_refractionMapSource == 1u
-                 && crossData.materials.front().m_refractionMapFileName
-                        == "refraction-map.exr"
-                 && crossData.materials.front().m_refractionMapProjection
-                        == 3u
-                 && crossData.materials.front().m_refractionMapTiling == 2u
-                 && crossData.materials.front().m_refractionMapAutoTransform
-                        == 5u
-                 && crossData.materials.front().m_refractionMapTransform[15]
-                        == 1115.0
-                 && crossData.materials.front().m_colorBleedScale == 0.6
-                 && crossData.materials.front().m_indirectDumpScale == 0.7
-                 && crossData.materials.front().m_reflectanceScale == 0.8
-                 && crossData.materials.front().m_transmittanceScale == 0.9
-                 && crossData.materials.front().m_twoSidedMaterial
-                 && crossData.materials.front().m_luminance == 0.2
-                 && crossData.materials.front().m_luminanceMode == 3
-                 && crossData.materials.front().m_normalMapMethod == 2
-                 && crossData.materials.front().m_normalMapStrength == 0.5
-                 && crossData.materials.front().m_normalMapBlendFactor
-                        == 0.75
-                 && crossData.materials.front().m_normalMapSource == 0u
-                 && crossData.materials.front().m_normalMapFileName
-                        == "normal-map.png"
-                 && crossData.materials.front().m_normalMapProjection == 4u
-                 && crossData.materials.front().m_normalMapTiling == 2u
-                 && crossData.materials.front().m_normalMapAutoTransform
-                        == 4u
-                 && crossData.materials.front().m_normalMapTransform[15]
-                        == 215.0,
-             binary
-                 ? "binary MATERIAL colors, physical controls, and all map families project to ASCII without loss"
-                 : "ASCII MATERIAL colors, physical controls, and all map families project to Binary without loss");
+    runMaterialCrossEncodingProfiles(t, binary, directory, data, expected);
 
     std::vector<DxfObjectsRecordOrderEntry> objectOrder;
     bool materialOwnerOrder = outputRead
@@ -465,163 +637,7 @@ void runMaterialRawCaptureGraphProfiles(
                  ? "binary MATERIAL OBJECTS order is NOD, rooted dictionary, then owned MATERIAL"
                  : "ASCII MATERIAL OBJECTS order is NOD, rooted dictionary, then owned MATERIAL");
 
-    const std::string sentinel = "MATERIAL-GRAPH-SENTINEL";
-    {
-        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
-        output << sentinel;
-    }
-    const std::uint32_t originalMaterialHandle =
-        data.mBlock->ent.front()->material;
-    data.mBlock->ent.front()->material = 0x999u;
-    dx_iface rejectedExporter;
-    const bool rejected = !rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    std::ifstream preservedFile(projected, std::ios::binary);
-    const std::string preserved(
-        (std::istreambuf_iterator<char>(preservedFile)),
-        std::istreambuf_iterator<char>());
-    t.expect(rejected && preserved == sentinel,
-             "dangling group-347 reference fails before replacing destination");
-    data.mBlock->ent.front()->material = originalMaterialHandle;
-
-    const bool correctedRetry = rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    t.expect(correctedRetry,
-             "same adapter retries successfully after correcting a dangling material reference");
-
-    const DRW_Dictionary::Entry savedRootEntry = *materialRootEntry;
-    const auto rootToRemove = std::find_if(
-        data.namedObjectDictionary.m_entries.begin(),
-        data.namedObjectDictionary.m_entries.end(),
-        [](const DRW_Dictionary::Entry& entry) {
-            return entry.m_name == "ACAD_MATERIAL";
-        });
-    data.namedObjectDictionary.m_entries.erase(rootToRemove);
-    {
-        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
-        output << sentinel;
-    }
-    const bool missingRootRejected = !rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    std::ifstream missingRootPreservedFile(projected, std::ios::binary);
-    const std::string missingRootPreserved(
-        (std::istreambuf_iterator<char>(missingRootPreservedFile)),
-        std::istreambuf_iterator<char>());
-    t.expect(missingRootRejected && missingRootPreserved == sentinel,
-             "missing ACAD_MATERIAL root fails before replacing destination");
-    data.namedObjectDictionary.m_entries.push_back(savedRootEntry);
-    const bool missingRootRetry = rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    t.expect(missingRootRetry,
-             "same adapter retries after restoring the ACAD_MATERIAL root");
-
-    const auto rejectRootMutation = [&](const char* key,
-                                         const char* description) {
-        {
-            std::ofstream output(projected,
-                                 std::ios::binary | std::ios::trunc);
-            output << sentinel;
-        }
-        data.namedObjectDictionary.m_entries.push_back(
-            {key, savedRootEntry.m_handle});
-        const bool rejectedRoot = !rejectedExporter.fileExport(
-            projected.string(), DRW::AC1027, binary, &data, false);
-        std::ifstream preservedRootFile(projected, std::ios::binary);
-        const std::string preservedRoot(
-            (std::istreambuf_iterator<char>(preservedRootFile)),
-            std::istreambuf_iterator<char>());
-        data.namedObjectDictionary.m_entries.pop_back();
-        const bool correctedRootRetry = rejectedExporter.fileExport(
-            projected.string(), DRW::AC1027, binary, &data, false);
-        t.expect(rejectedRoot && preservedRoot == sentinel
-                     && correctedRootRetry,
-                 description);
-    };
-    rejectRootMutation(
-        "ACAD_MATERIAL",
-        "duplicate ACAD_MATERIAL root is refused atomically and retries after correction");
-    rejectRootMutation(
-        "GENERATED_MATERIAL_ALIAS",
-        "ACAD_MATERIAL dictionary alias is refused atomically and retries after correction");
-
-    const DRW_Dictionary::Entry duplicateTarget{"PaintAlias", 0x2u};
-    auto dictionaryToCorrupt = std::find_if(
-        data.dictionaries.begin(), data.dictionaries.end(),
-        [](const DRW_Dictionary& dictionary) {
-            return dictionary.handle == 0x1u;
-        });
-    dictionaryToCorrupt->m_entries.push_back(duplicateTarget);
-    {
-        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
-        output << sentinel;
-    }
-    const bool duplicateTargetRejected = !rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    std::ifstream duplicateTargetPreservedFile(projected,
-                                                std::ios::binary);
-    const std::string duplicateTargetPreserved(
-        (std::istreambuf_iterator<char>(duplicateTargetPreservedFile)),
-        std::istreambuf_iterator<char>());
-    t.expect(duplicateTargetRejected
-                 && duplicateTargetPreserved == sentinel,
-             "duplicate ACAD_MATERIAL target fails before replacing destination");
-    dictionaryToCorrupt->m_entries.pop_back();
-    const bool duplicateTargetRetry = rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    t.expect(duplicateTargetRetry,
-             "same adapter retries after correcting a duplicate material target");
-
-    auto& rawMaterial = data.rawMaterialObjects.front();
-    const auto rawOwnerGroup = std::find_if(
-        rawMaterial.groups.begin(), rawMaterial.groups.end(),
-        [](const DRW_Variant& group) { return group.code() == 330; });
-    const std::size_t rawOwnerIndex = static_cast<std::size_t>(
-        std::distance(rawMaterial.groups.begin(), rawOwnerGroup));
-    const DRW_Variant savedRawOwnerGroup = *rawOwnerGroup;
-    const std::string savedRawOwnerSpelling = rawMaterial.hasRawValues
-        ? rawMaterial.rawValues[rawOwnerIndex] : std::string();
-    *rawOwnerGroup = DRW_Variant(330, std::string("C"));
-    if (rawMaterial.hasRawValues)
-        rawMaterial.rawValues[rawOwnerIndex] = "C";
-    {
-        std::ofstream output(projected, std::ios::binary | std::ios::trunc);
-        output << sentinel;
-    }
-    const bool rawOwnerRejected = !rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    std::ifstream rawOwnerPreservedFile(projected, std::ios::binary);
-    const std::string rawOwnerPreserved(
-        (std::istreambuf_iterator<char>(rawOwnerPreservedFile)),
-        std::istreambuf_iterator<char>());
-    t.expect(rawOwnerRejected && rawOwnerPreserved == sentinel,
-             "raw MATERIAL owner group must match the rooted dictionary before publication");
-    *rawOwnerGroup = savedRawOwnerGroup;
-    if (rawMaterial.hasRawValues)
-        rawMaterial.rawValues[rawOwnerIndex] = savedRawOwnerSpelling;
-    const bool rawOwnerRetry = rejectedExporter.fileExport(
-        projected.string(), DRW::AC1027, binary, &data, false);
-    t.expect(rawOwnerRetry,
-             "same adapter retries after restoring raw MATERIAL owner identity");
-
-    const std::uint32_t rawOwner = raw.parentHandle;
-    data.rawMaterialObjects.front().parentHandle = rawOwner + 1u;
-    t.expect(!data.hasSingleSuccessfulMaterialImport(),
-             "MATERIAL receipt rejects a raw/typed owner mismatch");
-    data.rawMaterialObjects.front().parentHandle = rawOwner;
-    const std::uint32_t typedHandle = data.materials.front().handle;
-    data.materials.front().handle = typedHandle + 1u;
-    t.expect(!data.hasSingleSuccessfulMaterialImport(),
-             "MATERIAL receipt rejects a raw/typed handle mismatch");
-    data.materials.front().handle = typedHandle;
-    t.expect(data.hasSingleSuccessfulMaterialImport(),
-             "restoring captured identity and owner restores the source receipt");
-
-    t.expect(importer.fileImport(path.string(), &data, false)
-                 && data.materialImport.generation == 2u
-                 && data.materials.size() == 2u
-                 && data.rawMaterialObjects.size() == 2u
-                 && !data.hasSingleSuccessfulMaterialImport(),
-             "MATERIAL capture receipt refuses a reused multi-generation container");
-
+    runMaterialGraphRefusalProfiles(
+        t, binary, projected, path, importer, data, raw, materialRootEntry);
 }
 }

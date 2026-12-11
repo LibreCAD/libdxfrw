@@ -1,198 +1,8 @@
 namespace {
-void runMaterialRawCaptureFieldProfiles(
-    TestContext& t, MaterialRawCaptureState& state,
+bool materialTypedFieldsMatch(
+    const DRW_Material& material,
     const MaterialRawCaptureExpectations& expected) {
-    if (!state.imported || state.data.materials.size() != 1u
-        || state.data.rawMaterialObjects.size() != 1u)
-        return;
-    const bool binary = state.binary;
-    const std::string& encoding = state.encoding;
-    const std::filesystem::path& path = state.path;
-    const bool imported = state.imported;
-    dx_data& data = state.data;
-    const DRW_Material& material = data.materials.front();
-    const DRW_RawDxfObject& raw = data.rawMaterialObjects.front();
-    std::vector<int> codes;
-    std::vector<std::int32_t> colorMethods;
-    std::vector<double> colorFactors;
-    std::vector<double> diffuseValues;
-    std::vector<double> specularGlossValues;
-    std::vector<double> specularMapBlendValues;
-    std::vector<double> reflectionMapBlendValues;
-    std::vector<double> opacityPercentValues;
-    std::vector<double> opacityMapBlendValues;
-    std::vector<double> bumpMapBlendValues;
-    std::vector<double> refractionIndexValues;
-    std::vector<double> refractionMapBlendValues;
-    std::vector<std::uint32_t> colorValues;
-    std::vector<double> mapperValues;
-    std::vector<double> specularMapperValues;
-    std::vector<double> reflectionMapperValues;
-    std::vector<double> opacityMapperValues;
-    std::vector<double> bumpMapperValues;
-    std::vector<double> refractionMapperValues;
-    std::vector<std::string> mapNames;
-    std::vector<std::string> specularMapNames;
-    std::vector<std::string> reflectionMapNames;
-    std::vector<std::string> opacityMapNames;
-    std::vector<std::string> bumpMapNames;
-    std::vector<std::string> refractionMapNames;
-    std::vector<std::int32_t> mapSources;
-    std::vector<std::int32_t> mapProjections;
-    std::vector<std::int32_t> mapTilings;
-    std::vector<std::int32_t> mapAutoTransforms;
-    std::vector<std::int32_t> specularMapSources;
-    std::vector<std::int32_t> specularMapProjections;
-    std::vector<std::int32_t> specularMapTilings;
-    std::vector<std::int32_t> specularMapAutoTransforms;
-    std::vector<std::int32_t> reflectionMapSources;
-    std::vector<std::int32_t> reflectionMapProjections;
-    std::vector<std::int32_t> reflectionMapTilings;
-    std::vector<std::int32_t> reflectionMapAutoTransforms;
-    std::vector<std::int32_t> opacityMapSources;
-    std::vector<std::int32_t> opacityMapProjections;
-    std::vector<std::int32_t> opacityMapTilings;
-    std::vector<std::int32_t> opacityMapAutoTransforms;
-    std::vector<std::int32_t> bumpMapSources;
-    std::vector<std::int32_t> bumpMapProjections;
-    std::vector<std::int32_t> bumpMapTilings;
-    std::vector<std::int32_t> bumpMapAutoTransforms;
-    std::vector<std::int32_t> refractionMapSources;
-    std::vector<std::int32_t> refractionMapProjections;
-    std::vector<std::int32_t> refractionMapTilings;
-    std::vector<std::int32_t> refractionMapAutoTransforms;
-    std::vector<std::int32_t> postBoundaryGroup273Values;
-    bool pastNormalMapBoundary = false;
-    for (const DRW_Variant& group : raw.groups) {
-        codes.push_back(group.code());
-        if (group.code() == 464 || group.code() == 465)
-            pastNormalMapBoundary = true;
-        if ((group.code() == 70 || group.code() == 71
-                || group.code() == 76)
-            && group.type() == DRW_Variant::INTEGER)
-            colorMethods.push_back(group.i_val());
-        if ((group.code() == 40 || group.code() == 41
-                || group.code() == 45)
-            && group.type() == DRW_Variant::DOUBLE)
-            colorFactors.push_back(group.d_val());
-        if (group.code() == 42 && group.type() == DRW_Variant::DOUBLE)
-            diffuseValues.push_back(group.d_val());
-        if (group.code() == 44 && group.type() == DRW_Variant::DOUBLE)
-            specularGlossValues.push_back(group.d_val());
-        if (group.code() == 46 && group.type() == DRW_Variant::DOUBLE)
-            specularMapBlendValues.push_back(group.d_val());
-        if (group.code() == 48 && group.type() == DRW_Variant::DOUBLE)
-            reflectionMapBlendValues.push_back(group.d_val());
-        if (group.code() == 140 && group.type() == DRW_Variant::DOUBLE)
-            opacityPercentValues.push_back(group.d_val());
-        if (group.code() == 141 && group.type() == DRW_Variant::DOUBLE)
-            opacityMapBlendValues.push_back(group.d_val());
-        if (((group.code() != 90 || !pastNormalMapBoundary)
-                && (group.code() == 90 || group.code() == 91
-                    || group.code() == 92))
-            && group.type() == DRW_Variant::INTEGER64
-            && group.i64_val() >= 0
-            && static_cast<std::uint64_t>(group.i64_val())
-                <= std::numeric_limits<std::uint32_t>::max())
-            colorValues.push_back(
-                static_cast<std::uint32_t>(group.i64_val()));
-        if (group.code() == 43 && group.type() == DRW_Variant::DOUBLE)
-            mapperValues.push_back(group.d_val());
-        if (group.code() == 47 && group.type() == DRW_Variant::DOUBLE)
-            specularMapperValues.push_back(group.d_val());
-        if (group.code() == 49 && group.type() == DRW_Variant::DOUBLE)
-            reflectionMapperValues.push_back(group.d_val());
-        if (group.code() == 142 && group.type() == DRW_Variant::DOUBLE)
-            opacityMapperValues.push_back(group.d_val());
-        if (group.code() == 143 && group.type() == DRW_Variant::DOUBLE)
-            bumpMapBlendValues.push_back(group.d_val());
-        if (group.code() == 145 && group.type() == DRW_Variant::DOUBLE)
-            refractionIndexValues.push_back(group.d_val());
-        if (group.code() == 146 && group.type() == DRW_Variant::DOUBLE)
-            refractionMapBlendValues.push_back(group.d_val());
-        if (group.code() == 144 && group.type() == DRW_Variant::DOUBLE)
-            bumpMapperValues.push_back(group.d_val());
-        if (group.code() == 147 && group.type() == DRW_Variant::DOUBLE)
-            refractionMapperValues.push_back(group.d_val());
-        if (group.code() == 3 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr)
-            mapNames.emplace_back(group.c_str());
-        if (group.code() == 4 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr)
-            specularMapNames.emplace_back(group.c_str());
-        if (group.code() == 6 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr)
-            reflectionMapNames.emplace_back(group.c_str());
-        if (group.code() == 7 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr)
-            opacityMapNames.emplace_back(group.c_str());
-        if (group.code() == 8 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr)
-            bumpMapNames.emplace_back(group.c_str());
-        if (group.code() == 9 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr)
-            refractionMapNames.emplace_back(group.c_str());
-        if ((group.code() == 72 || group.code() == 73
-                || group.code() == 74 || group.code() == 75)
-            && group.type() == DRW_Variant::INTEGER) {
-            if (group.code() == 72)
-                mapSources.push_back(group.i_val());
-            else if (group.code() == 73)
-                mapProjections.push_back(group.i_val());
-            else if (group.code() == 74)
-                mapTilings.push_back(group.i_val());
-            else
-                mapAutoTransforms.push_back(group.i_val());
-        }
-        if (group.type() == DRW_Variant::INTEGER) {
-            if (group.code() == 77)
-                specularMapSources.push_back(group.i_val());
-            else if (group.code() == 78)
-                specularMapProjections.push_back(group.i_val());
-            else if (group.code() == 79)
-                specularMapTilings.push_back(group.i_val());
-            else if (group.code() == 170)
-                specularMapAutoTransforms.push_back(group.i_val());
-            else if (group.code() == 171)
-                reflectionMapSources.push_back(group.i_val());
-            else if (group.code() == 172)
-                reflectionMapProjections.push_back(group.i_val());
-            else if (group.code() == 173)
-                reflectionMapTilings.push_back(group.i_val());
-            else if (group.code() == 174)
-                reflectionMapAutoTransforms.push_back(group.i_val());
-            else if (group.code() == 175)
-                opacityMapSources.push_back(group.i_val());
-            else if (group.code() == 176)
-                opacityMapProjections.push_back(group.i_val());
-            else if (group.code() == 177)
-                opacityMapTilings.push_back(group.i_val());
-            else if (group.code() == 178)
-                opacityMapAutoTransforms.push_back(group.i_val());
-            else if (group.code() == 179)
-                bumpMapSources.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 270)
-                bumpMapProjections.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 271)
-                bumpMapTilings.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 272)
-                bumpMapAutoTransforms.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 273)
-                refractionMapSources.push_back(group.i_val());
-            else if (pastNormalMapBoundary && group.code() == 273)
-                postBoundaryGroup273Values.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 274)
-                refractionMapProjections.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 275)
-                refractionMapTilings.push_back(group.i_val());
-            else if (!pastNormalMapBoundary && group.code() == 276)
-                refractionMapAutoTransforms.push_back(group.i_val());
-        }
-    }
-    const bool rawValuesValid = binary
-        ? !raw.hasRawValues
-        : raw.hasRawValues && raw.rawValues.size() == raw.groups.size();
-    t.expect(material.handle == 0x2u && material.parentHandle == 0x1u
+    return material.handle == 0x2u && material.parentHandle == 0x1u
                  && material.m_name == "Paint"
                  && material.m_description == "Generated material"
                  && material.m_ambientColorMethod == 1u
@@ -352,78 +162,11 @@ void runMaterialRawCaptureFieldProfiles(
                  && material.m_hasNormalMapTransform
                  && std::equal(expected.expectedNormalMapperValues.begin(),
                                expected.expectedNormalMapperValues.end(),
-                               material.m_normalMapTransform.begin())
-                 && raw.name == "MATERIAL" && raw.handle == material.handle
-                 && raw.parentHandle == material.parentHandle
-                 && raw.m_version == DRW::AC1027
-                 && codes == expected.expectedCodes
-                 && colorMethods == expected.expectedColorMethods
-                 && colorFactors == expected.expectedColorFactors
-                 && diffuseValues == std::vector<double>{0.25, 0.75}
-                 && specularGlossValues == expected.expectedSpecularGlossValues
-                 && specularMapBlendValues
-                        == expected.expectedSpecularMapBlendFactors
-                 && reflectionMapBlendValues
-                        == expected.expectedReflectionMapBlendFactors
-                 && opacityPercentValues == expected.expectedOpacityPercents
-                 && opacityMapBlendValues
-                        == expected.expectedOpacityMapBlendFactors
-                 && bumpMapBlendValues == expected.expectedBumpMapBlendFactors
-                 && colorValues == expected.expectedColors
-                 && mapperValues == expected.expectedMapperValues
-                 && specularMapperValues
-                        == expected.expectedSpecularMapperValues
-                 && reflectionMapperValues
-                        == expected.expectedReflectionMapperValues
-                 && opacityMapperValues == expected.expectedOpacityMapperValues
-                 && bumpMapperValues == expected.expectedBumpMapperValues
-                 && mapNames == expected.expectedMapNames
-                 && specularMapNames == expected.expectedSpecularMapFileNames
-                 && reflectionMapNames
-                        == expected.expectedReflectionMapFileNames
-                 && opacityMapNames == expected.expectedOpacityMapFileNames
-                 && bumpMapNames == expected.expectedBumpMapFileNames
-                 && mapSources == expected.expectedMapSources
-                 && mapProjections == expected.expectedMapProjections
-                 && mapTilings == expected.expectedMapTilings
-                 && mapAutoTransforms == expected.expectedMapAutoTransforms
-                 && specularMapSources == expected.expectedSpecularMapSources
-                 && specularMapProjections
-                        == expected.expectedSpecularMapProjections
-                 && specularMapTilings == expected.expectedSpecularMapTilings
-                 && specularMapAutoTransforms
-                        == expected.expectedSpecularMapAutoTransforms
-                 && reflectionMapSources == std::vector<std::int32_t>{1}
-                 && reflectionMapProjections
-                        == std::vector<std::int32_t>{2}
-                 && reflectionMapTilings == std::vector<std::int32_t>{3}
-                 && reflectionMapAutoTransforms
-                        == std::vector<std::int32_t>{6}
-                 && opacityMapSources == std::vector<std::int32_t>{1}
-                 && opacityMapProjections == std::vector<std::int32_t>{3}
-                 && opacityMapTilings == std::vector<std::int32_t>{2}
-                 && opacityMapAutoTransforms
-                        == std::vector<std::int32_t>{5}
-                 && bumpMapSources == std::vector<std::int32_t>{1}
-                 && bumpMapProjections == std::vector<std::int32_t>{2}
-                 && bumpMapTilings == std::vector<std::int32_t>{3}
-                 && bumpMapAutoTransforms == std::vector<std::int32_t>{6}
-                 && refractionIndexValues == expected.expectedRefractionIndices
-                 && refractionMapBlendValues
-                        == expected.expectedRefractionMapBlendFactors
-                 && refractionMapSources == std::vector<std::int32_t>{1}
-                 && refractionMapProjections
-                        == std::vector<std::int32_t>{3}
-                 && refractionMapTilings == std::vector<std::int32_t>{2}
-                 && refractionMapAutoTransforms
-                        == std::vector<std::int32_t>{5}
-                 && postBoundaryGroup273Values
-                        == std::vector<std::int32_t>{0}
-                 && refractionMapNames == expected.expectedRefractionMapFileNames
-                 && refractionMapperValues
-                        == expected.expectedRefractionMapperValues
-                 && rawValuesValid,
-             "typed/raw MATERIAL pairing preserves diffuse-map fields separately from repeated normal-map tags, plus colors, matrices, order, and ASCII spellings");
+                               material.m_normalMapTransform.begin());
+}
+
+void verifyMaterialCopyAndReset(TestContext& t,
+                                const DRW_Material& material) {
     DRW_Material copiedMaterial(material);
     DRW_Material assignedMaterial;
     assignedMaterial = material;
@@ -677,6 +420,275 @@ void runMaterialRawCaptureFieldProfiles(
                  && assignedMaterial.m_normalMapTransform[10] == 1.0
                  && assignedMaterial.m_normalMapTransform[15] == 1.0,
              "MATERIAL color, physical, and map controls copy and reset with explicit presence defaults");
+
+}
+
+void runMaterialRawCaptureFieldProfiles(
+    TestContext& t, MaterialRawCaptureState& state,
+    const MaterialRawCaptureExpectations& expected) {
+    if (!state.imported || state.data.materials.size() != 1u
+        || state.data.rawMaterialObjects.size() != 1u)
+        return;
+    const bool binary = state.binary;
+    const std::string& encoding = state.encoding;
+    const std::filesystem::path& path = state.path;
+    const bool imported = state.imported;
+    dx_data& data = state.data;
+    const DRW_Material& material = data.materials.front();
+    const DRW_RawDxfObject& raw = data.rawMaterialObjects.front();
+    std::vector<int> codes;
+    std::vector<std::int32_t> colorMethods;
+    std::vector<double> colorFactors;
+    std::vector<double> diffuseValues;
+    std::vector<double> specularGlossValues;
+    std::vector<double> specularMapBlendValues;
+    std::vector<double> reflectionMapBlendValues;
+    std::vector<double> opacityPercentValues;
+    std::vector<double> opacityMapBlendValues;
+    std::vector<double> bumpMapBlendValues;
+    std::vector<double> refractionIndexValues;
+    std::vector<double> refractionMapBlendValues;
+    std::vector<std::uint32_t> colorValues;
+    std::vector<double> mapperValues;
+    std::vector<double> specularMapperValues;
+    std::vector<double> reflectionMapperValues;
+    std::vector<double> opacityMapperValues;
+    std::vector<double> bumpMapperValues;
+    std::vector<double> refractionMapperValues;
+    std::vector<std::string> mapNames;
+    std::vector<std::string> specularMapNames;
+    std::vector<std::string> reflectionMapNames;
+    std::vector<std::string> opacityMapNames;
+    std::vector<std::string> bumpMapNames;
+    std::vector<std::string> refractionMapNames;
+    std::vector<std::int32_t> mapSources;
+    std::vector<std::int32_t> mapProjections;
+    std::vector<std::int32_t> mapTilings;
+    std::vector<std::int32_t> mapAutoTransforms;
+    std::vector<std::int32_t> specularMapSources;
+    std::vector<std::int32_t> specularMapProjections;
+    std::vector<std::int32_t> specularMapTilings;
+    std::vector<std::int32_t> specularMapAutoTransforms;
+    std::vector<std::int32_t> reflectionMapSources;
+    std::vector<std::int32_t> reflectionMapProjections;
+    std::vector<std::int32_t> reflectionMapTilings;
+    std::vector<std::int32_t> reflectionMapAutoTransforms;
+    std::vector<std::int32_t> opacityMapSources;
+    std::vector<std::int32_t> opacityMapProjections;
+    std::vector<std::int32_t> opacityMapTilings;
+    std::vector<std::int32_t> opacityMapAutoTransforms;
+    std::vector<std::int32_t> bumpMapSources;
+    std::vector<std::int32_t> bumpMapProjections;
+    std::vector<std::int32_t> bumpMapTilings;
+    std::vector<std::int32_t> bumpMapAutoTransforms;
+    std::vector<std::int32_t> refractionMapSources;
+    std::vector<std::int32_t> refractionMapProjections;
+    std::vector<std::int32_t> refractionMapTilings;
+    std::vector<std::int32_t> refractionMapAutoTransforms;
+    std::vector<std::int32_t> postBoundaryGroup273Values;
+    bool pastNormalMapBoundary = false;
+    for (const DRW_Variant& group : raw.groups) {
+        codes.push_back(group.code());
+        if (group.code() == 464 || group.code() == 465)
+            pastNormalMapBoundary = true;
+        if ((group.code() == 70 || group.code() == 71
+                || group.code() == 76)
+            && group.type() == DRW_Variant::INTEGER)
+            colorMethods.push_back(group.i_val());
+        if ((group.code() == 40 || group.code() == 41
+                || group.code() == 45)
+            && group.type() == DRW_Variant::DOUBLE)
+            colorFactors.push_back(group.d_val());
+        if (group.code() == 42 && group.type() == DRW_Variant::DOUBLE)
+            diffuseValues.push_back(group.d_val());
+        if (group.code() == 44 && group.type() == DRW_Variant::DOUBLE)
+            specularGlossValues.push_back(group.d_val());
+        if (group.code() == 46 && group.type() == DRW_Variant::DOUBLE)
+            specularMapBlendValues.push_back(group.d_val());
+        if (group.code() == 48 && group.type() == DRW_Variant::DOUBLE)
+            reflectionMapBlendValues.push_back(group.d_val());
+        if (group.code() == 140 && group.type() == DRW_Variant::DOUBLE)
+            opacityPercentValues.push_back(group.d_val());
+        if (group.code() == 141 && group.type() == DRW_Variant::DOUBLE)
+            opacityMapBlendValues.push_back(group.d_val());
+        if (((group.code() != 90 || !pastNormalMapBoundary)
+                && (group.code() == 90 || group.code() == 91
+                    || group.code() == 92))
+            && group.type() == DRW_Variant::INTEGER64
+            && group.i64_val() >= 0
+            && static_cast<std::uint64_t>(group.i64_val())
+                <= std::numeric_limits<std::uint32_t>::max())
+            colorValues.push_back(
+                static_cast<std::uint32_t>(group.i64_val()));
+        if (group.code() == 43 && group.type() == DRW_Variant::DOUBLE)
+            mapperValues.push_back(group.d_val());
+        if (group.code() == 47 && group.type() == DRW_Variant::DOUBLE)
+            specularMapperValues.push_back(group.d_val());
+        if (group.code() == 49 && group.type() == DRW_Variant::DOUBLE)
+            reflectionMapperValues.push_back(group.d_val());
+        if (group.code() == 142 && group.type() == DRW_Variant::DOUBLE)
+            opacityMapperValues.push_back(group.d_val());
+        if (group.code() == 143 && group.type() == DRW_Variant::DOUBLE)
+            bumpMapBlendValues.push_back(group.d_val());
+        if (group.code() == 145 && group.type() == DRW_Variant::DOUBLE)
+            refractionIndexValues.push_back(group.d_val());
+        if (group.code() == 146 && group.type() == DRW_Variant::DOUBLE)
+            refractionMapBlendValues.push_back(group.d_val());
+        if (group.code() == 144 && group.type() == DRW_Variant::DOUBLE)
+            bumpMapperValues.push_back(group.d_val());
+        if (group.code() == 147 && group.type() == DRW_Variant::DOUBLE)
+            refractionMapperValues.push_back(group.d_val());
+        if (group.code() == 3 && group.type() == DRW_Variant::STRING
+            && group.c_str() != nullptr)
+            mapNames.emplace_back(group.c_str());
+        if (group.code() == 4 && group.type() == DRW_Variant::STRING
+            && group.c_str() != nullptr)
+            specularMapNames.emplace_back(group.c_str());
+        if (group.code() == 6 && group.type() == DRW_Variant::STRING
+            && group.c_str() != nullptr)
+            reflectionMapNames.emplace_back(group.c_str());
+        if (group.code() == 7 && group.type() == DRW_Variant::STRING
+            && group.c_str() != nullptr)
+            opacityMapNames.emplace_back(group.c_str());
+        if (group.code() == 8 && group.type() == DRW_Variant::STRING
+            && group.c_str() != nullptr)
+            bumpMapNames.emplace_back(group.c_str());
+        if (group.code() == 9 && group.type() == DRW_Variant::STRING
+            && group.c_str() != nullptr)
+            refractionMapNames.emplace_back(group.c_str());
+        if ((group.code() == 72 || group.code() == 73
+                || group.code() == 74 || group.code() == 75)
+            && group.type() == DRW_Variant::INTEGER) {
+            if (group.code() == 72)
+                mapSources.push_back(group.i_val());
+            else if (group.code() == 73)
+                mapProjections.push_back(group.i_val());
+            else if (group.code() == 74)
+                mapTilings.push_back(group.i_val());
+            else
+                mapAutoTransforms.push_back(group.i_val());
+        }
+        if (group.type() == DRW_Variant::INTEGER) {
+            if (group.code() == 77)
+                specularMapSources.push_back(group.i_val());
+            else if (group.code() == 78)
+                specularMapProjections.push_back(group.i_val());
+            else if (group.code() == 79)
+                specularMapTilings.push_back(group.i_val());
+            else if (group.code() == 170)
+                specularMapAutoTransforms.push_back(group.i_val());
+            else if (group.code() == 171)
+                reflectionMapSources.push_back(group.i_val());
+            else if (group.code() == 172)
+                reflectionMapProjections.push_back(group.i_val());
+            else if (group.code() == 173)
+                reflectionMapTilings.push_back(group.i_val());
+            else if (group.code() == 174)
+                reflectionMapAutoTransforms.push_back(group.i_val());
+            else if (group.code() == 175)
+                opacityMapSources.push_back(group.i_val());
+            else if (group.code() == 176)
+                opacityMapProjections.push_back(group.i_val());
+            else if (group.code() == 177)
+                opacityMapTilings.push_back(group.i_val());
+            else if (group.code() == 178)
+                opacityMapAutoTransforms.push_back(group.i_val());
+            else if (group.code() == 179)
+                bumpMapSources.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 270)
+                bumpMapProjections.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 271)
+                bumpMapTilings.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 272)
+                bumpMapAutoTransforms.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 273)
+                refractionMapSources.push_back(group.i_val());
+            else if (pastNormalMapBoundary && group.code() == 273)
+                postBoundaryGroup273Values.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 274)
+                refractionMapProjections.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 275)
+                refractionMapTilings.push_back(group.i_val());
+            else if (!pastNormalMapBoundary && group.code() == 276)
+                refractionMapAutoTransforms.push_back(group.i_val());
+        }
+    }
+    const bool rawValuesValid = binary
+        ? !raw.hasRawValues
+        : raw.hasRawValues && raw.rawValues.size() == raw.groups.size();
+    t.expect(materialTypedFieldsMatch(material, expected)
+                 && raw.name == "MATERIAL" && raw.handle == material.handle
+                 && raw.parentHandle == material.parentHandle
+                 && raw.m_version == DRW::AC1027
+                 && codes == expected.expectedCodes
+                 && colorMethods == expected.expectedColorMethods
+                 && colorFactors == expected.expectedColorFactors
+                 && diffuseValues == std::vector<double>{0.25, 0.75}
+                 && specularGlossValues == expected.expectedSpecularGlossValues
+                 && specularMapBlendValues
+                        == expected.expectedSpecularMapBlendFactors
+                 && reflectionMapBlendValues
+                        == expected.expectedReflectionMapBlendFactors
+                 && opacityPercentValues == expected.expectedOpacityPercents
+                 && opacityMapBlendValues
+                        == expected.expectedOpacityMapBlendFactors
+                 && bumpMapBlendValues == expected.expectedBumpMapBlendFactors
+                 && colorValues == expected.expectedColors
+                 && mapperValues == expected.expectedMapperValues
+                 && specularMapperValues
+                        == expected.expectedSpecularMapperValues
+                 && reflectionMapperValues
+                        == expected.expectedReflectionMapperValues
+                 && opacityMapperValues == expected.expectedOpacityMapperValues
+                 && bumpMapperValues == expected.expectedBumpMapperValues
+                 && mapNames == expected.expectedMapNames
+                 && specularMapNames == expected.expectedSpecularMapFileNames
+                 && reflectionMapNames
+                        == expected.expectedReflectionMapFileNames
+                 && opacityMapNames == expected.expectedOpacityMapFileNames
+                 && bumpMapNames == expected.expectedBumpMapFileNames
+                 && mapSources == expected.expectedMapSources
+                 && mapProjections == expected.expectedMapProjections
+                 && mapTilings == expected.expectedMapTilings
+                 && mapAutoTransforms == expected.expectedMapAutoTransforms
+                 && specularMapSources == expected.expectedSpecularMapSources
+                 && specularMapProjections
+                        == expected.expectedSpecularMapProjections
+                 && specularMapTilings == expected.expectedSpecularMapTilings
+                 && specularMapAutoTransforms
+                        == expected.expectedSpecularMapAutoTransforms
+                 && reflectionMapSources == std::vector<std::int32_t>{1}
+                 && reflectionMapProjections
+                        == std::vector<std::int32_t>{2}
+                 && reflectionMapTilings == std::vector<std::int32_t>{3}
+                 && reflectionMapAutoTransforms
+                        == std::vector<std::int32_t>{6}
+                 && opacityMapSources == std::vector<std::int32_t>{1}
+                 && opacityMapProjections == std::vector<std::int32_t>{3}
+                 && opacityMapTilings == std::vector<std::int32_t>{2}
+                 && opacityMapAutoTransforms
+                        == std::vector<std::int32_t>{5}
+                 && bumpMapSources == std::vector<std::int32_t>{1}
+                 && bumpMapProjections == std::vector<std::int32_t>{2}
+                 && bumpMapTilings == std::vector<std::int32_t>{3}
+                 && bumpMapAutoTransforms == std::vector<std::int32_t>{6}
+                 && refractionIndexValues == expected.expectedRefractionIndices
+                 && refractionMapBlendValues
+                        == expected.expectedRefractionMapBlendFactors
+                 && refractionMapSources == std::vector<std::int32_t>{1}
+                 && refractionMapProjections
+                        == std::vector<std::int32_t>{3}
+                 && refractionMapTilings == std::vector<std::int32_t>{2}
+                 && refractionMapAutoTransforms
+                        == std::vector<std::int32_t>{5}
+                 && postBoundaryGroup273Values
+                        == std::vector<std::int32_t>{0}
+                 && refractionMapNames == expected.expectedRefractionMapFileNames
+                 && refractionMapperValues
+                        == expected.expectedRefractionMapperValues
+                 && rawValuesValid,
+             "typed/raw MATERIAL pairing preserves diffuse-map fields separately from repeated normal-map tags, plus colors, matrices, order, and ASCII spellings");
+    verifyMaterialCopyAndReset(t, material);
 
 }
 }

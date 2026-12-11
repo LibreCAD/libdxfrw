@@ -18,6 +18,10 @@ refactored: populateTableContentBlockGrid
 refactored: verifyRepeatedTableContentBlockWire
 refactored: runMaterialGenericProcedureInputProfiles
 refactored: runMaterialInputProjectionFallbackProfiles
+refactored: materialTypedFieldsMatch
+refactored: verifyMaterialCopyAndReset
+refactored: runMaterialCrossEncodingProfiles
+refactored: runMaterialGraphRefusalProfiles
 prelude: 0
 refactored: main
 refactored: verifyLayerCmcDxfExportProfiles
