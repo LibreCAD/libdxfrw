@@ -88,58 +88,6 @@ bool dx_iface::validateExtensionGraphXRecordOutputReferences(GraphContext& graph
                 }
                 const std::uint32_t targetHandle =
                     static_cast<std::uint32_t>(target);
-                const auto hasMatchedDictionaryFrame =
-                    [data](const DRW_Dictionary& dictionary) {
-                        const dx_data::StandardDwgFrameKey key{
-                            data->importGeneration, dictionary.handle};
-                        const auto frame =
-                            data->m_standardDwgObjectFrames.find(key);
-                        if (data->m_opaqueDwgSourceFrameIdentities.count(key)
-                                != 1u
-                            || frame
-                                == data->m_standardDwgObjectFrames.end()
-                            || frame->second.raw.m_objectType
-                                != dwgObjType::DICTIONARY
-                            || frame->second.raw.m_handle
-                                != dictionary.handle
-                            || frame->second.raw.m_version
-                                != data->sourceVersion
-                            || frame->second.raw.m_isEntity
-                            || frame->second.raw.m_hasDataStorage
-                            || !frame->second.payloadMatched
-                            || !frame->second.typedBaseline
-                            || frame->second.opaquePayload)
-                            return false;
-                        return standardDwgModelsEqual(
-                            dictionary, *frame->second.typedBaseline,
-                            data->sourceVersion,
-                            dwgObjType::DICTIONARY);
-                    };
-                const auto hasMatchedXRecordFrame =
-                    [data](const DRW_XRecord& xrecord) {
-                        const dx_data::StandardDwgFrameKey key{
-                            data->importGeneration, xrecord.handle};
-                        const auto frame =
-                            data->m_standardDwgObjectFrames.find(key);
-                        if (data->m_opaqueDwgSourceFrameIdentities.count(key)
-                                != 1u
-                            || frame
-                                == data->m_standardDwgObjectFrames.end()
-                            || frame->second.raw.m_objectType
-                                != dwgObjType::XRECORD
-                            || frame->second.raw.m_handle != xrecord.handle
-                            || frame->second.raw.m_version
-                                != data->sourceVersion
-                            || frame->second.raw.m_isEntity
-                            || frame->second.raw.m_hasDataStorage
-                            || !frame->second.payloadMatched
-                            || !frame->second.typedBaseline
-                            || frame->second.opaquePayload)
-                            return false;
-                        return standardDwgModelsEqual(
-                            xrecord, *frame->second.typedBaseline,
-                            data->sourceVersion, dwgObjType::XRECORD);
-                    };
                 const auto isSelectedLayerStateXRecord = [&]() {
                     if (data->sourceFormat != dx_source_format::DWG
                         || (data->sourceVersion != DRW::AC1024
@@ -157,17 +105,19 @@ bool dx_iface::validateExtensionGraphXRecordOutputReferences(GraphContext& graph
                     for (std::size_t depth = 0u;
                          depth <= dictionaries.size(); ++depth) {
                         if (currentHandle == rootHandle)
-                            return hasMatchedXRecordFrame(
-                                m_dwgLayerStateOutputSource
-                                    .layerStateRecord);
+                            return extensionGraphStandardFrameMatches(
+                                data, m_dwgLayerStateOutputSource
+                                    .layerStateRecord, dwgObjType::XRECORD);
                         const auto current = xrecords.find(currentHandle);
                         if (current == xrecords.end()
-                            || !hasMatchedXRecordFrame(*current->second))
+                            || !extensionGraphStandardFrameMatches(
+                                data, *current->second, dwgObjType::XRECORD))
                             return false;
                         const auto owner = dictionaries.find(
                             current->second->parentHandle);
                         if (owner == dictionaries.end()
-                            || !hasMatchedDictionaryFrame(*owner->second)
+                            || !extensionGraphStandardFrameMatches(
+                                data, *owner->second, dwgObjType::DICTIONARY)
                             || std::count_if(
                                 owner->second->m_entries.begin(),
                                 owner->second->m_entries.end(),

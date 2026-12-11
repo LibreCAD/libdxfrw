@@ -923,6 +923,8 @@
     bool indexExtensionGraphGeneratedOwners(SourceInventoryContext& graphContext);
     template<typename GraphContext>
     bool validateExtensionGraphXRecordOutputReferences(GraphContext& graphContext);
+    static bool extensionGraphStandardFrameMatches(
+        const dx_data*, const DRW_TableEntry&, int);
     template<typename GraphContext>
     bool validateExtensionGraphNamedRecordOwners(GraphContext& graphContext);
     template<typename GraphContext>

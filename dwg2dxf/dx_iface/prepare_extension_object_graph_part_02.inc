@@ -1954,3 +1954,31 @@ bool dx_iface::validateExtensionGraphSelectedObjectOwnership(
     }
     return true;
 }
+
+bool dx_iface::extensionGraphStandardFrameMatches(
+        const dx_data* data, const DRW_TableEntry& object, int objectType) {
+    const dx_data::StandardDwgFrameKey key{
+        data->importGeneration, object.handle};
+    const auto frame =
+        data->m_standardDwgObjectFrames.find(key);
+    if (data->m_opaqueDwgSourceFrameIdentities.count(key)
+            != 1u
+        || frame
+            == data->m_standardDwgObjectFrames.end()
+        || frame->second.raw.m_objectType
+            != objectType
+        || frame->second.raw.m_handle
+            != object.handle
+        || frame->second.raw.m_version
+            != data->sourceVersion
+        || frame->second.raw.m_isEntity
+        || frame->second.raw.m_hasDataStorage
+        || !frame->second.payloadMatched
+        || !frame->second.typedBaseline
+        || frame->second.opaquePayload)
+        return false;
+    return standardDwgModelsEqual(
+        object, *frame->second.typedBaseline,
+        data->sourceVersion,
+        objectType);
+}
