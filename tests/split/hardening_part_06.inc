@@ -1,5 +1,32 @@
 #line 10990 "tests/hardening_tests.cpp"
 namespace {
+template <typename Probe, typename Output>
+bool parseRetainedTextBudgetRecords(
+        bool binary, const std::string& sourceRecords, std::size_t limit,
+        Output* output, std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
+    std::istringstream input(sourceRecords, std::ios::in | std::ios::binary);
+    std::unique_ptr<dxfReader> reader = binary
+        ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+        : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+    auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
+    reader->setRetainedByteBudget(budget);
+    Probe record;
+    bool parsed = true;
+    int code = 0;
+    while (reader->readRec(&code)) {
+        if (!record.parseCode(code, reader)) {
+            parsed = false;
+            break;
+        }
+    }
+    parsed = parsed && !budget->exceeded();
+    if (output != nullptr)
+        *output = record;
+    if (outputBudget != nullptr)
+        *outputBudget = budget;
+    return parsed;
+}
+
 void testDxfLTypeRetainedTextBudget(TestContext& t) {
     const std::string description = "current linetype description";
     const std::string firstText = "first dash";
@@ -14,33 +41,12 @@ void testDxfLTypeRetainedTextBudget(TestContext& t) {
         if (records.empty())
             continue;
 
-        const auto parseRecords = [binary](const std::string& sourceRecords,
-                                           std::size_t limit,
-                                           DRW_LType* output,
-                                           std::shared_ptr<DxfReadRetainedBudget>*
-                                               outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedLType lineType;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!lineType.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = lineType;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+        const auto parseRecords = [binary](
+            const std::string& sourceRecords, std::size_t limit,
+            DRW_LType* output,
+            std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
+            return parseRetainedTextBudgetRecords<ExposedLType, DRW_LType>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -320,28 +326,8 @@ void testDxfMLineStyleDescriptionOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_MLineStyle* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedMLineStyle style;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!style.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = style;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedMLineStyle, DRW_MLineStyle>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -435,28 +421,8 @@ void testDxfMLeaderStyleTextOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_MLeaderStyle* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedMLeaderStyle style;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!style.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = style;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedMLeaderStyle, DRW_MLeaderStyle>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -534,28 +500,8 @@ void testDxfVisualStyleDescriptionOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_VisualStyle* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedVisualStyle style;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!style.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = style;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedVisualStyle, DRW_VisualStyle>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -627,28 +573,8 @@ void testDxfGroupDescriptionOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_Group* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedGroup group;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!group.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = group;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedGroup, DRW_Group>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -825,28 +751,8 @@ void testDxfTextstyleTextOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_Textstyle* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedTextstyle style;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!style.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = style;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedTextstyle, DRW_Textstyle>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -1023,28 +929,8 @@ void testDxfDimstyleTextOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             ExposedDimstyle* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedDimstyle style;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!style.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = style;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedDimstyle, ExposedDimstyle>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -1246,28 +1132,8 @@ void testDxfImageDefNameOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_ImageDef* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedImageDef image;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!image.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = image;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedImageDef, DRW_ImageDef>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -1442,28 +1308,8 @@ void testDxfMaterialTextOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_Material* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedMaterial material;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!material.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = material;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedMaterial, DRW_Material>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -1671,28 +1517,8 @@ void testDxfUnderlayDefinitionTextOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_UnderlayDefinition* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedUnderlayDefinition definition;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!definition.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = definition;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedUnderlayDefinition, DRW_UnderlayDefinition>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
@@ -1857,28 +1683,8 @@ void testDxfScaleNameOwnerBudget(TestContext& t) {
             const std::string& sourceRecords, std::size_t limit,
             DRW_Scale* output,
             std::shared_ptr<DxfReadRetainedBudget>* outputBudget) {
-            std::istringstream input(sourceRecords,
-                                     std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-            auto budget = std::make_shared<DxfReadRetainedBudget>(limit);
-            reader->setRetainedByteBudget(budget);
-            ExposedScale scale;
-            bool parsed = true;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (!scale.parseCode(code, reader)) {
-                    parsed = false;
-                    break;
-                }
-            }
-            parsed = parsed && !budget->exceeded();
-            if (output != nullptr)
-                *output = scale;
-            if (outputBudget != nullptr)
-                *outputBudget = budget;
-            return parsed;
+            return parseRetainedTextBudgetRecords<ExposedScale, DRW_Scale>(
+                binary, sourceRecords, limit, output, outputBudget);
         };
 
         std::size_t low = 0u;
