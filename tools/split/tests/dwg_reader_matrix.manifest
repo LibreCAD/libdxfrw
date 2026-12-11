@@ -4,6 +4,8 @@ refactored: testBoundedPolylineStagingGrowth
 refactored: verifyPolylineVertexOrderingAndClaims
 refactored: testInsertAttributeStagingIndex
 refactored: verifyParentFirstInsertAttributeStaging
+refactored: testPersistentManagerPrefixDispatchR24AndRawProfiles
+refactored: testPersistentManagerAc1032PartialDispatch
 prelude: 0
 refactored: testLegacyLayoutBlockChainIntegration
 refactored: testLegacyLayoutBlockChains
@@ -14,7 +16,6 @@ limit: 2500
 refactored: testAssociativeConstraintGroupGenerated
 refactored: testPersistentManagerPrefixDispatch
 refactored: testPersistentManagerPrefixDispatchCoreProfiles
-refactored: testPersistentManagerPrefixDispatchR24AndRawProfiles
 refactored: testPersistentManagerPrefixDispatchTableContentProfiles
 refactored: verifyPersistentManagerAc1032TableContentRecovery
 refactored: verifyPersistentManagerOsnapRawOnlyProfiles

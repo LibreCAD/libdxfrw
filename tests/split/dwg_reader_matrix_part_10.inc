@@ -372,7 +372,7 @@ void testPersistentManagerPrefixDispatchCoreProfiles(TestContext& t) {
     }
 }
 
-void testPersistentManagerPrefixDispatchR24AndRawProfiles(TestContext& t) {
+void testPersistentManagerAc1032PartialDispatch(TestContext& t) {
     using namespace persistent_manager_test;
     Options ac1032Source;
     ac1032Source.version = DRW::AC1032;
@@ -592,6 +592,12 @@ void testPersistentManagerPrefixDispatchR24AndRawProfiles(TestContext& t) {
             }
         }
     }
+
+}
+
+void testPersistentManagerPrefixDispatchR24AndRawProfiles(TestContext& t) {
+    using namespace persistent_manager_test;
+    testPersistentManagerAc1032PartialDispatch(t);
 
     for (const DRW::Version version : {DRW::AC1027}) {
         Options manager;
