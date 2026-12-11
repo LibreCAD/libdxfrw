@@ -316,139 +316,7 @@ void testDxfHatchElevationAndOcsBoundary(TestContext& t) {
     }
 }
 
-void testMLeaderDxfContextRoundTrip(TestContext& t) {
-    DRW_MLeader source;
-    source.handle = 0xA100u;
-    source.layer = "0";
-    source.styleHandle.ref = 0xA101u;
-    source.leaderLineTypeHandle.ref = 0xA102u;
-    source.arrowHeadHandle.ref = 0xA103u;
-    source.styleTextStyleHandle.ref = 0xA104u;
-    source.styleBlockHandle.ref = 0xA105u;
-    source.styleContentType = 1;
-    source.styleBlockScale = DRW_Coord{2.0, 3.0, 4.0};
-    source.classVersion = 7;
-    source.context.hasTextContents = true;
-    source.context.contentBasePoint = DRW_Coord{2.25, -3.5, 4.75};
-    source.context.textLabel = "context text";
-    source.context.textNormal = DRW_Coord{0.25, -0.5, 0.75};
-    source.context.textStyleHandle.ref = 0xA106u;
-    source.context.textLocation = DRW_Coord{5.25, -6.5, 7.75};
-    source.context.textDirection = DRW_Coord{-0.125, 0.25, 1.0};
-    source.context.hasContentsBlock = true;
-    source.context.blockTableRecordHandle.ref = 0xA107u;
-    source.context.blockNormal = DRW_Coord{0.0, 0.0, -1.0};
-    source.context.blockLocation = DRW_Coord{8.25, -9.5, 10.75};
-    source.context.blockScale = DRW_Coord{1.5, 2.5, 3.5};
-    source.context.blockRotation = 0.75;
-    source.context.basePoint = DRW_Coord{11.25, -12.5, 13.75};
-    source.context.baseDirection = DRW_Coord{0.0, 1.0, 0.0};
-    source.context.baseVertical = DRW_Coord{1.0, 0.0, 0.0};
-    for (std::size_t i = 0; i < source.context.blockTransform.size(); ++i)
-        source.context.blockTransform[i] = static_cast<double>(i + 1u);
-
-    DRW_MLeaderRoot root;
-    root.connectionPoint = DRW_Coord{1.0, 2.0, 3.0};
-    root.direction = DRW_Coord{0.0, 1.0, 0.0};
-    root.breaks.emplace_back(DRW_Coord{4.0, 5.0, 6.0},
-                             DRW_Coord{7.0, 8.0, 9.0});
-    DRW_MLeaderLeaderLine line;
-    line.points.emplace_back(DRW_Coord{10.0, 11.0, 12.0});
-    line.breaks.emplace_back(DRW_Coord{13.0, 14.0, 15.0},
-                             DRW_Coord{16.0, 17.0, 18.0});
-    line.lineTypeHandle.ref = 0xA108u;
-    line.arrowHandle.ref = 0xA109u;
-    root.leaderLines.push_back(line);
-    source.context.roots.push_back(root);
-
-    std::ostringstream output;
-    dxfRW writerOwner("");
-    writerOwner.version = DRW::AC1027;
-    writerOwner.binFile = false;
-    writerOwner.writer = std::make_unique<dxfWriterAscii>(&output);
-    t.expect(writerOwner.writeMultiLeader(&source),
-             "MULTILEADER DXF writer accepts nested context payload");
-    const std::string encoded = output.str();
-    t.expect(encoded.find("302\nLEADER{\n") != std::string::npos
-                 && encoded.find("304\nLEADER_LINE{\n") != std::string::npos
-                 && encoded.find(" 12\n4\n") != std::string::npos
-                 && encoded.find("340\nA106\n") != std::string::npos
-                 && encoded.find(" 47\n1\n") != std::string::npos
-                 && encoded.find(" 10\n2\n") != std::string::npos
-                 && encoded.find("270\n") != std::string::npos,
-             "MULTILEADER DXF writer emits nested breaks handles and transform");
-
-    std::stringstream records(encoded);
-    std::unique_ptr<dxfReader> reader =
-        std::make_unique<dxfReaderAscii>(&records);
-    ExposedMLeader parsed;
-    int code = 0;
-    bool parseOk = true;
-    while (reader->readRec(&code)) {
-        if (code == 0)
-            continue;
-        parseOk = parsed.parseCode(code, reader) && parseOk;
-    }
-    t.expect(parseOk && parsed.isDxfContextClosed()
-                 && parsed.context.roots.size() == 1u
-                 && parsed.context.roots.front().breaks.size() == 1u
-                 && parsed.context.roots.front().leaderLines.size() == 1u,
-             "MULTILEADER DXF parser closes and retains nested context");
-    if (parseOk && parsed.context.roots.size() == 1u
-        && parsed.context.roots.front().leaderLines.size() == 1u) {
-        const DRW_MLeaderRoot& parsedRoot = parsed.context.roots.front();
-        const DRW_MLeaderLeaderLine& parsedLine =
-            parsedRoot.leaderLines.front();
-        t.expect(parsed.context.contentBasePoint.x == 2.25
-                     && parsed.context.contentBasePoint.y == -3.5
-                     && parsed.context.contentBasePoint.z == 4.75
-                     && parsed.context.textNormal.x == 0.25
-                     && parsed.context.textNormal.y == -0.5
-                     && parsed.context.textNormal.z == 0.75
-                     && parsed.context.textLocation.x == 5.25
-                     && parsed.context.textLocation.y == -6.5
-                     && parsed.context.textLocation.z == 7.75
-                     && parsed.context.textDirection.x == -0.125
-                     && parsed.context.textDirection.y == 0.25
-                     && parsed.context.textDirection.z == 1.0
-                     && parsed.context.blockNormal.z == -1.0
-                     && parsed.context.blockLocation.x == 8.25
-                     && parsed.context.blockLocation.y == -9.5
-                     && parsed.context.blockLocation.z == 10.75
-                     && parsed.context.blockScale.x == 1.5
-                     && parsed.context.blockScale.y == 2.5
-                     && parsed.context.blockScale.z == 3.5
-                     && parsed.context.blockRotation == 0.75
-                     && parsed.context.basePoint.x == 11.25
-                     && parsed.context.basePoint.y == -12.5
-                     && parsed.context.basePoint.z == 13.75
-                     && parsed.context.baseDirection.y == 1.0
-                     && parsed.context.baseVertical.x == 1.0
-                     && parsed.context.blockTransform
-                            == source.context.blockTransform
-                     && parsedRoot.connectionPoint.x == 1.0
-                     && parsedRoot.connectionPoint.y == 2.0
-                     && parsedRoot.connectionPoint.z == 3.0
-                     && parsedRoot.direction.y == 1.0
-                     && parsedLine.points.front().x == 10.0
-                     && parsedLine.points.front().y == 11.0
-                     && parsedLine.points.front().z == 12.0
-                     && parsedRoot.breaks.front().first.x == 4.0
-                     && parsedRoot.breaks.front().second.z == 9.0
-                     && parsedLine.breaks.front().first.y == 14.0
-                     && parsedLine.breaks.front().second.z == 18.0
-                     && parsedLine.lineTypeHandle.ref == 0xA108u
-                     && parsedLine.arrowHandle.ref == 0xA109u
-                     && parsed.context.textStyleHandle.ref == 0xA106u
-                     && parsed.context.blockTableRecordHandle.ref == 0xA107u
-                     && parsed.context.blockTransform[15] == 16.0
-                     && parsed.styleHandle.ref == 0xA101u
-                     && parsed.styleBlockScale.x == 2.0
-                     && parsed.styleBlockScale.z == 4.0
-                     && parsed.classVersion == 7,
-                     "MULTILEADER DXF round-trip preserves geometry handles and matrix");
-    }
-
+static void testMLeaderDxfScopedCoordinateControls(TestContext& t) {
     for (const bool binary : {false, true}) {
         const auto makeWire = [binary](bool overrun) {
             std::ostringstream wire(std::ios::out | std::ios::binary);
@@ -515,6 +383,9 @@ void testMLeaderDxfContextRoundTrip(TestContext& t) {
                      + (binary ? "Binary" : "ASCII"));
     }
 
+}
+
+static void testMLeaderDxfContentRetentionMatrix(TestContext& t) {
     // This is a representational-retention matrix, not a producer-validity
     // matrix: the Autodesk code tables identify the content-type and context
     // flags separately but do not enumerate every legal tuple. Exercise all
@@ -672,6 +543,144 @@ void testMLeaderDxfContextRoundTrip(TestContext& t) {
         }
       }
     }
+
+}
+
+void testMLeaderDxfContextRoundTrip(TestContext& t) {
+    DRW_MLeader source;
+    source.handle = 0xA100u;
+    source.layer = "0";
+    source.styleHandle.ref = 0xA101u;
+    source.leaderLineTypeHandle.ref = 0xA102u;
+    source.arrowHeadHandle.ref = 0xA103u;
+    source.styleTextStyleHandle.ref = 0xA104u;
+    source.styleBlockHandle.ref = 0xA105u;
+    source.styleContentType = 1;
+    source.styleBlockScale = DRW_Coord{2.0, 3.0, 4.0};
+    source.classVersion = 7;
+    source.context.hasTextContents = true;
+    source.context.contentBasePoint = DRW_Coord{2.25, -3.5, 4.75};
+    source.context.textLabel = "context text";
+    source.context.textNormal = DRW_Coord{0.25, -0.5, 0.75};
+    source.context.textStyleHandle.ref = 0xA106u;
+    source.context.textLocation = DRW_Coord{5.25, -6.5, 7.75};
+    source.context.textDirection = DRW_Coord{-0.125, 0.25, 1.0};
+    source.context.hasContentsBlock = true;
+    source.context.blockTableRecordHandle.ref = 0xA107u;
+    source.context.blockNormal = DRW_Coord{0.0, 0.0, -1.0};
+    source.context.blockLocation = DRW_Coord{8.25, -9.5, 10.75};
+    source.context.blockScale = DRW_Coord{1.5, 2.5, 3.5};
+    source.context.blockRotation = 0.75;
+    source.context.basePoint = DRW_Coord{11.25, -12.5, 13.75};
+    source.context.baseDirection = DRW_Coord{0.0, 1.0, 0.0};
+    source.context.baseVertical = DRW_Coord{1.0, 0.0, 0.0};
+    for (std::size_t i = 0; i < source.context.blockTransform.size(); ++i)
+        source.context.blockTransform[i] = static_cast<double>(i + 1u);
+
+    DRW_MLeaderRoot root;
+    root.connectionPoint = DRW_Coord{1.0, 2.0, 3.0};
+    root.direction = DRW_Coord{0.0, 1.0, 0.0};
+    root.breaks.emplace_back(DRW_Coord{4.0, 5.0, 6.0},
+                             DRW_Coord{7.0, 8.0, 9.0});
+    DRW_MLeaderLeaderLine line;
+    line.points.emplace_back(DRW_Coord{10.0, 11.0, 12.0});
+    line.breaks.emplace_back(DRW_Coord{13.0, 14.0, 15.0},
+                             DRW_Coord{16.0, 17.0, 18.0});
+    line.lineTypeHandle.ref = 0xA108u;
+    line.arrowHandle.ref = 0xA109u;
+    root.leaderLines.push_back(line);
+    source.context.roots.push_back(root);
+
+    std::ostringstream output;
+    dxfRW writerOwner("");
+    writerOwner.version = DRW::AC1027;
+    writerOwner.binFile = false;
+    writerOwner.writer = std::make_unique<dxfWriterAscii>(&output);
+    t.expect(writerOwner.writeMultiLeader(&source),
+             "MULTILEADER DXF writer accepts nested context payload");
+    const std::string encoded = output.str();
+    t.expect(encoded.find("302\nLEADER{\n") != std::string::npos
+                 && encoded.find("304\nLEADER_LINE{\n") != std::string::npos
+                 && encoded.find(" 12\n4\n") != std::string::npos
+                 && encoded.find("340\nA106\n") != std::string::npos
+                 && encoded.find(" 47\n1\n") != std::string::npos
+                 && encoded.find(" 10\n2\n") != std::string::npos
+                 && encoded.find("270\n") != std::string::npos,
+             "MULTILEADER DXF writer emits nested breaks handles and transform");
+
+    std::stringstream records(encoded);
+    std::unique_ptr<dxfReader> reader =
+        std::make_unique<dxfReaderAscii>(&records);
+    ExposedMLeader parsed;
+    int code = 0;
+    bool parseOk = true;
+    while (reader->readRec(&code)) {
+        if (code == 0)
+            continue;
+        parseOk = parsed.parseCode(code, reader) && parseOk;
+    }
+    t.expect(parseOk && parsed.isDxfContextClosed()
+                 && parsed.context.roots.size() == 1u
+                 && parsed.context.roots.front().breaks.size() == 1u
+                 && parsed.context.roots.front().leaderLines.size() == 1u,
+             "MULTILEADER DXF parser closes and retains nested context");
+    if (parseOk && parsed.context.roots.size() == 1u
+        && parsed.context.roots.front().leaderLines.size() == 1u) {
+        const DRW_MLeaderRoot& parsedRoot = parsed.context.roots.front();
+        const DRW_MLeaderLeaderLine& parsedLine =
+            parsedRoot.leaderLines.front();
+        t.expect(parsed.context.contentBasePoint.x == 2.25
+                     && parsed.context.contentBasePoint.y == -3.5
+                     && parsed.context.contentBasePoint.z == 4.75
+                     && parsed.context.textNormal.x == 0.25
+                     && parsed.context.textNormal.y == -0.5
+                     && parsed.context.textNormal.z == 0.75
+                     && parsed.context.textLocation.x == 5.25
+                     && parsed.context.textLocation.y == -6.5
+                     && parsed.context.textLocation.z == 7.75
+                     && parsed.context.textDirection.x == -0.125
+                     && parsed.context.textDirection.y == 0.25
+                     && parsed.context.textDirection.z == 1.0
+                     && parsed.context.blockNormal.z == -1.0
+                     && parsed.context.blockLocation.x == 8.25
+                     && parsed.context.blockLocation.y == -9.5
+                     && parsed.context.blockLocation.z == 10.75
+                     && parsed.context.blockScale.x == 1.5
+                     && parsed.context.blockScale.y == 2.5
+                     && parsed.context.blockScale.z == 3.5
+                     && parsed.context.blockRotation == 0.75
+                     && parsed.context.basePoint.x == 11.25
+                     && parsed.context.basePoint.y == -12.5
+                     && parsed.context.basePoint.z == 13.75
+                     && parsed.context.baseDirection.y == 1.0
+                     && parsed.context.baseVertical.x == 1.0
+                     && parsed.context.blockTransform
+                            == source.context.blockTransform
+                     && parsedRoot.connectionPoint.x == 1.0
+                     && parsedRoot.connectionPoint.y == 2.0
+                     && parsedRoot.connectionPoint.z == 3.0
+                     && parsedRoot.direction.y == 1.0
+                     && parsedLine.points.front().x == 10.0
+                     && parsedLine.points.front().y == 11.0
+                     && parsedLine.points.front().z == 12.0
+                     && parsedRoot.breaks.front().first.x == 4.0
+                     && parsedRoot.breaks.front().second.z == 9.0
+                     && parsedLine.breaks.front().first.y == 14.0
+                     && parsedLine.breaks.front().second.z == 18.0
+                     && parsedLine.lineTypeHandle.ref == 0xA108u
+                     && parsedLine.arrowHandle.ref == 0xA109u
+                     && parsed.context.textStyleHandle.ref == 0xA106u
+                     && parsed.context.blockTableRecordHandle.ref == 0xA107u
+                     && parsed.context.blockTransform[15] == 16.0
+                     && parsed.styleHandle.ref == 0xA101u
+                     && parsed.styleBlockScale.x == 2.0
+                     && parsed.styleBlockScale.z == 4.0
+                     && parsed.classVersion == 7,
+                     "MULTILEADER DXF round-trip preserves geometry handles and matrix");
+    }
+
+    testMLeaderDxfScopedCoordinateControls(t);
+    testMLeaderDxfContentRetentionMatrix(t);
 
     DRW_MLeader invalid = source;
     invalid.context.roots.resize(DRW_MLeader::kMaxRoots + 1u);

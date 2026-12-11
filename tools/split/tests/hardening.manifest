@@ -1,5 +1,8 @@
 source: tests/hardening_tests.cpp
 baseline: 8ea4992d05e8b7b42160b18ce5a74df09bace450
+refactored: testMLeaderDxfContextRoundTrip
+refactored: testMLeaderDxfScopedCoordinateControls
+refactored: testMLeaderDxfContentRetentionMatrix
 prelude: 0
 limit: 2500
 refactored: testPublicOwnershipExtendedParserStateContracts
