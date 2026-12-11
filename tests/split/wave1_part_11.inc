@@ -1,5 +1,190 @@
 #line 22178 "tests/wave1_tests.cpp"
 namespace {
+void testHatchGradientStopColorProfiles(TestContext& t) {
+    // Keep the per-stop ACI/RGB grammar separate from MPOLYGON's top-level
+    // group 63. The raw tag sequence is checked before semantic parsing so a
+    // parser/writer pair cannot agree on the wrong stop association.
+    DRW_Hatch perStopColors;
+    perStopColors.isGradient = 1;
+    perStopColors.gradName = "LINEAR";
+    perStopColors.gradColors = {{0.0, -1, 255}, {1.0, 0x00A600, 0}};
+    for (const bool binary : {false, true}) {
+        std::ostringstream output;
+        dxfRW writer("");
+        writer.version = DRW::AC1027;
+        writer.binFile = binary;
+        if (binary)
+            writer.writer = std::make_unique<dxfWriterBinary>(&output);
+        else
+            writer.writer = std::make_unique<dxfWriterAscii>(&output);
+        const bool written = writer.writeHatch(&perStopColors)
+            && writer.writer->writeString(0, "WIRE_END");
+        bool ended = false;
+        const auto tags = numericWireProjection(output.str(), binary, ended);
+        const std::array<std::string, 4> expectedStopTags {{
+            "463:0x0p+0", "63:255", "463:0x1p+0", "421:42496"}};
+        const auto sequence = std::search(tags.cbegin(), tags.cend(),
+            expectedStopTags.cbegin(), expectedStopTags.cend());
+        t.expect(written && ended && sequence != tags.cend(),
+                 "ASCII/binary HATCH keeps per-stop ACI 63 and truecolor 421 scoped and ordered");
+
+        std::stringstream input(output.str());
+        std::unique_ptr<dxfReader> reader = binary
+            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+        class TestableHatch final : public DRW_Hatch {
+        public:
+            using DRW_Hatch::parseCode;
+        } parsed;
+        int code = 0;
+        bool parseOk = true;
+        bool foundEnd = false;
+        while (reader->readRec(&code)) {
+            if (code == 0 && reader->getString() == "WIRE_END") {
+                foundEnd = true;
+                break;
+            }
+            if (code == 0 && reader->getString() == "HATCH")
+                continue;
+            parseOk = parsed.parseCode(code, reader) && parseOk;
+        }
+        t.expect(parseOk && foundEnd && parsed.gradColors.size() == 2u
+                     && parsed.gradColors[0].value == 0.0
+                     && parsed.gradColors[0].aciColor == 255
+                     && parsed.gradColors[0].rgb == -1
+                     && parsed.gradColors[1].value == 1.0
+                     && parsed.gradColors[1].aciColor == 0
+                     && parsed.gradColors[1].rgb == 0x00A600,
+                 "ASCII/binary HATCH parser associates group 63/421 values with their gradient stops");
+    }
+
+    DRW_Hatch byLayerByBlockColors;
+    byLayerByBlockColors.isGradient = 1;
+    byLayerByBlockColors.gradName = "LINEAR";
+    byLayerByBlockColors.gradColors = {
+        {0.0, -1, 256, 0xC0u}, {1.0, -1, 0, 0xC1u}};
+    for (const bool binary : {false, true}) {
+        std::ostringstream output;
+        dxfRW writer("");
+        writer.version = DRW::AC1027;
+        writer.binFile = binary;
+        if (binary)
+            writer.writer = std::make_unique<dxfWriterBinary>(&output);
+        else
+            writer.writer = std::make_unique<dxfWriterAscii>(&output);
+        const bool written = writer.writeHatch(&byLayerByBlockColors)
+            && writer.writer->writeString(0, "WIRE_END");
+        bool ended = false;
+        const auto tags = numericWireProjection(output.str(), binary, ended);
+        const std::array<std::string, 4> expectedStopTags {{
+            "463:0x0p+0", "63:256", "463:0x1p+0", "63:0"}};
+        const auto sequence = std::search(tags.cbegin(), tags.cend(),
+            expectedStopTags.cbegin(), expectedStopTags.cend());
+        t.expect(written && ended && sequence != tags.cend(),
+                 "ASCII/binary HATCH preserves gradient ByLayer/ByBlock as ACI 256/0");
+
+        std::stringstream input(output.str());
+        std::unique_ptr<dxfReader> reader = binary
+            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+        class TestableHatch final : public DRW_Hatch {
+        public:
+            using DRW_Hatch::parseCode;
+        } parsed;
+        int code = 0;
+        bool parseOk = true;
+        bool foundEnd = false;
+        while (reader->readRec(&code)) {
+            if (code == 0 && reader->getString() == "WIRE_END") {
+                foundEnd = true;
+                break;
+            }
+            if (code == 0 && reader->getString() == "HATCH")
+                continue;
+            parseOk = parsed.parseCode(code, reader) && parseOk;
+        }
+        t.expect(parseOk && foundEnd && parsed.gradColors.size() == 2u
+                     && parsed.gradColors[0].aciColor == 256
+                     && parsed.gradColors[0].colorMethod == 0xC0u
+                     && parsed.gradColors[1].aciColor == 0
+                     && parsed.gradColors[1].colorMethod == 0xC1u,
+                 "ASCII/binary HATCH parser retains gradient ByLayer/ByBlock methods");
+    }
+
+    DRW_MPolygon byLayerByBlockMPolygon;
+    byLayerByBlockMPolygon.dxfVersion = 1;
+    byLayerByBlockMPolygon.name = "SOLID";
+    byLayerByBlockMPolygon.solid = 1;
+    byLayerByBlockMPolygon.fillColorAci = 4;
+    byLayerByBlockMPolygon.xDirX = 1.0;
+    byLayerByBlockMPolygon.xDirY = 0.0;
+    byLayerByBlockMPolygon.isGradient = 1;
+    byLayerByBlockMPolygon.gradName = "LINEAR";
+    byLayerByBlockMPolygon.gradColors = {
+        {0.0, -1, 256, 0xC0u}, {1.0, -1, 0, 0xC1u}};
+    auto mpolygonLoop = std::make_shared<DRW_HatchLoop>(2);
+    auto mpolygonBoundary = std::make_shared<DRW_LWPolyline>();
+    mpolygonBoundary->flags = 1;
+    mpolygonBoundary->addVertex(DRW_Vertex2D(0.0, 0.0, 0.0));
+    mpolygonBoundary->addVertex(DRW_Vertex2D(1.0, 0.0, 0.0));
+    mpolygonBoundary->addVertex(DRW_Vertex2D(1.0, 1.0, 0.0));
+    mpolygonBoundary->addVertex(DRW_Vertex2D(0.0, 1.0, 0.0));
+    mpolygonLoop->objlist.push_back(mpolygonBoundary);
+    mpolygonLoop->update();
+    byLayerByBlockMPolygon.appendLoop(mpolygonLoop);
+    for (const bool binary : {false, true}) {
+        std::ostringstream output;
+        dxfRW writer("");
+        writer.version = DRW::AC1027;
+        writer.binFile = binary;
+        if (binary)
+            writer.writer = std::make_unique<dxfWriterBinary>(&output);
+        else
+            writer.writer = std::make_unique<dxfWriterAscii>(&output);
+        const bool written = writer.writeMPolygon(&byLayerByBlockMPolygon)
+            && writer.writer->writeString(0, "WIRE_END");
+        bool ended = false;
+        const auto tags = numericWireProjection(output.str(), binary, ended);
+        const std::array<std::string, 4> expectedStopTags {{
+            "463:0x0p+0", "63:256", "463:0x1p+0", "63:0"}};
+        const auto sequence = std::search(tags.cbegin(), tags.cend(),
+            expectedStopTags.cbegin(), expectedStopTags.cend());
+        t.expect(written && ended && sequence != tags.cend(),
+                 "ASCII/binary MPOLYGON preserves gradient ByLayer/ByBlock values");
+
+        std::stringstream input(output.str());
+        std::unique_ptr<dxfReader> reader = binary
+            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+        class TestableMPolygon final : public DRW_MPolygon {
+        public:
+            using DRW_MPolygon::parseCode;
+            using DRW_MPolygon::validateDxf;
+        } parsed;
+        int code = 0;
+        bool parseOk = true;
+        bool foundEnd = false;
+        while (reader->readRec(&code)) {
+            if (code == 0 && reader->getString() == "WIRE_END") {
+                foundEnd = true;
+                break;
+            }
+            if (code == 0 && reader->getString() == "MPOLYGON")
+                continue;
+            parseOk = parsed.parseCode(code, reader) && parseOk;
+        }
+        t.expect(parseOk && foundEnd && parsed.validateDxf()
+                     && parsed.fillColorAci == 4
+                     && parsed.gradColors.size() == 2u
+                     && parsed.gradColors[0].aciColor == 256
+                     && parsed.gradColors[0].colorMethod == 0xC0u
+                     && parsed.gradColors[1].aciColor == 0
+                     && parsed.gradColors[1].colorMethod == 0xC1u,
+                 "ASCII/binary MPOLYGON parser preserves fill and gradient color methods");
+    }
+
+}
+
 void testHatchValidationGuardsInactiveGradientStops(TestContext& t) {
     dxfRW owner("");
     owner.version = DRW::AC1027;
@@ -211,187 +396,7 @@ void testHatchValidationGuardsInactiveGradientStops(TestContext& t) {
                  "unmapped group 431 is ignored without corrupting later gradient fields");
     }
 
-    // Keep the per-stop ACI/RGB grammar separate from MPOLYGON's top-level
-    // group 63. The raw tag sequence is checked before semantic parsing so a
-    // parser/writer pair cannot agree on the wrong stop association.
-    DRW_Hatch perStopColors;
-    perStopColors.isGradient = 1;
-    perStopColors.gradName = "LINEAR";
-    perStopColors.gradColors = {{0.0, -1, 255}, {1.0, 0x00A600, 0}};
-    for (const bool binary : {false, true}) {
-        std::ostringstream output;
-        dxfRW writer("");
-        writer.version = DRW::AC1027;
-        writer.binFile = binary;
-        if (binary)
-            writer.writer = std::make_unique<dxfWriterBinary>(&output);
-        else
-            writer.writer = std::make_unique<dxfWriterAscii>(&output);
-        const bool written = writer.writeHatch(&perStopColors)
-            && writer.writer->writeString(0, "WIRE_END");
-        bool ended = false;
-        const auto tags = numericWireProjection(output.str(), binary, ended);
-        const std::array<std::string, 4> expectedStopTags {{
-            "463:0x0p+0", "63:255", "463:0x1p+0", "421:42496"}};
-        const auto sequence = std::search(tags.cbegin(), tags.cend(),
-            expectedStopTags.cbegin(), expectedStopTags.cend());
-        t.expect(written && ended && sequence != tags.cend(),
-                 "ASCII/binary HATCH keeps per-stop ACI 63 and truecolor 421 scoped and ordered");
-
-        std::stringstream input(output.str());
-        std::unique_ptr<dxfReader> reader = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-        class TestableHatch final : public DRW_Hatch {
-        public:
-            using DRW_Hatch::parseCode;
-        } parsed;
-        int code = 0;
-        bool parseOk = true;
-        bool foundEnd = false;
-        while (reader->readRec(&code)) {
-            if (code == 0 && reader->getString() == "WIRE_END") {
-                foundEnd = true;
-                break;
-            }
-            if (code == 0 && reader->getString() == "HATCH")
-                continue;
-            parseOk = parsed.parseCode(code, reader) && parseOk;
-        }
-        t.expect(parseOk && foundEnd && parsed.gradColors.size() == 2u
-                     && parsed.gradColors[0].value == 0.0
-                     && parsed.gradColors[0].aciColor == 255
-                     && parsed.gradColors[0].rgb == -1
-                     && parsed.gradColors[1].value == 1.0
-                     && parsed.gradColors[1].aciColor == 0
-                     && parsed.gradColors[1].rgb == 0x00A600,
-                 "ASCII/binary HATCH parser associates group 63/421 values with their gradient stops");
-    }
-
-    DRW_Hatch byLayerByBlockColors;
-    byLayerByBlockColors.isGradient = 1;
-    byLayerByBlockColors.gradName = "LINEAR";
-    byLayerByBlockColors.gradColors = {
-        {0.0, -1, 256, 0xC0u}, {1.0, -1, 0, 0xC1u}};
-    for (const bool binary : {false, true}) {
-        std::ostringstream output;
-        dxfRW writer("");
-        writer.version = DRW::AC1027;
-        writer.binFile = binary;
-        if (binary)
-            writer.writer = std::make_unique<dxfWriterBinary>(&output);
-        else
-            writer.writer = std::make_unique<dxfWriterAscii>(&output);
-        const bool written = writer.writeHatch(&byLayerByBlockColors)
-            && writer.writer->writeString(0, "WIRE_END");
-        bool ended = false;
-        const auto tags = numericWireProjection(output.str(), binary, ended);
-        const std::array<std::string, 4> expectedStopTags {{
-            "463:0x0p+0", "63:256", "463:0x1p+0", "63:0"}};
-        const auto sequence = std::search(tags.cbegin(), tags.cend(),
-            expectedStopTags.cbegin(), expectedStopTags.cend());
-        t.expect(written && ended && sequence != tags.cend(),
-                 "ASCII/binary HATCH preserves gradient ByLayer/ByBlock as ACI 256/0");
-
-        std::stringstream input(output.str());
-        std::unique_ptr<dxfReader> reader = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-        class TestableHatch final : public DRW_Hatch {
-        public:
-            using DRW_Hatch::parseCode;
-        } parsed;
-        int code = 0;
-        bool parseOk = true;
-        bool foundEnd = false;
-        while (reader->readRec(&code)) {
-            if (code == 0 && reader->getString() == "WIRE_END") {
-                foundEnd = true;
-                break;
-            }
-            if (code == 0 && reader->getString() == "HATCH")
-                continue;
-            parseOk = parsed.parseCode(code, reader) && parseOk;
-        }
-        t.expect(parseOk && foundEnd && parsed.gradColors.size() == 2u
-                     && parsed.gradColors[0].aciColor == 256
-                     && parsed.gradColors[0].colorMethod == 0xC0u
-                     && parsed.gradColors[1].aciColor == 0
-                     && parsed.gradColors[1].colorMethod == 0xC1u,
-                 "ASCII/binary HATCH parser retains gradient ByLayer/ByBlock methods");
-    }
-
-    DRW_MPolygon byLayerByBlockMPolygon;
-    byLayerByBlockMPolygon.dxfVersion = 1;
-    byLayerByBlockMPolygon.name = "SOLID";
-    byLayerByBlockMPolygon.solid = 1;
-    byLayerByBlockMPolygon.fillColorAci = 4;
-    byLayerByBlockMPolygon.xDirX = 1.0;
-    byLayerByBlockMPolygon.xDirY = 0.0;
-    byLayerByBlockMPolygon.isGradient = 1;
-    byLayerByBlockMPolygon.gradName = "LINEAR";
-    byLayerByBlockMPolygon.gradColors = {
-        {0.0, -1, 256, 0xC0u}, {1.0, -1, 0, 0xC1u}};
-    auto mpolygonLoop = std::make_shared<DRW_HatchLoop>(2);
-    auto mpolygonBoundary = std::make_shared<DRW_LWPolyline>();
-    mpolygonBoundary->flags = 1;
-    mpolygonBoundary->addVertex(DRW_Vertex2D(0.0, 0.0, 0.0));
-    mpolygonBoundary->addVertex(DRW_Vertex2D(1.0, 0.0, 0.0));
-    mpolygonBoundary->addVertex(DRW_Vertex2D(1.0, 1.0, 0.0));
-    mpolygonBoundary->addVertex(DRW_Vertex2D(0.0, 1.0, 0.0));
-    mpolygonLoop->objlist.push_back(mpolygonBoundary);
-    mpolygonLoop->update();
-    byLayerByBlockMPolygon.appendLoop(mpolygonLoop);
-    for (const bool binary : {false, true}) {
-        std::ostringstream output;
-        dxfRW writer("");
-        writer.version = DRW::AC1027;
-        writer.binFile = binary;
-        if (binary)
-            writer.writer = std::make_unique<dxfWriterBinary>(&output);
-        else
-            writer.writer = std::make_unique<dxfWriterAscii>(&output);
-        const bool written = writer.writeMPolygon(&byLayerByBlockMPolygon)
-            && writer.writer->writeString(0, "WIRE_END");
-        bool ended = false;
-        const auto tags = numericWireProjection(output.str(), binary, ended);
-        const std::array<std::string, 4> expectedStopTags {{
-            "463:0x0p+0", "63:256", "463:0x1p+0", "63:0"}};
-        const auto sequence = std::search(tags.cbegin(), tags.cend(),
-            expectedStopTags.cbegin(), expectedStopTags.cend());
-        t.expect(written && ended && sequence != tags.cend(),
-                 "ASCII/binary MPOLYGON preserves gradient ByLayer/ByBlock values");
-
-        std::stringstream input(output.str());
-        std::unique_ptr<dxfReader> reader = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-        class TestableMPolygon final : public DRW_MPolygon {
-        public:
-            using DRW_MPolygon::parseCode;
-            using DRW_MPolygon::validateDxf;
-        } parsed;
-        int code = 0;
-        bool parseOk = true;
-        bool foundEnd = false;
-        while (reader->readRec(&code)) {
-            if (code == 0 && reader->getString() == "WIRE_END") {
-                foundEnd = true;
-                break;
-            }
-            if (code == 0 && reader->getString() == "MPOLYGON")
-                continue;
-            parseOk = parsed.parseCode(code, reader) && parseOk;
-        }
-        t.expect(parseOk && foundEnd && parsed.validateDxf()
-                     && parsed.fillColorAci == 4
-                     && parsed.gradColors.size() == 2u
-                     && parsed.gradColors[0].aciColor == 256
-                     && parsed.gradColors[0].colorMethod == 0xC0u
-                     && parsed.gradColors[1].aciColor == 0
-                     && parsed.gradColors[1].colorMethod == 0xC1u,
-                 "ASCII/binary MPOLYGON parser preserves fill and gradient color methods");
-    }
+    testHatchGradientStopColorProfiles(t);
 
     DRW_Hatch invalidElevation;
     invalidElevation.basePoint = DRW_Coord{1.0, 0.0, 7.0};
