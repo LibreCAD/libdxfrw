@@ -6,6 +6,8 @@ refactored: testInsertAttributeStagingIndex
 refactored: verifyParentFirstInsertAttributeStaging
 refactored: testPersistentManagerPrefixDispatchR24AndRawProfiles
 refactored: testPersistentManagerAc1032PartialDispatch
+refactored: testHeaderPackedFlags
+refactored: testHeaderAdapterRoundTrips
 prelude: 0
 refactored: testLegacyLayoutBlockChainIntegration
 refactored: testLegacyLayoutBlockChains

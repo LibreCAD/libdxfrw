@@ -623,6 +623,335 @@ void testHeaderWriters(TestContext& t) {
     testHeaderWriterSealing<dwgWriter32>(t, "AC1032");
 }
 
+template <typename AddScalar, typename AddUcs, typename AddDimension>
+void testHeaderAdapterRoundTrips(
+    TestContext& t, const AddScalar& addModernHeaderScalar,
+    const AddUcs& addOrthographicUcs,
+    const AddDimension& addModernDimensionField,
+    const std::array<const char*, 18>& modernOrthographicUcs,
+    const std::array<const char*, 7>& modernDimensionFields) {
+    const auto legacyPath = std::filesystem::temp_directory_path()
+        / ("libdxfrw-legacy-header-flags-"
+           + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
+           + ".dxf");
+    for (const bool binary : {false, true})
+    for (const char* name : {"$PELLIPSE", "PELLIPSE"}) {
+        dx_data data;
+        dx_iface adapter;
+        data.headerC.addInt(name, 1, 70);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1009,
+                                                 binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC.addInt(name, 0, 70);
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1009,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R12 adapter preserves the destination and retries after correcting PELLIPSE");
+    }
+    for (const bool binary : {false, true}) {
+        dx_data data;
+        dx_iface adapter;
+        adapter.cData = &data;
+        adapter.currentBlock = data.mBlock;
+        dxfRW writer(legacyPath.string().c_str());
+        adapter.dxfW = &writer;
+        data.headerC.addInt("PELLIPSE", 0, 70);
+        const bool saved = writer.write(&adapter, DRW::AC1009, binary);
+        const auto omission = writer.leftOut().find("PELLIPSE (not in this DXF version)");
+        const bool reported = omission != writer.leftOut().end() && omission->second == 1u;
+        data.headerC = DRW_Header{};
+        const bool next = writer.write(&adapter, DRW::AC1009, binary);
+        t.expect(saved && reported && next && writer.leftOut().empty(),
+                 "R12 reports an explicit zero PELLIPSE omission and clears it on the next export");
+        data.headerC.addInt("$PELLIPSE", 1, 70);
+        const bool modern = writer.write(&adapter, DRW::AC1014, binary);
+        t.expect(modern && writer.leftOut().empty(),
+                 "R14 retains PELLIPSE without reporting an omission");
+        adapter.dxfW = nullptr;
+    }
+    const std::array<std::pair<const char*, int>, 8> legacyGuardedFields{{
+        {"$EXTNAMES", 290}, {"$PSTYLEMODE", 290}, {"$OLESTARTUP", 290},
+        {"$LWDISPLAY", 290}, {"$XEDIT", 290}, {"$CELWEIGHT", 370},
+        {"$ENDCAPS", 280}, {"$JOINSTYLE", 280}}};
+    for (const bool binary : {false, true})
+    for (const auto& field : legacyGuardedFields) {
+        dx_data data;
+        dx_iface adapter;
+        data.headerC.addInt(field.first, 0, field.second);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC = DRW_Header{};
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R14 adapter preserves the destination and retries after removing an explicit flag");
+    }
+    for (const bool binary : {false, true}) for (unsigned field = 0; field != 6u; ++field) {
+        dx_data data;
+        dx_iface adapter;
+        addModernHeaderScalar(data.headerC, field);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC = DRW_Header{};
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R14 adapter preserves the destination and retries after removing an explicit scalar");
+    }
+    for (const bool binary : {false, true})
+    for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field) {
+        dx_data data;
+        dx_iface adapter;
+        addOrthographicUcs(data.headerC, field);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC = DRW_Header{};
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R14 adapter preserves the destination and retries after removing an orthographic UCS setting");
+    }
+    for (const bool binary : {false, true})
+    for (unsigned field = 0; field != modernDimensionFields.size(); ++field) {
+        dx_data data;
+        dx_iface adapter;
+        addModernDimensionField(data.headerC, field);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC = DRW_Header{};
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R14 adapter preserves the destination and retries after removing a newer dimension setting");
+    }
+    for (const bool binary : {false, true}) {
+        dx_data data;
+        dx_iface adapter;
+        data.headerC.addInt("$DIMATFIT", 1, 70);
+        data.headerC.addInt("$DIMTMOVE", 2, 70);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC.addInt("$DIMATFIT", 3, 70);
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R14 dimension fit refuses an unrepresentable combination and retries after correction");
+    }
+    for (const bool binary : {false, true}) {
+        dx_data data;
+        dx_iface adapter;
+        data.headerC.addInt("DIMFRAC", 0, 70);
+        data.headerC.addInt("$DIMFRAC", 0, 70);
+        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
+        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        std::ifstream input(legacyPath, std::ios::binary);
+        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
+        input.close();
+        data.headerC = DRW_Header{};
+        data.headerC.addInt("DIMFRAC", 0, 70);
+        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
+                                                binary, &data, false);
+        t.expect(refused && unchanged && retried,
+                 "R14 dimension aliases refuse ambiguity and retry after correction");
+    }
+    const auto legacyResavePath = legacyPath.parent_path()
+        / (legacyPath.stem().string() + "-again.dxf");
+    const auto hasRootOwner = [](const std::filesystem::path& path, bool binary) {
+        std::ifstream input(path, std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(input)), {});
+        if (binary) {
+            const std::string record = std::string("\0\0", 2) + "DICTIONARY"
+                + std::string("\0\5\0", 3) + "C"
+                + std::string("\0\x4a\x01", 3) + "0" + std::string("\0", 1);
+            return bytes.find(record) != std::string::npos;
+        }
+        std::istringstream lines(bytes);
+        std::string code, value;
+        const auto stripCarriageReturn = [](std::string& text) {
+            if (!text.empty() && text.back() == '\r') text.pop_back();
+        };
+        while (std::getline(lines, code) && std::getline(lines, value)) {
+            stripCarriageReturn(value);
+            if (code.find_first_not_of(" \t\r") == std::string::npos)
+                return false;
+            if (std::stoi(code) != 0 || value != "DICTIONARY")
+                continue;
+            std::string handleCode, handle, ownerCode, owner;
+            if (!std::getline(lines, handleCode) || !std::getline(lines, handle)
+                || !std::getline(lines, ownerCode) || !std::getline(lines, owner))
+                return false;
+            stripCarriageReturn(handle);
+            stripCarriageReturn(owner);
+            if (std::stoi(handleCode) == 5 && handle == "C")
+                return std::stoi(ownerCode) == 330 && owner == "0";
+        }
+        return false;
+    };
+    for (const bool binary : {false, true}) {
+        dx_data sourceData, importedData, reopenedData;
+        dx_iface writer, reader;
+        writer.cData = &sourceData;
+        writer.currentBlock = sourceData.mBlock;
+        sourceData.headerC.addCoord("$UCSORG", DRW_Coord(10., 20., 0.), 10);
+        sourceData.headerC.addCoord("$PUCSORG", DRW_Coord(4., 5., 0.), 10);
+        sourceData.headerC.addInt(binary ? "DIMLUNIT" : "$DIMLUNIT", 4, 70);
+        sourceData.headerC.addInt(binary ? "DIMFRAC" : "$DIMFRAC", 2, 70);
+        sourceData.headerC.addInt(binary ? "DIMATFIT" : "$DIMATFIT", 3, 70);
+        sourceData.headerC.addInt(binary ? "DIMTMOVE" : "$DIMTMOVE", 1, 70);
+        sourceData.headerC.addInt("$DIMDEC", 4, 70);
+        sourceData.headerC.addInt("$DIMJUST", 2, 70);
+        sourceData.headerC.addInt("$PELLIPSE", 1, 70);
+        DRW_Line line;
+        line.basePoint = {1., 2., 0.};
+        line.secPoint = {3., 5., 0.};
+        writer.addLine(line);
+        const bool saved = writer.fileExport(legacyPath.string(), DRW::AC1014,
+                                             binary, &sourceData, false);
+        const bool imported = saved && reader.fileImport(legacyPath.string(), &importedData, false);
+        const bool resaved = imported && writer.fileExport(legacyResavePath.string(), DRW::AC1014,
+                                                          binary, &importedData, false);
+        const bool reopened = resaved && reader.fileImport(legacyResavePath.string(), &reopenedData, false);
+        t.expect(saved && resaved && hasRootOwner(legacyPath, binary)
+                     && hasRootOwner(legacyResavePath, binary),
+                 "generated and reimported R14 root dictionaries carry a null owner");
+        const auto* result = reopened && reopenedData.mBlock->ent.size() == 1u
+            ? dynamic_cast<const DRW_Line*>(reopenedData.mBlock->ent.front()) : nullptr;
+        t.expect(result != nullptr && result->basePoint.x == 1. && result->basePoint.y == 2.
+                     && result->secPoint.x == 3. && result->secPoint.y == 5.,
+                 "generated R14 LINE survives save, import, resave and reopen");
+        for (const auto& field : {std::pair<const char*, DRW_Coord>{"$UCSORG", {10., 20., 0.}},
+                                  {"$PUCSORG", {4., 5., 0.}}}) {
+            const auto item = reopenedData.headerC.vars.find(field.first);
+            const auto* value = item == reopenedData.headerC.vars.end() ? nullptr : item->second;
+            const auto* coord = value != nullptr && value->type() == DRW_Variant::COORD
+                ? value->coord() : nullptr;
+            t.expect(reopened && coord != nullptr && coord->x == field.second.x
+                         && coord->y == field.second.y && coord->z == field.second.z,
+                     "ordinary R14 UCS origin survives save, import, resave and reopen");
+        }
+        for (const auto& field : {std::pair<const char*, int>{"$DIMUNIT", 6}, {"$DIMFIT", 4},
+                                  {"$DIMDEC", 4}, {"$DIMJUST", 2}, {"$PELLIPSE", 1}}) {
+            const auto item = reopenedData.headerC.vars.find(field.first);
+            const auto* value = item == reopenedData.headerC.vars.end() ? nullptr : item->second;
+            t.expect(reopened && value != nullptr && value->type() == DRW_Variant::INTEGER
+                         && value->i_val() == field.second,
+                     "R14 header settings survive conversion, resave and reopen");
+        }
+    }
+    const auto modernPath = legacyPath.parent_path()
+        / (legacyPath.stem().string() + "-modern.dxf");
+    for (const bool binary : {false, true}) {
+        dx_data sourceData, importedData;
+        dx_iface writer, reader;
+        for (unsigned field = 0; field != 6u; ++field)
+            addModernHeaderScalar(sourceData.headerC, field);
+        for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field)
+            addOrthographicUcs(sourceData.headerC, field);
+        for (unsigned field = 0; field != modernDimensionFields.size(); ++field)
+            addModernDimensionField(sourceData.headerC, field);
+        sourceData.headerC.addInt(binary ? "DIMLUNIT" : "$DIMLUNIT", 4, 70);
+        sourceData.headerC.addInt(binary ? "DIMFRAC" : "$DIMFRAC", 2, 70);
+        sourceData.headerC.addInt(binary ? "DIMATFIT" : "$DIMATFIT", 3, 70);
+        sourceData.headerC.addInt(binary ? "DIMTMOVE" : "$DIMTMOVE", 1, 70);
+        sourceData.headerC.addInt(binary ? "PELLIPSE" : "$PELLIPSE", 1, 70);
+        const bool saved = writer.fileExport(modernPath.string(), DRW::AC1015,
+                                             binary, &sourceData, false);
+        const bool imported = saved && reader.fileImport(modernPath.string(), &importedData, false);
+        const auto& vars = importedData.headerC.vars;
+        const auto hyperlink = vars.find("$HYPERLINKBASE");
+        const auto plotType = vars.find("$CEPSNTYPE");
+        const auto paperScale = vars.find("$PSVPSCALE");
+        const auto stylesheet = vars.find("$STYLESHEET");
+        const auto stackAlign = vars.find("$TSTACKALIGN");
+        const auto stackSize = vars.find("$TSTACKSIZE");
+        t.expect(imported && hyperlink != vars.end() && hyperlink->second != nullptr
+                     && hyperlink->second->type() == DRW_Variant::STRING
+                     && std::string(hyperlink->second->c_str()) == "assets"
+                     && plotType != vars.end() && plotType->second != nullptr
+                     && plotType->second->type() == DRW_Variant::INTEGER
+                     && plotType->second->i_val() == 2
+                     && paperScale != vars.end() && paperScale->second != nullptr
+                     && paperScale->second->type() == DRW_Variant::DOUBLE
+                     && paperScale->second->d_val() == 1.5
+                     && stylesheet != vars.end() && stylesheet->second != nullptr
+                     && stylesheet->second->type() == DRW_Variant::STRING
+                     && std::string(stylesheet->second->c_str()) == "drawing.ctb"
+                     && stackAlign != vars.end() && stackAlign->second != nullptr
+                     && stackAlign->second->type() == DRW_Variant::INTEGER
+                     && stackAlign->second->i_val() == 2
+                     && stackSize != vars.end() && stackSize->second != nullptr
+                     && stackSize->second->type() == DRW_Variant::INTEGER
+                     && stackSize->second->i_val() == 80,
+                 "R2000 scalar header values survive save and reimport");
+        for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field) {
+            const auto item = vars.find(modernOrthographicUcs[field]);
+            const auto slot = field % 9u;
+            bool valid = imported && item != vars.end() && item->second != nullptr;
+            if (valid && slot < 2u)
+                valid = item->second->type() == DRW_Variant::STRING
+                    && std::string(item->second->c_str()) == "WORLD";
+            else if (valid && slot == 2u)
+                valid = item->second->type() == DRW_Variant::INTEGER && item->second->i_val() == 2;
+            else if (valid)
+                valid = item->second->type() == DRW_Variant::COORD && item->second->coord() != nullptr
+                    && item->second->coord()->x == 1. && item->second->coord()->y == 2.
+                    && item->second->coord()->z == 3.;
+            t.expect(valid, "R2000 orthographic UCS header value survives save and reimport");
+        }
+        for (unsigned field = 0; field != modernDimensionFields.size(); ++field) {
+            const auto item = vars.find(modernDimensionFields[field]);
+            bool valid = imported && item != vars.end() && item->second != nullptr;
+            if (valid && field == 1u)
+                valid = item->second->type() == DRW_Variant::DOUBLE && item->second->d_val() == 0.25;
+            else if (valid && field == 4u)
+                valid = item->second->type() == DRW_Variant::STRING
+                    && std::string(item->second->c_str()) == "_CLOSED";
+            else if (valid) {
+                const int values[] = {3, 0, 3, 46, 0, 25, 50};
+                valid = item->second->type() == DRW_Variant::INTEGER
+                    && item->second->i_val() == values[field];
+            }
+            t.expect(valid, "R2000 dimension header value survives save and reimport");
+        }
+        for (const auto& field : {std::pair<const char*, int>{"$DIMLUNIT", 4}, {"$DIMFRAC", 2},
+                                  {"$DIMATFIT", 3}, {"$DIMTMOVE", 1}, {"$PELLIPSE", 1}}) {
+            const auto item = vars.find(field.first);
+            const auto* value = item == vars.end() ? nullptr : item->second;
+            t.expect(imported && value != nullptr && value->type() == DRW_Variant::INTEGER
+                         && value->i_val() == field.second,
+                     "R2000 header field survives save and reimport");
+        }
+    }
+    std::error_code legacyCleanupError;
+    std::filesystem::remove(legacyPath, legacyCleanupError);
+    std::filesystem::remove(legacyResavePath, legacyCleanupError);
+    std::filesystem::remove(modernPath, legacyCleanupError);
+}
+
 void testHeaderPackedFlags(TestContext& t) {
     constexpr std::uint32_t expected = 0x80000000u | 0x4000u | 0x800u
         | 0x200u | 0x100u | 0x60u | 0x1fu;
@@ -984,326 +1313,9 @@ void testHeaderPackedFlags(TestContext& t) {
                      + " DXF HEADER refuses undefined flags before output and retries after repair");
     }
 
-    const auto legacyPath = std::filesystem::temp_directory_path()
-        / ("libdxfrw-legacy-header-flags-"
-           + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
-           + ".dxf");
-    for (const bool binary : {false, true})
-    for (const char* name : {"$PELLIPSE", "PELLIPSE"}) {
-        dx_data data;
-        dx_iface adapter;
-        data.headerC.addInt(name, 1, 70);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1009,
-                                                 binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC.addInt(name, 0, 70);
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1009,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R12 adapter preserves the destination and retries after correcting PELLIPSE");
-    }
-    for (const bool binary : {false, true}) {
-        dx_data data;
-        dx_iface adapter;
-        adapter.cData = &data;
-        adapter.currentBlock = data.mBlock;
-        dxfRW writer(legacyPath.string().c_str());
-        adapter.dxfW = &writer;
-        data.headerC.addInt("PELLIPSE", 0, 70);
-        const bool saved = writer.write(&adapter, DRW::AC1009, binary);
-        const auto omission = writer.leftOut().find("PELLIPSE (not in this DXF version)");
-        const bool reported = omission != writer.leftOut().end() && omission->second == 1u;
-        data.headerC = DRW_Header{};
-        const bool next = writer.write(&adapter, DRW::AC1009, binary);
-        t.expect(saved && reported && next && writer.leftOut().empty(),
-                 "R12 reports an explicit zero PELLIPSE omission and clears it on the next export");
-        data.headerC.addInt("$PELLIPSE", 1, 70);
-        const bool modern = writer.write(&adapter, DRW::AC1014, binary);
-        t.expect(modern && writer.leftOut().empty(),
-                 "R14 retains PELLIPSE without reporting an omission");
-        adapter.dxfW = nullptr;
-    }
-    const std::array<std::pair<const char*, int>, 8> legacyGuardedFields{{
-        {"$EXTNAMES", 290}, {"$PSTYLEMODE", 290}, {"$OLESTARTUP", 290},
-        {"$LWDISPLAY", 290}, {"$XEDIT", 290}, {"$CELWEIGHT", 370},
-        {"$ENDCAPS", 280}, {"$JOINSTYLE", 280}}};
-    for (const bool binary : {false, true})
-    for (const auto& field : legacyGuardedFields) {
-        dx_data data;
-        dx_iface adapter;
-        data.headerC.addInt(field.first, 0, field.second);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC = DRW_Header{};
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R14 adapter preserves the destination and retries after removing an explicit flag");
-    }
-    for (const bool binary : {false, true}) for (unsigned field = 0; field != 6u; ++field) {
-        dx_data data;
-        dx_iface adapter;
-        addModernHeaderScalar(data.headerC, field);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC = DRW_Header{};
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R14 adapter preserves the destination and retries after removing an explicit scalar");
-    }
-    for (const bool binary : {false, true})
-    for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field) {
-        dx_data data;
-        dx_iface adapter;
-        addOrthographicUcs(data.headerC, field);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC = DRW_Header{};
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R14 adapter preserves the destination and retries after removing an orthographic UCS setting");
-    }
-    for (const bool binary : {false, true})
-    for (unsigned field = 0; field != modernDimensionFields.size(); ++field) {
-        dx_data data;
-        dx_iface adapter;
-        addModernDimensionField(data.headerC, field);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC = DRW_Header{};
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R14 adapter preserves the destination and retries after removing a newer dimension setting");
-    }
-    for (const bool binary : {false, true}) {
-        dx_data data;
-        dx_iface adapter;
-        data.headerC.addInt("$DIMATFIT", 1, 70);
-        data.headerC.addInt("$DIMTMOVE", 2, 70);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC.addInt("$DIMATFIT", 3, 70);
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R14 dimension fit refuses an unrepresentable combination and retries after correction");
-    }
-    for (const bool binary : {false, true}) {
-        dx_data data;
-        dx_iface adapter;
-        data.headerC.addInt("DIMFRAC", 0, 70);
-        data.headerC.addInt("$DIMFRAC", 0, 70);
-        { std::ofstream output(legacyPath, std::ios::binary); output << "preserve"; }
-        const bool refused = !adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        std::ifstream input(legacyPath, std::ios::binary);
-        const bool unchanged = std::string(std::istreambuf_iterator<char>(input), {}) == "preserve";
-        input.close();
-        data.headerC = DRW_Header{};
-        data.headerC.addInt("DIMFRAC", 0, 70);
-        const bool retried = adapter.fileExport(legacyPath.string(), DRW::AC1014,
-                                                binary, &data, false);
-        t.expect(refused && unchanged && retried,
-                 "R14 dimension aliases refuse ambiguity and retry after correction");
-    }
-    const auto legacyResavePath = legacyPath.parent_path()
-        / (legacyPath.stem().string() + "-again.dxf");
-    const auto hasRootOwner = [](const std::filesystem::path& path, bool binary) {
-        std::ifstream input(path, std::ios::binary);
-        const std::string bytes((std::istreambuf_iterator<char>(input)), {});
-        if (binary) {
-            const std::string record = std::string("\0\0", 2) + "DICTIONARY"
-                + std::string("\0\5\0", 3) + "C"
-                + std::string("\0\x4a\x01", 3) + "0" + std::string("\0", 1);
-            return bytes.find(record) != std::string::npos;
-        }
-        std::istringstream lines(bytes);
-        std::string code, value;
-        const auto stripCarriageReturn = [](std::string& text) {
-            if (!text.empty() && text.back() == '\r') text.pop_back();
-        };
-        while (std::getline(lines, code) && std::getline(lines, value)) {
-            stripCarriageReturn(value);
-            if (code.find_first_not_of(" \t\r") == std::string::npos)
-                return false;
-            if (std::stoi(code) != 0 || value != "DICTIONARY")
-                continue;
-            std::string handleCode, handle, ownerCode, owner;
-            if (!std::getline(lines, handleCode) || !std::getline(lines, handle)
-                || !std::getline(lines, ownerCode) || !std::getline(lines, owner))
-                return false;
-            stripCarriageReturn(handle);
-            stripCarriageReturn(owner);
-            if (std::stoi(handleCode) == 5 && handle == "C")
-                return std::stoi(ownerCode) == 330 && owner == "0";
-        }
-        return false;
-    };
-    for (const bool binary : {false, true}) {
-        dx_data sourceData, importedData, reopenedData;
-        dx_iface writer, reader;
-        writer.cData = &sourceData;
-        writer.currentBlock = sourceData.mBlock;
-        sourceData.headerC.addCoord("$UCSORG", DRW_Coord(10., 20., 0.), 10);
-        sourceData.headerC.addCoord("$PUCSORG", DRW_Coord(4., 5., 0.), 10);
-        sourceData.headerC.addInt(binary ? "DIMLUNIT" : "$DIMLUNIT", 4, 70);
-        sourceData.headerC.addInt(binary ? "DIMFRAC" : "$DIMFRAC", 2, 70);
-        sourceData.headerC.addInt(binary ? "DIMATFIT" : "$DIMATFIT", 3, 70);
-        sourceData.headerC.addInt(binary ? "DIMTMOVE" : "$DIMTMOVE", 1, 70);
-        sourceData.headerC.addInt("$DIMDEC", 4, 70);
-        sourceData.headerC.addInt("$DIMJUST", 2, 70);
-        sourceData.headerC.addInt("$PELLIPSE", 1, 70);
-        DRW_Line line;
-        line.basePoint = {1., 2., 0.};
-        line.secPoint = {3., 5., 0.};
-        writer.addLine(line);
-        const bool saved = writer.fileExport(legacyPath.string(), DRW::AC1014,
-                                             binary, &sourceData, false);
-        const bool imported = saved && reader.fileImport(legacyPath.string(), &importedData, false);
-        const bool resaved = imported && writer.fileExport(legacyResavePath.string(), DRW::AC1014,
-                                                          binary, &importedData, false);
-        const bool reopened = resaved && reader.fileImport(legacyResavePath.string(), &reopenedData, false);
-        t.expect(saved && resaved && hasRootOwner(legacyPath, binary)
-                     && hasRootOwner(legacyResavePath, binary),
-                 "generated and reimported R14 root dictionaries carry a null owner");
-        const auto* result = reopened && reopenedData.mBlock->ent.size() == 1u
-            ? dynamic_cast<const DRW_Line*>(reopenedData.mBlock->ent.front()) : nullptr;
-        t.expect(result != nullptr && result->basePoint.x == 1. && result->basePoint.y == 2.
-                     && result->secPoint.x == 3. && result->secPoint.y == 5.,
-                 "generated R14 LINE survives save, import, resave and reopen");
-        for (const auto& field : {std::pair<const char*, DRW_Coord>{"$UCSORG", {10., 20., 0.}},
-                                  {"$PUCSORG", {4., 5., 0.}}}) {
-            const auto item = reopenedData.headerC.vars.find(field.first);
-            const auto* value = item == reopenedData.headerC.vars.end() ? nullptr : item->second;
-            const auto* coord = value != nullptr && value->type() == DRW_Variant::COORD
-                ? value->coord() : nullptr;
-            t.expect(reopened && coord != nullptr && coord->x == field.second.x
-                         && coord->y == field.second.y && coord->z == field.second.z,
-                     "ordinary R14 UCS origin survives save, import, resave and reopen");
-        }
-        for (const auto& field : {std::pair<const char*, int>{"$DIMUNIT", 6}, {"$DIMFIT", 4},
-                                  {"$DIMDEC", 4}, {"$DIMJUST", 2}, {"$PELLIPSE", 1}}) {
-            const auto item = reopenedData.headerC.vars.find(field.first);
-            const auto* value = item == reopenedData.headerC.vars.end() ? nullptr : item->second;
-            t.expect(reopened && value != nullptr && value->type() == DRW_Variant::INTEGER
-                         && value->i_val() == field.second,
-                     "R14 header settings survive conversion, resave and reopen");
-        }
-    }
-    const auto modernPath = legacyPath.parent_path()
-        / (legacyPath.stem().string() + "-modern.dxf");
-    for (const bool binary : {false, true}) {
-        dx_data sourceData, importedData;
-        dx_iface writer, reader;
-        for (unsigned field = 0; field != 6u; ++field)
-            addModernHeaderScalar(sourceData.headerC, field);
-        for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field)
-            addOrthographicUcs(sourceData.headerC, field);
-        for (unsigned field = 0; field != modernDimensionFields.size(); ++field)
-            addModernDimensionField(sourceData.headerC, field);
-        sourceData.headerC.addInt(binary ? "DIMLUNIT" : "$DIMLUNIT", 4, 70);
-        sourceData.headerC.addInt(binary ? "DIMFRAC" : "$DIMFRAC", 2, 70);
-        sourceData.headerC.addInt(binary ? "DIMATFIT" : "$DIMATFIT", 3, 70);
-        sourceData.headerC.addInt(binary ? "DIMTMOVE" : "$DIMTMOVE", 1, 70);
-        sourceData.headerC.addInt(binary ? "PELLIPSE" : "$PELLIPSE", 1, 70);
-        const bool saved = writer.fileExport(modernPath.string(), DRW::AC1015,
-                                             binary, &sourceData, false);
-        const bool imported = saved && reader.fileImport(modernPath.string(), &importedData, false);
-        const auto& vars = importedData.headerC.vars;
-        const auto hyperlink = vars.find("$HYPERLINKBASE");
-        const auto plotType = vars.find("$CEPSNTYPE");
-        const auto paperScale = vars.find("$PSVPSCALE");
-        const auto stylesheet = vars.find("$STYLESHEET");
-        const auto stackAlign = vars.find("$TSTACKALIGN");
-        const auto stackSize = vars.find("$TSTACKSIZE");
-        t.expect(imported && hyperlink != vars.end() && hyperlink->second != nullptr
-                     && hyperlink->second->type() == DRW_Variant::STRING
-                     && std::string(hyperlink->second->c_str()) == "assets"
-                     && plotType != vars.end() && plotType->second != nullptr
-                     && plotType->second->type() == DRW_Variant::INTEGER
-                     && plotType->second->i_val() == 2
-                     && paperScale != vars.end() && paperScale->second != nullptr
-                     && paperScale->second->type() == DRW_Variant::DOUBLE
-                     && paperScale->second->d_val() == 1.5
-                     && stylesheet != vars.end() && stylesheet->second != nullptr
-                     && stylesheet->second->type() == DRW_Variant::STRING
-                     && std::string(stylesheet->second->c_str()) == "drawing.ctb"
-                     && stackAlign != vars.end() && stackAlign->second != nullptr
-                     && stackAlign->second->type() == DRW_Variant::INTEGER
-                     && stackAlign->second->i_val() == 2
-                     && stackSize != vars.end() && stackSize->second != nullptr
-                     && stackSize->second->type() == DRW_Variant::INTEGER
-                     && stackSize->second->i_val() == 80,
-                 "R2000 scalar header values survive save and reimport");
-        for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field) {
-            const auto item = vars.find(modernOrthographicUcs[field]);
-            const auto slot = field % 9u;
-            bool valid = imported && item != vars.end() && item->second != nullptr;
-            if (valid && slot < 2u)
-                valid = item->second->type() == DRW_Variant::STRING
-                    && std::string(item->second->c_str()) == "WORLD";
-            else if (valid && slot == 2u)
-                valid = item->second->type() == DRW_Variant::INTEGER && item->second->i_val() == 2;
-            else if (valid)
-                valid = item->second->type() == DRW_Variant::COORD && item->second->coord() != nullptr
-                    && item->second->coord()->x == 1. && item->second->coord()->y == 2.
-                    && item->second->coord()->z == 3.;
-            t.expect(valid, "R2000 orthographic UCS header value survives save and reimport");
-        }
-        for (unsigned field = 0; field != modernDimensionFields.size(); ++field) {
-            const auto item = vars.find(modernDimensionFields[field]);
-            bool valid = imported && item != vars.end() && item->second != nullptr;
-            if (valid && field == 1u)
-                valid = item->second->type() == DRW_Variant::DOUBLE && item->second->d_val() == 0.25;
-            else if (valid && field == 4u)
-                valid = item->second->type() == DRW_Variant::STRING
-                    && std::string(item->second->c_str()) == "_CLOSED";
-            else if (valid) {
-                const int values[] = {3, 0, 3, 46, 0, 25, 50};
-                valid = item->second->type() == DRW_Variant::INTEGER
-                    && item->second->i_val() == values[field];
-            }
-            t.expect(valid, "R2000 dimension header value survives save and reimport");
-        }
-        for (const auto& field : {std::pair<const char*, int>{"$DIMLUNIT", 4}, {"$DIMFRAC", 2},
-                                  {"$DIMATFIT", 3}, {"$DIMTMOVE", 1}, {"$PELLIPSE", 1}}) {
-            const auto item = vars.find(field.first);
-            const auto* value = item == vars.end() ? nullptr : item->second;
-            t.expect(imported && value != nullptr && value->type() == DRW_Variant::INTEGER
-                         && value->i_val() == field.second,
-                     "R2000 header field survives save and reimport");
-        }
-    }
-    std::error_code legacyCleanupError;
-    std::filesystem::remove(legacyPath, legacyCleanupError);
-    std::filesystem::remove(legacyResavePath, legacyCleanupError);
-    std::filesystem::remove(modernPath, legacyCleanupError);
+    testHeaderAdapterRoundTrips(t, addModernHeaderScalar, addOrthographicUcs,
+                                addModernDimensionField, modernOrthographicUcs,
+                                modernDimensionFields);
 }
 
 std::uint32_t readHeaderReferenceBits(const std::vector<std::uint8_t>& bytes,
