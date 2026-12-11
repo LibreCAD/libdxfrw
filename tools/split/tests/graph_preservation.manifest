@@ -38,6 +38,9 @@ refactored: testAcisRootedBodyProjectionUnsupportedSurfaceBudgetCases
 refactored: testAcisCylinderSurfaceProjectionProperties
 refactored: testAcisRootedCylinderSurfaceProfiles
 refactored: testAcisRootedBodyProjection
+refactored: testAcisWireframeGraph
+refactored: testAcisFiniteStraightEdge
+refactored: testParserFedAcisCoedge
 refactored: testAcisWireframeDecodeBudgets
 refactored: testAcisWireframeDecodeInputControls
 refactored: testAcisWireframeLoopCycleProjection

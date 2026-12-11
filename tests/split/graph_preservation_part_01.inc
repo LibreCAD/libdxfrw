@@ -1,145 +1,111 @@
 namespace {
-void testAcisWireframeGraph(TestContext& t) {
-    const DRW_AcisModel model = drw_buildAcisModel(syntheticAcisGeometry());
-    DRW_AcisBrep wireframe;
-    t.expect(drw_extractAcisWireframe(model, wireframe),
-             "ACIS synthetic graph extracts without error");
-    t.expect(wireframe.vertices.size() == 6 && wireframe.edges.size() == 3
-                 && wireframe.faces.size() == 4,
-             "ACIS extractor retains vertex/edge/face cardinalities");
-    t.expect(wireframe.hasBBox && acisCoordNear(wireframe.bboxMin, 0, 0, 0)
-                 && acisCoordNear(wireframe.bboxMax, 4, 5, 6),
-             "ACIS extractor computes finite bounds");
-
-    DRW_SabData diagnosticOrderData;
-    diagnosticOrderData.header.version = 21200;
-    diagnosticOrderData.records = {
-        acisRecord("face", {acisPointer(-1), acisPointer(-1),
-                              acisPointer(-1), acisPointer(-1),
-                              acisPointer(-1)}),
-        acisRecord("point", {acisLocation(1, 2, 3)}),
-        acisRecord("vertex", {acisPointer(1)}),
-        acisRecord("vertex", {acisPointer(99)}),
-        acisRecord("edge", {acisPointer(2), acisPointer(2)}),
-        acisRecord("End-of-ACIS-data", {})
-    };
-    const DRW_AcisModel diagnosticOrderModel =
-        drw_buildAcisModel(diagnosticOrderData);
-    DRW_AcisBrep diagnosticOrderBrep;
-    t.expect(drw_extractAcisWireframe(diagnosticOrderModel,
-                                       diagnosticOrderBrep)
-                 && diagnosticOrderBrep.diagnostics
-                        == std::vector<std::string> {
-                            "vertex#3: no resolvable point",
-                            "edge#4: degenerate (coincident endpoints)",
-                            "face#0: no surface"},
-             "ACIS single-pass projection preserves category-ordered diagnostics");
-
-    DRW_AcisBrep reportedWireframe;
-    DRW_AcisProjectionReport projectionReport;
-    t.expect(drw_extractAcisWireframeWithReport(
-                 model, reportedWireframe, projectionReport)
-                 && projectionReport.coordinateSpace
-                        == DRW_AcisCoordinateSpace::RawRecordValues
-                 && projectionReport.modelNodeCount == model.nodes.size()
-                 && projectionReport.vertexCount == 6u
-                 && projectionReport.edgeCount == 3u
-                 && projectionReport.faceCount == 4u
-                 && projectionReport.verticesWithoutResolvedPoint == 0u
-                 && projectionReport.edgesWithoutResolvedEndpointPair == 0u
-                 && projectionReport.edgesWithoutCurveFlag == 0u
-                 && projectionReport.facesWithoutSurfaceFlag == 1u
-                 && !projectionReport.bodyRootSelected
-                 && !projectionReport.bodyTransformsApplied
-                 && !projectionReport.sourceUnitScaleApplied
-                 && !projectionReport.brepValidityChecked,
-             "ACIS projection report labels raw values and unresolved surface data");
-
-    DRW_AcisModel wrongPointReference = model;
-    wrongPointReference.nodes[3].refs[1] = 0;
-    DRW_AcisBrep partialWireframe;
-    DRW_AcisProjectionReport partialReport;
-    t.expect(drw_extractAcisWireframeWithReport(
-                 wrongPointReference, partialWireframe, partialReport)
-                 && partialReport.verticesWithoutResolvedPoint == 1u
-                 && partialReport.edgesWithoutResolvedEndpointPair == 1u
-                 && partialReport.faceCount == 4u
-                 && !partialReport.bodyRootSelected
-                 && !partialReport.bodyTransformsApplied,
-             "ACIS projection report exposes a wrong-type point reference");
-
-    DRW_AcisModel nonFinitePoint = model;
-    nonFinitePoint.nodes[1].record.tokens[1].vec.x =
-        std::numeric_limits<double>::quiet_NaN();
-    DRW_AcisBrep rejectedReportedWireframe;
-    DRW_AcisProjectionReport rejectedProjectionReport;
-    rejectedProjectionReport.modelNodeCount = 999u;
-    rejectedProjectionReport.bodyRootSelected = true;
-    t.expect(!drw_extractAcisWireframeWithReport(
-                  nonFinitePoint, rejectedReportedWireframe,
-                  rejectedProjectionReport)
-                 && rejectedReportedWireframe.empty()
-                 && rejectedProjectionReport.modelNodeCount == 0u
-                 && !rejectedProjectionReport.bodyRootSelected,
-             "ACIS projection report and output reset on non-finite geometry");
-
-    const DRW_AcisEdge* straight = nullptr;
-    const DRW_AcisEdge* ellipse = nullptr;
-    const DRW_AcisEdge* intcurve = nullptr;
-    for (const DRW_AcisEdge& edge : wireframe.edges) {
-        if (edge.curveType == DRW_AcisCurve::Straight) straight = &edge;
-        if (edge.curveType == DRW_AcisCurve::Ellipse) ellipse = &edge;
-        if (edge.curveType == DRW_AcisCurve::Intcurve) intcurve = &edge;
+void testParserFedAcisCoedge(TestContext& t) {
+    AcisGraphFixture parserFedCoedgeFixture;
+    const SyntheticAcisBody parserFedCoedgeBody =
+        addSyntheticAcisBody(parserFedCoedgeFixture, 3.0);
+    parserFedCoedgeFixture.data.records[
+        static_cast<std::size_t>(parserFedCoedgeBody.point1)]
+        .tokens[2u].vec = DRW_Coord(7.0, 2.0, 3.0);
+    const int parserFedStraightCurve = parserFedCoedgeFixture.addNode(
+        "straight-curve", 1u,
+        {acisLocation(3.0, 2.0, 3.0), acisDirection(4.0, 0.0, 0.0)});
+    parserFedCoedgeFixture.link(parserFedCoedgeBody.edge, 4u,
+                                parserFedStraightCurve);
+    parserFedCoedgeFixture.setBooleanFieldsAfterPointerCount(
+        parserFedCoedgeBody.coedge, 5u, {true});
+    const std::vector<std::uint8_t> parserFedCoedgeBytes =
+        sab21800FromGraph(parserFedCoedgeFixture.data);
+    DRW_SabData parserFedCoedgeData;
+    const bool parserFedCoedgeParsed = !parserFedCoedgeBytes.empty()
+        && drw_parseSab(parserFedCoedgeBytes.data(),
+                        parserFedCoedgeBytes.size(), parserFedCoedgeData);
+    const DRW_AcisModel parserFedCoedgeModel =
+        drw_buildAcisModel(parserFedCoedgeData);
+    std::vector<DRW_AcisBodyProjection> parserFedCoedgeProjections;
+    DRW_AcisRootedProjectionReport parserFedCoedgeReport;
+    const bool parserFedCoedgeProjected = parserFedCoedgeParsed
+        && drw_extractAcisBodyWireframes(
+            parserFedCoedgeModel, parserFedCoedgeProjections,
+            parserFedCoedgeReport);
+    const DRW_AcisEdge* parserFedCoedgeEdge = nullptr;
+    const DRW_AcisFaceLoop* parserFedCoedgeLoop = nullptr;
+    if (parserFedCoedgeProjections.size() == 1u) {
+        for (const DRW_AcisEdge& edge : parserFedCoedgeProjections.front()
+                                             .wireframe.edges) {
+            if (edge.nodeIndex == parserFedCoedgeBody.edge) {
+                parserFedCoedgeEdge = &edge;
+                break;
+            }
+        }
+        if (!parserFedCoedgeProjections.front().wireframe.faces.empty()
+            && !parserFedCoedgeProjections.front().wireframe.faces.front()
+                    .loops.empty())
+            parserFedCoedgeLoop =
+                &parserFedCoedgeProjections.front().wireframe.faces.front()
+                     .loops.front();
     }
-    const DRW_AcisNode* straightSource = straight && straight->nodeIndex >= 0
-        && static_cast<std::size_t>(straight->nodeIndex) < model.nodes.size()
-        ? &model.nodes[static_cast<std::size_t>(straight->nodeIndex)] : nullptr;
-    t.expect(straight != nullptr && straight->hasStart && straight->hasEnd
-                 && straightSource && straightSource->refs.size() >= 2u
-                 && straight->startVertexNodeIndex == straightSource->refs[0]
-                 && straight->endVertexNodeIndex == straightSource->refs[1]
-                 && acisCoordNear(straight->start, 1, 2, 3)
-                 && acisCoordNear(straight->end, 4, 5, 6)
-                 && acisCoordNear(straight->p0, 10, 20, 30)
-                 && acisCoordNear(straight->p1, 2, 0, 0),
-             "ACIS straight curve skips leading pointer and resolves endpoints");
-    DRW_Coord evaluatedStraight(90.0, 91.0, 92.0);
-    const bool evaluatedStraightOk = straight
-        && drw_evaluateAcisStraightCurve(*straight, 2.0, evaluatedStraight);
-    t.expect(evaluatedStraightOk
-                 && acisCoordNear(evaluatedStraight, 14.0, 20.0, 30.0),
-             "ACIS straight-curve evaluation uses the raw unnormalized direction and parameter");
-    double projectedParameter = 71.0;
-    DRW_Coord projectedPoint(72.0, 73.0, 74.0);
-    const bool projectedPointOk = straight
-        && drw_projectPointToAcisStraightCurve(
-            *straight, DRW_Coord(14.0, 25.0, 30.0), projectedParameter,
-            projectedPoint);
-    t.expect(projectedPointOk && std::fabs(projectedParameter - 2.0) < 1e-12
-                 && acisCoordNear(projectedPoint, 14.0, 20.0, 30.0),
-             "ACIS straight-curve projection returns the raw parameter and orthogonal point");
-    double withinToleranceParameter = -81.0;
-    const bool exactLinePoint = straight
-        && drw_pointWithinToleranceOfAcisStraightCurve(
-            *straight, DRW_Coord(14.0, 20.0, 30.0), 0.0,
-            withinToleranceParameter);
-    t.expect(exactLinePoint && withinToleranceParameter == 2.0,
-             "ACIS straight-curve point check accepts an exact infinite-line point at zero tolerance");
-    withinToleranceParameter = -82.0;
-    const bool toleranceBoundaryPoint = straight
-        && drw_pointWithinToleranceOfAcisStraightCurve(
-            *straight, DRW_Coord(14.0, 20.25, 30.0), 0.25,
-            withinToleranceParameter);
-    t.expect(toleranceBoundaryPoint && withinToleranceParameter == 2.0,
-             "ACIS straight-curve point check accepts the caller's exact tolerance boundary");
-    withinToleranceParameter = -84.0;
-    const bool multiAxisWithinTolerance = straight
-        && drw_pointWithinToleranceOfAcisStraightCurve(
-            *straight, DRW_Coord(14.0, 20.1, 30.2), 0.23,
-            withinToleranceParameter);
-    t.expect(multiAxisWithinTolerance && withinToleranceParameter == 2.0,
-             "ACIS straight-curve point check compares the full Euclidean residual");
+    DRW_Coord parserFedCoedgeStart;
+    DRW_Coord parserFedCoedgeEnd;
+    const bool parserFedCoedgeStartOk = parserFedCoedgeEdge
+        && parserFedCoedgeLoop
+        && parserFedCoedgeLoop->coedgeSenseFlags
+                == std::vector<std::int8_t>{1}
+        && drw_evaluateAcisStraightCoedge(
+            *parserFedCoedgeEdge,
+            parserFedCoedgeLoop->coedgeSenseFlags.front(), 0.0, 0.0,
+            parserFedCoedgeStart);
+    const bool parserFedCoedgeEndOk = parserFedCoedgeEdge
+        && parserFedCoedgeLoop
+        && drw_evaluateAcisStraightCoedge(
+            *parserFedCoedgeEdge,
+            parserFedCoedgeLoop->coedgeSenseFlags.front(), 1.0, 0.0,
+            parserFedCoedgeEnd);
+    double parserFedCoedgeFraction = -41.0;
+    DRW_Coord parserFedCoedgeProjectedPoint;
+    const DRW_Coord parserFedCoedgeQuery(4.0, 2.25, 3.0);
+    const bool parserFedCoedgeProjectionOk = parserFedCoedgeEdge
+        && parserFedCoedgeLoop
+        && drw_projectPointToAcisStraightCoedge(
+            *parserFedCoedgeEdge,
+            parserFedCoedgeLoop->coedgeSenseFlags.front(),
+            parserFedCoedgeQuery, 0.0, parserFedCoedgeFraction,
+            parserFedCoedgeProjectedPoint);
+    double parserFedCoedgeDistanceFraction = -42.0;
+    const bool parserFedCoedgeDistanceOk = parserFedCoedgeEdge
+        && parserFedCoedgeLoop
+        && drw_pointWithinToleranceOfAcisStraightCoedge(
+            *parserFedCoedgeEdge,
+            parserFedCoedgeLoop->coedgeSenseFlags.front(),
+            parserFedCoedgeQuery, 0.0, 0.25,
+            parserFedCoedgeDistanceFraction);
+    double unchangedParserFedCoedgeFraction = -43.0;
+    const bool parserFedCoedgeOutsideToleranceRefused =
+        parserFedCoedgeEdge && parserFedCoedgeLoop
+        && !drw_pointWithinToleranceOfAcisStraightCoedge(
+            *parserFedCoedgeEdge,
+            parserFedCoedgeLoop->coedgeSenseFlags.front(),
+            parserFedCoedgeQuery, 0.0, std::nextafter(0.25, 0.0),
+            unchangedParserFedCoedgeFraction)
+        && unchangedParserFedCoedgeFraction == -43.0;
+    t.expect(parserFedCoedgeParsed && parserFedCoedgeProjected
+                 && parserFedCoedgeEdge && parserFedCoedgeLoop
+                 && parserFedCoedgeStartOk && parserFedCoedgeEndOk
+                 && acisCoordNear(parserFedCoedgeStart, 7.0, 2.0, 3.0)
+                 && acisCoordNear(parserFedCoedgeEnd, 3.0, 2.0, 3.0),
+             "parser-fed SAB 21800 coedge sense drives straight-edge traversal endpoints");
+    t.expect(parserFedCoedgeProjectionOk
+                 && parserFedCoedgeFraction == 0.75
+                 && acisCoordNear(parserFedCoedgeProjectedPoint,
+                                  4.0, 2.0, 3.0),
+             "parser-fed SAB 21800 reversed coedge projection returns traversal fraction and projected point");
+    t.expect(parserFedCoedgeDistanceOk
+                 && parserFedCoedgeDistanceFraction == 0.75
+                 && parserFedCoedgeOutsideToleranceRefused,
+             "parser-fed SAB 21800 reversed coedge proximity accepts exact tolerance and refuses just-outside");
 
+}
+
+void testAcisFiniteStraightEdge(TestContext& t) {
     DRW_AcisEdge finiteStraight;
     finiteStraight.hasCurve = true;
     finiteStraight.curveType = DRW_AcisCurve::Straight;
@@ -390,108 +356,7 @@ void testAcisWireframeGraph(TestContext& t) {
                  && acisCoordNear(coedgeProjectedPoint, 0.0, 0.0, 0.0),
              "ACIS coedge projection computes a midpoint fraction when endpoint parameter subtraction overflows");
 
-    AcisGraphFixture parserFedCoedgeFixture;
-    const SyntheticAcisBody parserFedCoedgeBody =
-        addSyntheticAcisBody(parserFedCoedgeFixture, 3.0);
-    parserFedCoedgeFixture.data.records[
-        static_cast<std::size_t>(parserFedCoedgeBody.point1)]
-        .tokens[2u].vec = DRW_Coord(7.0, 2.0, 3.0);
-    const int parserFedStraightCurve = parserFedCoedgeFixture.addNode(
-        "straight-curve", 1u,
-        {acisLocation(3.0, 2.0, 3.0), acisDirection(4.0, 0.0, 0.0)});
-    parserFedCoedgeFixture.link(parserFedCoedgeBody.edge, 4u,
-                                parserFedStraightCurve);
-    parserFedCoedgeFixture.setBooleanFieldsAfterPointerCount(
-        parserFedCoedgeBody.coedge, 5u, {true});
-    const std::vector<std::uint8_t> parserFedCoedgeBytes =
-        sab21800FromGraph(parserFedCoedgeFixture.data);
-    DRW_SabData parserFedCoedgeData;
-    const bool parserFedCoedgeParsed = !parserFedCoedgeBytes.empty()
-        && drw_parseSab(parserFedCoedgeBytes.data(),
-                        parserFedCoedgeBytes.size(), parserFedCoedgeData);
-    const DRW_AcisModel parserFedCoedgeModel =
-        drw_buildAcisModel(parserFedCoedgeData);
-    std::vector<DRW_AcisBodyProjection> parserFedCoedgeProjections;
-    DRW_AcisRootedProjectionReport parserFedCoedgeReport;
-    const bool parserFedCoedgeProjected = parserFedCoedgeParsed
-        && drw_extractAcisBodyWireframes(
-            parserFedCoedgeModel, parserFedCoedgeProjections,
-            parserFedCoedgeReport);
-    const DRW_AcisEdge* parserFedCoedgeEdge = nullptr;
-    const DRW_AcisFaceLoop* parserFedCoedgeLoop = nullptr;
-    if (parserFedCoedgeProjections.size() == 1u) {
-        for (const DRW_AcisEdge& edge : parserFedCoedgeProjections.front()
-                                             .wireframe.edges) {
-            if (edge.nodeIndex == parserFedCoedgeBody.edge) {
-                parserFedCoedgeEdge = &edge;
-                break;
-            }
-        }
-        if (!parserFedCoedgeProjections.front().wireframe.faces.empty()
-            && !parserFedCoedgeProjections.front().wireframe.faces.front()
-                    .loops.empty())
-            parserFedCoedgeLoop =
-                &parserFedCoedgeProjections.front().wireframe.faces.front()
-                     .loops.front();
-    }
-    DRW_Coord parserFedCoedgeStart;
-    DRW_Coord parserFedCoedgeEnd;
-    const bool parserFedCoedgeStartOk = parserFedCoedgeEdge
-        && parserFedCoedgeLoop
-        && parserFedCoedgeLoop->coedgeSenseFlags
-                == std::vector<std::int8_t>{1}
-        && drw_evaluateAcisStraightCoedge(
-            *parserFedCoedgeEdge,
-            parserFedCoedgeLoop->coedgeSenseFlags.front(), 0.0, 0.0,
-            parserFedCoedgeStart);
-    const bool parserFedCoedgeEndOk = parserFedCoedgeEdge
-        && parserFedCoedgeLoop
-        && drw_evaluateAcisStraightCoedge(
-            *parserFedCoedgeEdge,
-            parserFedCoedgeLoop->coedgeSenseFlags.front(), 1.0, 0.0,
-            parserFedCoedgeEnd);
-    double parserFedCoedgeFraction = -41.0;
-    DRW_Coord parserFedCoedgeProjectedPoint;
-    const DRW_Coord parserFedCoedgeQuery(4.0, 2.25, 3.0);
-    const bool parserFedCoedgeProjectionOk = parserFedCoedgeEdge
-        && parserFedCoedgeLoop
-        && drw_projectPointToAcisStraightCoedge(
-            *parserFedCoedgeEdge,
-            parserFedCoedgeLoop->coedgeSenseFlags.front(),
-            parserFedCoedgeQuery, 0.0, parserFedCoedgeFraction,
-            parserFedCoedgeProjectedPoint);
-    double parserFedCoedgeDistanceFraction = -42.0;
-    const bool parserFedCoedgeDistanceOk = parserFedCoedgeEdge
-        && parserFedCoedgeLoop
-        && drw_pointWithinToleranceOfAcisStraightCoedge(
-            *parserFedCoedgeEdge,
-            parserFedCoedgeLoop->coedgeSenseFlags.front(),
-            parserFedCoedgeQuery, 0.0, 0.25,
-            parserFedCoedgeDistanceFraction);
-    double unchangedParserFedCoedgeFraction = -43.0;
-    const bool parserFedCoedgeOutsideToleranceRefused =
-        parserFedCoedgeEdge && parserFedCoedgeLoop
-        && !drw_pointWithinToleranceOfAcisStraightCoedge(
-            *parserFedCoedgeEdge,
-            parserFedCoedgeLoop->coedgeSenseFlags.front(),
-            parserFedCoedgeQuery, 0.0, std::nextafter(0.25, 0.0),
-            unchangedParserFedCoedgeFraction)
-        && unchangedParserFedCoedgeFraction == -43.0;
-    t.expect(parserFedCoedgeParsed && parserFedCoedgeProjected
-                 && parserFedCoedgeEdge && parserFedCoedgeLoop
-                 && parserFedCoedgeStartOk && parserFedCoedgeEndOk
-                 && acisCoordNear(parserFedCoedgeStart, 7.0, 2.0, 3.0)
-                 && acisCoordNear(parserFedCoedgeEnd, 3.0, 2.0, 3.0),
-             "parser-fed SAB 21800 coedge sense drives straight-edge traversal endpoints");
-    t.expect(parserFedCoedgeProjectionOk
-                 && parserFedCoedgeFraction == 0.75
-                 && acisCoordNear(parserFedCoedgeProjectedPoint,
-                                  4.0, 2.0, 3.0),
-             "parser-fed SAB 21800 reversed coedge projection returns traversal fraction and projected point");
-    t.expect(parserFedCoedgeDistanceOk
-                 && parserFedCoedgeDistanceFraction == 0.75
-                 && parserFedCoedgeOutsideToleranceRefused,
-             "parser-fed SAB 21800 reversed coedge proximity accepts exact tolerance and refuses just-outside");
+    testParserFedAcisCoedge(t);
 
     const double unchangedFiniteParameter = -91.0;
     const DRW_Coord unchangedFiniteProjection(92.0, 93.0, 94.0);
@@ -539,6 +404,151 @@ void testAcisWireframeGraph(TestContext& t) {
                                   unchangedFiniteProjection.y,
                                   unchangedFiniteProjection.z),
              "ACIS straight-edge projection refuses a missing topological endpoint atomically");
+
+}
+
+void testAcisWireframeGraph(TestContext& t) {
+    const DRW_AcisModel model = drw_buildAcisModel(syntheticAcisGeometry());
+    DRW_AcisBrep wireframe;
+    t.expect(drw_extractAcisWireframe(model, wireframe),
+             "ACIS synthetic graph extracts without error");
+    t.expect(wireframe.vertices.size() == 6 && wireframe.edges.size() == 3
+                 && wireframe.faces.size() == 4,
+             "ACIS extractor retains vertex/edge/face cardinalities");
+    t.expect(wireframe.hasBBox && acisCoordNear(wireframe.bboxMin, 0, 0, 0)
+                 && acisCoordNear(wireframe.bboxMax, 4, 5, 6),
+             "ACIS extractor computes finite bounds");
+
+    DRW_SabData diagnosticOrderData;
+    diagnosticOrderData.header.version = 21200;
+    diagnosticOrderData.records = {
+        acisRecord("face", {acisPointer(-1), acisPointer(-1),
+                              acisPointer(-1), acisPointer(-1),
+                              acisPointer(-1)}),
+        acisRecord("point", {acisLocation(1, 2, 3)}),
+        acisRecord("vertex", {acisPointer(1)}),
+        acisRecord("vertex", {acisPointer(99)}),
+        acisRecord("edge", {acisPointer(2), acisPointer(2)}),
+        acisRecord("End-of-ACIS-data", {})
+    };
+    const DRW_AcisModel diagnosticOrderModel =
+        drw_buildAcisModel(diagnosticOrderData);
+    DRW_AcisBrep diagnosticOrderBrep;
+    t.expect(drw_extractAcisWireframe(diagnosticOrderModel,
+                                       diagnosticOrderBrep)
+                 && diagnosticOrderBrep.diagnostics
+                        == std::vector<std::string> {
+                            "vertex#3: no resolvable point",
+                            "edge#4: degenerate (coincident endpoints)",
+                            "face#0: no surface"},
+             "ACIS single-pass projection preserves category-ordered diagnostics");
+
+    DRW_AcisBrep reportedWireframe;
+    DRW_AcisProjectionReport projectionReport;
+    t.expect(drw_extractAcisWireframeWithReport(
+                 model, reportedWireframe, projectionReport)
+                 && projectionReport.coordinateSpace
+                        == DRW_AcisCoordinateSpace::RawRecordValues
+                 && projectionReport.modelNodeCount == model.nodes.size()
+                 && projectionReport.vertexCount == 6u
+                 && projectionReport.edgeCount == 3u
+                 && projectionReport.faceCount == 4u
+                 && projectionReport.verticesWithoutResolvedPoint == 0u
+                 && projectionReport.edgesWithoutResolvedEndpointPair == 0u
+                 && projectionReport.edgesWithoutCurveFlag == 0u
+                 && projectionReport.facesWithoutSurfaceFlag == 1u
+                 && !projectionReport.bodyRootSelected
+                 && !projectionReport.bodyTransformsApplied
+                 && !projectionReport.sourceUnitScaleApplied
+                 && !projectionReport.brepValidityChecked,
+             "ACIS projection report labels raw values and unresolved surface data");
+
+    DRW_AcisModel wrongPointReference = model;
+    wrongPointReference.nodes[3].refs[1] = 0;
+    DRW_AcisBrep partialWireframe;
+    DRW_AcisProjectionReport partialReport;
+    t.expect(drw_extractAcisWireframeWithReport(
+                 wrongPointReference, partialWireframe, partialReport)
+                 && partialReport.verticesWithoutResolvedPoint == 1u
+                 && partialReport.edgesWithoutResolvedEndpointPair == 1u
+                 && partialReport.faceCount == 4u
+                 && !partialReport.bodyRootSelected
+                 && !partialReport.bodyTransformsApplied,
+             "ACIS projection report exposes a wrong-type point reference");
+
+    DRW_AcisModel nonFinitePoint = model;
+    nonFinitePoint.nodes[1].record.tokens[1].vec.x =
+        std::numeric_limits<double>::quiet_NaN();
+    DRW_AcisBrep rejectedReportedWireframe;
+    DRW_AcisProjectionReport rejectedProjectionReport;
+    rejectedProjectionReport.modelNodeCount = 999u;
+    rejectedProjectionReport.bodyRootSelected = true;
+    t.expect(!drw_extractAcisWireframeWithReport(
+                  nonFinitePoint, rejectedReportedWireframe,
+                  rejectedProjectionReport)
+                 && rejectedReportedWireframe.empty()
+                 && rejectedProjectionReport.modelNodeCount == 0u
+                 && !rejectedProjectionReport.bodyRootSelected,
+             "ACIS projection report and output reset on non-finite geometry");
+
+    const DRW_AcisEdge* straight = nullptr;
+    const DRW_AcisEdge* ellipse = nullptr;
+    const DRW_AcisEdge* intcurve = nullptr;
+    for (const DRW_AcisEdge& edge : wireframe.edges) {
+        if (edge.curveType == DRW_AcisCurve::Straight) straight = &edge;
+        if (edge.curveType == DRW_AcisCurve::Ellipse) ellipse = &edge;
+        if (edge.curveType == DRW_AcisCurve::Intcurve) intcurve = &edge;
+    }
+    const DRW_AcisNode* straightSource = straight && straight->nodeIndex >= 0
+        && static_cast<std::size_t>(straight->nodeIndex) < model.nodes.size()
+        ? &model.nodes[static_cast<std::size_t>(straight->nodeIndex)] : nullptr;
+    t.expect(straight != nullptr && straight->hasStart && straight->hasEnd
+                 && straightSource && straightSource->refs.size() >= 2u
+                 && straight->startVertexNodeIndex == straightSource->refs[0]
+                 && straight->endVertexNodeIndex == straightSource->refs[1]
+                 && acisCoordNear(straight->start, 1, 2, 3)
+                 && acisCoordNear(straight->end, 4, 5, 6)
+                 && acisCoordNear(straight->p0, 10, 20, 30)
+                 && acisCoordNear(straight->p1, 2, 0, 0),
+             "ACIS straight curve skips leading pointer and resolves endpoints");
+    DRW_Coord evaluatedStraight(90.0, 91.0, 92.0);
+    const bool evaluatedStraightOk = straight
+        && drw_evaluateAcisStraightCurve(*straight, 2.0, evaluatedStraight);
+    t.expect(evaluatedStraightOk
+                 && acisCoordNear(evaluatedStraight, 14.0, 20.0, 30.0),
+             "ACIS straight-curve evaluation uses the raw unnormalized direction and parameter");
+    double projectedParameter = 71.0;
+    DRW_Coord projectedPoint(72.0, 73.0, 74.0);
+    const bool projectedPointOk = straight
+        && drw_projectPointToAcisStraightCurve(
+            *straight, DRW_Coord(14.0, 25.0, 30.0), projectedParameter,
+            projectedPoint);
+    t.expect(projectedPointOk && std::fabs(projectedParameter - 2.0) < 1e-12
+                 && acisCoordNear(projectedPoint, 14.0, 20.0, 30.0),
+             "ACIS straight-curve projection returns the raw parameter and orthogonal point");
+    double withinToleranceParameter = -81.0;
+    const bool exactLinePoint = straight
+        && drw_pointWithinToleranceOfAcisStraightCurve(
+            *straight, DRW_Coord(14.0, 20.0, 30.0), 0.0,
+            withinToleranceParameter);
+    t.expect(exactLinePoint && withinToleranceParameter == 2.0,
+             "ACIS straight-curve point check accepts an exact infinite-line point at zero tolerance");
+    withinToleranceParameter = -82.0;
+    const bool toleranceBoundaryPoint = straight
+        && drw_pointWithinToleranceOfAcisStraightCurve(
+            *straight, DRW_Coord(14.0, 20.25, 30.0), 0.25,
+            withinToleranceParameter);
+    t.expect(toleranceBoundaryPoint && withinToleranceParameter == 2.0,
+             "ACIS straight-curve point check accepts the caller's exact tolerance boundary");
+    withinToleranceParameter = -84.0;
+    const bool multiAxisWithinTolerance = straight
+        && drw_pointWithinToleranceOfAcisStraightCurve(
+            *straight, DRW_Coord(14.0, 20.1, 30.2), 0.23,
+            withinToleranceParameter);
+    t.expect(multiAxisWithinTolerance && withinToleranceParameter == 2.0,
+             "ACIS straight-curve point check compares the full Euclidean residual");
+
+    testAcisFiniteStraightEdge(t);
 
     const double unchangedToleranceParameter = -83.0;
     withinToleranceParameter = unchangedToleranceParameter;
