@@ -19,6 +19,8 @@ refactored: verifyShortAcdsCarrierRefusal
 refactored: verifyAcdsPagedFaultRefusal
 refactored: verifyShortDxfOriginAcdsReplay
 prelude: 0
+refactored: LocalDwgInterface::writeMaterialAndIndexObjects
+refactored: LocalDwgInterface::writeMalformedMaterialAndIndexObjects
 refactored: populateLocalAcshPrimitiveGraph
 refactored: runDxfTypedAcdsPrimitiveRoundTrip
 limit: 2500

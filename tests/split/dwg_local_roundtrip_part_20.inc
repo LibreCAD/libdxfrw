@@ -311,6 +311,214 @@ void LocalDwgInterface::writeNamedDictionariesAndRecords(DRW_Dictionary& diction
 
     }
 
+void LocalDwgInterface::writeMalformedMaterialAndIndexObjects(
+        DRW_Dictionary& dictionary, bool rejectedRasterFrameBeforeFirstWrite) {
+        // A failed object write must not poison the following valid frames or
+        // publish a partial object.  The writer's public transaction wrapper
+        // owns the rollback boundary; this assertion keeps that contract in
+        // the runtime lane without retaining a malformed drawing.
+        DRW_XRecord invalidXRecord;
+        invalidXRecord.handle = 0xA701u;
+        invalidXRecord.parentHandle = dictionary.handle;
+        invalidXRecord.m_values.emplace_back(
+            40, std::numeric_limits<double>::quiet_NaN());
+        rejectedMalformedObject_ = !writer_->writeXRecord(&invalidXRecord);
+
+        DRW_MLineStyle invalidMLineStyle;
+        invalidMLineStyle.handle = 0xA801u;
+        invalidMLineStyle.parentHandle = dictionary.handle;
+        invalidMLineStyle.name = "LOCAL_BAD_MLINESTYLE";
+        DRW_MLineElement invalidMLineElement;
+        invalidMLineElement.offset = std::numeric_limits<double>::quiet_NaN();
+        invalidMLineStyle.elements.push_back(invalidMLineElement);
+        rejectedMalformedStyle_ = !writer_->writeMLineStyle(&invalidMLineStyle);
+
+        DRW_MLineStyle unsupportedMLineStyleCmc;
+        unsupportedMLineStyleCmc.handle = 0xA802u;
+        unsupportedMLineStyleCmc.parentHandle = dictionary.handle;
+        unsupportedMLineStyleCmc.name = "LOCAL_UNSUPPORTED_MLINESTYLE_CMC";
+        unsupportedMLineStyleCmc.fillColor = 7;
+        unsupportedMLineStyleCmc.fillColorMethod = 0xC5u;
+        rejectedUnmappedMLineStyleCmc_ =
+            !writer_->writeMLineStyle(&unsupportedMLineStyleCmc);
+
+        DRW_MLeaderStyle invalidMLeaderStyle;
+        invalidMLeaderStyle.handle = 0xA901u;
+        invalidMLeaderStyle.parentHandle = dictionary.handle;
+        invalidMLeaderStyle.name = "LOCAL_BAD_MLEADERSTYLE";
+        invalidMLeaderStyle.firstSegmentAngle =
+            std::numeric_limits<double>::quiet_NaN();
+        const bool rejectedInvalidGeometry =
+            !writer_->writeMLeaderStyle(&invalidMLeaderStyle);
+        DRW_MLeaderStyle invalidMLeaderStyleColor;
+        invalidMLeaderStyleColor.handle = 0xA902u;
+        invalidMLeaderStyleColor.parentHandle = dictionary.handle;
+        invalidMLeaderStyleColor.name = "LOCAL_BAD_MLEADERSTYLE_COLOR";
+        invalidMLeaderStyleColor.leaderColor = 7;
+        invalidMLeaderStyleColor.leaderColorRgb = 0x00123456;
+        rejectedMalformedMLeaderStyle_ = rejectedInvalidGeometry
+            && !writer_->writeMLeaderStyle(&invalidMLeaderStyleColor);
+
+        DRW_DictionaryVar invalidDictionaryVar;
+        invalidDictionaryVar.handle = 0xB001u;
+        invalidDictionaryVar.parentHandle = dictionary.handle;
+        invalidDictionaryVar.name = "LOCAL_BAD_DICTIONARYVAR";
+        invalidDictionaryVar.m_schema = 256;
+        rejectedMalformedDictionaryVar_ =
+            !writer_->writeDictionaryVar(&invalidDictionaryVar);
+
+        DRW_DictionaryWithDefault invalidDictionaryWithDefault;
+        invalidDictionaryWithDefault.handle = 0xB101u;
+        invalidDictionaryWithDefault.parentHandle = dictionary.handle;
+        invalidDictionaryWithDefault.cloning = 1;
+        invalidDictionaryWithDefault.hardOwner = 1;
+        invalidDictionaryWithDefault.m_defaultEntryHandle = 0;
+        rejectedMalformedDictionaryWithDefault_ =
+            !writer_->writeDictionaryWithDefault(&invalidDictionaryWithDefault);
+
+        DRW_SortEntsTable invalidSortEnts;
+        invalidSortEnts.handle = 0xB201u;
+        invalidSortEnts.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        invalidSortEnts.m_blockOwnerHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        // Equal-cardinality arrays with a null target isolate the wire-domain
+        // guard; DWG SORTENTSTABLE targets must resolve before DXF output.
+        invalidSortEnts.m_sortHandles = {modelSpaceLineHandle_};
+        invalidSortEnts.m_entityHandles = {DRW::NoHandle};
+        rejectedMalformedSortEntsTable_ = !writer_->writeSortEntsTable(&invalidSortEnts);
+
+        DRW_FieldList invalidFieldList;
+        invalidFieldList.handle = 0xB301u;
+        invalidFieldList.parentHandle = dictionary.handle;
+        invalidFieldList.m_unknown = 2;
+        rejectedMalformedFieldList_ = !writer_->writeFieldList(&invalidFieldList);
+
+        DRW_Field invalidField;
+        invalidField.handle = 0xB401u;
+        invalidField.parentHandle = dictionary.handle;
+        invalidField.m_evaluatorId = "ACAD";
+        invalidField.m_fieldCode = "LOCAL_BAD_FIELD";
+        invalidField.m_value.m_dataType = 99;
+        rejectedMalformedField_ = !writer_->writeField(&invalidField);
+
+        DRW_RasterVariables invalidRasterVariables;
+        invalidRasterVariables.handle = 0xB501u;
+        invalidRasterVariables.parentHandle = dictionary.handle;
+        invalidRasterVariables.m_classVersion = 11;
+        bool rejectedInvalidRasterVersion =
+            !writer_->writeRasterVariables(&invalidRasterVariables);
+        DRW_RasterVariables invalidRasterQuality;
+        invalidRasterQuality.handle = 0xB503u;
+        invalidRasterQuality.parentHandle = dictionary.handle;
+        invalidRasterQuality.m_classVersion = 1;
+        invalidRasterQuality.m_imageQuality = 2;
+        invalidRasterQuality.m_units = 3;
+        const bool rejectedInvalidRasterQuality =
+            !writer_->writeRasterVariables(&invalidRasterQuality);
+        DRW_RasterVariables invalidRasterUnits;
+        invalidRasterUnits.handle = 0xB504u;
+        invalidRasterUnits.parentHandle = dictionary.handle;
+        invalidRasterUnits.m_classVersion = 1;
+        invalidRasterUnits.m_imageQuality = 1;
+        invalidRasterUnits.m_units = 9;
+        const bool rejectedInvalidRasterUnits =
+            !writer_->writeRasterVariables(&invalidRasterUnits);
+        rejectedMalformedRasterVariables_ = rejectedInvalidRasterVersion
+            && rejectedRasterFrameBeforeFirstWrite && rejectedInvalidRasterQuality
+            && rejectedInvalidRasterUnits;
+
+        DRW_WipeoutVariables invalidWipeoutVariables;
+        invalidWipeoutVariables.handle = 0xB601u;
+        invalidWipeoutVariables.parentHandle = dictionary.handle;
+        invalidWipeoutVariables.setDwgCommonObjectState(0, 2, false);
+        const bool rejectedMalformedWipeoutCommonState =
+            !writer_->writeWipeoutVariables(&invalidWipeoutVariables);
+        DRW_WipeoutVariables invalidWipeoutFrame;
+        invalidWipeoutFrame.handle = 0xB602u;
+        invalidWipeoutFrame.parentHandle = dictionary.handle;
+        invalidWipeoutFrame.m_displayFrame = 2;
+        const bool rejectedInvalidWipeoutFrame =
+            !writer_->writeWipeoutVariables(&invalidWipeoutFrame);
+        rejectedMalformedWipeoutVariables_ =
+            rejectedMalformedWipeoutCommonState && rejectedInvalidWipeoutFrame;
+
+        DRW_VisualStyle invalidVisualStyle;
+        invalidVisualStyle.handle = 0xC001u;
+        invalidVisualStyle.parentHandle = dictionary.handle;
+        invalidVisualStyle.desc = "LOCAL_BAD_VISUALSTYLE";
+        invalidVisualStyle.m_body.faceOpacity =
+            std::numeric_limits<double>::quiet_NaN();
+        rejectedMalformedVisualStyle_ =
+            !writer_->writeVisualStyle(&invalidVisualStyle);
+
+        DRW_RenderSettings invalidRenderSettings;
+        invalidRenderSettings.handle = 0xC101u;
+        invalidRenderSettings.parentHandle = dictionary.handle;
+        invalidRenderSettings.m_kind = DRW_RenderSettings::Settings;
+        invalidRenderSettings.setDwgCommonObjectState(0, 2, false);
+        rejectedMalformedRenderSettings_ =
+            !writer_->writeRenderSettings(&invalidRenderSettings);
+
+        DRW_RenderSettings invalidRenderEnvironment;
+        invalidRenderEnvironment.handle = 0xC201u;
+        invalidRenderEnvironment.parentHandle = dictionary.handle;
+        invalidRenderEnvironment.m_kind = DRW_RenderSettings::Environment;
+        invalidRenderEnvironment.m_doubles = {
+            std::numeric_limits<double>::quiet_NaN()};
+        rejectedMalformedRenderEnvironment_ =
+            !writer_->writeRenderSettings(&invalidRenderEnvironment);
+
+        DRW_RenderSettings invalidRenderGlobal;
+        invalidRenderGlobal.handle = 0xC301u;
+        invalidRenderGlobal.parentHandle = dictionary.handle;
+        invalidRenderGlobal.m_kind = DRW_RenderSettings::Global;
+        invalidRenderGlobal.setDwgCommonObjectState(0, 2, false);
+        rejectedMalformedRenderGlobal_ =
+            !writer_->writeRenderSettings(&invalidRenderGlobal);
+
+        DRW_RenderSettings invalidRenderEntry;
+        invalidRenderEntry.handle = 0xC401u;
+        invalidRenderEntry.parentHandle = dictionary.handle;
+        invalidRenderEntry.m_kind = DRW_RenderSettings::Entry;
+        invalidRenderEntry.m_shorts = {70000};
+        rejectedMalformedRenderEntry_ =
+            !writer_->writeRenderSettings(&invalidRenderEntry);
+
+        DRW_RenderSettings invalidRenderRapid;
+        invalidRenderRapid.handle = 0xC601u;
+        invalidRenderRapid.parentHandle = dictionary.handle;
+        invalidRenderRapid.m_kind = DRW_RenderSettings::RapidRT;
+        invalidRenderRapid.m_doubles = {
+            std::numeric_limits<double>::quiet_NaN()};
+        rejectedMalformedRenderRapid_ =
+            !writer_->writeRenderSettings(&invalidRenderRapid);
+
+        DRW_RenderSettings invalidRenderMental;
+        invalidRenderMental.handle = 0xC701u;
+        invalidRenderMental.parentHandle = dictionary.handle;
+        invalidRenderMental.m_kind = DRW_RenderSettings::MentalRay;
+        invalidRenderMental.m_doubles = {
+            std::numeric_limits<double>::quiet_NaN()};
+        rejectedMalformedRenderMental_ =
+            !writer_->writeRenderSettings(&invalidRenderMental);
+
+        DRW_Material invalidMaterial;
+        invalidMaterial.handle = 0xC801u;
+        invalidMaterial.parentHandle = dictionary.handle;
+        invalidMaterial.m_name = "LOCAL_BAD_MATERIAL";
+        invalidMaterial.setDwgCommonObjectState(0, 2, false);
+        if (expectedVersion_ <= DRW::AC1018)
+            rejectedMalformedMaterial_ = !writer_->writeMaterial(&invalidMaterial);
+
+        DRW_DbColor invalidDbColor;
+        invalidDbColor.handle = 0xC901u;
+        invalidDbColor.parentHandle = dictionary.handle;
+        invalidDbColor.rgb = 0x123456;
+        invalidDbColor.colorMethod = dwgColor::RGB;
+        invalidDbColor.setDwgCommonObjectState(0, 2, false);
+        rejectedMalformedDbColor_ = !writer_->writeDbColor(&invalidDbColor);
+
+    }
+
 void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary) {
         DRW_BlockRepresentationData blockRepresentation;
         blockRepresentation.handle = 0xF200u;
@@ -617,209 +825,8 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         rejectedUnsupportedDbColor_ = writer_->getVersion() < DRW::AC1018
             && !dbColorWrite;
 
-        // A failed object write must not poison the following valid frames or
-        // publish a partial object.  The writer's public transaction wrapper
-        // owns the rollback boundary; this assertion keeps that contract in
-        // the runtime lane without retaining a malformed drawing.
-        DRW_XRecord invalidXRecord;
-        invalidXRecord.handle = 0xA701u;
-        invalidXRecord.parentHandle = dictionary.handle;
-        invalidXRecord.m_values.emplace_back(
-            40, std::numeric_limits<double>::quiet_NaN());
-        rejectedMalformedObject_ = !writer_->writeXRecord(&invalidXRecord);
-
-        DRW_MLineStyle invalidMLineStyle;
-        invalidMLineStyle.handle = 0xA801u;
-        invalidMLineStyle.parentHandle = dictionary.handle;
-        invalidMLineStyle.name = "LOCAL_BAD_MLINESTYLE";
-        DRW_MLineElement invalidMLineElement;
-        invalidMLineElement.offset = std::numeric_limits<double>::quiet_NaN();
-        invalidMLineStyle.elements.push_back(invalidMLineElement);
-        rejectedMalformedStyle_ = !writer_->writeMLineStyle(&invalidMLineStyle);
-
-        DRW_MLineStyle unsupportedMLineStyleCmc;
-        unsupportedMLineStyleCmc.handle = 0xA802u;
-        unsupportedMLineStyleCmc.parentHandle = dictionary.handle;
-        unsupportedMLineStyleCmc.name = "LOCAL_UNSUPPORTED_MLINESTYLE_CMC";
-        unsupportedMLineStyleCmc.fillColor = 7;
-        unsupportedMLineStyleCmc.fillColorMethod = 0xC5u;
-        rejectedUnmappedMLineStyleCmc_ =
-            !writer_->writeMLineStyle(&unsupportedMLineStyleCmc);
-
-        DRW_MLeaderStyle invalidMLeaderStyle;
-        invalidMLeaderStyle.handle = 0xA901u;
-        invalidMLeaderStyle.parentHandle = dictionary.handle;
-        invalidMLeaderStyle.name = "LOCAL_BAD_MLEADERSTYLE";
-        invalidMLeaderStyle.firstSegmentAngle =
-            std::numeric_limits<double>::quiet_NaN();
-        const bool rejectedInvalidGeometry =
-            !writer_->writeMLeaderStyle(&invalidMLeaderStyle);
-        DRW_MLeaderStyle invalidMLeaderStyleColor;
-        invalidMLeaderStyleColor.handle = 0xA902u;
-        invalidMLeaderStyleColor.parentHandle = dictionary.handle;
-        invalidMLeaderStyleColor.name = "LOCAL_BAD_MLEADERSTYLE_COLOR";
-        invalidMLeaderStyleColor.leaderColor = 7;
-        invalidMLeaderStyleColor.leaderColorRgb = 0x00123456;
-        rejectedMalformedMLeaderStyle_ = rejectedInvalidGeometry
-            && !writer_->writeMLeaderStyle(&invalidMLeaderStyleColor);
-
-        DRW_DictionaryVar invalidDictionaryVar;
-        invalidDictionaryVar.handle = 0xB001u;
-        invalidDictionaryVar.parentHandle = dictionary.handle;
-        invalidDictionaryVar.name = "LOCAL_BAD_DICTIONARYVAR";
-        invalidDictionaryVar.m_schema = 256;
-        rejectedMalformedDictionaryVar_ =
-            !writer_->writeDictionaryVar(&invalidDictionaryVar);
-
-        DRW_DictionaryWithDefault invalidDictionaryWithDefault;
-        invalidDictionaryWithDefault.handle = 0xB101u;
-        invalidDictionaryWithDefault.parentHandle = dictionary.handle;
-        invalidDictionaryWithDefault.cloning = 1;
-        invalidDictionaryWithDefault.hardOwner = 1;
-        invalidDictionaryWithDefault.m_defaultEntryHandle = 0;
-        rejectedMalformedDictionaryWithDefault_ =
-            !writer_->writeDictionaryWithDefault(&invalidDictionaryWithDefault);
-
-        DRW_SortEntsTable invalidSortEnts;
-        invalidSortEnts.handle = 0xB201u;
-        invalidSortEnts.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
-        invalidSortEnts.m_blockOwnerHandle = DRW::DwgModelSpaceBlockRecordHandle;
-        // Equal-cardinality arrays with a null target isolate the wire-domain
-        // guard; DWG SORTENTSTABLE targets must resolve before DXF output.
-        invalidSortEnts.m_sortHandles = {modelSpaceLineHandle_};
-        invalidSortEnts.m_entityHandles = {DRW::NoHandle};
-        rejectedMalformedSortEntsTable_ = !writer_->writeSortEntsTable(&invalidSortEnts);
-
-        DRW_FieldList invalidFieldList;
-        invalidFieldList.handle = 0xB301u;
-        invalidFieldList.parentHandle = dictionary.handle;
-        invalidFieldList.m_unknown = 2;
-        rejectedMalformedFieldList_ = !writer_->writeFieldList(&invalidFieldList);
-
-        DRW_Field invalidField;
-        invalidField.handle = 0xB401u;
-        invalidField.parentHandle = dictionary.handle;
-        invalidField.m_evaluatorId = "ACAD";
-        invalidField.m_fieldCode = "LOCAL_BAD_FIELD";
-        invalidField.m_value.m_dataType = 99;
-        rejectedMalformedField_ = !writer_->writeField(&invalidField);
-
-        DRW_RasterVariables invalidRasterVariables;
-        invalidRasterVariables.handle = 0xB501u;
-        invalidRasterVariables.parentHandle = dictionary.handle;
-        invalidRasterVariables.m_classVersion = 11;
-        bool rejectedInvalidRasterVersion =
-            !writer_->writeRasterVariables(&invalidRasterVariables);
-        DRW_RasterVariables invalidRasterQuality;
-        invalidRasterQuality.handle = 0xB503u;
-        invalidRasterQuality.parentHandle = dictionary.handle;
-        invalidRasterQuality.m_classVersion = 1;
-        invalidRasterQuality.m_imageQuality = 2;
-        invalidRasterQuality.m_units = 3;
-        const bool rejectedInvalidRasterQuality =
-            !writer_->writeRasterVariables(&invalidRasterQuality);
-        DRW_RasterVariables invalidRasterUnits;
-        invalidRasterUnits.handle = 0xB504u;
-        invalidRasterUnits.parentHandle = dictionary.handle;
-        invalidRasterUnits.m_classVersion = 1;
-        invalidRasterUnits.m_imageQuality = 1;
-        invalidRasterUnits.m_units = 9;
-        const bool rejectedInvalidRasterUnits =
-            !writer_->writeRasterVariables(&invalidRasterUnits);
-        rejectedMalformedRasterVariables_ = rejectedInvalidRasterVersion
-            && rejectedRasterFrameBeforeFirstWrite && rejectedInvalidRasterQuality
-            && rejectedInvalidRasterUnits;
-
-        DRW_WipeoutVariables invalidWipeoutVariables;
-        invalidWipeoutVariables.handle = 0xB601u;
-        invalidWipeoutVariables.parentHandle = dictionary.handle;
-        invalidWipeoutVariables.setDwgCommonObjectState(0, 2, false);
-        const bool rejectedMalformedWipeoutCommonState =
-            !writer_->writeWipeoutVariables(&invalidWipeoutVariables);
-        DRW_WipeoutVariables invalidWipeoutFrame;
-        invalidWipeoutFrame.handle = 0xB602u;
-        invalidWipeoutFrame.parentHandle = dictionary.handle;
-        invalidWipeoutFrame.m_displayFrame = 2;
-        const bool rejectedInvalidWipeoutFrame =
-            !writer_->writeWipeoutVariables(&invalidWipeoutFrame);
-        rejectedMalformedWipeoutVariables_ =
-            rejectedMalformedWipeoutCommonState && rejectedInvalidWipeoutFrame;
-
-        DRW_VisualStyle invalidVisualStyle;
-        invalidVisualStyle.handle = 0xC001u;
-        invalidVisualStyle.parentHandle = dictionary.handle;
-        invalidVisualStyle.desc = "LOCAL_BAD_VISUALSTYLE";
-        invalidVisualStyle.m_body.faceOpacity =
-            std::numeric_limits<double>::quiet_NaN();
-        rejectedMalformedVisualStyle_ =
-            !writer_->writeVisualStyle(&invalidVisualStyle);
-
-        DRW_RenderSettings invalidRenderSettings;
-        invalidRenderSettings.handle = 0xC101u;
-        invalidRenderSettings.parentHandle = dictionary.handle;
-        invalidRenderSettings.m_kind = DRW_RenderSettings::Settings;
-        invalidRenderSettings.setDwgCommonObjectState(0, 2, false);
-        rejectedMalformedRenderSettings_ =
-            !writer_->writeRenderSettings(&invalidRenderSettings);
-
-        DRW_RenderSettings invalidRenderEnvironment;
-        invalidRenderEnvironment.handle = 0xC201u;
-        invalidRenderEnvironment.parentHandle = dictionary.handle;
-        invalidRenderEnvironment.m_kind = DRW_RenderSettings::Environment;
-        invalidRenderEnvironment.m_doubles = {
-            std::numeric_limits<double>::quiet_NaN()};
-        rejectedMalformedRenderEnvironment_ =
-            !writer_->writeRenderSettings(&invalidRenderEnvironment);
-
-        DRW_RenderSettings invalidRenderGlobal;
-        invalidRenderGlobal.handle = 0xC301u;
-        invalidRenderGlobal.parentHandle = dictionary.handle;
-        invalidRenderGlobal.m_kind = DRW_RenderSettings::Global;
-        invalidRenderGlobal.setDwgCommonObjectState(0, 2, false);
-        rejectedMalformedRenderGlobal_ =
-            !writer_->writeRenderSettings(&invalidRenderGlobal);
-
-        DRW_RenderSettings invalidRenderEntry;
-        invalidRenderEntry.handle = 0xC401u;
-        invalidRenderEntry.parentHandle = dictionary.handle;
-        invalidRenderEntry.m_kind = DRW_RenderSettings::Entry;
-        invalidRenderEntry.m_shorts = {70000};
-        rejectedMalformedRenderEntry_ =
-            !writer_->writeRenderSettings(&invalidRenderEntry);
-
-        DRW_RenderSettings invalidRenderRapid;
-        invalidRenderRapid.handle = 0xC601u;
-        invalidRenderRapid.parentHandle = dictionary.handle;
-        invalidRenderRapid.m_kind = DRW_RenderSettings::RapidRT;
-        invalidRenderRapid.m_doubles = {
-            std::numeric_limits<double>::quiet_NaN()};
-        rejectedMalformedRenderRapid_ =
-            !writer_->writeRenderSettings(&invalidRenderRapid);
-
-        DRW_RenderSettings invalidRenderMental;
-        invalidRenderMental.handle = 0xC701u;
-        invalidRenderMental.parentHandle = dictionary.handle;
-        invalidRenderMental.m_kind = DRW_RenderSettings::MentalRay;
-        invalidRenderMental.m_doubles = {
-            std::numeric_limits<double>::quiet_NaN()};
-        rejectedMalformedRenderMental_ =
-            !writer_->writeRenderSettings(&invalidRenderMental);
-
-        DRW_Material invalidMaterial;
-        invalidMaterial.handle = 0xC801u;
-        invalidMaterial.parentHandle = dictionary.handle;
-        invalidMaterial.m_name = "LOCAL_BAD_MATERIAL";
-        invalidMaterial.setDwgCommonObjectState(0, 2, false);
-        if (expectedVersion_ <= DRW::AC1018)
-            rejectedMalformedMaterial_ = !writer_->writeMaterial(&invalidMaterial);
-
-        DRW_DbColor invalidDbColor;
-        invalidDbColor.handle = 0xC901u;
-        invalidDbColor.parentHandle = dictionary.handle;
-        invalidDbColor.rgb = 0x123456;
-        invalidDbColor.colorMethod = dwgColor::RGB;
-        invalidDbColor.setDwgCommonObjectState(0, 2, false);
-        rejectedMalformedDbColor_ = !writer_->writeDbColor(&invalidDbColor);
+        writeMalformedMaterialAndIndexObjects(
+            dictionary, rejectedRasterFrameBeforeFirstWrite);
 
         DRW_LightList lightList;
         lightList.handle = 0xCA00u;

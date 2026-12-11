@@ -885,6 +885,8 @@ public:
     void writeNamedDictionariesAndRecords(DRW_Dictionary& dictionary);
 
     void writeMaterialAndIndexObjects(DRW_Dictionary& dictionary);
+    void writeMalformedMaterialAndIndexObjects(
+        DRW_Dictionary& dictionary, bool rejectedRasterFrameBeforeFirstWrite);
 
     void writeTableStylesAndSpatialFilter(DRW_Dictionary& dictionary);
 
