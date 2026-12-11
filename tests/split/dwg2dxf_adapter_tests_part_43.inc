@@ -1315,6 +1315,315 @@ bool generateExtensionCycle(const std::string& path, bool binary) {
     return !writer->hasWriteError() && output.good();
 }
 
+template<typename MakeRaw>
+bool sortEntsNamedBlockProfiles(const std::filesystem::path& prefix,
+                                 const MakeRaw& makeRaw) {
+    for (const bool binary : {false, true}) {
+        const std::string encoding = binary ? "binary-block" : "ascii-block";
+        const std::filesystem::path output =
+            prefix.string() + "-" + encoding + ".dxf";
+        dx_data source;
+        dx_iface converter;
+        converter.cData = &source;
+        converter.currentBlock = source.mBlock;
+
+        DRW_Block_Record modelSpace;
+        modelSpace.handle = 0x500u;
+        modelSpace.name = "*Model_Space";
+        source.blockRecords.push_back(modelSpace);
+        DRW_Block_Record partRecord;
+        partRecord.handle = 0x600u;
+        partRecord.name = "Part";
+        partRecord.xDictHandle = 0x202u;
+        source.blockRecords.push_back(partRecord);
+
+        DRW_Line modelLine;
+        modelLine.handle = 0x100u;
+        modelLine.parentHandle = 0x500u;
+        modelLine.layer = "0";
+        converter.addLine(modelLine);
+        DRW_Block part;
+        part.handle = 0x601u;
+        part.parentHandle = 0x600u;
+        part.name = "Part";
+        converter.addBlock(part);
+        DRW_Line partLine;
+        partLine.handle = 0x101u;
+        partLine.parentHandle = 0x600u;
+        partLine.layer = "0";
+        converter.addLine(partLine);
+        converter.endBlock();
+        auto* unknownEntity = new DRW_Point();
+        unknownEntity->handle = 0x102u;
+        unknownEntity->parentHandle = 0x600u;
+        unknownEntity->eType = DRW::UNKNOWN;
+        source.blocks.front()->ent.push_back(unknownEntity);
+
+        DRW_Dictionary extension;
+        extension.handle = 0x202u;
+        extension.parentHandle = 0x600u;
+        extension.m_entries.push_back({"ACAD_SORTENTS", 0x300u});
+        source.dictionaries.push_back(extension);
+        DRW_SortEntsTable table;
+        table.handle = 0x300u;
+        table.parentHandle = 0x202u;
+        table.m_blockOwnerHandle = 0x600u;
+        table.m_entityHandles = {0x100u}; // Wrong physical/logical owner.
+        table.m_sortHandles = {0u};
+        source.sortEntsTables.push_back(table);
+        source.rawSortEntsTables.push_back(makeRaw(table));
+
+        {
+            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+            sentinel << "existing named sort destination";
+        }
+        if (converter.fileExport(output.string(), DRW::AC1027, binary,
+                                 &source, false))
+            return fail("nonempty named-block SORTENTSTABLE was silently omitted");
+        {
+            std::ifstream preserved(output, std::ios::binary);
+            const std::string bytes{std::istreambuf_iterator<char>(preserved), {}};
+            if (bytes != "existing named sort destination"
+                || source.sortEntsTables.front().m_entityHandles
+                    != std::vector<std::uint32_t>{0x100u}
+                || source.sortEntsTables.front().m_sortHandles
+                    != std::vector<std::uint32_t>{0u})
+                return fail("named-block refusal changed caller or destination");
+        }
+        // Explicitly clear the unsupported ordering pair before retrying the
+        // already-qualified empty named-block projection.
+        source.sortEntsTables.front().m_entityHandles.clear();
+        source.sortEntsTables.front().m_sortHandles.clear();
+        source.rawSortEntsTables.front() = makeRaw(source.sortEntsTables.front());
+        if (!converter.fileExport(output.string(), DRW::AC1027, binary,
+                                  &source, false))
+            return fail("corrected empty named-block SORTENTSTABLE retry failed");
+
+        dx_data readback;
+        dx_iface reader;
+        if (!reader.fileImport(output.string(), &readback, false)
+            || !readback.sortEntsTables.empty())
+            return fail("named-block SORTENTSTABLE was projected into DXF");
+        const auto blockRecord = std::find_if(readback.blockRecords.begin(),
+            readback.blockRecords.end(), [](const DRW_Block_Record& record) {
+                return record.name == "Part";
+            });
+        const auto block = std::find_if(readback.blocks.begin(),
+            readback.blocks.end(), [](const dx_ifaceBlock* item) {
+                return item != nullptr && item->name == "Part";
+            });
+        if (blockRecord == readback.blockRecords.end()
+            || block == readback.blocks.end()
+            || (*block)->ent.size() != 1u)
+            return fail("omitted named-block SORTENTSTABLE damaged its block");
+        if (blockRecord->xDictHandle != 0u
+            || std::any_of(readback.dictionaries.begin(),
+                           readback.dictionaries.end(), [](
+                               const DRW_Dictionary& dictionary) {
+                               return std::any_of(
+                                   dictionary.m_entries.begin(),
+                                   dictionary.m_entries.end(), [](
+                                       const DRW_Dictionary::Entry& entry) {
+                                           return entry.m_name
+                                               == "ACAD_SORTENTS";
+                                       });
+                           }))
+            return fail("omitted named-block SORTENTSTABLE retained its extension-dictionary entry");
+
+        // Keep target-closure refusal covered on the admitted owner domain:
+        // a Model Space table may not reorder an entity in the Part block.
+        source.blockRecords[0].xDictHandle = 0x203u;
+        source.blockRecords[1].xDictHandle = 0u;
+        source.dictionaries.front().handle = 0x203u;
+        source.dictionaries.front().parentHandle = 0x500u;
+        source.sortEntsTables.front().parentHandle = 0x203u;
+        source.sortEntsTables.front().m_blockOwnerHandle = 0x500u;
+        source.sortEntsTables.front().m_entityHandles = {0x101u};
+        source.sortEntsTables.front().m_sortHandles = {0u};
+        source.rawSortEntsTables.front() = makeRaw(
+            source.sortEntsTables.front());
+        {
+            std::ofstream sentinel(output,
+                std::ios::binary | std::ios::trunc);
+            sentinel << "existing destination";
+        }
+        if (converter.fileExport(output.string(), DRW::AC1027, binary,
+                                 &source, false))
+            return fail("cross-block Model Space SORTENTSTABLE target was admitted");
+        {
+            std::ifstream preserved(output, std::ios::binary);
+            const std::string contents{
+                std::istreambuf_iterator<char>(preserved),
+                std::istreambuf_iterator<char>()};
+            if (contents != "existing destination")
+                return fail("cross-block SORTENTSTABLE refusal replaced destination");
+        }
+        source.sortEntsTables.front().m_entityHandles = {0x100u};
+        source.rawSortEntsTables.front() = makeRaw(
+            source.sortEntsTables.front());
+        if (!converter.fileExport(output.string(), DRW::AC1027, binary,
+                                  &source, false))
+            return fail("corrected Model Space SORTENTSTABLE retry failed");
+        dx_data corrected;
+        dx_iface correctedReader;
+        if (!correctedReader.fileImport(output.string(), &corrected, false)
+            || corrected.sortEntsTables.size() != 1u
+            || corrected.sortEntsTables.front().m_blockOwnerHandle
+                != DRW::DxfModelSpaceBlockRecordHandle
+            || corrected.sortEntsTables.front().m_entityHandles.size() != 1u
+            || corrected.mBlock == nullptr
+            || std::none_of(corrected.mBlock->ent.begin(),
+                corrected.mBlock->ent.end(), [&corrected](
+                    const DRW_Entity* entity) {
+                        return entity != nullptr
+                            && entity->handle
+                                == corrected.sortEntsTables.front()
+                                    .m_entityHandles.front();
+                    }))
+            return fail("corrected Model Space SORTENTSTABLE retry readback failed");
+    }
+
+    return true;
+}
+
+bool sortEntsDwgSourceProfiles(const std::filesystem::path& prefix) {
+    for (const bool binary : {false, true}) {
+        const std::string encoding = binary ? "binary-dwg-source" : "ascii-dwg-source";
+        const std::filesystem::path output =
+            prefix.string() + "-" + encoding + ".dxf";
+        dx_data source;
+        source.sourceFormat = dx_source_format::DWG;
+        source.sourceVersion = DRW::AC1024;
+        dx_iface converter;
+        converter.cData = &source;
+        converter.currentBlock = source.mBlock;
+
+        DRW_Block_Record modelSpace;
+        modelSpace.handle = 0x500u;
+        modelSpace.name = "*Model_Space";
+        modelSpace.xDictHandle = 0x201u;
+        source.blockRecords.push_back(modelSpace);
+
+        DRW_Line line;
+        line.handle = 0x100u;
+        line.parentHandle = 0x500u;
+        line.layer = "0";
+        line.basePoint = DRW_Coord(1.0, 2.0, 0.0);
+        line.secPoint = DRW_Coord(3.0, 4.0, 0.0);
+        converter.addLine(line);
+
+        DRW_Dictionary extension;
+        extension.handle = 0x201u;
+        extension.parentHandle = 0x500u;
+        extension.m_entries.push_back({"ACAD_SORTENTS", 0x300u});
+        source.dictionaries.push_back(extension);
+
+        DRW_SortEntsTable table;
+        table.handle = 0x300u;
+        table.parentHandle = 0x201u;
+        table.m_blockOwnerHandle = 0x500u;
+        table.m_entityHandles = {0x100u};
+        table.m_sortHandles = {DRW::NoHandle};
+        table.reactorHandles = {0x201u};
+        converter.addSortEntsTable(table);
+
+        DRW_DwgSortEntsMembership receipt;
+        receipt.m_version = DRW::AC1024;
+        receipt.m_tableHandle = table.handle;
+        receipt.m_sourceOffset = 0x4000u;
+        receipt.m_sourceMapOrdinal = 2u;
+        receipt.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::PhysicalFile;
+        receipt.m_hasSourceLocation = true;
+        receipt.m_complete = true;
+        receipt.m_recordName = "SORTENTSTABLE";
+        receipt.m_className = "AcDbSortentsTable";
+        receipt.m_classStreamOrdinal = 4u;
+        receipt.m_blockOwnerHandle = table.m_blockOwnerHandle;
+        receipt.m_entries.push_back({
+            0x100u, DRW::NoHandle, 0u, true});
+        converter.addDwgSortEntsMembership(receipt);
+        if (source.sortEntsCaptureFailed
+            || source.dwgSortEntsMemberships.size() != 1u
+            || source.dwgSortEntsMembershipRetainedRecords != 1u
+            || source.dwgSortEntsMembershipRetainedEntries != 1u)
+            return fail("DWG SORTENTSTABLE membership receipt was not retained");
+
+        const auto expectRejectedWithoutReplacing = [&]() {
+            {
+                std::ofstream sentinel(output,
+                    std::ios::binary | std::ios::trunc);
+                sentinel << "existing DWG-source destination";
+            }
+            if (converter.fileExport(output.string(), DRW::AC1027, binary,
+                                     &source, false))
+                return false;
+            std::ifstream preserved(output, std::ios::binary);
+            const std::string contents{
+                std::istreambuf_iterator<char>(preserved),
+                std::istreambuf_iterator<char>()};
+            return contents == "existing DWG-source destination";
+        };
+        source.sortEntsTables.front().reactorHandles.front() = 0x202u;
+        if (!expectRejectedWithoutReplacing())
+            return fail("DWG SORTENTSTABLE accepted a reactor outside its owning extension dictionary");
+        source.sortEntsTables.front().reactorHandles.front() = 0x201u;
+        source.dwgSortEntsMemberships.front().m_entries.front()
+            .m_sortFallsBackToEntity = false;
+        if (!expectRejectedWithoutReplacing())
+            return fail("inconsistent DWG null-sort fallback receipt was accepted");
+        source.dwgSortEntsMemberships.front().m_entries.front()
+            .m_sortFallsBackToEntity = true;
+
+        source.dictionaries.front().m_entries.push_back(
+            {"ACAD_ASSOCNETWORK", 0x202u});
+        DRW_Dictionary associativeSubdictionary;
+        associativeSubdictionary.handle = 0x202u;
+        associativeSubdictionary.parentHandle = 0x201u;
+        associativeSubdictionary.reactorHandles = {0x201u};
+        associativeSubdictionary.m_entries.push_back(
+            {"ACAD_ASSOCNETWORK", 0x400u});
+        source.dictionaries.push_back(associativeSubdictionary);
+        DRW_AssociativeObject network("ACDBASSOCNETWORK");
+        network.handle = 0x400u;
+        network.parentHandle = 0x202u;
+        converter.addAssociativeObject(network);
+        if (!expectRejectedWithoutReplacing())
+            return fail("DWG SORTENTSTABLE exported with an associative-network sibling lacking a DXF replay route");
+        source.dictionaries.pop_back();
+        source.dictionaries.front().m_entries.pop_back();
+        source.dwgAssociativeObjects.clear();
+        source.dwgAssociativeTypedRetainedBytes = 0u;
+        source.associativeDwgImport = {};
+
+        if (!converter.fileExport(output.string(), DRW::AC1027, binary,
+                                  &source, false))
+            return fail(std::string(
+                "validated DWG SORTENTSTABLE receipt did not retry as DXF: ")
+                + converter.extensionGraphFailureName() + ": "
+                + converter.extensionGraphFailureDetail());
+        dx_data readback;
+        dx_iface reader;
+        if (!reader.fileImport(output.string(), &readback, false)
+            || readback.sortEntsTables.size() != 1u
+            || readback.mBlock == nullptr || readback.mBlock->ent.size() != 1u)
+            return fail("DWG-source SORTENTSTABLE projection did not re-import");
+        const DRW_SortEntsTable& written = readback.sortEntsTables.front();
+        const DRW_Entity* writtenLine = readback.mBlock->ent.front();
+        const auto writtenDictionary = std::find_if(
+            readback.dictionaries.begin(), readback.dictionaries.end(),
+            [&written](const DRW_Dictionary& dictionary) {
+                return dictionary.handle == written.parentHandle;
+            });
+        if (written.m_entityHandles != std::vector<std::uint32_t>{writtenLine->handle}
+            || written.m_sortHandles != std::vector<std::uint32_t>{0x100u}
+            || writtenDictionary == readback.dictionaries.end()
+            || written.reactorHandles
+                != std::vector<std::uint32_t>{writtenDictionary->handle})
+            return fail("DWG null sort did not project to its source entity-handle key");
+    }
+    return true;
+}
+
 bool sortEntsAdapter(const std::filesystem::path& prefix) {
     const auto hexHandle = [](std::uint32_t handle) {
         std::array<char, 9> text{};
@@ -1506,305 +1815,8 @@ bool sortEntsAdapter(const std::filesystem::path& prefix) {
         }
     }
 
-    for (const bool binary : {false, true}) {
-        const std::string encoding = binary ? "binary-block" : "ascii-block";
-        const std::filesystem::path output =
-            prefix.string() + "-" + encoding + ".dxf";
-        dx_data source;
-        dx_iface converter;
-        converter.cData = &source;
-        converter.currentBlock = source.mBlock;
-
-        DRW_Block_Record modelSpace;
-        modelSpace.handle = 0x500u;
-        modelSpace.name = "*Model_Space";
-        source.blockRecords.push_back(modelSpace);
-        DRW_Block_Record partRecord;
-        partRecord.handle = 0x600u;
-        partRecord.name = "Part";
-        partRecord.xDictHandle = 0x202u;
-        source.blockRecords.push_back(partRecord);
-
-        DRW_Line modelLine;
-        modelLine.handle = 0x100u;
-        modelLine.parentHandle = 0x500u;
-        modelLine.layer = "0";
-        converter.addLine(modelLine);
-        DRW_Block part;
-        part.handle = 0x601u;
-        part.parentHandle = 0x600u;
-        part.name = "Part";
-        converter.addBlock(part);
-        DRW_Line partLine;
-        partLine.handle = 0x101u;
-        partLine.parentHandle = 0x600u;
-        partLine.layer = "0";
-        converter.addLine(partLine);
-        converter.endBlock();
-        auto* unknownEntity = new DRW_Point();
-        unknownEntity->handle = 0x102u;
-        unknownEntity->parentHandle = 0x600u;
-        unknownEntity->eType = DRW::UNKNOWN;
-        source.blocks.front()->ent.push_back(unknownEntity);
-
-        DRW_Dictionary extension;
-        extension.handle = 0x202u;
-        extension.parentHandle = 0x600u;
-        extension.m_entries.push_back({"ACAD_SORTENTS", 0x300u});
-        source.dictionaries.push_back(extension);
-        DRW_SortEntsTable table;
-        table.handle = 0x300u;
-        table.parentHandle = 0x202u;
-        table.m_blockOwnerHandle = 0x600u;
-        table.m_entityHandles = {0x100u}; // Wrong physical/logical owner.
-        table.m_sortHandles = {0u};
-        source.sortEntsTables.push_back(table);
-        source.rawSortEntsTables.push_back(makeRaw(table));
-
-        {
-            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-            sentinel << "existing named sort destination";
-        }
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("nonempty named-block SORTENTSTABLE was silently omitted");
-        {
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string bytes{std::istreambuf_iterator<char>(preserved), {}};
-            if (bytes != "existing named sort destination"
-                || source.sortEntsTables.front().m_entityHandles
-                    != std::vector<std::uint32_t>{0x100u}
-                || source.sortEntsTables.front().m_sortHandles
-                    != std::vector<std::uint32_t>{0u})
-                return fail("named-block refusal changed caller or destination");
-        }
-        // Explicitly clear the unsupported ordering pair before retrying the
-        // already-qualified empty named-block projection.
-        source.sortEntsTables.front().m_entityHandles.clear();
-        source.sortEntsTables.front().m_sortHandles.clear();
-        source.rawSortEntsTables.front() = makeRaw(source.sortEntsTables.front());
-        if (!converter.fileExport(output.string(), DRW::AC1027, binary,
-                                  &source, false))
-            return fail("corrected empty named-block SORTENTSTABLE retry failed");
-
-        dx_data readback;
-        dx_iface reader;
-        if (!reader.fileImport(output.string(), &readback, false)
-            || !readback.sortEntsTables.empty())
-            return fail("named-block SORTENTSTABLE was projected into DXF");
-        const auto blockRecord = std::find_if(readback.blockRecords.begin(),
-            readback.blockRecords.end(), [](const DRW_Block_Record& record) {
-                return record.name == "Part";
-            });
-        const auto block = std::find_if(readback.blocks.begin(),
-            readback.blocks.end(), [](const dx_ifaceBlock* item) {
-                return item != nullptr && item->name == "Part";
-            });
-        if (blockRecord == readback.blockRecords.end()
-            || block == readback.blocks.end()
-            || (*block)->ent.size() != 1u)
-            return fail("omitted named-block SORTENTSTABLE damaged its block");
-        if (blockRecord->xDictHandle != 0u
-            || std::any_of(readback.dictionaries.begin(),
-                           readback.dictionaries.end(), [](
-                               const DRW_Dictionary& dictionary) {
-                               return std::any_of(
-                                   dictionary.m_entries.begin(),
-                                   dictionary.m_entries.end(), [](
-                                       const DRW_Dictionary::Entry& entry) {
-                                           return entry.m_name
-                                               == "ACAD_SORTENTS";
-                                       });
-                           }))
-            return fail("omitted named-block SORTENTSTABLE retained its extension-dictionary entry");
-
-        // Keep target-closure refusal covered on the admitted owner domain:
-        // a Model Space table may not reorder an entity in the Part block.
-        source.blockRecords[0].xDictHandle = 0x203u;
-        source.blockRecords[1].xDictHandle = 0u;
-        source.dictionaries.front().handle = 0x203u;
-        source.dictionaries.front().parentHandle = 0x500u;
-        source.sortEntsTables.front().parentHandle = 0x203u;
-        source.sortEntsTables.front().m_blockOwnerHandle = 0x500u;
-        source.sortEntsTables.front().m_entityHandles = {0x101u};
-        source.sortEntsTables.front().m_sortHandles = {0u};
-        source.rawSortEntsTables.front() = makeRaw(
-            source.sortEntsTables.front());
-        {
-            std::ofstream sentinel(output,
-                std::ios::binary | std::ios::trunc);
-            sentinel << "existing destination";
-        }
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("cross-block Model Space SORTENTSTABLE target was admitted");
-        {
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string contents{
-                std::istreambuf_iterator<char>(preserved),
-                std::istreambuf_iterator<char>()};
-            if (contents != "existing destination")
-                return fail("cross-block SORTENTSTABLE refusal replaced destination");
-        }
-        source.sortEntsTables.front().m_entityHandles = {0x100u};
-        source.rawSortEntsTables.front() = makeRaw(
-            source.sortEntsTables.front());
-        if (!converter.fileExport(output.string(), DRW::AC1027, binary,
-                                  &source, false))
-            return fail("corrected Model Space SORTENTSTABLE retry failed");
-        dx_data corrected;
-        dx_iface correctedReader;
-        if (!correctedReader.fileImport(output.string(), &corrected, false)
-            || corrected.sortEntsTables.size() != 1u
-            || corrected.sortEntsTables.front().m_blockOwnerHandle
-                != DRW::DxfModelSpaceBlockRecordHandle
-            || corrected.sortEntsTables.front().m_entityHandles.size() != 1u
-            || corrected.mBlock == nullptr
-            || std::none_of(corrected.mBlock->ent.begin(),
-                corrected.mBlock->ent.end(), [&corrected](
-                    const DRW_Entity* entity) {
-                        return entity != nullptr
-                            && entity->handle
-                                == corrected.sortEntsTables.front()
-                                    .m_entityHandles.front();
-                    }))
-            return fail("corrected Model Space SORTENTSTABLE retry readback failed");
-    }
-
-    for (const bool binary : {false, true}) {
-        const std::string encoding = binary ? "binary-dwg-source" : "ascii-dwg-source";
-        const std::filesystem::path output =
-            prefix.string() + "-" + encoding + ".dxf";
-        dx_data source;
-        source.sourceFormat = dx_source_format::DWG;
-        source.sourceVersion = DRW::AC1024;
-        dx_iface converter;
-        converter.cData = &source;
-        converter.currentBlock = source.mBlock;
-
-        DRW_Block_Record modelSpace;
-        modelSpace.handle = 0x500u;
-        modelSpace.name = "*Model_Space";
-        modelSpace.xDictHandle = 0x201u;
-        source.blockRecords.push_back(modelSpace);
-
-        DRW_Line line;
-        line.handle = 0x100u;
-        line.parentHandle = 0x500u;
-        line.layer = "0";
-        line.basePoint = DRW_Coord(1.0, 2.0, 0.0);
-        line.secPoint = DRW_Coord(3.0, 4.0, 0.0);
-        converter.addLine(line);
-
-        DRW_Dictionary extension;
-        extension.handle = 0x201u;
-        extension.parentHandle = 0x500u;
-        extension.m_entries.push_back({"ACAD_SORTENTS", 0x300u});
-        source.dictionaries.push_back(extension);
-
-        DRW_SortEntsTable table;
-        table.handle = 0x300u;
-        table.parentHandle = 0x201u;
-        table.m_blockOwnerHandle = 0x500u;
-        table.m_entityHandles = {0x100u};
-        table.m_sortHandles = {DRW::NoHandle};
-        table.reactorHandles = {0x201u};
-        converter.addSortEntsTable(table);
-
-        DRW_DwgSortEntsMembership receipt;
-        receipt.m_version = DRW::AC1024;
-        receipt.m_tableHandle = table.handle;
-        receipt.m_sourceOffset = 0x4000u;
-        receipt.m_sourceMapOrdinal = 2u;
-        receipt.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::PhysicalFile;
-        receipt.m_hasSourceLocation = true;
-        receipt.m_complete = true;
-        receipt.m_recordName = "SORTENTSTABLE";
-        receipt.m_className = "AcDbSortentsTable";
-        receipt.m_classStreamOrdinal = 4u;
-        receipt.m_blockOwnerHandle = table.m_blockOwnerHandle;
-        receipt.m_entries.push_back({
-            0x100u, DRW::NoHandle, 0u, true});
-        converter.addDwgSortEntsMembership(receipt);
-        if (source.sortEntsCaptureFailed
-            || source.dwgSortEntsMemberships.size() != 1u
-            || source.dwgSortEntsMembershipRetainedRecords != 1u
-            || source.dwgSortEntsMembershipRetainedEntries != 1u)
-            return fail("DWG SORTENTSTABLE membership receipt was not retained");
-
-        const auto expectRejectedWithoutReplacing = [&]() {
-            {
-                std::ofstream sentinel(output,
-                    std::ios::binary | std::ios::trunc);
-                sentinel << "existing DWG-source destination";
-            }
-            if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                     &source, false))
-                return false;
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string contents{
-                std::istreambuf_iterator<char>(preserved),
-                std::istreambuf_iterator<char>()};
-            return contents == "existing DWG-source destination";
-        };
-        source.sortEntsTables.front().reactorHandles.front() = 0x202u;
-        if (!expectRejectedWithoutReplacing())
-            return fail("DWG SORTENTSTABLE accepted a reactor outside its owning extension dictionary");
-        source.sortEntsTables.front().reactorHandles.front() = 0x201u;
-        source.dwgSortEntsMemberships.front().m_entries.front()
-            .m_sortFallsBackToEntity = false;
-        if (!expectRejectedWithoutReplacing())
-            return fail("inconsistent DWG null-sort fallback receipt was accepted");
-        source.dwgSortEntsMemberships.front().m_entries.front()
-            .m_sortFallsBackToEntity = true;
-
-        source.dictionaries.front().m_entries.push_back(
-            {"ACAD_ASSOCNETWORK", 0x202u});
-        DRW_Dictionary associativeSubdictionary;
-        associativeSubdictionary.handle = 0x202u;
-        associativeSubdictionary.parentHandle = 0x201u;
-        associativeSubdictionary.reactorHandles = {0x201u};
-        associativeSubdictionary.m_entries.push_back(
-            {"ACAD_ASSOCNETWORK", 0x400u});
-        source.dictionaries.push_back(associativeSubdictionary);
-        DRW_AssociativeObject network("ACDBASSOCNETWORK");
-        network.handle = 0x400u;
-        network.parentHandle = 0x202u;
-        converter.addAssociativeObject(network);
-        if (!expectRejectedWithoutReplacing())
-            return fail("DWG SORTENTSTABLE exported with an associative-network sibling lacking a DXF replay route");
-        source.dictionaries.pop_back();
-        source.dictionaries.front().m_entries.pop_back();
-        source.dwgAssociativeObjects.clear();
-        source.dwgAssociativeTypedRetainedBytes = 0u;
-        source.associativeDwgImport = {};
-
-        if (!converter.fileExport(output.string(), DRW::AC1027, binary,
-                                  &source, false))
-            return fail(std::string(
-                "validated DWG SORTENTSTABLE receipt did not retry as DXF: ")
-                + converter.extensionGraphFailureName() + ": "
-                + converter.extensionGraphFailureDetail());
-        dx_data readback;
-        dx_iface reader;
-        if (!reader.fileImport(output.string(), &readback, false)
-            || readback.sortEntsTables.size() != 1u
-            || readback.mBlock == nullptr || readback.mBlock->ent.size() != 1u)
-            return fail("DWG-source SORTENTSTABLE projection did not re-import");
-        const DRW_SortEntsTable& written = readback.sortEntsTables.front();
-        const DRW_Entity* writtenLine = readback.mBlock->ent.front();
-        const auto writtenDictionary = std::find_if(
-            readback.dictionaries.begin(), readback.dictionaries.end(),
-            [&written](const DRW_Dictionary& dictionary) {
-                return dictionary.handle == written.parentHandle;
-            });
-        if (written.m_entityHandles != std::vector<std::uint32_t>{writtenLine->handle}
-            || written.m_sortHandles != std::vector<std::uint32_t>{0x100u}
-            || writtenDictionary == readback.dictionaries.end()
-            || written.reactorHandles
-                != std::vector<std::uint32_t>{writtenDictionary->handle})
-            return fail("DWG null sort did not project to its source entity-handle key");
-    }
+    if (!sortEntsNamedBlockProfiles(prefix, makeRaw)) return false;
+    if (!sortEntsDwgSourceProfiles(prefix)) return false;
     return true;
 }
 

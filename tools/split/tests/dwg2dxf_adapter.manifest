@@ -49,6 +49,9 @@ refactored: seedMLeaderStyleOutputSentinel
 refactored: mLeaderStyleOutputSentinelSurvives
 refactored: mLeaderStyleHasSingleIntegerField
 refactored: extensionGraphLimits
+refactored: sortEntsAdapter
+refactored: sortEntsNamedBlockProfiles
+refactored: sortEntsDwgSourceProfiles
 refactored: verifyExtensionInventoryLimits
 refactored: verifyExtensionVisualStyleLimits
 prelude: 52
