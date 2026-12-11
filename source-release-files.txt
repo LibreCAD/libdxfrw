@@ -227,6 +227,7 @@ metrics/coverage-baseline.json
 metrics/coverage-baseline.md
 metrics/ctest-names-live-pr-head.txt.gz
 metrics/ctest-names-p0.txt.gz
+metrics/p5-coverage-baseline-failures.txt
 source-release-files.am
 source-release-files.txt
 src/Makefile.am
