@@ -1,6 +1,9 @@
 source: tests/graph_preservation_tests.cpp
 baseline: c676de9c4bd531844a5574f022e6cf1c7f0d20f1
 prelude: 0
+refactored: testDataStorageInvalidSchemaTypes
+refactored: testDataStorageMultiSegmentRoles
+refactored: testDataStorageDefaultSchemaOnlySection
 refactored: testAcisEdgeUseIndexCases
 refactored: testAcisMissingFaceAndEndpointCases
 refactored: testAcisRootedBodyProjectionCoedgeCases
