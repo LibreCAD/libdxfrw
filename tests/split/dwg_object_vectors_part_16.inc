@@ -794,138 +794,12 @@ void testMLeaderRootFlagFieldOrder(TestContext& t) {
              "MLEADER refuses non-normalized entity scalar with CMC RGB");
 }
 
-void testMLeaderAnnotContextCmcRgbRetention(TestContext& t) {
-    struct ColorCase {
-        int scalar;
-        std::int32_t rgb;
-        std::uint8_t method;
-        const char* label;
-    };
-    const std::array<ColorCase, 4> colors{{
-        {256, -1, dwgColor::BYLAYER, "ByLayer"},
-        {0, -1, dwgColor::BYBLOCK, "ByBlock"},
-        {42, -1, dwgColor::ACI, "ACI"},
-        {256, 0x00123456, dwgColor::RGB, "RGB"}
-    }};
-    const std::array<DRW::Version, 2> versions{{DRW::AC1024, DRW::AC1032}};
-
-    const auto populateLeader = [](MLeaderCodecProbe& source,
-                                   std::uint32_t handle,
-                                   bool textContext,
-                                   const ColorCase& lineColor) {
-        source.handle = handle;
-        source.styleHandle.ref = 0xA301u;
-        source.leaderLineTypeHandle.ref = 0xA302u;
-        source.arrowHeadHandle.ref = 0xA303u;
-        source.styleTextStyleHandle.ref = 0xA304u;
-        source.styleBlockHandle.ref = 0xA305u;
-        source.leaderColor = 256;
-        source.leaderColorRgb = 0x00112233;
-        source.leaderColorDwgMethod = dwgColor::RGB;
-        source.leaderColorName = "LeaderEntityColor";
-        source.leaderColorBookName = "EntityBook";
-        source.styleTextColor = 256;
-        source.styleTextColorRgb = 0x00010203;
-        source.styleTextColorDwgMethod = dwgColor::RGB;
-        source.styleTextColorName = "StyleTextColor";
-        source.styleTextColorBookName = "StyleTextBook";
-        source.styleBlockColor = 256;
-        source.styleBlockColorRgb = 0x00D4E5F6;
-        source.styleBlockColorDwgMethod = dwgColor::RGB;
-        source.styleBlockColorName = "StyleBlockColor";
-        source.styleBlockColorBookName = "StyleBlockBook";
-        source.leaderColorDwgFlags = 0x03u;
-        source.leaderColorDwgMetadataPresent = true;
-        source.styleTextColorDwgFlags = 0x03u;
-        source.styleTextColorDwgMetadataPresent = true;
-        source.styleBlockColorDwgFlags = 0x03u;
-        source.styleBlockColorDwgMetadataPresent = true;
-        DRW_MLeaderRoot root;
-        root.isContentValid = true;
-        root.unknown291 = true;
-        root.connectionPoint = DRW_Coord(1.25, 2.5, 3.75);
-        root.direction = DRW_Coord(4.25, 5.5, 6.75);
-        root.leaderIndex = 7;
-        root.landingDistance = 0.625;
-        DRW_MLeaderLeaderLine line;
-        line.points.emplace_back(7.25, 8.5, 9.75);
-        line.leaderLineIndex = 10;
-        line.color = lineColor.scalar;
-        line.colorRgb = lineColor.rgb;
-        line.colorDwgMethod = lineColor.method;
-        line.colorName = "LeaderColor";
-        line.colorBookName = "LocalBook";
-        line.colorDwgFlags = 0x03u;
-        line.colorDwgMetadataPresent = true;
-        line.lineTypeHandle.ref = 0xA306u;
-        line.arrowHandle.ref = 0xA307u;
-        root.leaderLines.push_back(line);
-        source.context.roots.push_back(root);
-        source.context.hasTextContents = textContext;
-        source.context.overallScale = 1.25;
-        source.context.contentBasePoint = DRW_Coord(11.25, 12.5, 13.75);
-        source.context.textHeight = 2.25;
-        source.context.arrowHeadSize = 3.25;
-        source.context.landingGap = 0.125;
-        source.context.basePoint = DRW_Coord(21.25, 22.5, 23.75);
-        source.context.baseDirection = DRW_Coord(0.0, 1.0, 0.0);
-        source.context.baseVertical = DRW_Coord(0.0, 0.0, 1.0);
-        source.context.textColorDwgMethod = dwgColor::BYBLOCK;
-        source.context.bgFillColorDwgMethod = dwgColor::BYBLOCK;
-        source.context.blockColorDwgMethod = dwgColor::BYBLOCK;
-        if (textContext) {
-            source.context.textLabel = "context CMC test";
-            source.context.textColorName = "ContextTextColor";
-            source.context.textColorBookName = "ContextTextBook";
-            source.context.textColorDwgFlags = 0x03u;
-            source.context.textColorDwgMetadataPresent = true;
-            source.context.bgFillColorName = "ContextFillColor";
-            source.context.bgFillColorBookName = "ContextFillBook";
-            source.context.bgFillColorDwgFlags = 0x03u;
-            source.context.bgFillColorDwgMetadataPresent = true;
-            source.context.textNormal = DRW_Coord(0.0, 0.0, 1.0);
-            source.context.textStyleHandle.ref = 0xA308u;
-            source.context.textLocation = DRW_Coord(31.25, 32.5, 33.75);
-            source.context.textDirection = DRW_Coord(1.0, 0.0, 0.0);
-            source.context.textRotation = 0.25;
-            source.context.boundaryWidth = 8.5;
-            source.context.boundaryHeight = 4.5;
-            source.context.lineSpacingFactor = 1.2;
-            source.context.lineSpacingStyle = 1;
-            source.context.alignment = 2;
-            source.context.flowDirection = 1;
-            source.context.bgScaleFactor = 1.75;
-            source.context.bgTransparency = 123;
-            source.context.bgFillEnabled = true;
-            source.context.bgMaskFillOn = true;
-            source.context.columnType = 1;
-            source.context.columnWidth = 9.5;
-            source.context.columnGutter = 0.75;
-            source.context.columnSizes = {2.0, 3.0};
-            source.context.wordBreak = true;
-        } else {
-            source.context.hasContentsBlock = true;
-            source.context.blockColorName = "ContextBlockColor";
-            source.context.blockColorBookName = "ContextBlockBook";
-            source.context.blockColorDwgFlags = 0x03u;
-            source.context.blockColorDwgMetadataPresent = true;
-            source.context.blockTableRecordHandle.ref = 0xA309u;
-            source.context.blockNormal = DRW_Coord(0.0, 0.0, 1.0);
-            source.context.blockLocation = DRW_Coord(41.25, 42.5, 43.75);
-            source.context.blockScale = DRW_Coord(1.5, 2.0, 2.5);
-            source.context.blockRotation = 0.5;
-            for (std::size_t i = 0; i < source.context.blockTransform.size(); ++i)
-                source.context.blockTransform[i] = static_cast<double>(i + 1u);
-        }
-    };
-    const auto applyColorCase = [](int& scalar, std::int32_t& rgb,
-                                   std::uint8_t& method,
-                                   const ColorCase& color) {
-        scalar = color.scalar;
-        rgb = color.rgb;
-        method = color.method;
-    };
-
+template <typename Colors, typename Versions, typename Populate, typename ApplyColor>
+void testMLeaderContextColorProfiles(TestContext& t, const Colors& colors,
+                                     const Versions& versions,
+                                     const Populate& populateLeader,
+                                     const ApplyColor& applyColorCase) {
+    using ColorCase = typename Colors::value_type;
     for (const DRW::Version version : versions) {
         for (std::size_t i = 0; i < colors.size(); ++i) {
             MLeaderCodecProbe source;
@@ -1147,6 +1021,11 @@ void testMLeaderAnnotContextCmcRgbRetention(TestContext& t) {
 
     }
 
+}
+
+template <typename ColorCase, typename Populate>
+void testMLeaderForegroundAndFlaggedColorProfiles(
+    TestContext& t, const Populate& populateLeader) {
     MLeaderCodecProbe foregroundSource;
     populateLeader(foregroundSource, 0xA7F0u, true,
                    ColorCase{7, -1, dwgColor::ACI,
@@ -1401,6 +1280,145 @@ void testMLeaderAnnotContextCmcRgbRetention(TestContext& t) {
                      "MLEADER reset clears retained raw CMC metadata");
         }
     }
+
+}
+
+void testMLeaderAnnotContextCmcRgbRetention(TestContext& t) {
+    struct ColorCase {
+        int scalar;
+        std::int32_t rgb;
+        std::uint8_t method;
+        const char* label;
+    };
+    const std::array<ColorCase, 4> colors{{
+        {256, -1, dwgColor::BYLAYER, "ByLayer"},
+        {0, -1, dwgColor::BYBLOCK, "ByBlock"},
+        {42, -1, dwgColor::ACI, "ACI"},
+        {256, 0x00123456, dwgColor::RGB, "RGB"}
+    }};
+    const std::array<DRW::Version, 2> versions{{DRW::AC1024, DRW::AC1032}};
+
+    const auto populateLeader = [](MLeaderCodecProbe& source,
+                                   std::uint32_t handle,
+                                   bool textContext,
+                                   const ColorCase& lineColor) {
+        source.handle = handle;
+        source.styleHandle.ref = 0xA301u;
+        source.leaderLineTypeHandle.ref = 0xA302u;
+        source.arrowHeadHandle.ref = 0xA303u;
+        source.styleTextStyleHandle.ref = 0xA304u;
+        source.styleBlockHandle.ref = 0xA305u;
+        source.leaderColor = 256;
+        source.leaderColorRgb = 0x00112233;
+        source.leaderColorDwgMethod = dwgColor::RGB;
+        source.leaderColorName = "LeaderEntityColor";
+        source.leaderColorBookName = "EntityBook";
+        source.styleTextColor = 256;
+        source.styleTextColorRgb = 0x00010203;
+        source.styleTextColorDwgMethod = dwgColor::RGB;
+        source.styleTextColorName = "StyleTextColor";
+        source.styleTextColorBookName = "StyleTextBook";
+        source.styleBlockColor = 256;
+        source.styleBlockColorRgb = 0x00D4E5F6;
+        source.styleBlockColorDwgMethod = dwgColor::RGB;
+        source.styleBlockColorName = "StyleBlockColor";
+        source.styleBlockColorBookName = "StyleBlockBook";
+        source.leaderColorDwgFlags = 0x03u;
+        source.leaderColorDwgMetadataPresent = true;
+        source.styleTextColorDwgFlags = 0x03u;
+        source.styleTextColorDwgMetadataPresent = true;
+        source.styleBlockColorDwgFlags = 0x03u;
+        source.styleBlockColorDwgMetadataPresent = true;
+        DRW_MLeaderRoot root;
+        root.isContentValid = true;
+        root.unknown291 = true;
+        root.connectionPoint = DRW_Coord(1.25, 2.5, 3.75);
+        root.direction = DRW_Coord(4.25, 5.5, 6.75);
+        root.leaderIndex = 7;
+        root.landingDistance = 0.625;
+        DRW_MLeaderLeaderLine line;
+        line.points.emplace_back(7.25, 8.5, 9.75);
+        line.leaderLineIndex = 10;
+        line.color = lineColor.scalar;
+        line.colorRgb = lineColor.rgb;
+        line.colorDwgMethod = lineColor.method;
+        line.colorName = "LeaderColor";
+        line.colorBookName = "LocalBook";
+        line.colorDwgFlags = 0x03u;
+        line.colorDwgMetadataPresent = true;
+        line.lineTypeHandle.ref = 0xA306u;
+        line.arrowHandle.ref = 0xA307u;
+        root.leaderLines.push_back(line);
+        source.context.roots.push_back(root);
+        source.context.hasTextContents = textContext;
+        source.context.overallScale = 1.25;
+        source.context.contentBasePoint = DRW_Coord(11.25, 12.5, 13.75);
+        source.context.textHeight = 2.25;
+        source.context.arrowHeadSize = 3.25;
+        source.context.landingGap = 0.125;
+        source.context.basePoint = DRW_Coord(21.25, 22.5, 23.75);
+        source.context.baseDirection = DRW_Coord(0.0, 1.0, 0.0);
+        source.context.baseVertical = DRW_Coord(0.0, 0.0, 1.0);
+        source.context.textColorDwgMethod = dwgColor::BYBLOCK;
+        source.context.bgFillColorDwgMethod = dwgColor::BYBLOCK;
+        source.context.blockColorDwgMethod = dwgColor::BYBLOCK;
+        if (textContext) {
+            source.context.textLabel = "context CMC test";
+            source.context.textColorName = "ContextTextColor";
+            source.context.textColorBookName = "ContextTextBook";
+            source.context.textColorDwgFlags = 0x03u;
+            source.context.textColorDwgMetadataPresent = true;
+            source.context.bgFillColorName = "ContextFillColor";
+            source.context.bgFillColorBookName = "ContextFillBook";
+            source.context.bgFillColorDwgFlags = 0x03u;
+            source.context.bgFillColorDwgMetadataPresent = true;
+            source.context.textNormal = DRW_Coord(0.0, 0.0, 1.0);
+            source.context.textStyleHandle.ref = 0xA308u;
+            source.context.textLocation = DRW_Coord(31.25, 32.5, 33.75);
+            source.context.textDirection = DRW_Coord(1.0, 0.0, 0.0);
+            source.context.textRotation = 0.25;
+            source.context.boundaryWidth = 8.5;
+            source.context.boundaryHeight = 4.5;
+            source.context.lineSpacingFactor = 1.2;
+            source.context.lineSpacingStyle = 1;
+            source.context.alignment = 2;
+            source.context.flowDirection = 1;
+            source.context.bgScaleFactor = 1.75;
+            source.context.bgTransparency = 123;
+            source.context.bgFillEnabled = true;
+            source.context.bgMaskFillOn = true;
+            source.context.columnType = 1;
+            source.context.columnWidth = 9.5;
+            source.context.columnGutter = 0.75;
+            source.context.columnSizes = {2.0, 3.0};
+            source.context.wordBreak = true;
+        } else {
+            source.context.hasContentsBlock = true;
+            source.context.blockColorName = "ContextBlockColor";
+            source.context.blockColorBookName = "ContextBlockBook";
+            source.context.blockColorDwgFlags = 0x03u;
+            source.context.blockColorDwgMetadataPresent = true;
+            source.context.blockTableRecordHandle.ref = 0xA309u;
+            source.context.blockNormal = DRW_Coord(0.0, 0.0, 1.0);
+            source.context.blockLocation = DRW_Coord(41.25, 42.5, 43.75);
+            source.context.blockScale = DRW_Coord(1.5, 2.0, 2.5);
+            source.context.blockRotation = 0.5;
+            for (std::size_t i = 0; i < source.context.blockTransform.size(); ++i)
+                source.context.blockTransform[i] = static_cast<double>(i + 1u);
+        }
+    };
+    const auto applyColorCase = [](int& scalar, std::int32_t& rgb,
+                                   std::uint8_t& method,
+                                   const ColorCase& color) {
+        scalar = color.scalar;
+        rgb = color.rgb;
+        method = color.method;
+    };
+
+    testMLeaderContextColorProfiles(t, colors, versions, populateLeader,
+                                    applyColorCase);
+
+    testMLeaderForegroundAndFlaggedColorProfiles<ColorCase>(t, populateLeader);
 
     const auto rejectsLineMetadataBeforeOutput = [&t](
             std::uint8_t flags, std::uint16_t reservedIndex,
