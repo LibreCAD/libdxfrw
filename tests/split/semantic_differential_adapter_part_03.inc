@@ -369,18 +369,9 @@ bool runOpaqueDwgReadbackControl() {
     return true;
 }
 
-int selfTest() {
-    const auto fail = [](int line) {
-        std::cerr << "semantic adapter self-test failed at line " << line
-                  << '\n';
-        return 1;
-    };
-    if (!runCleanDwgReadbackControl())
-        return fail(__LINE__);
-    if (!runPartialDwgReadbackControl())
-        return fail(__LINE__);
-    if (!runOpaqueDwgReadbackControl())
-        return fail(__LINE__);
+template <typename Fail>
+int verifySemanticFallbackAndFraming(const Fail& fail) {
+#line 5507 "tests/semantic_differential_adapter.cpp"
     // Older consumers implement addInsert but do not override the newer
     // addTable callback. Keep the default TABLE-to-INSERT projection intact,
     // including for a useful but semantically incomplete TABLE prefix.
@@ -712,6 +703,25 @@ int selfTest() {
         failureStage(static_cast<int>(DRW::BAD_CODE_PARSED)) != "parseCode")
         return fail(__LINE__);
 
+    return 0;
+}
+
+#line 5495 "tests/semantic_differential_adapter.cpp"
+int selfTest() {
+    const auto fail = [](int line) {
+        std::cerr << "semantic adapter self-test failed at line " << line
+                  << '\n';
+        return 1;
+    };
+    if (!runCleanDwgReadbackControl())
+        return fail(__LINE__);
+    if (!runPartialDwgReadbackControl())
+        return fail(__LINE__);
+    if (!runOpaqueDwgReadbackControl())
+        return fail(__LINE__);
+    if (const int result = verifySemanticFallbackAndFraming(fail))
+        return result;
+#line 5838 "tests/semantic_differential_adapter.cpp"
 #ifdef LIBDXFRW_SEMANTIC_3D_CONSUMER_PROBE
     if (!run3DConsumerProbe(false) || !run3DConsumerProbe(true)
         || !runNestedMTextAttributeProbe(false)
