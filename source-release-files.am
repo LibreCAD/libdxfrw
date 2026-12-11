@@ -1249,6 +1249,7 @@ EXTRA_DIST = \
     tests/support/dxf_mline_source_fixture.h \
     tests/support/objects_allocation_failure.h \
     tests/support/table_allocation_failure.h \
+    tests/support/tracked_allocation_failure.h \
     tests/symbol_origin_controls.h \
     tests/table_block_binding_controls.h \
     tests/table_block_name_controls.h \
