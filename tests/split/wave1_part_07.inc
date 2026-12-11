@@ -750,7 +750,7 @@ void testGeneratedDictionarySourceMetadata(TestContext& t) {
              "same codec recovers from unsupported target with root-only metadata and generated empty D");
 }
 
-void testDxfWriterEmittedHandleInventory(TestContext& t) {
+void verifyDxfRecordInventoryCore(TestContext& t) {
     std::vector<std::uint64_t> asciiHandles;
     for (const bool binary : {false, true}) {
         std::ostringstream output;
@@ -974,6 +974,251 @@ void testDxfWriterEmittedHandleInventory(TestContext& t) {
                  "DXF inventory detects equivalent wide handle spellings");
     }
 
+}
+
+class FinalizeInventoryInterface final : public dx_iface {
+public:
+    FinalizeInventoryInterface() {
+        cData = &storage;
+        currentBlock = storage.mBlock;
+        auto line = std::make_unique<DRW_Line>();
+        line->handle = 0xA100u;
+        line->basePoint = DRW_Coord(1, 2, 3);
+        line->secPoint = DRW_Coord(4, 5, 6);
+        storage.mBlock->ent.push_back(line.release());
+
+        auto block = std::make_unique<dx_ifaceBlock>();
+        block->name = "InventoryBlock";
+        block->handle = 0xA200u;
+        block->parentHandle = 0xA210u;
+        auto blockLine = std::make_unique<DRW_Line>();
+        blockLine->handle = 0xA101u;
+        blockLine->parentHandle = DRW::NoHandle;
+        blockLine->basePoint = DRW_Coord(10, 20, 30);
+        blockLine->secPoint = DRW_Coord(40, 50, 60);
+        block->ent.push_back(blockLine.release());
+        storage.blocks.push_back(block.release());
+        DRW_Block_Record blockRecord;
+        blockRecord.handle = 0xA210u;
+        blockRecord.name = "InventoryBlock";
+        storage.blockRecords.push_back(blockRecord);
+
+        field.handle = 0xA400u;
+        field.parentHandle = 0xCu;
+        field.m_childHandles = {0xA402u};
+        field.m_objectHandles = {0xA300u};
+        fieldList.handle = 0xA401u;
+        fieldList.parentHandle = 0xCu;
+        fieldList.m_fieldHandles = {0xA400u, 0xA402u};
+        fieldChild.handle = 0xA402u;
+        fieldChild.parentHandle = 0xA400u;
+    }
+    void writeObjects() override {
+        dx_iface::writeObjects();
+        DRW_RawDxfObject raw;
+        raw.name = "XRECORD";
+        raw.handle = 0xA300u;
+        raw.parentHandle = 0xCu;
+        raw.m_version = DRW::AC1027;
+        raw.groups = {
+            DRW_Variant(5, std::string("A300")),
+            DRW_Variant(330, std::string("C")),
+            DRW_Variant(100, std::string("AcDbXrecord")),
+            DRW_Variant(1, std::string("inventory-raw-object"))};
+        rawObjectEmitted = dxfW != nullptr
+            && dxfW->writeRawDxfObject(&raw);
+        fieldListEmitted = rawObjectEmitted && dxfW != nullptr
+            && dxfW->writeFieldList(&fieldList);
+        fieldEmitted = fieldListEmitted && dxfW != nullptr
+            && dxfW->writeField(&field);
+        if (failAfterFirstField) {
+            DRW_Field invalidChild = fieldChild;
+            invalidChild.m_childHandles.resize(
+                DRW_Field::kMaxItems + 1u, fieldChild.handle);
+            if (dxfW != nullptr)
+                (void)dxfW->writeField(&invalidChild);
+            return;
+        }
+        fieldChildEmitted = fieldEmitted && dxfW != nullptr
+            && dxfW->writeField(&fieldChild);
+        if (wideMode != 0 && dxfW != nullptr) {
+            DRW_RawDxfObject wide;
+            wide.name = "XRECORD";
+            wide.m_version = DRW::AC1027;
+            wide.groups = {
+                DRW_Variant(5, std::string(wideMode == 1 || wideMode == 6 ? "100000000"
+                                           : wideMode == 3 ? "FFFFFFFFFFFFFFFF"
+                                           : wideMode == 4 ? "FFFFFFFF" : "A500")),
+                DRW_Variant(330, std::string(wideMode == 2 ? "100000000" : "C")),
+                DRW_Variant(100, std::string("AcDbXrecord"))};
+            if (wideMode == 5)
+                wide.groups.emplace_back(340, std::string("100000000"));
+            wideRecordEmitted = dxfW->writeRawDxfObject(&wide);
+            if (wideMode == 6 && wideRecordEmitted) {
+                wide.groups.front() = DRW_Variant(5, std::string("0000000100000000"));
+                wideRecordEmitted = dxfW->writeRawDxfObject(&wide);
+            }
+        }
+    }
+    bool finalizeDxfWrite() override {
+        if (wideMode == 1) {
+            wideQueriesObserved = dxfW != nullptr
+                && dxfW->dxfWriteRecordHandleCount64(UINT64_C(0x100000000)) == 1u
+                && dxfW->dxfWriteRecordHandleCount64(UINT64_C(0x200000000)) == 0u
+                && dxfW->dxfWriteRecordHasIdentity64(UINT64_C(0x100000000), "XRECORD", "OBJECTS")
+                && !dxfW->dxfWriteRecordHasIdentity64(UINT64_C(0x100000000), "LINE", "OBJECTS")
+                && !dxfW->dxfWriteRecordHasIdentity64(UINT64_C(0x100000000), "XRECORD", "ENTITIES")
+                && dxfW->dxfWriteRecordHasOwner64(UINT64_C(0x100000000), UINT64_C(0xC))
+                && !dxfW->dxfWriteRecordHasOwner64(UINT64_C(0x100000000), UINT64_C(0x10000000C))
+                && !dxfW->dxfWriteRecordHasOwner64(UINT64_C(0x200000000), UINT64_C(0xC));
+            return wideRecordEmitted && wideQueriesObserved;
+        }
+        if (wideMode == 4)
+            return wideRecordEmitted;
+        const auto* context = dxfW != nullptr
+            ? dxfW->getWritingContext() : nullptr;
+        bool lineWasEmitted = false;
+        bool blockLineOwnerMatches = false;
+        bool inventoryCaptured = false;
+        const bool rawRoutesObserved = dxfW != nullptr
+            && rawObjectEmitted
+            && dxfW->dxfWriteRecordHasIdentity(
+                0xA300u, "XRECORD", "OBJECTS")
+            && dxfW->dxfWriteRecordHasOwner(0xA300u, 0xCu)
+            && dxfW->dxfWriteRecordHasIdentity(
+                0xA301u, "RAW_INVENTORY_RECORD",
+                "LOCAL_RAW_INVENTORY")
+            && dxfW->dxfWriteRecordHasOwner(0xA301u, 0xCu);
+        const bool fieldObjectIdentitiesObserved = dxfW != nullptr
+            && fieldListEmitted && fieldEmitted && fieldChildEmitted
+            && dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA400u, 0xA410u, "FIELD", "OBJECTS", 0xCu)
+            && dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA402u, 0xA412u, "FIELD", "OBJECTS", 0xA410u)
+            && dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA401u, 0xA411u, "FIELDLIST", "OBJECTS", 0xCu);
+        const bool missingSourceRejected = dxfW != nullptr
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA499u, 0xA410u, "FIELD", "OBJECTS");
+        const bool wrongHandleRejected = dxfW != nullptr
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA400u, 0xA411u, "FIELD", "OBJECTS");
+        const bool wrongTypeRejected = dxfW != nullptr
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA400u, 0xA410u, "XRECORD", "OBJECTS");
+        const bool wrongSectionRejected = dxfW != nullptr
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA400u, 0xA410u, "FIELD", "ENTITIES");
+        const bool wrongOwnerRejected = dxfW != nullptr
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA402u, 0xA412u, "FIELD", "OBJECTS", 0xCu);
+        const bool fieldObjectIdentityNegativesRejected =
+            missingSourceRejected && wrongHandleRejected
+            && wrongTypeRejected && wrongSectionRejected
+            && wrongOwnerRejected;
+        if (dxfW != nullptr && dxfW->writer != nullptr) {
+            const auto& emitted = dxfW->writer->emittedRecords();
+            inventory.clear();
+            inventory.reserve(emitted.size());
+            inventoryCaptured = true;
+            for (const auto& identity : emitted) {
+                const std::string* recordName =
+                    dxfW->writer->recordInventoryName(identity.recordName);
+                const std::string* sectionName =
+                    dxfW->writer->recordInventoryName(identity.sectionName);
+                if (recordName == nullptr || sectionName == nullptr) {
+                    inventoryCaptured = false;
+                    inventory.clear();
+                    break;
+                }
+                if (identity.handle > UINT32_MAX || identity.ownerHandle > UINT32_MAX) {
+                    inventoryCaptured = false;
+                    inventory.clear();
+                    break;
+                }
+                inventory.push_back(
+                    {static_cast<std::uint32_t>(identity.handle), *recordName, *sectionName,
+                     static_cast<std::uint32_t>(identity.ownerHandle), identity.hasOwnerHandle});
+            }
+        }
+        const auto modelLine = std::find_if(
+            inventory.begin(), inventory.end(), [](const auto& identity) {
+                return identity.handle != 0
+                    && identity.recordName == "LINE"
+                    && identity.sectionName == "ENTITIES"
+                    && identity.hasOwnerHandle
+                    && identity.ownerHandle
+                        == DRW::DxfModelSpaceBlockRecordHandle;
+            });
+        const std::uint32_t blockOwner = dxfW != nullptr
+            ? dxfW->getBlockRecordHandleToWrite("InventoryBlock")
+            : DRW::NoHandle;
+        const auto blockLine = std::find_if(
+            inventory.begin(), inventory.end(), [&](const auto& identity) {
+                return identity.handle != 0
+                    && identity.recordName == "LINE"
+                    && identity.sectionName == "BLOCKS"
+                    && identity.hasOwnerHandle
+                    && identity.ownerHandle == blockOwner;
+            });
+        modelLineEmittedHandle = modelLine != inventory.end()
+            ? modelLine->handle : 0u;
+        lineWasEmitted = dxfW != nullptr
+            && modelLine != inventory.end()
+            && dxfW->dxfWriteRecordHasIdentity(
+                modelLine->handle, "LINE", "ENTITIES")
+            && dxfW->dxfWriteRecordHasOwner(
+                modelLine->handle,
+                DRW::DxfModelSpaceBlockRecordHandle);
+        blockLineOwnerMatches = dxfW != nullptr
+            && blockOwner != DRW::NoHandle
+            && blockLine != inventory.end()
+            && dxfW->dxfWriteRecordHasIdentity(
+                blockLine->handle, "LINE", "BLOCKS")
+            && dxfW->dxfWriteRecordHasOwner(blockLine->handle, blockOwner);
+        const bool entitySourceRejected = dxfW != nullptr
+            && modelLineEmittedHandle != 0
+            && !dxfW->dxfWriteSourceObjectHasIdentity(
+                0xA100u, modelLineEmittedHandle, "LINE", "ENTITIES");
+        identityNegativesRejected = fieldObjectIdentityNegativesRejected
+            && entitySourceRejected;
+        modelSpaceIdentityValid = lineWasEmitted;
+        blockOwnedIdentityValid = blockLineOwnerMatches;
+        inventorySnapshotCaptured = inventoryCaptured;
+        sawRecords = dxfW != nullptr && context != nullptr
+            && dxfW->dxfWriteRecordHandleCount(0x20u) == 1u
+            && dxfW->dxfWriteRecordHasIdentity(
+                0x20u, "BLOCK", "BLOCKS")
+            && lineWasEmitted && blockLineOwnerMatches
+            && entitySourceRejected
+            && inventoryCaptured && rawRoutesObserved
+            && fieldObjectIdentitiesObserved
+            && fieldObjectIdentityNegativesRejected;
+        return sawRecords;
+    }
+    dx_data storage;
+    DRW_Field field;
+    DRW_Field fieldChild;
+    DRW_FieldList fieldList;
+    bool sawRecords {false};
+    bool modelSpaceIdentityValid {false};
+    bool blockOwnedIdentityValid {false};
+    bool identityNegativesRejected {false};
+    bool inventorySnapshotCaptured {false};
+    bool rawObjectEmitted {false};
+    bool fieldListEmitted {false};
+    bool fieldEmitted {false};
+    bool fieldChildEmitted {false};
+    bool failAfterFirstField {true};
+    int wideMode {0};
+    bool wideRecordEmitted {false};
+    bool wideQueriesObserved {false};
+    std::uint32_t modelLineEmittedHandle {0};
+    std::vector<TestDxfRecordIdentity> inventory;
+};
+void testDxfWriterEmittedHandleInventory(TestContext& t) {
+    verifyDxfRecordInventoryCore(t);
+
     std::ostringstream limitedOutput;
     dxfWriterAscii limitedWriter(&limitedOutput);
     limitedWriter.setRecordInventoryEnabled(true, 1u);
@@ -1006,246 +1251,6 @@ void testDxfWriterEmittedHandleInventory(TestContext& t) {
                  && duplicateWriter.hasWriteError(),
              "DXF record inventory rejects duplicate emitted handles");
 
-    class FinalizeInventoryInterface final : public dx_iface {
-    public:
-        FinalizeInventoryInterface() {
-            cData = &storage;
-            currentBlock = storage.mBlock;
-            auto line = std::make_unique<DRW_Line>();
-            line->handle = 0xA100u;
-            line->basePoint = DRW_Coord(1, 2, 3);
-            line->secPoint = DRW_Coord(4, 5, 6);
-            storage.mBlock->ent.push_back(line.release());
-
-            auto block = std::make_unique<dx_ifaceBlock>();
-            block->name = "InventoryBlock";
-            block->handle = 0xA200u;
-            block->parentHandle = 0xA210u;
-            auto blockLine = std::make_unique<DRW_Line>();
-            blockLine->handle = 0xA101u;
-            blockLine->parentHandle = DRW::NoHandle;
-            blockLine->basePoint = DRW_Coord(10, 20, 30);
-            blockLine->secPoint = DRW_Coord(40, 50, 60);
-            block->ent.push_back(blockLine.release());
-            storage.blocks.push_back(block.release());
-            DRW_Block_Record blockRecord;
-            blockRecord.handle = 0xA210u;
-            blockRecord.name = "InventoryBlock";
-            storage.blockRecords.push_back(blockRecord);
-
-            field.handle = 0xA400u;
-            field.parentHandle = 0xCu;
-            field.m_childHandles = {0xA402u};
-            field.m_objectHandles = {0xA300u};
-            fieldList.handle = 0xA401u;
-            fieldList.parentHandle = 0xCu;
-            fieldList.m_fieldHandles = {0xA400u, 0xA402u};
-            fieldChild.handle = 0xA402u;
-            fieldChild.parentHandle = 0xA400u;
-        }
-        void writeObjects() override {
-            dx_iface::writeObjects();
-            DRW_RawDxfObject raw;
-            raw.name = "XRECORD";
-            raw.handle = 0xA300u;
-            raw.parentHandle = 0xCu;
-            raw.m_version = DRW::AC1027;
-            raw.groups = {
-                DRW_Variant(5, std::string("A300")),
-                DRW_Variant(330, std::string("C")),
-                DRW_Variant(100, std::string("AcDbXrecord")),
-                DRW_Variant(1, std::string("inventory-raw-object"))};
-            rawObjectEmitted = dxfW != nullptr
-                && dxfW->writeRawDxfObject(&raw);
-            fieldListEmitted = rawObjectEmitted && dxfW != nullptr
-                && dxfW->writeFieldList(&fieldList);
-            fieldEmitted = fieldListEmitted && dxfW != nullptr
-                && dxfW->writeField(&field);
-            if (failAfterFirstField) {
-                DRW_Field invalidChild = fieldChild;
-                invalidChild.m_childHandles.resize(
-                    DRW_Field::kMaxItems + 1u, fieldChild.handle);
-                if (dxfW != nullptr)
-                    (void)dxfW->writeField(&invalidChild);
-                return;
-            }
-            fieldChildEmitted = fieldEmitted && dxfW != nullptr
-                && dxfW->writeField(&fieldChild);
-            if (wideMode != 0 && dxfW != nullptr) {
-                DRW_RawDxfObject wide;
-                wide.name = "XRECORD";
-                wide.m_version = DRW::AC1027;
-                wide.groups = {
-                    DRW_Variant(5, std::string(wideMode == 1 || wideMode == 6 ? "100000000"
-                                               : wideMode == 3 ? "FFFFFFFFFFFFFFFF"
-                                               : wideMode == 4 ? "FFFFFFFF" : "A500")),
-                    DRW_Variant(330, std::string(wideMode == 2 ? "100000000" : "C")),
-                    DRW_Variant(100, std::string("AcDbXrecord"))};
-                if (wideMode == 5)
-                    wide.groups.emplace_back(340, std::string("100000000"));
-                wideRecordEmitted = dxfW->writeRawDxfObject(&wide);
-                if (wideMode == 6 && wideRecordEmitted) {
-                    wide.groups.front() = DRW_Variant(5, std::string("0000000100000000"));
-                    wideRecordEmitted = dxfW->writeRawDxfObject(&wide);
-                }
-            }
-        }
-        bool finalizeDxfWrite() override {
-            if (wideMode == 1) {
-                wideQueriesObserved = dxfW != nullptr
-                    && dxfW->dxfWriteRecordHandleCount64(UINT64_C(0x100000000)) == 1u
-                    && dxfW->dxfWriteRecordHandleCount64(UINT64_C(0x200000000)) == 0u
-                    && dxfW->dxfWriteRecordHasIdentity64(UINT64_C(0x100000000), "XRECORD", "OBJECTS")
-                    && !dxfW->dxfWriteRecordHasIdentity64(UINT64_C(0x100000000), "LINE", "OBJECTS")
-                    && !dxfW->dxfWriteRecordHasIdentity64(UINT64_C(0x100000000), "XRECORD", "ENTITIES")
-                    && dxfW->dxfWriteRecordHasOwner64(UINT64_C(0x100000000), UINT64_C(0xC))
-                    && !dxfW->dxfWriteRecordHasOwner64(UINT64_C(0x100000000), UINT64_C(0x10000000C))
-                    && !dxfW->dxfWriteRecordHasOwner64(UINT64_C(0x200000000), UINT64_C(0xC));
-                return wideRecordEmitted && wideQueriesObserved;
-            }
-            if (wideMode == 4)
-                return wideRecordEmitted;
-            const auto* context = dxfW != nullptr
-                ? dxfW->getWritingContext() : nullptr;
-            bool lineWasEmitted = false;
-            bool blockLineOwnerMatches = false;
-            bool inventoryCaptured = false;
-            const bool rawRoutesObserved = dxfW != nullptr
-                && rawObjectEmitted
-                && dxfW->dxfWriteRecordHasIdentity(
-                    0xA300u, "XRECORD", "OBJECTS")
-                && dxfW->dxfWriteRecordHasOwner(0xA300u, 0xCu)
-                && dxfW->dxfWriteRecordHasIdentity(
-                    0xA301u, "RAW_INVENTORY_RECORD",
-                    "LOCAL_RAW_INVENTORY")
-                && dxfW->dxfWriteRecordHasOwner(0xA301u, 0xCu);
-            const bool fieldObjectIdentitiesObserved = dxfW != nullptr
-                && fieldListEmitted && fieldEmitted && fieldChildEmitted
-                && dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA400u, 0xA410u, "FIELD", "OBJECTS", 0xCu)
-                && dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA402u, 0xA412u, "FIELD", "OBJECTS", 0xA410u)
-                && dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA401u, 0xA411u, "FIELDLIST", "OBJECTS", 0xCu);
-            const bool missingSourceRejected = dxfW != nullptr
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA499u, 0xA410u, "FIELD", "OBJECTS");
-            const bool wrongHandleRejected = dxfW != nullptr
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA400u, 0xA411u, "FIELD", "OBJECTS");
-            const bool wrongTypeRejected = dxfW != nullptr
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA400u, 0xA410u, "XRECORD", "OBJECTS");
-            const bool wrongSectionRejected = dxfW != nullptr
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA400u, 0xA410u, "FIELD", "ENTITIES");
-            const bool wrongOwnerRejected = dxfW != nullptr
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA402u, 0xA412u, "FIELD", "OBJECTS", 0xCu);
-            const bool fieldObjectIdentityNegativesRejected =
-                missingSourceRejected && wrongHandleRejected
-                && wrongTypeRejected && wrongSectionRejected
-                && wrongOwnerRejected;
-            if (dxfW != nullptr && dxfW->writer != nullptr) {
-                const auto& emitted = dxfW->writer->emittedRecords();
-                inventory.clear();
-                inventory.reserve(emitted.size());
-                inventoryCaptured = true;
-                for (const auto& identity : emitted) {
-                    const std::string* recordName =
-                        dxfW->writer->recordInventoryName(identity.recordName);
-                    const std::string* sectionName =
-                        dxfW->writer->recordInventoryName(identity.sectionName);
-                    if (recordName == nullptr || sectionName == nullptr) {
-                        inventoryCaptured = false;
-                        inventory.clear();
-                        break;
-                    }
-                    if (identity.handle > UINT32_MAX || identity.ownerHandle > UINT32_MAX) {
-                        inventoryCaptured = false;
-                        inventory.clear();
-                        break;
-                    }
-                    inventory.push_back(
-                        {static_cast<std::uint32_t>(identity.handle), *recordName, *sectionName,
-                         static_cast<std::uint32_t>(identity.ownerHandle), identity.hasOwnerHandle});
-                }
-            }
-            const auto modelLine = std::find_if(
-                inventory.begin(), inventory.end(), [](const auto& identity) {
-                    return identity.handle != 0
-                        && identity.recordName == "LINE"
-                        && identity.sectionName == "ENTITIES"
-                        && identity.hasOwnerHandle
-                        && identity.ownerHandle
-                            == DRW::DxfModelSpaceBlockRecordHandle;
-                });
-            const std::uint32_t blockOwner = dxfW != nullptr
-                ? dxfW->getBlockRecordHandleToWrite("InventoryBlock")
-                : DRW::NoHandle;
-            const auto blockLine = std::find_if(
-                inventory.begin(), inventory.end(), [&](const auto& identity) {
-                    return identity.handle != 0
-                        && identity.recordName == "LINE"
-                        && identity.sectionName == "BLOCKS"
-                        && identity.hasOwnerHandle
-                        && identity.ownerHandle == blockOwner;
-                });
-            modelLineEmittedHandle = modelLine != inventory.end()
-                ? modelLine->handle : 0u;
-            lineWasEmitted = dxfW != nullptr
-                && modelLine != inventory.end()
-                && dxfW->dxfWriteRecordHasIdentity(
-                    modelLine->handle, "LINE", "ENTITIES")
-                && dxfW->dxfWriteRecordHasOwner(
-                    modelLine->handle,
-                    DRW::DxfModelSpaceBlockRecordHandle);
-            blockLineOwnerMatches = dxfW != nullptr
-                && blockOwner != DRW::NoHandle
-                && blockLine != inventory.end()
-                && dxfW->dxfWriteRecordHasIdentity(
-                    blockLine->handle, "LINE", "BLOCKS")
-                && dxfW->dxfWriteRecordHasOwner(blockLine->handle, blockOwner);
-            const bool entitySourceRejected = dxfW != nullptr
-                && modelLineEmittedHandle != 0
-                && !dxfW->dxfWriteSourceObjectHasIdentity(
-                    0xA100u, modelLineEmittedHandle, "LINE", "ENTITIES");
-            identityNegativesRejected = fieldObjectIdentityNegativesRejected
-                && entitySourceRejected;
-            modelSpaceIdentityValid = lineWasEmitted;
-            blockOwnedIdentityValid = blockLineOwnerMatches;
-            inventorySnapshotCaptured = inventoryCaptured;
-            sawRecords = dxfW != nullptr && context != nullptr
-                && dxfW->dxfWriteRecordHandleCount(0x20u) == 1u
-                && dxfW->dxfWriteRecordHasIdentity(
-                    0x20u, "BLOCK", "BLOCKS")
-                && lineWasEmitted && blockLineOwnerMatches
-                && entitySourceRejected
-                && inventoryCaptured && rawRoutesObserved
-                && fieldObjectIdentitiesObserved
-                && fieldObjectIdentityNegativesRejected;
-            return sawRecords;
-        }
-        dx_data storage;
-        DRW_Field field;
-        DRW_Field fieldChild;
-        DRW_FieldList fieldList;
-        bool sawRecords {false};
-        bool modelSpaceIdentityValid {false};
-        bool blockOwnedIdentityValid {false};
-        bool identityNegativesRejected {false};
-        bool inventorySnapshotCaptured {false};
-        bool rawObjectEmitted {false};
-        bool fieldListEmitted {false};
-        bool fieldEmitted {false};
-        bool fieldChildEmitted {false};
-        bool failAfterFirstField {true};
-        int wideMode {0};
-        bool wideRecordEmitted {false};
-        bool wideQueriesObserved {false};
-        std::uint32_t modelLineEmittedHandle {0};
-        std::vector<TestDxfRecordIdentity> inventory;
-    };
     const auto outputPath = std::filesystem::temp_directory_path()
         / ("libdxfrw-record-inventory-" + std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count())
