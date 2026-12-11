@@ -838,6 +838,131 @@ bool dx_iface::inspectAc1024MechanicalMaterial(const dxfRW::DxfObjectsWriteView&
     } catch (...) { return false; }
 }
 
+namespace {
+template <typename Map, typename ReadHandle>
+bool materialMappedAppDataEqual(const DRW_Material& source,
+        const DRW_Material& actual, const Map& map,
+        const ReadHandle& readHandle) {
+    const auto appName = [](const std::list<DRW_Variant>& group) {
+        if (group.empty() || group.front().code() != 102
+            || group.front().type() != DRW_Variant::STRING
+            || group.front().content.s == nullptr)
+            return std::string_view{};
+        const std::string& marker = *group.front().content.s;
+        if (marker.empty() || marker == "}")
+            return std::string_view{};
+        return marker.front() == '{'
+            ? std::string_view(marker).substr(1u)
+            : std::string_view(marker);
+    };
+    const auto hasSourceApp = [&source, &appName](
+            std::string_view name) {
+        return std::any_of(source.appData.begin(), source.appData.end(),
+            [&appName, name](const auto& group) {
+                return appName(group) == name;
+            });
+    };
+    const bool sourceHasReactors = hasSourceApp("ACAD_REACTORS");
+    const bool sourceHasXDictionary = hasSourceApp("ACAD_XDICTIONARY");
+    std::vector<const std::list<DRW_Variant>*> comparableGroups;
+    comparableGroups.reserve(actual.appData.size());
+    std::size_t generatedReactorGroups = 0u;
+    std::size_t generatedXDictionaryGroups = 0u;
+    for (const auto& group : actual.appData) {
+        const std::string_view name = appName(group);
+        if (name == "ACAD_REACTORS" && !sourceHasReactors) {
+            ++generatedReactorGroups;
+            continue;
+        }
+        if (name == "ACAD_XDICTIONARY" && !sourceHasXDictionary) {
+            ++generatedXDictionaryGroups;
+            continue;
+        }
+        comparableGroups.push_back(&group);
+    }
+    if (generatedReactorGroups
+            != (!sourceHasReactors && !source.reactorHandles.empty()
+                    ? 1u : 0u)
+        || generatedXDictionaryGroups
+            != (!sourceHasXDictionary && source.xDictHandle != 0u
+                    ? 1u : 0u)
+        || source.appData.size() != comparableGroups.size())
+        return false;
+    auto sourceGroup = source.appData.begin();
+    auto actualGroup = comparableGroups.begin();
+    for (; sourceGroup != source.appData.end();
+         ++sourceGroup, ++actualGroup) {
+        if (sourceGroup->size() != (*actualGroup)->size())
+            return false;
+        std::string_view application;
+        std::size_t depth = 0u;
+        auto sourceValue = sourceGroup->begin();
+        auto actualValue = (*actualGroup)->begin();
+        for (; sourceValue != sourceGroup->end();
+             ++sourceValue, ++actualValue) {
+            if (sourceValue->code() != actualValue->code())
+                return false;
+            if (sourceValue->code() == 102) {
+                if (sourceValue->type() != DRW_Variant::STRING
+                    || actualValue->type() != DRW_Variant::STRING
+                    || sourceValue->content.s == nullptr
+                    || actualValue->content.s == nullptr
+                    || *sourceValue->content.s
+                        != *actualValue->content.s)
+                    return false;
+                const std::string& marker = *sourceValue->content.s;
+                if (!marker.empty() && marker != "}") {
+                    application = marker.front() == '{'
+                        ? std::string_view(marker).substr(1u)
+                        : std::string_view(marker);
+                    if (++depth
+                        > DRW::kMaxDxfApplicationGroupNesting)
+                        return false;
+                } else if (marker == "}" && depth != 0u) {
+                    --depth;
+                    if (depth == 0u)
+                        application = {};
+                } else {
+                    return false;
+                }
+                continue;
+            }
+            const bool applicationHandle = depth == 1u
+                && ((application == "ACAD_REACTORS"
+                     && sourceValue->code() == 330)
+                    || (application == "ACAD_XDICTIONARY"
+                        && sourceValue->code() == 360));
+            if (applicationHandle) {
+                std::uint32_t sourceHandle = 0u;
+                std::uint32_t actualHandle = 0u;
+                std::uint32_t expectedHandle = 0u;
+                if (!readHandle(*sourceValue, sourceHandle)
+                    || !readHandle(*actualValue, actualHandle)
+                    || !map(sourceHandle, expectedHandle)
+                    || expectedHandle != actualHandle)
+                    return false;
+            } else if (sourceValue->code() == 1003
+                       && sourceValue->isLayerRef()) {
+                if (sourceValue->type() != DRW_Variant::STRING
+                    || actualValue->type() != DRW_Variant::STRING
+                    || sourceValue->content.s == nullptr
+                    || actualValue->content.s == nullptr
+                    || *sourceValue->content.s
+                        != *actualValue->content.s
+                    || sourceValue->rawDwgLayerReference() == 0u)
+                    return false;
+            } else if (!retainedVariantEqual(*sourceValue,
+                                            *actualValue)) {
+                return false;
+            }
+        }
+        if (depth != 0u)
+            return false;
+    }
+    return true;
+}
+}
+
 bool dx_iface::inspectDxfMaterialOutput(const dxfRW::DxfObjectsWriteView& view) noexcept {
     if ((!m_dxfMaterialWriteRequired || m_dxfMaterialWriteSources.empty())
         && m_extensionMaterialHandles.empty())
@@ -930,123 +1055,7 @@ bool dx_iface::inspectDxfMaterialOutput(const dxfRW::DxfObjectsWriteView& view) 
         };
         const auto mappedAppDataEqual = [&](const DRW_Material& source,
                                              const DRW_Material& actual) {
-            const auto appName = [](const std::list<DRW_Variant>& group) {
-                if (group.empty() || group.front().code() != 102
-                    || group.front().type() != DRW_Variant::STRING
-                    || group.front().content.s == nullptr)
-                    return std::string_view{};
-                const std::string& marker = *group.front().content.s;
-                if (marker.empty() || marker == "}")
-                    return std::string_view{};
-                return marker.front() == '{'
-                    ? std::string_view(marker).substr(1u)
-                    : std::string_view(marker);
-            };
-            const auto hasSourceApp = [&source, &appName](
-                    std::string_view name) {
-                return std::any_of(source.appData.begin(), source.appData.end(),
-                    [&appName, name](const auto& group) {
-                        return appName(group) == name;
-                    });
-            };
-            const bool sourceHasReactors = hasSourceApp("ACAD_REACTORS");
-            const bool sourceHasXDictionary = hasSourceApp("ACAD_XDICTIONARY");
-            std::vector<const std::list<DRW_Variant>*> comparableGroups;
-            comparableGroups.reserve(actual.appData.size());
-            std::size_t generatedReactorGroups = 0u;
-            std::size_t generatedXDictionaryGroups = 0u;
-            for (const auto& group : actual.appData) {
-                const std::string_view name = appName(group);
-                if (name == "ACAD_REACTORS" && !sourceHasReactors) {
-                    ++generatedReactorGroups;
-                    continue;
-                }
-                if (name == "ACAD_XDICTIONARY" && !sourceHasXDictionary) {
-                    ++generatedXDictionaryGroups;
-                    continue;
-                }
-                comparableGroups.push_back(&group);
-            }
-            if (generatedReactorGroups
-                    != (!sourceHasReactors && !source.reactorHandles.empty()
-                            ? 1u : 0u)
-                || generatedXDictionaryGroups
-                    != (!sourceHasXDictionary && source.xDictHandle != 0u
-                            ? 1u : 0u)
-                || source.appData.size() != comparableGroups.size())
-                return false;
-            auto sourceGroup = source.appData.begin();
-            auto actualGroup = comparableGroups.begin();
-            for (; sourceGroup != source.appData.end();
-                 ++sourceGroup, ++actualGroup) {
-                if (sourceGroup->size() != (*actualGroup)->size())
-                    return false;
-                std::string_view application;
-                std::size_t depth = 0u;
-                auto sourceValue = sourceGroup->begin();
-                auto actualValue = (*actualGroup)->begin();
-                for (; sourceValue != sourceGroup->end();
-                     ++sourceValue, ++actualValue) {
-                    if (sourceValue->code() != actualValue->code())
-                        return false;
-                    if (sourceValue->code() == 102) {
-                        if (sourceValue->type() != DRW_Variant::STRING
-                            || actualValue->type() != DRW_Variant::STRING
-                            || sourceValue->content.s == nullptr
-                            || actualValue->content.s == nullptr
-                            || *sourceValue->content.s
-                                != *actualValue->content.s)
-                            return false;
-                        const std::string& marker = *sourceValue->content.s;
-                        if (!marker.empty() && marker != "}") {
-                            application = marker.front() == '{'
-                                ? std::string_view(marker).substr(1u)
-                                : std::string_view(marker);
-                            if (++depth
-                                > DRW::kMaxDxfApplicationGroupNesting)
-                                return false;
-                        } else if (marker == "}" && depth != 0u) {
-                            --depth;
-                            if (depth == 0u)
-                                application = {};
-                        } else {
-                            return false;
-                        }
-                        continue;
-                    }
-                    const bool applicationHandle = depth == 1u
-                        && ((application == "ACAD_REACTORS"
-                             && sourceValue->code() == 330)
-                            || (application == "ACAD_XDICTIONARY"
-                                && sourceValue->code() == 360));
-                    if (applicationHandle) {
-                        std::uint32_t sourceHandle = 0u;
-                        std::uint32_t actualHandle = 0u;
-                        std::uint32_t expectedHandle = 0u;
-                        if (!readHandle(*sourceValue, sourceHandle)
-                            || !readHandle(*actualValue, actualHandle)
-                            || !map(sourceHandle, expectedHandle)
-                            || expectedHandle != actualHandle)
-                            return false;
-                    } else if (sourceValue->code() == 1003
-                               && sourceValue->isLayerRef()) {
-                        if (sourceValue->type() != DRW_Variant::STRING
-                            || actualValue->type() != DRW_Variant::STRING
-                            || sourceValue->content.s == nullptr
-                            || actualValue->content.s == nullptr
-                            || *sourceValue->content.s
-                                != *actualValue->content.s
-                            || sourceValue->rawDwgLayerReference() == 0u)
-                            return false;
-                    } else if (!retainedVariantEqual(*sourceValue,
-                                                    *actualValue)) {
-                        return false;
-                    }
-                }
-                if (depth != 0u)
-                    return false;
-            }
-            return true;
+            return materialMappedAppDataEqual(source, actual, map, readHandle);
         };
         const auto mappedExtDataEqual = [&](const DRW_Material& source,
                                              const DRW_Material& actual) {
