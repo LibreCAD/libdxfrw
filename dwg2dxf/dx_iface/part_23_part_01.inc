@@ -417,6 +417,92 @@ bool dx_iface::finalizeAc1024BoundLine() const noexcept {
               "LINE","ENTITIES",DRW::DxfModelSpaceBlockRecordHandle);
 }
 
+template<typename Visit>
+dx_iface::DxfMLineAppIdResult dx_iface::resolveDxfMLineAppId(
+        std::string_view name, std::uint32_t& handle,
+        std::size_t& bytes, const Visit& visit) {
+    using F=dx_tableResourceFamily;using K=dxfRW::DxfResourceSourceView::Kind;
+    const auto& source=cData->m_tableDxfSource;
+    handle=0u;
+    std::string key;
+    if (!dx_symbol_output::nameKey(name,key)) return DxfMLineAppIdResult::Unqualified;
+    const auto named=source.resourceNames.find({F::AppId,key});
+    if (named==source.resourceNames.end() || !named->second)
+        return DxfMLineAppIdResult::Unqualified;
+    handle=named->second;
+    const auto resource=source.resources.find(handle);
+    const auto origin=source.resourceOriginAudits.find(handle);
+    if (resource==source.resources.end() || origin==source.resourceOriginAudits.end())
+        return DxfMLineAppIdResult::Unqualified;
+    const auto& app=resource->second;const auto& audit=origin->second;
+    if (app.family!=F::AppId || app.awaitingSymbol || app.invalidName || app.ambiguousName
+        || !app.rawTypedMatched || app.rawTypedMismatch || !app.raw || !app.model
+        || !audit || !audit->input || !audit->bodyMatched || !audit->stateComplete
+        || !audit->originBound || !audit->input->paired || audit->input->kind!=K::AppId
+        || !audit->input->context || !audit->input->context->captured
+        || audit->input->context->sourceVersion!=cData->sourceVersion)
+        return DxfMLineAppIdResult::Unqualified;
+    const auto* model=dynamic_cast<const DRW_AppId*>(app.model.get());
+    if (!model) return DxfMLineAppIdResult::Unqualified;
+    std::size_t typedBytes=0u,items=0u,rawBytes=0u;
+    if (!estimateAppIdTypedBytes(*model,typedBytes,items)
+        || !estimateRawDxfObjectBytes(*app.raw,rawBytes)
+        || !visit(items) || !visit(app.raw->groups.size())
+        || !chargeNamedResourceBytes(bytes,typedBytes)
+        || !chargeNamedResourceBytes(bytes,rawBytes))
+        return DxfMLineAppIdResult::LimitFailure;
+    std::string modelKey;
+    if (!model->handle || model->handle!=handle || !simpleMlineAppId(*model)
+        || !dx_symbol_output::nameKey(model->name,modelKey) || modelKey!=key)
+        return DxfMLineAppIdResult::Unqualified;
+    if (!chargeNamedResourceBytes(bytes,sizeof(DxfMLineAppIdSource)+16u*sizeof(void*)))
+        return DxfMLineAppIdResult::LimitFailure;
+    return DxfMLineAppIdResult::Bound;
+}
+
+template<typename Visit>
+dx_iface::DxfMLineLayerResult dx_iface::resolveDxfMLineLayer(
+        std::string_view name, std::uint32_t& handle,
+        std::size_t& bytes, const Visit& visit) {
+    using F=dx_tableResourceFamily;using K=dxfRW::DxfResourceSourceView::Kind;
+    const auto& source=cData->m_tableDxfSource;
+    handle=0u;
+    std::string key;
+    if (!dx_symbol_output::nameKey(name,key)) return DxfMLineLayerResult::Unqualified;
+    const auto named=source.resourceNames.find({F::Layer,key});
+    if (named==source.resourceNames.end() || !named->second)
+        return DxfMLineLayerResult::Unqualified;
+    handle=named->second;
+    const auto resource=source.resources.find(handle);
+    const auto origin=source.resourceOriginAudits.find(handle);
+    if (resource==source.resources.end() || origin==source.resourceOriginAudits.end())
+        return DxfMLineLayerResult::Unqualified;
+    const auto& layer=resource->second;const auto& audit=origin->second;
+    if (layer.family!=F::Layer || layer.awaitingSymbol || layer.invalidName || layer.ambiguousName
+        || !layer.rawTypedMatched || layer.rawTypedMismatch || !layer.raw || !layer.model
+        || !audit || !audit->input || !audit->bodyMatched || !audit->stateComplete
+        || !audit->originBound || !audit->input->paired || audit->input->kind!=K::Layer
+        || !audit->input->context || !audit->input->context->captured
+        || audit->input->context->sourceVersion!=cData->sourceVersion)
+        return DxfMLineLayerResult::Unqualified;
+    const auto* model=dynamic_cast<const DRW_Layer*>(layer.model.get());
+    if (!model) return DxfMLineLayerResult::Unqualified;
+    std::size_t typedBytes=0u,items=0u,rawBytes=0u;
+    if (!estimateLayerTypedBytes(*model,typedBytes,items)
+        || !estimateRawDxfObjectBytes(*layer.raw,rawBytes)
+        || !visit(items) || !visit(layer.raw->groups.size())
+        || !chargeNamedResourceBytes(bytes,typedBytes)
+        || !chargeNamedResourceBytes(bytes,rawBytes))
+        return DxfMLineLayerResult::LimitFailure;
+    std::string modelKey;
+    if (!model->handle || model->handle!=handle
+        || !dx_symbol_output::nameKey(model->name,modelKey) || modelKey!=key)
+        return DxfMLineLayerResult::Unqualified;
+    if (!chargeNamedResourceBytes(bytes,sizeof(DxfMLineLayerSource)+16u*sizeof(void*)))
+        return DxfMLineLayerResult::LimitFailure;
+    return DxfMLineLayerResult::Bound;
+}
+
 bool dx_iface::prepareDxfMLineLinetypes(std::size_t bytes) noexcept {
     m_dxfMLineLinetypes.clear();m_dxfMLineAppIds.clear();m_dxfMLineLayers.clear();
     m_dxfMLineLinetypesInspected=false;m_dxfMLineLinetypeCount=0u;m_dxfMLineLayerCount=0u;
@@ -448,82 +534,6 @@ bool dx_iface::prepareDxfMLineLinetypes(std::size_t bytes) noexcept {
         const auto visit=[&](std::size_t amount) {
             if (work>kMaxAdapterBasicTableItems || amount>kMaxAdapterBasicTableItems-work) return false;
             work+=amount;return true;
-        };
-        enum class AppIdResult {Bound,Unqualified,LimitFailure};
-        enum class LayerResult {Bound,Unqualified,LimitFailure};
-        const auto resolveAppId=[&](std::string_view name,std::uint32_t& handle) {
-            handle=0u;
-            std::string key;
-            if (!dx_symbol_output::nameKey(name,key)) return AppIdResult::Unqualified;
-            const auto named=source.resourceNames.find({F::AppId,key});
-            if (named==source.resourceNames.end() || !named->second)
-                return AppIdResult::Unqualified;
-            handle=named->second;
-            const auto resource=source.resources.find(handle);
-            const auto origin=source.resourceOriginAudits.find(handle);
-            if (resource==source.resources.end() || origin==source.resourceOriginAudits.end())
-                return AppIdResult::Unqualified;
-            const auto& app=resource->second;const auto& audit=origin->second;
-            if (app.family!=F::AppId || app.awaitingSymbol || app.invalidName || app.ambiguousName
-                || !app.rawTypedMatched || app.rawTypedMismatch || !app.raw || !app.model
-                || !audit || !audit->input || !audit->bodyMatched || !audit->stateComplete
-                || !audit->originBound || !audit->input->paired || audit->input->kind!=K::AppId
-                || !audit->input->context || !audit->input->context->captured
-                || audit->input->context->sourceVersion!=cData->sourceVersion)
-                return AppIdResult::Unqualified;
-            const auto* model=dynamic_cast<const DRW_AppId*>(app.model.get());
-            if (!model) return AppIdResult::Unqualified;
-            std::size_t typedBytes=0u,items=0u,rawBytes=0u;
-            if (!estimateAppIdTypedBytes(*model,typedBytes,items)
-                || !estimateRawDxfObjectBytes(*app.raw,rawBytes)
-                || !visit(items) || !visit(app.raw->groups.size())
-                || !chargeNamedResourceBytes(bytes,typedBytes)
-                || !chargeNamedResourceBytes(bytes,rawBytes))
-                return AppIdResult::LimitFailure;
-            std::string modelKey;
-            if (!model->handle || model->handle!=handle || !simpleMlineAppId(*model)
-                || !dx_symbol_output::nameKey(model->name,modelKey) || modelKey!=key)
-                return AppIdResult::Unqualified;
-            if (!chargeNamedResourceBytes(bytes,sizeof(DxfMLineAppIdSource)+16u*sizeof(void*)))
-                return AppIdResult::LimitFailure;
-            return AppIdResult::Bound;
-        };
-        const auto resolveLayer=[&](std::string_view name,std::uint32_t& handle) {
-            handle=0u;
-            std::string key;
-            if (!dx_symbol_output::nameKey(name,key)) return LayerResult::Unqualified;
-            const auto named=source.resourceNames.find({F::Layer,key});
-            if (named==source.resourceNames.end() || !named->second)
-                return LayerResult::Unqualified;
-            handle=named->second;
-            const auto resource=source.resources.find(handle);
-            const auto origin=source.resourceOriginAudits.find(handle);
-            if (resource==source.resources.end() || origin==source.resourceOriginAudits.end())
-                return LayerResult::Unqualified;
-            const auto& layer=resource->second;const auto& audit=origin->second;
-            if (layer.family!=F::Layer || layer.awaitingSymbol || layer.invalidName || layer.ambiguousName
-                || !layer.rawTypedMatched || layer.rawTypedMismatch || !layer.raw || !layer.model
-                || !audit || !audit->input || !audit->bodyMatched || !audit->stateComplete
-                || !audit->originBound || !audit->input->paired || audit->input->kind!=K::Layer
-                || !audit->input->context || !audit->input->context->captured
-                || audit->input->context->sourceVersion!=cData->sourceVersion)
-                return LayerResult::Unqualified;
-            const auto* model=dynamic_cast<const DRW_Layer*>(layer.model.get());
-            if (!model) return LayerResult::Unqualified;
-            std::size_t typedBytes=0u,items=0u,rawBytes=0u;
-            if (!estimateLayerTypedBytes(*model,typedBytes,items)
-                || !estimateRawDxfObjectBytes(*layer.raw,rawBytes)
-                || !visit(items) || !visit(layer.raw->groups.size())
-                || !chargeNamedResourceBytes(bytes,typedBytes)
-                || !chargeNamedResourceBytes(bytes,rawBytes))
-                return LayerResult::LimitFailure;
-            std::string modelKey;
-            if (!model->handle || model->handle!=handle
-                || !dx_symbol_output::nameKey(model->name,modelKey) || modelKey!=key)
-                return LayerResult::Unqualified;
-            if (!chargeNamedResourceBytes(bytes,sizeof(DxfMLineLayerSource)+16u*sizeof(void*)))
-                return LayerResult::LimitFailure;
-            return LayerResult::Bound;
         };
         const auto prepareEntityOrigins=[&]() {
             if (entityOriginsReady) return true;
@@ -642,9 +652,9 @@ bool dx_iface::prepareDxfMLineLinetypes(std::size_t bytes) noexcept {
                                             model=nullptr;break;
                                         }
                                         std::uint32_t appIdHandle=0u;
-                                        const auto resolved=resolveAppId(appIdNames[i],appIdHandle);
-                                        if (resolved==AppIdResult::LimitFailure) return false;
-                                        if (resolved!=AppIdResult::Bound) {
+                                        const auto resolved=resolveDxfMLineAppId(appIdNames[i],appIdHandle,bytes,visit);
+                                        if (resolved==DxfMLineAppIdResult::LimitFailure) return false;
+                                        if (resolved!=DxfMLineAppIdResult::Bound) {
                                             model=nullptr;break;
                                         }
                                         appIdHandles.push_back(appIdHandle);
@@ -675,9 +685,9 @@ bool dx_iface::prepareDxfMLineLinetypes(std::size_t bytes) noexcept {
                                             model=nullptr;break;
                                         }
                                         std::uint32_t layerHandle=0u;
-                                        const auto resolved=resolveLayer(layerNames[i],layerHandle);
-                                        if (resolved==LayerResult::LimitFailure) return false;
-                                        if (resolved!=LayerResult::Bound) {
+                                        const auto resolved=resolveDxfMLineLayer(layerNames[i],layerHandle,bytes,visit);
+                                        if (resolved==DxfMLineLayerResult::LimitFailure) return false;
+                                        if (resolved!=DxfMLineLayerResult::Bound) {
                                             model=nullptr;break;
                                         }
                                         layerHandles.push_back(layerHandle);

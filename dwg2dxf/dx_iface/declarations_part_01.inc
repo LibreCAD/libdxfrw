@@ -1347,6 +1347,12 @@
     std::vector<DwgLayerOutputBinding> m_dwgLayerOutputBindings;
     std::unordered_map<std::uint32_t, std::size_t>
         m_dwgLayerOutputBindingIndex;
+    enum class DxfMLineAppIdResult {Bound,Unqualified,LimitFailure};
+    enum class DxfMLineLayerResult {Bound,Unqualified,LimitFailure};
+    template<typename Visit> DxfMLineAppIdResult resolveDxfMLineAppId(
+        std::string_view, std::uint32_t&, std::size_t&, const Visit&);
+    template<typename Visit> DxfMLineLayerResult resolveDxfMLineLayer(
+        std::string_view, std::uint32_t&, std::size_t&, const Visit&);
     bool prepareDxfMLineLinetypes(std::size_t chargedBytes=0u) noexcept;
     bool hasUnchangedDxfMLineLinetypes() const noexcept;
     bool collectDxfMLineXdataEntitySources(
