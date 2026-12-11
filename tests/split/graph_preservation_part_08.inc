@@ -1020,457 +1020,471 @@ void testDataStorageBlobPages(TestContext& t) {
 }
 
 
-void testDataStorageRecordCountAlignmentAnchors(TestContext& t) {
-    struct WireRecord {
-        std::uint64_t handle;
-        std::string payload;
-    };
+struct DataStorageAnchorWireRecord {
+    std::uint64_t handle;
+    std::string payload;
+};
 
+template<typename PutU32, typename PutU64>
+void checkDataStorageAnchorInvalidRows(
+    TestContext& t, const std::vector<std::uint8_t>& bytes,
+    const std::vector<DataStorageAnchorWireRecord>& records,
+    const std::vector<std::size_t>& dataIndexOrder,
+    const std::vector<std::size_t>& payloadOffsets,
+    std::size_t dataIndexHeader, std::size_t blobOffset,
+    std::size_t recordHeaders, std::size_t dataRegionRelativeOffset,
+    std::size_t dataOffset, const PutU32& putU32, const PutU64& putU64) {
+    putU32(40u, 0u); // Point the header's DataIndex slot at segidx.
+    const DRW_DataStorageSection rejectedDataIndexKind =
+        DRW_parseDataStorage(bytes, DRW::AC1027);
+    const bool hasDataIndexKindDiagnostic = std::any_of(
+        rejectedDataIndexKind.diagnostics.cbegin(),
+        rejectedDataIndexKind.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-data-index-kind-invalid";
+        });
+    t.expect(!rejectedDataIndexKind.structurallyValid
+                 && !rejectedDataIndexKind.replayAllowed
+                 && rejectedDataIndexKind.dataIndexEntries.empty()
+                 && rejectedDataIndexKind.records.empty()
+                 && hasDataIndexKindDiagnostic,
+             "DataStorage rejects a header DataIndex reference to the segment-index segment");
+    putU32(40u, 1u);
+
+    // A DataIndex row must target a data-record segment, not a Blob01
+    // page. Give the Blob01 segment bytes that are plausible as a
+    // record header/payload so the role check—not incidental bounds—
+    // is what rejects the association.
+    constexpr std::size_t invalidRow = 2u;
+    const std::size_t invalidEntry = dataIndexHeader + 8u
+        + invalidRow * DRW_DataStorageConst::DATA_INDEX_ENTRY_SIZE;
+    const std::uint64_t rejectedBlobHandle =
+        records[dataIndexOrder[invalidRow]].handle;
+    const std::size_t blobRecordHeader = blobOffset
+        + DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
+    const std::size_t blobRecordPayload = blobOffset + 128u;
+    putU32(blobOffset + 36u, 8u);
+    putU32(invalidEntry, 3u);
+    putU32(invalidEntry + 4u, 0u);
+    putU32(blobRecordHeader,
+           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+    putU32(blobRecordHeader + 4u, 1u);
+    putU64(blobRecordHeader + 8u, 0xbad01u);
+    putU32(blobRecordHeader + 16u, 0u);
+    putU32(blobRecordPayload, 4u);
+    putU32(blobRecordPayload + 4u, 0xa1b2c3d4u);
+    const DRW_DataStorageSection rejectedBlobTarget =
+        DRW_parseDataStorage(bytes, DRW::AC1027);
+    const bool hasBlobTargetDiagnostic = std::any_of(
+        rejectedBlobTarget.diagnostics.cbegin(),
+        rejectedBlobTarget.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-record-segment-kind-invalid";
+        });
+    bool validBlobNeighborsRetained =
+        rejectedBlobTarget.records.size() == records.size() - 1u
+        && rejectedBlobTarget.findRecordByHandle(rejectedBlobHandle)
+            == nullptr;
+    for (std::size_t index = 0;
+         validBlobNeighborsRetained && index < records.size(); ++index) {
+        if (index == dataIndexOrder[invalidRow])
+            continue;
+        const DRW_DataStorageRecord* retained =
+            rejectedBlobTarget.findRecordByHandle(records[index].handle);
+        const std::vector<std::uint8_t> expectedPayload(
+            records[index].payload.begin(), records[index].payload.end());
+        validBlobNeighborsRetained = retained != nullptr
+            && retained->payload == expectedPayload;
+    }
+    t.expect(!rejectedBlobTarget.structurallyValid
+                 && !rejectedBlobTarget.replayAllowed
+                 && hasBlobTargetDiagnostic
+                 && validBlobNeighborsRetained,
+             "DataStorage rejects DataIndex rows targeting Blob01 while retaining valid data records");
+    putU32(blobOffset + 36u, 0u);
+    putU32(invalidEntry, 2u);
+    putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
+        dataIndexOrder[invalidRow]
+        * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
+
+    // ODA §24.2.2.2 reserves segment index zero for a stub row. It
+    // remains ignorable even when its unused offset/schema fields are
+    // nonzero; the other valid rows should still be parsed.
+    const std::uint64_t stubbedHandle =
+        records[dataIndexOrder[invalidRow]].handle;
+    putU32(invalidEntry, 0u);
+    putU32(invalidEntry + 4u, UINT32_MAX);
+    putU32(invalidEntry + 8u, 0x77u);
+    const DRW_DataStorageSection ignoredStubRow =
+        DRW_parseDataStorage(bytes, DRW::AC1027);
+    const bool hasUnexpectedStubDiagnostic = std::any_of(
+        ignoredStubRow.diagnostics.cbegin(),
+        ignoredStubRow.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-record-segment-kind-invalid";
+        });
+    bool validStubNeighborsRetained =
+        !ignoredStubRow.parseFailed
+        && ignoredStubRow.structurallyValid
+        && ignoredStubRow.replayAllowed
+        && ignoredStubRow.records.size() == records.size() - 1u
+        && ignoredStubRow.findRecordByHandle(stubbedHandle) == nullptr
+        && !hasUnexpectedStubDiagnostic;
+    for (std::size_t index = 0;
+         validStubNeighborsRetained && index < records.size(); ++index) {
+        if (index == dataIndexOrder[invalidRow])
+            continue;
+        const DRW_DataStorageRecord* retained =
+            ignoredStubRow.findRecordByHandle(records[index].handle);
+        const std::vector<std::uint8_t> expectedPayload(
+            records[index].payload.begin(), records[index].payload.end());
+        validStubNeighborsRetained = retained != nullptr
+            && retained->payload == expectedPayload;
+    }
+    t.expect(validStubNeighborsRetained,
+             "DataStorage ignores a nonzero segment-index-zero stub row and retains valid data records");
+    putU32(invalidEntry, 2u);
+    putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
+        dataIndexOrder[invalidRow]
+        * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
+    putU32(invalidEntry + 8u, 0u);
+
+    // Point one DataIndex row at the object-data region itself. This
+    // is physically inside the segment but is not a record-header
+    // location; it must not be decoded as a header or payload anchor.
+    putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
+        dataRegionRelativeOffset
+        - DRW_DataStorageConst::SEGMENT_HEADER_SIZE));
+    const DRW_DataStorageSection rejectedHeaderReference =
+        DRW_parseDataStorage(bytes, DRW::AC1027);
+    const bool hasHeaderBoundsDiagnostic = std::any_of(
+        rejectedHeaderReference.diagnostics.cbegin(),
+        rejectedHeaderReference.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-record-header-outside-data-region";
+        });
+    const std::uint64_t rejectedHandle =
+        records[dataIndexOrder[invalidRow]].handle;
+    bool validNeighborsRetained =
+        rejectedHeaderReference.records.size() == records.size() - 1u
+        && rejectedHeaderReference.findRecordByHandle(rejectedHandle)
+            == nullptr;
+    for (std::size_t index = 0;
+         validNeighborsRetained && index < records.size(); ++index) {
+        if (index == dataIndexOrder[invalidRow])
+            continue;
+        const DRW_DataStorageRecord* retained =
+            rejectedHeaderReference.findRecordByHandle(
+                records[index].handle);
+        const std::vector<std::uint8_t> expectedPayload(
+            records[index].payload.begin(), records[index].payload.end());
+        validNeighborsRetained = retained != nullptr
+            && retained->payload == expectedPayload;
+    }
+    t.expect(!rejectedHeaderReference.structurallyValid
+                 && !rejectedHeaderReference.replayAllowed
+                 && hasHeaderBoundsDiagnostic
+                 && validNeighborsRetained,
+             "DataIndex row into payload region is rejected without losing adjacent valid records");
+
+    // An in-range DataIndex header can still claim a payload start
+    // inside a different record. Keep the declared boundary, reject
+    // the overlapping records, and do not reinterpret either byte
+    // range as a plausible record. The independently bounded records
+    // on either side remain available for diagnostics only.
+    const std::size_t falseRecordHeader = recordHeaders
+        + records.size()
+            * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+    putU32(falseRecordHeader,
+           DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+    putU32(falseRecordHeader + 4u, 1u);
+    putU64(falseRecordHeader + 8u, 0xfadeu);
+    putU32(falseRecordHeader + 16u,
+           static_cast<std::uint32_t>(payloadOffsets[1] + 4u));
+    putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
+        falseRecordHeader
+        - dataOffset
+        - DRW_DataStorageConst::SEGMENT_HEADER_SIZE));
+    const DRW_DataStorageSection overlappingRecordBoundary =
+        DRW_parseDataStorage(bytes, DRW::AC1027);
+    const DRW_DataStorageRecord* firstUnambiguous =
+        overlappingRecordBoundary.findRecordByHandle(records[0].handle);
+    const DRW_DataStorageRecord* secondUnambiguous =
+        overlappingRecordBoundary.findRecordByHandle(records[2].handle);
+    const bool hasOverlappingRecordDiagnostic = std::any_of(
+        overlappingRecordBoundary.diagnostics.cbegin(),
+        overlappingRecordBoundary.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-record-payload-out-of-record";
+        });
+    const bool hasFalseRecordDiagnostic = std::any_of(
+        overlappingRecordBoundary.diagnostics.cbegin(),
+        overlappingRecordBoundary.diagnostics.cend(),
+        [](const DRW_DataStorageDiagnostic& diagnostic) {
+            return diagnostic.code
+                == "datastorage-record-inline-size-over-limit";
+        });
+    t.expect(!overlappingRecordBoundary.structurallyValid
+                 && !overlappingRecordBoundary.replayAllowed
+                 && overlappingRecordBoundary.records.size() == 2u
+                 && firstUnambiguous != nullptr
+                 && firstUnambiguous->payload
+                     == std::vector<std::uint8_t>(
+                         records[0].payload.begin(),
+                         records[0].payload.end())
+                 && secondUnambiguous != nullptr
+                 && secondUnambiguous->payload
+                     == std::vector<std::uint8_t>(
+                         records[2].payload.begin(),
+                         records[2].payload.end())
+                 && overlappingRecordBoundary.findRecordByHandle(
+                        records[1].handle) == nullptr
+                 && overlappingRecordBoundary.findRecordByHandle(
+                        records[3].handle) == nullptr
+                 && overlappingRecordBoundary.findRecordByHandle(
+                        0xfadeu) == nullptr
+                 && hasOverlappingRecordDiagnostic
+                 && hasFalseRecordDiagnostic,
+             "DataStorage refuses an in-range overlapping record boundary and retains only independently bounded neighbors");
+}
+
+void checkDataStorageAnchorProfile(
+    TestContext& t, const std::string& label,
+    const std::vector<DataStorageAnchorWireRecord>& records,
+    const std::vector<std::size_t>& dataIndexOrder,
+    std::uint32_t dataRegionAlignmentUnits) {
     const auto roundUp = [](std::size_t value, std::size_t alignment) {
         return (value + alignment - 1u) & ~(alignment - 1u);
     };
-    const auto checkProfile = [&t, &roundUp](
-        const std::string& label, const std::vector<WireRecord>& records,
-        const std::vector<std::size_t>& dataIndexOrder,
-        std::uint32_t dataRegionAlignmentUnits) {
-        constexpr std::size_t segmentIndexOffset = 64u;
-        constexpr std::size_t segmentIndexSize = 128u;
-        const std::size_t dataIndexEntriesEnd = 56u
-            + records.size() * DRW_DataStorageConst::DATA_INDEX_ENTRY_SIZE;
-        const std::size_t dataIndexSegmentSize = roundUp(dataIndexEntriesEnd, 64u);
-        const std::size_t dataIndexOffset =
-            segmentIndexOffset + segmentIndexSize;
-        const std::size_t dataOffset = dataIndexOffset + dataIndexSegmentSize;
-        const std::size_t dataRegionRelativeOffset =
-            static_cast<std::size_t>(dataRegionAlignmentUnits) * 16u;
-        const std::size_t minimumHeaderEnd =
-            DRW_DataStorageConst::SEGMENT_HEADER_SIZE
-            + records.size() * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-        const std::size_t countDerivedAlignedBase =
-            roundUp(minimumHeaderEnd, 16u);
+    constexpr std::size_t segmentIndexOffset = 64u;
+    constexpr std::size_t segmentIndexSize = 128u;
+    const std::size_t dataIndexEntriesEnd = 56u
+        + records.size() * DRW_DataStorageConst::DATA_INDEX_ENTRY_SIZE;
+    const std::size_t dataIndexSegmentSize = roundUp(dataIndexEntriesEnd, 64u);
+    const std::size_t dataIndexOffset =
+        segmentIndexOffset + segmentIndexSize;
+    const std::size_t dataOffset = dataIndexOffset + dataIndexSegmentSize;
+    const std::size_t dataRegionRelativeOffset =
+        static_cast<std::size_t>(dataRegionAlignmentUnits) * 16u;
+    const std::size_t minimumHeaderEnd =
+        DRW_DataStorageConst::SEGMENT_HEADER_SIZE
+        + records.size() * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+    const std::size_t countDerivedAlignedBase =
+        roundUp(minimumHeaderEnd, 16u);
 
-        std::vector<std::size_t> payloadOffsets(records.size(), 0u);
-        std::size_t payloadBytes = 0u;
-        for (std::size_t index = 0; index < records.size(); ++index) {
-            payloadOffsets[index] = payloadBytes;
-            payloadBytes += 4u + records[index].payload.size();
-        }
-        const std::size_t dataSegmentSize =
-            roundUp(dataRegionRelativeOffset + payloadBytes + 64u, 64u);
-        const std::size_t blobOffset = dataOffset + dataSegmentSize;
-        constexpr std::size_t blobSegmentSize = 192u;
-        const std::size_t sectionSize = blobOffset + blobSegmentSize;
-        const bool orderIsValid = dataIndexOrder.size() == records.size()
-            && std::all_of(records.cbegin(), records.cend(),
-                           [](const WireRecord& record) {
-                               return !record.payload.empty();
-                           });
-        std::vector<bool> orderSeen(records.size(), false);
-        for (const std::size_t recordIndex : dataIndexOrder) {
-            if (recordIndex >= records.size() || orderSeen[recordIndex])
-                continue;
-            orderSeen[recordIndex] = true;
-        }
-        const bool orderIsPermutation = orderIsValid
-            && std::all_of(orderSeen.cbegin(), orderSeen.cend(),
-                           [](bool seen) { return seen; });
-        if (!orderIsPermutation
-            || dataRegionRelativeOffset <= countDerivedAlignedBase
-            || dataIndexSegmentSize < dataIndexEntriesEnd) {
-            t.expect(false, label + " has a distinct, bounded explicit anchor");
-            return;
-        }
+    std::vector<std::size_t> payloadOffsets(records.size(), 0u);
+    std::size_t payloadBytes = 0u;
+    for (std::size_t index = 0; index < records.size(); ++index) {
+        payloadOffsets[index] = payloadBytes;
+        payloadBytes += 4u + records[index].payload.size();
+    }
+    const std::size_t dataSegmentSize =
+        roundUp(dataRegionRelativeOffset + payloadBytes + 64u, 64u);
+    const std::size_t blobOffset = dataOffset + dataSegmentSize;
+    constexpr std::size_t blobSegmentSize = 192u;
+    const std::size_t sectionSize = blobOffset + blobSegmentSize;
+    const bool orderIsValid = dataIndexOrder.size() == records.size()
+        && std::all_of(records.cbegin(), records.cend(),
+                       [](const DataStorageAnchorWireRecord& record) {
+                           return !record.payload.empty();
+                       });
+    std::vector<bool> orderSeen(records.size(), false);
+    for (const std::size_t recordIndex : dataIndexOrder) {
+        if (recordIndex >= records.size() || orderSeen[recordIndex])
+            continue;
+        orderSeen[recordIndex] = true;
+    }
+    const bool orderIsPermutation = orderIsValid
+        && std::all_of(orderSeen.cbegin(), orderSeen.cend(),
+                       [](bool seen) { return seen; });
+    if (!orderIsPermutation
+        || dataRegionRelativeOffset <= countDerivedAlignedBase
+        || dataIndexSegmentSize < dataIndexEntriesEnd) {
+        t.expect(false, label + " has a distinct, bounded explicit anchor");
+        return;
+    }
 
-        std::vector<std::uint8_t> bytes(sectionSize, 0u);
-        const auto putU16 = [&bytes](std::size_t offset, std::uint16_t value) {
-            bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
-            bytes[offset + 1u] = static_cast<std::uint8_t>(value >> 8u);
-        };
-        const auto putU32 = [&bytes](std::size_t offset, std::uint32_t value) {
-            for (unsigned byte = 0; byte < 4u; ++byte)
-                bytes[offset + byte] =
-                    static_cast<std::uint8_t>(value >> (byte * 8u));
-        };
-        const auto putU64 = [&putU32](std::size_t offset, std::uint64_t value) {
-            putU32(offset, static_cast<std::uint32_t>(value));
-            putU32(offset + 4u, static_cast<std::uint32_t>(value >> 32u));
-        };
-        const auto putSegment = [&bytes, &putU16, &putU32](
-            std::size_t offset, const char* name, std::uint32_t index,
-            std::size_t size, std::uint32_t objectDataAlignmentOffset) {
-            putU16(offset, DRW_DataStorageConst::SEGMENT_SIGNATURE);
-            for (std::size_t byte = 0; byte < 6u; ++byte)
-                bytes[offset + 2u + byte] =
-                    static_cast<std::uint8_t>(name[byte]);
-            putU32(offset + 8u, index);
-            putU32(offset + 16u, static_cast<std::uint32_t>(size));
-            putU32(offset + 24u, 1u);
-            putU32(offset + 36u, objectDataAlignmentOffset);
-        };
-
-        putU32(4u, DRW_DataStorageConst::HEADER_SIZE);
-        putU32(12u, 1u);
-        putU32(20u, 1u);
-        putU32(24u, static_cast<std::uint32_t>(segmentIndexOffset));
-        putU32(32u, 4u);
-        putU32(36u, UINT32_MAX);
-        putU32(40u, 1u);
-        putU32(44u, UINT32_MAX);
-        putU32(48u, UINT32_MAX);
-        putU32(52u, static_cast<std::uint32_t>(sectionSize));
-
-        const std::array<std::tuple<std::size_t, const char*, std::size_t>, 4>
-            segments{{
-                {segmentIndexOffset, "segidx", segmentIndexSize},
-                {dataIndexOffset, "datidx", dataIndexSegmentSize},
-                {dataOffset, "_data_", dataSegmentSize},
-                {blobOffset, "blob01", blobSegmentSize}}};
-        for (std::size_t index = 0; index < segments.size(); ++index) {
-            const std::size_t offset = std::get<0>(segments[index]);
-            const std::size_t size = std::get<2>(segments[index]);
-            putSegment(offset, std::get<1>(segments[index]),
-                       static_cast<std::uint32_t>(index), size,
-                       index == 2u ? dataRegionAlignmentUnits : 0u);
-            const std::size_t segmentIndexEntry = segmentIndexOffset
-                + DRW_DataStorageConst::SEGMENT_HEADER_SIZE
-                + index * DRW_DataStorageConst::SEGMENT_INDEX_ENTRY_SIZE;
-            putU64(segmentIndexEntry, offset);
-            putU32(segmentIndexEntry + 8u, static_cast<std::uint32_t>(size));
-        }
-
-        const std::size_t dataIndexHeader = dataIndexOffset
-            + DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
-        putU32(dataIndexHeader, static_cast<std::uint32_t>(records.size()));
-        for (std::size_t row = 0; row < dataIndexOrder.size(); ++row) {
-            const std::size_t recordIndex = dataIndexOrder[row];
-            const std::size_t entry = dataIndexHeader + 8u
-                + row * DRW_DataStorageConst::DATA_INDEX_ENTRY_SIZE;
-            putU32(entry, 2u);
-            putU32(entry + 4u, static_cast<std::uint32_t>(
-                recordIndex * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
-            putU32(entry + 8u, 0u);
-        }
-
-        const std::size_t recordHeaders = dataOffset
-            + DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
-        const std::size_t dataRegion =
-            dataOffset + dataRegionRelativeOffset;
-        std::fill(bytes.begin() + static_cast<std::ptrdiff_t>(
-                      recordHeaders + records.size()
-                          * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE),
-                  bytes.begin() + static_cast<std::ptrdiff_t>(dataRegion), 0xe7u);
-        for (std::size_t index = 0; index < records.size(); ++index) {
-            const std::size_t header = recordHeaders
-                + index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-            putU32(header, DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-            putU64(header + 8u, records[index].handle);
-            putU32(header + 16u,
-                   static_cast<std::uint32_t>(payloadOffsets[index]));
-
-            const std::size_t payload = dataRegion + payloadOffsets[index];
-            putU32(payload,
-                   static_cast<std::uint32_t>(records[index].payload.size()));
-            std::copy(records[index].payload.begin(),
-                      records[index].payload.end(),
-                      bytes.begin() + static_cast<std::ptrdiff_t>(payload + 4u));
-        }
-
-        const DRW_DataStorageSection parsed =
-            DRW_parseDataStorage(bytes, DRW::AC1027);
-        const bool exactAnchor = parsed.segments.size() == 4u
-            && parsed.segments[2].objectDataAlignmentOffset
-                == dataRegionAlignmentUnits
-            && parsed.segments[2].offset + dataRegionRelativeOffset
-                == dataRegion;
-        bool exactAssociations = parsed.records.size() == records.size();
-        for (const WireRecord& expected : records) {
-            const DRW_DataStorageRecord* actual =
-                parsed.findRecordByHandle(expected.handle);
-            const std::vector<std::uint8_t> expectedPayload(
-                expected.payload.begin(), expected.payload.end());
-            exactAssociations = exactAssociations && actual != nullptr
-                && !actual->isBlobReference && actual->payload == expectedPayload;
-        }
-        bool exactEntityLinks = records.empty();
-        if (!records.empty()) {
-            std::vector<std::uint8_t> readerBacking{0u};
-            dwgRW parent(nullptr);
-            DataStorageLinkTestReader reader(
-                std::unique_ptr<dwgBuffer>(new dwgBuffer(
-                    readerBacking.data(), readerBacking.size())),
-                &parent);
-            reader.setFormatVersion(DRW::AC1027);
-            reader.m_dataStorageSections.push_back(parsed);
-
-            std::vector<std::unique_ptr<DRW_ModelerGeometry>> modelers;
-            modelers.reserve(records.size());
-            for (std::size_t index = 0; index < records.size(); ++index) {
-                const DRW_DataStorageRecord* record =
-                    parsed.findRecordByHandle(records[index].handle);
-                if (record == nullptr)
-                    continue;
-                std::unique_ptr<DRW_ModelerGeometry> modeler(
-                    new DRW_ModelerGeometry(DRW::E3DSOLID));
-                modeler->handle = 0xb000u + index;
-                modeler->setHasDataStorageBinaryData(true);
-                modeler->dataStorageHandle = records[index].handle;
-                modeler->dataStorageHandleKey = record->handleKey;
-                reader.linkDataStorage(*modeler);
-                modelers.push_back(std::move(modeler));
-            }
-            reader.finalizeDataStorageLinks();
-            exactEntityLinks = modelers.size() == records.size()
-                && reader.m_dataStorageLinkFailures == 0u
-                && reader.m_dataStorageLinkedRecords.size() == records.size()
-                && reader.m_dataStorageOrphanRecords == 0u;
-            for (std::size_t index = 0; index < modelers.size(); ++index) {
-                const std::vector<std::uint8_t> expectedPayload(
-                    records[index].payload.begin(), records[index].payload.end());
-                exactEntityLinks = exactEntityLinks
-                    && modelers[index]->hasDataStorageRecord
-                    && modelers[index]->dataStorageHandle
-                        == records[index].handle
-                    && modelers[index]->dataStorageData == expectedPayload;
-            }
-        }
-        t.expect(exactAnchor
-                     && countDerivedAlignedBase < dataRegionRelativeOffset,
-                 label + " uses the explicit anchor beyond count-derived alignment");
-        t.expect(!parsed.parseFailed && parsed.structurallyValid
-                     && parsed.replayAllowed && exactAssociations,
-                 label + " preserves every handle/payload association");
-        t.expect(exactEntityLinks,
-                 label + " links every modeler entity to its exact payload");
-
-        if (records.size() == 4u) {
-            putU32(40u, 0u); // Point the header's DataIndex slot at segidx.
-            const DRW_DataStorageSection rejectedDataIndexKind =
-                DRW_parseDataStorage(bytes, DRW::AC1027);
-            const bool hasDataIndexKindDiagnostic = std::any_of(
-                rejectedDataIndexKind.diagnostics.cbegin(),
-                rejectedDataIndexKind.diagnostics.cend(),
-                [](const DRW_DataStorageDiagnostic& diagnostic) {
-                    return diagnostic.code
-                        == "datastorage-data-index-kind-invalid";
-                });
-            t.expect(!rejectedDataIndexKind.structurallyValid
-                         && !rejectedDataIndexKind.replayAllowed
-                         && rejectedDataIndexKind.dataIndexEntries.empty()
-                         && rejectedDataIndexKind.records.empty()
-                         && hasDataIndexKindDiagnostic,
-                     "DataStorage rejects a header DataIndex reference to the segment-index segment");
-            putU32(40u, 1u);
-
-            // A DataIndex row must target a data-record segment, not a Blob01
-            // page. Give the Blob01 segment bytes that are plausible as a
-            // record header/payload so the role check—not incidental bounds—
-            // is what rejects the association.
-            constexpr std::size_t invalidRow = 2u;
-            const std::size_t invalidEntry = dataIndexHeader + 8u
-                + invalidRow * DRW_DataStorageConst::DATA_INDEX_ENTRY_SIZE;
-            const std::uint64_t rejectedBlobHandle =
-                records[dataIndexOrder[invalidRow]].handle;
-            const std::size_t blobRecordHeader = blobOffset
-                + DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
-            const std::size_t blobRecordPayload = blobOffset + 128u;
-            putU32(blobOffset + 36u, 8u);
-            putU32(invalidEntry, 3u);
-            putU32(invalidEntry + 4u, 0u);
-            putU32(blobRecordHeader,
-                   DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-            putU32(blobRecordHeader + 4u, 1u);
-            putU64(blobRecordHeader + 8u, 0xbad01u);
-            putU32(blobRecordHeader + 16u, 0u);
-            putU32(blobRecordPayload, 4u);
-            putU32(blobRecordPayload + 4u, 0xa1b2c3d4u);
-            const DRW_DataStorageSection rejectedBlobTarget =
-                DRW_parseDataStorage(bytes, DRW::AC1027);
-            const bool hasBlobTargetDiagnostic = std::any_of(
-                rejectedBlobTarget.diagnostics.cbegin(),
-                rejectedBlobTarget.diagnostics.cend(),
-                [](const DRW_DataStorageDiagnostic& diagnostic) {
-                    return diagnostic.code
-                        == "datastorage-record-segment-kind-invalid";
-                });
-            bool validBlobNeighborsRetained =
-                rejectedBlobTarget.records.size() == records.size() - 1u
-                && rejectedBlobTarget.findRecordByHandle(rejectedBlobHandle)
-                    == nullptr;
-            for (std::size_t index = 0;
-                 validBlobNeighborsRetained && index < records.size(); ++index) {
-                if (index == dataIndexOrder[invalidRow])
-                    continue;
-                const DRW_DataStorageRecord* retained =
-                    rejectedBlobTarget.findRecordByHandle(records[index].handle);
-                const std::vector<std::uint8_t> expectedPayload(
-                    records[index].payload.begin(), records[index].payload.end());
-                validBlobNeighborsRetained = retained != nullptr
-                    && retained->payload == expectedPayload;
-            }
-            t.expect(!rejectedBlobTarget.structurallyValid
-                         && !rejectedBlobTarget.replayAllowed
-                         && hasBlobTargetDiagnostic
-                         && validBlobNeighborsRetained,
-                     "DataStorage rejects DataIndex rows targeting Blob01 while retaining valid data records");
-            putU32(blobOffset + 36u, 0u);
-            putU32(invalidEntry, 2u);
-            putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
-                dataIndexOrder[invalidRow]
-                * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
-
-            // ODA §24.2.2.2 reserves segment index zero for a stub row. It
-            // remains ignorable even when its unused offset/schema fields are
-            // nonzero; the other valid rows should still be parsed.
-            const std::uint64_t stubbedHandle =
-                records[dataIndexOrder[invalidRow]].handle;
-            putU32(invalidEntry, 0u);
-            putU32(invalidEntry + 4u, UINT32_MAX);
-            putU32(invalidEntry + 8u, 0x77u);
-            const DRW_DataStorageSection ignoredStubRow =
-                DRW_parseDataStorage(bytes, DRW::AC1027);
-            const bool hasUnexpectedStubDiagnostic = std::any_of(
-                ignoredStubRow.diagnostics.cbegin(),
-                ignoredStubRow.diagnostics.cend(),
-                [](const DRW_DataStorageDiagnostic& diagnostic) {
-                    return diagnostic.code
-                        == "datastorage-record-segment-kind-invalid";
-                });
-            bool validStubNeighborsRetained =
-                !ignoredStubRow.parseFailed
-                && ignoredStubRow.structurallyValid
-                && ignoredStubRow.replayAllowed
-                && ignoredStubRow.records.size() == records.size() - 1u
-                && ignoredStubRow.findRecordByHandle(stubbedHandle) == nullptr
-                && !hasUnexpectedStubDiagnostic;
-            for (std::size_t index = 0;
-                 validStubNeighborsRetained && index < records.size(); ++index) {
-                if (index == dataIndexOrder[invalidRow])
-                    continue;
-                const DRW_DataStorageRecord* retained =
-                    ignoredStubRow.findRecordByHandle(records[index].handle);
-                const std::vector<std::uint8_t> expectedPayload(
-                    records[index].payload.begin(), records[index].payload.end());
-                validStubNeighborsRetained = retained != nullptr
-                    && retained->payload == expectedPayload;
-            }
-            t.expect(validStubNeighborsRetained,
-                     "DataStorage ignores a nonzero segment-index-zero stub row and retains valid data records");
-            putU32(invalidEntry, 2u);
-            putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
-                dataIndexOrder[invalidRow]
-                * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
-            putU32(invalidEntry + 8u, 0u);
-
-            // Point one DataIndex row at the object-data region itself. This
-            // is physically inside the segment but is not a record-header
-            // location; it must not be decoded as a header or payload anchor.
-            putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
-                dataRegionRelativeOffset
-                - DRW_DataStorageConst::SEGMENT_HEADER_SIZE));
-            const DRW_DataStorageSection rejectedHeaderReference =
-                DRW_parseDataStorage(bytes, DRW::AC1027);
-            const bool hasHeaderBoundsDiagnostic = std::any_of(
-                rejectedHeaderReference.diagnostics.cbegin(),
-                rejectedHeaderReference.diagnostics.cend(),
-                [](const DRW_DataStorageDiagnostic& diagnostic) {
-                    return diagnostic.code
-                        == "datastorage-record-header-outside-data-region";
-                });
-            const std::uint64_t rejectedHandle =
-                records[dataIndexOrder[invalidRow]].handle;
-            bool validNeighborsRetained =
-                rejectedHeaderReference.records.size() == records.size() - 1u
-                && rejectedHeaderReference.findRecordByHandle(rejectedHandle)
-                    == nullptr;
-            for (std::size_t index = 0;
-                 validNeighborsRetained && index < records.size(); ++index) {
-                if (index == dataIndexOrder[invalidRow])
-                    continue;
-                const DRW_DataStorageRecord* retained =
-                    rejectedHeaderReference.findRecordByHandle(
-                        records[index].handle);
-                const std::vector<std::uint8_t> expectedPayload(
-                    records[index].payload.begin(), records[index].payload.end());
-                validNeighborsRetained = retained != nullptr
-                    && retained->payload == expectedPayload;
-            }
-            t.expect(!rejectedHeaderReference.structurallyValid
-                         && !rejectedHeaderReference.replayAllowed
-                         && hasHeaderBoundsDiagnostic
-                         && validNeighborsRetained,
-                     "DataIndex row into payload region is rejected without losing adjacent valid records");
-
-            // An in-range DataIndex header can still claim a payload start
-            // inside a different record. Keep the declared boundary, reject
-            // the overlapping records, and do not reinterpret either byte
-            // range as a plausible record. The independently bounded records
-            // on either side remain available for diagnostics only.
-            const std::size_t falseRecordHeader = recordHeaders
-                + records.size()
-                    * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
-            putU32(falseRecordHeader,
-                   DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
-            putU32(falseRecordHeader + 4u, 1u);
-            putU64(falseRecordHeader + 8u, 0xfadeu);
-            putU32(falseRecordHeader + 16u,
-                   static_cast<std::uint32_t>(payloadOffsets[1] + 4u));
-            putU32(invalidEntry + 4u, static_cast<std::uint32_t>(
-                falseRecordHeader
-                - dataOffset
-                - DRW_DataStorageConst::SEGMENT_HEADER_SIZE));
-            const DRW_DataStorageSection overlappingRecordBoundary =
-                DRW_parseDataStorage(bytes, DRW::AC1027);
-            const DRW_DataStorageRecord* firstUnambiguous =
-                overlappingRecordBoundary.findRecordByHandle(records[0].handle);
-            const DRW_DataStorageRecord* secondUnambiguous =
-                overlappingRecordBoundary.findRecordByHandle(records[2].handle);
-            const bool hasOverlappingRecordDiagnostic = std::any_of(
-                overlappingRecordBoundary.diagnostics.cbegin(),
-                overlappingRecordBoundary.diagnostics.cend(),
-                [](const DRW_DataStorageDiagnostic& diagnostic) {
-                    return diagnostic.code
-                        == "datastorage-record-payload-out-of-record";
-                });
-            const bool hasFalseRecordDiagnostic = std::any_of(
-                overlappingRecordBoundary.diagnostics.cbegin(),
-                overlappingRecordBoundary.diagnostics.cend(),
-                [](const DRW_DataStorageDiagnostic& diagnostic) {
-                    return diagnostic.code
-                        == "datastorage-record-inline-size-over-limit";
-                });
-            t.expect(!overlappingRecordBoundary.structurallyValid
-                         && !overlappingRecordBoundary.replayAllowed
-                         && overlappingRecordBoundary.records.size() == 2u
-                         && firstUnambiguous != nullptr
-                         && firstUnambiguous->payload
-                             == std::vector<std::uint8_t>(
-                                 records[0].payload.begin(),
-                                 records[0].payload.end())
-                         && secondUnambiguous != nullptr
-                         && secondUnambiguous->payload
-                             == std::vector<std::uint8_t>(
-                                 records[2].payload.begin(),
-                                 records[2].payload.end())
-                         && overlappingRecordBoundary.findRecordByHandle(
-                                records[1].handle) == nullptr
-                         && overlappingRecordBoundary.findRecordByHandle(
-                                records[3].handle) == nullptr
-                         && overlappingRecordBoundary.findRecordByHandle(
-                                0xfadeu) == nullptr
-                         && hasOverlappingRecordDiagnostic
-                         && hasFalseRecordDiagnostic,
-                     "DataStorage refuses an in-range overlapping record boundary and retains only independently bounded neighbors");
-        }
+    std::vector<std::uint8_t> bytes(sectionSize, 0u);
+    const auto putU16 = [&bytes](std::size_t offset, std::uint16_t value) {
+        bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
+        bytes[offset + 1u] = static_cast<std::uint8_t>(value >> 8u);
+    };
+    const auto putU32 = [&bytes](std::size_t offset, std::uint32_t value) {
+        for (unsigned byte = 0; byte < 4u; ++byte)
+            bytes[offset + byte] =
+                static_cast<std::uint8_t>(value >> (byte * 8u));
+    };
+    const auto putU64 = [&putU32](std::size_t offset, std::uint64_t value) {
+        putU32(offset, static_cast<std::uint32_t>(value));
+        putU32(offset + 4u, static_cast<std::uint32_t>(value >> 32u));
+    };
+    const auto putSegment = [&bytes, &putU16, &putU32](
+        std::size_t offset, const char* name, std::uint32_t index,
+        std::size_t size, std::uint32_t objectDataAlignmentOffset) {
+        putU16(offset, DRW_DataStorageConst::SEGMENT_SIGNATURE);
+        for (std::size_t byte = 0; byte < 6u; ++byte)
+            bytes[offset + 2u + byte] =
+                static_cast<std::uint8_t>(name[byte]);
+        putU32(offset + 8u, index);
+        putU32(offset + 16u, static_cast<std::uint32_t>(size));
+        putU32(offset + 24u, 1u);
+        putU32(offset + 36u, objectDataAlignmentOffset);
     };
 
-    const std::vector<WireRecord> noRecords;
-    const std::vector<WireRecord> oneRecord{{0xa401u, "NEXT_RECORD_SENTINEL"}};
-    const std::vector<WireRecord> fourRecords{{
+    putU32(4u, DRW_DataStorageConst::HEADER_SIZE);
+    putU32(12u, 1u);
+    putU32(20u, 1u);
+    putU32(24u, static_cast<std::uint32_t>(segmentIndexOffset));
+    putU32(32u, 4u);
+    putU32(36u, UINT32_MAX);
+    putU32(40u, 1u);
+    putU32(44u, UINT32_MAX);
+    putU32(48u, UINT32_MAX);
+    putU32(52u, static_cast<std::uint32_t>(sectionSize));
+
+    const std::array<std::tuple<std::size_t, const char*, std::size_t>, 4>
+        segments{{
+            {segmentIndexOffset, "segidx", segmentIndexSize},
+            {dataIndexOffset, "datidx", dataIndexSegmentSize},
+            {dataOffset, "_data_", dataSegmentSize},
+            {blobOffset, "blob01", blobSegmentSize}}};
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        const std::size_t offset = std::get<0>(segments[index]);
+        const std::size_t size = std::get<2>(segments[index]);
+        putSegment(offset, std::get<1>(segments[index]),
+                   static_cast<std::uint32_t>(index), size,
+                   index == 2u ? dataRegionAlignmentUnits : 0u);
+        const std::size_t segmentIndexEntry = segmentIndexOffset
+            + DRW_DataStorageConst::SEGMENT_HEADER_SIZE
+            + index * DRW_DataStorageConst::SEGMENT_INDEX_ENTRY_SIZE;
+        putU64(segmentIndexEntry, offset);
+        putU32(segmentIndexEntry + 8u, static_cast<std::uint32_t>(size));
+    }
+
+    const std::size_t dataIndexHeader = dataIndexOffset
+        + DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
+    putU32(dataIndexHeader, static_cast<std::uint32_t>(records.size()));
+    for (std::size_t row = 0; row < dataIndexOrder.size(); ++row) {
+        const std::size_t recordIndex = dataIndexOrder[row];
+        const std::size_t entry = dataIndexHeader + 8u
+            + row * DRW_DataStorageConst::DATA_INDEX_ENTRY_SIZE;
+        putU32(entry, 2u);
+        putU32(entry + 4u, static_cast<std::uint32_t>(
+            recordIndex * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE));
+        putU32(entry + 8u, 0u);
+    }
+
+    const std::size_t recordHeaders = dataOffset
+        + DRW_DataStorageConst::SEGMENT_HEADER_SIZE;
+    const std::size_t dataRegion =
+        dataOffset + dataRegionRelativeOffset;
+    std::fill(bytes.begin() + static_cast<std::ptrdiff_t>(
+                  recordHeaders + records.size()
+                      * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE),
+              bytes.begin() + static_cast<std::ptrdiff_t>(dataRegion), 0xe7u);
+    for (std::size_t index = 0; index < records.size(); ++index) {
+        const std::size_t header = recordHeaders
+            + index * DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE;
+        putU32(header, DRW_DataStorageConst::DATA_RECORD_HEADER_SIZE);
+        putU64(header + 8u, records[index].handle);
+        putU32(header + 16u,
+               static_cast<std::uint32_t>(payloadOffsets[index]));
+
+        const std::size_t payload = dataRegion + payloadOffsets[index];
+        putU32(payload,
+               static_cast<std::uint32_t>(records[index].payload.size()));
+        std::copy(records[index].payload.begin(),
+                  records[index].payload.end(),
+                  bytes.begin() + static_cast<std::ptrdiff_t>(payload + 4u));
+    }
+
+    const DRW_DataStorageSection parsed =
+        DRW_parseDataStorage(bytes, DRW::AC1027);
+    const bool exactAnchor = parsed.segments.size() == 4u
+        && parsed.segments[2].objectDataAlignmentOffset
+            == dataRegionAlignmentUnits
+        && parsed.segments[2].offset + dataRegionRelativeOffset
+            == dataRegion;
+    bool exactAssociations = parsed.records.size() == records.size();
+    for (const DataStorageAnchorWireRecord& expected : records) {
+        const DRW_DataStorageRecord* actual =
+            parsed.findRecordByHandle(expected.handle);
+        const std::vector<std::uint8_t> expectedPayload(
+            expected.payload.begin(), expected.payload.end());
+        exactAssociations = exactAssociations && actual != nullptr
+            && !actual->isBlobReference && actual->payload == expectedPayload;
+    }
+    bool exactEntityLinks = records.empty();
+    if (!records.empty()) {
+        std::vector<std::uint8_t> readerBacking{0u};
+        dwgRW parent(nullptr);
+        DataStorageLinkTestReader reader(
+            std::unique_ptr<dwgBuffer>(new dwgBuffer(
+                readerBacking.data(), readerBacking.size())),
+            &parent);
+        reader.setFormatVersion(DRW::AC1027);
+        reader.m_dataStorageSections.push_back(parsed);
+
+        std::vector<std::unique_ptr<DRW_ModelerGeometry>> modelers;
+        modelers.reserve(records.size());
+        for (std::size_t index = 0; index < records.size(); ++index) {
+            const DRW_DataStorageRecord* record =
+                parsed.findRecordByHandle(records[index].handle);
+            if (record == nullptr)
+                continue;
+            std::unique_ptr<DRW_ModelerGeometry> modeler(
+                new DRW_ModelerGeometry(DRW::E3DSOLID));
+            modeler->handle = 0xb000u + index;
+            modeler->setHasDataStorageBinaryData(true);
+            modeler->dataStorageHandle = records[index].handle;
+            modeler->dataStorageHandleKey = record->handleKey;
+            reader.linkDataStorage(*modeler);
+            modelers.push_back(std::move(modeler));
+        }
+        reader.finalizeDataStorageLinks();
+        exactEntityLinks = modelers.size() == records.size()
+            && reader.m_dataStorageLinkFailures == 0u
+            && reader.m_dataStorageLinkedRecords.size() == records.size()
+            && reader.m_dataStorageOrphanRecords == 0u;
+        for (std::size_t index = 0; index < modelers.size(); ++index) {
+            const std::vector<std::uint8_t> expectedPayload(
+                records[index].payload.begin(), records[index].payload.end());
+            exactEntityLinks = exactEntityLinks
+                && modelers[index]->hasDataStorageRecord
+                && modelers[index]->dataStorageHandle
+                    == records[index].handle
+                && modelers[index]->dataStorageData == expectedPayload;
+        }
+    }
+    t.expect(exactAnchor
+                 && countDerivedAlignedBase < dataRegionRelativeOffset,
+             label + " uses the explicit anchor beyond count-derived alignment");
+    t.expect(!parsed.parseFailed && parsed.structurallyValid
+                 && parsed.replayAllowed && exactAssociations,
+             label + " preserves every handle/payload association");
+    t.expect(exactEntityLinks,
+             label + " links every modeler entity to its exact payload");
+
+    if (records.size() == 4u)
+        checkDataStorageAnchorInvalidRows(t, bytes, records, dataIndexOrder,
+            payloadOffsets, dataIndexHeader, blobOffset, recordHeaders,
+            dataRegionRelativeOffset, dataOffset, putU32, putU64);
+}
+
+void testDataStorageRecordCountAlignmentAnchors(TestContext& t) {
+    const std::vector<DataStorageAnchorWireRecord> noRecords;
+    const std::vector<DataStorageAnchorWireRecord> oneRecord{{0xa401u, "NEXT_RECORD_SENTINEL"}};
+    const std::vector<DataStorageAnchorWireRecord> fourRecords{{
         {0xa501u, "first-record"},
         {0xa502u, "second-record"},
         {0xa503u, "third-record"},
         {0xa504u, "NEXT_RECORD_SENTINEL"}}};
-    std::vector<WireRecord> twelveRecords;
+    std::vector<DataStorageAnchorWireRecord> twelveRecords;
     for (std::size_t index = 0; index < 12u; ++index) {
         twelveRecords.push_back({
             0xa600u + index,
@@ -1478,11 +1492,11 @@ void testDataStorageRecordCountAlignmentAnchors(TestContext& t) {
                          : "record-" + std::to_string(index)});
     }
 
-    checkProfile("empty DataStorage record index", noRecords, {}, 4u);
-    checkProfile("single-record DataStorage index", oneRecord, {0u}, 6u);
-    checkProfile("four-record DataStorage index", fourRecords,
+    checkDataStorageAnchorProfile(t, "empty DataStorage record index", noRecords, {}, 4u);
+    checkDataStorageAnchorProfile(t, "single-record DataStorage index", oneRecord, {0u}, 6u);
+    checkDataStorageAnchorProfile(t, "four-record DataStorage index", fourRecords,
                  {2u, 0u, 3u, 1u}, 12u);
-    checkProfile("twelve-record DataStorage index", twelveRecords,
+    checkDataStorageAnchorProfile(t, "twelve-record DataStorage index", twelveRecords,
                  {7u, 0u, 11u, 3u, 8u, 1u, 10u, 5u, 2u, 9u, 4u, 6u},
                  20u);
 }

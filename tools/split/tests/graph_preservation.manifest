@@ -29,6 +29,9 @@ refactored: testAcisWireframeLoopCycleBudgetControls
 refactored: testAcisWireframeDecodeFailureBudgetControls
 refactored: testAcisWireframeDiagnosticBudgetControls
 refactored: testAcisWireframeInputByteBudgetControls
+refactored: testDataStorageRecordCountAlignmentAnchors
+refactored: checkDataStorageAnchorProfile
+refactored: checkDataStorageAnchorInvalidRows
 tests/split/graph_preservation_part_00.inc: 1-1225
 tests/split/graph_preservation_part_01.inc: 1226-2774
 tests/split/graph_preservation_part_02.inc: 2775-4651
