@@ -673,7 +673,6 @@ bool dx_iface::indexExtensionGraphRootAndOwnedRecords(SourceInventoryContext& gr
 template<typename SourceInventoryContext>
 bool dx_iface::indexExtensionGraphNamedResourceRecords(SourceInventoryContext& graphContext) {
     auto& sourceInventoryState = std::get<3>(graphContext);
-    auto& tableStyleExtensionOwners = std::get<58>(sourceInventoryState);
     auto& data = std::get<0>(graphContext);
     auto& inventoryFamily = std::get<2>(graphContext);
     auto& reject = std::get<4>(graphContext);
@@ -687,18 +686,6 @@ bool dx_iface::indexExtensionGraphNamedResourceRecords(SourceInventoryContext& g
     auto& rawMLineStyles = std::get<19>(sourceInventoryState);
     auto& mleaderStyles = std::get<20>(sourceInventoryState);
     auto& rawMLeaderStyles = std::get<21>(sourceInventoryState);
-    auto& visualStyles = std::get<22>(sourceInventoryState);
-    auto& rawVisualStyles = std::get<23>(sourceInventoryState);
-    auto& tableStyles = std::get<24>(sourceInventoryState);
-    auto& rawTableStyles = std::get<25>(sourceInventoryState);
-    auto& cellStyleMaps = std::get<26>(sourceInventoryState);
-    auto& cellStyleMapDxfBaselines = std::get<27>(sourceInventoryState);
-    auto& rawCellStyleMaps = std::get<28>(sourceInventoryState);
-    auto& rawCellStyleMapDxfBaselines = std::get<29>(sourceInventoryState);
-    auto& detailViewStyles = std::get<30>(sourceInventoryState);
-    auto& rawDetailViewStyles = std::get<31>(sourceInventoryState);
-    auto& sectionViewStyles = std::get<32>(sourceInventoryState);
-    auto& rawSectionViewStyles = std::get<33>(sourceInventoryState);
     auto& sourceHandles = std::get<42>(sourceInventoryState);
     inventoryFamily = "XRECORD records";
     for (const DRW_XRecord& record : data->xRecords) {
@@ -838,6 +825,30 @@ bool dx_iface::indexExtensionGraphNamedResourceRecords(SourceInventoryContext& g
         inventoryFamily = "MLEADERSTYLE carrier coverage";
         return reject();
     }
+    return indexExtensionGraphStyleResourceRecords(graphContext);
+}
+
+template<typename SourceInventoryContext>
+bool dx_iface::indexExtensionGraphStyleResourceRecords(SourceInventoryContext& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& tableStyleExtensionOwners = std::get<58>(sourceInventoryState);
+    auto& data = std::get<0>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& visualStyles = std::get<22>(sourceInventoryState);
+    auto& rawVisualStyles = std::get<23>(sourceInventoryState);
+    auto& tableStyles = std::get<24>(sourceInventoryState);
+    auto& rawTableStyles = std::get<25>(sourceInventoryState);
+    auto& cellStyleMaps = std::get<26>(sourceInventoryState);
+    auto& cellStyleMapDxfBaselines = std::get<27>(sourceInventoryState);
+    auto& rawCellStyleMaps = std::get<28>(sourceInventoryState);
+    auto& rawCellStyleMapDxfBaselines = std::get<29>(sourceInventoryState);
+    auto& detailViewStyles = std::get<30>(sourceInventoryState);
+    auto& rawDetailViewStyles = std::get<31>(sourceInventoryState);
+    auto& sectionViewStyles = std::get<32>(sourceInventoryState);
+    auto& rawSectionViewStyles = std::get<33>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
     inventoryFamily = "VISUALSTYLE records";
     for (const DRW_VisualStyle& style : data->visualStyles) {
         if (!examineSourceRecord())

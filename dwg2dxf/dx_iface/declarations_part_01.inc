@@ -910,6 +910,8 @@
     template<typename SourceInventoryContext>
     bool indexExtensionGraphNamedResourceRecords(SourceInventoryContext& graphContext);
     template<typename SourceInventoryContext>
+    bool indexExtensionGraphStyleResourceRecords(SourceInventoryContext& graphContext);
+    template<typename SourceInventoryContext>
     bool indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryContext& graphContext);
     template<typename GraphContext>
     bool validateExtensionGraphXRecordOutputReferences(GraphContext& graphContext);
