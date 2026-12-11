@@ -1,0 +1,45 @@
+# P5.4 DWG count-fixture helper traceability
+
+## Scope and retained controls
+
+Commit `ffccf64375c73f0d7957052de330f1fb938051dd` replaced duplicate `reference` and `appendBits` fixture helpers in five AC1024 count-security drivers with `tests/support/dwg_count_fixture_wire.h`; its parent is `5b68fd5dcd9f860eea75b5be37abc1fad9601ec5`. The shared helper and all five driver files remain unchanged at audit head `60d79e03eaa3a4b70c22a9eb34c7d546b7d121ee`. No CTest registration was removed.
+
+The five prior `reference` and `appendBits` bodies match the shared implementations byte-for-byte. In each driver, removing those bodies and adding the shared include reconstructs the committed source exactly apart from one boundary blank line. Thus the per-driver fixtures and assertion order remain intact. `reference` retains null-reference role selection, the 32- and 64-bit values and encoded byte count; `appendBits` preserves source bit order and count.
+
+| Retained registered CTest | Retained generated profile and control |
+|---|---|
+| `libdxfrw_security_ac1024_table_geometry_cell_count` | Valid 1×1 and complete 73×137 over-limit geometry, handle stream, independent prefix/body check, refusal/reset and same-instance retry. |
+| `libdxfrw_security_ac1024_spatial_filter_point_count` | Valid four-point and complete 10,001-point over-limit body, independent prefix check, refusal/reset and retry. The Release prefix check fails before the refusal check, as described below. |
+| `libdxfrw_security_ac1024_dictionary_item_count` | Valid one-entry and complete 100,001-entry body and handle run, independent prefix check, refusal/reset and retry. |
+| `libdxfrw_security_ac1024_field_list_count` | Valid and complete 100,001-entry FIELDLIST body and handle run, refusal/reset and retry. |
+| `libdxfrw_security_ac1024_sort_ents_table_count` | Valid and complete 100,001-entry SORTENTSTABLE body and handle run, refusal/reset and retry. |
+
+These locally generated controls are parser/fixture evidence, not independent producer witnesses. Their shared helper does not replace their distinct count offsets or assertions.
+
+The source comparison can be repeated from a checkout containing both revisions:
+
+```python
+import re, subprocess
+get = lambda rev, p: subprocess.check_output(["git", "show", rev + ":" + p], text=True)
+rev = "ffccf6437"
+h = get(rev, "tests/support/dwg_count_fixture_wire.h")
+shared = h[h.index("dwgHandle reference("):h.index("\n} // namespace")].rstrip()
+for stem in ("table_geometry_cell", "spatial_filter_point", "dictionary_item",
+             "field_list", "sort_ents_table"):
+    path = "tests/dwg_" + stem + "_count_security_tests.cpp"
+    before, after = get(rev + "^", path), get(rev, path)
+    block = re.search(r"dwgHandle reference\(.*?\n}\n\nvoid appendBits\(.*?\n}\n", before, re.S)
+    assert block and block.group().rstrip() == shared
+    after = after.replace('#include "support/dwg_count_fixture_wire.h"\n', '', 1)
+    without = before[:block.start()] + before[block.end():]
+    without_blank = before[:block.start()] + before[block.end()+1:]
+    assert after in (without, without_blank)
+```
+
+## Validation, mutation and limitations
+
+The recorded Debug ASan/UBSan run passed all five CTests (`/private/tmp/pr106-count-fixture-asan-ctest.log`, SHA-256 `d3544ef2b200d2fd980b94037710dadf56eaf656e57906117808caf20d8a764b`). The Release run passed four of five; SPATIAL_FILTER failed its independent prefix probe before the limit/refusal assertion (normal log SHA-256 `afa3a4742d54fb98c3a68f66450b6244329c51789d14134e9ccddfca8b97ebe0`). The pre-refactor SPATIAL_FILTER test source reproduced the same prefix failure against the same Release core (original-source log SHA-256 `80759f8717e7e01f55a7c10a97cd447cfa6459dac81153cbade9b4dc2da69d80`).
+
+The earlier isolated resource-cap mutations made the four otherwise passing suites fail their refusal/reset checks. The mutant CTest log SHA-256 is `bf37698b8d24d5a84bf3c507dd57e2b41a612bf1fd1db4fc35632c47cc2137eb`; the restored run returned to four passes and the same SPATIAL_FILTER prefix failure (restored log SHA-256 `077896ad696438ce65b549abe843e6f5e4664cd21cc56b2458068623320d98a1`). The fifth mutant failure was the same earlier prefix failure and is not evidence that its count guard was mutation-tested. The exact mutation diffs were not preserved in the inspected logs. Temporary logs are not committed and may disappear.
+
+Those disposable parser-body mutations were made **before** the repository-required ODA specification review, an oversight. The parser files were restored byte-for-byte and forcibly rebuilt; ODA v5.4.1 §§20.4.44, 20.4.77, 20.4.93, 20.4.103 and 20.4.94 were read afterward, as recorded in the plan. This audit did not perform any parser mutation or test. The Release SPATIAL_FILTER prefix failure, independent wire qualification and any further count-guard mutation proof remain open.
