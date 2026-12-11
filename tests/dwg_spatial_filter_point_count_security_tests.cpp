@@ -57,6 +57,7 @@ struct SpatialFilterObject {
     std::uint32_t pointCount {0u};
     std::uint64_t bodyEndBit {0u};
     std::uint64_t handleStartBit {0u};
+    std::vector<DRW_Coord> expectedPoints;
 };
 
 DRW_Coord pointAt(std::uint32_t index, std::uint32_t pointCount) {
@@ -84,10 +85,15 @@ SpatialFilterObject makeSpatialFilter(std::uint32_t pointCount) {
     dwgBufferW object;
     dwgBufferW body;
     dwgBufferW handles;
+    SpatialFilterObject result;
+    result.expectedPoints.reserve(pointCount);
 
     body.putBitShort(static_cast<std::int32_t>(pointCount));
     for (std::uint32_t index = 0u; index < pointCount; ++index) {
         const DRW_Coord point = pointAt(index, pointCount);
+        // Snapshot the values actually encoded: optimized trig recomputation can
+        // round differently and cause a false failure in the exact wire check.
+        result.expectedPoints.push_back(point);
         body.putRawDouble(point.x);
         body.putRawDouble(point.y);
     }
@@ -113,7 +119,6 @@ SpatialFilterObject makeSpatialFilter(std::uint32_t pointCount) {
     handles.putHandle(reference(DRW::DwgNullReference, 0u)); // parent
     handles.alignToByte();
 
-    SpatialFilterObject result;
     result.handleBits = static_cast<std::uint32_t>(handles.bitCount());
     result.pointCount = pointCount;
     result.bodyEndBit = bodyEndBit;
@@ -151,6 +156,7 @@ bool inspectPointsAndHandles(const SpatialFilterObject& source,
         static_cast<std::uint64_t>(source.pointCount) * 128u;
     if (!body.isGood() || count != static_cast<std::int32_t>(kPointCountGuard + 1u)
         || source.pointCount != kPointCountGuard + 1u
+        || source.expectedPoints.size() != source.pointCount
         || countEndBit >= source.bodyEndBit
         || source.bodyEndBit - countEndBit < minimumPointBits
         || remainingBytes < static_cast<std::uint64_t>(source.pointCount) * 16u
@@ -162,7 +168,7 @@ bool inspectPointsAndHandles(const SpatialFilterObject& source,
     for (std::uint32_t index = 0u; index < source.pointCount; ++index) {
         const double x = body.getRawDouble();
         const double y = body.getRawDouble();
-        const DRW_Coord expected = pointAt(index, source.pointCount);
+        const DRW_Coord& expected = source.expectedPoints[index];
         if (!body.isGood() || x != expected.x || y != expected.y)
             return false;
     }
