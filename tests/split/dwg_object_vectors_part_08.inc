@@ -1,5 +1,5 @@
 namespace {
-bool testR2007TableCellTypeReaderAc1021Vectors(
+bool testAc1018AndAc1021TableBasicCells(
         TestContext& t, TableDwgCodecProbe& table) {
     R2007TableFrame ac1018VisibleTopBorderFrame;
     const bool ac1018VisibleTopBorderBuilt = makeR2007TableFrame(
@@ -187,6 +187,10 @@ bool testR2007TableCellTypeReaderAc1021Vectors(
                  && cursorBit(blockInput) == blockFrame.tableDataEndBit,
              "known AC1021 TABLE block cell remains supported after generated read");
 
+    return true;
+}
+
+void testAc1021TableReferenceRoleVectors(TestContext& t) {
     const auto buildAc1021ValueAndStyleHandleFrame = [](
             R2007TableFrame& frame, std::uint8_t valueHandleRole) {
         return makeR2007TableFrame(
@@ -393,6 +397,14 @@ bool testR2007TableCellTypeReaderAc1021Vectors(
              "AC1021 TABLE rejects a non-hard-pointer TABLESTYLE handle atomically");
     t.expect(correctedBaseReferencesMatch,
              "AC1021 TABLE accepts corrected BlockRecord/TABLESTYLE hard pointers on same-object retry");
+
+}
+
+bool testR2007TableCellTypeReaderAc1021Vectors(
+        TestContext& t, TableDwgCodecProbe& table) {
+    if (!testAc1018AndAc1021TableBasicCells(t, table))
+        return false;
+    testAc1021TableReferenceRoleVectors(t);
 
     R2007TableFrame cellColorOverrideFrame;
     const bool cellColorOverrideBuilt = makeR2007TableFrame(

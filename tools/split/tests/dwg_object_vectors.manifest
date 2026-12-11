@@ -3,6 +3,9 @@ baseline: 2a77a77850e8160187d0800da4ec979a8c2de538
 refactored: testR2007TableCellTypeReaderScalarAndCellVectors
 refactored: testAc1018TableScalarMaskVectors
 refactored: testAc1018TableRowStyleVectors
+refactored: testR2007TableCellTypeReaderAc1021Vectors
+refactored: testAc1018AndAc1021TableBasicCells
+refactored: testAc1021TableReferenceRoleVectors
 prelude: 0
 limit: 2500
 refactored: main
