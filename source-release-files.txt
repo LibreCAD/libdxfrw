@@ -240,6 +240,7 @@ metrics/p5-hatch-boundary-dedup-traceability.md
 metrics/p5-header-output-fixture-dedup-traceability.md
 metrics/p5-line-circle-encoder-dedup-traceability.md
 metrics/p5-polyline-membership-dedup-traceability.md
+metrics/p5-view-vport-ucs-allocation-dedup-traceability.md
 metrics/p5-xrecord-callback-dedup-traceability.md
 source-release-files.am
 source-release-files.txt
