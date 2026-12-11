@@ -18,6 +18,9 @@ refactored: testMLeaderForegroundAndFlaggedColorProfiles
 refactored: testR2007TableCellTypeReaderCommonAppDataVectors
 refactored: testTableCommonEntityPreflightProfiles
 refactored: testTableContentPreflightProfiles
+refactored: checkLineCircleDwgEncodeAllocationRollback
+refactored: testLineDwgEncodeAllocationRollback
+refactored: testCircleDwgEncodeAllocationRollback
 prelude: 0
 limit: 2500
 refactored: main
