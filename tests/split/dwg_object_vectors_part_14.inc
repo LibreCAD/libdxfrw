@@ -1,4 +1,416 @@
 namespace {
+void testMLeaderStyleCmcRetainedVariants(
+        TestContext& t, DRW_TextCodec& codec,
+        const MLeaderStyleCodecProbe& source) {
+    MLeaderStyleCodecProbe flaggedEmpty = source;
+    flaggedEmpty.leaderColorName.clear();
+    dwgBufferW emptyBody(&codec), emptyStrings(&codec), emptyHandles(&codec);
+    const bool emptyEncoded = flaggedEmpty.encodeDwg(
+        DRW::AC1024, &emptyBody, &emptyStrings, &emptyHandles);
+    MLeaderStyleFrame emptyFrame;
+    const bool emptyFramed = emptyEncoded && makeMLeaderStyleFrame(
+        DRW::AC1024, flaggedEmpty, emptyBody, emptyStrings, emptyHandles,
+        emptyFrame);
+    t.expect(emptyFramed,
+             "flagged-empty MLEADERSTYLE CMC name frame builds");
+    if (emptyFramed) {
+        dwgBuffer emptyInput(emptyFrame.bytes.data(), emptyFrame.bytes.size(),
+                             &codec);
+        MLeaderStyleCodecProbe emptyParsed;
+        const bool emptyRead = emptyParsed.parseDwg(
+            DRW::AC1024, &emptyInput, emptyFrame.handleBits);
+        t.expect(emptyRead && emptyInput.isGood()
+                     && emptyParsed.leaderColorName.empty()
+                     && emptyParsed.leaderColorBookName
+                         == flaggedEmpty.leaderColorBookName
+                     && emptyParsed.leaderColorDwgFlags == 3u
+                     && emptyParsed.leaderColorDwgIndex == 0u
+                     && emptyParsed.leaderColorDwgMetadataPresent
+                     && emptyParsed.leaderLineWeight
+                         == flaggedEmpty.leaderLineWeight
+                     && emptyParsed.parentHandle
+                         == flaggedEmpty.parentHandle,
+                 "MLEADERSTYLE preserves a flagged-empty name and adjacent fields");
+        if (emptyRead) {
+            MLeaderStyleCodecProbe emptyCopy(emptyParsed);
+            MLeaderStyleCodecProbe emptyAssignment;
+            emptyAssignment = emptyParsed;
+            t.expect(emptyCopy.leaderColorDwgFlags == 3u
+                         && emptyCopy.leaderColorName.empty()
+                         && emptyAssignment.leaderColorDwgFlags == 3u
+                         && emptyAssignment.leaderColorName.empty(),
+                     "MLEADERSTYLE copy and assignment preserve flagged-empty CMC state");
+            dwgBufferW rewriteBody(&codec), rewriteStrings(&codec),
+                rewriteHandles(&codec);
+            const bool rewritten = emptyAssignment.encodeDwg(
+                DRW::AC1024, &rewriteBody, &rewriteStrings,
+                &rewriteHandles);
+            dwgBuffer rewrittenWire(rewriteBody.data().data(),
+                                    rewriteBody.size(), &codec);
+            (void)rewrittenWire.getBitShort();
+            (void)rewrittenWire.getBitShort();
+            (void)rewrittenWire.getBitShort();
+            (void)rewrittenWire.getBitShort();
+            (void)rewrittenWire.getBitLong();
+            (void)rewrittenWire.getBitDouble();
+            (void)rewrittenWire.getBitDouble();
+            (void)rewrittenWire.getBitShort();
+            const std::uint16_t rewrittenIndex = rewrittenWire.getBitShort();
+            (void)rewrittenWire.getBitLong();
+            const std::uint8_t rewrittenFlags = rewrittenWire.getRawChar8();
+            t.expect(rewritten && rewrittenWire.isGood()
+                         && rewrittenIndex == 0u && rewrittenFlags == 3u,
+                     "MLEADERSTYLE DWG rewrite retains flagged-empty name bit");
+        }
+    }
+
+    MLeaderStyleCodecProbe nonzeroIndex = source;
+    dwgBufferW indexBody(&codec), indexStrings(&codec), indexHandles(&codec);
+    bool indexEncoded = nonzeroIndex.encodeDwg(
+        DRW::AC1024, &indexBody, &indexStrings, &indexHandles);
+    indexEncoded = indexEncoded && mutateMLeaderStyleLeaderCmc(
+        indexBody, &codec, true, 256u,
+        nonzeroIndex.leaderColorDwgFlags);
+    MLeaderStyleFrame indexFrame;
+    const bool indexFramed = indexEncoded && makeMLeaderStyleFrame(
+        DRW::AC1024, nonzeroIndex, indexBody, indexStrings, indexHandles,
+        indexFrame);
+    t.expect(indexFramed,
+             "generated nonzero-index MLEADERSTYLE frame builds");
+    if (indexFramed) {
+        dwgBuffer indexInput(indexFrame.bytes.data(), indexFrame.bytes.size(),
+                             &codec);
+        MLeaderStyleCodecProbe indexParsed;
+        const bool indexRead = indexParsed.parseDwg(
+            DRW::AC1024, &indexInput, indexFrame.handleBits);
+        t.expect(indexRead && indexInput.isGood()
+                     && indexParsed.leaderColorDwgIndex == 256u
+                     && indexParsed.leaderColorDwgFlags
+                         == source.leaderColorDwgFlags
+                     && indexParsed.leaderLineWeight
+                         == source.leaderLineWeight
+                     && indexParsed.parentHandle == source.parentHandle,
+                 "MLEADERSTYLE parser retains nonzero reserved index without losing alignment");
+        dwgBufferW rejectedBody(&codec), rejectedStrings(&codec),
+            rejectedHandles(&codec);
+        const bool indexReplayed = indexParsed.encodeDwg(
+            DRW::AC1024, &rejectedBody, &rejectedStrings,
+            &rejectedHandles);
+        t.expect(!indexReplayed && rejectedBody.bitCount() == 0u
+                     && rejectedStrings.bitCount() == 0u
+                     && rejectedHandles.bitCount() == 0u,
+                 "MLEADERSTYLE refuses retained nonzero reserved index before output");
+    }
+
+    MLeaderStyleCodecProbe unknownFlags = source;
+    unknownFlags.leaderColorName.clear();
+    unknownFlags.leaderColorBookName.clear();
+    unknownFlags.leaderColorDwgFlags = 0u;
+    unknownFlags.leaderColorDwgMetadataPresent = true;
+    dwgBufferW flagsBody(&codec), flagsStrings(&codec), flagsHandles(&codec);
+    bool flagsEncoded = unknownFlags.encodeDwg(
+        DRW::AC1024, &flagsBody, &flagsStrings, &flagsHandles);
+    flagsEncoded = flagsEncoded && mutateMLeaderStyleLeaderCmc(
+        flagsBody, &codec, false, 0u, 0x80u);
+    MLeaderStyleFrame flagsFrame;
+    const bool flagsFramed = flagsEncoded && makeMLeaderStyleFrame(
+        DRW::AC1024, unknownFlags, flagsBody, flagsStrings, flagsHandles,
+        flagsFrame);
+    t.expect(flagsFramed,
+             "generated unknown-flags MLEADERSTYLE frame builds");
+    if (flagsFramed) {
+        dwgBuffer flagsInput(flagsFrame.bytes.data(), flagsFrame.bytes.size(),
+                             &codec);
+        MLeaderStyleCodecProbe flagsParsed;
+        const bool flagsRead = flagsParsed.parseDwg(
+            DRW::AC1024, &flagsInput, flagsFrame.handleBits);
+        t.expect(flagsRead && flagsInput.isGood()
+                     && flagsParsed.leaderColorDwgFlags == 0x80u
+                     && flagsParsed.leaderColorDwgIndex == 0u
+                     && flagsParsed.leaderLineWeight
+                         == unknownFlags.leaderLineWeight
+                     && flagsParsed.parentHandle
+                         == unknownFlags.parentHandle,
+                 "MLEADERSTYLE parser retains unknown CMC flags and alignment");
+        dwgBufferW rejectedBody(&codec), rejectedStrings(&codec),
+            rejectedHandles(&codec);
+        const bool flagsReplayed = flagsParsed.encodeDwg(
+            DRW::AC1024, &rejectedBody, &rejectedStrings,
+            &rejectedHandles);
+        t.expect(!flagsReplayed && rejectedBody.bitCount() == 0u
+                     && rejectedStrings.bitCount() == 0u
+                     && rejectedHandles.bitCount() == 0u,
+                 "MLEADERSTYLE refuses retained unknown flags before output");
+    }
+
+}
+
+void testMLeaderStyleCmcValidationAndLifecycle(
+        TestContext& t, DRW_TextCodec& codec) {
+    for (unsigned field = 0; field < 3u; ++field) {
+        DRW_MLeaderStyle invalid;
+        int* scalar = field == 0u ? &invalid.leaderColor
+            : field == 1u ? &invalid.textColor : &invalid.blockColor;
+        std::int32_t* rgb = field == 0u ? &invalid.leaderColorRgb
+            : field == 1u ? &invalid.textColorRgb : &invalid.blockColorRgb;
+        *scalar = 256;
+        *rgb = 0x01000000;
+        dwgBufferW invalidBody(&codec), invalidStrings(&codec),
+            invalidHandles(&codec);
+        const bool invalidEncoded = invalid.encodeDwg(
+            DRW::AC1024, &invalidBody, &invalidStrings, &invalidHandles);
+        t.expect(!invalidEncoded && invalidBody.bitCount() == 0u
+                     && invalidStrings.bitCount() == 0u
+                     && invalidHandles.bitCount() == 0u,
+                 "MLEADERSTYLE refuses out-of-range CMC RGB before output");
+    }
+
+    DRW_MLeaderStyle inconsistent;
+    inconsistent.leaderColor = 7;
+    inconsistent.leaderColorRgb = 0x00123456;
+    dwgBufferW invalidBody(&codec), invalidStrings(&codec), invalidHandles(&codec);
+    const bool inconsistentEncoded = inconsistent.encodeDwg(
+        DRW::AC1024, &invalidBody, &invalidStrings, &invalidHandles);
+    t.expect(!inconsistentEncoded && invalidBody.bitCount() == 0u
+                 && invalidStrings.bitCount() == 0u
+                 && invalidHandles.bitCount() == 0u,
+             "MLEADERSTYLE refuses a non-normalized scalar with CMC RGB");
+
+    MLeaderStyleCodecProbe namedWithoutStrings;
+    namedWithoutStrings.leaderColorName = "cannot-be-placed";
+    dwgBufferW noStringBody(&codec), noStringHandles(&codec);
+    const bool missingStringsEncoded = namedWithoutStrings.encodeDwg(
+        DRW::AC1024, &noStringBody, nullptr, &noStringHandles);
+    t.expect(!missingStringsEncoded && noStringBody.bitCount() == 0u
+                 && noStringHandles.bitCount() == 0u,
+             "MLEADERSTYLE refuses named CMC output without a detached string stream");
+
+    MLeaderStyleCodecProbe invalidScalar;
+    invalidScalar.leaderColor = 257;
+    dwgBufferW scalarBody(&codec), scalarStrings(&codec), scalarHandles(&codec);
+    const bool invalidScalarEncoded = invalidScalar.encodeDwg(
+        DRW::AC1024, &scalarBody, &scalarStrings, &scalarHandles);
+    t.expect(!invalidScalarEncoded && scalarBody.bitCount() == 0u
+                 && scalarStrings.bitCount() == 0u
+                 && scalarHandles.bitCount() == 0u,
+             "MLEADERSTYLE refuses CMC scalar outside the DWG color domain before output");
+
+    struct MLeaderStyleCmcRefs {
+        int* scalar;
+        std::int32_t* rgb;
+        UTF8STRING* name;
+        std::uint8_t* method;
+        std::uint8_t* flags;
+        std::uint16_t* index;
+        bool* metadataPresent;
+    };
+    const auto cmcRefs = [](DRW_MLeaderStyle& style) {
+        return std::array<MLeaderStyleCmcRefs, 3>{{
+            {&style.leaderColor, &style.leaderColorRgb,
+             &style.leaderColorName, &style.leaderColorDwgMethod,
+             &style.leaderColorDwgFlags, &style.leaderColorDwgIndex,
+             &style.leaderColorDwgMetadataPresent},
+            {&style.textColor, &style.textColorRgb, &style.textColorName,
+             &style.textColorDwgMethod, &style.textColorDwgFlags,
+             &style.textColorDwgIndex, &style.textColorDwgMetadataPresent},
+            {&style.blockColor, &style.blockColorRgb, &style.blockColorName,
+             &style.blockColorDwgMethod, &style.blockColorDwgFlags,
+             &style.blockColorDwgIndex, &style.blockColorDwgMetadataPresent}
+        }};
+    };
+    using InvalidCmcMutation = std::function<void(MLeaderStyleCmcRefs&)>;
+    const std::array<InvalidCmcMutation, 6> invalidCmcMutations{{
+        [](MLeaderStyleCmcRefs& color) {
+            *color.metadataPresent = true;
+            *color.index = 1u;
+        },
+        [](MLeaderStyleCmcRefs& color) {
+            *color.metadataPresent = true;
+            *color.flags = 0x80u;
+        },
+        [](MLeaderStyleCmcRefs& color) {
+            *color.metadataPresent = true;
+            *color.name = "not-flagged";
+        },
+        [](MLeaderStyleCmcRefs& color) {
+            *color.scalar = 7;
+            *color.method = dwgColor::FOREGROUND;
+            *color.metadataPresent = true;
+        },
+        [](MLeaderStyleCmcRefs& color) {
+            *color.metadataPresent = true;
+        },
+        [](MLeaderStyleCmcRefs& color) {
+            *color.scalar = 256;
+            *color.method = dwgColor::ACIS;
+            *color.metadataPresent = true;
+        }
+    }};
+    for (unsigned field = 0; field < 3u; ++field) {
+        for (const InvalidCmcMutation& mutation : invalidCmcMutations) {
+            DRW_MLeaderStyle invalidMetadata;
+            MLeaderStyleCmcRefs color = cmcRefs(invalidMetadata)[field];
+            mutation(color);
+            dwgBufferW badBody(&codec), badStrings(&codec), badHandles(&codec);
+            const bool badEncoded = invalidMetadata.encodeDwg(
+                DRW::AC1024, &badBody, &badStrings, &badHandles);
+            t.expect(!badEncoded && badBody.bitCount() == 0u
+                         && badStrings.bitCount() == 0u
+                         && badHandles.bitCount() == 0u,
+                     "MLEADERSTYLE refuses malformed CMC provenance before output for each color slot");
+        }
+    }
+
+    MLeaderStyleCodecProbe flaggedEmptyWithoutStrings;
+    flaggedEmptyWithoutStrings.leaderColor = 0;
+    flaggedEmptyWithoutStrings.leaderColorDwgMethod = dwgColor::BYBLOCK;
+    flaggedEmptyWithoutStrings.leaderColorDwgFlags = 1u;
+    flaggedEmptyWithoutStrings.leaderColorDwgMetadataPresent = true;
+    dwgBufferW noEmptyStringBody(&codec), noEmptyStringHandles(&codec);
+    const bool flaggedEmptyWithoutStreamEncoded =
+        flaggedEmptyWithoutStrings.encodeDwg(
+            DRW::AC1024, &noEmptyStringBody, nullptr,
+            &noEmptyStringHandles);
+    t.expect(!flaggedEmptyWithoutStreamEncoded
+                 && noEmptyStringBody.bitCount() == 0u
+                 && noEmptyStringHandles.bitCount() == 0u,
+             "MLEADERSTYLE requires detached strings even for flagged-empty CMC names");
+
+    DRW_MLeaderStyle copySource;
+    copySource.leaderColorName = "copy-leader";
+    copySource.leaderColorBookName = "copy-leader-book";
+    copySource.textColorName = "copy-text";
+    copySource.blockColorBookName = "copy-block-book";
+    copySource.leaderColorDwgMethod = dwgColor::BYLAYER;
+    copySource.textColorDwgMethod = dwgColor::ACIS;
+    copySource.blockColorDwgMethod = dwgColor::RGB;
+    copySource.leaderColorDwgFlags = 3u;
+    copySource.leaderColorDwgIndex = 0u;
+    copySource.leaderColorDwgMetadataPresent = true;
+    copySource.textColorDwgFlags = 1u;
+    copySource.textColorDwgIndex = 0u;
+    copySource.textColorDwgMetadataPresent = true;
+    copySource.blockColorDwgFlags = 2u;
+    copySource.blockColorDwgIndex = 0u;
+    copySource.blockColorDwgMetadataPresent = true;
+    DRW_MLeaderStyle copied(copySource);
+    DRW_MLeaderStyle assigned;
+    assigned = copySource;
+    const bool namesCopied = copied.leaderColorName
+            == copySource.leaderColorName
+        && copied.leaderColorBookName == copySource.leaderColorBookName
+        && copied.textColorName == copySource.textColorName
+        && copied.blockColorBookName == copySource.blockColorBookName
+        && assigned.leaderColorName == copySource.leaderColorName
+        && assigned.leaderColorBookName == copySource.leaderColorBookName
+        && assigned.textColorName == copySource.textColorName
+        && assigned.blockColorBookName == copySource.blockColorBookName
+        && copied.leaderColorDwgMethod
+            == copySource.leaderColorDwgMethod
+        && copied.textColorDwgMethod == copySource.textColorDwgMethod
+        && copied.blockColorDwgMethod == copySource.blockColorDwgMethod
+        && assigned.leaderColorDwgMethod
+            == copySource.leaderColorDwgMethod
+        && assigned.textColorDwgMethod == copySource.textColorDwgMethod
+        && assigned.blockColorDwgMethod == copySource.blockColorDwgMethod
+        && copied.leaderColorDwgFlags == copySource.leaderColorDwgFlags
+        && copied.leaderColorDwgIndex == copySource.leaderColorDwgIndex
+        && copied.leaderColorDwgMetadataPresent
+        && copied.textColorDwgFlags == copySource.textColorDwgFlags
+        && copied.textColorDwgIndex == copySource.textColorDwgIndex
+        && copied.textColorDwgMetadataPresent
+        && copied.blockColorDwgFlags == copySource.blockColorDwgFlags
+        && copied.blockColorDwgIndex == copySource.blockColorDwgIndex
+        && copied.blockColorDwgMetadataPresent
+        && assigned.leaderColorDwgFlags == copySource.leaderColorDwgFlags
+        && assigned.leaderColorDwgIndex == copySource.leaderColorDwgIndex
+        && assigned.leaderColorDwgMetadataPresent
+        && assigned.textColorDwgFlags == copySource.textColorDwgFlags
+        && assigned.textColorDwgIndex == copySource.textColorDwgIndex
+        && assigned.textColorDwgMetadataPresent
+        && assigned.blockColorDwgFlags == copySource.blockColorDwgFlags
+        && assigned.blockColorDwgIndex == copySource.blockColorDwgIndex
+        && assigned.blockColorDwgMetadataPresent;
+    assigned.reset();
+    t.expect(namesCopied && assigned.leaderColorName.empty()
+                 && assigned.leaderColorBookName.empty()
+                 && assigned.textColorName.empty()
+                 && assigned.blockColorBookName.empty()
+                 && assigned.leaderColorDwgMethod == 0
+                 && assigned.textColorDwgMethod == 0
+                 && assigned.blockColorDwgMethod == 0
+                 && assigned.leaderColorDwgFlags == 0u
+                 && assigned.leaderColorDwgIndex == 0u
+                 && !assigned.leaderColorDwgMetadataPresent
+                 && assigned.textColorDwgFlags == 0u
+                 && assigned.textColorDwgIndex == 0u
+                 && !assigned.textColorDwgMetadataPresent
+                 && assigned.blockColorDwgFlags == 0u
+                 && assigned.blockColorDwgIndex == 0u
+                 && !assigned.blockColorDwgMetadataPresent,
+             "MLEADERSTYLE color names survive copy/assignment and clear on reset");
+
+    DRW_MLeaderStyle legacy;
+    legacy.leaderColor = legacy.textColor = legacy.blockColor = 256;
+    legacy.leaderColorRgb = 0x00123456;
+    dwgBufferW legacyBody(&codec), legacyStrings(&codec), legacyHandles(&codec);
+    const bool legacyEncoded = legacy.encodeDwg(
+        DRW::AC1015, &legacyBody, &legacyStrings, &legacyHandles);
+    t.expect(!legacyEncoded && legacyBody.bitCount() == 0u
+                 && legacyStrings.bitCount() == 0u
+                 && legacyHandles.bitCount() == 0u,
+             "pre-R2004 MLEADERSTYLE refuses unrepresentable RGB");
+
+    MLeaderStyleCodecProbe dxfEdited;
+    dxfEdited.leaderColorRgb = 0x00112233;
+    dxfEdited.leaderColorName = "old-leader";
+    dxfEdited.leaderColorBookName = "old-book";
+    dxfEdited.leaderColorDwgMethod = dwgColor::RGB;
+    dxfEdited.leaderColorDwgFlags = 3u;
+    dxfEdited.leaderColorDwgMetadataPresent = true;
+    dxfEdited.textColorRgb = 0x00445566;
+    dxfEdited.textColorName = "old-text";
+    dxfEdited.textColorDwgMethod = dwgColor::RGB;
+    dxfEdited.textColorDwgFlags = 1u;
+    dxfEdited.textColorDwgMetadataPresent = true;
+    dxfEdited.blockColorRgb = 0x00778899;
+    dxfEdited.blockColorBookName = "old-block-book";
+    dxfEdited.blockColorDwgMethod = dwgColor::RGB;
+    dxfEdited.blockColorDwgFlags = 2u;
+    dxfEdited.blockColorDwgMetadataPresent = true;
+    std::istringstream scalarDxf("91\n7\n93\n42\n94\n0\n");
+    std::unique_ptr<dxfReader> scalarReader =
+        std::make_unique<dxfReaderAscii>(&scalarDxf);
+    bool allDxfColorsParsed = true;
+    for (unsigned field = 0; field < 3u; ++field) {
+        int code = 0;
+        allDxfColorsParsed = allDxfColorsParsed
+            && scalarReader->readRec(&code)
+            && dxfEdited.parseCode(code, scalarReader);
+    }
+    t.expect(allDxfColorsParsed
+                 && dxfEdited.leaderColor == 7
+                 && dxfEdited.leaderColorRgb == -1
+                 && dxfEdited.leaderColorName.empty()
+                 && dxfEdited.leaderColorBookName.empty()
+                 && dxfEdited.leaderColorDwgMethod == 0u
+                 && dxfEdited.leaderColorDwgFlags == 0u
+                 && !dxfEdited.leaderColorDwgMetadataPresent
+                 && dxfEdited.textColor == 42
+                 && dxfEdited.textColorRgb == -1
+                 && dxfEdited.textColorName.empty()
+                 && dxfEdited.textColorDwgMethod == 0u
+                 && dxfEdited.textColorDwgFlags == 0u
+                 && !dxfEdited.textColorDwgMetadataPresent
+                 && dxfEdited.blockColor == 0
+                 && dxfEdited.blockColorRgb == -1
+                 && dxfEdited.blockColorBookName.empty()
+                 && dxfEdited.blockColorDwgMethod == 0u
+                 && dxfEdited.blockColorDwgFlags == 0u
+                 && !dxfEdited.blockColorDwgMetadataPresent,
+             "MLEADERSTYLE DXF scalar edits clear only the affected DWG CMC provenance");
+}
+
 void testMLeaderStyleCmcRgbRetention(TestContext& t) {
     MLeaderStyleCodecProbe source;
     source.contentType = 2;
@@ -289,409 +701,8 @@ void testMLeaderStyleCmcRgbRetention(TestContext& t) {
         }
     }
 
-    MLeaderStyleCodecProbe flaggedEmpty = source;
-    flaggedEmpty.leaderColorName.clear();
-    dwgBufferW emptyBody(&codec), emptyStrings(&codec), emptyHandles(&codec);
-    const bool emptyEncoded = flaggedEmpty.encodeDwg(
-        DRW::AC1024, &emptyBody, &emptyStrings, &emptyHandles);
-    MLeaderStyleFrame emptyFrame;
-    const bool emptyFramed = emptyEncoded && makeMLeaderStyleFrame(
-        DRW::AC1024, flaggedEmpty, emptyBody, emptyStrings, emptyHandles,
-        emptyFrame);
-    t.expect(emptyFramed,
-             "flagged-empty MLEADERSTYLE CMC name frame builds");
-    if (emptyFramed) {
-        dwgBuffer emptyInput(emptyFrame.bytes.data(), emptyFrame.bytes.size(),
-                             &codec);
-        MLeaderStyleCodecProbe emptyParsed;
-        const bool emptyRead = emptyParsed.parseDwg(
-            DRW::AC1024, &emptyInput, emptyFrame.handleBits);
-        t.expect(emptyRead && emptyInput.isGood()
-                     && emptyParsed.leaderColorName.empty()
-                     && emptyParsed.leaderColorBookName
-                         == flaggedEmpty.leaderColorBookName
-                     && emptyParsed.leaderColorDwgFlags == 3u
-                     && emptyParsed.leaderColorDwgIndex == 0u
-                     && emptyParsed.leaderColorDwgMetadataPresent
-                     && emptyParsed.leaderLineWeight
-                         == flaggedEmpty.leaderLineWeight
-                     && emptyParsed.parentHandle
-                         == flaggedEmpty.parentHandle,
-                 "MLEADERSTYLE preserves a flagged-empty name and adjacent fields");
-        if (emptyRead) {
-            MLeaderStyleCodecProbe emptyCopy(emptyParsed);
-            MLeaderStyleCodecProbe emptyAssignment;
-            emptyAssignment = emptyParsed;
-            t.expect(emptyCopy.leaderColorDwgFlags == 3u
-                         && emptyCopy.leaderColorName.empty()
-                         && emptyAssignment.leaderColorDwgFlags == 3u
-                         && emptyAssignment.leaderColorName.empty(),
-                     "MLEADERSTYLE copy and assignment preserve flagged-empty CMC state");
-            dwgBufferW rewriteBody(&codec), rewriteStrings(&codec),
-                rewriteHandles(&codec);
-            const bool rewritten = emptyAssignment.encodeDwg(
-                DRW::AC1024, &rewriteBody, &rewriteStrings,
-                &rewriteHandles);
-            dwgBuffer rewrittenWire(rewriteBody.data().data(),
-                                    rewriteBody.size(), &codec);
-            (void)rewrittenWire.getBitShort();
-            (void)rewrittenWire.getBitShort();
-            (void)rewrittenWire.getBitShort();
-            (void)rewrittenWire.getBitShort();
-            (void)rewrittenWire.getBitLong();
-            (void)rewrittenWire.getBitDouble();
-            (void)rewrittenWire.getBitDouble();
-            (void)rewrittenWire.getBitShort();
-            const std::uint16_t rewrittenIndex = rewrittenWire.getBitShort();
-            (void)rewrittenWire.getBitLong();
-            const std::uint8_t rewrittenFlags = rewrittenWire.getRawChar8();
-            t.expect(rewritten && rewrittenWire.isGood()
-                         && rewrittenIndex == 0u && rewrittenFlags == 3u,
-                     "MLEADERSTYLE DWG rewrite retains flagged-empty name bit");
-        }
-    }
-
-    MLeaderStyleCodecProbe nonzeroIndex = source;
-    dwgBufferW indexBody(&codec), indexStrings(&codec), indexHandles(&codec);
-    bool indexEncoded = nonzeroIndex.encodeDwg(
-        DRW::AC1024, &indexBody, &indexStrings, &indexHandles);
-    indexEncoded = indexEncoded && mutateMLeaderStyleLeaderCmc(
-        indexBody, &codec, true, 256u,
-        nonzeroIndex.leaderColorDwgFlags);
-    MLeaderStyleFrame indexFrame;
-    const bool indexFramed = indexEncoded && makeMLeaderStyleFrame(
-        DRW::AC1024, nonzeroIndex, indexBody, indexStrings, indexHandles,
-        indexFrame);
-    t.expect(indexFramed,
-             "generated nonzero-index MLEADERSTYLE frame builds");
-    if (indexFramed) {
-        dwgBuffer indexInput(indexFrame.bytes.data(), indexFrame.bytes.size(),
-                             &codec);
-        MLeaderStyleCodecProbe indexParsed;
-        const bool indexRead = indexParsed.parseDwg(
-            DRW::AC1024, &indexInput, indexFrame.handleBits);
-        t.expect(indexRead && indexInput.isGood()
-                     && indexParsed.leaderColorDwgIndex == 256u
-                     && indexParsed.leaderColorDwgFlags
-                         == source.leaderColorDwgFlags
-                     && indexParsed.leaderLineWeight
-                         == source.leaderLineWeight
-                     && indexParsed.parentHandle == source.parentHandle,
-                 "MLEADERSTYLE parser retains nonzero reserved index without losing alignment");
-        dwgBufferW rejectedBody(&codec), rejectedStrings(&codec),
-            rejectedHandles(&codec);
-        const bool indexReplayed = indexParsed.encodeDwg(
-            DRW::AC1024, &rejectedBody, &rejectedStrings,
-            &rejectedHandles);
-        t.expect(!indexReplayed && rejectedBody.bitCount() == 0u
-                     && rejectedStrings.bitCount() == 0u
-                     && rejectedHandles.bitCount() == 0u,
-                 "MLEADERSTYLE refuses retained nonzero reserved index before output");
-    }
-
-    MLeaderStyleCodecProbe unknownFlags = source;
-    unknownFlags.leaderColorName.clear();
-    unknownFlags.leaderColorBookName.clear();
-    unknownFlags.leaderColorDwgFlags = 0u;
-    unknownFlags.leaderColorDwgMetadataPresent = true;
-    dwgBufferW flagsBody(&codec), flagsStrings(&codec), flagsHandles(&codec);
-    bool flagsEncoded = unknownFlags.encodeDwg(
-        DRW::AC1024, &flagsBody, &flagsStrings, &flagsHandles);
-    flagsEncoded = flagsEncoded && mutateMLeaderStyleLeaderCmc(
-        flagsBody, &codec, false, 0u, 0x80u);
-    MLeaderStyleFrame flagsFrame;
-    const bool flagsFramed = flagsEncoded && makeMLeaderStyleFrame(
-        DRW::AC1024, unknownFlags, flagsBody, flagsStrings, flagsHandles,
-        flagsFrame);
-    t.expect(flagsFramed,
-             "generated unknown-flags MLEADERSTYLE frame builds");
-    if (flagsFramed) {
-        dwgBuffer flagsInput(flagsFrame.bytes.data(), flagsFrame.bytes.size(),
-                             &codec);
-        MLeaderStyleCodecProbe flagsParsed;
-        const bool flagsRead = flagsParsed.parseDwg(
-            DRW::AC1024, &flagsInput, flagsFrame.handleBits);
-        t.expect(flagsRead && flagsInput.isGood()
-                     && flagsParsed.leaderColorDwgFlags == 0x80u
-                     && flagsParsed.leaderColorDwgIndex == 0u
-                     && flagsParsed.leaderLineWeight
-                         == unknownFlags.leaderLineWeight
-                     && flagsParsed.parentHandle
-                         == unknownFlags.parentHandle,
-                 "MLEADERSTYLE parser retains unknown CMC flags and alignment");
-        dwgBufferW rejectedBody(&codec), rejectedStrings(&codec),
-            rejectedHandles(&codec);
-        const bool flagsReplayed = flagsParsed.encodeDwg(
-            DRW::AC1024, &rejectedBody, &rejectedStrings,
-            &rejectedHandles);
-        t.expect(!flagsReplayed && rejectedBody.bitCount() == 0u
-                     && rejectedStrings.bitCount() == 0u
-                     && rejectedHandles.bitCount() == 0u,
-                 "MLEADERSTYLE refuses retained unknown flags before output");
-    }
-
-    for (unsigned field = 0; field < 3u; ++field) {
-        DRW_MLeaderStyle invalid;
-        int* scalar = field == 0u ? &invalid.leaderColor
-            : field == 1u ? &invalid.textColor : &invalid.blockColor;
-        std::int32_t* rgb = field == 0u ? &invalid.leaderColorRgb
-            : field == 1u ? &invalid.textColorRgb : &invalid.blockColorRgb;
-        *scalar = 256;
-        *rgb = 0x01000000;
-        dwgBufferW invalidBody(&codec), invalidStrings(&codec),
-            invalidHandles(&codec);
-        const bool invalidEncoded = invalid.encodeDwg(
-            DRW::AC1024, &invalidBody, &invalidStrings, &invalidHandles);
-        t.expect(!invalidEncoded && invalidBody.bitCount() == 0u
-                     && invalidStrings.bitCount() == 0u
-                     && invalidHandles.bitCount() == 0u,
-                 "MLEADERSTYLE refuses out-of-range CMC RGB before output");
-    }
-
-    DRW_MLeaderStyle inconsistent;
-    inconsistent.leaderColor = 7;
-    inconsistent.leaderColorRgb = 0x00123456;
-    dwgBufferW invalidBody(&codec), invalidStrings(&codec), invalidHandles(&codec);
-    const bool inconsistentEncoded = inconsistent.encodeDwg(
-        DRW::AC1024, &invalidBody, &invalidStrings, &invalidHandles);
-    t.expect(!inconsistentEncoded && invalidBody.bitCount() == 0u
-                 && invalidStrings.bitCount() == 0u
-                 && invalidHandles.bitCount() == 0u,
-             "MLEADERSTYLE refuses a non-normalized scalar with CMC RGB");
-
-    MLeaderStyleCodecProbe namedWithoutStrings;
-    namedWithoutStrings.leaderColorName = "cannot-be-placed";
-    dwgBufferW noStringBody(&codec), noStringHandles(&codec);
-    const bool missingStringsEncoded = namedWithoutStrings.encodeDwg(
-        DRW::AC1024, &noStringBody, nullptr, &noStringHandles);
-    t.expect(!missingStringsEncoded && noStringBody.bitCount() == 0u
-                 && noStringHandles.bitCount() == 0u,
-             "MLEADERSTYLE refuses named CMC output without a detached string stream");
-
-    MLeaderStyleCodecProbe invalidScalar;
-    invalidScalar.leaderColor = 257;
-    dwgBufferW scalarBody(&codec), scalarStrings(&codec), scalarHandles(&codec);
-    const bool invalidScalarEncoded = invalidScalar.encodeDwg(
-        DRW::AC1024, &scalarBody, &scalarStrings, &scalarHandles);
-    t.expect(!invalidScalarEncoded && scalarBody.bitCount() == 0u
-                 && scalarStrings.bitCount() == 0u
-                 && scalarHandles.bitCount() == 0u,
-             "MLEADERSTYLE refuses CMC scalar outside the DWG color domain before output");
-
-    struct MLeaderStyleCmcRefs {
-        int* scalar;
-        std::int32_t* rgb;
-        UTF8STRING* name;
-        std::uint8_t* method;
-        std::uint8_t* flags;
-        std::uint16_t* index;
-        bool* metadataPresent;
-    };
-    const auto cmcRefs = [](DRW_MLeaderStyle& style) {
-        return std::array<MLeaderStyleCmcRefs, 3>{{
-            {&style.leaderColor, &style.leaderColorRgb,
-             &style.leaderColorName, &style.leaderColorDwgMethod,
-             &style.leaderColorDwgFlags, &style.leaderColorDwgIndex,
-             &style.leaderColorDwgMetadataPresent},
-            {&style.textColor, &style.textColorRgb, &style.textColorName,
-             &style.textColorDwgMethod, &style.textColorDwgFlags,
-             &style.textColorDwgIndex, &style.textColorDwgMetadataPresent},
-            {&style.blockColor, &style.blockColorRgb, &style.blockColorName,
-             &style.blockColorDwgMethod, &style.blockColorDwgFlags,
-             &style.blockColorDwgIndex, &style.blockColorDwgMetadataPresent}
-        }};
-    };
-    using InvalidCmcMutation = std::function<void(MLeaderStyleCmcRefs&)>;
-    const std::array<InvalidCmcMutation, 6> invalidCmcMutations{{
-        [](MLeaderStyleCmcRefs& color) {
-            *color.metadataPresent = true;
-            *color.index = 1u;
-        },
-        [](MLeaderStyleCmcRefs& color) {
-            *color.metadataPresent = true;
-            *color.flags = 0x80u;
-        },
-        [](MLeaderStyleCmcRefs& color) {
-            *color.metadataPresent = true;
-            *color.name = "not-flagged";
-        },
-        [](MLeaderStyleCmcRefs& color) {
-            *color.scalar = 7;
-            *color.method = dwgColor::FOREGROUND;
-            *color.metadataPresent = true;
-        },
-        [](MLeaderStyleCmcRefs& color) {
-            *color.metadataPresent = true;
-        },
-        [](MLeaderStyleCmcRefs& color) {
-            *color.scalar = 256;
-            *color.method = dwgColor::ACIS;
-            *color.metadataPresent = true;
-        }
-    }};
-    for (unsigned field = 0; field < 3u; ++field) {
-        for (const InvalidCmcMutation& mutation : invalidCmcMutations) {
-            DRW_MLeaderStyle invalidMetadata;
-            MLeaderStyleCmcRefs color = cmcRefs(invalidMetadata)[field];
-            mutation(color);
-            dwgBufferW badBody(&codec), badStrings(&codec), badHandles(&codec);
-            const bool badEncoded = invalidMetadata.encodeDwg(
-                DRW::AC1024, &badBody, &badStrings, &badHandles);
-            t.expect(!badEncoded && badBody.bitCount() == 0u
-                         && badStrings.bitCount() == 0u
-                         && badHandles.bitCount() == 0u,
-                     "MLEADERSTYLE refuses malformed CMC provenance before output for each color slot");
-        }
-    }
-
-    MLeaderStyleCodecProbe flaggedEmptyWithoutStrings;
-    flaggedEmptyWithoutStrings.leaderColor = 0;
-    flaggedEmptyWithoutStrings.leaderColorDwgMethod = dwgColor::BYBLOCK;
-    flaggedEmptyWithoutStrings.leaderColorDwgFlags = 1u;
-    flaggedEmptyWithoutStrings.leaderColorDwgMetadataPresent = true;
-    dwgBufferW noEmptyStringBody(&codec), noEmptyStringHandles(&codec);
-    const bool flaggedEmptyWithoutStreamEncoded =
-        flaggedEmptyWithoutStrings.encodeDwg(
-            DRW::AC1024, &noEmptyStringBody, nullptr,
-            &noEmptyStringHandles);
-    t.expect(!flaggedEmptyWithoutStreamEncoded
-                 && noEmptyStringBody.bitCount() == 0u
-                 && noEmptyStringHandles.bitCount() == 0u,
-             "MLEADERSTYLE requires detached strings even for flagged-empty CMC names");
-
-    DRW_MLeaderStyle copySource;
-    copySource.leaderColorName = "copy-leader";
-    copySource.leaderColorBookName = "copy-leader-book";
-    copySource.textColorName = "copy-text";
-    copySource.blockColorBookName = "copy-block-book";
-    copySource.leaderColorDwgMethod = dwgColor::BYLAYER;
-    copySource.textColorDwgMethod = dwgColor::ACIS;
-    copySource.blockColorDwgMethod = dwgColor::RGB;
-    copySource.leaderColorDwgFlags = 3u;
-    copySource.leaderColorDwgIndex = 0u;
-    copySource.leaderColorDwgMetadataPresent = true;
-    copySource.textColorDwgFlags = 1u;
-    copySource.textColorDwgIndex = 0u;
-    copySource.textColorDwgMetadataPresent = true;
-    copySource.blockColorDwgFlags = 2u;
-    copySource.blockColorDwgIndex = 0u;
-    copySource.blockColorDwgMetadataPresent = true;
-    DRW_MLeaderStyle copied(copySource);
-    DRW_MLeaderStyle assigned;
-    assigned = copySource;
-    const bool namesCopied = copied.leaderColorName
-            == copySource.leaderColorName
-        && copied.leaderColorBookName == copySource.leaderColorBookName
-        && copied.textColorName == copySource.textColorName
-        && copied.blockColorBookName == copySource.blockColorBookName
-        && assigned.leaderColorName == copySource.leaderColorName
-        && assigned.leaderColorBookName == copySource.leaderColorBookName
-        && assigned.textColorName == copySource.textColorName
-        && assigned.blockColorBookName == copySource.blockColorBookName
-        && copied.leaderColorDwgMethod
-            == copySource.leaderColorDwgMethod
-        && copied.textColorDwgMethod == copySource.textColorDwgMethod
-        && copied.blockColorDwgMethod == copySource.blockColorDwgMethod
-        && assigned.leaderColorDwgMethod
-            == copySource.leaderColorDwgMethod
-        && assigned.textColorDwgMethod == copySource.textColorDwgMethod
-        && assigned.blockColorDwgMethod == copySource.blockColorDwgMethod
-        && copied.leaderColorDwgFlags == copySource.leaderColorDwgFlags
-        && copied.leaderColorDwgIndex == copySource.leaderColorDwgIndex
-        && copied.leaderColorDwgMetadataPresent
-        && copied.textColorDwgFlags == copySource.textColorDwgFlags
-        && copied.textColorDwgIndex == copySource.textColorDwgIndex
-        && copied.textColorDwgMetadataPresent
-        && copied.blockColorDwgFlags == copySource.blockColorDwgFlags
-        && copied.blockColorDwgIndex == copySource.blockColorDwgIndex
-        && copied.blockColorDwgMetadataPresent
-        && assigned.leaderColorDwgFlags == copySource.leaderColorDwgFlags
-        && assigned.leaderColorDwgIndex == copySource.leaderColorDwgIndex
-        && assigned.leaderColorDwgMetadataPresent
-        && assigned.textColorDwgFlags == copySource.textColorDwgFlags
-        && assigned.textColorDwgIndex == copySource.textColorDwgIndex
-        && assigned.textColorDwgMetadataPresent
-        && assigned.blockColorDwgFlags == copySource.blockColorDwgFlags
-        && assigned.blockColorDwgIndex == copySource.blockColorDwgIndex
-        && assigned.blockColorDwgMetadataPresent;
-    assigned.reset();
-    t.expect(namesCopied && assigned.leaderColorName.empty()
-                 && assigned.leaderColorBookName.empty()
-                 && assigned.textColorName.empty()
-                 && assigned.blockColorBookName.empty()
-                 && assigned.leaderColorDwgMethod == 0
-                 && assigned.textColorDwgMethod == 0
-                 && assigned.blockColorDwgMethod == 0
-                 && assigned.leaderColorDwgFlags == 0u
-                 && assigned.leaderColorDwgIndex == 0u
-                 && !assigned.leaderColorDwgMetadataPresent
-                 && assigned.textColorDwgFlags == 0u
-                 && assigned.textColorDwgIndex == 0u
-                 && !assigned.textColorDwgMetadataPresent
-                 && assigned.blockColorDwgFlags == 0u
-                 && assigned.blockColorDwgIndex == 0u
-                 && !assigned.blockColorDwgMetadataPresent,
-             "MLEADERSTYLE color names survive copy/assignment and clear on reset");
-
-    DRW_MLeaderStyle legacy;
-    legacy.leaderColor = legacy.textColor = legacy.blockColor = 256;
-    legacy.leaderColorRgb = 0x00123456;
-    dwgBufferW legacyBody(&codec), legacyStrings(&codec), legacyHandles(&codec);
-    const bool legacyEncoded = legacy.encodeDwg(
-        DRW::AC1015, &legacyBody, &legacyStrings, &legacyHandles);
-    t.expect(!legacyEncoded && legacyBody.bitCount() == 0u
-                 && legacyStrings.bitCount() == 0u
-                 && legacyHandles.bitCount() == 0u,
-             "pre-R2004 MLEADERSTYLE refuses unrepresentable RGB");
-
-    MLeaderStyleCodecProbe dxfEdited;
-    dxfEdited.leaderColorRgb = 0x00112233;
-    dxfEdited.leaderColorName = "old-leader";
-    dxfEdited.leaderColorBookName = "old-book";
-    dxfEdited.leaderColorDwgMethod = dwgColor::RGB;
-    dxfEdited.leaderColorDwgFlags = 3u;
-    dxfEdited.leaderColorDwgMetadataPresent = true;
-    dxfEdited.textColorRgb = 0x00445566;
-    dxfEdited.textColorName = "old-text";
-    dxfEdited.textColorDwgMethod = dwgColor::RGB;
-    dxfEdited.textColorDwgFlags = 1u;
-    dxfEdited.textColorDwgMetadataPresent = true;
-    dxfEdited.blockColorRgb = 0x00778899;
-    dxfEdited.blockColorBookName = "old-block-book";
-    dxfEdited.blockColorDwgMethod = dwgColor::RGB;
-    dxfEdited.blockColorDwgFlags = 2u;
-    dxfEdited.blockColorDwgMetadataPresent = true;
-    std::istringstream scalarDxf("91\n7\n93\n42\n94\n0\n");
-    std::unique_ptr<dxfReader> scalarReader =
-        std::make_unique<dxfReaderAscii>(&scalarDxf);
-    bool allDxfColorsParsed = true;
-    for (unsigned field = 0; field < 3u; ++field) {
-        int code = 0;
-        allDxfColorsParsed = allDxfColorsParsed
-            && scalarReader->readRec(&code)
-            && dxfEdited.parseCode(code, scalarReader);
-    }
-    t.expect(allDxfColorsParsed
-                 && dxfEdited.leaderColor == 7
-                 && dxfEdited.leaderColorRgb == -1
-                 && dxfEdited.leaderColorName.empty()
-                 && dxfEdited.leaderColorBookName.empty()
-                 && dxfEdited.leaderColorDwgMethod == 0u
-                 && dxfEdited.leaderColorDwgFlags == 0u
-                 && !dxfEdited.leaderColorDwgMetadataPresent
-                 && dxfEdited.textColor == 42
-                 && dxfEdited.textColorRgb == -1
-                 && dxfEdited.textColorName.empty()
-                 && dxfEdited.textColorDwgMethod == 0u
-                 && dxfEdited.textColorDwgFlags == 0u
-                 && !dxfEdited.textColorDwgMetadataPresent
-                 && dxfEdited.blockColor == 0
-                 && dxfEdited.blockColorRgb == -1
-                 && dxfEdited.blockColorBookName.empty()
-                 && dxfEdited.blockColorDwgMethod == 0u
-                 && dxfEdited.blockColorDwgFlags == 0u
-                 && !dxfEdited.blockColorDwgMetadataPresent,
-             "MLEADERSTYLE DXF scalar edits clear only the affected DWG CMC provenance");
+    testMLeaderStyleCmcRetainedVariants(t, codec, source);
+    testMLeaderStyleCmcValidationAndLifecycle(t, codec);
 }
 
 void testDimstyleDimclrCmc(TestContext& t) {

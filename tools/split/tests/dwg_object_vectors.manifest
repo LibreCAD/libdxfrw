@@ -5,6 +5,9 @@ limit: 2500
 refactored: main
 refactored: testCellStyleMapDwgEncodeRoundTrip
 refactored: testCellStyleMapEncodingRollback
+refactored: testMLeaderStyleCmcRgbRetention
+refactored: testMLeaderStyleCmcRetainedVariants
+refactored: testMLeaderStyleCmcValidationAndLifecycle
 refactored: dwgObjectVectorCliCases00
 refactored: dwgObjectVectorCliCases01
 refactored: dwgObjectVectorCliCases02
