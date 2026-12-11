@@ -12,6 +12,8 @@ refactored: ResolverInterface::writeEntities
 refactored: resolverGroupValues
 prelude: 0
 refactored: main
+refactored: verifyLayerCmcDxfExportProfiles
+refactored: testLayerDxfColorPolicy
 refactored: testImageDefinitionPlanFailureRetry
 refactored: testImageCoreObjectAndReservationAllocationRetry
 refactored: prepareBlockXrefSource

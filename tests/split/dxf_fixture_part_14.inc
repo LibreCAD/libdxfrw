@@ -541,6 +541,253 @@ DecodedLayerCmc decodeEncodedCmc(DRW::Version version, std::uint16_t colorIndex,
     return result;
 }
 
+void verifyLayerCmcDxfExportProfiles(
+        TestContext& t, const std::filesystem::path& path,
+        DRW::Version sourceVersion, const dx_data& readLayers) {
+    // Export only the parsed LAYER table here.  The generated DWG's
+    // unrelated default OBJECT graph has its own output-inventory tests
+    // and must not obscure the CMC-to-LAYER route with unrelated objects.
+    dx_data source;
+    source.layers = readLayers.layers;
+    for (DRW_Layer& layer : source.layers)
+        layer.colorName.clear();
+    DRW_Layer explicitAciAndTrueColor;
+    explicitAciAndTrueColor.name = "EXPLICIT_ACI_AND_TRUECOLOR";
+    explicitAciAndTrueColor.color = 3;
+    explicitAciAndTrueColor.color24 = 0x00A600;
+    source.layers.push_back(explicitAciAndTrueColor);
+
+    for (const bool binary : {false, true}) {
+        for (const DRW::Version version :
+             {DRW::AC1015, DRW::AC1018, DRW::AC1032}) {
+        const bool trueColorRepresentable = version > DRW::AC1015;
+        const std::string downlevelSentinel = "layer-truecolor-downlevel";
+        if (!trueColorRepresentable) {
+            std::ofstream prior(path, std::ios::binary | std::ios::trunc);
+            prior << downlevelSentinel;
+        }
+        FixtureInterface exporter;
+        const bool exported = exporter.fileExport(
+            path.string(), version, binary, &source, false);
+        if (!trueColorRepresentable) {
+            std::ifstream refusedFile(path, std::ios::binary);
+            const std::string refusedContents(
+                (std::istreambuf_iterator<char>(refusedFile)),
+                std::istreambuf_iterator<char>());
+            t.expect(!exported && refusedContents == downlevelSentinel,
+                binary
+                    ? "binary AC1015 refuses unrepresentable LAYER truecolor atomically"
+                    : "ASCII AC1015 refuses unrepresentable LAYER truecolor atomically");
+            continue;
+        }
+        t.expect(exported,
+                 "representable LAYER CMC color routes write in ASCII/binary DXF");
+
+        const int expectedRgb = version > DRW::AC1015 ? 0x00A600 : -1;
+        const auto expectTags = [&](const char* name, int expectedAci,
+                                    int rgb) {
+            DxfLayerColorTags tags;
+            const bool parsed = readDxfLayerColorTags(
+                path, binary, name, tags);
+            t.expect(exported && parsed && tags.color62 == expectedAci
+                         && (rgb < 0
+                             ? !tags.hasColor420
+                             : tags.hasColor420 && tags.color420 == rgb),
+                     "literal LAYER group 62/420 values match color policy");
+        };
+        // The existing dxfColors palette plus LibreCAD's closest-index
+        // metric maps RGB 00A600 to ACI 94. The fallback is only an ACI
+        // compatibility value; group 420 remains the exact modern RGB.
+        expectTags("TRUECOLOR_ZERO_BLUE", 94, expectedRgb);
+        expectTags("OFF_TRUECOLOR_ZERO_BLUE", -94, expectedRgb);
+        expectTags("ACI_104", 104, -1);
+        expectTags("ACI_255", 255, -1);
+        expectTags("EXPLICIT_ACI_AND_TRUECOLOR", 3, expectedRgb);
+
+        FixtureInterface importer;
+        dx_data reopened;
+        const bool imported = exported
+            && importer.fileImport(path.string(), &reopened, false);
+        const auto findLayer = [&reopened](const std::string& name)
+                -> const DRW_Layer* {
+            const auto found = std::find_if(
+                reopened.layers.begin(), reopened.layers.end(),
+                [&name](const DRW_Layer& layer) {
+                    return layer.name == name;
+                });
+            return found == reopened.layers.end() ? nullptr : &*found;
+        };
+        const DRW_Layer* reopenedTrueColor =
+            findLayer("TRUECOLOR_ZERO_BLUE");
+        const DRW_Layer* reopenedOffTrueColor =
+            findLayer("OFF_TRUECOLOR_ZERO_BLUE");
+        const DRW_Layer* reopenedAci104 = findLayer("ACI_104");
+        const DRW_Layer* reopenedAci255 = findLayer("ACI_255");
+        const DRW_Layer* reopenedExplicit =
+            findLayer("EXPLICIT_ACI_AND_TRUECOLOR");
+        t.expect(imported && reopenedTrueColor != nullptr
+                     && reopenedTrueColor->color == 94
+                     && reopenedTrueColor->color24 == expectedRgb,
+                 "truecolor LAYER readback retains fallback and exact RGB");
+        t.expect(imported && reopenedOffTrueColor != nullptr
+                     && reopenedOffTrueColor->color == -94
+                     && reopenedOffTrueColor->color24 == expectedRgb,
+                 "truecolor LAYER readback retains off state and exact RGB");
+        t.expect(imported && reopenedAci104 != nullptr
+                     && reopenedAci104->color == 104
+                     && reopenedAci104->color24 == -1
+                     && reopenedAci255 != nullptr
+                     && reopenedAci255->color == 255
+                     && reopenedAci255->color24 == -1,
+                 "explicit ACI LAYER values are not palette-remapped");
+        t.expect(imported && reopenedExplicit != nullptr
+                     && reopenedExplicit->color == 3
+                     && reopenedExplicit->color24 == expectedRgb,
+                 "explicit ACI is preserved alongside independent truecolor");
+        }
+
+    dx_data namedSource;
+    namedSource.layers = readLayers.layers;
+    for (const bool binary : {false, true}) {
+        FixtureInterface namedExporter;
+        const bool namedExported = namedExporter.fileExport(
+            path.string(), DRW::AC1032, binary, &namedSource, false);
+        DxfLayerColorTags namedRgbTags, namedAciTags;
+        const bool namedTagsRead = namedExported
+            && readDxfLayerColorTags(path, binary, "NAMED_TRUECOLOR",
+                                     namedRgbTags)
+            && readDxfLayerColorTags(path, binary, "NAMED_ACI",
+                                     namedAciTags);
+        DxfLayerColorTags namedBookOnlyTags;
+        const bool namedBookOnlyRead = namedTagsRead
+            && readDxfLayerColorTags(path, binary, "BOOK_ONLY",
+                                     namedBookOnlyTags);
+        t.expect(namedBookOnlyRead && namedRgbTags.hasColor420
+                     && namedRgbTags.color420 == 0x00A600
+                     && namedRgbTags.hasColor430
+                     && namedRgbTags.color430
+                         == "book palette$named truecolor"
+                     && namedAciTags.color62 == 104
+                     && namedAciTags.hasColor430
+                     && namedAciTags.color430
+                         == "palette$named indexed color"
+                     && namedBookOnlyTags.hasColor430
+                     && namedBookOnlyTags.color430 == "book only$",
+                 "ASCII/Binary DXF LAYER writes CMC group 430 with RGB, ACI, or book-only name");
+
+        FixtureInterface namedImporter;
+        dx_data reopenedNamed;
+        const bool namedImported = namedTagsRead
+            && namedImporter.fileImport(path.string(), &reopenedNamed,
+                                        false);
+        const auto findNamedLayer = [&reopenedNamed](const char* name)
+                -> const DRW_Layer* {
+            const auto found = std::find_if(
+                reopenedNamed.layers.begin(), reopenedNamed.layers.end(),
+                [name](const DRW_Layer& layer) {
+                    return layer.name == name;
+                });
+            return found == reopenedNamed.layers.end() ? nullptr : &*found;
+        };
+        const DRW_Layer* reopenedNamedRgb =
+            findNamedLayer("NAMED_TRUECOLOR");
+        const DRW_Layer* reopenedNamedAci = findNamedLayer("NAMED_ACI");
+        const DRW_Layer* reopenedBookOnly = findNamedLayer("BOOK_ONLY");
+        t.expect(namedImported && reopenedNamedRgb != nullptr
+                     && reopenedNamedRgb->colorName
+                         == "book palette$named truecolor"
+                     && reopenedNamedRgb->color24 == 0x00A600
+                     && reopenedNamedAci != nullptr
+                     && reopenedNamedAci->colorName
+                         == "palette$named indexed color"
+                     && reopenedNamedAci->color == 104
+                     && !reopenedNamedAci->hasDwgColorCmcMetadata()
+                     && reopenedNamedAci->colorDwgFlags() == 0u
+                     && reopenedBookOnly != nullptr
+                     && reopenedBookOnly->colorName == "book only$"
+                     && !reopenedBookOnly->hasDwgColorCmcMetadata()
+                     && reopenedBookOnly->colorDwgName().empty()
+                     && reopenedBookOnly->colorDwgBookName().empty(),
+                 "ASCII/Binary DXF LAYER group 430 parses back without loss");
+    }
+
+    for (const auto invalidMetadata : {
+             std::pair<std::uint8_t, std::uint16_t>{0x80u, 0u},
+             std::pair<std::uint8_t, std::uint16_t>{0u, 7u}}) {
+        DRW_Layer invalid;
+        invalid.name = "INVALID_CMC_METADATA";
+        invalid.color = 104;
+        DrwObjectEncodeTestAccess::setLayerColorCmc(
+            invalid, 0xC3u, invalidMetadata.first, invalidMetadata.second,
+            {}, {});
+        dwgBufferW body, strings, handles;
+        const bool encoded = invalid.encodeDwg(
+            sourceVersion, &body, &strings, &handles);
+        t.expect(!encoded && body.data().empty()
+                     && strings.data().empty() && handles.data().empty(),
+                 "unsupported LAYER CMC flags/index refuse before output");
+    }
+
+    std::ifstream namedBaselineStream(path, std::ios::binary);
+    const std::string namedBaseline(
+        (std::istreambuf_iterator<char>(namedBaselineStream)),
+        std::istreambuf_iterator<char>());
+    FixtureInterface legacyNamedExporter;
+    const bool legacyNamedRejected = !legacyNamedExporter.fileExport(
+        path.string(), DRW::AC1015, false, &namedSource, false);
+    std::ifstream afterLegacyStream(path, std::ios::binary);
+    const std::string afterLegacy(
+        (std::istreambuf_iterator<char>(afterLegacyStream)),
+        std::istreambuf_iterator<char>());
+    t.expect(!namedBaseline.empty() && legacyNamedRejected
+                 && afterLegacy == namedBaseline,
+             "legacy DXF refuses unrepresentable LAYER color-book names atomically");
+
+        std::ifstream baselineStream(path, std::ios::binary);
+        const std::string baseline(
+            (std::istreambuf_iterator<char>(baselineStream)),
+            std::istreambuf_iterator<char>());
+        t.expect(!baseline.empty(),
+                 "valid LAYER output establishes a destination baseline");
+
+    struct InvalidLayerControl {
+        int color;
+        int color24;
+        DRW_LW_Conv::lineWidth lineWeight;
+    };
+    const std::vector<InvalidLayerControl> invalidControls{
+        {0, -1, DRW_LW_Conv::widthDefault},
+        {0, 0x00A600, DRW_LW_Conv::widthDefault},
+        {static_cast<int>(DRW::ColorByLayer), -1,
+         DRW_LW_Conv::widthDefault},
+        {-static_cast<int>(DRW::ColorByLayer), -1,
+         DRW_LW_Conv::widthDefault},
+        {3, -1, DRW_LW_Conv::widthByLayer},
+        {3, -1, DRW_LW_Conv::widthByBlock},
+        {3, -1, static_cast<DRW_LW_Conv::lineWidth>(24)}
+    };
+        for (const InvalidLayerControl& control : invalidControls) {
+            dx_data invalid;
+            DRW_Layer layer;
+            layer.name = "INVALID_LAYER_COLOR_CONTROL";
+            layer.color = control.color;
+            layer.color24 = control.color24;
+            layer.lWeight = control.lineWeight;
+            invalid.layers.push_back(layer);
+
+            FixtureInterface rejectingExporter;
+            const bool rejected = !rejectingExporter.fileExport(
+                path.string(), DRW::AC1032, binary, &invalid, false);
+            std::ifstream afterStream(path, std::ios::binary);
+            const std::string after(
+                (std::istreambuf_iterator<char>(afterStream)),
+                std::istreambuf_iterator<char>());
+            t.expect(rejected && after == baseline,
+                     "invalid LAYER color/lineweight fails atomically");
+        }
+    }
+}
+
 void testLayerDxfColorPolicy(TestContext& t) {
     const auto nonce = std::chrono::steady_clock::now()
         .time_since_epoch().count();
@@ -812,248 +1059,8 @@ void testLayerDxfColorPolicy(TestContext& t) {
                      && replayBookOnly->colorDwgBookName() == "book only",
                  "parsed LAYER CMC method/RGB/name/book rewrites and rereads");
 
-        // Export only the parsed LAYER table here.  The generated DWG's
-        // unrelated default OBJECT graph has its own output-inventory tests
-        // and must not obscure the CMC-to-LAYER route with unrelated objects.
-        dx_data source;
-        source.layers = dwgReaderInterface.data.layers;
-        for (DRW_Layer& layer : source.layers)
-            layer.colorName.clear();
-        DRW_Layer explicitAciAndTrueColor;
-        explicitAciAndTrueColor.name = "EXPLICIT_ACI_AND_TRUECOLOR";
-        explicitAciAndTrueColor.color = 3;
-        explicitAciAndTrueColor.color24 = 0x00A600;
-        source.layers.push_back(explicitAciAndTrueColor);
-
-        for (const bool binary : {false, true}) {
-            for (const DRW::Version version :
-                 {DRW::AC1015, DRW::AC1018, DRW::AC1032}) {
-            const bool trueColorRepresentable = version > DRW::AC1015;
-            const std::string downlevelSentinel = "layer-truecolor-downlevel";
-            if (!trueColorRepresentable) {
-                std::ofstream prior(path, std::ios::binary | std::ios::trunc);
-                prior << downlevelSentinel;
-            }
-            FixtureInterface exporter;
-            const bool exported = exporter.fileExport(
-                path.string(), version, binary, &source, false);
-            if (!trueColorRepresentable) {
-                std::ifstream refusedFile(path, std::ios::binary);
-                const std::string refusedContents(
-                    (std::istreambuf_iterator<char>(refusedFile)),
-                    std::istreambuf_iterator<char>());
-                t.expect(!exported && refusedContents == downlevelSentinel,
-                    binary
-                        ? "binary AC1015 refuses unrepresentable LAYER truecolor atomically"
-                        : "ASCII AC1015 refuses unrepresentable LAYER truecolor atomically");
-                continue;
-            }
-            t.expect(exported,
-                     "representable LAYER CMC color routes write in ASCII/binary DXF");
-
-            const int expectedRgb = version > DRW::AC1015 ? 0x00A600 : -1;
-            const auto expectTags = [&](const char* name, int expectedAci,
-                                        int rgb) {
-                DxfLayerColorTags tags;
-                const bool parsed = readDxfLayerColorTags(
-                    path, binary, name, tags);
-                t.expect(exported && parsed && tags.color62 == expectedAci
-                             && (rgb < 0
-                                 ? !tags.hasColor420
-                                 : tags.hasColor420 && tags.color420 == rgb),
-                         "literal LAYER group 62/420 values match color policy");
-            };
-            // The existing dxfColors palette plus LibreCAD's closest-index
-            // metric maps RGB 00A600 to ACI 94. The fallback is only an ACI
-            // compatibility value; group 420 remains the exact modern RGB.
-            expectTags("TRUECOLOR_ZERO_BLUE", 94, expectedRgb);
-            expectTags("OFF_TRUECOLOR_ZERO_BLUE", -94, expectedRgb);
-            expectTags("ACI_104", 104, -1);
-            expectTags("ACI_255", 255, -1);
-            expectTags("EXPLICIT_ACI_AND_TRUECOLOR", 3, expectedRgb);
-
-            FixtureInterface importer;
-            dx_data reopened;
-            const bool imported = exported
-                && importer.fileImport(path.string(), &reopened, false);
-            const auto findLayer = [&reopened](const std::string& name)
-                    -> const DRW_Layer* {
-                const auto found = std::find_if(
-                    reopened.layers.begin(), reopened.layers.end(),
-                    [&name](const DRW_Layer& layer) {
-                        return layer.name == name;
-                    });
-                return found == reopened.layers.end() ? nullptr : &*found;
-            };
-            const DRW_Layer* reopenedTrueColor =
-                findLayer("TRUECOLOR_ZERO_BLUE");
-            const DRW_Layer* reopenedOffTrueColor =
-                findLayer("OFF_TRUECOLOR_ZERO_BLUE");
-            const DRW_Layer* reopenedAci104 = findLayer("ACI_104");
-            const DRW_Layer* reopenedAci255 = findLayer("ACI_255");
-            const DRW_Layer* reopenedExplicit =
-                findLayer("EXPLICIT_ACI_AND_TRUECOLOR");
-            t.expect(imported && reopenedTrueColor != nullptr
-                         && reopenedTrueColor->color == 94
-                         && reopenedTrueColor->color24 == expectedRgb,
-                     "truecolor LAYER readback retains fallback and exact RGB");
-            t.expect(imported && reopenedOffTrueColor != nullptr
-                         && reopenedOffTrueColor->color == -94
-                         && reopenedOffTrueColor->color24 == expectedRgb,
-                     "truecolor LAYER readback retains off state and exact RGB");
-            t.expect(imported && reopenedAci104 != nullptr
-                         && reopenedAci104->color == 104
-                         && reopenedAci104->color24 == -1
-                         && reopenedAci255 != nullptr
-                         && reopenedAci255->color == 255
-                         && reopenedAci255->color24 == -1,
-                     "explicit ACI LAYER values are not palette-remapped");
-            t.expect(imported && reopenedExplicit != nullptr
-                         && reopenedExplicit->color == 3
-                         && reopenedExplicit->color24 == expectedRgb,
-                     "explicit ACI is preserved alongside independent truecolor");
-            }
-
-        dx_data namedSource;
-        namedSource.layers = dwgReaderInterface.data.layers;
-        for (const bool binary : {false, true}) {
-            FixtureInterface namedExporter;
-            const bool namedExported = namedExporter.fileExport(
-                path.string(), DRW::AC1032, binary, &namedSource, false);
-            DxfLayerColorTags namedRgbTags, namedAciTags;
-            const bool namedTagsRead = namedExported
-                && readDxfLayerColorTags(path, binary, "NAMED_TRUECOLOR",
-                                         namedRgbTags)
-                && readDxfLayerColorTags(path, binary, "NAMED_ACI",
-                                         namedAciTags);
-            DxfLayerColorTags namedBookOnlyTags;
-            const bool namedBookOnlyRead = namedTagsRead
-                && readDxfLayerColorTags(path, binary, "BOOK_ONLY",
-                                         namedBookOnlyTags);
-            t.expect(namedBookOnlyRead && namedRgbTags.hasColor420
-                         && namedRgbTags.color420 == 0x00A600
-                         && namedRgbTags.hasColor430
-                         && namedRgbTags.color430
-                             == "book palette$named truecolor"
-                         && namedAciTags.color62 == 104
-                         && namedAciTags.hasColor430
-                         && namedAciTags.color430
-                             == "palette$named indexed color"
-                         && namedBookOnlyTags.hasColor430
-                         && namedBookOnlyTags.color430 == "book only$",
-                     "ASCII/Binary DXF LAYER writes CMC group 430 with RGB, ACI, or book-only name");
-
-            FixtureInterface namedImporter;
-            dx_data reopenedNamed;
-            const bool namedImported = namedTagsRead
-                && namedImporter.fileImport(path.string(), &reopenedNamed,
-                                            false);
-            const auto findNamedLayer = [&reopenedNamed](const char* name)
-                    -> const DRW_Layer* {
-                const auto found = std::find_if(
-                    reopenedNamed.layers.begin(), reopenedNamed.layers.end(),
-                    [name](const DRW_Layer& layer) {
-                        return layer.name == name;
-                    });
-                return found == reopenedNamed.layers.end() ? nullptr : &*found;
-            };
-            const DRW_Layer* reopenedNamedRgb =
-                findNamedLayer("NAMED_TRUECOLOR");
-            const DRW_Layer* reopenedNamedAci = findNamedLayer("NAMED_ACI");
-            const DRW_Layer* reopenedBookOnly = findNamedLayer("BOOK_ONLY");
-            t.expect(namedImported && reopenedNamedRgb != nullptr
-                         && reopenedNamedRgb->colorName
-                             == "book palette$named truecolor"
-                         && reopenedNamedRgb->color24 == 0x00A600
-                         && reopenedNamedAci != nullptr
-                         && reopenedNamedAci->colorName
-                             == "palette$named indexed color"
-                         && reopenedNamedAci->color == 104
-                         && !reopenedNamedAci->hasDwgColorCmcMetadata()
-                         && reopenedNamedAci->colorDwgFlags() == 0u
-                         && reopenedBookOnly != nullptr
-                         && reopenedBookOnly->colorName == "book only$"
-                         && !reopenedBookOnly->hasDwgColorCmcMetadata()
-                         && reopenedBookOnly->colorDwgName().empty()
-                         && reopenedBookOnly->colorDwgBookName().empty(),
-                     "ASCII/Binary DXF LAYER group 430 parses back without loss");
-        }
-
-        for (const auto invalidMetadata : {
-                 std::pair<std::uint8_t, std::uint16_t>{0x80u, 0u},
-                 std::pair<std::uint8_t, std::uint16_t>{0u, 7u}}) {
-            DRW_Layer invalid;
-            invalid.name = "INVALID_CMC_METADATA";
-            invalid.color = 104;
-            DrwObjectEncodeTestAccess::setLayerColorCmc(
-                invalid, 0xC3u, invalidMetadata.first, invalidMetadata.second,
-                {}, {});
-            dwgBufferW body, strings, handles;
-            const bool encoded = invalid.encodeDwg(
-                sourceVersion, &body, &strings, &handles);
-            t.expect(!encoded && body.data().empty()
-                         && strings.data().empty() && handles.data().empty(),
-                     "unsupported LAYER CMC flags/index refuse before output");
-        }
-
-        std::ifstream namedBaselineStream(path, std::ios::binary);
-        const std::string namedBaseline(
-            (std::istreambuf_iterator<char>(namedBaselineStream)),
-            std::istreambuf_iterator<char>());
-        FixtureInterface legacyNamedExporter;
-        const bool legacyNamedRejected = !legacyNamedExporter.fileExport(
-            path.string(), DRW::AC1015, false, &namedSource, false);
-        std::ifstream afterLegacyStream(path, std::ios::binary);
-        const std::string afterLegacy(
-            (std::istreambuf_iterator<char>(afterLegacyStream)),
-            std::istreambuf_iterator<char>());
-        t.expect(!namedBaseline.empty() && legacyNamedRejected
-                     && afterLegacy == namedBaseline,
-                 "legacy DXF refuses unrepresentable LAYER color-book names atomically");
-
-            std::ifstream baselineStream(path, std::ios::binary);
-            const std::string baseline(
-                (std::istreambuf_iterator<char>(baselineStream)),
-                std::istreambuf_iterator<char>());
-            t.expect(!baseline.empty(),
-                     "valid LAYER output establishes a destination baseline");
-
-        struct InvalidLayerControl {
-            int color;
-            int color24;
-            DRW_LW_Conv::lineWidth lineWeight;
-        };
-        const std::vector<InvalidLayerControl> invalidControls{
-            {0, -1, DRW_LW_Conv::widthDefault},
-            {0, 0x00A600, DRW_LW_Conv::widthDefault},
-            {static_cast<int>(DRW::ColorByLayer), -1,
-             DRW_LW_Conv::widthDefault},
-            {-static_cast<int>(DRW::ColorByLayer), -1,
-             DRW_LW_Conv::widthDefault},
-            {3, -1, DRW_LW_Conv::widthByLayer},
-            {3, -1, DRW_LW_Conv::widthByBlock},
-            {3, -1, static_cast<DRW_LW_Conv::lineWidth>(24)}
-        };
-            for (const InvalidLayerControl& control : invalidControls) {
-                dx_data invalid;
-                DRW_Layer layer;
-                layer.name = "INVALID_LAYER_COLOR_CONTROL";
-                layer.color = control.color;
-                layer.color24 = control.color24;
-                layer.lWeight = control.lineWeight;
-                invalid.layers.push_back(layer);
-
-                FixtureInterface rejectingExporter;
-                const bool rejected = !rejectingExporter.fileExport(
-                    path.string(), DRW::AC1032, binary, &invalid, false);
-                std::ifstream afterStream(path, std::ios::binary);
-                const std::string after(
-                    (std::istreambuf_iterator<char>(afterStream)),
-                    std::istreambuf_iterator<char>());
-                t.expect(rejected && after == baseline,
-                         "invalid LAYER color/lineweight fails atomically");
-            }
-        }
+        verifyLayerCmcDxfExportProfiles(t, path, sourceVersion,
+                                         dwgReaderInterface.data);
     }
 
     std::filesystem::remove(path, error);
