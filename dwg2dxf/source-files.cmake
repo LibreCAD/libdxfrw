@@ -50,7 +50,7 @@ set(LIBDXFRW_CLI_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/dx_compound_source_profile.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_current_tablestyle_reference.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_data.h"
-    "${CMAKE_CURRENT_LIST_DIR}/dx_iface/dx_data_prefix.inc"
+    "${CMAKE_CURRENT_LIST_DIR}/dx_iface/dx_data_members.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_dependency_audit.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_dxf_text_safety.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_dwg_class_evidence.h"
