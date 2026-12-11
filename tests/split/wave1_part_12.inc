@@ -1,5 +1,8 @@
 #line 24155 "tests/wave1_tests.cpp"
-int main(int argc, char** argv) {
+#include <optional>
+
+namespace {
+std::optional<int> dispatchWave1Focused1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-writer-emitted-handle-inventory") {
         TestContext focused;
@@ -194,6 +197,10 @@ int main(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    return std::nullopt;
+}
+
+std::optional<int> dispatchWave1Focused2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--table-reference-remapping") {
         TestContext focused;
@@ -391,6 +398,10 @@ int main(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    return std::nullopt;
+}
+
+std::optional<int> dispatchWave1Focused3(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--image-definition-reactor-count-bound") {
         TestContext focused;
@@ -578,6 +589,15 @@ int main(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    return std::nullopt;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (const auto result = dispatchWave1Focused1(argc, argv)) return *result;
+    if (const auto result = dispatchWave1Focused2(argc, argv)) return *result;
+    if (const auto result = dispatchWave1Focused3(argc, argv)) return *result;
     TestContext context;
     if (argc == 2 && std::string(argv[1]) == "--dxf-objects-write-inspection") {
         testDxfObjectsWriteInspection(context);
