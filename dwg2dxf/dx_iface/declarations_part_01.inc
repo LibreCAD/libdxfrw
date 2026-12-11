@@ -2101,6 +2101,10 @@
     bool m_dwgDynamicBlockOutputPrepared{false};
     bool m_dwgDynamicBlockOutputInspected{false};
     bool prepareDwgDynamicBlockOutputSources(bool debug) noexcept;
+    bool indexDwgDynamicGraphIdentities(
+        std::unordered_map<std::uint32_t,std::uint32_t>&,
+        std::unordered_map<std::uint32_t,const DRW_Entity*>&,
+        std::unordered_map<std::uint32_t,std::uint32_t>&,bool debug);
     bool prepareDwgDynamicBlockOutputGraphSet(bool debug) noexcept;
     bool hasUnchangedDwgDynamicBlockOutputSources() const noexcept;
     bool hasUnchangedDwgDynamicBlockOutputGraphSet() const noexcept;

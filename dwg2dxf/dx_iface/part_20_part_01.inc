@@ -588,6 +588,69 @@ bool dx_iface::prepareDwgDynamicBlockOutputSources(bool debug) noexcept {
     }
 }
 
+bool dx_iface::indexDwgDynamicGraphIdentities(
+        std::unordered_map<std::uint32_t,std::uint32_t>& roleCounts,
+        std::unordered_map<std::uint32_t,const DRW_Entity*>& entities,
+        std::unordered_map<std::uint32_t,std::uint32_t>& entityOwners,
+        bool debug) {
+    const auto reject = [debug](const char* stage) {
+        if (debug)
+            std::cerr << "dynamic-block graph-set preparation rejected: "
+                      << stage << '\n';
+        return false;
+    };
+    const auto addRole = [&roleCounts](std::uint32_t handle) {
+        if (handle == 0u || handle == DRW::NoHandle)
+            return false;
+        return ++roleCounts[handle] == 1u;
+    };
+    const auto addEntities = [&entities, &entityOwners, &addRole](
+            const std::list<DRW_Entity*>& records,
+            std::uint32_t ownerBlock) {
+        for (const DRW_Entity* entity : records) {
+            if (entity == nullptr || !addRole(entity->handle)
+                || !entities.emplace(entity->handle, entity).second
+                || !entityOwners.emplace(
+                    entity->handle, ownerBlock).second)
+                return false;
+        }
+        return true;
+    };
+    for (const DRW_DynamicBlockObject& object :
+         cData->dynamicBlockObjects)
+        if (!addRole(object.handle))
+            return reject("unique dynamic-block source identities");
+    for (const DRW_EvaluationGraph& graph : cData->evaluationGraphs)
+        if (!addRole(graph.handle))
+            return reject("unique EvaluationGraph source identities");
+    for (const DRW_Dictionary& dictionary : cData->dictionaries)
+        if (!addRole(dictionary.handle))
+            return reject("unique dictionary source identities");
+    for (const DRW_Block_Record& block : cData->blockRecords)
+        if (!addRole(block.handle))
+            return reject("unique BLOCK_RECORD source identities");
+    for (const DRW_AssociativeObject& object :
+         cData->dwgAssociativeObjects)
+        if (!addRole(object.handle))
+            return reject("unique associative source identities");
+    for (const DRW_AppId& appId : cData->appIds)
+        if (!addRole(appId.handle))
+            return reject("unique APPID source identities");
+    for (const DRW_Layer& layer : cData->layers)
+        if (!addRole(layer.handle))
+            return reject("unique LAYER source identities");
+    if (cData->mBlock != nullptr
+        && !addEntities(cData->mBlock->ent,
+                        cData->mBlock->parentHandle))
+        return reject("unique model-space entity identities");
+    for (const dx_ifaceBlock* block : cData->blocks)
+        if (block == nullptr
+            || !addEntities(block->ent, block->parentHandle))
+            return reject("unique block-definition entity identities");
+
+    return true;
+}
+
 bool dx_iface::prepareDwgDynamicBlockOutputGraphSet(bool debug) noexcept {
     const auto reject = [debug](const char* stage) {
         if (debug)
@@ -602,54 +665,9 @@ bool dx_iface::prepareDwgDynamicBlockOutputGraphSet(bool debug) noexcept {
         std::unordered_map<std::uint32_t, std::uint32_t> roleCounts;
         std::unordered_map<std::uint32_t, const DRW_Entity*> entities;
         std::unordered_map<std::uint32_t, std::uint32_t> entityOwners;
-        const auto addRole = [&roleCounts](std::uint32_t handle) {
-            if (handle == 0u || handle == DRW::NoHandle)
-                return false;
-            return ++roleCounts[handle] == 1u;
-        };
-        const auto addEntities = [&entities, &entityOwners, &addRole](
-                const std::list<DRW_Entity*>& records,
-                std::uint32_t ownerBlock) {
-            for (const DRW_Entity* entity : records) {
-                if (entity == nullptr || !addRole(entity->handle)
-                    || !entities.emplace(entity->handle, entity).second
-                    || !entityOwners.emplace(
-                        entity->handle, ownerBlock).second)
-                    return false;
-            }
-            return true;
-        };
-        for (const DRW_DynamicBlockObject& object :
-             cData->dynamicBlockObjects)
-            if (!addRole(object.handle))
-                return reject("unique dynamic-block source identities");
-        for (const DRW_EvaluationGraph& graph : cData->evaluationGraphs)
-            if (!addRole(graph.handle))
-                return reject("unique EvaluationGraph source identities");
-        for (const DRW_Dictionary& dictionary : cData->dictionaries)
-            if (!addRole(dictionary.handle))
-                return reject("unique dictionary source identities");
-        for (const DRW_Block_Record& block : cData->blockRecords)
-            if (!addRole(block.handle))
-                return reject("unique BLOCK_RECORD source identities");
-        for (const DRW_AssociativeObject& object :
-             cData->dwgAssociativeObjects)
-            if (!addRole(object.handle))
-                return reject("unique associative source identities");
-        for (const DRW_AppId& appId : cData->appIds)
-            if (!addRole(appId.handle))
-                return reject("unique APPID source identities");
-        for (const DRW_Layer& layer : cData->layers)
-            if (!addRole(layer.handle))
-                return reject("unique LAYER source identities");
-        if (cData->mBlock != nullptr
-            && !addEntities(cData->mBlock->ent,
-                            cData->mBlock->parentHandle))
-            return reject("unique model-space entity identities");
-        for (const dx_ifaceBlock* block : cData->blocks)
-            if (block == nullptr
-                || !addEntities(block->ent, block->parentHandle))
-                return reject("unique block-definition entity identities");
+        if (!indexDwgDynamicGraphIdentities(
+                roleCounts, entities, entityOwners, debug))
+            return false;
 
         const auto findEntry = [](const DRW_Dictionary& dictionary,
                                   std::string_view key)
