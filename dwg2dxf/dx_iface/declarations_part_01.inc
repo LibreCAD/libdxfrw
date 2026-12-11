@@ -339,6 +339,12 @@
         std::size_t,std::size_t,std::uint32_t&) noexcept;
     // Selected original BLOCK_RECORD EED APPID dependency, source-only.
     enum class LegacyBlockRecordAppIdResult : std::uint8_t {NotSelected,Matched,Rejected,Failed};
+    struct LegacyBlockRecordAppIdCandidate {
+        std::size_t record{DRW_DxfIdentitySource::NoIndex};
+        std::uint32_t handle{0u};std::size_t matches{0u};
+    };
+    template<typename Context> static LegacyBlockRecordAppIdResult
+    indexLegacyBlockRecordAppIdProviders(Context&,std::array<LegacyBlockRecordAppIdCandidate,4>&);
     static LegacyBlockRecordAppIdResult legacyBlockRecordAppIdSource(const dx_data&,std::uint32_t,
         std::size_t,std::size_t,
         std::shared_ptr<const dx_data::TableDxfSourceCapture::LegacyBlockRecordAppIdJoin>&) noexcept;

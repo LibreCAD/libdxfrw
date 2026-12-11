@@ -1,4 +1,107 @@
 
+template<typename Context>
+dx_iface::LegacyBlockRecordAppIdResult dx_iface::indexLegacyBlockRecordAppIdProviders(
+        Context& context,std::array<LegacyBlockRecordAppIdCandidate,4>& providerCandidates) {
+    using Source=DRW_DxfIdentitySource;
+    using Result=LegacyBlockRecordAppIdResult;
+    auto& census=std::get<0>(context);auto& whole=std::get<1>(context);
+    auto& index=std::get<2>(context);auto& tablesSection=std::get<3>(context);
+    auto& appIdTableIndex=std::get<4>(context);auto& tableHandle=std::get<5>(context);
+    auto& ownerNames=std::get<6>(context);auto& appIdNames=std::get<7>(context);
+    auto& work=std::get<8>(context);auto& workLimit=std::get<9>(context);
+    auto& pay=std::get<10>(context);auto& parseHandle=std::get<11>(context);
+    auto& validName=std::get<12>(context);
+    std::size_t rowCount=0u;
+    for(const auto& record:census.records) {
+        if(record.section!=tablesSection||record.table!=appIdTableIndex)continue;
+        if(record.kind==Source::Kind::TableRecord) {
+            if(!dx_legacy_identity_join::sameName(record.name,"APPID"))return Result::Rejected;
+            ++rowCount;
+        }
+    }
+    if(!rowCount)return Result::Rejected;
+    if(!pay(rowCount,128u,work,workLimit))return Result::Failed;
+
+    for(std::size_t recordIndex=0u;recordIndex<census.records.size();++recordIndex) {
+        const auto& record=census.records[recordIndex];
+        if(record.section!=tablesSection||record.table!=appIdTableIndex
+            ||record.kind!=Source::Kind::TableRecord)continue;
+        if(!record.marker.ordinal||record.endMarker.ordinal<=record.marker.ordinal
+            ||record.endMarker.ordinal>whole.fieldCount())return Result::Rejected;
+        const auto first=record.marker.ordinal-1u,last=record.endMarker.ordinal-1u;
+        if(last>=whole.fieldCount()||!pay(last-first+1u,64u,work,workLimit))return Result::Failed;
+        const auto opening=whole.field(first),closing=whole.field(last);
+        if(!whole.bounds(opening)||opening.code!=0||opening.kind!=DxfReadRecordView::Text
+            ||whole.value(opening)!="APPID"||opening.ordinal!=record.marker.ordinal
+            ||opening.begin!=record.marker.beginOffset||opening.end!=record.marker.endOffset
+            ||!whole.bounds(closing)||closing.code!=0||closing.ordinal!=record.endMarker.ordinal
+            ||closing.begin!=record.endMarker.beginOffset||closing.end!=record.endMarker.endOffset)
+            return Result::Rejected;
+        unsigned nesting=0u,selfCount=0u,ownerCount=0u,nameCount=0u;
+        bool body=false,xdata=false;std::uint32_t selfHandle=0u,owner=0u;
+        std::string_view name;std::size_t priorEnd=opening.end;
+        for(std::size_t fieldIndex=first+1u;fieldIndex<last;++fieldIndex) {
+            const auto field=whole.field(fieldIndex);
+            if(!whole.bounds(field)||field.ordinal!=fieldIndex+1u||field.begin!=priorEnd
+                ||field.end<=field.begin||field.code==0)return Result::Rejected;
+            priorEnd=field.end;
+            if(!pay(field.valueSize,2u,work,workLimit)||!pay(field.rawSize,2u,work,workLimit))
+                return Result::Failed;
+            if(field.ignored) {if(field.code!=999)return Result::Rejected;continue;}
+            if(field.code==102) {
+                if(xdata||field.kind!=DxfReadRecordView::Text)return Result::Rejected;
+                const auto marker=whole.value(field);
+                if(marker=="}") {if(!nesting)return Result::Rejected;--nesting;}
+                else if(!marker.empty()&&marker.front()=='{') {
+                    if(++nesting>DRW::kMaxDxfApplicationGroupNesting)return Result::Rejected;
+                } else return Result::Rejected;
+                continue;
+            }
+            if(nesting)continue;
+            if(field.code>=1000) {xdata=true;continue;}
+            if(xdata)return Result::Rejected;
+            if(field.code==100) {
+                if(field.kind!=DxfReadRecordView::Text)return Result::Rejected;
+                const auto subclass=whole.value(field);
+                if(!pay(subclass.size(),2u,work,workLimit))return Result::Failed;
+                if(subclass=="AcDbRegAppTableRecord") {if(body)return Result::Rejected;body=true;}
+                else if(body)return Result::Rejected;
+                continue;
+            }
+            if(field.code==5||field.code==330) {
+                if(body||field.kind!=DxfReadRecordView::Text)return Result::Rejected;
+                const auto spelling=whole.value(field);std::uint32_t handle=0u;
+                if(!pay(spelling.size(),2u,work,workLimit))return Result::Failed;
+                if(!parseHandle(spelling,handle))return Result::Rejected;
+                if(field.code==5) {if(++selfCount!=1u)return Result::Rejected;selfHandle=handle;}
+                else {if(++ownerCount!=1u)return Result::Rejected;owner=handle;}
+                continue;
+            }
+            if(field.code==2) {
+                if(!body||++nameCount!=1u||field.kind!=DxfReadRecordView::Text)
+                    return Result::Rejected;
+                name=whole.value(field);
+                if(!pay(name.size(),4u,work,workLimit)||!validName(name))return Result::Rejected;
+            }
+        }
+        if(priorEnd!=closing.begin||nesting||!body||selfCount!=1u||ownerCount!=1u
+            ||owner!=tableHandle||nameCount!=1u
+            ||dx_legacy_identity_join::record(census,index,selfHandle,Source::Kind::TableRecord,
+                Source::Section::Tables,"APPID",1u)!=&record)return Result::Rejected;
+        for(std::size_t i=0u;i<appIdNames;++i) {
+            if(!dx_legacy_block_record_source::sameAsciiName(name,ownerNames[i]))continue;
+            ++providerCandidates[i].matches;
+            providerCandidates[i].record=recordIndex;
+            providerCandidates[i].handle=selfHandle;
+        }
+    }
+    for(std::size_t i=0u;i<appIdNames;++i)
+        if(providerCandidates[i].matches!=1u||!providerCandidates[i].handle
+            ||providerCandidates[i].record==Source::NoIndex)return Result::Rejected;
+
+    return Result::Matched;
+}
+
 // Bind one selected AC1018 BLOCK_RECORD EED APPID name to its original APPID
 // table row. This is a source/role join only; it does not authorize replay,
 // graph closure, output or semantic support.
@@ -279,99 +382,12 @@ dx_iface::LegacyBlockRecordAppIdResult dx_iface::legacyBlockRecordAppIdSource(
             Source::Kind::TableControl,Source::Section::Tables,"TABLE",0u)!=&appIdTable)
             return Result::Rejected;
 
-        std::size_t rowCount=0u;
-        for(const auto& record:census.records) {
-            if(record.section!=tablesSection||record.table!=appIdTableIndex)continue;
-            if(record.kind==Source::Kind::TableRecord) {
-                if(!dx_legacy_identity_join::sameName(record.name,"APPID"))return Result::Rejected;
-                ++rowCount;
-            }
-        }
-        if(!rowCount)return Result::Rejected;
-        if(!pay(rowCount,128u,work,workLimit))return Result::Failed;
-
-        struct ProviderCandidate {
-            std::size_t record{Source::NoIndex};
-            std::uint32_t handle{0u};
-            std::size_t matches{0u};
-        };
-        std::array<ProviderCandidate,4> providerCandidates{};
-        for(std::size_t recordIndex=0u;recordIndex<census.records.size();++recordIndex) {
-            const auto& record=census.records[recordIndex];
-            if(record.section!=tablesSection||record.table!=appIdTableIndex
-                ||record.kind!=Source::Kind::TableRecord)continue;
-            if(!record.marker.ordinal||record.endMarker.ordinal<=record.marker.ordinal
-                ||record.endMarker.ordinal>whole.fieldCount())return Result::Rejected;
-            const auto first=record.marker.ordinal-1u,last=record.endMarker.ordinal-1u;
-            if(last>=whole.fieldCount()||!pay(last-first+1u,64u,work,workLimit))return Result::Failed;
-            const auto opening=whole.field(first),closing=whole.field(last);
-            if(!whole.bounds(opening)||opening.code!=0||opening.kind!=DxfReadRecordView::Text
-                ||whole.value(opening)!="APPID"||opening.ordinal!=record.marker.ordinal
-                ||opening.begin!=record.marker.beginOffset||opening.end!=record.marker.endOffset
-                ||!whole.bounds(closing)||closing.code!=0||closing.ordinal!=record.endMarker.ordinal
-                ||closing.begin!=record.endMarker.beginOffset||closing.end!=record.endMarker.endOffset)
-                return Result::Rejected;
-            unsigned nesting=0u,selfCount=0u,ownerCount=0u,nameCount=0u;
-            bool body=false,xdata=false;std::uint32_t selfHandle=0u,owner=0u;
-            std::string_view name;std::size_t priorEnd=opening.end;
-            for(std::size_t fieldIndex=first+1u;fieldIndex<last;++fieldIndex) {
-                const auto field=whole.field(fieldIndex);
-                if(!whole.bounds(field)||field.ordinal!=fieldIndex+1u||field.begin!=priorEnd
-                    ||field.end<=field.begin||field.code==0)return Result::Rejected;
-                priorEnd=field.end;
-                if(!pay(field.valueSize,2u,work,workLimit)||!pay(field.rawSize,2u,work,workLimit))
-                    return Result::Failed;
-                if(field.ignored) {if(field.code!=999)return Result::Rejected;continue;}
-                if(field.code==102) {
-                    if(xdata||field.kind!=DxfReadRecordView::Text)return Result::Rejected;
-                    const auto marker=whole.value(field);
-                    if(marker=="}") {if(!nesting)return Result::Rejected;--nesting;}
-                    else if(!marker.empty()&&marker.front()=='{') {
-                        if(++nesting>DRW::kMaxDxfApplicationGroupNesting)return Result::Rejected;
-                    } else return Result::Rejected;
-                    continue;
-                }
-                if(nesting)continue;
-                if(field.code>=1000) {xdata=true;continue;}
-                if(xdata)return Result::Rejected;
-                if(field.code==100) {
-                    if(field.kind!=DxfReadRecordView::Text)return Result::Rejected;
-                    const auto subclass=whole.value(field);
-                    if(!pay(subclass.size(),2u,work,workLimit))return Result::Failed;
-                    if(subclass=="AcDbRegAppTableRecord") {if(body)return Result::Rejected;body=true;}
-                    else if(body)return Result::Rejected;
-                    continue;
-                }
-                if(field.code==5||field.code==330) {
-                    if(body||field.kind!=DxfReadRecordView::Text)return Result::Rejected;
-                    const auto spelling=whole.value(field);std::uint32_t handle=0u;
-                    if(!pay(spelling.size(),2u,work,workLimit))return Result::Failed;
-                    if(!parseHandle(spelling,handle))return Result::Rejected;
-                    if(field.code==5) {if(++selfCount!=1u)return Result::Rejected;selfHandle=handle;}
-                    else {if(++ownerCount!=1u)return Result::Rejected;owner=handle;}
-                    continue;
-                }
-                if(field.code==2) {
-                    if(!body||++nameCount!=1u||field.kind!=DxfReadRecordView::Text)
-                        return Result::Rejected;
-                    name=whole.value(field);
-                    if(!pay(name.size(),4u,work,workLimit)||!validName(name))return Result::Rejected;
-                }
-            }
-            if(priorEnd!=closing.begin||nesting||!body||selfCount!=1u||ownerCount!=1u
-                ||owner!=tableHandle||nameCount!=1u
-                ||dx_legacy_identity_join::record(census,index,selfHandle,Source::Kind::TableRecord,
-                    Source::Section::Tables,"APPID",1u)!=&record)return Result::Rejected;
-            for(std::size_t i=0u;i<appIdNames;++i) {
-                if(!dx_legacy_block_record_source::sameAsciiName(name,ownerNames[i]))continue;
-                ++providerCandidates[i].matches;
-                providerCandidates[i].record=recordIndex;
-                providerCandidates[i].handle=selfHandle;
-            }
-        }
-        for(std::size_t i=0u;i<appIdNames;++i)
-            if(providerCandidates[i].matches!=1u||!providerCandidates[i].handle
-                ||providerCandidates[i].record==Source::NoIndex)return Result::Rejected;
+        std::array<LegacyBlockRecordAppIdCandidate,4> providerCandidates{};
+        auto providerContext=std::tie(census,whole,index,tablesSection,appIdTableIndex,tableHandle,
+            ownerNames,appIdNames,work,workLimit,pay,parseHandle,validName);
+        const Result providerResult=indexLegacyBlockRecordAppIdProviders(
+            providerContext,providerCandidates);
+        if(providerResult!=Result::Matched)return providerResult;
 
         std::array<Capture::LegacyBlockRecordAppIdProvider,4> providers{};
         for(std::size_t i=0u;i<appIdNames;++i) {
