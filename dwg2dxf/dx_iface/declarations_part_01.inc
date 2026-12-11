@@ -634,6 +634,9 @@
     bool hasUnchangedDwgPlotSettingsSources() const noexcept;
     bool inspectDwgPlotSettingsOutput(
         const dxfRW::DxfObjectsWriteView& view) noexcept;
+    bool verifyDwgPlotSettingsOutputEedDependencies(
+        const DRW_PlotSettings& source, const DRW_PlotSettings& actual,
+        std::uint64_t generation) const;
     bool finalizeDwgPlotSettingsOutputProofs() noexcept;
     bool hasQualifiedStandardDwgOutputNames(std::uint64_t generation,
                                           std::uint32_t handle, bool finalizing) const;

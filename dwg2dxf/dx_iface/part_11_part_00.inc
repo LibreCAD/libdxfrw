@@ -369,6 +369,57 @@ bool dx_iface::inspectStandardDwgTablesOutput(const dxfRW::DxfTablesWriteView& v
     } catch (...) { return fail(); }
 }
 
+bool dx_iface::verifyDwgPlotSettingsOutputEedDependencies(
+        const DRW_PlotSettings& source,
+        const DRW_PlotSettings& actual,
+        std::uint64_t generation) const {
+    for (const auto& reference : source.dwgEedAppIdReferences) {
+        const DRW_Variant* expected =
+            source.extData[reference.indexInExtData];
+        if (reference.indexInExtData >= actual.extData.size())
+            return false;
+        const DRW_Variant* observed =
+            actual.extData[reference.indexInExtData];
+        const auto output = m_standardDwgOutputNameProofs.find(
+            {generation, reference.handleRef});
+        if (expected == nullptr || observed == nullptr
+            || output == m_standardDwgOutputNameProofs.end()
+            || !output->second.matched || !output->second.eligible
+            || expected->code() != 1001
+            || observed->code() != 1001
+            || expected->type() != DRW_Variant::STRING
+            || observed->type() != DRW_Variant::STRING
+            || !expected->content.s || !observed->content.s
+            || *expected->content.s != *observed->content.s)
+            return false;
+    }
+    for (const auto& reference : source.dwgEedLayerReferences) {
+        const DRW_Variant* expected =
+            source.extData[reference.indexInExtData];
+        if (reference.indexInExtData >= actual.extData.size())
+            return false;
+        const DRW_Variant* observed =
+            actual.extData[reference.indexInExtData];
+        const auto output = m_standardDwgOutputNameProofs.find(
+            {generation, reference.handleRef});
+        if (expected == nullptr || observed == nullptr
+            || output == m_standardDwgOutputNameProofs.end()
+            || !output->second.layer || !output->second.matched
+            || !output->second.eligible
+            || expected->code() != 1003
+            || observed->code() != 1003
+            || expected->type() != DRW_Variant::STRING
+            || observed->type() != DRW_Variant::STRING
+            || !expected->content.s || !observed->content.s
+            || *expected->content.s != *observed->content.s
+            || expected->rawDwgLayerReference()
+                != reference.handleRef
+            || observed->rawDwgLayerReference() != 0u)
+            return false;
+    }
+    return source.extData.size() == actual.extData.size();
+}
+
 bool dx_iface::inspectDwgPlotSettingsOutput(
         const dxfRW::DxfObjectsWriteView& view) noexcept {
     if (cData == nullptr || dxfW == nullptr
@@ -532,57 +583,6 @@ bool dx_iface::inspectDwgPlotSettingsOutput(
             return true;
         };
 
-        const auto verifyOutputEedDependencies = [this](
-                const DRW_PlotSettings& source,
-                const DRW_PlotSettings& actual,
-                std::uint64_t generation) {
-            for (const auto& reference : source.dwgEedAppIdReferences) {
-                const DRW_Variant* expected =
-                    source.extData[reference.indexInExtData];
-                if (reference.indexInExtData >= actual.extData.size())
-                    return false;
-                const DRW_Variant* observed =
-                    actual.extData[reference.indexInExtData];
-                const auto output = m_standardDwgOutputNameProofs.find(
-                    {generation, reference.handleRef});
-                if (expected == nullptr || observed == nullptr
-                    || output == m_standardDwgOutputNameProofs.end()
-                    || !output->second.matched || !output->second.eligible
-                    || expected->code() != 1001
-                    || observed->code() != 1001
-                    || expected->type() != DRW_Variant::STRING
-                    || observed->type() != DRW_Variant::STRING
-                    || !expected->content.s || !observed->content.s
-                    || *expected->content.s != *observed->content.s)
-                    return false;
-            }
-            for (const auto& reference : source.dwgEedLayerReferences) {
-                const DRW_Variant* expected =
-                    source.extData[reference.indexInExtData];
-                if (reference.indexInExtData >= actual.extData.size())
-                    return false;
-                const DRW_Variant* observed =
-                    actual.extData[reference.indexInExtData];
-                const auto output = m_standardDwgOutputNameProofs.find(
-                    {generation, reference.handleRef});
-                if (expected == nullptr || observed == nullptr
-                    || output == m_standardDwgOutputNameProofs.end()
-                    || !output->second.layer || !output->second.matched
-                    || !output->second.eligible
-                    || expected->code() != 1003
-                    || observed->code() != 1003
-                    || expected->type() != DRW_Variant::STRING
-                    || observed->type() != DRW_Variant::STRING
-                    || !expected->content.s || !observed->content.s
-                    || *expected->content.s != *observed->content.s
-                    || expected->rawDwgLayerReference()
-                        != reference.handleRef
-                    || observed->rawDwgLayerReference() != 0u)
-                    return false;
-            }
-            return source.extData.size() == actual.extData.size();
-        };
-
         dx_standard_output::Decoder decoder(view);
         if (!decoder.good()) {
             return false;
@@ -735,7 +735,7 @@ bool dx_iface::inspectDwgPlotSettingsOutput(
                             || actual.handle != emittedHandle
                             || actual.parentHandle != emittedOwner
                             || source.extData.size() != actual.extData.size()
-                            || !verifyOutputEedDependencies(
+                            || !verifyDwgPlotSettingsOutputEedDependencies(
                                 source, actual, proof.generation))
                             return false;
                         bool commonMatched = false;
