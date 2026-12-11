@@ -291,7 +291,7 @@ void testPublicOwnershipValueCopyContracts(TestContext& t) {
 
 }
 
-void testPublicOwnershipParserStateContracts(TestContext& t) {
+static void testPublicOwnershipEntityParserState(TestContext& t) {
     // Copying a model must start a fresh DXF parser walk.  In particular,
     // repeated group-code counters and subclass routing are transient and
     // must not leak through assignment from or into a partially parsed model.
@@ -445,6 +445,10 @@ void testPublicOwnershipParserStateContracts(TestContext& t) {
                  && assignedUnderlayState.clipBoundary.front().x == 1.0,
              "UNDERLAY assignment starts a fresh clip parser walk");
 
+
+}
+
+static void testPublicOwnershipAdvancedEntityParserState(TestContext& t) {
     const std::string navisworksComplete =
         "100\nAcDbNavisworksModel\n"
         "40\n1\n40\n2\n40\n3\n40\n4\n"
@@ -718,6 +722,10 @@ void testPublicOwnershipParserStateContracts(TestContext& t) {
                  && assignedBreakData.m_dimensionHandle == 0xB3u,
              "BREAKDATA assignment starts a fresh subclass parser walk");
 
+
+}
+
+static void testPublicOwnershipObjectParserState(TestContext& t) {
     ExposedDictionary partialDictionary;
     t.expect(parseDxfRecords(partialDictionary, "3\nfirst\n"),
              "DICTIONARY parser state source setup");
@@ -982,6 +990,12 @@ void testPublicOwnershipParserStateContracts(TestContext& t) {
                  && assignedDataLink.m_customData.back().m_text == "third-row",
              "DATALINK assignment clears body/custom-data parser state");
 
+}
+
+void testPublicOwnershipParserStateContracts(TestContext& t) {
+    testPublicOwnershipEntityParserState(t);
+    testPublicOwnershipAdvancedEntityParserState(t);
+    testPublicOwnershipObjectParserState(t);
 }
 
 static void testPublicOwnershipExtendedParserStateContractsCore(
