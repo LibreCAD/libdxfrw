@@ -954,105 +954,9 @@ void testAcis21800ProfileFraming(TestContext& t) {
              "ACIS 21800 positive-count profile accepts terminal at exact EOF");
 }
 
-void testSab21800RecordHeaderAlignment(TestContext& t) {
-    const std::vector<std::uint8_t> nullAttributeBytes =
-        vertexSab(21800u, 3u);
-    DRW_SabData nullAttributeSab;
-    const bool nullAttributeParsed = drw_parseSab(
-        nullAttributeBytes.data(), nullAttributeBytes.size(),
-        nullAttributeSab);
-    const DRW_AcisModel nullAttributeModel =
-        drw_buildAcisModel(nullAttributeSab);
-    DRW_AcisBrep nullAttributeWireframe;
-    t.expect(nullAttributeParsed && nullAttributeSab.records.size() == 3u
-                 && nullAttributeSab.records[0].tokens.size() == 4u
-                 && nullAttributeSab.records[0].tokens[1].tag
-                        == DRW_SabTag::Pointer
-                 && nullAttributeSab.records[0].tokens[1].ival == -1
-                 && nullAttributeSab.records[0].tokens[2].ival == 101
-                 && nullAttributeModel.nodes.size() == 3u
-                 && nullAttributeModel.nodes[0].refs.empty()
-                 && nullAttributeModel.nodes[1].refs
-                        == std::vector<int>({0})
-                 && drw_extractAcisWireframe(
-                        nullAttributeModel, nullAttributeWireframe)
-                 && nullAttributeWireframe.vertices.size() == 1u
-                 && acisCoordNear(
-                        nullAttributeWireframe.vertices[0].point, 1, 2, 3),
-             "SAB 21800 null attribute pointer preserves semantic offset and graph refs");
-
-    const std::vector<std::uint8_t> bytes =
-        vertexSab(21800u, 3u, 0u, 1.0, 77, 88);
-    DRW_SabData sab;
-    const bool parsed = drw_parseSab(bytes.data(), bytes.size(), sab);
-    t.expect(parsed && sab.records.size() == 3u
-                 && sab.records[0].tokens.size() == 4u
-                 && sab.records[0].tokens[0].tag == DRW_SabTag::EntityType
-                 && sab.records[0].tokens[0].sval == "point"
-                 && sab.records[0].tokens[1].tag == DRW_SabTag::Pointer
-                 && sab.records[0].tokens[1].ival == 77
-                 && sab.records[0].tokens[2].tag == DRW_SabTag::Int
-                 && sab.records[0].tokens[2].ival == 101
-                 && sab.records[1].tokens[1].ival == 88
-                 && sab.records[1].tokens[2].ival == 202,
-             "SAB 21800 parser preserves type, attribute pointer, ID and data offset");
-
-    const DRW_AcisModel model = drw_buildAcisModel(sab);
-    t.expect(model.nodes.size() == 3u
-                 && model.nodes[0].refs.empty()
-                 && model.nodes[1].refs == std::vector<int>({0})
-                 && model.nodes[1].record.tokens[1].ival == 88,
-             "SAB 21800 model excludes attribute pointer from semantic refs");
-    DRW_AcisBrep wireframe;
-    t.expect(drw_extractAcisWireframe(model, wireframe)
-                 && wireframe.vertices.size() == 1u
-                 && wireframe.vertices.front().valid
-                 && acisCoordNear(wireframe.vertices.front().point, 1, 2, 3),
-             "SAB 21800 wire projection resolves point after shared record prefix");
-
-    const std::vector<std::uint8_t> bodyBytes = rootedVertexBodySab();
-    DRW_SabData bodySab;
-    const bool bodyParsed = drw_parseSab(
-        bodyBytes.data(), bodyBytes.size(), bodySab);
-    const DRW_AcisModel bodyModel = drw_buildAcisModel(bodySab);
-    std::vector<DRW_AcisBodyProjection> bodies;
-    DRW_AcisRootedProjectionReport report;
-    const bool projected = drw_extractAcisBodyWireframes(
-        bodyModel, bodies, report);
-    const std::array<double, 12> expectedBodyTransformComponents = {{
-        1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-        0.0, 0.0, 1.0, 0.0, 0.0, 0.0
-    }};
-    t.expect(bodyParsed && projected && bodies.size() == 1u
-                 && report.bodyCount == 1u
-                 && bodies.front().bodyNodeIndex == 0
-                 && bodies.front().bodyGraphProjected
-                 && bodies.front().wireframe.vertices.size() == 2u
-                 && bodies.front().bodyTransformNodeIndex == 13
-                 && bodies.front().transform.rawTokens.size() == 4u
-                 && bodies.front().transform.rawTokens[0].tag
-                        == DRW_SabTag::EntityType
-                 && bodies.front().transform.rawTokens[0].sval == "transform"
-                 && bodies.front().transform.rawTokens[1].ival == -1
-                 && bodies.front().transform.rawTokens[2].tag
-                        == DRW_SabTag::Int
-                 && bodies.front().transform.rawTokens[2].ival == 14
-                 && bodies.front().transform.rawLiteral
-                        == "1 0 0 0 1 0 0 0 1 0 0 0"
-                 && bodies.front().transform.rawLiteralTokenIndex == 3u
-                 && bodies.front().transform.candidateComponentsPresent
-                 && bodies.front().transform.candidateComponents
-                        == expectedBodyTransformComponents
-                 && bodies.front().transform.state
-                        == DRW_AcisTransformState::ParsedUnapplied
-                 && acisCoordNear(
-                        bodies.front().wireframe.vertices[0].point,
-                        1, 2, 3)
-                 && acisCoordNear(
-                        bodies.front().wireframe.vertices[1].point,
-                        4, 5, 6),
-             "SAB 21800 rooted body uses type-specific reference ordinals after shared prefix");
-
+void testAcis21500PrefixedBodyAndPcurveControls(
+    TestContext& t,
+    const std::array<double, 12>& expectedBodyTransformComponents) {
     const std::vector<std::uint8_t> body21500Bytes =
         rootedVertexBodySab(1u, false, 21500u);
     DRW_SabData body21500Sab;
@@ -1313,6 +1217,110 @@ void testSab21800RecordHeaderAlignment(TestContext& t) {
                  && rejected21500Report.failure
                         == DRW_AcisProjectionFailure::InvalidModel,
              "ACIS 21500 rooted projection refuses an attribute-pointer mismatch atomically");
+
+}
+
+void testSab21800RecordHeaderAlignment(TestContext& t) {
+    const std::vector<std::uint8_t> nullAttributeBytes =
+        vertexSab(21800u, 3u);
+    DRW_SabData nullAttributeSab;
+    const bool nullAttributeParsed = drw_parseSab(
+        nullAttributeBytes.data(), nullAttributeBytes.size(),
+        nullAttributeSab);
+    const DRW_AcisModel nullAttributeModel =
+        drw_buildAcisModel(nullAttributeSab);
+    DRW_AcisBrep nullAttributeWireframe;
+    t.expect(nullAttributeParsed && nullAttributeSab.records.size() == 3u
+                 && nullAttributeSab.records[0].tokens.size() == 4u
+                 && nullAttributeSab.records[0].tokens[1].tag
+                        == DRW_SabTag::Pointer
+                 && nullAttributeSab.records[0].tokens[1].ival == -1
+                 && nullAttributeSab.records[0].tokens[2].ival == 101
+                 && nullAttributeModel.nodes.size() == 3u
+                 && nullAttributeModel.nodes[0].refs.empty()
+                 && nullAttributeModel.nodes[1].refs
+                        == std::vector<int>({0})
+                 && drw_extractAcisWireframe(
+                        nullAttributeModel, nullAttributeWireframe)
+                 && nullAttributeWireframe.vertices.size() == 1u
+                 && acisCoordNear(
+                        nullAttributeWireframe.vertices[0].point, 1, 2, 3),
+             "SAB 21800 null attribute pointer preserves semantic offset and graph refs");
+
+    const std::vector<std::uint8_t> bytes =
+        vertexSab(21800u, 3u, 0u, 1.0, 77, 88);
+    DRW_SabData sab;
+    const bool parsed = drw_parseSab(bytes.data(), bytes.size(), sab);
+    t.expect(parsed && sab.records.size() == 3u
+                 && sab.records[0].tokens.size() == 4u
+                 && sab.records[0].tokens[0].tag == DRW_SabTag::EntityType
+                 && sab.records[0].tokens[0].sval == "point"
+                 && sab.records[0].tokens[1].tag == DRW_SabTag::Pointer
+                 && sab.records[0].tokens[1].ival == 77
+                 && sab.records[0].tokens[2].tag == DRW_SabTag::Int
+                 && sab.records[0].tokens[2].ival == 101
+                 && sab.records[1].tokens[1].ival == 88
+                 && sab.records[1].tokens[2].ival == 202,
+             "SAB 21800 parser preserves type, attribute pointer, ID and data offset");
+
+    const DRW_AcisModel model = drw_buildAcisModel(sab);
+    t.expect(model.nodes.size() == 3u
+                 && model.nodes[0].refs.empty()
+                 && model.nodes[1].refs == std::vector<int>({0})
+                 && model.nodes[1].record.tokens[1].ival == 88,
+             "SAB 21800 model excludes attribute pointer from semantic refs");
+    DRW_AcisBrep wireframe;
+    t.expect(drw_extractAcisWireframe(model, wireframe)
+                 && wireframe.vertices.size() == 1u
+                 && wireframe.vertices.front().valid
+                 && acisCoordNear(wireframe.vertices.front().point, 1, 2, 3),
+             "SAB 21800 wire projection resolves point after shared record prefix");
+
+    const std::vector<std::uint8_t> bodyBytes = rootedVertexBodySab();
+    DRW_SabData bodySab;
+    const bool bodyParsed = drw_parseSab(
+        bodyBytes.data(), bodyBytes.size(), bodySab);
+    const DRW_AcisModel bodyModel = drw_buildAcisModel(bodySab);
+    std::vector<DRW_AcisBodyProjection> bodies;
+    DRW_AcisRootedProjectionReport report;
+    const bool projected = drw_extractAcisBodyWireframes(
+        bodyModel, bodies, report);
+    const std::array<double, 12> expectedBodyTransformComponents = {{
+        1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0, 0.0
+    }};
+    t.expect(bodyParsed && projected && bodies.size() == 1u
+                 && report.bodyCount == 1u
+                 && bodies.front().bodyNodeIndex == 0
+                 && bodies.front().bodyGraphProjected
+                 && bodies.front().wireframe.vertices.size() == 2u
+                 && bodies.front().bodyTransformNodeIndex == 13
+                 && bodies.front().transform.rawTokens.size() == 4u
+                 && bodies.front().transform.rawTokens[0].tag
+                        == DRW_SabTag::EntityType
+                 && bodies.front().transform.rawTokens[0].sval == "transform"
+                 && bodies.front().transform.rawTokens[1].ival == -1
+                 && bodies.front().transform.rawTokens[2].tag
+                        == DRW_SabTag::Int
+                 && bodies.front().transform.rawTokens[2].ival == 14
+                 && bodies.front().transform.rawLiteral
+                        == "1 0 0 0 1 0 0 0 1 0 0 0"
+                 && bodies.front().transform.rawLiteralTokenIndex == 3u
+                 && bodies.front().transform.candidateComponentsPresent
+                 && bodies.front().transform.candidateComponents
+                        == expectedBodyTransformComponents
+                 && bodies.front().transform.state
+                        == DRW_AcisTransformState::ParsedUnapplied
+                 && acisCoordNear(
+                        bodies.front().wireframe.vertices[0].point,
+                        1, 2, 3)
+                 && acisCoordNear(
+                        bodies.front().wireframe.vertices[1].point,
+                        4, 5, 6),
+             "SAB 21800 rooted body uses type-specific reference ordinals after shared prefix");
+
+    testAcis21500PrefixedBodyAndPcurveControls(
+        t, expectedBodyTransformComponents);
 
     const std::vector<std::uint8_t> twoBodyBytes = rootedVertexBodySab(2u);
     DRW_SabData twoBodySab;
