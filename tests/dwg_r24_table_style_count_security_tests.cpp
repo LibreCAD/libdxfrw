@@ -8,6 +8,7 @@
 #include "drw_objects.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "support/dwg_extended_string_fixture.h"
 #include "intern/drw_textcodec.h"
 
 class TestableTableStyle : public DRW_TableStyle {
@@ -56,26 +57,6 @@ struct TableStyleObject {
     std::uint64_t stringEndBit{0u};
     std::uint64_t handleStartBit{0u};
 };
-
-void appendBits(dwgBufferW& destination, const dwgBufferW& source) {
-    for (std::uint64_t bit = 0u; bit < source.bitCount(); ++bit) {
-        const std::uint8_t value = static_cast<std::uint8_t>(
-            (source.data()[static_cast<std::size_t>(bit / 8u)]
-             >> (7u - bit % 8u)) & 1u);
-        destination.putBit(value);
-    }
-}
-
-dwgHandle reference(std::uint8_t role, std::uint32_t value) {
-    dwgHandle result;
-    result.code = role;
-    result.ref = value;
-    result.ref64 = value;
-    for (std::uint32_t remaining = value; remaining != 0u;
-         remaining >>= 8u)
-        ++result.size;
-    return result;
-}
 
 std::string styleName(std::uint32_t index) {
     return "Custom_" + std::to_string(index);
@@ -129,29 +110,8 @@ TableStyleObject makeTableStyle(std::uint32_t count) {
     object.alignToByte();
     result.bodyEndBit = object.bitCount();
 
-    strings.alignToByte();
-    result.stringStartBit = object.bitCount();
-    if (!strings.data().empty())
-        object.putBytes(strings.data().data(), strings.size());
-    std::uint64_t encodedStringBits = strings.bitCount();
-    while ((encodedStringBits & 7u) != 7u) {
-        object.putBit(0u);
-        ++encodedStringBits;
-    }
-    result.stringEndBit = object.bitCount();
-    const std::uint64_t highSize = encodedStringBits >> 15u;
-    if (highSize > std::numeric_limits<std::uint16_t>::max())
+    if (!appendExtendedStringStream(object, strings, result))
         return {};
-    if (highSize != 0u) {
-        object.putRawShort16(static_cast<std::uint16_t>(highSize));
-        object.putRawShort16(static_cast<std::uint16_t>(
-            (encodedStringBits & 0x7FFFu) | 0x8000u));
-    } else {
-        object.putRawShort16(static_cast<std::uint16_t>(encodedStringBits));
-    }
-    object.putBit(1u); // bounded R2007+ string stream.
-    object.alignToByte();
-    result.handleStartBit = object.bitCount();
 
     if (!object.isGood() || !handles.isGood()
         || handles.bitCount() > UINT32_MAX)
@@ -230,29 +190,8 @@ TableStyleObject makeTableStyleBorderCount(std::uint32_t borderCount,
     object.alignToByte();
     result.bodyEndBit = object.bitCount();
 
-    strings.alignToByte();
-    result.stringStartBit = object.bitCount();
-    if (!strings.data().empty())
-        object.putBytes(strings.data().data(), strings.size());
-    std::uint64_t encodedStringBits = strings.bitCount();
-    while ((encodedStringBits & 7u) != 7u) {
-        object.putBit(0u);
-        ++encodedStringBits;
-    }
-    result.stringEndBit = object.bitCount();
-    const std::uint64_t highSize = encodedStringBits >> 15u;
-    if (highSize > std::numeric_limits<std::uint16_t>::max())
+    if (!appendExtendedStringStream(object, strings, result))
         return {};
-    if (highSize != 0u) {
-        object.putRawShort16(static_cast<std::uint16_t>(highSize));
-        object.putRawShort16(static_cast<std::uint16_t>(
-            (encodedStringBits & 0x7FFFu) | 0x8000u));
-    } else {
-        object.putRawShort16(static_cast<std::uint16_t>(encodedStringBits));
-    }
-    object.putBit(1u); // bounded R2007+ string stream.
-    object.alignToByte();
-    result.handleStartBit = object.bitCount();
 
     if (!object.isGood() || !handles.isGood()
         || handles.bitCount() > UINT32_MAX)

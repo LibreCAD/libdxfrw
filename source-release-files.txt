@@ -1240,6 +1240,7 @@ tests/support/attempt_counted_allocation_failure.h
 tests/support/dwg_ac1021_geometry_wire_test_helpers.h
 tests/support/dwg_ac1024_mleader_count_test_helpers.h
 tests/support/dwg_count_fixture_wire.h
+tests/support/dwg_extended_string_fixture.h
 tests/support/dwg_polyline_eed_test_access.h
 tests/support/dwg_polyline_exception_adapter.h
 tests/support/dwg_polyline_group_controls.h
