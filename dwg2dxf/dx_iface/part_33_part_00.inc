@@ -381,6 +381,89 @@ bool dx_iface::preparePointCloudOutputGraph(
     return preparePointCloudExOutputGraph(data, targetVersion, debug);
 }
 
+bool dx_iface::pointCloudClassicSourceDictionaryMatches(
+        dx_data& data, bool importedDxf, std::uint32_t handle,
+        dxfRW::DxfStructuralSourceView::Kind expectedKind,
+        const DRW_Dictionary& live) {
+    if (!importedDxf)
+        return true;
+    const auto& source = data.m_tableDxfSource;
+    const auto resource = source.resources.find(handle);
+    const auto structural = source.structuralInputs.find(handle);
+    const auto audit = source.structuralAudits.find(handle);
+    const auto same = [](const auto& left, const auto& right) {
+        return left.get() == right.get()
+            && !left.owner_before(right) && !right.owner_before(left);
+    };
+    if (resource == source.resources.end()
+        || structural == source.structuralInputs.end()
+        || audit == source.structuralAudits.end()
+        || !structural->second || !audit->second
+        || resource->second.family != dx_tableResourceFamily::Dictionary
+        || !resource->second.rawTypedMatched
+        || resource->second.rawTypedMismatch
+        || !resource->second.raw || !resource->second.model
+        || !structural->second->paired
+        || structural->second->kind != expectedKind
+        || structural->second->container != &data
+        || structural->second->generation != data.importGeneration
+        || structural->second->containerId
+            != data.m_entitiesContainerIdentity.value
+        || !structural->second->model || !structural->second->raw
+        || !structural->second->physical
+        || !same(structural->second->physical,
+                 structural->second->physicalOwner)
+        || structural->second->physicalStatus
+            != DRW_DxfObjectPhysicalSource::Status::Complete
+        || structural->second->physical->status
+            != DRW_DxfObjectPhysicalSource::Status::Complete
+        || structural->second->physical->version != data.sourceVersion
+        || structural->second->physical->binary
+            == structural->second->raw->hasRawValues
+        || structural->second->physical->name
+            != structural->second->raw->name
+        || structural->second->raw->handle != handle
+        || structural->second->model->handle != handle
+        || structural->second->raw->m_version != data.sourceVersion
+        || !asciiIdentifierEquals(
+            structural->second->raw->name, "DICTIONARY")
+        || !pointCloudRawDxfObjectMatchesPhysical(
+            *structural->second->raw,
+            *structural->second->physical)
+        || !structural->second->context
+        || !structural->second->context->captured
+        || structural->second->context->sourceVersion
+            != data.sourceVersion
+        || structural->second->context->binary
+            != structural->second->physical->binary
+        || structural->second->index
+            >= source.structuralInputOwners.size()
+        || !same(structural->second,
+                 source.structuralInputOwners[
+                     structural->second->index])
+        || !same(structural->second->raw, resource->second.raw)
+        || !same(structural->second->model, resource->second.model)
+        || !same(audit->second->input, structural->second)
+        || !same(audit->second->identities, source.identityAudit)
+        || !audit->second->bodyMatched
+        || !audit->second->stateComplete
+        || !audit->second->originBound
+        || audit->second->physical == DRW_DxfIdentitySource::None
+        || audit->second->index >= source.structuralAuditOwners.size()
+        || !same(audit->second,
+                 source.structuralAuditOwners[audit->second->index]))
+        return false;
+    const auto* retained = dynamic_cast<const DRW_Dictionary*>(
+        structural->second->model.get());
+    return retained != nullptr
+        && retained->handle == handle
+        && retained->hasCompleteDxfEntries()
+        && live.hasCompleteDxfEntries()
+        && standardDwgModelsEqual(
+            live, *retained, data.sourceVersion,
+            dwgObjType::DICTIONARY);
+}
+
 bool dx_iface::preparePointCloudClassicOutputGraph(
         dx_data& data, DRW::Version targetVersion, bool debug) {
     const auto fail = [this, debug](const char* reason) {
@@ -507,90 +590,8 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
         return std::isfinite(value.x) && std::isfinite(value.y)
             && std::isfinite(value.z);
     };
-    const auto sourceDictionaryMatches = [&data, importedDxf](
-            std::uint32_t handle,
-            dxfRW::DxfStructuralSourceView::Kind expectedKind,
-            const DRW_Dictionary& live) {
-        if (!importedDxf)
-            return true;
-        const auto& source = data.m_tableDxfSource;
-        const auto resource = source.resources.find(handle);
-        const auto structural = source.structuralInputs.find(handle);
-        const auto audit = source.structuralAudits.find(handle);
-        const auto same = [](const auto& left, const auto& right) {
-            return left.get() == right.get()
-                && !left.owner_before(right) && !right.owner_before(left);
-        };
-        if (resource == source.resources.end()
-            || structural == source.structuralInputs.end()
-            || audit == source.structuralAudits.end()
-            || !structural->second || !audit->second
-            || resource->second.family != dx_tableResourceFamily::Dictionary
-            || !resource->second.rawTypedMatched
-            || resource->second.rawTypedMismatch
-            || !resource->second.raw || !resource->second.model
-            || !structural->second->paired
-            || structural->second->kind != expectedKind
-            || structural->second->container != &data
-            || structural->second->generation != data.importGeneration
-            || structural->second->containerId
-                != data.m_entitiesContainerIdentity.value
-            || !structural->second->model || !structural->second->raw
-            || !structural->second->physical
-            || !same(structural->second->physical,
-                     structural->second->physicalOwner)
-            || structural->second->physicalStatus
-                != DRW_DxfObjectPhysicalSource::Status::Complete
-            || structural->second->physical->status
-                != DRW_DxfObjectPhysicalSource::Status::Complete
-            || structural->second->physical->version != data.sourceVersion
-            || structural->second->physical->binary
-                == structural->second->raw->hasRawValues
-            || structural->second->physical->name
-                != structural->second->raw->name
-            || structural->second->raw->handle != handle
-            || structural->second->model->handle != handle
-            || structural->second->raw->m_version != data.sourceVersion
-            || !asciiIdentifierEquals(
-                structural->second->raw->name, "DICTIONARY")
-            || !pointCloudRawDxfObjectMatchesPhysical(
-                *structural->second->raw,
-                *structural->second->physical)
-            || !structural->second->context
-            || !structural->second->context->captured
-            || structural->second->context->sourceVersion
-                != data.sourceVersion
-            || structural->second->context->binary
-                != structural->second->physical->binary
-            || structural->second->index
-                >= source.structuralInputOwners.size()
-            || !same(structural->second,
-                     source.structuralInputOwners[
-                         structural->second->index])
-            || !same(structural->second->raw, resource->second.raw)
-            || !same(structural->second->model, resource->second.model)
-            || !same(audit->second->input, structural->second)
-            || !same(audit->second->identities, source.identityAudit)
-            || !audit->second->bodyMatched
-            || !audit->second->stateComplete
-            || !audit->second->originBound
-            || audit->second->physical == DRW_DxfIdentitySource::None
-            || audit->second->index >= source.structuralAuditOwners.size()
-            || !same(audit->second,
-                     source.structuralAuditOwners[audit->second->index]))
-            return false;
-        const auto* retained = dynamic_cast<const DRW_Dictionary*>(
-            structural->second->model.get());
-        return retained != nullptr
-            && retained->handle == handle
-            && retained->hasCompleteDxfEntries()
-            && live.hasCompleteDxfEntries()
-            && standardDwgModelsEqual(
-                live, *retained, data.sourceVersion,
-                dwgObjType::DICTIONARY);
-    };
-    if (!sourceDictionaryMatches(
-            data.namedObjectDictionary.handle,
+    if (!pointCloudClassicSourceDictionaryMatches(
+            data, importedDxf, data.namedObjectDictionary.handle,
             dxfRW::DxfStructuralSourceView::Kind::RootDictionary,
             data.namedObjectDictionary))
         return fail("imported NOD key/entries lack same-generation physical source binding");
@@ -692,8 +693,8 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
             || !definitionDictionary->hasCompleteDxfEntries()
             || !definitionDictionary->hasCompleteDwgEntries())
             return fail("classic definitions require one directly NOD-owned dictionary with complete entries");
-        if (!sourceDictionaryMatches(
-                dictionaryHandle,
+        if (!pointCloudClassicSourceDictionaryMatches(
+                data, importedDxf, dictionaryHandle,
                 dxfRW::DxfStructuralSourceView::Kind::Dictionary,
                 *definitionDictionary))
             return fail("imported classic definition dictionary lacks same-generation physical source binding");

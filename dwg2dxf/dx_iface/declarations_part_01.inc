@@ -959,6 +959,10 @@
     bool preparePointCloudExOutputGraph(dx_data& data,
                                         DRW::Version targetVersion,
                                         bool debug);
+    static bool pointCloudClassicSourceDictionaryMatches(
+        dx_data& data, bool importedDxf, std::uint32_t handle,
+        dxfRW::DxfStructuralSourceView::Kind expectedKind,
+        const DRW_Dictionary& live);
     bool preparePointCloudClassicOutputGraph(dx_data& data,
                                              DRW::Version targetVersion,
                                              bool debug);
