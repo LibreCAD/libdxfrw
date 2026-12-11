@@ -576,6 +576,177 @@ void printLocalDxfHeaderFailure(const std::filesystem::path& path) {
     std::cerr << '\n';
 }
 
+bool localAcdsExactPagedWire(const DRW_RawDxfSection& section,
+                             const std::vector<std::uint8_t>& payload,
+                             bool pagedPayload) {
+    if (!pagedPayload) return true;
+    bool record = false, asmData = false;
+    unsigned lengths = 0u, payloads = 0u;
+    std::size_t bytes = 0u;
+    for (const auto& field : section.m_groups) {
+        if (field.code() == 0) {
+            record = field.type() == DRW_Variant::STRING && field.c_str()
+                && std::strcmp(field.c_str(), "ACDSRECORD") == 0;
+            asmData = false;
+        } else if (record && field.code() == 2 && field.type() == DRW_Variant::STRING
+                   && field.c_str() && std::strcmp(field.c_str(), "ASM_Data") == 0) {
+            asmData = true;
+            ++payloads;
+        } else if (asmData && field.code() == 94) {
+            if (++lengths != 1u || field.type() != DRW_Variant::INTEGER
+                || field.i_val() != static_cast<int>(payload.size())) return false;
+        } else if (asmData && field.code() == 310) {
+            if (bytes >= payload.size() || field.type() != DRW_Variant::STRING || !field.c_str()) return false;
+            const std::size_t count = std::min(std::size_t{127u}, payload.size() - bytes);
+            if (std::strlen(field.c_str()) != count * 2u) return false;
+            bytes += count;
+        }
+    }
+    return payloads == 1u && lengths == 1u && bytes == payload.size();
+}
+
+bool verifyShortAcdsCarrierRefusal(dx_data& source,
+    DRW_ModelerGeometry* sourceModeler, const std::vector<std::uint8_t>& payload,
+    dx_iface& exporter, const std::filesystem::path& output,
+    DRW::Version targetVersion, bool binary) {
+    auto& record = source.dataStorageSections.front().records.front();
+    const auto saved = record;
+    auto shortHeader = payload;
+    shortHeader.pop_back();
+    record.payload = shortHeader;
+    record.dataByteLength = static_cast<std::uint32_t>(shortHeader.size());
+    sourceModeler->dataStorageData = shortHeader;
+    const std::string sentinel = "prior destination at SAB header boundary";
+    { std::ofstream stream(output, std::ios::binary | std::ios::trunc); stream << sentinel; }
+    const bool refused = !exporter.fileExport(output.string(), targetVersion,
+                                             binary, &source, false);
+    std::ifstream stream(output, std::ios::binary);
+    const std::string after(std::istreambuf_iterator<char>{stream}, {});
+    stream.close();
+    record = saved;
+    sourceModeler->dataStorageData = payload;
+    if (!refused || after != sentinel) return false;
+    std::vector<std::uint8_t> dxfText(30u, 'A');
+    const std::string marker = "ACIS BinaryFile";
+    std::copy(marker.begin(), marker.end(), dxfText.begin());
+    if (!runDxfModelerCarrierRoundTrip(DRW::AC1021, dxfText,
+                                     "short-dxf-origin-ascii", false)
+        || !runDxfModelerCarrierRoundTrip(DRW::AC1021, dxfText,
+                                         "short-dxf-origin-binary", true))
+        return false;
+    // The regular successful path below retries on this same facade and
+    // verifies 31-byte carrier readback and DXF-origin AcDs replay.
+    return true;
+}
+
+bool verifyAcdsPagedFaultRefusal(dx_data& source,
+    DRW_ModelerGeometry* sourceModeler, const std::vector<std::uint8_t>& payload,
+    dx_iface& exporter, const std::filesystem::path& output,
+    DRW::Version& targetVersion, DRW::Version sourceVersion, bool binary,
+    unsigned blobFault, bool blobVersionMismatch, std::error_code& ec) {
+    auto& record = source.dataStorageSections.front().records.front();
+    const auto saved = record;
+    switch (blobFault) {
+    case 0: break; // Explicit incompatible-target refusal, not a record edit.
+    case 1: record.blobPayloadRetained = false; break;
+    case 2: --record.blobTotalByteLength; break;
+    case 3: --record.blobPageCount; break;
+    case 4: record.blobPages.clear(); break;
+    case 5: --record.blobPages.front().byteLength; break;
+    case 6: record.blobPages.front().byteLength = 0u; break;
+    case 7: record.blobPages.front().byteLength = static_cast<std::uint32_t>(payload.size()); break;
+    case 8: record.blobPageCount = DRW_DataStorageConst::HARD_MAX_ENTRIES + 1u; break;
+    case 9: record.blobPages.front().byteLength = DRW_DataStorageConst::DATA_BLOB_PAGE_MAX_SIZE + 1u; break;
+    case 10: --record.dataByteLength; break;
+    case 11: record.payload.back() ^= 1u; break;
+    default: return false;
+    }
+    const std::string sentinel = "preserve destination on incomplete paged payload";
+    { std::ofstream stream(output, std::ios::binary | std::ios::trunc); stream << sentinel; if (!stream) return false; }
+    const bool refused = !exporter.fileExport(output.string(), targetVersion, binary, &source, false);
+    std::ifstream stream(output, std::ios::binary);
+    const std::string after(std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{});
+    stream.close();
+    record = saved;
+    if (!refused || after != sentinel || sourceModeler->dataStorageData != payload) {
+        std::filesystem::remove(output, ec);
+        std::cerr << "Paged payload fault=" << blobFault << " did not refuse atomically\n";
+        return false;
+    }
+    // This is an explicit corrected test request, not a writer fallback:
+    // the incompatible original request above must refuse atomically.
+    if (blobVersionMismatch) targetVersion = sourceVersion;
+    // The successful path below retries on this same facade and verifies
+    // actual import and opposite-encoding reexport after restoration.
+    return true;
+}
+
+bool verifyShortDxfOriginAcdsReplay(const std::filesystem::path& output,
+                                    DRW::Version targetVersion) {
+    // A DXF-origin opaque ACDSDATA section remains replayable even when
+    // its carrier is too short to qualify a DWG-associated projection.
+    auto shortSource = output;
+    shortSource += ".short-source.dxf";
+    auto shortReplay = output;
+    shortReplay += ".short-replay.dxf";
+    struct CleanupShortDxf {
+        std::filesystem::path first, second;
+        ~CleanupShortDxf() { std::error_code error;
+            std::filesystem::remove(first, error);
+            std::filesystem::remove(second, error); }
+    } cleanupShort{shortSource, shortReplay};
+    std::ifstream input(output);
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(input, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        lines.push_back(std::move(line));
+    }
+    bool asmData = false, changedLength = false, changedBytes = false;
+    for (std::size_t i = 0; i + 1u < lines.size(); i += 2u) {
+        const int code = std::stoi(lines[i]);
+        if (code == 2 && lines[i + 1u] == "ASM_Data") asmData = true;
+        else if (asmData && code == 94 && !changedLength) {
+            if (std::stoi(lines[i + 1u]) != 31) return false;
+            lines[i + 1u] = "30";
+            changedLength = true;
+        } else if (asmData && code == 310 && changedLength && !changedBytes) {
+            if (lines[i + 1u].size() != 62u) return false;
+            lines[i + 1u].resize(60u);
+            changedBytes = true;
+            break;
+        }
+    }
+    if (!changedLength || !changedBytes) return false;
+    { std::ofstream authored(shortSource);
+      for (const auto& line : lines) authored << line << '\n';
+      if (!authored) return false; }
+    dx_data fromDxf;
+    dx_iface dxfImporter, dxfExporter;
+    if (!dxfImporter.fileImport(shortSource.string(), &fromDxf, false)
+        || fromDxf.sourceFormat != dx_source_format::DXF
+        || !dxfExporter.fileExport(shortReplay.string(), targetVersion,
+                                   false, &fromDxf, false)) return false;
+    dx_data replayed;
+    dx_iface readReplay;
+    if (!readReplay.fileImport(shortReplay.string(), &replayed, false)
+        || replayed.rawDxfSections.size() != fromDxf.rawDxfSections.size())
+        return false;
+    const auto acds = [](const dx_data& value) -> const DRW_RawDxfSection* {
+        for (const auto& section : value.rawDxfSections)
+            if (section.m_name == "ACDSDATA") return &section;
+        return nullptr;
+    };
+    const auto* originalAcds = acds(fromDxf);
+    const auto* replayedAcds = acds(replayed);
+    std::vector<LocalAcdsRecordPayload> before, after;
+    if (!originalAcds || !replayedAcds
+        || !collectAcdsRecordPayloads(*originalAcds, "ASM_Data", before)
+        || !collectAcdsRecordPayloads(*replayedAcds, "ASM_Data", after)
+        || before.size() != 1u || before.front().second.size() != 30u
+        || before != after) return false;
+    return true;
+}
+
 bool runDxfAcdsDataStorageProjection(
     bool binary, const std::filesystem::path& directory, bool keepOutput,
     bool reverseCallbackCollections = false,
@@ -606,32 +777,6 @@ bool runDxfAcdsDataStorageProjection(
         for (std::size_t index = 32u; index < payload.size(); ++index)
             payload[index] = static_cast<std::uint8_t>(index * 37u);
     }
-    const auto exactPagedWire = [&](const DRW_RawDxfSection& section) {
-        if (!pagedPayload) return true;
-        bool record = false, asmData = false;
-        unsigned lengths = 0u, payloads = 0u;
-        std::size_t bytes = 0u;
-        for (const auto& field : section.m_groups) {
-            if (field.code() == 0) {
-                record = field.type() == DRW_Variant::STRING && field.c_str()
-                    && std::strcmp(field.c_str(), "ACDSRECORD") == 0;
-                asmData = false;
-            } else if (record && field.code() == 2 && field.type() == DRW_Variant::STRING
-                       && field.c_str() && std::strcmp(field.c_str(), "ASM_Data") == 0) {
-                asmData = true;
-                ++payloads;
-            } else if (asmData && field.code() == 94) {
-                if (++lengths != 1u || field.type() != DRW_Variant::INTEGER
-                    || field.i_val() != static_cast<int>(payload.size())) return false;
-            } else if (asmData && field.code() == 310) {
-                if (bytes >= payload.size() || field.type() != DRW_Variant::STRING || !field.c_str()) return false;
-                const std::size_t count = std::min(std::size_t{127u}, payload.size() - bytes);
-                if (std::strlen(field.c_str()) != count * 2u) return false;
-                bytes += count;
-            }
-        }
-        return payloads == 1u && lengths == 1u && bytes == payload.size();
-    };
     dx_data source;
     auto* neighborLine = new DRW_Line();
     neighborLine->basePoint = DRW_Coord(10.0, 20.0, 30.0);
@@ -687,69 +832,17 @@ bool runDxfAcdsDataStorageProjection(
     if (!binary && !pagedPayload && !reverseCallbackCollections
         && !reverseEntityOrder && !reassignedClassIds && !paperSpaceModeler
         && targetVersion == DRW::AC1027 && sourceVersion == DRW::AC1027) {
-        auto& record = source.dataStorageSections.front().records.front();
-        const auto saved = record;
-        auto shortHeader = payload;
-        shortHeader.pop_back();
-        record.payload = shortHeader;
-        record.dataByteLength = static_cast<std::uint32_t>(shortHeader.size());
-        sourceModeler->dataStorageData = shortHeader;
-        const std::string sentinel = "prior destination at SAB header boundary";
-        { std::ofstream stream(output, std::ios::binary | std::ios::trunc); stream << sentinel; }
-        const bool refused = !exporter.fileExport(output.string(), targetVersion,
-                                                 binary, &source, false);
-        std::ifstream stream(output, std::ios::binary);
-        const std::string after(std::istreambuf_iterator<char>{stream}, {});
-        stream.close();
-        record = saved;
-        sourceModeler->dataStorageData = payload;
-        if (!refused || after != sentinel) return false;
-        std::vector<std::uint8_t> dxfText(30u, 'A');
-        const std::string marker = "ACIS BinaryFile";
-        std::copy(marker.begin(), marker.end(), dxfText.begin());
-        if (!runDxfModelerCarrierRoundTrip(DRW::AC1021, dxfText,
-                                         "short-dxf-origin-ascii", false)
-            || !runDxfModelerCarrierRoundTrip(DRW::AC1021, dxfText,
-                                             "short-dxf-origin-binary", true))
+        if (!verifyShortAcdsCarrierRefusal(
+                source, sourceModeler, payload, exporter, output,
+                targetVersion, binary))
             return false;
-        // The regular successful path below retries on this same facade and
-        // verifies 31-byte carrier readback and DXF-origin AcDs replay.
     }
     if (pagedPayload && (blobFault || blobVersionMismatch)) {
-        auto& record = source.dataStorageSections.front().records.front();
-        const auto saved = record;
-        switch (blobFault) {
-        case 0: break; // Explicit incompatible-target refusal, not a record edit.
-        case 1: record.blobPayloadRetained = false; break;
-        case 2: --record.blobTotalByteLength; break;
-        case 3: --record.blobPageCount; break;
-        case 4: record.blobPages.clear(); break;
-        case 5: --record.blobPages.front().byteLength; break;
-        case 6: record.blobPages.front().byteLength = 0u; break;
-        case 7: record.blobPages.front().byteLength = static_cast<std::uint32_t>(payload.size()); break;
-        case 8: record.blobPageCount = DRW_DataStorageConst::HARD_MAX_ENTRIES + 1u; break;
-        case 9: record.blobPages.front().byteLength = DRW_DataStorageConst::DATA_BLOB_PAGE_MAX_SIZE + 1u; break;
-        case 10: --record.dataByteLength; break;
-        case 11: record.payload.back() ^= 1u; break;
-        default: return false;
-        }
-        const std::string sentinel = "preserve destination on incomplete paged payload";
-        { std::ofstream stream(output, std::ios::binary | std::ios::trunc); stream << sentinel; if (!stream) return false; }
-        const bool refused = !exporter.fileExport(output.string(), targetVersion, binary, &source, false);
-        std::ifstream stream(output, std::ios::binary);
-        const std::string after(std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{});
-        stream.close();
-        record = saved;
-        if (!refused || after != sentinel || sourceModeler->dataStorageData != payload) {
-            std::filesystem::remove(output, ec);
-            std::cerr << "Paged payload fault=" << blobFault << " did not refuse atomically\n";
+        if (!verifyAcdsPagedFaultRefusal(
+                source, sourceModeler, payload, exporter, output,
+                targetVersion, sourceVersion, binary, blobFault,
+                blobVersionMismatch, ec))
             return false;
-        }
-        // This is an explicit corrected test request, not a writer fallback:
-        // the incompatible original request above must refuse atomically.
-        if (blobVersionMismatch) targetVersion = sourceVersion;
-        // The successful path below retries on this same facade and verifies
-        // actual import and opposite-encoding reexport after restoration.
     }
     if (!exporter.fileExport(output.string(), targetVersion, binary,
                              &source, false)) {
@@ -761,67 +854,8 @@ bool runDxfAcdsDataStorageProjection(
     if (!binary && !pagedPayload && !reverseCallbackCollections
         && !reverseEntityOrder && !reassignedClassIds && !paperSpaceModeler
         && targetVersion == DRW::AC1027 && sourceVersion == DRW::AC1027) {
-        // A DXF-origin opaque ACDSDATA section remains replayable even when
-        // its carrier is too short to qualify a DWG-associated projection.
-        auto shortSource = output;
-        shortSource += ".short-source.dxf";
-        auto shortReplay = output;
-        shortReplay += ".short-replay.dxf";
-        struct CleanupShortDxf {
-            std::filesystem::path first, second;
-            ~CleanupShortDxf() { std::error_code error;
-                std::filesystem::remove(first, error);
-                std::filesystem::remove(second, error); }
-        } cleanupShort{shortSource, shortReplay};
-        std::ifstream input(output);
-        std::vector<std::string> lines;
-        for (std::string line; std::getline(input, line);) {
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-            lines.push_back(std::move(line));
-        }
-        bool asmData = false, changedLength = false, changedBytes = false;
-        for (std::size_t i = 0; i + 1u < lines.size(); i += 2u) {
-            const int code = std::stoi(lines[i]);
-            if (code == 2 && lines[i + 1u] == "ASM_Data") asmData = true;
-            else if (asmData && code == 94 && !changedLength) {
-                if (std::stoi(lines[i + 1u]) != 31) return false;
-                lines[i + 1u] = "30";
-                changedLength = true;
-            } else if (asmData && code == 310 && changedLength && !changedBytes) {
-                if (lines[i + 1u].size() != 62u) return false;
-                lines[i + 1u].resize(60u);
-                changedBytes = true;
-                break;
-            }
-        }
-        if (!changedLength || !changedBytes) return false;
-        { std::ofstream authored(shortSource);
-          for (const auto& line : lines) authored << line << '\n';
-          if (!authored) return false; }
-        dx_data fromDxf;
-        dx_iface dxfImporter, dxfExporter;
-        if (!dxfImporter.fileImport(shortSource.string(), &fromDxf, false)
-            || fromDxf.sourceFormat != dx_source_format::DXF
-            || !dxfExporter.fileExport(shortReplay.string(), targetVersion,
-                                       false, &fromDxf, false)) return false;
-        dx_data replayed;
-        dx_iface readReplay;
-        if (!readReplay.fileImport(shortReplay.string(), &replayed, false)
-            || replayed.rawDxfSections.size() != fromDxf.rawDxfSections.size())
+        if (!verifyShortDxfOriginAcdsReplay(output, targetVersion))
             return false;
-        const auto acds = [](const dx_data& value) -> const DRW_RawDxfSection* {
-            for (const auto& section : value.rawDxfSections)
-                if (section.m_name == "ACDSDATA") return &section;
-            return nullptr;
-        };
-        const auto* originalAcds = acds(fromDxf);
-        const auto* replayedAcds = acds(replayed);
-        std::vector<LocalAcdsRecordPayload> before, after;
-        if (!originalAcds || !replayedAcds
-            || !collectAcdsRecordPayloads(*originalAcds, "ASM_Data", before)
-            || !collectAcdsRecordPayloads(*replayedAcds, "ASM_Data", after)
-            || before.size() != 1u || before.front().second.size() != 30u
-            || before != after) return false;
     }
 
     dx_data imported;
@@ -909,7 +943,7 @@ bool runDxfAcdsDataStorageProjection(
                        });
     const bool hasSection = !imported.rawDxfSections.empty();
     const bool exactWire = hasSection
-        && exactPagedWire(imported.rawDxfSections.front());
+        && localAcdsExactPagedWire(imported.rawDxfSections.front(), payload, pagedPayload);
     const bool payloadRecordMatch = hasSection
         && findAcdsRecordPayload(imported.rawDxfSections.front(), "ASM_Data",
                                  linkedHandle, parsedPayload)
@@ -1055,7 +1089,7 @@ bool runDxfAcdsDataStorageProjection(
             && replayed.dxfClasses.size() == imported.dxfClasses.size()
             && replayed.rawProxyObjects.size() == 3u
             && replayed.rawDxfSections.size() == 1u
-            && exactPagedWire(replayed.rawDxfSections.front());
+            && localAcdsExactPagedWire(replayed.rawDxfSections.front(), payload, pagedPayload);
         if (result) {
             for (std::size_t index = 0; index < imported.dxfClasses.size();
                  ++index) {

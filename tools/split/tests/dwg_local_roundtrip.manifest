@@ -13,6 +13,11 @@ refactored: localAcdsBlockOwnerClosure
 refactored: testTableStyleNodWholeFileRoundTrip
 refactored: verifyTableStyleNodGraphRefusals
 refactored: verifyTableStyleNodExtensionRefusals
+refactored: runDxfAcdsDataStorageProjection
+refactored: localAcdsExactPagedWire
+refactored: verifyShortAcdsCarrierRefusal
+refactored: verifyAcdsPagedFaultRefusal
+refactored: verifyShortDxfOriginAcdsReplay
 prelude: 0
 refactored: populateLocalAcshPrimitiveGraph
 refactored: runDxfTypedAcdsPrimitiveRoundTrip
