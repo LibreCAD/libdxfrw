@@ -1416,6 +1416,36 @@ enum class ImageDefinitionStreams {
     SeparateStringBodyHandles
 };
 
+EncoderOutputs selectImageDefinitionStreams(
+        ImageDefinitionStreams mode, dwgBufferW& body,
+        dwgBufferW& strings, dwgBufferW& handles) {
+    dwgBufferW* stringOutput = nullptr;
+    dwgBufferW* handleOutput = nullptr;
+    switch (mode) {
+    case ImageDefinitionStreams::R13InlineSeparateArguments:
+    case ImageDefinitionStreams::R2004DetachedHandles:
+    case ImageDefinitionStreams::Separate:
+        stringOutput = &strings;
+        handleOutput = &handles;
+        break;
+    case ImageDefinitionStreams::SharedStringAndHandle:
+        stringOutput = &strings;
+        handleOutput = &strings;
+        break;
+    case ImageDefinitionStreams::AllBody:
+        break;
+    case ImageDefinitionStreams::BodyStringDetachedHandles:
+        stringOutput = &body;
+        handleOutput = &handles;
+        break;
+    case ImageDefinitionStreams::SeparateStringBodyHandles:
+        stringOutput = &strings;
+        handleOutput = &body;
+        break;
+    }
+    return EncoderOutputs{stringOutput, handleOutput};
+}
+
 DRW_ViewportEntityHeader makeViewportEntityHeader() {
     DRW_ViewportEntityHeader header;
     header.handle = 0xAA00u;
@@ -1637,31 +1667,7 @@ bool sweepAppId(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1012-inline", "AC1018-detached-handles", "separate",
@@ -1709,31 +1715,7 @@ bool sweepUcs(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1012-inline", "AC1018-detached-handles", "separate",
@@ -1796,31 +1778,7 @@ bool sweepView(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1012-inline", "AC1018-detached-handles", "separate",
@@ -1934,31 +1892,7 @@ bool sweepTextstyle(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1012-inline", "AC1018-detached-handles", "separate",
@@ -2007,31 +1941,7 @@ bool sweepDimstyle(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1015-inline", "AC1018-detached-handles", "separate",
@@ -2080,31 +1990,7 @@ bool sweepVport(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1012-inline", "AC1018-detached-handles", "separate",
@@ -2154,31 +2040,7 @@ bool sweepLtype(ImageDefinitionStreams mode) {
     };
     const auto outputs = [mode](dwgBufferW& body, dwgBufferW& strings,
                                 dwgBufferW& handles) {
-        dwgBufferW* stringOutput = nullptr;
-        dwgBufferW* handleOutput = nullptr;
-        switch (mode) {
-        case ImageDefinitionStreams::R13InlineSeparateArguments:
-        case ImageDefinitionStreams::R2004DetachedHandles:
-        case ImageDefinitionStreams::Separate:
-            stringOutput = &strings;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SharedStringAndHandle:
-            stringOutput = &strings;
-            handleOutput = &strings;
-            break;
-        case ImageDefinitionStreams::AllBody:
-            break;
-        case ImageDefinitionStreams::BodyStringDetachedHandles:
-            stringOutput = &body;
-            handleOutput = &handles;
-            break;
-        case ImageDefinitionStreams::SeparateStringBodyHandles:
-            stringOutput = &strings;
-            handleOutput = &body;
-            break;
-        }
-        return EncoderOutputs{stringOutput, handleOutput};
+        return selectImageDefinitionStreams(mode, body, strings, handles);
     };
     static const char* const names[] = {
         "AC1012-inline", "AC1018-detached-handles", "separate",
