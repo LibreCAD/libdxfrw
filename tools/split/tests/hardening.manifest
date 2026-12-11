@@ -13,8 +13,14 @@ refactored: testDxfBorrowedSubclassMarkers
 refactored: exerciseLongCopiedMarkerRoute
 refactored: exerciseLongMLeaderContextMarker
 refactored: hardeningCliCases00
+refactored: hardeningCliCases00Part1
+refactored: hardeningCliCases00Part2
 refactored: hardeningCliCases01
+refactored: hardeningCliCases01Part1
+refactored: hardeningCliCases01Part2
 refactored: hardeningCliCases02
+refactored: hardeningCliCases02Part1
+refactored: hardeningCliCases02Part2
 tests/split/hardening_part_00.inc: 1-1918
 tests/split/hardening_part_01.inc: 1919-2961
 tests/split/hardening_part_02.inc: 2962-4953

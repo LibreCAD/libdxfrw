@@ -1,7 +1,7 @@
 #line 26415 "tests/hardening_tests.cpp"
 constexpr int kNoHardeningCliCase = -1000;
 
-int hardeningCliCases00(int argc, char** argv) {
+int hardeningCliCases00Part1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dwg-security-object-budget-corpus") {
         TestContext focused;
@@ -230,6 +230,10 @@ int hardeningCliCases00(int argc, char** argv) {
         std::cout << "Lineweight HEADER domains: PASS\n";
         return 0;
     }
+    return kNoHardeningCliCase;
+}
+
+int hardeningCliCases00Part2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1])
             == "--dxf-orientation-attribute-header-domains") {
@@ -493,7 +497,12 @@ int hardeningCliCases00(int argc, char** argv) {
     return kNoHardeningCliCase;
 }
 
-int hardeningCliCases01(int argc, char** argv) {
+int hardeningCliCases00(int argc, char** argv) {
+    const int first = hardeningCliCases00Part1(argc, argv);
+    if (first != kNoHardeningCliCase) return first;
+    return hardeningCliCases00Part2(argc, argv);
+}
+int hardeningCliCases01Part1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-appdata-handle-token-transfer") {
         TestContext focused;
@@ -756,6 +765,10 @@ int hardeningCliCases01(int argc, char** argv) {
         std::cout << "INSERT block-name owner/callback budget: PASS\n";
         return 0;
     }
+    return kNoHardeningCliCase;
+}
+
+int hardeningCliCases01Part2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-hatch-text-owner-budget") {
         TestContext focused;
@@ -1021,7 +1034,12 @@ int hardeningCliCases01(int argc, char** argv) {
     return kNoHardeningCliCase;
 }
 
-int hardeningCliCases02(int argc, char** argv) {
+int hardeningCliCases01(int argc, char** argv) {
+    const int first = hardeningCliCases01Part1(argc, argv);
+    if (first != kNoHardeningCliCase) return first;
+    return hardeningCliCases01Part2(argc, argv);
+}
+int hardeningCliCases02Part1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-render-settings-text-owner-budget") {
         TestContext focused;
@@ -1267,6 +1285,10 @@ int hardeningCliCases02(int argc, char** argv) {
         std::cout << "PERSUBENTMGR raw-only disposition: PASS\n";
         return 0;
     }
+    return kNoHardeningCliCase;
+}
+
+int hardeningCliCases02Part2(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--dxf-navisworks-path-owner-budget") {
         TestContext focused;
@@ -1520,6 +1542,11 @@ int hardeningCliCases02(int argc, char** argv) {
     return kNoHardeningCliCase;
 }
 
+int hardeningCliCases02(int argc, char** argv) {
+    const int first = hardeningCliCases02Part1(argc, argv);
+    if (first != kNoHardeningCliCase) return first;
+    return hardeningCliCases02Part2(argc, argv);
+}
 int main(int argc, char** argv) {
     const int hardeningCliCases00Result = hardeningCliCases00(argc, argv);
     if (hardeningCliCases00Result != kNoHardeningCliCase)
