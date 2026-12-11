@@ -839,7 +839,7 @@ int runAssociativeRawCarrierRetention(const std::string& path) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+static std::optional<int> dispatchReaderMatrixFirst(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--header-legacy-witness") {
         TestContext focused;
         testLegacyHeaderSource(focused, argv[2]);
@@ -1080,6 +1080,10 @@ int main(int argc, char** argv) {
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    return std::nullopt;
+}
+
+static std::optional<int> dispatchReaderMatrixSecond(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--header-reference-roles") {
         TestContext focused;
         testHeaderReferenceRoles(focused);
@@ -1335,6 +1339,15 @@ int main(int argc, char** argv) {
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+
+    return std::nullopt;
+}
+
+int main(int argc, char** argv) {
+    if (const auto result = dispatchReaderMatrixFirst(argc, argv))
+        return *result;
+    if (const auto result = dispatchReaderMatrixSecond(argc, argv))
+        return *result;
 
     TestContext context;
 #ifdef _WIN32
