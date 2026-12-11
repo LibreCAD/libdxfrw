@@ -166,7 +166,6 @@ EXTRA_DIST = \
     dwg2dxf/dx_iface/part_33_part_01.inc \
     dwg2dxf/dx_iface/part_35_part_00.inc \
     dwg2dxf/dx_iface/part_35_part_01.inc \
-    dwg2dxf/dx_iface/part_36.inc \
     dwg2dxf/dx_iface/prepare_extension_object_graph_part_00.inc \
     dwg2dxf/dx_iface/prepare_extension_object_graph_part_01.inc \
     dwg2dxf/dx_iface/prepare_extension_object_graph_part_02.inc \

@@ -80,5 +80,4 @@
 #include "dx_iface/file_export_part_02.inc"
 #include "dx_iface/part_35_part_00.inc"
 #include "dx_iface/part_35_part_01.inc"
-#include "dx_iface/part_36.inc"
 #include "dx_iface/write_objects.inc"

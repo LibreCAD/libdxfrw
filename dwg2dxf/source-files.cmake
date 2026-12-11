@@ -128,7 +128,6 @@ set(LIBDXFRW_CLI_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/file_export_part_02.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/part_35_part_00.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/part_35_part_01.inc"
-    "${CMAKE_CURRENT_LIST_DIR}/dx_iface/part_36.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/write_objects.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_partial_dwg_integrity.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_layerstates_dwg_wire.h"
