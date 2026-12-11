@@ -28,18 +28,8 @@ constexpr std::uint32_t kMLeaderHandle = 0x158u;
 constexpr std::uint32_t kColumnSizeCount = 5000u;
 constexpr std::int32_t kOverLimitColumnSizeCount = 5001;
 
-class Probe final : public DRW_MLeader {
+class Probe final : public mleader_count_security::ProbeBase {
 public:
-    using DRW_MLeader::parseDwg;
-
-    bool parse(std::vector<std::uint8_t>& bytes,
-               std::uint32_t handleStreamBits) {
-        DRW_TextCodec codec;
-        codec.setVersion(kVersion, false);
-        dwgBuffer input(bytes.data(), bytes.size(), &codec);
-        return parseDwg(kVersion, &input, handleStreamBits) && input.isGood();
-    }
-
     bool locateColumnSizeCount(const Frame& frame, dwgBuffer& body,
                               dwgBuffer& strings,
                               std::uint64_t& countStartBit,

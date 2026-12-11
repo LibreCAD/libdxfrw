@@ -28,18 +28,8 @@ constexpr std::uint32_t kMLeaderHandle = 0x158u;
 constexpr std::uint32_t kRootCount = 5000u;
 constexpr std::int32_t kOverLimitRootCount = 5001;
 
-class Probe final : public DRW_MLeader {
+class Probe final : public mleader_count_security::ProbeBase {
 public:
-    using DRW_MLeader::parseDwg;
-
-    bool parse(std::vector<std::uint8_t>& bytes,
-               std::uint32_t handleStreamBits) {
-        DRW_TextCodec codec;
-        codec.setVersion(kVersion, false);
-        dwgBuffer input(bytes.data(), bytes.size(), &codec);
-        return parseDwg(kVersion, &input, handleStreamBits) && input.isGood();
-    }
-
     bool locateRootCount(const Frame& frame, dwgBuffer& body,
                         std::uint64_t& countStartBit,
                         std::uint64_t& countEndBit,
