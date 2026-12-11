@@ -16,6 +16,8 @@ refactored: dxfOriginFieldReplayWireReference
 refactored: testTableContentMultiCellBlockReferences
 refactored: populateTableContentBlockGrid
 refactored: verifyRepeatedTableContentBlockWire
+refactored: runMaterialGenericProcedureInputProfiles
+refactored: runMaterialInputProjectionFallbackProfiles
 prelude: 0
 refactored: main
 refactored: verifyLayerCmcDxfExportProfiles

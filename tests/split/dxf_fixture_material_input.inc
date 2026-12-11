@@ -1,16 +1,7 @@
 namespace {
-void runMaterialRawCaptureInputProfiles(
-    TestContext& t, MaterialRawCaptureState& state,
-    const MaterialRawCaptureExpectations& expected) {
-    const bool binary = state.binary;
-    const std::filesystem::path& directory = state.path.parent_path();
-    dx_iface& importer = state.importer;
-    dx_data& data = state.data;
-    const std::string encoding = binary ? "binary" : "ascii";
-    const auto path = directory / (encoding + ".dxf");
-    t.expect(writeMaterialRawCaptureControl(path, binary),
-             "scratch-generated MATERIAL source is written");
-
+void runMaterialGenericProcedureInputProfiles(
+    TestContext& t, const std::filesystem::path& directory,
+    bool binary, const std::string& encoding) {
     const auto genericProcPath = directory
         / ("generic-procedure-" + encoding + ".dxf");
     dx_iface genericProcImporter;
@@ -114,21 +105,11 @@ void runMaterialRawCaptureInputProfiles(
         }
     }
 
-    const bool imported = importer.fileImport(path.string(), &data, false);
-    state.imported = imported;
-    t.expect(imported && data.materials.size() == 1u
-                 && data.rawMaterialObjects.size() == 1u,
-             "default adapter retains one typed and one raw MATERIAL record");
-    t.expect(imported && data.hasSingleSuccessfulMaterialImport()
-                 && data.materialImport.generation == 1u
-                 && data.materialImport.sourceFormat == dx_source_format::DXF
-                 && data.materialImport.rawCallbacks == 1u
-                 && data.materialImport.rawGroupCount
-                     == expected.expectedCodes.size()
-                 && data.materialImport.retainedBytes != 0u
-                 && !data.materialImport.captureFailed
-                 && !data.materialImport.resourceLimitExceeded,
-             "MATERIAL receipt binds bounded raw capture to one successful import generation");
+}
+
+void runMaterialInputProjectionFallbackProfiles(
+    TestContext& t, const std::filesystem::path& directory,
+    bool binary, const std::string& encoding) {
     const auto invalidPath = directory
         / ("invalid-projection-" + encoding + ".dxf");
     t.expect(writeMaterialRawCaptureControl(
@@ -180,6 +161,38 @@ void runMaterialRawCaptureInputProfiles(
                  && fallbackData.materials.front().m_refractionMapTransform[15]
                      == 1115.0,
              "Normal Map strength seals later reused codes after retaining reflection, opacity, and bump map blocks when luminance is omitted");
+}
+
+void runMaterialRawCaptureInputProfiles(
+    TestContext& t, MaterialRawCaptureState& state,
+    const MaterialRawCaptureExpectations& expected) {
+    const bool binary = state.binary;
+    const std::filesystem::path& directory = state.path.parent_path();
+    dx_iface& importer = state.importer;
+    dx_data& data = state.data;
+    const std::string encoding = binary ? "binary" : "ascii";
+    const auto path = directory / (encoding + ".dxf");
+    t.expect(writeMaterialRawCaptureControl(path, binary),
+             "scratch-generated MATERIAL source is written");
+
+    runMaterialGenericProcedureInputProfiles(t, directory, binary, encoding);
+
+    const bool imported = importer.fileImport(path.string(), &data, false);
+    state.imported = imported;
+    t.expect(imported && data.materials.size() == 1u
+                 && data.rawMaterialObjects.size() == 1u,
+             "default adapter retains one typed and one raw MATERIAL record");
+    t.expect(imported && data.hasSingleSuccessfulMaterialImport()
+                 && data.materialImport.generation == 1u
+                 && data.materialImport.sourceFormat == dx_source_format::DXF
+                 && data.materialImport.rawCallbacks == 1u
+                 && data.materialImport.rawGroupCount
+                     == expected.expectedCodes.size()
+                 && data.materialImport.retainedBytes != 0u
+                 && !data.materialImport.captureFailed
+                 && !data.materialImport.resourceLimitExceeded,
+             "MATERIAL receipt binds bounded raw capture to one successful import generation");
+    runMaterialInputProjectionFallbackProfiles(t, directory, binary, encoding);
     for (const int invalidMatrixCount : {15, 17}) {
         const auto invalidMatrixPath = directory
             / ("invalid-mapper-count-" + std::to_string(invalidMatrixCount)
