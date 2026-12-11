@@ -322,6 +322,166 @@ bool pointCloudSourceFieldProfileComplete(
     return true;
 }
 
+template <typename IsText, typename IsReal, typename IsInt, typename IsHandle>
+bool pointCloudExCommonSourceFieldMatches(
+        const DRW_Variant& field, int code, const DRW_PointCloudEx& cloud,
+        bool& entityHandleMatched, bool& entityOwnerMatched,
+        const IsText& isText, const IsReal& isReal, const IsInt& isInt,
+        const IsHandle& isHandle) {
+    bool projected = false;
+    switch (code) {
+    case 5:
+    case 6:
+    case 8:
+    case 330:
+    case 347:
+    case 348:
+    case 360:
+    case 390:
+    case 430:
+        projected = isText(field);
+        break;
+    case 48:
+        projected = isReal(field);
+        break;
+    case 60:
+    case 62:
+    case 67:
+    case 284:
+    case 370:
+    case 420:
+    case 440:
+        projected = isInt(field);
+        break;
+    case 160:
+    case 310:
+        // Proxy graphics are not admitted by the current point-cloud
+        // graph writer; never let its physical payload be dropped.
+        return false;
+    default:
+        break;
+    }
+    if (!projected)
+        return false;
+    if (code == 5) {
+        entityHandleMatched = isHandle(field, cloud.handle);
+        if (!entityHandleMatched)
+            return false;
+    } else if (code == 6) {
+        if (*field.content.s != cloud.lineType)
+            return false;
+    } else if (code == 8) {
+        if (*field.content.s != cloud.layer)
+            return false;
+    } else if (code == 330) {
+        entityOwnerMatched = isHandle(field, cloud.parentHandle);
+        if (!entityOwnerMatched)
+            return false;
+    } else if (code == 347) {
+        if (!isHandle(field, cloud.material))
+            return false;
+    } else if (code == 348) {
+        if (!isHandle(field, cloud.fullVisualStyleHandle))
+            return false;
+    } else if (code == 360) {
+        if (!isHandle(field, cloud.xDictHandle))
+            return false;
+    } else if (code == 390) {
+        if (!isHandle(field, static_cast<std::uint32_t>(
+                                 cloud.plotStyle)))
+            return false;
+    } else if (code == 430) {
+        if (*field.content.s != cloud.colorName)
+            return false;
+    } else if (code == 48) {
+        if (!isReal(field)
+            || std::memcmp(&field.content.d, &cloud.ltypeScale,
+                           sizeof(cloud.ltypeScale)) != 0)
+            return false;
+    } else if (code == 60) {
+        if (!isInt(field) || (field.i_val() != 0
+                              && field.i_val() != 1)
+            || cloud.visible != (field.i_val() == 0))
+            return false;
+    } else if (code == 62) {
+        if (!isInt(field) || field.i_val() != cloud.color)
+            return false;
+    } else if (code == 67) {
+        if (!isInt(field)
+            || field.i_val() != static_cast<int>(cloud.space))
+            return false;
+    } else if (code == 284) {
+        if (!isInt(field)
+            || field.i_val() != static_cast<int>(cloud.shadow))
+            return false;
+    } else if (code == 370) {
+        if (!isInt(field)
+            || field.i_val()
+                != DRW_LW_Conv::lineWidth2dxfInt(cloud.lWeight))
+            return false;
+    } else if (code == 420) {
+        if (!isInt(field) || field.i_val() != cloud.color24)
+            return false;
+    } else if (code == 440) {
+        if (!isInt(field) || field.i_val() != cloud.transparency)
+            return false;
+    }
+    return true;
+}
+
+template <typename ValidCropEnd>
+bool pointCloudExSourceProfileCountsComplete(
+        const DRW_PointCloudEx& cloud,
+        const std::array<std::size_t, 1072u>& commonCounts,
+        const std::array<std::size_t, 1072u>& pointCloudCounts,
+        std::size_t subclassCount, std::size_t cropCount,
+        bool entityHandleMatched, bool entityOwnerMatched,
+        bool definitionReferenceMatched, bool reactorReferenceMatched,
+        bool lockedFieldSeen, std::size_t zeroCropUnknownField,
+        const ValidCropEnd& validCropEnd) {
+    static constexpr std::array<int, 18u> singletonBodyCodes{{
+        10, 11, 12, 20, 21, 22, 30, 31, 32,
+        210, 220, 230, 211, 221, 231, 212, 222, 232
+    }};
+    for (const int code : singletonBodyCodes) {
+        if (pointCloudCounts[static_cast<std::size_t>(code)] > 1u)
+            return false;
+    }
+    if (!validCropEnd() || subclassCount != 2u || cloud.croppingCount < 0
+        || cloud.croppings.size()
+            != static_cast<std::size_t>(cloud.croppingCount)
+        || commonCounts[5u] != 1u || commonCounts[330u] != 1u
+        || !entityHandleMatched || !entityOwnerMatched
+        || pointCloudCounts[70u] != 1u || pointCloudCounts[92u] != 1u
+        || pointCloudCounts[330u] != 1u || !definitionReferenceMatched
+        || pointCloudCounts[360u] != 1u || !reactorReferenceMatched
+        || pointCloudCounts[280u]
+            != static_cast<std::size_t>(cloud.croppingCount)
+        || cropCount != cloud.croppings.size()
+        || pointCloudCounts[1u] > 4u || pointCloudCounts[71u] > 2u
+        || pointCloudCounts[72u] > 1u || pointCloudCounts[90u] > 1u
+        || pointCloudCounts[91u] > 1u || pointCloudCounts[40u] > 2u
+        || pointCloudCounts[41u] > 1u || pointCloudCounts[291u] > 1u
+        || pointCloudCounts[292u] > 1u || pointCloudCounts[293u] > 1u
+        || pointCloudCounts[294u] > 1u || pointCloudCounts[295u] > 1u
+        || pointCloudCounts[330u] > 1u || pointCloudCounts[360u] > 1u
+        || pointCloudCounts[93u]
+            != (cloud.croppingCount == 0
+                    ? 2u
+                    : static_cast<std::size_t>(cloud.croppingCount)))
+    {
+        return false;
+    }
+    const std::size_t expectedCroppingBooleans =
+        static_cast<std::size_t>(cloud.croppingCount) * 2u;
+    return pointCloudCounts[290u] >= expectedCroppingBooleans
+        && pointCloudCounts[290u]
+            == expectedCroppingBooleans
+                + static_cast<std::size_t>(lockedFieldSeen)
+        && zeroCropUnknownField
+            == (cloud.croppingCount == 0 ? 2u : 0u);
+}
+
 bool pointCloudExSourceFieldProfileComplete(
         const DRW_DxfPhysicalEntitySource& record,
         const DRW_PointCloudEx& cloud, DRW::Version version,
@@ -435,104 +595,10 @@ bool pointCloudExSourceFieldProfileComplete(
             continue;
         }
         if (scope != Scope::PointCloud) {
-            bool projected = false;
-            switch (code) {
-            case 5:
-            case 6:
-            case 8:
-            case 330:
-            case 347:
-            case 348:
-            case 360:
-            case 390:
-            case 430:
-                projected = isText(field);
-                break;
-            case 48:
-                projected = isReal(field);
-                break;
-            case 60:
-            case 62:
-            case 67:
-            case 284:
-            case 370:
-            case 420:
-            case 440:
-                projected = isInt(field);
-                break;
-            case 160:
-            case 310:
-                // Proxy graphics are not admitted by the current point-cloud
-                // graph writer; never let its physical payload be dropped.
+            if (!pointCloudExCommonSourceFieldMatches(
+                    field, code, cloud, entityHandleMatched,
+                    entityOwnerMatched, isText, isReal, isInt, isHandle))
                 return false;
-            default:
-                break;
-            }
-            if (!projected)
-                return false;
-            if (code == 5) {
-                entityHandleMatched = isHandle(field, cloud.handle);
-                if (!entityHandleMatched)
-                    return false;
-            } else if (code == 6) {
-                if (*field.content.s != cloud.lineType)
-                    return false;
-            } else if (code == 8) {
-                if (*field.content.s != cloud.layer)
-                    return false;
-            } else if (code == 330) {
-                entityOwnerMatched = isHandle(field, cloud.parentHandle);
-                if (!entityOwnerMatched)
-                    return false;
-            } else if (code == 347) {
-                if (!isHandle(field, cloud.material))
-                    return false;
-            } else if (code == 348) {
-                if (!isHandle(field, cloud.fullVisualStyleHandle))
-                    return false;
-            } else if (code == 360) {
-                if (!isHandle(field, cloud.xDictHandle))
-                    return false;
-            } else if (code == 390) {
-                if (!isHandle(field, static_cast<std::uint32_t>(
-                                         cloud.plotStyle)))
-                    return false;
-            } else if (code == 430) {
-                if (*field.content.s != cloud.colorName)
-                    return false;
-            } else if (code == 48) {
-                if (!isReal(field)
-                    || std::memcmp(&field.content.d, &cloud.ltypeScale,
-                                   sizeof(cloud.ltypeScale)) != 0)
-                    return false;
-            } else if (code == 60) {
-                if (!isInt(field) || (field.i_val() != 0
-                                      && field.i_val() != 1)
-                    || cloud.visible != (field.i_val() == 0))
-                    return false;
-            } else if (code == 62) {
-                if (!isInt(field) || field.i_val() != cloud.color)
-                    return false;
-            } else if (code == 67) {
-                if (!isInt(field)
-                    || field.i_val() != static_cast<int>(cloud.space))
-                    return false;
-            } else if (code == 284) {
-                if (!isInt(field)
-                    || field.i_val() != static_cast<int>(cloud.shadow))
-                    return false;
-            } else if (code == 370) {
-                if (!isInt(field)
-                    || field.i_val()
-                        != DRW_LW_Conv::lineWidth2dxfInt(cloud.lWeight))
-                    return false;
-            } else if (code == 420) {
-                if (!isInt(field) || field.i_val() != cloud.color24)
-                    return false;
-            } else if (code == 440) {
-                if (!isInt(field) || field.i_val() != cloud.transparency)
-                    return false;
-            }
             if (!increment(commonCounts, code))
                 return false;
             continue;
@@ -794,47 +860,11 @@ bool pointCloudExSourceFieldProfileComplete(
         if (!increment(pointCloudCounts, code))
             return false;
     }
-    static constexpr std::array<int, 18u> singletonBodyCodes{{
-        10, 11, 12, 20, 21, 22, 30, 31, 32,
-        210, 220, 230, 211, 221, 231, 212, 222, 232
-    }};
-    for (const int code : singletonBodyCodes) {
-        if (pointCloudCounts[static_cast<std::size_t>(code)] > 1u)
-            return false;
-    }
-    if (!validCropEnd() || subclassCount != 2u || cloud.croppingCount < 0
-        || cloud.croppings.size()
-            != static_cast<std::size_t>(cloud.croppingCount)
-        || commonCounts[5u] != 1u || commonCounts[330u] != 1u
-        || !entityHandleMatched || !entityOwnerMatched
-        || pointCloudCounts[70u] != 1u || pointCloudCounts[92u] != 1u
-        || pointCloudCounts[330u] != 1u || !definitionReferenceMatched
-        || pointCloudCounts[360u] != 1u || !reactorReferenceMatched
-        || pointCloudCounts[280u]
-            != static_cast<std::size_t>(cloud.croppingCount)
-        || cropCount != cloud.croppings.size()
-        || pointCloudCounts[1u] > 4u || pointCloudCounts[71u] > 2u
-        || pointCloudCounts[72u] > 1u || pointCloudCounts[90u] > 1u
-        || pointCloudCounts[91u] > 1u || pointCloudCounts[40u] > 2u
-        || pointCloudCounts[41u] > 1u || pointCloudCounts[291u] > 1u
-        || pointCloudCounts[292u] > 1u || pointCloudCounts[293u] > 1u
-        || pointCloudCounts[294u] > 1u || pointCloudCounts[295u] > 1u
-        || pointCloudCounts[330u] > 1u || pointCloudCounts[360u] > 1u
-        || pointCloudCounts[93u]
-            != (cloud.croppingCount == 0
-                    ? 2u
-                    : static_cast<std::size_t>(cloud.croppingCount)))
-    {
-        return false;
-    }
-    const std::size_t expectedCroppingBooleans =
-        static_cast<std::size_t>(cloud.croppingCount) * 2u;
-    return pointCloudCounts[290u] >= expectedCroppingBooleans
-        && pointCloudCounts[290u]
-            == expectedCroppingBooleans
-                + static_cast<std::size_t>(lockedFieldSeen)
-        && zeroCropUnknownField
-            == (cloud.croppingCount == 0 ? 2u : 0u);
+    return pointCloudExSourceProfileCountsComplete(
+        cloud, commonCounts, pointCloudCounts, subclassCount, cropCount,
+        entityHandleMatched, entityOwnerMatched, definitionReferenceMatched,
+        reactorReferenceMatched, lockedFieldSeen, zeroCropUnknownField,
+        validCropEnd);
 }
 
 bool pointCloudExDispatchMatchesRecord(
