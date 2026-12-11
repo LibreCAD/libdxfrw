@@ -18,6 +18,7 @@ refactored: minimumAcisOutputBudget
 refactored: testAcisRootedBodyProjectionUnsupportedSurfaceBudgetCases
 refactored: testAcisCylinderSurfaceProjectionProperties
 refactored: testAcisRootedCylinderSurfaceProfiles
+refactored: testAcisRootedBodyProjection
 refactored: testAcisWireframeDecodeBudgets
 refactored: testAcisWireframeDecodeInputControls
 refactored: testAcisWireframeLoopCycleProjection
