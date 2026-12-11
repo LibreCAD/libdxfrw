@@ -231,6 +231,7 @@ metrics/p5-coverage-baseline-failures.txt
 metrics/p5-coverage-ctest-registrations.txt.gz
 metrics/p5-ctest-registration-audit.md
 metrics/p5-dwg-object-allocation-stream-dedup-traceability.md
+metrics/p5-extension-frame-dedup-traceability.md
 metrics/p5-group-polyline-fixture-dedup-traceability.md
 metrics/p5-hardening-retained-text-dedup-traceability.md
 metrics/p5-hatch-boundary-dedup-traceability.md
