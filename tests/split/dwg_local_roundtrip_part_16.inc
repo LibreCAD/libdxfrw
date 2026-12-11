@@ -1392,68 +1392,10 @@ public:
     std::vector<DRW_DbColor> dbColors;
 };
 
-bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
-                                         bool emitTable = false,
-                                         bool emitDbColor = false,
-                                         bool emitExtension = false,
-                                         bool emitZeroMaskRanges = false,
-                                         bool emitZeroMaskScalarOverrides = false) {
-    const auto nonce = std::chrono::steady_clock::now()
-                           .time_since_epoch().count();
-    const auto path = retainedOutput != nullptr
-        ? std::filesystem::path(retainedOutput)
-        : std::filesystem::temp_directory_path()
-            / ("libdxfrw-ac1018-tablestyle-nod-"
-               + std::to_string(nonce) + ".dwg");
-    struct Cleanup {
-        std::filesystem::path path;
-        bool removeOutput;
-        ~Cleanup() {
-            if (removeOutput) {
-                std::error_code ignored;
-                std::filesystem::remove(path, ignored);
-            }
-        }
-    } cleanup{path, retainedOutput == nullptr};
-
-    dx_data writerData;
-    dwgRW output(path.string().c_str());
-    TableStyleNodWholeFileAdapter producer(
-        &output, &writerData, emitTable, emitTable, emitDbColor);
-    if (emitExtension && !output.reserveHandle(producer.kExtensionHandle))
-        return false;
-    if (emitTable) {
-        if (emitZeroMaskScalarOverrides) {
-            producer.table.m_tableOverrideFlags = 0x0071C000u;
-            producer.table.m_tableRowAlignmentOverrides = {{1, 5, 9}};
-            producer.table.m_tableRowHeightOverrides = {{0.0, 2.5, 4.75}};
-        }
-        if (emitZeroMaskRanges) {
-            // Exercise the known retained zero-mask spans with the extension
-            // dictionary route. The codec reconstructs their exact bit widths
-            // from the typed empty-mask profile.
-            producer.setRetainedZeroMaskRanges();
-        } else {
-            // The selected zero is an explicit title text-height override,
-            // not an absent override. These are row styles, not physical
-            // row heights.
-            producer.table.m_tableOverrideFlags = 0x0071C000u;
-            producer.table.m_tableRowAlignmentOverrides = {{1, 5, 9}};
-            producer.table.m_tableRowHeightOverrides = {{0.0, 2.5, 4.75}};
-        }
-    }
-    DRW_TableStyle missingOpaqueColor = producer.style;
-    missingOpaqueColor.m_rowStyles[0].m_textColorCmc.m_method =
-        dwgColor::NONE;
-    DRW_TableStyle mismatchedOpaqueColor = producer.style;
-    mismatchedOpaqueColor.m_rowStyles[2].m_fillColorCmc
-        .setRawDwgPackedValue(0xC7000000u);
-    DRW_TableStyle crossVersionOpaqueColor = producer.style;
-    if (!producer.style.validateDwgPayload(DRW::AC1018)
-        || missingOpaqueColor.validateDwgPayload(DRW::AC1018)
-        || mismatchedOpaqueColor.validateDwgPayload(DRW::AC1018)
-        || crossVersionOpaqueColor.validateDwgPayload(DRW::AC1015))
-        return false;
+bool verifyTableStyleNodGraphRefusals(
+    const std::filesystem::path& path, dwgRW& output,
+    TableStyleNodWholeFileAdapter& producer, bool emitTable,
+    bool emitDbColor, bool emitExtension, bool emitZeroMaskRanges) {
     if (emitTable) {
         const std::string sentinel =
             "preserve destination when TABLE graph is incomplete\n";
@@ -1521,6 +1463,13 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
             producer.cellStyleKindMode = 2;
         }
     }
+    return true;
+}
+
+bool verifyTableStyleNodExtensionRefusals(
+    const std::filesystem::path& path, dwgRW& output,
+    TableStyleNodWholeFileAdapter& producer, bool emitExtension,
+    bool emitZeroMaskRanges, bool emitZeroMaskScalarOverrides) {
     if (emitExtension) {
         const std::string sentinel = "preserve destination during extension refusal\n";
         {
@@ -1610,6 +1559,79 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
         if (emitZeroMaskRanges)
             producer.setRetainedZeroMaskRanges();
     }
+    return true;
+}
+
+bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
+                                         bool emitTable = false,
+                                         bool emitDbColor = false,
+                                         bool emitExtension = false,
+                                         bool emitZeroMaskRanges = false,
+                                         bool emitZeroMaskScalarOverrides = false) {
+    const auto nonce = std::chrono::steady_clock::now()
+                           .time_since_epoch().count();
+    const auto path = retainedOutput != nullptr
+        ? std::filesystem::path(retainedOutput)
+        : std::filesystem::temp_directory_path()
+            / ("libdxfrw-ac1018-tablestyle-nod-"
+               + std::to_string(nonce) + ".dwg");
+    struct Cleanup {
+        std::filesystem::path path;
+        bool removeOutput;
+        ~Cleanup() {
+            if (removeOutput) {
+                std::error_code ignored;
+                std::filesystem::remove(path, ignored);
+            }
+        }
+    } cleanup{path, retainedOutput == nullptr};
+
+    dx_data writerData;
+    dwgRW output(path.string().c_str());
+    TableStyleNodWholeFileAdapter producer(
+        &output, &writerData, emitTable, emitTable, emitDbColor);
+    if (emitExtension && !output.reserveHandle(producer.kExtensionHandle))
+        return false;
+    if (emitTable) {
+        if (emitZeroMaskScalarOverrides) {
+            producer.table.m_tableOverrideFlags = 0x0071C000u;
+            producer.table.m_tableRowAlignmentOverrides = {{1, 5, 9}};
+            producer.table.m_tableRowHeightOverrides = {{0.0, 2.5, 4.75}};
+        }
+        if (emitZeroMaskRanges) {
+            // Exercise the known retained zero-mask spans with the extension
+            // dictionary route. The codec reconstructs their exact bit widths
+            // from the typed empty-mask profile.
+            producer.setRetainedZeroMaskRanges();
+        } else {
+            // The selected zero is an explicit title text-height override,
+            // not an absent override. These are row styles, not physical
+            // row heights.
+            producer.table.m_tableOverrideFlags = 0x0071C000u;
+            producer.table.m_tableRowAlignmentOverrides = {{1, 5, 9}};
+            producer.table.m_tableRowHeightOverrides = {{0.0, 2.5, 4.75}};
+        }
+    }
+    DRW_TableStyle missingOpaqueColor = producer.style;
+    missingOpaqueColor.m_rowStyles[0].m_textColorCmc.m_method =
+        dwgColor::NONE;
+    DRW_TableStyle mismatchedOpaqueColor = producer.style;
+    mismatchedOpaqueColor.m_rowStyles[2].m_fillColorCmc
+        .setRawDwgPackedValue(0xC7000000u);
+    DRW_TableStyle crossVersionOpaqueColor = producer.style;
+    if (!producer.style.validateDwgPayload(DRW::AC1018)
+        || missingOpaqueColor.validateDwgPayload(DRW::AC1018)
+        || mismatchedOpaqueColor.validateDwgPayload(DRW::AC1018)
+        || crossVersionOpaqueColor.validateDwgPayload(DRW::AC1015))
+        return false;
+    if (!verifyTableStyleNodGraphRefusals(
+            path, output, producer, emitTable, emitDbColor, emitExtension,
+            emitZeroMaskRanges))
+        return false;
+    if (!verifyTableStyleNodExtensionRefusals(
+            path, output, producer, emitExtension, emitZeroMaskRanges,
+            emitZeroMaskScalarOverrides))
+        return false;
     if (!output.write(&producer, DRW::AC1018, true) || !producer.ready) {
         const DRW_OperationDiagnostic diagnostic = output.getLastDiagnostic();
         std::cerr << "TABLE+DBCOLOR write failed code="

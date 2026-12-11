@@ -10,6 +10,9 @@ refactored: runLocalDwgVersionRoundTrips
 refactored: runDxfAcdsBlockModelerProjection
 refactored: localAcdsHistoryProxyClosure
 refactored: localAcdsBlockOwnerClosure
+refactored: testTableStyleNodWholeFileRoundTrip
+refactored: verifyTableStyleNodGraphRefusals
+refactored: verifyTableStyleNodExtensionRefusals
 prelude: 0
 refactored: populateLocalAcshPrimitiveGraph
 refactored: runDxfTypedAcdsPrimitiveRoundTrip
