@@ -1,5 +1,8 @@
 source: tests/semantic_differential_adapter.cpp
 baseline: ff825b9e34f507583d2a9788c25b9d0ff541a1eb
+refactored: SemanticSink::writeEntities
+refactored: write3DConsumerBasicEntities
+refactored: write3DConsumerSurfaceAndBoundaryEntities
 prelude: 0
 limit: 2500
 refactored: verify3DConsumerMeshAndMpolygonProfiles
