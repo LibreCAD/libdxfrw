@@ -7,6 +7,7 @@
 #include "drw_objects.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "support/dwg_count_fixture_wire.h"
 #include "intern/drw_textcodec.h"
 
 class DwgBlockOwnershipTestAccess {
@@ -69,28 +70,6 @@ DRW_Coord pointAt(std::uint32_t index, std::uint32_t pointCount) {
     const double angle = 2.0 * kPi * static_cast<double>(index)
         / static_cast<double>(pointCount);
     return DRW_Coord{std::cos(angle), std::sin(angle), 0.0};
-}
-
-dwgHandle reference(std::uint8_t role, std::uint32_t value) {
-    dwgHandle result;
-    result.code = value == 0u ? DRW::DwgNullReference : role;
-    result.size = 0u;
-    result.ref = value;
-    result.ref64 = value;
-    for (std::uint32_t remaining = value; remaining != 0u;
-         remaining >>= 8u)
-        ++result.size;
-    return result;
-}
-
-void appendBits(dwgBufferW& destination, const dwgBufferW& source) {
-    const std::uint64_t bitCount = source.bitCount();
-    for (std::uint64_t bit = 0u; bit < bitCount; ++bit) {
-        const std::uint8_t value = static_cast<std::uint8_t>(
-            (source.data()[static_cast<std::size_t>(bit / 8u)]
-             >> (7u - bit % 8u)) & 1u);
-        destination.putBit(value);
-    }
 }
 
 void appendEmptyStringStream(dwgBufferW& object) {
