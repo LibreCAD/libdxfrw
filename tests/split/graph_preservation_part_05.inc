@@ -1,49 +1,6 @@
 namespace {
-void testAcisRootedBodyProjectionShellLumpCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
-    const DRW_AcisModel& loopCoedgeSourceOrderModel = context.loopCoedgeSourceOrderModel;
-    const DRW_AcisModel& matchingPartnerEdgeModel = context.matchingPartnerEdgeModel;
-    const SyntheticAcisBody& root = context.root;
-    const int secondLoop = context.secondLoop;
-    const int thirdCoedge = context.thirdCoedge;
-    const int fourthCoedge = context.fourthCoedge;
-    const AcisGraphFixture& matchingPartnerEdgeFixture = context.matchingPartnerEdgeFixture;
-AcisGraphFixture shellFaceChainFixture;
-const int earlierFaceBySource =
-    shellFaceChainFixture.addNode("face", 6u);
-const SyntheticAcisBody shellFaceRoot =
-    addSyntheticAcisBody(shellFaceChainFixture, 41.0);
-shellFaceChainFixture.link(shellFaceRoot.face, 1u, earlierFaceBySource);
-shellFaceChainFixture.link(earlierFaceBySource, 3u, shellFaceRoot.shell);
-DRW_AcisModel shellFaceChainModel;
-DRW_AcisRootedProjectionReport shellFaceChainReport;
-std::vector<DRW_AcisBodyProjection> shellFaceChainProjections;
-const bool shellFaceChainParsedAndProjected = parseAndProjectAcis21800(
-    shellFaceChainFixture, shellFaceChainModel,
-    shellFaceChainProjections, shellFaceChainReport);
-const DRW_AcisShell* shellFaceChain = findProjectedShell(
-    shellFaceChainProjections, shellFaceRoot.shell);
-t.expect(shellFaceChainParsedAndProjected && shellFaceChain
-             && shellFaceChain->lumpNodeIndex == shellFaceRoot.lump
-             && shellFaceChain->hasFaceChainObservation
-             && shellFaceChain->faceChainNullTerminated
-             && !shellFaceChain->faceChainCycleDetected
-             && shellFaceChain->faceNodeIndices
-                == std::vector<int>{shellFaceRoot.face,
-                                     earlierFaceBySource}
-             && shellFaceChain->faceNextNodeIndices
-                == std::vector<int>{earlierFaceBySource, -1}
-             && shellFaceChain->hasFaceUseIndexObservation
-             && shellFaceChain->faceUseIndexCoversParsedFaces
-             && shellFaceChain->faceUseIndexUnclassifiedFaceCount == 0u
-             && shellFaceChain->firstUnclassifiedFaceOwnerNodeIndex == -1
-             && shellFaceChain->faceUseNodeIndices
-                == std::vector<int>{earlierFaceBySource,
-                                     shellFaceRoot.face}
-             && shellFaceChain->faceNodeIndices
-                != shellFaceChain->faceUseNodeIndices
-             && shellFaceChain->faceChainMatchesUseIndex,
-         "SAB 21800 shell face chain exactly matches source-ordered face-owner census despite different traversal order");
-
+void testAcisLumpShellChainCases(
+        TestContext& t, const DRW_AcisModel& shellFaceChainModel) {
 AcisGraphFixture lumpShellChainFixture;
 const int earlierShellBySource =
     lumpShellChainFixture.addNode("shell", 6u);
@@ -266,6 +223,12 @@ t.expect(drw_extractAcisWireframe(
              && unrootedShellFaceWireframe.shells.empty(),
          "generic unrooted SAB 21800 wireframe leaves rooted lump/shell census fields empty");
 
+}
+
+void testAcisShellFaceChainCases(
+        TestContext& t, const AcisGraphFixture& shellFaceChainFixture,
+        const SyntheticAcisBody& shellFaceRoot, int earlierFaceBySource,
+        const DRW_AcisModel& shellFaceChainModel) {
 AcisGraphFixture detachedShellFaceFixture = shellFaceChainFixture;
 const int detachedShellFace =
     detachedShellFaceFixture.addNode("face", 6u);
@@ -496,6 +459,57 @@ t.expect(exactShellFaceWorkFits
              && rejectedShellFaceWorkReport.failure
                 == DRW_AcisProjectionFailure::ResourceLimit,
          "SAB 21800 shell face census admits exact extraction work and refuses one unit under transactionally");
+
+}
+
+void testAcisRootedBodyProjectionShellLumpCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const DRW_AcisModel& loopCoedgeSourceOrderModel = context.loopCoedgeSourceOrderModel;
+    const DRW_AcisModel& matchingPartnerEdgeModel = context.matchingPartnerEdgeModel;
+    const SyntheticAcisBody& root = context.root;
+    const int secondLoop = context.secondLoop;
+    const int thirdCoedge = context.thirdCoedge;
+    const int fourthCoedge = context.fourthCoedge;
+    const AcisGraphFixture& matchingPartnerEdgeFixture = context.matchingPartnerEdgeFixture;
+AcisGraphFixture shellFaceChainFixture;
+const int earlierFaceBySource =
+    shellFaceChainFixture.addNode("face", 6u);
+const SyntheticAcisBody shellFaceRoot =
+    addSyntheticAcisBody(shellFaceChainFixture, 41.0);
+shellFaceChainFixture.link(shellFaceRoot.face, 1u, earlierFaceBySource);
+shellFaceChainFixture.link(earlierFaceBySource, 3u, shellFaceRoot.shell);
+DRW_AcisModel shellFaceChainModel;
+DRW_AcisRootedProjectionReport shellFaceChainReport;
+std::vector<DRW_AcisBodyProjection> shellFaceChainProjections;
+const bool shellFaceChainParsedAndProjected = parseAndProjectAcis21800(
+    shellFaceChainFixture, shellFaceChainModel,
+    shellFaceChainProjections, shellFaceChainReport);
+const DRW_AcisShell* shellFaceChain = findProjectedShell(
+    shellFaceChainProjections, shellFaceRoot.shell);
+t.expect(shellFaceChainParsedAndProjected && shellFaceChain
+             && shellFaceChain->lumpNodeIndex == shellFaceRoot.lump
+             && shellFaceChain->hasFaceChainObservation
+             && shellFaceChain->faceChainNullTerminated
+             && !shellFaceChain->faceChainCycleDetected
+             && shellFaceChain->faceNodeIndices
+                == std::vector<int>{shellFaceRoot.face,
+                                     earlierFaceBySource}
+             && shellFaceChain->faceNextNodeIndices
+                == std::vector<int>{earlierFaceBySource, -1}
+             && shellFaceChain->hasFaceUseIndexObservation
+             && shellFaceChain->faceUseIndexCoversParsedFaces
+             && shellFaceChain->faceUseIndexUnclassifiedFaceCount == 0u
+             && shellFaceChain->firstUnclassifiedFaceOwnerNodeIndex == -1
+             && shellFaceChain->faceUseNodeIndices
+                == std::vector<int>{earlierFaceBySource,
+                                     shellFaceRoot.face}
+             && shellFaceChain->faceNodeIndices
+                != shellFaceChain->faceUseNodeIndices
+             && shellFaceChain->faceChainMatchesUseIndex,
+         "SAB 21800 shell face chain exactly matches source-ordered face-owner census despite different traversal order");
+
+testAcisLumpShellChainCases(t, shellFaceChainModel);
+testAcisShellFaceChainCases(t, shellFaceChainFixture, shellFaceRoot,
+                            earlierFaceBySource, shellFaceChainModel);
 
 DRW_SabParseLimits exactFaceUseBudget;
 std::size_t lowFaceUseBudget = 0u;
