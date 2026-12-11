@@ -2068,6 +2068,7 @@
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept;
     bool inspectDwgDynamicBlockOutputGraphSet(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept;
+    bool isProjectedEmptyNamedSortTable(std::uint32_t handle) const;
     bool hasUnchangedDwgDynamicAssociativeSources() const noexcept;
     bool inspectDwgDynamicAssociativeOutput(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept;

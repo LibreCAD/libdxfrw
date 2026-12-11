@@ -840,6 +840,56 @@ bool dx_iface::inspectDwgDynamicAssociativeOutput(
     }
 }
 
+bool dx_iface::isProjectedEmptyNamedSortTable(
+        std::uint32_t handle) const {
+    if (cData == nullptr || handle == 0u
+        || handle == DRW::NoHandle)
+        return false;
+    const DRW_SortEntsTable* table = nullptr;
+    for (const DRW_SortEntsTable& candidate :
+         cData->sortEntsTables) {
+        if (candidate.handle != handle)
+            continue;
+        if (table != nullptr)
+            return false;
+        table = &candidate;
+    }
+    if (table == nullptr || !table->m_entityHandles.empty()
+        || !table->m_sortHandles.empty())
+        return false;
+    const auto owner = std::find_if(
+        cData->blockRecords.begin(), cData->blockRecords.end(),
+        [table](const DRW_Block_Record& record) {
+            return record.handle == table->m_blockOwnerHandle;
+        });
+    if (owner == cData->blockRecords.end()
+        || owner->xDictHandle != table->parentHandle
+        || table->parentHandle == 0u
+        || table->parentHandle == DRW::NoHandle
+        || static_cast<std::uint64_t>(table->parentHandle)
+            > std::numeric_limits<std::uint32_t>::max()
+        || (!table->reactorHandles.empty()
+            && table->reactorHandles
+                != std::vector<std::uint32_t>{
+                    static_cast<std::uint32_t>(
+                        table->parentHandle)}))
+        return false;
+    const std::string ownerName = layoutSymbolKey(owner->name);
+    if (ownerName == "*MODEL_SPACE"
+        || ownerName == "*PAPER_SPACE")
+        return false;
+    const auto projection = m_sortDictionaryOutputs.find(
+        static_cast<std::uint32_t>(table->parentHandle));
+    if (projection == m_sortDictionaryOutputs.end())
+        return false;
+    return std::none_of(
+        projection->second.m_entries.begin(),
+        projection->second.m_entries.end(), [](
+            const DRW_Dictionary::Entry& entry) {
+            return layoutSymbolKey(entry.m_name) == "ACAD_SORTENTS";
+        });
+}
+
 bool dx_iface::inspectDwgDynamicBlockOutputGraphSet(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept {
     m_dwgDynamicBlockOutputInspected = false;
@@ -911,57 +961,7 @@ bool dx_iface::inspectDwgDynamicBlockOutputGraphSet(
                 return mapEntityHandle(source, emitted);
             return mapObjectHandle(source, emitted);
         };
-        const auto isProjectedEmptyNamedSortTable =
-            [this](std::uint32_t handle) {
-            if (cData == nullptr || handle == 0u
-                || handle == DRW::NoHandle)
-                return false;
-            const DRW_SortEntsTable* table = nullptr;
-            for (const DRW_SortEntsTable& candidate :
-                 cData->sortEntsTables) {
-                if (candidate.handle != handle)
-                    continue;
-                if (table != nullptr)
-                    return false;
-                table = &candidate;
-            }
-            if (table == nullptr || !table->m_entityHandles.empty()
-                || !table->m_sortHandles.empty())
-                return false;
-            const auto owner = std::find_if(
-                cData->blockRecords.begin(), cData->blockRecords.end(),
-                [table](const DRW_Block_Record& record) {
-                    return record.handle == table->m_blockOwnerHandle;
-                });
-            if (owner == cData->blockRecords.end()
-                || owner->xDictHandle != table->parentHandle
-                || table->parentHandle == 0u
-                || table->parentHandle == DRW::NoHandle
-                || static_cast<std::uint64_t>(table->parentHandle)
-                    > std::numeric_limits<std::uint32_t>::max()
-                || (!table->reactorHandles.empty()
-                    && table->reactorHandles
-                        != std::vector<std::uint32_t>{
-                            static_cast<std::uint32_t>(
-                                table->parentHandle)}))
-                return false;
-            const std::string ownerName = layoutSymbolKey(owner->name);
-            if (ownerName == "*MODEL_SPACE"
-                || ownerName == "*PAPER_SPACE")
-                return false;
-            const auto projection = m_sortDictionaryOutputs.find(
-                static_cast<std::uint32_t>(table->parentHandle));
-            if (projection == m_sortDictionaryOutputs.end())
-                return false;
-            return std::none_of(
-                projection->second.m_entries.begin(),
-                projection->second.m_entries.end(), [](
-                    const DRW_Dictionary::Entry& entry) {
-                    return layoutSymbolKey(entry.m_name) == "ACAD_SORTENTS";
-                });
-        };
-        const auto rememberHandle = [&emittedHandleBySource, &mapReference,
-                                     &isProjectedEmptyNamedSortTable,
+        const auto rememberHandle = [this, &emittedHandleBySource, &mapReference,
                                      &debug](
                 std::uint32_t source) {
             if (source == 0u || source == DRW::NoHandle)
