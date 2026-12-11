@@ -181,7 +181,8 @@ void operator delete[](void* memory) noexcept { std::free(memory); }
 void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
 void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
 
-int main() {
+namespace {
+int runSatConversionAllocationTests(int& firstSuccess) {
     // The third word's meaning is version-specific and unresolved for 21500.
     // Retain it as raw metadata; it must not be used as a SAB record limit.
     const std::vector<std::uint8_t> sab21500EntityWord =
@@ -368,7 +369,7 @@ int main() {
         return 8;
     }
 
-    int firstSuccess = -1;
+    firstSuccess = -1;
     for (int failIndex = 0; failIndex < 512; ++failIndex) {
         std::vector<std::uint8_t> output{0xA5u, 0x5Au};
         failAfter.store(failIndex, std::memory_order_relaxed);
@@ -413,6 +414,105 @@ int main() {
         std::fprintf(stderr, "allocation sweep too short: %d\n", firstSuccess);
         return 6;
     }
+
+    return 0;
+}
+
+template <typename HeaderMatches, typename HeaderReset>
+int runAcisGraphAllocationTests(const DRW_SabData& expectedSab,
+                                const HeaderMatches& matchesExpectedHeader,
+                                const HeaderReset& isResetHeader,
+                                int& modelFirstSuccess) {
+    DRW_AcisModel expectedModel;
+    DRW_SabParseOutcome expectedModelOutcome;
+    if (!drw_buildAcisModelWithLimits(expectedSab, expectedModel,
+                                      expectedModelOutcome,
+                                      DRW_SabParseLimits())
+        || !matchesExpectedHeader(expectedModel.header)
+        || expectedModel.nodes.size() != 3u
+        || expectedModel.nodes[0].type != "point"
+        || expectedModel.nodes[0].refs.size() != 0u
+        || expectedModel.nodes[1].type != "vertex"
+        || expectedModel.nodes[1].refs.size() != 1u
+        || expectedModel.nodes[1].refs[0] != 0
+        || expectedModel.nodes[2].type != "End-of-ACIS-data") {
+        std::fprintf(stderr, "baseline ACIS graph build failed\n");
+        return 25;
+    }
+    const auto matchesExpectedModel = [&expectedModel,
+                                       &matchesExpectedHeader](
+            const DRW_AcisModel& value) {
+        return matchesExpectedHeader(value.header)
+            && value.nodes.size() == expectedModel.nodes.size()
+            && value.nodes[0].type == expectedModel.nodes[0].type
+            && value.nodes[0].refs == expectedModel.nodes[0].refs
+            && value.nodes[1].type == expectedModel.nodes[1].type
+            && value.nodes[1].refs == expectedModel.nodes[1].refs
+            && value.nodes[2].type == expectedModel.nodes[2].type
+            && value.nodes[2].refs == expectedModel.nodes[2].refs;
+    };
+    modelFirstSuccess = -1;
+    for (int failIndex = 0; failIndex < 512; ++failIndex) {
+        DRW_AcisModel output;
+        output.header.signature = "caller-signature";
+        output.nodes.push_back(DRW_AcisNode());
+        output.nodes.back().type = "caller-node";
+        DRW_SabParseOutcome outcome;
+        outcome.complete = true;
+        outcome.graphItemsAccounted = 99u;
+
+        failAfter.store(failIndex, std::memory_order_relaxed);
+        bool built = false;
+        bool threw = false;
+        try {
+            built = drw_buildAcisModelWithLimits(
+                expectedSab, output, outcome, DRW_SabParseLimits());
+        } catch (...) {
+            threw = true;
+        }
+        failAfter.store(-1, std::memory_order_relaxed);
+
+        if (threw) {
+            std::fprintf(stderr, "ACIS graph allocation %d escaped\n",
+                         failIndex);
+            return 26;
+        }
+        if (built) {
+            if (!matchesExpectedModel(output)) {
+                std::fprintf(stderr, "ACIS graph output mismatch\n");
+                return 27;
+            }
+            modelFirstSuccess = failIndex;
+            break;
+        }
+        if (!output.nodes.empty() || !isResetHeader(output.header)
+            || !outcome.allocationFailure || outcome.complete) {
+            std::fprintf(stderr,
+                         "ACIS graph allocation %d did not roll back\n",
+                         failIndex);
+            return 28;
+        }
+        if (!drw_buildAcisModelWithLimits(
+                expectedSab, output, outcome, DRW_SabParseLimits())
+            || !matchesExpectedModel(output)) {
+            std::fprintf(stderr, "ACIS graph allocation %d retry failed\n",
+                         failIndex);
+            return 29;
+        }
+    }
+    if (modelFirstSuccess < 8) {
+        std::fprintf(stderr, "ACIS graph allocation sweep too short: %d\n",
+                     modelFirstSuccess);
+        return 30;
+    }
+    return 0;
+}
+} // namespace
+
+int main() {
+    int firstSuccess = -1;
+    const int conversionResult = runSatConversionAllocationTests(firstSuccess);
+    if (conversionResult != 0) return conversionResult;
 
     const std::vector<std::uint8_t> modelerSab = makeModelerSab();
     DRW_AcisBrep expectedBrep;
@@ -768,88 +868,10 @@ int main() {
         return 24;
     }
 
-    DRW_AcisModel expectedModel;
-    DRW_SabParseOutcome expectedModelOutcome;
-    if (!drw_buildAcisModelWithLimits(expectedSab, expectedModel,
-                                      expectedModelOutcome,
-                                      DRW_SabParseLimits())
-        || !matchesExpectedHeader(expectedModel.header)
-        || expectedModel.nodes.size() != 3u
-        || expectedModel.nodes[0].type != "point"
-        || expectedModel.nodes[0].refs.size() != 0u
-        || expectedModel.nodes[1].type != "vertex"
-        || expectedModel.nodes[1].refs.size() != 1u
-        || expectedModel.nodes[1].refs[0] != 0
-        || expectedModel.nodes[2].type != "End-of-ACIS-data") {
-        std::fprintf(stderr, "baseline ACIS graph build failed\n");
-        return 25;
-    }
-    const auto matchesExpectedModel = [&expectedModel,
-                                       &matchesExpectedHeader](
-            const DRW_AcisModel& value) {
-        return matchesExpectedHeader(value.header)
-            && value.nodes.size() == expectedModel.nodes.size()
-            && value.nodes[0].type == expectedModel.nodes[0].type
-            && value.nodes[0].refs == expectedModel.nodes[0].refs
-            && value.nodes[1].type == expectedModel.nodes[1].type
-            && value.nodes[1].refs == expectedModel.nodes[1].refs
-            && value.nodes[2].type == expectedModel.nodes[2].type
-            && value.nodes[2].refs == expectedModel.nodes[2].refs;
-    };
     int modelFirstSuccess = -1;
-    for (int failIndex = 0; failIndex < 512; ++failIndex) {
-        DRW_AcisModel output;
-        output.header.signature = "caller-signature";
-        output.nodes.push_back(DRW_AcisNode());
-        output.nodes.back().type = "caller-node";
-        DRW_SabParseOutcome outcome;
-        outcome.complete = true;
-        outcome.graphItemsAccounted = 99u;
-
-        failAfter.store(failIndex, std::memory_order_relaxed);
-        bool built = false;
-        bool threw = false;
-        try {
-            built = drw_buildAcisModelWithLimits(
-                expectedSab, output, outcome, DRW_SabParseLimits());
-        } catch (...) {
-            threw = true;
-        }
-        failAfter.store(-1, std::memory_order_relaxed);
-
-        if (threw) {
-            std::fprintf(stderr, "ACIS graph allocation %d escaped\n",
-                         failIndex);
-            return 26;
-        }
-        if (built) {
-            if (!matchesExpectedModel(output)) {
-                std::fprintf(stderr, "ACIS graph output mismatch\n");
-                return 27;
-            }
-            modelFirstSuccess = failIndex;
-            break;
-        }
-        if (!output.nodes.empty() || !isResetHeader(output.header)
-            || !outcome.allocationFailure || outcome.complete) {
-            std::fprintf(stderr,
-                         "ACIS graph allocation %d did not roll back\n",
-                         failIndex);
-            return 28;
-        }
-        if (!drw_buildAcisModelWithLimits(
-                expectedSab, output, outcome, DRW_SabParseLimits())
-            || !matchesExpectedModel(output)) {
-            std::fprintf(stderr, "ACIS graph allocation %d retry failed\n",
-                         failIndex);
-            return 29;
-        }
-    }
-    if (modelFirstSuccess < 8) {
-        std::fprintf(stderr, "ACIS graph allocation sweep too short: %d\n",
-                     modelFirstSuccess);
-        return 30;
-    }
+    const int graphResult = runAcisGraphAllocationTests(
+        expectedSab, matchesExpectedHeader, isResetHeader, modelFirstSuccess);
+    if (graphResult != 0) return graphResult;
     std::printf("SAT allocation rollback/retry passed at %d points; "
                 "ACIS decode rollback/retry passed at %d points; "
                 "ACIS header decode rollback/retry passed at %d points; "
