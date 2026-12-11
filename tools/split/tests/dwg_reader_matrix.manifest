@@ -5,6 +5,8 @@ refactored: verifyPolylineVertexOrderingAndClaims
 refactored: testInsertAttributeStagingIndex
 refactored: verifyParentFirstInsertAttributeStaging
 prelude: 0
+refactored: testLegacyLayoutBlockChainIntegration
+refactored: testLegacyLayoutBlockChains
 refactored: dispatchReaderMatrixSecond
 refactored: dispatchReaderMatrixFirst
 refactored: main

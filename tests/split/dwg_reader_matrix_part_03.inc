@@ -1456,6 +1456,172 @@ void testBlockRecordBodyHandleRoles(TestContext& t) {
     }
 }
 
+template <typename MapFrames>
+void testLegacyLayoutBlockChainIntegration(
+        TestContext& t, std::ofstream& output, DRW_Header& header,
+        const MapFrames& mapFrames) {
+    constexpr std::uint32_t integratedDefaultRecord = 0x540u;
+    constexpr std::uint32_t integratedSheetARecord = 0x541u;
+    constexpr std::uint32_t integratedSheetBRecord = 0x542u;
+    constexpr std::uint32_t integratedDefaultLayout = 0x710u;
+    constexpr std::uint32_t integratedSheetALayout = 0x711u;
+    constexpr std::uint32_t integratedSheetBLayout = 0x712u;
+    constexpr std::uint32_t integratedDefaultBlock = 0x550u;
+    constexpr std::uint32_t integratedSheetABlock = 0x551u;
+    constexpr std::uint32_t integratedSheetBBlock = 0x552u;
+    constexpr std::uint32_t integratedDefaultEnd = 0x560u;
+    constexpr std::uint32_t integratedSheetAEnd = 0x561u;
+    constexpr std::uint32_t integratedSheetBEnd = 0x562u;
+    constexpr std::uint32_t integratedSheetAFirst = 0xD00u;
+    constexpr std::uint32_t integratedSheetASecond = 0xD01u;
+    constexpr std::uint32_t integratedSheetBFirst = 0xE00u;
+    constexpr std::uint32_t integratedSentinel = 0xE01u;
+    LegacyLayoutFrameWriter integratedWriter(&output, &header);
+    const bool integratedGenerated =
+        integratedWriter.encodeBlockDelimiter(integratedDefaultBlock,
+                                              "*PAPER_SPACE", false)
+        && integratedWriter.encodeBlockDelimiter(integratedDefaultEnd, "", true)
+        && integratedWriter.encodeBlockDelimiter(integratedSheetABlock,
+                                                 "*PAPER_SPACE0", false)
+        && integratedWriter.encodeBlockDelimiter(integratedSheetAEnd, "", true)
+        && integratedWriter.encodeBlockDelimiter(integratedSheetBBlock,
+                                                 "*PAPER_SPACE1", false)
+        && integratedWriter.encodeBlockDelimiter(integratedSheetBEnd, "", true)
+        && integratedWriter.encodeOwnerlessLine(integratedSheetAFirst,
+                                                DRW::PaperSpace)
+        && integratedWriter.encodeOwnerlessLine(integratedSheetASecond,
+                                                DRW::PaperSpace)
+        && integratedWriter.encodeOwnerlessLine(integratedSheetBFirst,
+                                                DRW::PaperSpace)
+        && integratedWriter.encodeOwnerlessLine(integratedSentinel,
+                                                DRW::PaperSpace);
+    t.expect(integratedGenerated,
+             "from-scratch AC1015 BLOCK/ENDBLK and paper-space frames generate for readDwgBlocks integration");
+    if (integratedGenerated) {
+        std::vector<std::uint8_t> integratedBytes =
+            integratedWriter.m_buf.data();
+        dwgRW integratedParent("");
+        ModelerDispatchReader integratedReader(
+            std::unique_ptr<dwgBuffer>(new dwgBuffer(
+                integratedBytes.data(), integratedBytes.size())),
+            &integratedParent);
+        integratedReader.setFormatVersion(DRW::AC1015);
+        t.expect(mapFrames(integratedReader,
+                           integratedWriter.objectOffsets()),
+                 "AC1015 BLOCK-scope reader receives each generated frame offset");
+
+        const auto addIntegratedRecord = [&integratedReader](
+                std::uint32_t handle, const std::string& name,
+                std::uint32_t layoutHandle, std::uint32_t blockHandle,
+                std::uint32_t endHandle, std::uint32_t firstHandle,
+                std::uint32_t lastHandle) {
+            auto record = std::make_unique<DRW_Block_Record>();
+            record->handle = handle;
+            record->name = name;
+            record->layoutHandle = layoutHandle;
+            DwgBlockOwnershipTestAccess::setDelimiters(
+                *record, blockHandle, endHandle);
+            DwgBlockOwnershipTestAccess::setLegacyEntityChain(
+                *record, firstHandle, lastHandle);
+            DRW_Block_Record* raw = record.get();
+            if (!integratedReader.blockRecordmap.emplace(handle, raw).second)
+                return false;
+            (void)record.release();
+            return true;
+        };
+        const bool recordsAdded =
+            addIntegratedRecord(integratedDefaultRecord, "*PAPER_SPACE",
+                                integratedDefaultLayout,
+                                integratedDefaultBlock,
+                                integratedDefaultEnd, 0u, 0u)
+            && addIntegratedRecord(integratedSheetARecord, "*PAPER_SPACE0",
+                                   integratedSheetALayout,
+                                   integratedSheetABlock,
+                                   integratedSheetAEnd,
+                                   integratedSheetAFirst,
+                                   integratedSheetASecond)
+            && addIntegratedRecord(integratedSheetBRecord, "*PAPER_SPACE1",
+                                   integratedSheetBLayout,
+                                   integratedSheetBBlock,
+                                   integratedSheetBEnd,
+                                   integratedSheetBFirst,
+                                   integratedSheetBFirst);
+        t.expect(recordsAdded,
+                 "AC1015 BLOCK_RECORD/layout metadata maps each generated delimiter pair and first/last chain");
+        if (recordsAdded) {
+            LayoutChainDispatchSink integratedSink;
+            const bool integratedWalked = integratedReader.readBlocks(
+                integratedBytes, integratedSink);
+            std::sort(integratedSink.blockRecords.begin(),
+                      integratedSink.blockRecords.end());
+            std::sort(integratedSink.blocks.begin(), integratedSink.blocks.end());
+            std::sort(integratedSink.lines.begin(), integratedSink.lines.end(),
+                      [](const auto& lhs, const auto& rhs) {
+                          return std::tie(lhs.blockRecordHandle,
+                                          lhs.entityHandle)
+                              < std::tie(rhs.blockRecordHandle,
+                                          rhs.entityHandle);
+                      });
+            const std::vector<std::uint32_t> expectedRecords{
+                integratedDefaultRecord, integratedSheetARecord,
+                integratedSheetBRecord};
+            std::vector<std::uint32_t> integratedEndHandles;
+            integratedEndHandles.reserve(integratedSink.blockEnds.size());
+            for (const DRW_Block& footer : integratedSink.blockEnds)
+                integratedEndHandles.push_back(footer.handle);
+            std::sort(integratedEndHandles.begin(),
+                      integratedEndHandles.end());
+            const std::vector<std::uint32_t> expectedEndHandles{
+                integratedDefaultEnd, integratedSheetAEnd,
+                integratedSheetBEnd};
+            std::vector<std::uint32_t> sortedExpectedEndHandles =
+                expectedEndHandles;
+            std::sort(sortedExpectedEndHandles.begin(),
+                      sortedExpectedEndHandles.end());
+            const std::vector<std::string> expectedBlocks{
+                "*PAPER_SPACE", "*PAPER_SPACE0", "*PAPER_SPACE1"};
+            const std::array<std::uint32_t, 3> expectedIntegratedRecords{{
+                integratedSheetARecord, integratedSheetARecord,
+                integratedSheetBRecord}};
+            const std::array<std::uint32_t, 3> expectedIntegratedLayouts{{
+                integratedSheetALayout, integratedSheetALayout,
+                integratedSheetBLayout}};
+            const std::array<std::uint32_t, 3> expectedIntegratedEntities{{
+                integratedSheetAFirst, integratedSheetASecond,
+                integratedSheetBFirst}};
+            bool integratedManifestMatches =
+                integratedSink.lines.size() == 3u;
+            for (std::size_t index = 0;
+                 integratedManifestMatches && index < 3u; ++index) {
+                const auto& line = integratedSink.lines[index];
+                integratedManifestMatches =
+                    line.blockRecordHandle == expectedIntegratedRecords[index]
+                    && line.layoutHandle == expectedIntegratedLayouts[index]
+                    && line.layoutName ==
+                           (index < 2u ? "*PAPER_SPACE0" : "*PAPER_SPACE1")
+                    && line.entityHandle == expectedIntegratedEntities[index]
+                    && line.entityOwnerHandle == DRW::NoHandle
+                    && line.space == DRW::PaperSpace;
+            }
+            t.expect(integratedWalked,
+                     "readDwgBlocks accepts generated AC1015 paper-space scopes");
+            t.expect(integratedSink.blockRecords == expectedRecords
+                         && integratedSink.blocks == expectedBlocks
+                         && integratedSink.endBlocks == 3u
+                         && integratedSink.blockEnds.size() == 3u
+                         && integratedEndHandles
+                             == sortedExpectedEndHandles,
+                     "readDwgBlocks emits each generated BLOCK_RECORD/BLOCK/ENDBLK scope");
+            t.expect(integratedManifestMatches,
+                     "readDwgBlocks preserves exact AC1015 line/layout identity within each paper-space scope");
+            t.expect(integratedReader.ObjectMap.find(integratedSentinel)
+                         != integratedReader.ObjectMap.end(),
+                     "AC1015 readDwgBlocks integration leaves the unowned following sentinel untouched");
+        }
+    }
+
+}
+
 void testLegacyLayoutBlockChains(TestContext& t) {
     // Exercise the legacy firstEH..lastEH walker directly. BLOCK_RECORD and
     // layout objects are intentionally supplied as generated in-memory data;
@@ -1662,165 +1828,7 @@ void testLegacyLayoutBlockChains(TestContext& t) {
                  "AC1015 explicit-link cycle leaves the following paper-space sentinel untouched");
     }
 
-    constexpr std::uint32_t integratedDefaultRecord = 0x540u;
-    constexpr std::uint32_t integratedSheetARecord = 0x541u;
-    constexpr std::uint32_t integratedSheetBRecord = 0x542u;
-    constexpr std::uint32_t integratedDefaultLayout = 0x710u;
-    constexpr std::uint32_t integratedSheetALayout = 0x711u;
-    constexpr std::uint32_t integratedSheetBLayout = 0x712u;
-    constexpr std::uint32_t integratedDefaultBlock = 0x550u;
-    constexpr std::uint32_t integratedSheetABlock = 0x551u;
-    constexpr std::uint32_t integratedSheetBBlock = 0x552u;
-    constexpr std::uint32_t integratedDefaultEnd = 0x560u;
-    constexpr std::uint32_t integratedSheetAEnd = 0x561u;
-    constexpr std::uint32_t integratedSheetBEnd = 0x562u;
-    constexpr std::uint32_t integratedSheetAFirst = 0xD00u;
-    constexpr std::uint32_t integratedSheetASecond = 0xD01u;
-    constexpr std::uint32_t integratedSheetBFirst = 0xE00u;
-    constexpr std::uint32_t integratedSentinel = 0xE01u;
-    LegacyLayoutFrameWriter integratedWriter(&output, &header);
-    const bool integratedGenerated =
-        integratedWriter.encodeBlockDelimiter(integratedDefaultBlock,
-                                              "*PAPER_SPACE", false)
-        && integratedWriter.encodeBlockDelimiter(integratedDefaultEnd, "", true)
-        && integratedWriter.encodeBlockDelimiter(integratedSheetABlock,
-                                                 "*PAPER_SPACE0", false)
-        && integratedWriter.encodeBlockDelimiter(integratedSheetAEnd, "", true)
-        && integratedWriter.encodeBlockDelimiter(integratedSheetBBlock,
-                                                 "*PAPER_SPACE1", false)
-        && integratedWriter.encodeBlockDelimiter(integratedSheetBEnd, "", true)
-        && integratedWriter.encodeOwnerlessLine(integratedSheetAFirst,
-                                                DRW::PaperSpace)
-        && integratedWriter.encodeOwnerlessLine(integratedSheetASecond,
-                                                DRW::PaperSpace)
-        && integratedWriter.encodeOwnerlessLine(integratedSheetBFirst,
-                                                DRW::PaperSpace)
-        && integratedWriter.encodeOwnerlessLine(integratedSentinel,
-                                                DRW::PaperSpace);
-    t.expect(integratedGenerated,
-             "from-scratch AC1015 BLOCK/ENDBLK and paper-space frames generate for readDwgBlocks integration");
-    if (integratedGenerated) {
-        std::vector<std::uint8_t> integratedBytes =
-            integratedWriter.m_buf.data();
-        dwgRW integratedParent("");
-        ModelerDispatchReader integratedReader(
-            std::unique_ptr<dwgBuffer>(new dwgBuffer(
-                integratedBytes.data(), integratedBytes.size())),
-            &integratedParent);
-        integratedReader.setFormatVersion(DRW::AC1015);
-        t.expect(mapFrames(integratedReader,
-                           integratedWriter.objectOffsets()),
-                 "AC1015 BLOCK-scope reader receives each generated frame offset");
-
-        const auto addIntegratedRecord = [&integratedReader](
-                std::uint32_t handle, const std::string& name,
-                std::uint32_t layoutHandle, std::uint32_t blockHandle,
-                std::uint32_t endHandle, std::uint32_t firstHandle,
-                std::uint32_t lastHandle) {
-            auto record = std::make_unique<DRW_Block_Record>();
-            record->handle = handle;
-            record->name = name;
-            record->layoutHandle = layoutHandle;
-            DwgBlockOwnershipTestAccess::setDelimiters(
-                *record, blockHandle, endHandle);
-            DwgBlockOwnershipTestAccess::setLegacyEntityChain(
-                *record, firstHandle, lastHandle);
-            DRW_Block_Record* raw = record.get();
-            if (!integratedReader.blockRecordmap.emplace(handle, raw).second)
-                return false;
-            (void)record.release();
-            return true;
-        };
-        const bool recordsAdded =
-            addIntegratedRecord(integratedDefaultRecord, "*PAPER_SPACE",
-                                integratedDefaultLayout,
-                                integratedDefaultBlock,
-                                integratedDefaultEnd, 0u, 0u)
-            && addIntegratedRecord(integratedSheetARecord, "*PAPER_SPACE0",
-                                   integratedSheetALayout,
-                                   integratedSheetABlock,
-                                   integratedSheetAEnd,
-                                   integratedSheetAFirst,
-                                   integratedSheetASecond)
-            && addIntegratedRecord(integratedSheetBRecord, "*PAPER_SPACE1",
-                                   integratedSheetBLayout,
-                                   integratedSheetBBlock,
-                                   integratedSheetBEnd,
-                                   integratedSheetBFirst,
-                                   integratedSheetBFirst);
-        t.expect(recordsAdded,
-                 "AC1015 BLOCK_RECORD/layout metadata maps each generated delimiter pair and first/last chain");
-        if (recordsAdded) {
-            LayoutChainDispatchSink integratedSink;
-            const bool integratedWalked = integratedReader.readBlocks(
-                integratedBytes, integratedSink);
-            std::sort(integratedSink.blockRecords.begin(),
-                      integratedSink.blockRecords.end());
-            std::sort(integratedSink.blocks.begin(), integratedSink.blocks.end());
-            std::sort(integratedSink.lines.begin(), integratedSink.lines.end(),
-                      [](const auto& lhs, const auto& rhs) {
-                          return std::tie(lhs.blockRecordHandle,
-                                          lhs.entityHandle)
-                              < std::tie(rhs.blockRecordHandle,
-                                          rhs.entityHandle);
-                      });
-            const std::vector<std::uint32_t> expectedRecords{
-                integratedDefaultRecord, integratedSheetARecord,
-                integratedSheetBRecord};
-            std::vector<std::uint32_t> integratedEndHandles;
-            integratedEndHandles.reserve(integratedSink.blockEnds.size());
-            for (const DRW_Block& footer : integratedSink.blockEnds)
-                integratedEndHandles.push_back(footer.handle);
-            std::sort(integratedEndHandles.begin(),
-                      integratedEndHandles.end());
-            const std::vector<std::uint32_t> expectedEndHandles{
-                integratedDefaultEnd, integratedSheetAEnd,
-                integratedSheetBEnd};
-            std::vector<std::uint32_t> sortedExpectedEndHandles =
-                expectedEndHandles;
-            std::sort(sortedExpectedEndHandles.begin(),
-                      sortedExpectedEndHandles.end());
-            const std::vector<std::string> expectedBlocks{
-                "*PAPER_SPACE", "*PAPER_SPACE0", "*PAPER_SPACE1"};
-            const std::array<std::uint32_t, 3> expectedIntegratedRecords{{
-                integratedSheetARecord, integratedSheetARecord,
-                integratedSheetBRecord}};
-            const std::array<std::uint32_t, 3> expectedIntegratedLayouts{{
-                integratedSheetALayout, integratedSheetALayout,
-                integratedSheetBLayout}};
-            const std::array<std::uint32_t, 3> expectedIntegratedEntities{{
-                integratedSheetAFirst, integratedSheetASecond,
-                integratedSheetBFirst}};
-            bool integratedManifestMatches =
-                integratedSink.lines.size() == 3u;
-            for (std::size_t index = 0;
-                 integratedManifestMatches && index < 3u; ++index) {
-                const auto& line = integratedSink.lines[index];
-                integratedManifestMatches =
-                    line.blockRecordHandle == expectedIntegratedRecords[index]
-                    && line.layoutHandle == expectedIntegratedLayouts[index]
-                    && line.layoutName ==
-                           (index < 2u ? "*PAPER_SPACE0" : "*PAPER_SPACE1")
-                    && line.entityHandle == expectedIntegratedEntities[index]
-                    && line.entityOwnerHandle == DRW::NoHandle
-                    && line.space == DRW::PaperSpace;
-            }
-            t.expect(integratedWalked,
-                     "readDwgBlocks accepts generated AC1015 paper-space scopes");
-            t.expect(integratedSink.blockRecords == expectedRecords
-                         && integratedSink.blocks == expectedBlocks
-                         && integratedSink.endBlocks == 3u
-                         && integratedSink.blockEnds.size() == 3u
-                         && integratedEndHandles
-                             == sortedExpectedEndHandles,
-                     "readDwgBlocks emits each generated BLOCK_RECORD/BLOCK/ENDBLK scope");
-            t.expect(integratedManifestMatches,
-                     "readDwgBlocks preserves exact AC1015 line/layout identity within each paper-space scope");
-            t.expect(integratedReader.ObjectMap.find(integratedSentinel)
-                         != integratedReader.ObjectMap.end(),
-                     "AC1015 readDwgBlocks integration leaves the unowned following sentinel untouched");
-        }
-    }
+    testLegacyLayoutBlockChainIntegration(t, output, header, mapFrames);
 
     ProxyEntityDispatchFrameWriter<dwgWriter27> modernWriter(&output,
                                                               &header);
