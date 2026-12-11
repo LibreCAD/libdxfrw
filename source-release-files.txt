@@ -1246,6 +1246,7 @@ tests/support/dwg_source_verifiers.cpp
 tests/support/dwg_source_verifiers.h
 tests/support/dxf_mline_source_fixture.h
 tests/support/objects_allocation_failure.h
+tests/support/one_shot_allocation_failure.h
 tests/support/table_allocation_failure.h
 tests/support/tracked_allocation_failure.h
 tests/symbol_origin_controls.h
