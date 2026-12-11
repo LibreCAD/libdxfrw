@@ -1,181 +1,6 @@
 namespace {
-void testImageDefinitionPlanFailureRetry(TestContext &t) {
-    class PlannedImageWriter final : public dx_iface {
-      public:
-        void writeEntities() override {
-            image.ref = 0xD720u;
-            image.m_imageDefReactorHandle = 0xD721u;
-            image.sizeu = 640.0;
-            image.sizev = 480.0;
-            image.secPoint = {1.0, 0.0, 0.0};
-            image.vVector = {0.0, 1.0, 0.0};
-            const auto *definition =
-                dxfW->writeImage(&image, "planned-transaction.png", 9u, image.ref);
-            imageWritten = definition != nullptr;
-            if (definition != nullptr && !definition->reactors.empty())
-                generatedReactor = static_cast<std::uint32_t>(
-                    std::stoul(definition->reactors.begin()->first, nullptr, 16));
-            if (induceFailure)
-                suffixWritten = dxfW->writeLine(nullptr);
-        }
-        void writeObjects() override {
-            dx_iface::writeObjects();
-            if (induceObjectsAllocationFailure) {
-                MaterialAllocationFailure failObjectsCallback(0);
-                const std::string allocationProbe(64u, 'x');
-                (void)allocationProbe;
-            }
-            DRW_XRecord independent;
-            independent.handle = 0xD730u;
-            independent.parentHandle = 0xCu;
-            independent.m_values.emplace_back(
-                induceObjectsFailure ? 10 : 1,
-                std::string("INDEPENDENT_IMAGE_REACTOR"));
-            independentWritten = dxfW->writeXRecord(&independent);
-        }
-        DRW_Image image;
-        std::uint32_t generatedReactor{0u};
-        bool induceFailure{true};
-        bool induceObjectsFailure{false};
-        bool induceObjectsAllocationFailure{false};
-        bool imageWritten{false};
-        bool suffixWritten{false};
-        bool independentWritten{false};
-    };
-
-    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
-    const auto directory = std::filesystem::temp_directory_path() /
-                           ("libdxfrw-image-plan-retry-" + std::to_string(nonce));
-    std::filesystem::create_directory(directory);
-    struct Cleanup {
-        std::filesystem::path directory;
-        ~Cleanup() {
-            std::error_code ignored;
-            std::filesystem::remove_all(directory, ignored);
-        }
-    } cleanup{directory};
-    const auto path = directory / "planned-image.dxf";
-    const std::string filename = path.string();
-    const auto contents = [&path]() {
-        std::ifstream input(path, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(input), {});
-    };
-    for (const bool binary : {false, true}) for (const bool omitIndependent : {false, true}) {
-        {
-            std::ofstream sentinel(path, std::ios::binary);
-            sentinel << "image plan sentinel\n";
-        }
-        dx_data data;
-        PlannedImageWriter adapter;
-        adapter.cData = &data;
-        adapter.currentBlock = data.mBlock;
-        dxfRW writer(filename.c_str());
-        adapter.dxfW = &writer;
-        unsigned generatedLookups = 0u;
-        writer.setHandleRemap({{0xD730u, 0xD731u}, {0xD731u, 0xD732u}});
-        writer.setReferenceResolver([&](std::uint32_t source) {
-            if (adapter.generatedReactor != 0u && source == adapter.generatedReactor) {
-                ++generatedLookups;
-                return 0xFEEEu;
-            }
-            return source == 0xD730u ? (omitIndependent ? 0u : 0xD731u)
-                                    : source == 0xD731u ? 0xD732u : source;
-        });
-        dxfRW::ImageDefinitionPlanEntry plan;
-        plan.importGeneration = 9u;
-        plan.sourceHandle = 0xD720u;
-        plan.definition.handle = plan.sourceHandle;
-        plan.definition.name = "planned-transaction.png";
-        plan.definition.imgVersion = 2;
-        plan.definition.u = 640.0;
-        plan.definition.v = 480.0;
-        plan.definition.up = 0.25;
-        plan.definition.vp = 0.5;
-        plan.definition.loaded = 1;
-        plan.definition.resolution = 5;
-        plan.definition.reactorHandles = {0xD721u, 0xD730u};
-        const bool planInstalled = writer.setImageDefinitionPlan({plan});
-        const bool rejected = planInstalled && !writer.write(&adapter, DRW::AC1027, binary) &&
-                              adapter.imageWritten && !adapter.suffixWritten;
-        t.expect(rejected, "a later record failure follows a successful planned IMAGE emission");
-        t.expect(
-            contents() == "image plan sentinel\n" && writer.getError() == DRW::BAD_OPEN &&
-                writer.getWritingContext()->sourceHandleToMintedMap.empty() &&
-                writer.getWritingContext()->writtenSourceEntityHandles.empty(),
-            "failed planned IMAGE graph preserves destination and clears derived identity state");
-
-        adapter.induceFailure = false;
-        adapter.induceObjectsFailure = true;
-        adapter.image.handle = 0;
-        adapter.imageWritten = false;
-        adapter.suffixWritten = false;
-        adapter.independentWritten = false;
-        const bool objectsRejected =
-            planInstalled && !writer.write(&adapter, DRW::AC1027, binary)
-            && adapter.imageWritten && !adapter.independentWritten;
-        t.expect(objectsRejected
-                     && contents() == "image plan sentinel\n"
-                     && writer.getWritingContext()->sourceHandleToMintedMap.empty()
-                     && writer.getWritingContext()->writtenSourceEntityHandles.empty(),
-                 "failed OBJECTS callback rolls back already staged IMAGEDEF records, identities, and destination bytes");
-
-        adapter.induceObjectsFailure = false;
-        adapter.induceObjectsAllocationFailure = true;
-        adapter.image.handle = 0;
-        adapter.imageWritten = false;
-        adapter.suffixWritten = false;
-        adapter.independentWritten = false;
-        const std::size_t allocationFailuresBefore =
-            materialFailedAllocations;
-        const bool allocationRejected =
-            planInstalled && !writer.write(&adapter, DRW::AC1027, binary)
-            && adapter.imageWritten && !adapter.independentWritten;
-        const DRW_OperationDiagnostic allocationDiagnostic =
-            writer.getLastDiagnostic();
-        t.expect(allocationRejected
-                     && materialFailedAllocations
-                         == allocationFailuresBefore + 1u
-                     && allocationDiagnostic.phase
-                         == DRW::OperationPhase::Allocation
-                     && allocationDiagnostic.code == "allocation-failure"
-                     && contents() == "image plan sentinel\n"
-                     && writer.getWritingContext()->sourceHandleToMintedMap.empty()
-                     && writer.getWritingContext()->writtenSourceEntityHandles.empty(),
-                 "OBJECTS callback bad_alloc after IMAGEDEF staging aborts publication and clears derived identities");
-
-        adapter.induceObjectsAllocationFailure = false;
-        adapter.image.handle = 0;
-        adapter.imageWritten = false;
-        adapter.suffixWritten = false;
-        adapter.independentWritten = false;
-        const bool retried = writer.write(&adapter, DRW::AC1027, binary) && adapter.imageWritten &&
-                             !adapter.suffixWritten && adapter.independentWritten &&
-                             generatedLookups == 0u && writer.getError() == DRW::BAD_NONE;
-        t.expect(retried,
-                 "correcting the suffix condition permits same-writer planned IMAGE retry");
-        dx_data decoded;
-        dx_iface reader;
-        const bool readBack = retried && reader.fileImport(filename, &decoded, false) &&
-                              decoded.mBlock->ent.size() == 1u;
-        const auto *image =
-            readBack ? dynamic_cast<const DRW_Image *>(decoded.mBlock->ent.front()) : nullptr;
-        const DRW_ImageDef *definition =
-            image == nullptr ? nullptr
-                             : decoded.findImageDefinition(decoded.importGeneration, image->ref);
-        t.expect(readBack && image != nullptr && definition != nullptr &&
-                     definition->name == "planned-transaction.png" && definition->u == 640.0 &&
-                     definition->v == 480.0 && definition->reactorHandles.size() == (omitIndependent ? 1u : 2u) &&
-                     std::count(definition->reactorHandles.begin(),
-                                definition->reactorHandles.end(), 0xD731u) == (omitIndependent ? 0 : 1) &&
-                     std::count(definition->reactorHandles.begin(),
-                                definition->reactorHandles.end(),
-                                image->m_imageDefReactorHandle) == 1 &&
-                     decoded.xRecords.size() == 1u && decoded.xRecords.front().handle == 0xD731u &&
-                     image->m_imageDefReactorHandle != 0,
-                 "retry publishes one closed planned IMAGEDEF/reactor graph");
-        adapter.dxfW = nullptr;
-    }
-
+void testImageCoreObjectAndReservationAllocationRetry(
+        TestContext& t, const std::filesystem::path& directory) {
     // Calibrate the successful core OBJECTS path, then fail its final
     // allocation before the adapter callback. The empty run supplies the
     // common section/OBJECTS allocation count; each object-family run adds
@@ -491,6 +316,186 @@ void testImageDefinitionPlanFailureRetry(TestContext &t) {
     t.expect(correctedRetry,
              "pre-write reservation allocation failure remains guarded once and permits a later corrected writer attempt");
     prewriteAdapter.dxfW = nullptr;
+}
+
+void testImageDefinitionPlanFailureRetry(TestContext &t) {
+    class PlannedImageWriter final : public dx_iface {
+      public:
+        void writeEntities() override {
+            image.ref = 0xD720u;
+            image.m_imageDefReactorHandle = 0xD721u;
+            image.sizeu = 640.0;
+            image.sizev = 480.0;
+            image.secPoint = {1.0, 0.0, 0.0};
+            image.vVector = {0.0, 1.0, 0.0};
+            const auto *definition =
+                dxfW->writeImage(&image, "planned-transaction.png", 9u, image.ref);
+            imageWritten = definition != nullptr;
+            if (definition != nullptr && !definition->reactors.empty())
+                generatedReactor = static_cast<std::uint32_t>(
+                    std::stoul(definition->reactors.begin()->first, nullptr, 16));
+            if (induceFailure)
+                suffixWritten = dxfW->writeLine(nullptr);
+        }
+        void writeObjects() override {
+            dx_iface::writeObjects();
+            if (induceObjectsAllocationFailure) {
+                MaterialAllocationFailure failObjectsCallback(0);
+                const std::string allocationProbe(64u, 'x');
+                (void)allocationProbe;
+            }
+            DRW_XRecord independent;
+            independent.handle = 0xD730u;
+            independent.parentHandle = 0xCu;
+            independent.m_values.emplace_back(
+                induceObjectsFailure ? 10 : 1,
+                std::string("INDEPENDENT_IMAGE_REACTOR"));
+            independentWritten = dxfW->writeXRecord(&independent);
+        }
+        DRW_Image image;
+        std::uint32_t generatedReactor{0u};
+        bool induceFailure{true};
+        bool induceObjectsFailure{false};
+        bool induceObjectsAllocationFailure{false};
+        bool imageWritten{false};
+        bool suffixWritten{false};
+        bool independentWritten{false};
+    };
+
+    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path() /
+                           ("libdxfrw-image-plan-retry-" + std::to_string(nonce));
+    std::filesystem::create_directory(directory);
+    struct Cleanup {
+        std::filesystem::path directory;
+        ~Cleanup() {
+            std::error_code ignored;
+            std::filesystem::remove_all(directory, ignored);
+        }
+    } cleanup{directory};
+    const auto path = directory / "planned-image.dxf";
+    const std::string filename = path.string();
+    const auto contents = [&path]() {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {});
+    };
+    for (const bool binary : {false, true}) for (const bool omitIndependent : {false, true}) {
+        {
+            std::ofstream sentinel(path, std::ios::binary);
+            sentinel << "image plan sentinel\n";
+        }
+        dx_data data;
+        PlannedImageWriter adapter;
+        adapter.cData = &data;
+        adapter.currentBlock = data.mBlock;
+        dxfRW writer(filename.c_str());
+        adapter.dxfW = &writer;
+        unsigned generatedLookups = 0u;
+        writer.setHandleRemap({{0xD730u, 0xD731u}, {0xD731u, 0xD732u}});
+        writer.setReferenceResolver([&](std::uint32_t source) {
+            if (adapter.generatedReactor != 0u && source == adapter.generatedReactor) {
+                ++generatedLookups;
+                return 0xFEEEu;
+            }
+            return source == 0xD730u ? (omitIndependent ? 0u : 0xD731u)
+                                    : source == 0xD731u ? 0xD732u : source;
+        });
+        dxfRW::ImageDefinitionPlanEntry plan;
+        plan.importGeneration = 9u;
+        plan.sourceHandle = 0xD720u;
+        plan.definition.handle = plan.sourceHandle;
+        plan.definition.name = "planned-transaction.png";
+        plan.definition.imgVersion = 2;
+        plan.definition.u = 640.0;
+        plan.definition.v = 480.0;
+        plan.definition.up = 0.25;
+        plan.definition.vp = 0.5;
+        plan.definition.loaded = 1;
+        plan.definition.resolution = 5;
+        plan.definition.reactorHandles = {0xD721u, 0xD730u};
+        const bool planInstalled = writer.setImageDefinitionPlan({plan});
+        const bool rejected = planInstalled && !writer.write(&adapter, DRW::AC1027, binary) &&
+                              adapter.imageWritten && !adapter.suffixWritten;
+        t.expect(rejected, "a later record failure follows a successful planned IMAGE emission");
+        t.expect(
+            contents() == "image plan sentinel\n" && writer.getError() == DRW::BAD_OPEN &&
+                writer.getWritingContext()->sourceHandleToMintedMap.empty() &&
+                writer.getWritingContext()->writtenSourceEntityHandles.empty(),
+            "failed planned IMAGE graph preserves destination and clears derived identity state");
+
+        adapter.induceFailure = false;
+        adapter.induceObjectsFailure = true;
+        adapter.image.handle = 0;
+        adapter.imageWritten = false;
+        adapter.suffixWritten = false;
+        adapter.independentWritten = false;
+        const bool objectsRejected =
+            planInstalled && !writer.write(&adapter, DRW::AC1027, binary)
+            && adapter.imageWritten && !adapter.independentWritten;
+        t.expect(objectsRejected
+                     && contents() == "image plan sentinel\n"
+                     && writer.getWritingContext()->sourceHandleToMintedMap.empty()
+                     && writer.getWritingContext()->writtenSourceEntityHandles.empty(),
+                 "failed OBJECTS callback rolls back already staged IMAGEDEF records, identities, and destination bytes");
+
+        adapter.induceObjectsFailure = false;
+        adapter.induceObjectsAllocationFailure = true;
+        adapter.image.handle = 0;
+        adapter.imageWritten = false;
+        adapter.suffixWritten = false;
+        adapter.independentWritten = false;
+        const std::size_t allocationFailuresBefore =
+            materialFailedAllocations;
+        const bool allocationRejected =
+            planInstalled && !writer.write(&adapter, DRW::AC1027, binary)
+            && adapter.imageWritten && !adapter.independentWritten;
+        const DRW_OperationDiagnostic allocationDiagnostic =
+            writer.getLastDiagnostic();
+        t.expect(allocationRejected
+                     && materialFailedAllocations
+                         == allocationFailuresBefore + 1u
+                     && allocationDiagnostic.phase
+                         == DRW::OperationPhase::Allocation
+                     && allocationDiagnostic.code == "allocation-failure"
+                     && contents() == "image plan sentinel\n"
+                     && writer.getWritingContext()->sourceHandleToMintedMap.empty()
+                     && writer.getWritingContext()->writtenSourceEntityHandles.empty(),
+                 "OBJECTS callback bad_alloc after IMAGEDEF staging aborts publication and clears derived identities");
+
+        adapter.induceObjectsAllocationFailure = false;
+        adapter.image.handle = 0;
+        adapter.imageWritten = false;
+        adapter.suffixWritten = false;
+        adapter.independentWritten = false;
+        const bool retried = writer.write(&adapter, DRW::AC1027, binary) && adapter.imageWritten &&
+                             !adapter.suffixWritten && adapter.independentWritten &&
+                             generatedLookups == 0u && writer.getError() == DRW::BAD_NONE;
+        t.expect(retried,
+                 "correcting the suffix condition permits same-writer planned IMAGE retry");
+        dx_data decoded;
+        dx_iface reader;
+        const bool readBack = retried && reader.fileImport(filename, &decoded, false) &&
+                              decoded.mBlock->ent.size() == 1u;
+        const auto *image =
+            readBack ? dynamic_cast<const DRW_Image *>(decoded.mBlock->ent.front()) : nullptr;
+        const DRW_ImageDef *definition =
+            image == nullptr ? nullptr
+                             : decoded.findImageDefinition(decoded.importGeneration, image->ref);
+        t.expect(readBack && image != nullptr && definition != nullptr &&
+                     definition->name == "planned-transaction.png" && definition->u == 640.0 &&
+                     definition->v == 480.0 && definition->reactorHandles.size() == (omitIndependent ? 1u : 2u) &&
+                     std::count(definition->reactorHandles.begin(),
+                                definition->reactorHandles.end(), 0xD731u) == (omitIndependent ? 0 : 1) &&
+                     std::count(definition->reactorHandles.begin(),
+                                definition->reactorHandles.end(),
+                                image->m_imageDefReactorHandle) == 1 &&
+                     decoded.xRecords.size() == 1u && decoded.xRecords.front().handle == 0xD731u &&
+                     image->m_imageDefReactorHandle != 0,
+                 "retry publishes one closed planned IMAGEDEF/reactor graph");
+        adapter.dxfW = nullptr;
+    }
+
+    testImageCoreObjectAndReservationAllocationRetry(t, directory);
 }
 
 void testGeneratedGroupDictionaryObjectsAllocationRetry(TestContext& t) {

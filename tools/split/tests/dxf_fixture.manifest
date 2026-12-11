@@ -12,6 +12,8 @@ refactored: ResolverInterface::writeEntities
 refactored: resolverGroupValues
 prelude: 0
 refactored: main
+refactored: testImageDefinitionPlanFailureRetry
+refactored: testImageCoreObjectAndReservationAllocationRetry
 refactored: prepareBlockXrefSource
 refactored: testBlockXrefPathRoundTrip
 refactored: testBackgroundSunCallbackRetention
