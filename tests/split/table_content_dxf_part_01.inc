@@ -325,6 +325,161 @@ bool tableCellAppearanceOverrideWriteTests(
     return true;
 }
 
+bool tableContentCellBorderRefusalTests(
+        const std::filesystem::path& path, bool binary, std::size_t profile,
+        dx_iface& exporter, dx_data& data,
+        const std::shared_ptr<DRW_TableContentDxfMetadata>& metadata) {
+    const auto fail = [](const std::string& why) {
+        std::cerr << "TABLECONTENT cell border visibility: " << why << '\n';
+        return false;
+    };
+    auto& styleBorders = metadata->m_rows[0].m_cells[0].m_scope.m_style
+        .m_borders;
+    const auto lineWeightBorder = std::find_if(
+        styleBorders.begin(), styleBorders.end(),
+        [](const DRW_TableStyleBorder& border) {
+            return (static_cast<std::uint32_t>(
+                border.m_propertyOverrideFlags) & 0x02u) != 0u;
+        });
+    if (lineWeightBorder == styleBorders.end())
+        return fail("test profile has no selected lineweight border");
+    const int originalLineWeight = lineWeightBorder->m_lineWeight;
+    lineWeightBorder->m_lineWeight = 26;
+    const std::string lineWeightSentinel =
+        "PRESERVE_TABLECONTENT_LINEWEIGHT_DESTINATION";
+    { std::ofstream out(path, std::ios::binary);
+      out << lineWeightSentinel; }
+    if (exporter.fileExport(path.string(), DRW::AC1027, binary,
+                            &data, false))
+        return fail("unsupported lineweight value was accepted");
+    { std::ifstream in(path, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(in), {})
+          != lineWeightSentinel)
+          return fail("lineweight refusal changed the existing destination"); }
+    if (lineWeightBorder->m_lineWeight != 26)
+        return fail("lineweight refusal changed the caller model");
+    lineWeightBorder->m_lineWeight = originalLineWeight;
+
+    const auto doubleBorder = std::find_if(
+        styleBorders.begin(), styleBorders.end(),
+        [](const DRW_TableStyleBorder& border) {
+            return (static_cast<std::uint32_t>(
+                border.m_propertyOverrideFlags) & 0x20u) != 0u;
+        });
+    if (profile == 1u && doubleBorder == styleBorders.end())
+        return fail("double-spacing profile has no selected border");
+    if (doubleBorder != styleBorders.end()) {
+        const double originalSpacing = doubleBorder->m_doubleLineSpacing;
+        doubleBorder->m_doubleLineSpacing = -0.25;
+        const std::string spacingSentinel =
+            "PRESERVE_TABLECONTENT_SPACING_DESTINATION";
+        { std::ofstream out(path, std::ios::binary);
+          out << spacingSentinel; }
+        if (exporter.fileExport(path.string(), DRW::AC1027, binary,
+                                &data, false))
+            return fail("negative double-line spacing was accepted");
+        { std::ifstream in(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(in), {})
+              != spacingSentinel)
+              return fail("spacing refusal changed the destination"); }
+        if (doubleBorder->m_doubleLineSpacing != -0.25)
+            return fail("spacing refusal changed the caller model");
+        doubleBorder->m_doubleLineSpacing = originalSpacing;
+    }
+
+    const auto lineTypeBorder = std::find_if(
+        styleBorders.begin(), styleBorders.end(),
+        [](const DRW_TableStyleBorder& border) {
+            return (static_cast<std::uint32_t>(
+                border.m_propertyOverrideFlags) & 0x04u) != 0u;
+        });
+    if (profile == 1u && lineTypeBorder == styleBorders.end())
+        return fail("linetype profile has no selected border");
+    if (lineTypeBorder != styleBorders.end()) {
+        const std::uint32_t originalLineTypeHandle =
+            lineTypeBorder->m_lineTypeHandle;
+        lineTypeBorder->m_lineTypeHandle = 0xC103u;
+        const std::string lineTypeSentinel =
+            "PRESERVE_TABLECONTENT_LINETYPE_DESTINATION";
+        { std::ofstream out(path, std::ios::binary);
+          out << lineTypeSentinel; }
+        if (exporter.fileExport(path.string(), DRW::AC1027, binary,
+                                &data, false))
+            return fail("unresolved border LTYPE target was accepted");
+        { std::ifstream in(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(in), {})
+              != lineTypeSentinel)
+              return fail("linetype refusal changed the destination"); }
+        if (lineTypeBorder->m_lineTypeHandle != 0xC103u)
+            return fail("linetype refusal changed the caller model");
+        lineTypeBorder->m_lineTypeHandle = originalLineTypeHandle;
+    }
+
+    const auto extendedColorBorder = std::find_if(
+        styleBorders.begin(), styleBorders.end(),
+        [](const DRW_TableStyleBorder& border) {
+            return (static_cast<std::uint32_t>(
+                border.m_propertyOverrideFlags) & 0x08u) != 0u
+                && border.m_colorCmc.m_rgb >= 0;
+        });
+    if (profile == 1u
+        && extendedColorBorder == styleBorders.end())
+        return fail("extended-color profile has no RGB border");
+    if (extendedColorBorder != styleBorders.end()) {
+        const std::uint8_t originalMethod =
+            extendedColorBorder->m_colorCmc.m_method;
+        extendedColorBorder->m_colorCmc.m_method = 0xFFu;
+        const std::string colorSentinel =
+            "PRESERVE_TABLECONTENT_COLOR_DESTINATION";
+        { std::ofstream out(path, std::ios::binary);
+          out << colorSentinel; }
+        if (exporter.fileExport(path.string(), DRW::AC1027, binary,
+                                &data, false))
+            return fail("unsupported border CMC method was accepted");
+        { std::ifstream in(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(in), {})
+              != colorSentinel)
+              return fail("CMC refusal changed the destination"); }
+        if (extendedColorBorder->m_colorCmc.m_method != 0xFFu)
+            return fail("CMC refusal changed the caller model");
+        extendedColorBorder->m_colorCmc.m_method = originalMethod;
+
+        const std::uint8_t originalFlags =
+            extendedColorBorder->m_colorCmc.m_flags;
+        extendedColorBorder->m_colorCmc.m_flags ^= 0x01u;
+        { std::ofstream out(path, std::ios::binary);
+          out << colorSentinel; }
+        if (exporter.fileExport(path.string(), DRW::AC1027, binary,
+                                &data, false))
+            return fail("inconsistent CMC name flags were accepted");
+        { std::ifstream in(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(in), {})
+              != colorSentinel)
+              return fail("CMC flags refusal changed the destination"); }
+        if (extendedColorBorder->m_colorCmc.m_flags
+            != static_cast<std::uint8_t>(originalFlags ^ 0x01u))
+            return fail("CMC flags refusal changed the caller model");
+        extendedColorBorder->m_colorCmc.m_flags = originalFlags;
+    }
+
+    DRW_TableStyleBorder& invalidBorder = styleBorders.front();
+    const int originalBorderProperties =
+        invalidBorder.m_propertyOverrideFlags;
+    invalidBorder.m_propertyOverrideFlags = 0x40;
+    const std::string sentinel = "PRESERVE_TABLECONTENT_BORDER_DESTINATION";
+    { std::ofstream out(path, std::ios::binary); out << sentinel; }
+    if (exporter.fileExport(path.string(), DRW::AC1027, binary,
+                            &data, false))
+        return fail("unsupported border property override was accepted");
+    { std::ifstream in(path, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(in), {}) != sentinel)
+          return fail("border refusal changed the existing destination"); }
+    if (invalidBorder.m_propertyOverrideFlags != 0x40)
+        return fail("border refusal changed the caller model");
+    invalidBorder.m_propertyOverrideFlags = originalBorderProperties;
+    return true;
+}
+
 bool tableContentCellBorderVisibilityEdgesWriteTests(
         const std::filesystem::path& dir) {
     const auto fail = [](const std::string& why) {
@@ -648,150 +803,9 @@ bool tableContentCellBorderVisibilityEdgesWriteTests(
                 return fail("typed border edge fields changed");
         }
 
-        auto& styleBorders = metadata->m_rows[0].m_cells[0].m_scope.m_style
-            .m_borders;
-        const auto lineWeightBorder = std::find_if(
-            styleBorders.begin(), styleBorders.end(),
-            [](const DRW_TableStyleBorder& border) {
-                return (static_cast<std::uint32_t>(
-                    border.m_propertyOverrideFlags) & 0x02u) != 0u;
-            });
-        if (lineWeightBorder == styleBorders.end())
-            return fail("test profile has no selected lineweight border");
-        const int originalLineWeight = lineWeightBorder->m_lineWeight;
-        lineWeightBorder->m_lineWeight = 26;
-        const std::string lineWeightSentinel =
-            "PRESERVE_TABLECONTENT_LINEWEIGHT_DESTINATION";
-        { std::ofstream out(path, std::ios::binary);
-          out << lineWeightSentinel; }
-        if (exporter.fileExport(path.string(), DRW::AC1027, binary,
-                                &data, false))
-            return fail("unsupported lineweight value was accepted");
-        { std::ifstream in(path, std::ios::binary);
-          if (std::string(std::istreambuf_iterator<char>(in), {})
-              != lineWeightSentinel)
-              return fail("lineweight refusal changed the existing destination"); }
-        if (lineWeightBorder->m_lineWeight != 26)
-            return fail("lineweight refusal changed the caller model");
-        lineWeightBorder->m_lineWeight = originalLineWeight;
-
-        const auto doubleBorder = std::find_if(
-            styleBorders.begin(), styleBorders.end(),
-            [](const DRW_TableStyleBorder& border) {
-                return (static_cast<std::uint32_t>(
-                    border.m_propertyOverrideFlags) & 0x20u) != 0u;
-            });
-        if (profile == 1u && doubleBorder == styleBorders.end())
-            return fail("double-spacing profile has no selected border");
-        if (doubleBorder != styleBorders.end()) {
-            const double originalSpacing = doubleBorder->m_doubleLineSpacing;
-            doubleBorder->m_doubleLineSpacing = -0.25;
-            const std::string spacingSentinel =
-                "PRESERVE_TABLECONTENT_SPACING_DESTINATION";
-            { std::ofstream out(path, std::ios::binary);
-              out << spacingSentinel; }
-            if (exporter.fileExport(path.string(), DRW::AC1027, binary,
-                                    &data, false))
-                return fail("negative double-line spacing was accepted");
-            { std::ifstream in(path, std::ios::binary);
-              if (std::string(std::istreambuf_iterator<char>(in), {})
-                  != spacingSentinel)
-                  return fail("spacing refusal changed the destination"); }
-            if (doubleBorder->m_doubleLineSpacing != -0.25)
-                return fail("spacing refusal changed the caller model");
-            doubleBorder->m_doubleLineSpacing = originalSpacing;
-        }
-
-        const auto lineTypeBorder = std::find_if(
-            styleBorders.begin(), styleBorders.end(),
-            [](const DRW_TableStyleBorder& border) {
-                return (static_cast<std::uint32_t>(
-                    border.m_propertyOverrideFlags) & 0x04u) != 0u;
-            });
-        if (profile == 1u && lineTypeBorder == styleBorders.end())
-            return fail("linetype profile has no selected border");
-        if (lineTypeBorder != styleBorders.end()) {
-            const std::uint32_t originalLineTypeHandle =
-                lineTypeBorder->m_lineTypeHandle;
-            lineTypeBorder->m_lineTypeHandle = 0xC103u;
-            const std::string lineTypeSentinel =
-                "PRESERVE_TABLECONTENT_LINETYPE_DESTINATION";
-            { std::ofstream out(path, std::ios::binary);
-              out << lineTypeSentinel; }
-            if (exporter.fileExport(path.string(), DRW::AC1027, binary,
-                                    &data, false))
-                return fail("unresolved border LTYPE target was accepted");
-            { std::ifstream in(path, std::ios::binary);
-              if (std::string(std::istreambuf_iterator<char>(in), {})
-                  != lineTypeSentinel)
-                  return fail("linetype refusal changed the destination"); }
-            if (lineTypeBorder->m_lineTypeHandle != 0xC103u)
-                return fail("linetype refusal changed the caller model");
-            lineTypeBorder->m_lineTypeHandle = originalLineTypeHandle;
-        }
-
-        const auto extendedColorBorder = std::find_if(
-            styleBorders.begin(), styleBorders.end(),
-            [](const DRW_TableStyleBorder& border) {
-                return (static_cast<std::uint32_t>(
-                    border.m_propertyOverrideFlags) & 0x08u) != 0u
-                    && border.m_colorCmc.m_rgb >= 0;
-            });
-        if (profile == 1u
-            && extendedColorBorder == styleBorders.end())
-            return fail("extended-color profile has no RGB border");
-        if (extendedColorBorder != styleBorders.end()) {
-            const std::uint8_t originalMethod =
-                extendedColorBorder->m_colorCmc.m_method;
-            extendedColorBorder->m_colorCmc.m_method = 0xFFu;
-            const std::string colorSentinel =
-                "PRESERVE_TABLECONTENT_COLOR_DESTINATION";
-            { std::ofstream out(path, std::ios::binary);
-              out << colorSentinel; }
-            if (exporter.fileExport(path.string(), DRW::AC1027, binary,
-                                    &data, false))
-                return fail("unsupported border CMC method was accepted");
-            { std::ifstream in(path, std::ios::binary);
-              if (std::string(std::istreambuf_iterator<char>(in), {})
-                  != colorSentinel)
-                  return fail("CMC refusal changed the destination"); }
-            if (extendedColorBorder->m_colorCmc.m_method != 0xFFu)
-                return fail("CMC refusal changed the caller model");
-            extendedColorBorder->m_colorCmc.m_method = originalMethod;
-
-            const std::uint8_t originalFlags =
-                extendedColorBorder->m_colorCmc.m_flags;
-            extendedColorBorder->m_colorCmc.m_flags ^= 0x01u;
-            { std::ofstream out(path, std::ios::binary);
-              out << colorSentinel; }
-            if (exporter.fileExport(path.string(), DRW::AC1027, binary,
-                                    &data, false))
-                return fail("inconsistent CMC name flags were accepted");
-            { std::ifstream in(path, std::ios::binary);
-              if (std::string(std::istreambuf_iterator<char>(in), {})
-                  != colorSentinel)
-                  return fail("CMC flags refusal changed the destination"); }
-            if (extendedColorBorder->m_colorCmc.m_flags
-                != static_cast<std::uint8_t>(originalFlags ^ 0x01u))
-                return fail("CMC flags refusal changed the caller model");
-            extendedColorBorder->m_colorCmc.m_flags = originalFlags;
-        }
-
-        DRW_TableStyleBorder& invalidBorder = styleBorders.front();
-        const int originalBorderProperties =
-            invalidBorder.m_propertyOverrideFlags;
-        invalidBorder.m_propertyOverrideFlags = 0x40;
-        const std::string sentinel = "PRESERVE_TABLECONTENT_BORDER_DESTINATION";
-        { std::ofstream out(path, std::ios::binary); out << sentinel; }
-        if (exporter.fileExport(path.string(), DRW::AC1027, binary,
-                                &data, false))
-            return fail("unsupported border property override was accepted");
-        { std::ifstream in(path, std::ios::binary);
-          if (std::string(std::istreambuf_iterator<char>(in), {}) != sentinel)
-              return fail("border refusal changed the existing destination"); }
-        if (invalidBorder.m_propertyOverrideFlags != 0x40)
-            return fail("border refusal changed the caller model");
-        invalidBorder.m_propertyOverrideFlags = originalBorderProperties;
+        if (!tableContentCellBorderRefusalTests(
+                path, binary, profile, exporter, data, metadata))
+            return false;
         if (!exporter.fileExport(path.string(), DRW::AC1027, binary,
                                  &data, false))
             return fail("same-adapter corrected border retry failed for profile "
