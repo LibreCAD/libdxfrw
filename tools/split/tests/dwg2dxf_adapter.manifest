@@ -48,6 +48,9 @@ refactored: writeMLeaderStyleDoubleField
 refactored: seedMLeaderStyleOutputSentinel
 refactored: mLeaderStyleOutputSentinelSurvives
 refactored: mLeaderStyleHasSingleIntegerField
+refactored: extensionGraphLimits
+refactored: verifyExtensionInventoryLimits
+refactored: verifyExtensionVisualStyleLimits
 prelude: 52
 limit: 2500
 tests/split/dwg2dxf_adapter_tests_part_00.inc: 53-2209

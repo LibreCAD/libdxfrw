@@ -216,30 +216,9 @@ bool visualStyleGraphRejectsRawIdentityMismatch(
     return true;
 }
 
-bool extensionGraphLimits() {
-    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
-    const auto directory = std::filesystem::temp_directory_path()
-        / ("libdxfrw-extension-limits-" + std::to_string(nonce));
-    if (!std::filesystem::create_directory(directory))
-        return fail("could not create isolated extension-limit directory");
-    struct Cleanup {
-        std::filesystem::path directory;
-        ~Cleanup() {
-            std::error_code error;
-            std::filesystem::remove_all(directory, error);
-        }
-    } cleanup{directory};
-    bool passed = true;
-    const auto expect = [&passed](bool condition, const std::string& message) {
-        if (!condition) {
-            fail(message);
-            passed = false;
-        }
-    };
-    const auto contents = [](const std::filesystem::path& path) {
-        std::ifstream input(path, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(input), {});
-    };
+template <typename Expect>
+void verifyExtensionInventoryLimits(
+    const std::filesystem::path& directory, const Expect& expect) {
     using Failure = dx_iface::ExtensionGraphFailure;
     for (const std::size_t limit : {2u, 3u, 4u}) {
         dx_data data;
@@ -334,7 +313,11 @@ bool extensionGraphLimits() {
                           .inspectedXRecordPayloadSlots == 0u,
                "zero graph budgets admit an empty extension graph");
     }
-    for (const bool binary : {false, true}) {
+}
+
+template <typename Expect>
+void verifyExtensionVisualStyleLimits(
+    const std::filesystem::path& directory, bool binary, const Expect& expect) {
         expect(visualStyleGraphRoundTrip(directory, binary, true),
                "closed VisualStyle graph remaps and reopens in both DXF encodings");
         expect(visualStyleGraphRoundTrip(directory, binary, false),
@@ -360,6 +343,36 @@ bool extensionGraphLimits() {
                        directory, false, "source-spelling"),
                    "conflicting ASCII raw self-handle spelling is rejected");
         }
+}
+
+bool extensionGraphLimits() {
+    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path()
+        / ("libdxfrw-extension-limits-" + std::to_string(nonce));
+    if (!std::filesystem::create_directory(directory))
+        return fail("could not create isolated extension-limit directory");
+    struct Cleanup {
+        std::filesystem::path directory;
+        ~Cleanup() {
+            std::error_code error;
+            std::filesystem::remove_all(directory, error);
+        }
+    } cleanup{directory};
+    bool passed = true;
+    const auto expect = [&passed](bool condition, const std::string& message) {
+        if (!condition) {
+            fail(message);
+            passed = false;
+        }
+    };
+    const auto contents = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {});
+    };
+    using Failure = dx_iface::ExtensionGraphFailure;
+    verifyExtensionInventoryLimits(directory, expect);
+    for (const bool binary : {false, true}) {
+        verifyExtensionVisualStyleLimits(directory, binary, expect);
         for (const bool wide : {false, true}) {
             for (const int resource : {0, 1, 2}) {
                 for (std::size_t count : {2u, 3u, 4u}) {
