@@ -15,6 +15,9 @@ refactored: testAc1021TableReferenceRoleVectors
 refactored: testMLeaderAnnotContextCmcRgbRetention
 refactored: testMLeaderContextColorProfiles
 refactored: testMLeaderForegroundAndFlaggedColorProfiles
+refactored: testR2007TableCellTypeReaderCommonAppDataVectors
+refactored: testTableCommonEntityPreflightProfiles
+refactored: testTableContentPreflightProfiles
 prelude: 0
 limit: 2500
 refactored: main

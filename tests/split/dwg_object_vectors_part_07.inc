@@ -1200,9 +1200,7 @@ bool testR2007TableCellTypeReaderAtomicPreflightVectors(
     return true;
 }
 
-bool testR2007TableCellTypeReaderCommonAppDataVectors(
-        TestContext& t, TableDwgCodecProbe& table,
-        TableWriterPreflight& preflight) {
+void testTableCommonEntityPreflightProfiles(TestContext& t, TableWriterPreflight& preflight) {
     const auto checkCommonAppData = [&](
             std::list<std::list<DRW_Variant>> appData,
             std::vector<std::uint32_t> reactors, std::uint32_t xDictionary,
@@ -1334,6 +1332,9 @@ bool testR2007TableCellTypeReaderCommonAppDataVectors(
             table.dataStoragePayloadMarkerLength = 1u;
             table.dataStoragePayloadMarkerSection = "AcDb:AcDsPrototype_1b";
         });
+}
+
+void testTableContentPreflightProfiles(TableWriterPreflight& preflight) {
     preflight.expectAtomicPreflightRefusal(
         "AC1018 TABLE encoder rejects an uncounted row atomically",
         DRW::AC1018,
@@ -1669,6 +1670,14 @@ bool testR2007TableCellTypeReaderCommonAppDataVectors(
         "AC1018 TABLE encoder rejects unencoded inherited X-axis angle without writing",
         DRW::AC1018,
         [](TableDwgCodecProbe& table) { table.xAxisAngle = 0.25; });
+
+}
+
+bool testR2007TableCellTypeReaderCommonAppDataVectors(
+        TestContext& t, TableDwgCodecProbe& table,
+        TableWriterPreflight& preflight) {
+    testTableCommonEntityPreflightProfiles(t, preflight);
+    testTableContentPreflightProfiles(preflight);
 
     TableDwgCodecProbe invalidTableClassNumber = makeEncodableAc1018Table();
     dwgBufferW invalidClassBody;
