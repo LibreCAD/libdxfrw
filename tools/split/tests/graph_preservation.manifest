@@ -1,6 +1,10 @@
 source: tests/graph_preservation_tests.cpp
 baseline: c676de9c4bd531844a5574f022e6cf1c7f0d20f1
 prelude: 0
+refactored: testAcisStraightCurveProjectionCases
+refactored: testAcisEllipseFrameAndRangeCases
+refactored: testAcisMalformedSurfaceAndCurveCases
+refactored: testAcisRootedBodyProjectionSurfaceAndCurveCases
 refactored: testAcisLumpShellChainCases
 refactored: testAcisShellFaceChainCases
 refactored: testAcisRootedBodyProjectionShellLumpCases

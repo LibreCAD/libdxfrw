@@ -1,15 +1,7 @@
 namespace {
-void testAcisRootedBodyProjectionSurfaceAndCurveCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
-    const AcisGraphFixture& complexFixture = context.fixture;
-    const int secondEdge = context.secondEdge;
-    const int unsupportedCurve = context.unsupportedCurve;
-    const int unsupportedSurface = context.unsupportedSurface;
-AcisGraphFixture sphereSurfaceFixture;
-testAcisRootedSphereSurfaceProfiles(t, complexFixture, unsupportedSurface, sphereSurfaceFixture);
-testAcisRootedPlaneSurfaceProfiles(t, complexFixture, unsupportedSurface);
-testAcisRootedTorusSurfaceProfiles(t, complexFixture, unsupportedSurface);
-testAcisRootedCylinderSurfaceProfiles(t, complexFixture, unsupportedSurface);
-testAcisRootedConeSurfaceProfiles(t, complexFixture, unsupportedSurface);
+void testAcisStraightCurveProjectionCases(
+        TestContext& t, const AcisGraphFixture& complexFixture,
+        int unsupportedCurve, int secondEdge) {
 AcisGraphFixture straightCurveFixture = complexFixture;
 straightCurveFixture.data.records[
     static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
@@ -116,6 +108,474 @@ t.expect(straightCurveParsed && straightCurveProjected
              && acisCoordNear(evaluatedFiniteEdgeMidpoint,
                               5.0, 3.5, 4.5),
          "SAB 21800 straight edge clamps line projections to its decoded endpoint interval");
+
+}
+
+void testAcisEllipseFrameAndRangeCases(
+        TestContext& t, const DRW_AcisEdge* projectedEllipseCurve,
+        double ellipseQuarterTurn) {
+DRW_AcisEdge nonUnitNormalEllipse;
+if (projectedEllipseCurve)
+    nonUnitNormalEllipse = *projectedEllipseCurve;
+nonUnitNormalEllipse.p1 = DRW_Coord(0.0, 0.0, 17.0);
+DRW_Coord evaluatedNonUnitEllipse;
+const bool nonUnitNormalEllipseOk = drw_evaluateAcisEllipseCurve(
+    nonUnitNormalEllipse, ellipseQuarterTurn, 0.0,
+    evaluatedNonUnitEllipse);
+DRW_AcisEdge alternateRatioEllipse = nonUnitNormalEllipse;
+alternateRatioEllipse.ratio = 0.5;
+DRW_Coord evaluatedAlternateRatioEllipse;
+const bool alternateRatioEllipseOk = drw_evaluateAcisEllipseCurve(
+    alternateRatioEllipse, ellipseQuarterTurn, 0.0,
+    evaluatedAlternateRatioEllipse);
+DRW_AcisEdge swappedAxisEllipse = nonUnitNormalEllipse;
+swappedAxisEllipse.ratio = 2.0;
+DRW_Coord projectedSwappedAxisEllipse;
+const bool swappedAxisEllipseOk = drw_projectPointToAcisEllipseCurve(
+    swappedAxisEllipse, DRW_Coord(14.0, 25.0, 16.0), 0.0,
+    projectedSwappedAxisEllipse);
+t.expect(nonUnitNormalEllipseOk && alternateRatioEllipseOk
+             && swappedAxisEllipseOk
+             && acisCoordNear(evaluatedNonUnitEllipse,
+                              14.0, 16.0, 16.0)
+             && acisCoordNear(evaluatedAlternateRatioEllipse,
+                              14.0, 17.0, 16.0)
+             && acisCoordNear(projectedSwappedAxisEllipse,
+                              14.0, 23.0, 16.0),
+         "Ellipse operations normalize the frame, scale the minor radius, and sort axes when the ratio exceeds one");
+
+DRW_AcisEdge obliqueEllipse = nonUnitNormalEllipse;
+obliqueEllipse.p1 = DRW_Coord(5.0, 5.0, 5.0);
+obliqueEllipse.p2 = DRW_Coord(3.0, -3.0, 0.0);
+DRW_Coord evaluatedObliqueEllipse;
+const bool obliqueEllipseOk = drw_evaluateAcisEllipseCurve(
+    obliqueEllipse, ellipseQuarterTurn, 1e-14,
+    evaluatedObliqueEllipse);
+const double inverseSqrt2 = 1.0 / std::sqrt(2.0);
+const double inverseSqrt3 = 1.0 / std::sqrt(3.0);
+DRW_Coord projectedObliqueEllipse;
+const bool obliqueEllipseProjectionOk =
+    drw_projectPointToAcisEllipseCurve(
+        obliqueEllipse,
+        DRW_Coord(14.0 + 6.0 * inverseSqrt2
+                          + 2.0 * inverseSqrt3,
+                  15.0 - 6.0 * inverseSqrt2
+                          + 2.0 * inverseSqrt3,
+                  16.0 + 2.0 * inverseSqrt3),
+        1e-14, projectedObliqueEllipse);
+const double obliqueMinorComponent = std::sqrt(3.0) / 4.0;
+t.expect(obliqueEllipseOk && obliqueEllipseProjectionOk
+             && acisCoordNear(evaluatedObliqueEllipse,
+                              14.0 + obliqueMinorComponent,
+                              15.0 + obliqueMinorComponent,
+                              16.0 - 2.0 * obliqueMinorComponent)
+             && acisCoordNear(projectedObliqueEllipse,
+                              17.0, 12.0, 16.0),
+         "Ellipse evaluation and projection handle an oblique non-unit normal and major axis");
+
+DRW_AcisEdge toleratedEllipseFrame = nonUnitNormalEllipse;
+toleratedEllipseFrame.p2 = DRW_Coord(4.0, 0.0, 1e-9);
+DRW_Coord evaluatedToleratedEllipseFrame;
+const bool toleratedEllipseFrameOk = drw_evaluateAcisEllipseCurve(
+    toleratedEllipseFrame, 0.0, 1e-8,
+    evaluatedToleratedEllipseFrame);
+DRW_Coord unchangedEllipseOutput(31.0, 32.0, 33.0);
+const DRW_Coord originalEllipseOutput = unchangedEllipseOutput;
+DRW_AcisEdge zeroRatioEllipse = nonUnitNormalEllipse;
+zeroRatioEllipse.ratio = 0.0;
+DRW_AcisEdge wrongTypeEllipse = nonUnitNormalEllipse;
+wrongTypeEllipse.curveType = DRW_AcisCurve::Straight;
+DRW_AcisEdge parallelFrameEllipse = nonUnitNormalEllipse;
+parallelFrameEllipse.p2 = DRW_Coord(0.0, 0.0, 4.0);
+const bool rejectedEllipseFrame = !drw_evaluateAcisEllipseCurve(
+    toleratedEllipseFrame, 0.0, 0.0, unchangedEllipseOutput);
+const bool rejectedInvalidEllipseInputs =
+    !drw_evaluateAcisEllipseCurve(
+        nonUnitNormalEllipse, std::numeric_limits<double>::quiet_NaN(),
+        0.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        nonUnitNormalEllipse, 0.0,
+        std::numeric_limits<double>::infinity(), unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        nonUnitNormalEllipse, 0.0, -1.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        zeroRatioEllipse, 0.0, 0.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        wrongTypeEllipse, 0.0, 0.0, unchangedEllipseOutput)
+    && !drw_evaluateAcisEllipseCurve(
+        parallelFrameEllipse, 0.0, 1.0, unchangedEllipseOutput)
+    && unchangedEllipseOutput.x == originalEllipseOutput.x
+    && unchangedEllipseOutput.y == originalEllipseOutput.y
+    && unchangedEllipseOutput.z == originalEllipseOutput.z;
+DRW_Coord unchangedInvalidEllipseProjection(81.0, 82.0, 83.0);
+DRW_AcisEdge overflowDeltaEllipse = nonUnitNormalEllipse;
+overflowDeltaEllipse.p0.x = -std::numeric_limits<double>::max();
+const bool rejectedInvalidEllipseProjection =
+    !drw_projectPointToAcisEllipseCurve(
+        zeroRatioEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        wrongTypeEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        nonUnitNormalEllipse,
+        DRW_Coord(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0),
+        0.0, unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        toleratedEllipseFrame, DRW_Coord(14.0, 15.0, 16.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0),
+        std::numeric_limits<double>::infinity(),
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0), -1.0,
+        unchangedInvalidEllipseProjection)
+    && !drw_projectPointToAcisEllipseCurve(
+        overflowDeltaEllipse,
+        DRW_Coord(std::numeric_limits<double>::max(), 0.0, 0.0), 0.0,
+        unchangedInvalidEllipseProjection)
+    && unchangedInvalidEllipseProjection.x == 81.0
+    && unchangedInvalidEllipseProjection.y == 82.0
+    && unchangedInvalidEllipseProjection.z == 83.0;
+t.expect(toleratedEllipseFrameOk && rejectedEllipseFrame
+             && rejectedInvalidEllipseInputs
+             && rejectedInvalidEllipseProjection
+             && acisCoordNear(evaluatedToleratedEllipseFrame,
+                              18.0, 15.0, 16.0),
+         "Ellipse evaluation and projection apply only the explicit frame tolerance and refuse invalid inputs atomically");
+
+DRW_AcisEdge unrepresentableEllipse;
+if (projectedEllipseCurve)
+    unrepresentableEllipse = *projectedEllipseCurve;
+unrepresentableEllipse.p0.x = std::numeric_limits<double>::max();
+unrepresentableEllipse.p2.x = std::numeric_limits<double>::max();
+DRW_Coord unchangedOverflowEllipse(41.0, 42.0, 43.0);
+const bool rejectedUnrepresentableEllipse =
+    !drw_evaluateAcisEllipseCurve(
+        unrepresentableEllipse, 0.0, 0.0,
+        unchangedOverflowEllipse)
+    && unchangedOverflowEllipse.x == 41.0
+    && unchangedOverflowEllipse.y == 42.0
+    && unchangedOverflowEllipse.z == 43.0;
+DRW_AcisEdge cancellingEllipse;
+if (projectedEllipseCurve)
+    cancellingEllipse = *projectedEllipseCurve;
+cancellingEllipse.p0.x = std::numeric_limits<double>::max();
+cancellingEllipse.p2.x = -std::numeric_limits<double>::max();
+DRW_Coord cancelledEllipsePoint;
+const bool largeEllipseCancellation = drw_evaluateAcisEllipseCurve(
+    cancellingEllipse, 0.0, 0.0, cancelledEllipsePoint);
+DRW_AcisEdge smallCenterEllipseCancellation;
+if (projectedEllipseCurve)
+    smallCenterEllipseCancellation = *projectedEllipseCurve;
+smallCenterEllipseCancellation.p0 = DRW_Coord(1.25, -3.5, 2.75);
+smallCenterEllipseCancellation.p1 = DRW_Coord(0.0, 0.0, 1.0);
+const double ellipseCancellationRadius = std::ldexp(1.0, 996);
+smallCenterEllipseCancellation.p2 = DRW_Coord(
+    ellipseCancellationRadius, ellipseCancellationRadius, 0.0);
+const double ellipseCancellationParameter = std::acos(-1.0) / 4.0;
+const double ellipseCancellationCosine =
+    std::cos(ellipseCancellationParameter);
+const double ellipseCancellationSine =
+    std::sin(ellipseCancellationParameter);
+smallCenterEllipseCancellation.ratio = ellipseCancellationCosine
+    / ellipseCancellationSine;
+DRW_Coord smallCenterEllipsePoint;
+const bool smallCenterEllipseCancellationOk = projectedEllipseCurve
+    && drw_evaluateAcisEllipseCurve(
+        smallCenterEllipseCancellation, ellipseCancellationParameter, 0.0,
+        smallCenterEllipsePoint);
+t.expect(smallCenterEllipseCancellationOk,
+         "Ellipse evaluator accepts parser-fed large-radius cancellation control");
+t.expect(std::fabs(smallCenterEllipsePoint.x - 1.25) < 1e-14,
+         "Ellipse evaluator retains small x center after opposing offsets cancel");
+t.expect(std::fabs(smallCenterEllipsePoint.z - 2.75) < 1e-14,
+         "Ellipse evaluator retains small z center after opposing offsets cancel");
+const double expectedEllipseCancellationY =
+    2.0 * ellipseCancellationRadius * ellipseCancellationCosine;
+t.expect(std::fabs(smallCenterEllipsePoint.y
+                   / expectedEllipseCancellationY - 1.0) < 1e-15,
+         "Ellipse evaluator retains the finite summed large coordinate");
+DRW_AcisEdge zeroNormalEllipse = nonUnitNormalEllipse;
+zeroNormalEllipse.p1 = DRW_Coord();
+t.expect(rejectedUnrepresentableEllipse
+             && largeEllipseCancellation
+             && cancelledEllipsePoint.x == 0.0
+             && !drw_evaluateAcisEllipseCurve(
+                 zeroNormalEllipse, 0.0, 0.0,
+                 unchangedOverflowEllipse)
+             && unchangedOverflowEllipse.x == 41.0
+             && unchangedOverflowEllipse.y == 42.0
+             && unchangedOverflowEllipse.z == 43.0,
+         "Ellipse evaluation preserves small centers across exact large-offset cancellation and refuses degenerate or unrepresentable results atomically");
+
+}
+
+void testAcisMalformedSurfaceAndCurveCases(
+        TestContext& t, const AcisGraphFixture& complexFixture,
+        const AcisGraphFixture& sphereSurfaceFixture,
+        int unsupportedCurve, int unsupportedSurface) {
+const auto refusesMalformedScalarCurve = [&](AcisGraphFixture fixture) {
+    const std::vector<std::uint8_t> bytes = sab21800FromGraph(fixture.data);
+    DRW_SabData parsed;
+    const bool parsedOk = !bytes.empty()
+        && drw_parseSab(bytes.data(), bytes.size(), parsed);
+    const DRW_AcisModel malformedModel = drw_buildAcisModel(parsed);
+    std::vector<DRW_AcisBodyProjection> projections(1u);
+    DRW_AcisRootedProjectionReport report;
+    const bool projected = drw_extractAcisBodyWireframes(
+        malformedModel, projections, report);
+    return parsedOk && !projected && projections.empty()
+        && report.failure == DRW_AcisProjectionFailure::InvalidModel
+        && report.failedNodeIndex == unsupportedCurve;
+};
+AcisGraphFixture malformedStraightCurveFixture = complexFixture;
+malformedStraightCurveFixture.data.records[
+    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
+        "straight-curve",
+        {acisPointer(-1), acisLiteral("unexpected-field"),
+         acisLocation(11.0, 12.0, 13.0),
+         acisDirection(0.0, 1.0, 0.0)});
+t.expect(refusesMalformedScalarCurve(
+             malformedStraightCurveFixture),
+         "SAB 21800 straight curve refuses a shifted location token transactionally");
+
+AcisGraphFixture malformedEllipseCurveFixture = complexFixture;
+malformedEllipseCurveFixture.data.records[
+    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
+        "ellipse-curve",
+        {acisPointer(-1), acisLocation(14.0, 15.0, 16.0),
+         acisLiteral("unexpected-field"),
+         acisDirection(0.0, 0.0, 1.0),
+         acisDirection(4.0, 0.0, 0.0), acisDouble(0.25)});
+t.expect(refusesMalformedScalarCurve(
+             malformedEllipseCurveFixture),
+         "SAB 21800 ellipse curve refuses a shifted normal token transactionally");
+
+const DRW_AcisModel handBuiltSphereModel =
+    drw_buildAcisModel(sphereSurfaceFixture.data);
+std::vector<DRW_AcisBodyProjection> handBuiltSphereProjections;
+DRW_AcisRootedProjectionReport handBuiltSphereReport;
+const bool handBuiltSphereProjected = drw_extractAcisBodyWireframes(
+    handBuiltSphereModel, handBuiltSphereProjections,
+    handBuiltSphereReport);
+t.expect(handBuiltSphereProjected
+             && handBuiltSphereProjections.size() == 1u
+             && handBuiltSphereProjections.front()
+                    .wireframe.faces.front().hasSurface
+             && handBuiltSphereProjections.front()
+                    .wireframe.faces.front().majorRadius == -7.5,
+         "caller-built sphere record without the 21800 shared prefix retains offset-zero projection");
+
+AcisGraphFixture malformedPlaneFixture = complexFixture;
+DRW_SabRecord& malformedPlaneRecord =
+    malformedPlaneFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+malformedPlaneRecord.type = "plane-surface";
+malformedPlaneRecord.tokens = acisRecord(
+    "plane-surface",
+    {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
+     acisLiteral("unexpected-field"),
+     acisDirection(0.0, 0.0, 1.0),
+     acisDirection(1.0, 0.0, 0.0)}).tokens;
+const std::vector<std::uint8_t> malformedPlaneBytes =
+    sab21800FromGraph(malformedPlaneFixture.data);
+DRW_SabData parsedMalformedPlane;
+const bool malformedPlaneParsed = !malformedPlaneBytes.empty()
+    && drw_parseSab(malformedPlaneBytes.data(), malformedPlaneBytes.size(),
+                    parsedMalformedPlane);
+const DRW_AcisModel malformedPlaneModel =
+    drw_buildAcisModel(parsedMalformedPlane);
+std::vector<DRW_AcisBodyProjection> malformedPlaneProjections(1u);
+DRW_AcisRootedProjectionReport malformedPlaneReport;
+const bool malformedPlaneProjected = drw_extractAcisBodyWireframes(
+    malformedPlaneModel, malformedPlaneProjections,
+    malformedPlaneReport);
+t.expect(malformedPlaneParsed && !malformedPlaneProjected
+             && malformedPlaneProjections.empty()
+             && malformedPlaneReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel
+             && malformedPlaneReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 plane surface refuses a shifted normal field rather than scanning past the malformed token");
+
+AcisGraphFixture malformedTorusFixture = complexFixture;
+DRW_SabRecord& malformedTorusRecord =
+    malformedTorusFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+malformedTorusRecord.type = "torus-surface";
+malformedTorusRecord.tokens = acisRecord(
+    "torus-surface",
+    {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
+     acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0),
+     acisDouble(10.0), acisDouble(2.0)}).tokens;
+const std::vector<std::uint8_t> malformedTorusBytes =
+    sab21800FromGraph(malformedTorusFixture.data);
+DRW_SabData parsedMalformedTorus;
+const bool malformedTorusParsed = !malformedTorusBytes.empty()
+    && drw_parseSab(malformedTorusBytes.data(),
+                    malformedTorusBytes.size(), parsedMalformedTorus);
+const DRW_AcisModel malformedTorusModel =
+    drw_buildAcisModel(parsedMalformedTorus);
+std::vector<DRW_AcisBodyProjection> malformedTorusProjections(1u);
+DRW_AcisRootedProjectionReport malformedTorusReport;
+const bool malformedTorusProjected = drw_extractAcisBodyWireframes(
+    malformedTorusModel, malformedTorusProjections,
+    malformedTorusReport);
+t.expect(malformedTorusParsed && !malformedTorusProjected
+             && malformedTorusProjections.empty()
+             && malformedTorusReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel
+             && malformedTorusReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 torus surface refuses a U direction before its radius pair");
+
+AcisGraphFixture shiftedSphereFieldFixture = sphereSurfaceFixture;
+DRW_SabRecord& shiftedSphereFieldRecord =
+    shiftedSphereFieldFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+shiftedSphereFieldRecord.tokens = acisRecord(
+    "sphere-surface",
+    {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
+     acisLiteral("unexpected-field"),
+     acisDirection(0.0, 1.0, 0.0),
+     acisDirection(0.0, 0.0, 1.0), acisDouble(123.0)}).tokens;
+const std::vector<std::uint8_t> shiftedSphereFieldBytes =
+    sab21800FromGraph(shiftedSphereFieldFixture.data);
+DRW_SabData parsedShiftedSphereField;
+const bool shiftedSphereFieldParsed =
+    !shiftedSphereFieldBytes.empty()
+    && drw_parseSab(shiftedSphereFieldBytes.data(),
+                    shiftedSphereFieldBytes.size(),
+                    parsedShiftedSphereField);
+const DRW_AcisModel shiftedSphereFieldModel =
+    drw_buildAcisModel(parsedShiftedSphereField);
+std::vector<DRW_AcisBodyProjection> shiftedSphereFieldProjections(1u);
+DRW_AcisRootedProjectionReport shiftedSphereFieldReport;
+const bool shiftedSphereFieldProjected = drw_extractAcisBodyWireframes(
+    shiftedSphereFieldModel, shiftedSphereFieldProjections,
+    shiftedSphereFieldReport);
+t.expect(shiftedSphereFieldParsed && !shiftedSphereFieldProjected
+             && shiftedSphereFieldProjections.empty()
+             && shiftedSphereFieldReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel,
+         "SAB 21800 sphere surface refuses a skipped malformed field instead of binding a later radius token");
+t.expect(shiftedSphereFieldReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 malformed sphere surface reports the exact failing surface node");
+
+AcisGraphFixture truncatedSphereFixture = sphereSurfaceFixture;
+DRW_SabRecord& truncatedSphereRecord =
+    truncatedSphereFixture.data.records[
+        static_cast<std::size_t>(unsupportedSurface)];
+truncatedSphereRecord.tokens = acisRecord(
+    "sphere-surface",
+    {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
+     acisDouble(7.5), acisDirection(0.0, 1.0, 0.0)}).tokens;
+const std::vector<std::uint8_t> truncatedSphereBytes =
+    sab21800FromGraph(truncatedSphereFixture.data);
+DRW_SabData parsedTruncatedSphere;
+const bool truncatedSphereParsed = !truncatedSphereBytes.empty()
+    && drw_parseSab(truncatedSphereBytes.data(), truncatedSphereBytes.size(),
+                    parsedTruncatedSphere);
+const DRW_AcisModel truncatedSphereModel =
+    drw_buildAcisModel(parsedTruncatedSphere);
+std::vector<DRW_AcisBodyProjection> truncatedSphereProjections(1u);
+DRW_AcisRootedProjectionReport truncatedSphereReport;
+const bool truncatedSphereProjected = drw_extractAcisBodyWireframes(
+    truncatedSphereModel, truncatedSphereProjections,
+    truncatedSphereReport);
+t.expect(truncatedSphereParsed && !truncatedSphereProjected
+             && truncatedSphereProjections.empty()
+             && truncatedSphereReport.failure
+                    == DRW_AcisProjectionFailure::InvalidModel,
+         "SAB 21800 sphere surface refuses a missing pole vector transactionally");
+t.expect(truncatedSphereReport.failedNodeIndex == unsupportedSurface,
+         "SAB 21800 truncated sphere surface reports the exact failing surface node");
+
+struct SphereNonFiniteField {
+    const char* name;
+    std::size_t tokenIndex;
+    int component;
+};
+const std::array<SphereNonFiniteField, 10> sphereNonFiniteFields {{
+    {"center.x", 2u, 0}, {"center.y", 2u, 1}, {"center.z", 2u, 2},
+    {"radius", 3u, -1},
+    {"u-direction.x", 4u, 0}, {"u-direction.y", 4u, 1},
+    {"u-direction.z", 4u, 2},
+    {"pole-direction.x", 5u, 0}, {"pole-direction.y", 5u, 1},
+    {"pole-direction.z", 5u, 2}
+}};
+const std::array<std::pair<const char*, double>, 3> nonFiniteValues {{
+    {"NaN", std::numeric_limits<double>::quiet_NaN()},
+    {"+infinity", std::numeric_limits<double>::infinity()},
+    {"-infinity", -std::numeric_limits<double>::infinity()}
+}};
+for (const SphereNonFiniteField& field : sphereNonFiniteFields) {
+    for (const auto& invalidValue : nonFiniteValues) {
+        AcisGraphFixture invalidSphereFixture = sphereSurfaceFixture;
+        DRW_SabRecord& invalidSphereRecord =
+            invalidSphereFixture.data.records[
+                static_cast<std::size_t>(unsupportedSurface)];
+        bool fieldPresent = field.tokenIndex
+            < invalidSphereRecord.tokens.size();
+        if (fieldPresent) {
+            DRW_SabToken& token =
+                invalidSphereRecord.tokens[field.tokenIndex];
+            if (field.component < 0) {
+                fieldPresent = token.tag == DRW_SabTag::Double;
+                if (fieldPresent)
+                    token.dval = invalidValue.second;
+            } else {
+                fieldPresent = token.tag == DRW_SabTag::LocationVec
+                    || token.tag == DRW_SabTag::DirectionVec;
+                if (fieldPresent) {
+                    double* components[] = {
+                        &token.vec.x, &token.vec.y, &token.vec.z
+                    };
+                    *components[field.component] = invalidValue.second;
+                }
+            }
+        }
+
+        const std::vector<std::uint8_t> invalidSphereBytes =
+            sab21800FromGraph(invalidSphereFixture.data);
+        DRW_SabData parsedInvalidSphere;
+        const bool invalidSphereParsed = !invalidSphereBytes.empty()
+            && drw_parseSab(invalidSphereBytes.data(),
+                            invalidSphereBytes.size(), parsedInvalidSphere);
+        const DRW_AcisModel invalidSphereModel =
+            drw_buildAcisModel(parsedInvalidSphere);
+        std::vector<DRW_AcisBodyProjection> invalidSphereProjections(1u);
+        DRW_AcisRootedProjectionReport invalidSphereReport;
+        const bool invalidSphereProjected = drw_extractAcisBodyWireframes(
+            invalidSphereModel, invalidSphereProjections,
+            invalidSphereReport);
+        t.expect(fieldPresent && invalidSphereParsed
+                     && !invalidSphereProjected
+                     && invalidSphereProjections.empty()
+                     && invalidSphereReport.failure
+                            == DRW_AcisProjectionFailure::InvalidModel
+                     && invalidSphereReport.failedNodeIndex
+                            == unsupportedSurface,
+                 std::string("SAB 21800 sphere ") + field.name + "="
+                     + invalidValue.first
+                     + " is refused transactionally at its surface node");
+    }
+}
+}
+
+void testAcisRootedBodyProjectionSurfaceAndCurveCases(TestContext& t, const AcisRootedBodyProjectionContext& context) {
+    const AcisGraphFixture& complexFixture = context.fixture;
+    const int secondEdge = context.secondEdge;
+    const int unsupportedCurve = context.unsupportedCurve;
+    const int unsupportedSurface = context.unsupportedSurface;
+AcisGraphFixture sphereSurfaceFixture;
+testAcisRootedSphereSurfaceProfiles(t, complexFixture, unsupportedSurface, sphereSurfaceFixture);
+testAcisRootedPlaneSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisRootedTorusSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisRootedCylinderSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisRootedConeSurfaceProfiles(t, complexFixture, unsupportedSurface);
+testAcisStraightCurveProjectionCases(
+    t, complexFixture, unsupportedCurve, secondEdge);
 
 AcisGraphFixture ellipseCurveFixture = complexFixture;
 ellipseCurveFixture.data.records[
@@ -382,448 +842,12 @@ t.expect(!drw_acisEllipseEdgeEndpointsWithinTolerance(
                  wrongTypeEllipseEdge, 0.0, 0.0),
          "Ellipse edge endpoint incidence rejects absent endpoints, invalid tolerances, and non-ellipse profiles");
 
-DRW_AcisEdge nonUnitNormalEllipse;
-if (projectedEllipseCurve)
-    nonUnitNormalEllipse = *projectedEllipseCurve;
-nonUnitNormalEllipse.p1 = DRW_Coord(0.0, 0.0, 17.0);
-DRW_Coord evaluatedNonUnitEllipse;
-const bool nonUnitNormalEllipseOk = drw_evaluateAcisEllipseCurve(
-    nonUnitNormalEllipse, ellipseQuarterTurn, 0.0,
-    evaluatedNonUnitEllipse);
-DRW_AcisEdge alternateRatioEllipse = nonUnitNormalEllipse;
-alternateRatioEllipse.ratio = 0.5;
-DRW_Coord evaluatedAlternateRatioEllipse;
-const bool alternateRatioEllipseOk = drw_evaluateAcisEllipseCurve(
-    alternateRatioEllipse, ellipseQuarterTurn, 0.0,
-    evaluatedAlternateRatioEllipse);
-DRW_AcisEdge swappedAxisEllipse = nonUnitNormalEllipse;
-swappedAxisEllipse.ratio = 2.0;
-DRW_Coord projectedSwappedAxisEllipse;
-const bool swappedAxisEllipseOk = drw_projectPointToAcisEllipseCurve(
-    swappedAxisEllipse, DRW_Coord(14.0, 25.0, 16.0), 0.0,
-    projectedSwappedAxisEllipse);
-t.expect(nonUnitNormalEllipseOk && alternateRatioEllipseOk
-             && swappedAxisEllipseOk
-             && acisCoordNear(evaluatedNonUnitEllipse,
-                              14.0, 16.0, 16.0)
-             && acisCoordNear(evaluatedAlternateRatioEllipse,
-                              14.0, 17.0, 16.0)
-             && acisCoordNear(projectedSwappedAxisEllipse,
-                              14.0, 23.0, 16.0),
-         "Ellipse operations normalize the frame, scale the minor radius, and sort axes when the ratio exceeds one");
+testAcisEllipseFrameAndRangeCases(
+    t, projectedEllipseCurve, ellipseQuarterTurn);
 
-DRW_AcisEdge obliqueEllipse = nonUnitNormalEllipse;
-obliqueEllipse.p1 = DRW_Coord(5.0, 5.0, 5.0);
-obliqueEllipse.p2 = DRW_Coord(3.0, -3.0, 0.0);
-DRW_Coord evaluatedObliqueEllipse;
-const bool obliqueEllipseOk = drw_evaluateAcisEllipseCurve(
-    obliqueEllipse, ellipseQuarterTurn, 1e-14,
-    evaluatedObliqueEllipse);
-const double inverseSqrt2 = 1.0 / std::sqrt(2.0);
-const double inverseSqrt3 = 1.0 / std::sqrt(3.0);
-DRW_Coord projectedObliqueEllipse;
-const bool obliqueEllipseProjectionOk =
-    drw_projectPointToAcisEllipseCurve(
-        obliqueEllipse,
-        DRW_Coord(14.0 + 6.0 * inverseSqrt2
-                          + 2.0 * inverseSqrt3,
-                  15.0 - 6.0 * inverseSqrt2
-                          + 2.0 * inverseSqrt3,
-                  16.0 + 2.0 * inverseSqrt3),
-        1e-14, projectedObliqueEllipse);
-const double obliqueMinorComponent = std::sqrt(3.0) / 4.0;
-t.expect(obliqueEllipseOk && obliqueEllipseProjectionOk
-             && acisCoordNear(evaluatedObliqueEllipse,
-                              14.0 + obliqueMinorComponent,
-                              15.0 + obliqueMinorComponent,
-                              16.0 - 2.0 * obliqueMinorComponent)
-             && acisCoordNear(projectedObliqueEllipse,
-                              17.0, 12.0, 16.0),
-         "Ellipse evaluation and projection handle an oblique non-unit normal and major axis");
-
-DRW_AcisEdge toleratedEllipseFrame = nonUnitNormalEllipse;
-toleratedEllipseFrame.p2 = DRW_Coord(4.0, 0.0, 1e-9);
-DRW_Coord evaluatedToleratedEllipseFrame;
-const bool toleratedEllipseFrameOk = drw_evaluateAcisEllipseCurve(
-    toleratedEllipseFrame, 0.0, 1e-8,
-    evaluatedToleratedEllipseFrame);
-DRW_Coord unchangedEllipseOutput(31.0, 32.0, 33.0);
-const DRW_Coord originalEllipseOutput = unchangedEllipseOutput;
-DRW_AcisEdge zeroRatioEllipse = nonUnitNormalEllipse;
-zeroRatioEllipse.ratio = 0.0;
-DRW_AcisEdge wrongTypeEllipse = nonUnitNormalEllipse;
-wrongTypeEllipse.curveType = DRW_AcisCurve::Straight;
-DRW_AcisEdge parallelFrameEllipse = nonUnitNormalEllipse;
-parallelFrameEllipse.p2 = DRW_Coord(0.0, 0.0, 4.0);
-const bool rejectedEllipseFrame = !drw_evaluateAcisEllipseCurve(
-    toleratedEllipseFrame, 0.0, 0.0, unchangedEllipseOutput);
-const bool rejectedInvalidEllipseInputs =
-    !drw_evaluateAcisEllipseCurve(
-        nonUnitNormalEllipse, std::numeric_limits<double>::quiet_NaN(),
-        0.0, unchangedEllipseOutput)
-    && !drw_evaluateAcisEllipseCurve(
-        nonUnitNormalEllipse, 0.0,
-        std::numeric_limits<double>::infinity(), unchangedEllipseOutput)
-    && !drw_evaluateAcisEllipseCurve(
-        nonUnitNormalEllipse, 0.0, -1.0, unchangedEllipseOutput)
-    && !drw_evaluateAcisEllipseCurve(
-        zeroRatioEllipse, 0.0, 0.0, unchangedEllipseOutput)
-    && !drw_evaluateAcisEllipseCurve(
-        wrongTypeEllipse, 0.0, 0.0, unchangedEllipseOutput)
-    && !drw_evaluateAcisEllipseCurve(
-        parallelFrameEllipse, 0.0, 1.0, unchangedEllipseOutput)
-    && unchangedEllipseOutput.x == originalEllipseOutput.x
-    && unchangedEllipseOutput.y == originalEllipseOutput.y
-    && unchangedEllipseOutput.z == originalEllipseOutput.z;
-DRW_Coord unchangedInvalidEllipseProjection(81.0, 82.0, 83.0);
-DRW_AcisEdge overflowDeltaEllipse = nonUnitNormalEllipse;
-overflowDeltaEllipse.p0.x = -std::numeric_limits<double>::max();
-const bool rejectedInvalidEllipseProjection =
-    !drw_projectPointToAcisEllipseCurve(
-        zeroRatioEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-        unchangedInvalidEllipseProjection)
-    && !drw_projectPointToAcisEllipseCurve(
-        wrongTypeEllipse, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-        unchangedInvalidEllipseProjection)
-    && !drw_projectPointToAcisEllipseCurve(
-        nonUnitNormalEllipse,
-        DRW_Coord(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0),
-        0.0, unchangedInvalidEllipseProjection)
-    && !drw_projectPointToAcisEllipseCurve(
-        toleratedEllipseFrame, DRW_Coord(14.0, 15.0, 16.0), 0.0,
-        unchangedInvalidEllipseProjection)
-    && !drw_projectPointToAcisEllipseCurve(
-        nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0),
-        std::numeric_limits<double>::infinity(),
-        unchangedInvalidEllipseProjection)
-    && !drw_projectPointToAcisEllipseCurve(
-        nonUnitNormalEllipse, DRW_Coord(14.0, 15.0, 16.0), -1.0,
-        unchangedInvalidEllipseProjection)
-    && !drw_projectPointToAcisEllipseCurve(
-        overflowDeltaEllipse,
-        DRW_Coord(std::numeric_limits<double>::max(), 0.0, 0.0), 0.0,
-        unchangedInvalidEllipseProjection)
-    && unchangedInvalidEllipseProjection.x == 81.0
-    && unchangedInvalidEllipseProjection.y == 82.0
-    && unchangedInvalidEllipseProjection.z == 83.0;
-t.expect(toleratedEllipseFrameOk && rejectedEllipseFrame
-             && rejectedInvalidEllipseInputs
-             && rejectedInvalidEllipseProjection
-             && acisCoordNear(evaluatedToleratedEllipseFrame,
-                              18.0, 15.0, 16.0),
-         "Ellipse evaluation and projection apply only the explicit frame tolerance and refuse invalid inputs atomically");
-
-DRW_AcisEdge unrepresentableEllipse;
-if (projectedEllipseCurve)
-    unrepresentableEllipse = *projectedEllipseCurve;
-unrepresentableEllipse.p0.x = std::numeric_limits<double>::max();
-unrepresentableEllipse.p2.x = std::numeric_limits<double>::max();
-DRW_Coord unchangedOverflowEllipse(41.0, 42.0, 43.0);
-const bool rejectedUnrepresentableEllipse =
-    !drw_evaluateAcisEllipseCurve(
-        unrepresentableEllipse, 0.0, 0.0,
-        unchangedOverflowEllipse)
-    && unchangedOverflowEllipse.x == 41.0
-    && unchangedOverflowEllipse.y == 42.0
-    && unchangedOverflowEllipse.z == 43.0;
-DRW_AcisEdge cancellingEllipse;
-if (projectedEllipseCurve)
-    cancellingEllipse = *projectedEllipseCurve;
-cancellingEllipse.p0.x = std::numeric_limits<double>::max();
-cancellingEllipse.p2.x = -std::numeric_limits<double>::max();
-DRW_Coord cancelledEllipsePoint;
-const bool largeEllipseCancellation = drw_evaluateAcisEllipseCurve(
-    cancellingEllipse, 0.0, 0.0, cancelledEllipsePoint);
-DRW_AcisEdge smallCenterEllipseCancellation;
-if (projectedEllipseCurve)
-    smallCenterEllipseCancellation = *projectedEllipseCurve;
-smallCenterEllipseCancellation.p0 = DRW_Coord(1.25, -3.5, 2.75);
-smallCenterEllipseCancellation.p1 = DRW_Coord(0.0, 0.0, 1.0);
-const double ellipseCancellationRadius = std::ldexp(1.0, 996);
-smallCenterEllipseCancellation.p2 = DRW_Coord(
-    ellipseCancellationRadius, ellipseCancellationRadius, 0.0);
-const double ellipseCancellationParameter = std::acos(-1.0) / 4.0;
-const double ellipseCancellationCosine =
-    std::cos(ellipseCancellationParameter);
-const double ellipseCancellationSine =
-    std::sin(ellipseCancellationParameter);
-smallCenterEllipseCancellation.ratio = ellipseCancellationCosine
-    / ellipseCancellationSine;
-DRW_Coord smallCenterEllipsePoint;
-const bool smallCenterEllipseCancellationOk = projectedEllipseCurve
-    && drw_evaluateAcisEllipseCurve(
-        smallCenterEllipseCancellation, ellipseCancellationParameter, 0.0,
-        smallCenterEllipsePoint);
-t.expect(smallCenterEllipseCancellationOk,
-         "Ellipse evaluator accepts parser-fed large-radius cancellation control");
-t.expect(std::fabs(smallCenterEllipsePoint.x - 1.25) < 1e-14,
-         "Ellipse evaluator retains small x center after opposing offsets cancel");
-t.expect(std::fabs(smallCenterEllipsePoint.z - 2.75) < 1e-14,
-         "Ellipse evaluator retains small z center after opposing offsets cancel");
-const double expectedEllipseCancellationY =
-    2.0 * ellipseCancellationRadius * ellipseCancellationCosine;
-t.expect(std::fabs(smallCenterEllipsePoint.y
-                   / expectedEllipseCancellationY - 1.0) < 1e-15,
-         "Ellipse evaluator retains the finite summed large coordinate");
-DRW_AcisEdge zeroNormalEllipse = nonUnitNormalEllipse;
-zeroNormalEllipse.p1 = DRW_Coord();
-t.expect(rejectedUnrepresentableEllipse
-             && largeEllipseCancellation
-             && cancelledEllipsePoint.x == 0.0
-             && !drw_evaluateAcisEllipseCurve(
-                 zeroNormalEllipse, 0.0, 0.0,
-                 unchangedOverflowEllipse)
-             && unchangedOverflowEllipse.x == 41.0
-             && unchangedOverflowEllipse.y == 42.0
-             && unchangedOverflowEllipse.z == 43.0,
-         "Ellipse evaluation preserves small centers across exact large-offset cancellation and refuses degenerate or unrepresentable results atomically");
-
-const auto refusesMalformedScalarCurve = [&](AcisGraphFixture fixture) {
-    const std::vector<std::uint8_t> bytes = sab21800FromGraph(fixture.data);
-    DRW_SabData parsed;
-    const bool parsedOk = !bytes.empty()
-        && drw_parseSab(bytes.data(), bytes.size(), parsed);
-    const DRW_AcisModel malformedModel = drw_buildAcisModel(parsed);
-    std::vector<DRW_AcisBodyProjection> projections(1u);
-    DRW_AcisRootedProjectionReport report;
-    const bool projected = drw_extractAcisBodyWireframes(
-        malformedModel, projections, report);
-    return parsedOk && !projected && projections.empty()
-        && report.failure == DRW_AcisProjectionFailure::InvalidModel
-        && report.failedNodeIndex == unsupportedCurve;
-};
-AcisGraphFixture malformedStraightCurveFixture = complexFixture;
-malformedStraightCurveFixture.data.records[
-    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
-        "straight-curve",
-        {acisPointer(-1), acisLiteral("unexpected-field"),
-         acisLocation(11.0, 12.0, 13.0),
-         acisDirection(0.0, 1.0, 0.0)});
-t.expect(refusesMalformedScalarCurve(
-             malformedStraightCurveFixture),
-         "SAB 21800 straight curve refuses a shifted location token transactionally");
-
-AcisGraphFixture malformedEllipseCurveFixture = complexFixture;
-malformedEllipseCurveFixture.data.records[
-    static_cast<std::size_t>(unsupportedCurve)] = acisRecord(
-        "ellipse-curve",
-        {acisPointer(-1), acisLocation(14.0, 15.0, 16.0),
-         acisLiteral("unexpected-field"),
-         acisDirection(0.0, 0.0, 1.0),
-         acisDirection(4.0, 0.0, 0.0), acisDouble(0.25)});
-t.expect(refusesMalformedScalarCurve(
-             malformedEllipseCurveFixture),
-         "SAB 21800 ellipse curve refuses a shifted normal token transactionally");
-
-const DRW_AcisModel handBuiltSphereModel =
-    drw_buildAcisModel(sphereSurfaceFixture.data);
-std::vector<DRW_AcisBodyProjection> handBuiltSphereProjections;
-DRW_AcisRootedProjectionReport handBuiltSphereReport;
-const bool handBuiltSphereProjected = drw_extractAcisBodyWireframes(
-    handBuiltSphereModel, handBuiltSphereProjections,
-    handBuiltSphereReport);
-t.expect(handBuiltSphereProjected
-             && handBuiltSphereProjections.size() == 1u
-             && handBuiltSphereProjections.front()
-                    .wireframe.faces.front().hasSurface
-             && handBuiltSphereProjections.front()
-                    .wireframe.faces.front().majorRadius == -7.5,
-         "caller-built sphere record without the 21800 shared prefix retains offset-zero projection");
-
-AcisGraphFixture malformedPlaneFixture = complexFixture;
-DRW_SabRecord& malformedPlaneRecord =
-    malformedPlaneFixture.data.records[
-        static_cast<std::size_t>(unsupportedSurface)];
-malformedPlaneRecord.type = "plane-surface";
-malformedPlaneRecord.tokens = acisRecord(
-    "plane-surface",
-    {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
-     acisLiteral("unexpected-field"),
-     acisDirection(0.0, 0.0, 1.0),
-     acisDirection(1.0, 0.0, 0.0)}).tokens;
-const std::vector<std::uint8_t> malformedPlaneBytes =
-    sab21800FromGraph(malformedPlaneFixture.data);
-DRW_SabData parsedMalformedPlane;
-const bool malformedPlaneParsed = !malformedPlaneBytes.empty()
-    && drw_parseSab(malformedPlaneBytes.data(), malformedPlaneBytes.size(),
-                    parsedMalformedPlane);
-const DRW_AcisModel malformedPlaneModel =
-    drw_buildAcisModel(parsedMalformedPlane);
-std::vector<DRW_AcisBodyProjection> malformedPlaneProjections(1u);
-DRW_AcisRootedProjectionReport malformedPlaneReport;
-const bool malformedPlaneProjected = drw_extractAcisBodyWireframes(
-    malformedPlaneModel, malformedPlaneProjections,
-    malformedPlaneReport);
-t.expect(malformedPlaneParsed && !malformedPlaneProjected
-             && malformedPlaneProjections.empty()
-             && malformedPlaneReport.failure
-                    == DRW_AcisProjectionFailure::InvalidModel
-             && malformedPlaneReport.failedNodeIndex == unsupportedSurface,
-         "SAB 21800 plane surface refuses a shifted normal field rather than scanning past the malformed token");
-
-AcisGraphFixture malformedTorusFixture = complexFixture;
-DRW_SabRecord& malformedTorusRecord =
-    malformedTorusFixture.data.records[
-        static_cast<std::size_t>(unsupportedSurface)];
-malformedTorusRecord.type = "torus-surface";
-malformedTorusRecord.tokens = acisRecord(
-    "torus-surface",
-    {acisPointer(-1), acisLocation(0.0, 0.0, 0.0),
-     acisDirection(0.0, 0.0, 1.0), acisDirection(1.0, 0.0, 0.0),
-     acisDouble(10.0), acisDouble(2.0)}).tokens;
-const std::vector<std::uint8_t> malformedTorusBytes =
-    sab21800FromGraph(malformedTorusFixture.data);
-DRW_SabData parsedMalformedTorus;
-const bool malformedTorusParsed = !malformedTorusBytes.empty()
-    && drw_parseSab(malformedTorusBytes.data(),
-                    malformedTorusBytes.size(), parsedMalformedTorus);
-const DRW_AcisModel malformedTorusModel =
-    drw_buildAcisModel(parsedMalformedTorus);
-std::vector<DRW_AcisBodyProjection> malformedTorusProjections(1u);
-DRW_AcisRootedProjectionReport malformedTorusReport;
-const bool malformedTorusProjected = drw_extractAcisBodyWireframes(
-    malformedTorusModel, malformedTorusProjections,
-    malformedTorusReport);
-t.expect(malformedTorusParsed && !malformedTorusProjected
-             && malformedTorusProjections.empty()
-             && malformedTorusReport.failure
-                    == DRW_AcisProjectionFailure::InvalidModel
-             && malformedTorusReport.failedNodeIndex == unsupportedSurface,
-         "SAB 21800 torus surface refuses a U direction before its radius pair");
-
-AcisGraphFixture shiftedSphereFieldFixture = sphereSurfaceFixture;
-DRW_SabRecord& shiftedSphereFieldRecord =
-    shiftedSphereFieldFixture.data.records[
-        static_cast<std::size_t>(unsupportedSurface)];
-shiftedSphereFieldRecord.tokens = acisRecord(
-    "sphere-surface",
-    {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
-     acisLiteral("unexpected-field"),
-     acisDirection(0.0, 1.0, 0.0),
-     acisDirection(0.0, 0.0, 1.0), acisDouble(123.0)}).tokens;
-const std::vector<std::uint8_t> shiftedSphereFieldBytes =
-    sab21800FromGraph(shiftedSphereFieldFixture.data);
-DRW_SabData parsedShiftedSphereField;
-const bool shiftedSphereFieldParsed =
-    !shiftedSphereFieldBytes.empty()
-    && drw_parseSab(shiftedSphereFieldBytes.data(),
-                    shiftedSphereFieldBytes.size(),
-                    parsedShiftedSphereField);
-const DRW_AcisModel shiftedSphereFieldModel =
-    drw_buildAcisModel(parsedShiftedSphereField);
-std::vector<DRW_AcisBodyProjection> shiftedSphereFieldProjections(1u);
-DRW_AcisRootedProjectionReport shiftedSphereFieldReport;
-const bool shiftedSphereFieldProjected = drw_extractAcisBodyWireframes(
-    shiftedSphereFieldModel, shiftedSphereFieldProjections,
-    shiftedSphereFieldReport);
-t.expect(shiftedSphereFieldParsed && !shiftedSphereFieldProjected
-             && shiftedSphereFieldProjections.empty()
-             && shiftedSphereFieldReport.failure
-                    == DRW_AcisProjectionFailure::InvalidModel,
-         "SAB 21800 sphere surface refuses a skipped malformed field instead of binding a later radius token");
-t.expect(shiftedSphereFieldReport.failedNodeIndex == unsupportedSurface,
-         "SAB 21800 malformed sphere surface reports the exact failing surface node");
-
-AcisGraphFixture truncatedSphereFixture = sphereSurfaceFixture;
-DRW_SabRecord& truncatedSphereRecord =
-    truncatedSphereFixture.data.records[
-        static_cast<std::size_t>(unsupportedSurface)];
-truncatedSphereRecord.tokens = acisRecord(
-    "sphere-surface",
-    {acisPointer(-1), acisLocation(4.0, 5.0, 6.0),
-     acisDouble(7.5), acisDirection(0.0, 1.0, 0.0)}).tokens;
-const std::vector<std::uint8_t> truncatedSphereBytes =
-    sab21800FromGraph(truncatedSphereFixture.data);
-DRW_SabData parsedTruncatedSphere;
-const bool truncatedSphereParsed = !truncatedSphereBytes.empty()
-    && drw_parseSab(truncatedSphereBytes.data(), truncatedSphereBytes.size(),
-                    parsedTruncatedSphere);
-const DRW_AcisModel truncatedSphereModel =
-    drw_buildAcisModel(parsedTruncatedSphere);
-std::vector<DRW_AcisBodyProjection> truncatedSphereProjections(1u);
-DRW_AcisRootedProjectionReport truncatedSphereReport;
-const bool truncatedSphereProjected = drw_extractAcisBodyWireframes(
-    truncatedSphereModel, truncatedSphereProjections,
-    truncatedSphereReport);
-t.expect(truncatedSphereParsed && !truncatedSphereProjected
-             && truncatedSphereProjections.empty()
-             && truncatedSphereReport.failure
-                    == DRW_AcisProjectionFailure::InvalidModel,
-         "SAB 21800 sphere surface refuses a missing pole vector transactionally");
-t.expect(truncatedSphereReport.failedNodeIndex == unsupportedSurface,
-         "SAB 21800 truncated sphere surface reports the exact failing surface node");
-
-struct SphereNonFiniteField {
-    const char* name;
-    std::size_t tokenIndex;
-    int component;
-};
-const std::array<SphereNonFiniteField, 10> sphereNonFiniteFields {{
-    {"center.x", 2u, 0}, {"center.y", 2u, 1}, {"center.z", 2u, 2},
-    {"radius", 3u, -1},
-    {"u-direction.x", 4u, 0}, {"u-direction.y", 4u, 1},
-    {"u-direction.z", 4u, 2},
-    {"pole-direction.x", 5u, 0}, {"pole-direction.y", 5u, 1},
-    {"pole-direction.z", 5u, 2}
-}};
-const std::array<std::pair<const char*, double>, 3> nonFiniteValues {{
-    {"NaN", std::numeric_limits<double>::quiet_NaN()},
-    {"+infinity", std::numeric_limits<double>::infinity()},
-    {"-infinity", -std::numeric_limits<double>::infinity()}
-}};
-for (const SphereNonFiniteField& field : sphereNonFiniteFields) {
-    for (const auto& invalidValue : nonFiniteValues) {
-        AcisGraphFixture invalidSphereFixture = sphereSurfaceFixture;
-        DRW_SabRecord& invalidSphereRecord =
-            invalidSphereFixture.data.records[
-                static_cast<std::size_t>(unsupportedSurface)];
-        bool fieldPresent = field.tokenIndex
-            < invalidSphereRecord.tokens.size();
-        if (fieldPresent) {
-            DRW_SabToken& token =
-                invalidSphereRecord.tokens[field.tokenIndex];
-            if (field.component < 0) {
-                fieldPresent = token.tag == DRW_SabTag::Double;
-                if (fieldPresent)
-                    token.dval = invalidValue.second;
-            } else {
-                fieldPresent = token.tag == DRW_SabTag::LocationVec
-                    || token.tag == DRW_SabTag::DirectionVec;
-                if (fieldPresent) {
-                    double* components[] = {
-                        &token.vec.x, &token.vec.y, &token.vec.z
-                    };
-                    *components[field.component] = invalidValue.second;
-                }
-            }
-        }
-
-        const std::vector<std::uint8_t> invalidSphereBytes =
-            sab21800FromGraph(invalidSphereFixture.data);
-        DRW_SabData parsedInvalidSphere;
-        const bool invalidSphereParsed = !invalidSphereBytes.empty()
-            && drw_parseSab(invalidSphereBytes.data(),
-                            invalidSphereBytes.size(), parsedInvalidSphere);
-        const DRW_AcisModel invalidSphereModel =
-            drw_buildAcisModel(parsedInvalidSphere);
-        std::vector<DRW_AcisBodyProjection> invalidSphereProjections(1u);
-        DRW_AcisRootedProjectionReport invalidSphereReport;
-        const bool invalidSphereProjected = drw_extractAcisBodyWireframes(
-            invalidSphereModel, invalidSphereProjections,
-            invalidSphereReport);
-        t.expect(fieldPresent && invalidSphereParsed
-                     && !invalidSphereProjected
-                     && invalidSphereProjections.empty()
-                     && invalidSphereReport.failure
-                            == DRW_AcisProjectionFailure::InvalidModel
-                     && invalidSphereReport.failedNodeIndex
-                            == unsupportedSurface,
-                 std::string("SAB 21800 sphere ") + field.name + "="
-                     + invalidValue.first
-                     + " is refused transactionally at its surface node");
-    }
-}
-
+testAcisMalformedSurfaceAndCurveCases(
+    t, complexFixture, sphereSurfaceFixture, unsupportedCurve,
+    unsupportedSurface);
 }
 
 std::size_t minimumAcisOutputBudget(const DRW_AcisModel& model) {
