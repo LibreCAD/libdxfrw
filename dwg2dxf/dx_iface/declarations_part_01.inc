@@ -1431,6 +1431,11 @@
         std::string_view, std::uint32_t&, std::size_t&, const Visit&);
     bool prepareDxfMLineLinetypes(std::size_t chargedBytes=0u) noexcept;
     bool hasUnchangedDxfMLineLinetypes() const noexcept;
+    bool resolveDxfMLineXdataInsertBlock(
+        const dx_data& data,
+        const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
+        std::size_t& work, std::string_view name,
+        std::uint32_t& blockRecordHandle) const;
     bool collectDxfMLineXdataEntitySources(
         std::map<std::uint32_t,DxfMLineXdataEntitySource>&,
         std::size_t&,std::size_t&) const noexcept;

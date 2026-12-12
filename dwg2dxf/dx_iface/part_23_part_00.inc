@@ -213,6 +213,124 @@ bool dxfMLineXdataEntityTypeMatches(const DRW_Entity* entity,
 
 } // namespace
 
+bool dx_iface::resolveDxfMLineXdataInsertBlock(
+        const dx_data& data,
+        const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
+        std::size_t& work, std::string_view name,
+        std::uint32_t& blockRecordHandle) const {
+    const auto chargeWork=[&](std::size_t amount) {
+        if (work>kMaxAdapterBasicTableItems
+            || amount>kMaxAdapterBasicTableItems-work)
+            return false;
+        work+=amount;return true;
+    };
+    blockRecordHandle=0u;
+    std::string key;
+    if (name.empty()||name.size()>255u
+        ||!dx_symbol_output::nameKey(name,key)
+        ||key=="*model_space"||key=="*paper_space"
+        ||blockOriginReport(data).state!=BlockOriginState::OriginsBound)
+        return false;
+    using F=dx_tableResourceFamily;
+    const auto named=data.m_tableDxfSource.resourceNames.find(
+        {F::BlockRecord,key});
+    if (named==data.m_tableDxfSource.resourceNames.end()
+        ||named->second==0u||named->second==DRW::NoHandle)
+        return false;
+    blockRecordHandle=named->second;
+    const auto resource=data.m_tableDxfSource.resources.find(
+        blockRecordHandle);
+    const auto origin=data.m_tableDxfSource.structuralAudits.find(
+        blockRecordHandle);
+    if (resource==data.m_tableDxfSource.resources.end()
+        ||origin==data.m_tableDxfSource.structuralAudits.end()
+        ||resource->second.family!=F::BlockRecord
+        ||resource->second.awaitingSymbol
+        ||resource->second.invalidName||resource->second.ambiguousName
+        ||!resource->second.rawTypedMatched
+        ||resource->second.rawTypedMismatch
+        ||!resource->second.raw||!resource->second.model
+        ||!origin->second||!origin->second->input
+        ||!origin->second->bodyMatched
+        ||!origin->second->stateComplete
+        ||!origin->second->originBound
+        ||!origin->second->input->paired
+        ||origin->second->input->kind
+            !=dxfRW::DxfStructuralSourceView::Kind::BlockRecord
+        ||origin->second->input->model.get()
+            !=resource->second.model.get()
+        ||origin->second->input->raw.get()
+            !=resource->second.raw.get()
+        ||!origin->second->input->context
+        ||!origin->second->input->context->captured
+        ||origin->second->input->context->sourceVersion
+            !=data.sourceVersion)
+        return false;
+    const auto* sourceRecord=dynamic_cast<const DRW_Block_Record*>(
+        resource->second.model.get());
+    if (sourceRecord==nullptr||sourceRecord->handle!=blockRecordHandle
+        ||sourceRecord->name.empty()
+        ||!dx_block_membership::equal(name,sourceRecord->name))
+        return false;
+    std::string rawName;unsigned rawNames=0u;
+    for (const DRW_Variant& field:resource->second.raw->groups) {
+        if (!chargeWork(1u)) return false;
+        if (field.code()!=2) continue;
+        if (field.type()!=DRW_Variant::STRING||!field.content.s
+            ||++rawNames!=1u) return false;
+        rawName=*field.content.s;
+    }
+    if (rawNames!=1u||rawName!=sourceRecord->name)
+        return false;
+    const DRW_Block_Record* liveRecord=nullptr;
+    std::size_t liveRecordCount=0u;
+    for (const DRW_Block_Record& value:data.blockRecords) {
+        if (!chargeWork(1u)) return false;
+        if (value.handle!=blockRecordHandle) continue;
+        ++liveRecordCount;liveRecord=&value;
+    }
+    if (liveRecordCount!=1u||liveRecord==nullptr
+        ||!blockRecordSourceEqual(*liveRecord,*sourceRecord,
+                                   data.sourceVersion))
+        return false;
+    const auto& blockSources=data.m_tableDxfSource.blockSources;
+    const dx_data::TableDxfSourceCapture::BlockSource* selected=nullptr;
+    std::uint32_t selectedHandle=0u;
+    std::size_t blockMatches=0u;
+    for (const auto& item:blockSources) {
+        if (!chargeWork(1u)) return false;
+        const auto& block=item.second;
+        if (!block.recordModel
+            ||block.recordModel.get()!=resource->second.model.get()
+            ||block.recordRaw.get()!=resource->second.raw.get())
+            continue;
+        ++blockMatches;selected=&block;selectedHandle=item.first;
+    }
+    if (blockMatches!=1u||selected==nullptr
+        ||!selected->original||!selected->effective
+        ||!selected->footer||!selected->beginRaw
+        ||!selected->endRaw||!selected->children
+        ||!selected->delivery||!selected->membership
+        ||selected->reconciliation
+            !=dx_data::TableDxfSourceCapture::BlockSource::Reconciliation::Matched
+        ||selected->original->handle!=selectedHandle
+        ||selected->effective->handle!=selectedHandle
+        ||selected->footer->handle==0u
+        ||selected->original->parentHandle!=blockRecordHandle
+        ||selected->footer->parentHandle!=blockRecordHandle
+        ||!dx_block_membership::equal(selected->effective->name,
+                                        sourceRecord->name)
+        ||!hasMatchedBlockMembership(data,selectedHandle))
+        return false;
+    const auto live=liveBlocks.find(selectedHandle);
+    if (live==liveBlocks.end()||live->second==nullptr
+        ||live->second->parentHandle!=blockRecordHandle
+        ||!dx_block_membership::equal(live->second->name,
+                                       selected->effective->name))
+        return false;
+    return true;
+}
+
 bool dx_iface::collectDxfMLineXdataEntitySources(
         std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
         std::size_t& work,std::size_t& retainedBytes) const noexcept {
@@ -356,111 +474,8 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
 
         const auto resolveInsertBlock=[&](std::string_view name,
                 std::uint32_t& blockRecordHandle) {
-            blockRecordHandle=0u;
-            std::string key;
-            if (name.empty()||name.size()>255u
-                ||!dx_symbol_output::nameKey(name,key)
-                ||key=="*model_space"||key=="*paper_space"
-                ||blockOriginReport(data).state!=BlockOriginState::OriginsBound)
-                return false;
-            using F=dx_tableResourceFamily;
-            const auto named=data.m_tableDxfSource.resourceNames.find(
-                {F::BlockRecord,key});
-            if (named==data.m_tableDxfSource.resourceNames.end()
-                ||named->second==0u||named->second==DRW::NoHandle)
-                return false;
-            blockRecordHandle=named->second;
-            const auto resource=data.m_tableDxfSource.resources.find(
-                blockRecordHandle);
-            const auto origin=data.m_tableDxfSource.structuralAudits.find(
-                blockRecordHandle);
-            if (resource==data.m_tableDxfSource.resources.end()
-                ||origin==data.m_tableDxfSource.structuralAudits.end()
-                ||resource->second.family!=F::BlockRecord
-                ||resource->second.awaitingSymbol
-                ||resource->second.invalidName||resource->second.ambiguousName
-                ||!resource->second.rawTypedMatched
-                ||resource->second.rawTypedMismatch
-                ||!resource->second.raw||!resource->second.model
-                ||!origin->second||!origin->second->input
-                ||!origin->second->bodyMatched
-                ||!origin->second->stateComplete
-                ||!origin->second->originBound
-                ||!origin->second->input->paired
-                ||origin->second->input->kind
-                    !=dxfRW::DxfStructuralSourceView::Kind::BlockRecord
-                ||origin->second->input->model.get()
-                    !=resource->second.model.get()
-                ||origin->second->input->raw.get()
-                    !=resource->second.raw.get()
-                ||!origin->second->input->context
-                ||!origin->second->input->context->captured
-                ||origin->second->input->context->sourceVersion
-                    !=data.sourceVersion)
-                return false;
-            const auto* sourceRecord=dynamic_cast<const DRW_Block_Record*>(
-                resource->second.model.get());
-            if (sourceRecord==nullptr||sourceRecord->handle!=blockRecordHandle
-                ||sourceRecord->name.empty()
-                ||!dx_block_membership::equal(name,sourceRecord->name))
-                return false;
-            std::string rawName;unsigned rawNames=0u;
-            for (const DRW_Variant& field:resource->second.raw->groups) {
-                if (!chargeWork(1u)) return false;
-                if (field.code()!=2) continue;
-                if (field.type()!=DRW_Variant::STRING||!field.content.s
-                    ||++rawNames!=1u) return false;
-                rawName=*field.content.s;
-            }
-            if (rawNames!=1u||rawName!=sourceRecord->name)
-                return false;
-            const DRW_Block_Record* liveRecord=nullptr;
-            std::size_t liveRecordCount=0u;
-            for (const DRW_Block_Record& value:data.blockRecords) {
-                if (!chargeWork(1u)) return false;
-                if (value.handle!=blockRecordHandle) continue;
-                ++liveRecordCount;liveRecord=&value;
-            }
-            if (liveRecordCount!=1u||liveRecord==nullptr
-                ||!blockRecordSourceEqual(*liveRecord,*sourceRecord,
-                                           data.sourceVersion))
-                return false;
-            const auto& blockSources=data.m_tableDxfSource.blockSources;
-            const dx_data::TableDxfSourceCapture::BlockSource* selected=nullptr;
-            std::uint32_t selectedHandle=0u;
-            std::size_t blockMatches=0u;
-            for (const auto& item:blockSources) {
-                if (!chargeWork(1u)) return false;
-                const auto& block=item.second;
-                if (!block.recordModel
-                    ||block.recordModel.get()!=resource->second.model.get()
-                    ||block.recordRaw.get()!=resource->second.raw.get())
-                    continue;
-                ++blockMatches;selected=&block;selectedHandle=item.first;
-            }
-            if (blockMatches!=1u||selected==nullptr
-                ||!selected->original||!selected->effective
-                ||!selected->footer||!selected->beginRaw
-                ||!selected->endRaw||!selected->children
-                ||!selected->delivery||!selected->membership
-                ||selected->reconciliation
-                    !=dx_data::TableDxfSourceCapture::BlockSource::Reconciliation::Matched
-                ||selected->original->handle!=selectedHandle
-                ||selected->effective->handle!=selectedHandle
-                ||selected->footer->handle==0u
-                ||selected->original->parentHandle!=blockRecordHandle
-                ||selected->footer->parentHandle!=blockRecordHandle
-                ||!dx_block_membership::equal(selected->effective->name,
-                                                sourceRecord->name)
-                ||!hasMatchedBlockMembership(data,selectedHandle))
-                return false;
-            const auto live=liveBlocks.find(selectedHandle);
-            if (live==liveBlocks.end()||live->second==nullptr
-                ||live->second->parentHandle!=blockRecordHandle
-                ||!dx_block_membership::equal(live->second->name,
-                                               selected->effective->name))
-                return false;
-            return true;
+            return resolveDxfMLineXdataInsertBlock(
+                data,liveBlocks,work,name,blockRecordHandle);
         };
 
         for (std::size_t section=0u;
