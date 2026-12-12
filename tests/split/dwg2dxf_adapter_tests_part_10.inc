@@ -1610,7 +1610,11 @@ bool rawDxfObjectListNodeCaptureAccounting() {
 
         const std::size_t expected = sizeof(DRW_RawDxfObject)
             + raw.name.size() + 1u + 2u * sizeof(void*);
-        if (retainedBytes(data) != expected) {
+        // MATERIAL reserves two estimates and map overhead for its raw
+        // record and immutable source baseline.
+        const std::size_t expectedCharge = raw.name == "MATERIAL"
+            ? 2u * expected + 8u * sizeof(void*) : expected;
+        if (retainedBytes(data) != expectedCharge) {
             return fail(std::string(label)
                 + " raw DXF list callback did not account exactly for its node links");
         }

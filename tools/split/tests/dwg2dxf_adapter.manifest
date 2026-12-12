@@ -29,6 +29,8 @@ refactored: rootMLeaderStyleAttachmentControls
 refactored: verifyMLeaderStyleTextAngleAndAlignment
 refactored: rootMLeaderStyleEnumBooleanStringControls
 refactored: verifyMLeaderStyleStringControls
+refactored: rootMLeaderStyleColorControls
+refactored: verifyMLeaderStyleBlockColorControls
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
@@ -125,3 +127,4 @@ tests/split/dwg2dxf_adapter_tests_part_44.inc: 90848-92614
 tests/split/dwg2dxf_adapter_tests_part_45.inc: 92615-94808
 tests/split/dwg2dxf_adapter_tests_part_46.inc: 94809-96819
 tests/split/dwg2dxf_adapter_tests_part_47.inc: 96820-97500
+refactored: rawDxfObjectListNodeCaptureAccounting

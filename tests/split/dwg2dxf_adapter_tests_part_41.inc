@@ -1519,6 +1519,311 @@ bool rootMLeaderStyleDoubleAndLineWeightControls(
     return true;
 }
 
+template<class StyleIterator, class RawIterator>
+bool verifyMLeaderStyleBlockColorControls(
+        const std::filesystem::path& directory, const std::string& encoding,
+        bool binary, dx_data& lineWeightData, StyleIterator lineWeightStyle,
+        RawIterator lineWeightRaw, const DRW_RawDxfObject& originalLineWeightRaw,
+        LateMLeaderLineWeightWriter& lineWeightWriter) {
+    // Group 94 is the block-content CMC, separately bound from the other
+    // colors and subject to the same extension-safe ACI-only transaction.
+    lineWeightStyle->textColor = 0;
+    const auto sourceBlockColor = std::find_if(
+        lineWeightRaw->groups.begin(), lineWeightRaw->groups.end(),
+        [](const DRW_Variant& field) { return field.code() == 94; });
+    if (sourceBlockColor == lineWeightRaw->groups.end()
+        || sourceBlockColor->type() != DRW_Variant::INTEGER
+        || sourceBlockColor->i_val() != 0
+        || lineWeightStyle->blockColor != 0)
+        return fail("MLEADERSTYLE group-94 ACI source is missing");
+    const std::size_t sourceBlockColorSlot = static_cast<std::size_t>(
+        sourceBlockColor - lineWeightRaw->groups.begin());
+    lineWeightStyle->blockColor = 7;
+    const auto blockColorOutput = directory
+        / ("root-mleaderstyle-block-color-output-" + encoding + ".dxf");
+    const std::string blockColorSentinel =
+        "existing MLEADERSTYLE block-color output survives\n";
+    const auto seedBlockColorSentinel = [&]() {
+        std::ofstream previous(blockColorOutput,
+            std::ios::binary | std::ios::trunc);
+        return previous && static_cast<bool>(previous << blockColorSentinel);
+    };
+    const auto blockColorSentinelSurvives = [&]() {
+        std::ifstream previous(blockColorOutput, std::ios::binary);
+        const std::string preserved(
+            (std::istreambuf_iterator<char>(previous)),
+            std::istreambuf_iterator<char>());
+        return !previous.bad() && preserved == blockColorSentinel;
+    };
+    if (!seedBlockColorSentinel())
+        return fail("could not seed MLEADERSTYLE group-94 refusal");
+    lineWeightRaw->groups[sourceBlockColorSlot] = DRW_Variant(94, 1);
+    if (lineWeightRaw->hasRawValues && !binary)
+        lineWeightRaw->rawValues[sourceBlockColorSlot] = "1";
+    if (lineWeightWriter.fileExport(blockColorOutput.string(), DRW::AC1027,
+                                    binary, &lineWeightData, false, true)
+        || !blockColorSentinelSurvives())
+        return fail("conflicting MLEADERSTYLE group-94 edit was published");
+    *lineWeightRaw = originalLineWeightRaw;
+
+    lineWeightStyle->textColor = 1;
+    if (!lineWeightWriter.fileExport(blockColorOutput.string(), DRW::AC1027,
+            binary, &lineWeightData, false, true))
+        return fail("composed MLEADERSTYLE group-93/group-94 output failed: "
+            + lineWeightWriter.extensionGraphFailureDetail());
+    dx_data textBlockAciReadback;
+    dx_iface textBlockAciReader;
+    if (!textBlockAciReader.fileImport(blockColorOutput.string(),
+            &textBlockAciReadback, false))
+        return fail("could not read back group-93/group-94 composition");
+    const auto textBlockAciStyle = std::find_if(
+        textBlockAciReadback.mLeaderStyles.begin(),
+        textBlockAciReadback.mLeaderStyles.end(),
+        [](const DRW_MLeaderStyle& candidate) {
+            return candidate.name == "STANDARD";
+        });
+    if (textBlockAciStyle == textBlockAciReadback.mLeaderStyles.end()
+        || textBlockAciStyle->leaderColor != 0
+        || textBlockAciStyle->textColor != 1
+        || textBlockAciStyle->blockColor != 7)
+        return fail("group-93/group-94 typed composition mismatch");
+    lineWeightStyle->textColor = 0;
+
+    lineWeightWriter.mutateBlockColor = true;
+    if (!seedBlockColorSentinel()
+        || lineWeightWriter.fileExport(blockColorOutput.string(),
+                                       DRW::AC1027, binary, &lineWeightData,
+                                       false, true)
+        || !blockColorSentinelSurvives())
+        return fail("late MLEADERSTYLE group-94 mutation was published");
+    lineWeightWriter.mutateBlockColor = false;
+    lineWeightStyle->blockColor = 7;
+    if (!lineWeightWriter.fileExport(blockColorOutput.string(), DRW::AC1027,
+                                     binary, &lineWeightData, false, true))
+        return fail("same-adapter MLEADERSTYLE group-94 retry failed: "
+            + lineWeightWriter.extensionGraphFailureDetail());
+    dx_data blockColorReadback;
+    dx_iface blockColorReader;
+    if (!blockColorReader.fileImport(blockColorOutput.string(),
+                                     &blockColorReadback, false))
+        return fail("could not read back MLEADERSTYLE group-94 output");
+    const auto emittedBlockColorStyle = std::find_if(
+        blockColorReadback.mLeaderStyles.begin(),
+        blockColorReadback.mLeaderStyles.end(),
+        [](const DRW_MLeaderStyle& candidate) {
+            return candidate.name == "STANDARD";
+        });
+    if (emittedBlockColorStyle == blockColorReadback.mLeaderStyles.end()
+        || emittedBlockColorStyle->blockColor != 7
+        || emittedBlockColorStyle->textColor != 0
+        || emittedBlockColorStyle->leaderColor != 0
+        || emittedBlockColorStyle->maxLeaderPoints != 0
+        || emittedBlockColorStyle->leaderLineWeight != 25)
+        return fail("MLEADERSTYLE group-94 readback lost edited or unchanged colors");
+    const auto emittedBlockColorRaw = std::find_if(
+        blockColorReadback.rawNamedResourceObjects.begin(),
+        blockColorReadback.rawNamedResourceObjects.end(),
+        [handle = emittedBlockColorStyle->handle](
+            const DRW_RawDxfObject& candidate) {
+            return candidate.name == "MLEADERSTYLE"
+                && candidate.handle == handle;
+        });
+    if (emittedBlockColorRaw
+        == blockColorReadback.rawNamedResourceObjects.end())
+        return fail("MLEADERSTYLE group-94 raw output is missing");
+    const auto emittedBlockColorCount = std::count_if(
+        emittedBlockColorRaw->groups.begin(), emittedBlockColorRaw->groups.end(),
+        [](const DRW_Variant& field) {
+            return field.code() == 94
+                && field.type() == DRW_Variant::INTEGER
+                && field.i_val() == 7;
+        });
+    if (emittedBlockColorCount != 1)
+        return fail("MLEADERSTYLE output does not contain group-94 INTEGER 7");
+
+    const auto blockColorCrossOutput = directory
+        / ("root-mleaderstyle-block-color-cross-" + encoding + ".dxf");
+    dx_iface blockColorCrossWriter;
+    dx_data blockColorCrossReadback;
+    dx_iface blockColorCrossReader;
+    if (!blockColorCrossWriter.fileExport(blockColorCrossOutput.string(),
+                                          DRW::AC1027, !binary,
+                                          &lineWeightData, false, true)
+        || !blockColorCrossReader.fileImport(blockColorCrossOutput.string(),
+                                             &blockColorCrossReadback, false))
+        return fail("cross-format MLEADERSTYLE group-94 output failed");
+    const auto crossBlockColorStyle = std::find_if(
+        blockColorCrossReadback.mLeaderStyles.begin(),
+        blockColorCrossReadback.mLeaderStyles.end(),
+        [](const DRW_MLeaderStyle& candidate) {
+            return candidate.name == "STANDARD";
+        });
+    if (crossBlockColorStyle == blockColorCrossReadback.mLeaderStyles.end()
+        || crossBlockColorStyle->blockColor != 7
+        || crossBlockColorStyle->textColor != 0
+        || crossBlockColorStyle->leaderColor != 0
+        || crossBlockColorStyle->maxLeaderPoints != 0
+        || crossBlockColorStyle->leaderLineWeight != 25)
+        return fail("cross-format MLEADERSTYLE group-94 output lost values");
+
+    const auto blockColorExtensionSource = directory
+        / ("root-mleaderstyle-block-color-extension-" + encoding + ".dxf");
+    dx_data blockColorExtensionData;
+    dx_iface blockColorExtensionReader;
+    if (!generateRootMLeaderStyleControl(blockColorExtensionSource, binary,
+            true, 0, false, false, 0.0, 0.0, false, 25, false, false,
+            false, true, true)
+        || !blockColorExtensionReader.fileImport(
+            blockColorExtensionSource.string(), &blockColorExtensionData,
+            false))
+        return fail("could not import MLEADERSTYLE block CMC-extension source");
+    const auto blockColorExtensionStyle = std::find_if(
+        blockColorExtensionData.mLeaderStyles.begin(),
+        blockColorExtensionData.mLeaderStyles.end(),
+        [](const DRW_MLeaderStyle& candidate) {
+            return candidate.name == "STANDARD";
+        });
+    if (blockColorExtensionStyle
+        == blockColorExtensionData.mLeaderStyles.end())
+        return fail("MLEADERSTYLE block CMC-extension style is missing");
+    blockColorExtensionStyle->blockColor = 7;
+    const auto blockColorExtensionOutput = directory
+        / ("root-mleaderstyle-block-color-extension-output-" + encoding + ".dxf");
+    const std::string blockColorExtensionSentinel =
+        "existing MLEADERSTYLE block CMC-extension output survives\n";
+    {
+        std::ofstream previous(blockColorExtensionOutput,
+            std::ios::binary | std::ios::trunc);
+        if (!previous || !(previous << blockColorExtensionSentinel))
+            return fail("could not seed MLEADERSTYLE block CMC-extension refusal");
+    }
+    dx_iface blockColorExtensionWriter;
+    if (blockColorExtensionWriter.fileExport(
+            blockColorExtensionOutput.string(), DRW::AC1027, binary,
+            &blockColorExtensionData, false, true))
+        return fail("MLEADERSTYLE group-94 edit accepted a CMC extension");
+    {
+        std::ifstream previous(blockColorExtensionOutput, std::ios::binary);
+        const std::string preserved(
+            (std::istreambuf_iterator<char>(previous)),
+            std::istreambuf_iterator<char>());
+        if (previous.bad() || preserved != blockColorExtensionSentinel)
+            return fail("MLEADERSTYLE block CMC-extension refusal replaced destination");
+    }
+
+    const auto verifyAciComposition = [&](const std::filesystem::path& path) {
+        dx_data readback;
+        dx_iface aciReader;
+        if (!aciReader.fileImport(path.string(), &readback, false))
+            return fail("could not read back composed MLEADERSTYLE ACI fields");
+        const auto style = std::find_if(readback.mLeaderStyles.begin(),
+            readback.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        if (style == readback.mLeaderStyles.end()
+            || style->leaderColor != 3 || style->textColor != 5
+            || style->blockColor != 7)
+            return fail("composed MLEADERSTYLE ACI typed fields mismatch");
+        const auto raw = std::find_if(readback.rawNamedResourceObjects.begin(),
+            readback.rawNamedResourceObjects.end(), [style](
+                    const DRW_RawDxfObject& candidate) {
+                return candidate.name == "MLEADERSTYLE"
+                    && candidate.handle == style->handle;
+            });
+        if (raw == readback.rawNamedResourceObjects.end())
+            return fail("composed MLEADERSTYLE ACI raw output is missing");
+        for (const auto& expected :
+             std::array<std::pair<int, int>, 3>{{{91, 3}, {93, 5}, {94, 7}}}) {
+            if (std::count_if(raw->groups.begin(), raw->groups.end(),
+                    [&expected](const DRW_Variant& field) {
+                        return field.code() == expected.first
+                            && field.type() == DRW_Variant::INTEGER
+                            && field.i_val() == expected.second;
+                    }) != 1)
+                return fail("composed MLEADERSTYLE ACI physical field mismatch at group "
+                    + std::to_string(expected.first));
+        }
+        return true;
+    };
+    const auto aciCompositionOutput = directory
+        / ("root-mleaderstyle-aci-composition-" + encoding + ".dxf");
+    const std::string aciCompositionSentinel =
+        "existing composed MLEADERSTYLE ACI output survives\n";
+    const auto seedAciCompositionSentinel = [&]() {
+        std::ofstream previous(aciCompositionOutput,
+            std::ios::binary | std::ios::trunc);
+        return previous
+            && static_cast<bool>(previous << aciCompositionSentinel);
+    };
+    const auto aciCompositionSentinelSurvives = [&]() {
+        std::ifstream previous(aciCompositionOutput, std::ios::binary);
+        const std::string preserved(
+            (std::istreambuf_iterator<char>(previous)),
+            std::istreambuf_iterator<char>());
+        return !previous.bad() && preserved == aciCompositionSentinel;
+    };
+    lineWeightStyle->leaderColor = 3;
+    lineWeightStyle->textColor = 5;
+    lineWeightStyle->blockColor = 7;
+    if (!lineWeightWriter.fileExport(aciCompositionOutput.string(),
+            DRW::AC1027, binary, &lineWeightData, false, true)
+        || !verifyAciComposition(aciCompositionOutput))
+        return fail("composed MLEADERSTYLE ACI export/readback failed: "
+            + lineWeightWriter.extensionGraphFailureDetail());
+
+    const auto conflictingAci = std::find_if(lineWeightRaw->groups.begin(),
+        lineWeightRaw->groups.end(), [](const DRW_Variant& field) {
+            return field.code() == 93;
+        });
+    if (conflictingAci == lineWeightRaw->groups.end())
+        return fail("composed MLEADERSTYLE source lost group 93");
+    const std::size_t conflictingAciSlot = static_cast<std::size_t>(
+        conflictingAci - lineWeightRaw->groups.begin());
+    if (!seedAciCompositionSentinel())
+        return fail("could not seed composed MLEADERSTYLE ACI refusal");
+    lineWeightRaw->groups[conflictingAciSlot] = DRW_Variant(93, 1);
+    if (lineWeightRaw->hasRawValues && !binary)
+        lineWeightRaw->rawValues[conflictingAciSlot] = "1";
+    if (lineWeightWriter.fileExport(aciCompositionOutput.string(),
+            DRW::AC1027, binary, &lineWeightData, false, true)
+        || !aciCompositionSentinelSurvives())
+        return fail("conflicting MLEADERSTYLE ACI source was published");
+    *lineWeightRaw = originalLineWeightRaw;
+    if (!lineWeightWriter.fileExport(aciCompositionOutput.string(),
+            DRW::AC1027, binary, &lineWeightData, false, true)
+        || !verifyAciComposition(aciCompositionOutput))
+        return fail("same-adapter MLEADERSTYLE ACI retry failed: "
+            + lineWeightWriter.extensionGraphFailureDetail());
+
+    const auto aciCompositionCrossOutput = directory
+        / ("root-mleaderstyle-aci-composition-cross-" + encoding + ".dxf");
+    dx_iface aciCrossWriter;
+    if (!aciCrossWriter.fileExport(aciCompositionCrossOutput.string(),
+            DRW::AC1027, !binary, &lineWeightData, false, true)
+        || !verifyAciComposition(aciCompositionCrossOutput))
+        return fail("cross-format MLEADERSTYLE ACI composition failed: "
+            + aciCrossWriter.extensionGraphFailureDetail());
+
+    lineWeightWriter.mutateBlockColor = true;
+    if (!seedAciCompositionSentinel()
+        || lineWeightWriter.fileExport(aciCompositionOutput.string(),
+            DRW::AC1027, binary, &lineWeightData, false, true)
+        || !aciCompositionSentinelSurvives())
+        return fail("late composed MLEADERSTYLE ACI mutation was published");
+    lineWeightWriter.mutateBlockColor = false;
+    lineWeightStyle->blockColor = 7;
+    if (!lineWeightWriter.fileExport(aciCompositionOutput.string(),
+            DRW::AC1027, binary, &lineWeightData, false, true)
+        || !verifyAciComposition(aciCompositionOutput))
+        return fail("late composed MLEADERSTYLE ACI same-adapter retry failed: "
+            + lineWeightWriter.extensionGraphFailureDetail());
+    lineWeightStyle->leaderColor = 0;
+    lineWeightStyle->textColor = 0;
+    lineWeightStyle->blockColor = 0;
+
+    return true;
+}
+
 bool rootMLeaderStyleColorControls(
         const std::filesystem::path& directory,
         const std::string& encoding, bool binary) {
@@ -1894,302 +2199,8 @@ bool rootMLeaderStyleColorControls(
             return fail("MLEADERSTYLE text CMC-extension refusal replaced destination");
     }
 
-    // Group 94 is the block-content CMC, separately bound from the other
-    // colors and subject to the same extension-safe ACI-only transaction.
-    lineWeightStyle->textColor = 0;
-    const auto sourceBlockColor = std::find_if(
-        lineWeightRaw->groups.begin(), lineWeightRaw->groups.end(),
-        [](const DRW_Variant& field) { return field.code() == 94; });
-    if (sourceBlockColor == lineWeightRaw->groups.end()
-        || sourceBlockColor->type() != DRW_Variant::INTEGER
-        || sourceBlockColor->i_val() != 0
-        || lineWeightStyle->blockColor != 0)
-        return fail("MLEADERSTYLE group-94 ACI source is missing");
-    const std::size_t sourceBlockColorSlot = static_cast<std::size_t>(
-        sourceBlockColor - lineWeightRaw->groups.begin());
-    lineWeightStyle->blockColor = 7;
-    const auto blockColorOutput = directory
-        / ("root-mleaderstyle-block-color-output-" + encoding + ".dxf");
-    const std::string blockColorSentinel =
-        "existing MLEADERSTYLE block-color output survives\n";
-    const auto seedBlockColorSentinel = [&]() {
-        std::ofstream previous(blockColorOutput,
-            std::ios::binary | std::ios::trunc);
-        return previous && static_cast<bool>(previous << blockColorSentinel);
-    };
-    const auto blockColorSentinelSurvives = [&]() {
-        std::ifstream previous(blockColorOutput, std::ios::binary);
-        const std::string preserved(
-            (std::istreambuf_iterator<char>(previous)),
-            std::istreambuf_iterator<char>());
-        return !previous.bad() && preserved == blockColorSentinel;
-    };
-    if (!seedBlockColorSentinel())
-        return fail("could not seed MLEADERSTYLE group-94 refusal");
-    lineWeightRaw->groups[sourceBlockColorSlot] = DRW_Variant(94, 1);
-    if (lineWeightRaw->hasRawValues && !binary)
-        lineWeightRaw->rawValues[sourceBlockColorSlot] = "1";
-    if (lineWeightWriter.fileExport(blockColorOutput.string(), DRW::AC1027,
-                                    binary, &lineWeightData, false, true)
-        || !blockColorSentinelSurvives())
-        return fail("conflicting MLEADERSTYLE group-94 edit was published");
-    *lineWeightRaw = originalLineWeightRaw;
-
-    lineWeightStyle->textColor = 1;
-    if (!lineWeightWriter.fileExport(blockColorOutput.string(), DRW::AC1027,
-            binary, &lineWeightData, false, true))
-        return fail("composed MLEADERSTYLE group-93/group-94 output failed: "
-            + lineWeightWriter.extensionGraphFailureDetail());
-    dx_data textBlockAciReadback;
-    dx_iface textBlockAciReader;
-    if (!textBlockAciReader.fileImport(blockColorOutput.string(),
-            &textBlockAciReadback, false))
-        return fail("could not read back group-93/group-94 composition");
-    const auto textBlockAciStyle = std::find_if(
-        textBlockAciReadback.mLeaderStyles.begin(),
-        textBlockAciReadback.mLeaderStyles.end(),
-        [](const DRW_MLeaderStyle& candidate) {
-            return candidate.name == "STANDARD";
-        });
-    if (textBlockAciStyle == textBlockAciReadback.mLeaderStyles.end()
-        || textBlockAciStyle->leaderColor != 0
-        || textBlockAciStyle->textColor != 1
-        || textBlockAciStyle->blockColor != 7)
-        return fail("group-93/group-94 typed composition mismatch");
-    lineWeightStyle->textColor = 0;
-
-    lineWeightWriter.mutateBlockColor = true;
-    if (!seedBlockColorSentinel()
-        || lineWeightWriter.fileExport(blockColorOutput.string(),
-                                       DRW::AC1027, binary, &lineWeightData,
-                                       false, true)
-        || !blockColorSentinelSurvives())
-        return fail("late MLEADERSTYLE group-94 mutation was published");
-    lineWeightWriter.mutateBlockColor = false;
-    lineWeightStyle->blockColor = 7;
-    if (!lineWeightWriter.fileExport(blockColorOutput.string(), DRW::AC1027,
-                                     binary, &lineWeightData, false, true))
-        return fail("same-adapter MLEADERSTYLE group-94 retry failed: "
-            + lineWeightWriter.extensionGraphFailureDetail());
-    dx_data blockColorReadback;
-    dx_iface blockColorReader;
-    if (!blockColorReader.fileImport(blockColorOutput.string(),
-                                     &blockColorReadback, false))
-        return fail("could not read back MLEADERSTYLE group-94 output");
-    const auto emittedBlockColorStyle = std::find_if(
-        blockColorReadback.mLeaderStyles.begin(),
-        blockColorReadback.mLeaderStyles.end(),
-        [](const DRW_MLeaderStyle& candidate) {
-            return candidate.name == "STANDARD";
-        });
-    if (emittedBlockColorStyle == blockColorReadback.mLeaderStyles.end()
-        || emittedBlockColorStyle->blockColor != 7
-        || emittedBlockColorStyle->textColor != 0
-        || emittedBlockColorStyle->leaderColor != 0
-        || emittedBlockColorStyle->maxLeaderPoints != 0
-        || emittedBlockColorStyle->leaderLineWeight != 25)
-        return fail("MLEADERSTYLE group-94 readback lost edited or unchanged colors");
-    const auto emittedBlockColorRaw = std::find_if(
-        blockColorReadback.rawNamedResourceObjects.begin(),
-        blockColorReadback.rawNamedResourceObjects.end(),
-        [handle = emittedBlockColorStyle->handle](
-            const DRW_RawDxfObject& candidate) {
-            return candidate.name == "MLEADERSTYLE"
-                && candidate.handle == handle;
-        });
-    if (emittedBlockColorRaw
-        == blockColorReadback.rawNamedResourceObjects.end())
-        return fail("MLEADERSTYLE group-94 raw output is missing");
-    const auto emittedBlockColorCount = std::count_if(
-        emittedBlockColorRaw->groups.begin(), emittedBlockColorRaw->groups.end(),
-        [](const DRW_Variant& field) {
-            return field.code() == 94
-                && field.type() == DRW_Variant::INTEGER
-                && field.i_val() == 7;
-        });
-    if (emittedBlockColorCount != 1)
-        return fail("MLEADERSTYLE output does not contain group-94 INTEGER 7");
-
-    const auto blockColorCrossOutput = directory
-        / ("root-mleaderstyle-block-color-cross-" + encoding + ".dxf");
-    dx_iface blockColorCrossWriter;
-    dx_data blockColorCrossReadback;
-    dx_iface blockColorCrossReader;
-    if (!blockColorCrossWriter.fileExport(blockColorCrossOutput.string(),
-                                          DRW::AC1027, !binary,
-                                          &lineWeightData, false, true)
-        || !blockColorCrossReader.fileImport(blockColorCrossOutput.string(),
-                                             &blockColorCrossReadback, false))
-        return fail("cross-format MLEADERSTYLE group-94 output failed");
-    const auto crossBlockColorStyle = std::find_if(
-        blockColorCrossReadback.mLeaderStyles.begin(),
-        blockColorCrossReadback.mLeaderStyles.end(),
-        [](const DRW_MLeaderStyle& candidate) {
-            return candidate.name == "STANDARD";
-        });
-    if (crossBlockColorStyle == blockColorCrossReadback.mLeaderStyles.end()
-        || crossBlockColorStyle->blockColor != 7
-        || crossBlockColorStyle->textColor != 0
-        || crossBlockColorStyle->leaderColor != 0
-        || crossBlockColorStyle->maxLeaderPoints != 0
-        || crossBlockColorStyle->leaderLineWeight != 25)
-        return fail("cross-format MLEADERSTYLE group-94 output lost values");
-
-    const auto blockColorExtensionSource = directory
-        / ("root-mleaderstyle-block-color-extension-" + encoding + ".dxf");
-    dx_data blockColorExtensionData;
-    dx_iface blockColorExtensionReader;
-    if (!generateRootMLeaderStyleControl(blockColorExtensionSource, binary,
-            true, 0, false, false, 0.0, 0.0, false, 25, false, false,
-            false, true, true)
-        || !blockColorExtensionReader.fileImport(
-            blockColorExtensionSource.string(), &blockColorExtensionData,
-            false))
-        return fail("could not import MLEADERSTYLE block CMC-extension source");
-    const auto blockColorExtensionStyle = std::find_if(
-        blockColorExtensionData.mLeaderStyles.begin(),
-        blockColorExtensionData.mLeaderStyles.end(),
-        [](const DRW_MLeaderStyle& candidate) {
-            return candidate.name == "STANDARD";
-        });
-    if (blockColorExtensionStyle
-        == blockColorExtensionData.mLeaderStyles.end())
-        return fail("MLEADERSTYLE block CMC-extension style is missing");
-    blockColorExtensionStyle->blockColor = 7;
-    const auto blockColorExtensionOutput = directory
-        / ("root-mleaderstyle-block-color-extension-output-" + encoding + ".dxf");
-    const std::string blockColorExtensionSentinel =
-        "existing MLEADERSTYLE block CMC-extension output survives\n";
-    {
-        std::ofstream previous(blockColorExtensionOutput,
-            std::ios::binary | std::ios::trunc);
-        if (!previous || !(previous << blockColorExtensionSentinel))
-            return fail("could not seed MLEADERSTYLE block CMC-extension refusal");
-    }
-    dx_iface blockColorExtensionWriter;
-    if (blockColorExtensionWriter.fileExport(
-            blockColorExtensionOutput.string(), DRW::AC1027, binary,
-            &blockColorExtensionData, false, true))
-        return fail("MLEADERSTYLE group-94 edit accepted a CMC extension");
-    {
-        std::ifstream previous(blockColorExtensionOutput, std::ios::binary);
-        const std::string preserved(
-            (std::istreambuf_iterator<char>(previous)),
-            std::istreambuf_iterator<char>());
-        if (previous.bad() || preserved != blockColorExtensionSentinel)
-            return fail("MLEADERSTYLE block CMC-extension refusal replaced destination");
-    }
-
-    const auto verifyAciComposition = [&](const std::filesystem::path& path) {
-        dx_data readback;
-        dx_iface aciReader;
-        if (!aciReader.fileImport(path.string(), &readback, false))
-            return fail("could not read back composed MLEADERSTYLE ACI fields");
-        const auto style = std::find_if(readback.mLeaderStyles.begin(),
-            readback.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        if (style == readback.mLeaderStyles.end()
-            || style->leaderColor != 3 || style->textColor != 5
-            || style->blockColor != 7)
-            return fail("composed MLEADERSTYLE ACI typed fields mismatch");
-        const auto raw = std::find_if(readback.rawNamedResourceObjects.begin(),
-            readback.rawNamedResourceObjects.end(), [style](
-                    const DRW_RawDxfObject& candidate) {
-                return candidate.name == "MLEADERSTYLE"
-                    && candidate.handle == style->handle;
-            });
-        if (raw == readback.rawNamedResourceObjects.end())
-            return fail("composed MLEADERSTYLE ACI raw output is missing");
-        for (const auto& expected :
-             std::array<std::pair<int, int>, 3>{{{91, 3}, {93, 5}, {94, 7}}}) {
-            if (std::count_if(raw->groups.begin(), raw->groups.end(),
-                    [&expected](const DRW_Variant& field) {
-                        return field.code() == expected.first
-                            && field.type() == DRW_Variant::INTEGER
-                            && field.i_val() == expected.second;
-                    }) != 1)
-                return fail("composed MLEADERSTYLE ACI physical field mismatch at group "
-                    + std::to_string(expected.first));
-        }
-        return true;
-    };
-    const auto aciCompositionOutput = directory
-        / ("root-mleaderstyle-aci-composition-" + encoding + ".dxf");
-    const std::string aciCompositionSentinel =
-        "existing composed MLEADERSTYLE ACI output survives\n";
-    const auto seedAciCompositionSentinel = [&]() {
-        std::ofstream previous(aciCompositionOutput,
-            std::ios::binary | std::ios::trunc);
-        return previous
-            && static_cast<bool>(previous << aciCompositionSentinel);
-    };
-    const auto aciCompositionSentinelSurvives = [&]() {
-        std::ifstream previous(aciCompositionOutput, std::ios::binary);
-        const std::string preserved(
-            (std::istreambuf_iterator<char>(previous)),
-            std::istreambuf_iterator<char>());
-        return !previous.bad() && preserved == aciCompositionSentinel;
-    };
-    lineWeightStyle->leaderColor = 3;
-    lineWeightStyle->textColor = 5;
-    lineWeightStyle->blockColor = 7;
-    if (!lineWeightWriter.fileExport(aciCompositionOutput.string(),
-            DRW::AC1027, binary, &lineWeightData, false, true)
-        || !verifyAciComposition(aciCompositionOutput))
-        return fail("composed MLEADERSTYLE ACI export/readback failed: "
-            + lineWeightWriter.extensionGraphFailureDetail());
-
-    const auto conflictingAci = std::find_if(lineWeightRaw->groups.begin(),
-        lineWeightRaw->groups.end(), [](const DRW_Variant& field) {
-            return field.code() == 93;
-        });
-    if (conflictingAci == lineWeightRaw->groups.end())
-        return fail("composed MLEADERSTYLE source lost group 93");
-    const std::size_t conflictingAciSlot = static_cast<std::size_t>(
-        conflictingAci - lineWeightRaw->groups.begin());
-    if (!seedAciCompositionSentinel())
-        return fail("could not seed composed MLEADERSTYLE ACI refusal");
-    lineWeightRaw->groups[conflictingAciSlot] = DRW_Variant(93, 1);
-    if (lineWeightRaw->hasRawValues && !binary)
-        lineWeightRaw->rawValues[conflictingAciSlot] = "1";
-    if (lineWeightWriter.fileExport(aciCompositionOutput.string(),
-            DRW::AC1027, binary, &lineWeightData, false, true)
-        || !aciCompositionSentinelSurvives())
-        return fail("conflicting MLEADERSTYLE ACI source was published");
-    *lineWeightRaw = originalLineWeightRaw;
-    if (!lineWeightWriter.fileExport(aciCompositionOutput.string(),
-            DRW::AC1027, binary, &lineWeightData, false, true)
-        || !verifyAciComposition(aciCompositionOutput))
-        return fail("same-adapter MLEADERSTYLE ACI retry failed: "
-            + lineWeightWriter.extensionGraphFailureDetail());
-
-    const auto aciCompositionCrossOutput = directory
-        / ("root-mleaderstyle-aci-composition-cross-" + encoding + ".dxf");
-    dx_iface aciCrossWriter;
-    if (!aciCrossWriter.fileExport(aciCompositionCrossOutput.string(),
-            DRW::AC1027, !binary, &lineWeightData, false, true)
-        || !verifyAciComposition(aciCompositionCrossOutput))
-        return fail("cross-format MLEADERSTYLE ACI composition failed: "
-            + aciCrossWriter.extensionGraphFailureDetail());
-
-    lineWeightWriter.mutateBlockColor = true;
-    if (!seedAciCompositionSentinel()
-        || lineWeightWriter.fileExport(aciCompositionOutput.string(),
-            DRW::AC1027, binary, &lineWeightData, false, true)
-        || !aciCompositionSentinelSurvives())
-        return fail("late composed MLEADERSTYLE ACI mutation was published");
-    lineWeightWriter.mutateBlockColor = false;
-    lineWeightStyle->blockColor = 7;
-    if (!lineWeightWriter.fileExport(aciCompositionOutput.string(),
-            DRW::AC1027, binary, &lineWeightData, false, true)
-        || !verifyAciComposition(aciCompositionOutput))
-        return fail("late composed MLEADERSTYLE ACI same-adapter retry failed: "
-            + lineWeightWriter.extensionGraphFailureDetail());
-    lineWeightStyle->leaderColor = 0;
-    lineWeightStyle->textColor = 0;
-    lineWeightStyle->blockColor = 0;
-
-    return true;
+    return verifyMLeaderStyleBlockColorControls(directory, encoding, binary,
+        lineWeightData, lineWeightStyle, lineWeightRaw, originalLineWeightRaw,
+        lineWeightWriter);
 }
 }
