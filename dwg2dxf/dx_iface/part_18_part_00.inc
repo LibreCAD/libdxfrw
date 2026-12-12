@@ -101,6 +101,284 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
+namespace {
+bool appendAssociativeDwgOutputExtData(const DRW_AssociativeObject& source,
+                                       std::vector<DRW_Variant>& groups) {
+    for (const DRW_Variant* value : source.extData) {
+        if (value == nullptr)
+            return false;
+        groups.push_back(*value);
+    }
+    return true;
+}
+} // namespace
+
+namespace {
+template<typename ExpectedVariables, typename ExpectedNetworks,
+         typename MapHandle, typename RawNetworkFields, typename RawVariableFields>
+bool inspectDwgAssociativeVariableBody(
+        const dxfRW::DxfObjectsWriteView& view,
+        const dx_standard_output::Shape& shape, std::string_view body,
+        const ExpectedVariables& expectedVariables,
+        const ExpectedNetworks& expectedNetworks,
+        const std::map<std::uint32_t, const DRW_Dictionary*>& expectedDictionaries,
+        std::unordered_set<std::uint32_t>& seenVariables,
+        std::unordered_set<std::uint32_t>& seenNetworks,
+        std::unordered_set<std::uint32_t>& seenDictionaries,
+        const MapHandle& mapHandle, const RawNetworkFields& rawNetworkFields,
+        const RawVariableFields& rawVariableFields, bool debug,
+        const char*& failureReason) {
+    const auto dictionary = expectedDictionaries.find(
+        shape.handle);
+    if (dictionary != expectedDictionaries.end()) {
+        if (shape.kind != dx_standard_output::Family::Dictionary
+            || !seenDictionaries.insert(shape.handle).second) {
+            failureReason = "network dictionary record shape is duplicated or invalid";
+            return false;
+        }
+        DRW_Dictionary expected = *dictionary->second;
+        const auto mapDictionaryHandle =
+            [&mapHandle](std::uint32_t& handle) {
+                std::uint32_t emitted = 0u;
+                if (!mapHandle(handle, emitted))
+                    return false;
+                handle = emitted;
+                return true;
+            };
+        if (expected.parentHandle
+                > (std::numeric_limits<std::uint32_t>::max)()
+            || !mapDictionaryHandle(expected.handle)) {
+            failureReason = "network dictionary identity could not be mapped";
+            return false;
+        }
+        std::uint32_t parent = 0u;
+        if (!mapHandle(static_cast<std::uint32_t>(
+                expected.parentHandle), parent)) {
+            failureReason = "network dictionary owner could not be mapped";
+            return false;
+        }
+        expected.parentHandle = parent;
+        if (expected.xDictHandle != 0u
+            && !mapDictionaryHandle(expected.xDictHandle)) {
+            failureReason = "network dictionary extension reference could not be mapped";
+            return false;
+        }
+        for (std::uint32_t& reactor : expected.reactorHandles)
+            if (!mapDictionaryHandle(reactor)) {
+                failureReason = "network dictionary reactor could not be mapped";
+                return false;
+            }
+        for (DRW_Dictionary::Entry& entry : expected.m_entries) {
+            if (!mapDictionaryHandle(entry.m_handle)) {
+                failureReason = "network dictionary target could not be mapped";
+                return false;
+            }
+            if (entry.m_dxfHandleCode
+                == DRW_Dictionary::Entry::DxfHandleCode::Unspecified)
+                entry.m_dxfHandleCode = expected.hardOwner
+                    ? DRW_Dictionary::Entry::DxfHandleCode::HardOwner
+                    : DRW_Dictionary::Entry::DxfHandleCode::SoftOwner;
+        }
+        expected.setDwgCommonObjectState(0, 0u, false);
+        expected.setDwgCommonLinkTailValidated(false);
+        if (!expected.reactorHandles.empty()) {
+            std::list<DRW_Variant> reactors;
+            reactors.emplace_back(102,
+                UTF8STRING("ACAD_REACTORS"));
+            for (const std::uint32_t handle :
+                 expected.reactorHandles)
+                reactors.emplace_back(330,
+                    proxyHandleString(handle));
+            reactors.emplace_back(102, UTF8STRING("}"));
+            expected.appData.push_front(std::move(reactors));
+        }
+        dx_standard_output::Decoder decoder(view);
+        const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
+            body, [&expected, &failureReason](
+                    const DRW_Dictionary& actual) {
+                const bool equal = standardDwgModelsEqual(
+                    expected, actual, DRW::AC1024,
+                    dwgObjType::DICTIONARY);
+                if (!equal)
+                    failureReason = "network dictionary fields or membership differ";
+                return equal;
+            });
+        return decoded;
+    }
+
+    const auto network = expectedNetworks.find(shape.handle);
+    if (network != expectedNetworks.end()) {
+        if (shape.kind != dx_standard_output::Family::Other
+            || !seenNetworks.insert(shape.handle).second) {
+            failureReason = "network record shape is duplicated or invalid";
+            return false;
+        }
+        const DRW_AssociativeObject& source =
+            network->second->model;
+        std::vector<DRW_Variant> rawGroups;
+        std::size_t mismatch = 0u;
+        if (!rawNetworkFields(source, rawGroups)
+            || !dx_standard_output::rawScalarTransportEqual(
+                rawGroups, body, view, mapHandle, false,
+                DRW::kMaxDxfBinaryPayloadBytes, false,
+                dx_standard_output::RawHandleTransport::ObjectScopes,
+                false, &mismatch)) {
+            if (debug) {
+                std::cerr << "ACDBASSOCVARIABLE network raw mismatch: source="
+                          << proxyHandleString(source.handle)
+                          << " projected-actions="
+                          << source.m_actions.size()
+                          << " field=" << mismatch;
+                if (mismatch < rawGroups.size())
+                    std::cerr << " code="
+                              << rawGroups[mismatch].code();
+                std::cerr << '\n';
+            }
+            failureReason = "network raw DXF fields or handle roles differ";
+            return false;
+        }
+        dx_standard_output::Decoder decoder(view);
+        const bool decoded = decoder.decodeAssociativeRecord(
+            "ACDBASSOCNETWORK", body,
+            [&source, &mapHandle, &failureReason](
+                    const DRW_AssociativeObject& actual) {
+                std::vector<std::uint32_t> references;
+                dx_standard_output::NoLayerReferences noLayerRefs;
+                if (!dx_standard_output::commonEqual(
+                        source, actual,
+                        dx_standard_output::Family::Other,
+                        mapHandle, references, noLayerRefs)) {
+                    failureReason = "decoded network common identity, owner or reactor fields differ";
+                    return false;
+                }
+                if (actual.m_recordName != source.m_recordName
+                    || actual.m_classVersion
+                        != source.m_classVersion
+                    || actual.m_geometryStatus
+                        != source.m_geometryStatus
+                    || actual.m_actionIndex
+                        != source.m_actionIndex
+                    || actual.m_maxDependencyIndex
+                        != source.m_maxDependencyIndex
+                    || actual.m_actionBodyHandle != 0u
+                    || !actual.m_networkFieldsParsed
+                    || actual.m_networkVersion
+                        != source.m_networkVersion
+                    || actual.m_networkActionIndex
+                        != source.m_networkActionIndex
+                    || actual.m_actions.size()
+                        != source.m_actions.size()) {
+                    failureReason = "decoded network action fields or membership count differ";
+                    return false;
+                }
+                std::uint32_t expectedNetwork = 0u;
+                if (!mapHandle(source.m_owningNetworkHandle,
+                               expectedNetwork)
+                    || actual.m_owningNetworkHandle
+                        != expectedNetwork) {
+                    failureReason = "decoded network parent-network reference differs";
+                    return false;
+                }
+                for (std::size_t index = 0u;
+                     index < source.m_actions.size(); ++index) {
+                    std::uint32_t expectedAction = 0u;
+                    if (!mapHandle(
+                            source.m_actions[index].m_handle,
+                            expectedAction)
+                        || actual.m_actions[index].m_handle
+                            != expectedAction
+                        || actual.m_actions[index].m_isOwned
+                            != source.m_actions[index].m_isOwned) {
+                        failureReason = "decoded network action reference or owner role differs";
+                        return false;
+                    }
+                }
+                return true;
+            });
+        if (!decoded
+            && std::string_view(failureReason)
+                == "selected staged record validation failed")
+            failureReason = "network record could not be decoded";
+        return decoded;
+    }
+
+    const auto variable = expectedVariables.find(shape.handle);
+    if (variable == expectedVariables.end()
+        || shape.kind != dx_standard_output::Family::Other
+        || !seenVariables.insert(shape.handle).second) {
+        failureReason = "variable record identity, shape or uniqueness is invalid";
+        return false;
+    }
+    const DRW_AssociativeObject& source =
+        variable->second->model;
+    std::vector<DRW_Variant> rawGroups;
+    if (!rawVariableFields(source, rawGroups)
+        || !dx_standard_output::rawScalarTransportEqual(
+            rawGroups, body, view, mapHandle, false,
+            DRW::kMaxDxfBinaryPayloadBytes, false,
+            dx_standard_output::RawHandleTransport::ObjectScopes)) {
+        failureReason = "variable raw DXF fields or handle roles differ";
+        return false;
+    }
+    dx_standard_output::Decoder decoder(view);
+    const bool decoded = decoder.decodeAssociativeRecord(
+        "ACDBASSOCVARIABLE", body,
+        [&source, &mapHandle](
+                const DRW_AssociativeObject& actual) {
+            std::vector<std::uint32_t> references;
+            dx_standard_output::NoLayerReferences noLayerRefs;
+            if (!dx_standard_output::commonEqual(
+                    source, actual,
+                    dx_standard_output::Family::Other,
+                    mapHandle, references, noLayerRefs)
+                || actual.m_recordName != source.m_recordName
+                || actual.m_classVersion != source.m_classVersion
+                || actual.m_geometryStatus
+                    != source.m_geometryStatus
+                || actual.m_actionIndex != source.m_actionIndex
+                || actual.m_maxDependencyIndex
+                    != source.m_maxDependencyIndex
+                || actual.m_actionBodyHandle != 0u
+                || !actual.m_associativeVariableFieldsParsed
+                || actual.m_variableClassVersion
+                    != source.m_variableClassVersion
+                || actual.m_variableName != source.m_variableName
+                || actual.m_variableExpression
+                    != source.m_variableExpression
+                || actual.m_variableEvaluator
+                    != source.m_variableEvaluator
+                || actual.m_variableDescription
+                    != source.m_variableDescription
+                || !actual.m_variableValueParsed
+                || actual.m_variableValueCode
+                    != source.m_variableValueCode
+                || actual.m_variableValueKind
+                    != source.m_variableValueKind
+                || actual.m_variableValueInt32
+                    != source.m_variableValueInt32
+                || actual.m_variableHasT78
+                    != source.m_variableHasT78
+                || actual.m_variableT78 != source.m_variableT78
+                || actual.m_variableB290
+                    != source.m_variableB290
+                || !retainedDoubleEqual(
+                    actual.m_variableValueReal,
+                    source.m_variableValueReal)
+                || std::signbit(actual.m_variableValueReal)
+                    != std::signbit(source.m_variableValueReal))
+                return false;
+            std::uint32_t expectedNetwork = 0u;
+            return mapHandle(source.m_owningNetworkHandle,
+                             expectedNetwork)
+                && actual.m_owningNetworkHandle
+                    == expectedNetwork;
+        });
+    if (!decoded)
+        failureReason = "decoded variable fields or owner/reactor links differ";
+    return decoded;
+}
+} // namespace
+
 bool dx_iface::inspectDwgAssociativeVariables(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept {
     const auto reject = [debug](const char* reason) {
@@ -337,16 +615,7 @@ bool dx_iface::inspectDwgAssociativeVariables(
             m_dwgAssociativeVariableOutputProofs.push_back(proof);
         }
 
-        const auto appendExtData = [](const DRW_AssociativeObject& source,
-                                      std::vector<DRW_Variant>& groups) {
-            for (const DRW_Variant* value : source.extData) {
-                if (value == nullptr)
-                    return false;
-                groups.push_back(*value);
-            }
-            return true;
-        };
-        const auto rawVariableFields = [&appendExtData](
+        const auto rawVariableFields = [](
                 const DRW_AssociativeObject& source,
                 std::vector<DRW_Variant>& groups) {
             groups.emplace_back(5, proxyHandleString(source.handle));
@@ -384,9 +653,9 @@ bool dx_iface::inspectDwgAssociativeVariables(
             groups.emplace_back(290, source.m_variableHasT78 ? 1 : 0);
             groups.emplace_back(1, source.m_variableT78);
             groups.emplace_back(290, source.m_variableB290 ? 1 : 0);
-            return appendExtData(source, groups);
+            return appendAssociativeDwgOutputExtData(source, groups);
         };
-        const auto rawNetworkFields = [&appendExtData](
+        const auto rawNetworkFields = [](
                 const DRW_AssociativeObject& source,
                 std::vector<DRW_Variant>& groups) {
             groups.emplace_back(5, proxyHandleString(source.handle));
@@ -419,7 +688,7 @@ bool dx_iface::inspectDwgAssociativeVariables(
                 groups.emplace_back(action.m_isOwned ? 360 : 330,
                                     proxyHandleString(action.m_handle));
             groups.emplace_back(90, static_cast<std::int32_t>(0));
-            return appendExtData(source, groups);
+            return appendAssociativeDwgOutputExtData(source, groups);
         };
 
         std::unordered_set<std::uint32_t> seenVariables;
@@ -449,254 +718,11 @@ bool dx_iface::inspectDwgAssociativeVariables(
             },
             [&](const dx_standard_output::Shape& shape,
                 std::string_view body) {
-                const auto dictionary = expectedDictionaries.find(
-                    shape.handle);
-                if (dictionary != expectedDictionaries.end()) {
-                    if (shape.kind != dx_standard_output::Family::Dictionary
-                        || !seenDictionaries.insert(shape.handle).second) {
-                        failureReason = "network dictionary record shape is duplicated or invalid";
-                        return false;
-                    }
-                    DRW_Dictionary expected = *dictionary->second;
-                    const auto mapDictionaryHandle =
-                        [&mapHandle](std::uint32_t& handle) {
-                            std::uint32_t emitted = 0u;
-                            if (!mapHandle(handle, emitted))
-                                return false;
-                            handle = emitted;
-                            return true;
-                        };
-                    if (expected.parentHandle
-                            > (std::numeric_limits<std::uint32_t>::max)()
-                        || !mapDictionaryHandle(expected.handle)) {
-                        failureReason = "network dictionary identity could not be mapped";
-                        return false;
-                    }
-                    std::uint32_t parent = 0u;
-                    if (!mapHandle(static_cast<std::uint32_t>(
-                            expected.parentHandle), parent)) {
-                        failureReason = "network dictionary owner could not be mapped";
-                        return false;
-                    }
-                    expected.parentHandle = parent;
-                    if (expected.xDictHandle != 0u
-                        && !mapDictionaryHandle(expected.xDictHandle)) {
-                        failureReason = "network dictionary extension reference could not be mapped";
-                        return false;
-                    }
-                    for (std::uint32_t& reactor : expected.reactorHandles)
-                        if (!mapDictionaryHandle(reactor)) {
-                            failureReason = "network dictionary reactor could not be mapped";
-                            return false;
-                        }
-                    for (DRW_Dictionary::Entry& entry : expected.m_entries) {
-                        if (!mapDictionaryHandle(entry.m_handle)) {
-                            failureReason = "network dictionary target could not be mapped";
-                            return false;
-                        }
-                        if (entry.m_dxfHandleCode
-                            == DRW_Dictionary::Entry::DxfHandleCode::Unspecified)
-                            entry.m_dxfHandleCode = expected.hardOwner
-                                ? DRW_Dictionary::Entry::DxfHandleCode::HardOwner
-                                : DRW_Dictionary::Entry::DxfHandleCode::SoftOwner;
-                    }
-                    expected.setDwgCommonObjectState(0, 0u, false);
-                    expected.setDwgCommonLinkTailValidated(false);
-                    if (!expected.reactorHandles.empty()) {
-                        std::list<DRW_Variant> reactors;
-                        reactors.emplace_back(102,
-                            UTF8STRING("ACAD_REACTORS"));
-                        for (const std::uint32_t handle :
-                             expected.reactorHandles)
-                            reactors.emplace_back(330,
-                                proxyHandleString(handle));
-                        reactors.emplace_back(102, UTF8STRING("}"));
-                        expected.appData.push_front(std::move(reactors));
-                    }
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
-                        body, [&expected, &failureReason](
-                                const DRW_Dictionary& actual) {
-                            const bool equal = standardDwgModelsEqual(
-                                expected, actual, DRW::AC1024,
-                                dwgObjType::DICTIONARY);
-                            if (!equal)
-                                failureReason = "network dictionary fields or membership differ";
-                            return equal;
-                        });
-                    return decoded;
-                }
-
-                const auto network = expectedNetworks.find(shape.handle);
-                if (network != expectedNetworks.end()) {
-                    if (shape.kind != dx_standard_output::Family::Other
-                        || !seenNetworks.insert(shape.handle).second) {
-                        failureReason = "network record shape is duplicated or invalid";
-                        return false;
-                    }
-                    const DRW_AssociativeObject& source =
-                        network->second->model;
-                    std::vector<DRW_Variant> rawGroups;
-                    std::size_t mismatch = 0u;
-                    if (!rawNetworkFields(source, rawGroups)
-                        || !dx_standard_output::rawScalarTransportEqual(
-                            rawGroups, body, view, mapHandle, false,
-                            DRW::kMaxDxfBinaryPayloadBytes, false,
-                            dx_standard_output::RawHandleTransport::ObjectScopes,
-                            false, &mismatch)) {
-                        if (debug) {
-                            std::cerr << "ACDBASSOCVARIABLE network raw mismatch: source="
-                                      << proxyHandleString(source.handle)
-                                      << " projected-actions="
-                                      << source.m_actions.size()
-                                      << " field=" << mismatch;
-                            if (mismatch < rawGroups.size())
-                                std::cerr << " code="
-                                          << rawGroups[mismatch].code();
-                            std::cerr << '\n';
-                        }
-                        failureReason = "network raw DXF fields or handle roles differ";
-                        return false;
-                    }
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeAssociativeRecord(
-                        "ACDBASSOCNETWORK", body,
-                        [&source, &mapHandle, &failureReason](
-                                const DRW_AssociativeObject& actual) {
-                            std::vector<std::uint32_t> references;
-                            dx_standard_output::NoLayerReferences noLayerRefs;
-                            if (!dx_standard_output::commonEqual(
-                                    source, actual,
-                                    dx_standard_output::Family::Other,
-                                    mapHandle, references, noLayerRefs)) {
-                                failureReason = "decoded network common identity, owner or reactor fields differ";
-                                return false;
-                            }
-                            if (actual.m_recordName != source.m_recordName
-                                || actual.m_classVersion
-                                    != source.m_classVersion
-                                || actual.m_geometryStatus
-                                    != source.m_geometryStatus
-                                || actual.m_actionIndex
-                                    != source.m_actionIndex
-                                || actual.m_maxDependencyIndex
-                                    != source.m_maxDependencyIndex
-                                || actual.m_actionBodyHandle != 0u
-                                || !actual.m_networkFieldsParsed
-                                || actual.m_networkVersion
-                                    != source.m_networkVersion
-                                || actual.m_networkActionIndex
-                                    != source.m_networkActionIndex
-                                || actual.m_actions.size()
-                                    != source.m_actions.size()) {
-                                failureReason = "decoded network action fields or membership count differ";
-                                return false;
-                            }
-                            std::uint32_t expectedNetwork = 0u;
-                            if (!mapHandle(source.m_owningNetworkHandle,
-                                           expectedNetwork)
-                                || actual.m_owningNetworkHandle
-                                    != expectedNetwork) {
-                                failureReason = "decoded network parent-network reference differs";
-                                return false;
-                            }
-                            for (std::size_t index = 0u;
-                                 index < source.m_actions.size(); ++index) {
-                                std::uint32_t expectedAction = 0u;
-                                if (!mapHandle(
-                                        source.m_actions[index].m_handle,
-                                        expectedAction)
-                                    || actual.m_actions[index].m_handle
-                                        != expectedAction
-                                    || actual.m_actions[index].m_isOwned
-                                        != source.m_actions[index].m_isOwned) {
-                                    failureReason = "decoded network action reference or owner role differs";
-                                    return false;
-                                }
-                            }
-                            return true;
-                        });
-                    if (!decoded
-                        && std::string_view(failureReason)
-                            == "selected staged record validation failed")
-                        failureReason = "network record could not be decoded";
-                    return decoded;
-                }
-
-                const auto variable = expectedVariables.find(shape.handle);
-                if (variable == expectedVariables.end()
-                    || shape.kind != dx_standard_output::Family::Other
-                    || !seenVariables.insert(shape.handle).second) {
-                    failureReason = "variable record identity, shape or uniqueness is invalid";
-                    return false;
-                }
-                const DRW_AssociativeObject& source =
-                    variable->second->model;
-                std::vector<DRW_Variant> rawGroups;
-                if (!rawVariableFields(source, rawGroups)
-                    || !dx_standard_output::rawScalarTransportEqual(
-                        rawGroups, body, view, mapHandle, false,
-                        DRW::kMaxDxfBinaryPayloadBytes, false,
-                        dx_standard_output::RawHandleTransport::ObjectScopes)) {
-                    failureReason = "variable raw DXF fields or handle roles differ";
-                    return false;
-                }
-                dx_standard_output::Decoder decoder(view);
-                const bool decoded = decoder.decodeAssociativeRecord(
-                    "ACDBASSOCVARIABLE", body,
-                    [&source, &mapHandle](
-                            const DRW_AssociativeObject& actual) {
-                        std::vector<std::uint32_t> references;
-                        dx_standard_output::NoLayerReferences noLayerRefs;
-                        if (!dx_standard_output::commonEqual(
-                                source, actual,
-                                dx_standard_output::Family::Other,
-                                mapHandle, references, noLayerRefs)
-                            || actual.m_recordName != source.m_recordName
-                            || actual.m_classVersion != source.m_classVersion
-                            || actual.m_geometryStatus
-                                != source.m_geometryStatus
-                            || actual.m_actionIndex != source.m_actionIndex
-                            || actual.m_maxDependencyIndex
-                                != source.m_maxDependencyIndex
-                            || actual.m_actionBodyHandle != 0u
-                            || !actual.m_associativeVariableFieldsParsed
-                            || actual.m_variableClassVersion
-                                != source.m_variableClassVersion
-                            || actual.m_variableName != source.m_variableName
-                            || actual.m_variableExpression
-                                != source.m_variableExpression
-                            || actual.m_variableEvaluator
-                                != source.m_variableEvaluator
-                            || actual.m_variableDescription
-                                != source.m_variableDescription
-                            || !actual.m_variableValueParsed
-                            || actual.m_variableValueCode
-                                != source.m_variableValueCode
-                            || actual.m_variableValueKind
-                                != source.m_variableValueKind
-                            || actual.m_variableValueInt32
-                                != source.m_variableValueInt32
-                            || actual.m_variableHasT78
-                                != source.m_variableHasT78
-                            || actual.m_variableT78 != source.m_variableT78
-                            || actual.m_variableB290
-                                != source.m_variableB290
-                            || !retainedDoubleEqual(
-                                actual.m_variableValueReal,
-                                source.m_variableValueReal)
-                            || std::signbit(actual.m_variableValueReal)
-                                != std::signbit(source.m_variableValueReal))
-                            return false;
-                        std::uint32_t expectedNetwork = 0u;
-                        return mapHandle(source.m_owningNetworkHandle,
-                                         expectedNetwork)
-                            && actual.m_owningNetworkHandle
-                                == expectedNetwork;
-                    });
-                if (!decoded)
-                    failureReason = "decoded variable fields or owner/reactor links differ";
-                return decoded;
+                return inspectDwgAssociativeVariableBody(
+                    view, shape, body, expectedVariables, expectedNetworks,
+                    expectedDictionaries, seenVariables, seenNetworks,
+                    seenDictionaries, mapHandle, rawNetworkFields,
+                    rawVariableFields, debug, failureReason);
             });
 
         if (!inspected || !namesMatch

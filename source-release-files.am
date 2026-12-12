@@ -235,6 +235,7 @@ EXTRA_DIST = \
     metrics/p5-acds-source-name-dedup-traceability.md \
     metrics/p5-acis-loop-dedup-traceability.md \
     metrics/p5-associative-import-receipt-split-validation.md \
+    metrics/p5-associative-output-visitor-split-validation.md \
     metrics/p5-attdef-scope-split-validation.md \
     metrics/p5-attempt-counted-allocation-dedup-traceability.md \
     metrics/p5-block-group-count-fixture-traceability.md \
