@@ -51,245 +51,11 @@
 #include <utility>
 #include <vector>
 namespace {
-bool tableScalarOverrideOutput(bool binary) {
-    const auto nonce = static_cast<std::uint64_t>(
-        std::chrono::steady_clock::now().time_since_epoch().count());
-    const auto directory = std::filesystem::temp_directory_path()
-        / ("libdxfrw-table-scalar-overrides-" + std::to_string(nonce)
-           + (binary ? "-binary" : "-ascii"));
-    std::filesystem::create_directories(directory);
-    struct Cleanup {
-        std::filesystem::path path;
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove_all(path, ec);
-        }
-    } cleanup{directory};
-
-    dx_data data;
-    dx_iface writer;
-    writer.cData = &data;
-    writer.currentBlock = data.mBlock;
-    DRW_Table table = makeTextTableControl();
-    table.m_tableOverrideFlags = 0x007FFFFFu;
-    table.m_tableRowAlignmentOverrides = {{2, 5, 8}};
-    table.m_tableRowHeightOverrides = {{0.0, 2.5, 3.5}};
-    table.m_tableRowTextStyleHandles = {{0xA901u, 0xA902u, 0xA903u}};
-    const std::array<std::pair<std::uint32_t, const char*>, 3> rowTextStyles{{
-        {0xA901u, "TABLE_TITLE"},
-        {0xA902u, "TABLE_HEADER"},
-        {0xA903u, "TABLE_DATA"}}};
-    for (const auto& style : rowTextStyles) {
-        DRW_Textstyle textStyle;
-        textStyle.handle = style.first;
-        textStyle.name = style.second;
-        data.textStyles.push_back(textStyle);
-    }
-    const auto setRowColorProfile = [](DRW_Table& value) {
-        value.m_tableRowTextColors = {{DRW_DwgCmColor{}, DRW_DwgCmColor{},
-                                       DRW_DwgCmColor{}}};
-        value.m_tableRowTextColors[0].method = 0xC0u;
-        value.m_tableRowTextColors[0].index = 256u;
-        value.m_tableRowTextColors[1].method = 0xC1u;
-        value.m_tableRowTextColors[2].method = 0xC3u;
-        value.m_tableRowTextColors[2].index = 7u;
-        value.m_tableRowFillNone = {{true, false, true}};
-        value.m_tableRowFillColors = {{DRW_DwgCmColor{}, DRW_DwgCmColor{},
-                                       DRW_DwgCmColor{}}};
-        value.m_tableRowFillColors[0].method = 0xC0u;
-        value.m_tableRowFillColors[0].index = 256u;
-        value.m_tableRowFillColors[1].method = 0xC1u;
-        value.m_tableRowFillColors[2].method = 0xC3u;
-        value.m_tableRowFillColors[2].index = 3u;
-        for (DRW_DwgCmColor& color : value.m_tableRowTextColors)
-            color.sourceVersion = DRW::AC1021;
-        for (DRW_DwgCmColor& color : value.m_tableRowFillColors)
-            color.sourceVersion = DRW::AC1021;
-    };
-    setRowColorProfile(table);
-    table.m_content.m_rows[0].m_cells[0].m_overrideFlags = 0x0000000Fu;
-    table.m_content.m_rows[0].m_cells[0].m_textAlignment = 4;
-    table.m_content.m_rows[0].m_cells[0].m_backgroundEnabled = true;
-    table.m_content.m_rows[0].m_cells[0].m_fillColorRgb = 3;
-    table.m_content.m_rows[0].m_cells[0].m_textColorRgb = 4;
-    table.m_content.m_rows[0].m_cells[0].m_borders[0].m_lineWeight = 13;
-    table.m_content.m_rows[0].m_cells[0].m_borders[0].m_visible = false;
-    table.m_content.m_rows[0].m_cells[0].m_borders[0].m_hasDxfVisibility = true;
-    // Exercise selected default values as well as the implicit R2007 header
-    // suppression value. The override mask preserves explicit presence.
-    table.m_titleSuppressed = false;
-    table.m_headerSuppressed = true;
-    table.m_flowDirection = 0;
-    table.m_horizontalCellMargin = 0.0;
-    table.m_verticalCellMargin = 0.0;
-    table.m_borderLineweightOverrideFlags = 131201u;
-    table.m_tableBorderLineweights[0] = 0;
-    table.m_tableBorderLineweights[7] = 65534;
-    table.m_tableBorderLineweights[17] = 211;
-    table.m_hasTableBorderLineweightOverrides[0] = true;
-    table.m_hasTableBorderLineweightOverrides[7] = true;
-    table.m_hasTableBorderLineweightOverrides[17] = true;
-    table.m_borderVisibilityOverrideFlags = 65794u;
-    table.m_tableBorderVisibilities[1] = 0;
-    table.m_tableBorderVisibilities[8] = 1;
-    table.m_tableBorderVisibilities[16] = 0;
-    table.m_hasTableBorderVisibilityOverrides[1] = true;
-    table.m_hasTableBorderVisibilityOverrides[8] = true;
-    table.m_hasTableBorderVisibilityOverrides[16] = true;
-    writer.addTable(table);
-
-    const auto output = directory / "table.dxf";
-    const auto exportCurrent = [&]() {
-        return writer.fileExport(
-            output.string(), DRW::AC1021, binary, &data, false, false,
-            dx_dxfSourceTextPolicy::Compatible,
-            DRW::DxfTextWritePolicy::Compatible,
-            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
-    };
-    const auto checkReadback = [&]() {
-        dx_data readback;
-        dx_iface reader;
-        if (!reader.fileImport(output.string(), &readback, false)
-            || readback.tables.size() != 1u)
-            return false;
-        const DRW_Table& actual = readback.tables.front();
-        return actual.m_tableOverrideFlags == 0x007FFFFFu
-            && !actual.m_titleSuppressed && actual.m_headerSuppressed
-            && actual.m_flowDirection == 0
-            && actual.m_horizontalCellMargin == 0.0
-            && actual.m_verticalCellMargin == 0.0
-            && actual.m_tableRowAlignmentOverrides
-                == std::array<int, 3>{{2, 5, 8}}
-            && actual.m_tableRowHeightOverrides
-                == std::array<double, 3>{{0.0, 2.5, 3.5}}
-            && actual.m_tableRowTextStyleNames
-                == std::array<UTF8STRING, 3>{{"TABLE_TITLE", "TABLE_HEADER",
-                                               "TABLE_DATA"}}
-            && actual.m_tableRowFillNone
-                == std::array<bool, 3>{{true, false, true}}
-            && actual.m_tableRowTextColors[0].method == 0xC0u
-            && actual.m_tableRowTextColors[0].index == 256u
-            && actual.m_tableRowTextColors[1].method == 0xC1u
-            && actual.m_tableRowTextColors[1].index == 0u
-            && actual.m_tableRowTextColors[2].method == 0xC3u
-            && actual.m_tableRowTextColors[2].index == 7u
-            && actual.m_tableRowFillColors[0].method == 0xC0u
-            && actual.m_tableRowFillColors[0].index == 256u
-            && actual.m_tableRowFillColors[1].method == 0xC1u
-            && actual.m_tableRowFillColors[1].index == 0u
-            && actual.m_tableRowFillColors[2].method == 0xC3u
-            && actual.m_tableRowFillColors[2].index == 3u
-            && actual.m_borderLineweightOverrideFlags == 131201u
-            && actual.m_tableBorderLineweights[0] == 0
-            && actual.m_tableBorderLineweights[7] == 65534
-            && actual.m_tableBorderLineweights[17] == 211
-            && actual.m_borderVisibilityOverrideFlags == 65794u
-            && actual.m_tableBorderVisibilities[1] == 0
-            && actual.m_tableBorderVisibilities[8] == 1
-            && actual.m_tableBorderVisibilities[16] == 0
-            && actual.m_content.m_rows[0].m_cells[0].m_textAlignment == 4
-            && actual.m_content.m_rows[0].m_cells[0].m_backgroundEnabled
-            && actual.m_content.m_rows[0].m_cells[0].m_fillColorRgb == 3
-            && actual.m_content.m_rows[0].m_cells[0].m_textColorRgb == 4
-            && actual.m_content.m_rows[0].m_cells[0].m_borders[0].m_lineWeight == 13
-            && !actual.m_content.m_rows[0].m_cells[0].m_borders[0].m_visible;
-    };
-    const auto checkWire = [&]() {
-        std::ifstream stream(output, std::ios::binary);
-        if (!stream)
-            return false;
-        if (binary)
-            stream.seekg(22);
-        std::unique_ptr<dxfReader> dxf = binary
-            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&stream))
-            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&stream));
-        bool inTable = false;
-        std::array<bool, 6> seen{};
-        std::vector<int> alignments;
-        std::vector<int> fillColors;
-        std::vector<int> textColors;
-        std::vector<int> fillEnabled;
-        std::vector<std::string> rowTextStyles;
-        std::vector<double> rowTextHeights;
-        std::vector<std::pair<int, int>> borderLineweights;
-        std::vector<std::pair<int, int>> borderVisibilities;
-        int code = 0;
-        while (dxf->readRec(&code)) {
-            if (code == 0) {
-                const std::string value = dxf->getString();
-                if (inTable)
-                    break;
-                inTable = value == "ACAD_TABLE";
-            } else if (inTable) {
-                switch (code) {
-                case 93:
-                    seen[0] = dxf->getInt32() == 0x7FFFFF;
-                    break;
-                case 70:
-                    seen[1] = dxf->getInt32() == 0;
-                    break;
-                case 40:
-                    seen[2] = dxf->getDouble() == 0.0;
-                    break;
-                case 41:
-                    seen[3] = dxf->getDouble() == 0.0;
-                    break;
-                case 280:
-                    seen[4] = dxf->getInt32() == 0;
-                    break;
-                case 281:
-                    seen[5] = dxf->getInt32() == 1;
-                    break;
-                case 170:
-                    alignments.push_back(dxf->getInt32());
-                    break;
-                case 7:
-                    rowTextStyles.push_back(dxf->getUtf8String());
-                    break;
-                case 140:
-                    rowTextHeights.push_back(dxf->getDouble());
-                    break;
-                case 63:
-                    fillColors.push_back(dxf->getInt32());
-                    break;
-                case 64:
-                    textColors.push_back(dxf->getInt32());
-                    break;
-                case 283:
-                    fillEnabled.push_back(dxf->getInt32());
-                    break;
-                case 274: case 275: case 276: case 277: case 278: case 279:
-                    borderLineweights.emplace_back(code, dxf->getInt32());
-                    break;
-                case 284: case 285: case 286: case 287: case 288: case 289:
-                    borderVisibilities.emplace_back(code, dxf->getInt32());
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-        return inTable && std::all_of(seen.begin(), seen.end(),
-                                      [](bool value) { return value; })
-            && alignments == std::vector<int>({4, 2, 5, 8})
-            && rowTextStyles == std::vector<std::string>(
-                {"TABLE_TITLE", "TABLE_HEADER", "TABLE_DATA"})
-            && rowTextHeights == std::vector<double>({0.0, 2.5, 3.5})
-            && fillColors == std::vector<int>({3, 256, 0, 3})
-            && textColors == std::vector<int>({4, 256, 0, 7})
-            && fillEnabled == std::vector<int>({1, 0, 1, 0})
-            && borderLineweights == std::vector<std::pair<int, int>>(
-                {{279, 13}, {274, 0}, {275, -2}, {279, 211}})
-            && borderVisibilities == std::vector<std::pair<int, int>>(
-                {{289, 0}, {285, 1}, {286, 0}, {288, 1}});
-    };
-    if (!exportCurrent())
-        return fail("TABLE explicit scalar default override output failed");
-    if (!checkWire())
-        return fail("TABLE explicit scalar default override wire order failed");
-    if (!checkReadback())
-        return fail("TABLE explicit scalar default override readback failed");
-
+template <typename Export, typename CheckWire, typename CheckReadback, typename SetColors>
+bool verifyTableScalarOverrideRefusals(
+    dx_data& data, const std::filesystem::path& output,
+    const Export& exportCurrent, const CheckWire& checkWire,
+    const CheckReadback& checkReadback, const SetColors& setRowColorProfile) {
     const std::string sentinel = "preserve-existing-destination";
     {
         std::ofstream stream(output, std::ios::binary | std::ios::trunc);
@@ -545,6 +311,250 @@ bool tableScalarOverrideOutput(bool binary) {
     if (!exportCurrent() || !checkWire() || !checkReadback())
         return fail("TABLE row-height/style corrected retry failed");
     return true;
+}
+
+bool tableScalarOverrideOutput(bool binary) {
+    const auto nonce = static_cast<std::uint64_t>(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto directory = std::filesystem::temp_directory_path()
+        / ("libdxfrw-table-scalar-overrides-" + std::to_string(nonce)
+           + (binary ? "-binary" : "-ascii"));
+    std::filesystem::create_directories(directory);
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() {
+            std::error_code ec;
+            std::filesystem::remove_all(path, ec);
+        }
+    } cleanup{directory};
+
+    dx_data data;
+    dx_iface writer;
+    writer.cData = &data;
+    writer.currentBlock = data.mBlock;
+    DRW_Table table = makeTextTableControl();
+    table.m_tableOverrideFlags = 0x007FFFFFu;
+    table.m_tableRowAlignmentOverrides = {{2, 5, 8}};
+    table.m_tableRowHeightOverrides = {{0.0, 2.5, 3.5}};
+    table.m_tableRowTextStyleHandles = {{0xA901u, 0xA902u, 0xA903u}};
+    const std::array<std::pair<std::uint32_t, const char*>, 3> rowTextStyles{{
+        {0xA901u, "TABLE_TITLE"},
+        {0xA902u, "TABLE_HEADER"},
+        {0xA903u, "TABLE_DATA"}}};
+    for (const auto& style : rowTextStyles) {
+        DRW_Textstyle textStyle;
+        textStyle.handle = style.first;
+        textStyle.name = style.second;
+        data.textStyles.push_back(textStyle);
+    }
+    const auto setRowColorProfile = [](DRW_Table& value) {
+        value.m_tableRowTextColors = {{DRW_DwgCmColor{}, DRW_DwgCmColor{},
+                                       DRW_DwgCmColor{}}};
+        value.m_tableRowTextColors[0].method = 0xC0u;
+        value.m_tableRowTextColors[0].index = 256u;
+        value.m_tableRowTextColors[1].method = 0xC1u;
+        value.m_tableRowTextColors[2].method = 0xC3u;
+        value.m_tableRowTextColors[2].index = 7u;
+        value.m_tableRowFillNone = {{true, false, true}};
+        value.m_tableRowFillColors = {{DRW_DwgCmColor{}, DRW_DwgCmColor{},
+                                       DRW_DwgCmColor{}}};
+        value.m_tableRowFillColors[0].method = 0xC0u;
+        value.m_tableRowFillColors[0].index = 256u;
+        value.m_tableRowFillColors[1].method = 0xC1u;
+        value.m_tableRowFillColors[2].method = 0xC3u;
+        value.m_tableRowFillColors[2].index = 3u;
+        for (DRW_DwgCmColor& color : value.m_tableRowTextColors)
+            color.sourceVersion = DRW::AC1021;
+        for (DRW_DwgCmColor& color : value.m_tableRowFillColors)
+            color.sourceVersion = DRW::AC1021;
+    };
+    setRowColorProfile(table);
+    table.m_content.m_rows[0].m_cells[0].m_overrideFlags = 0x0000000Fu;
+    table.m_content.m_rows[0].m_cells[0].m_textAlignment = 4;
+    table.m_content.m_rows[0].m_cells[0].m_backgroundEnabled = true;
+    table.m_content.m_rows[0].m_cells[0].m_fillColorRgb = 3;
+    table.m_content.m_rows[0].m_cells[0].m_textColorRgb = 4;
+    table.m_content.m_rows[0].m_cells[0].m_borders[0].m_lineWeight = 13;
+    table.m_content.m_rows[0].m_cells[0].m_borders[0].m_visible = false;
+    table.m_content.m_rows[0].m_cells[0].m_borders[0].m_hasDxfVisibility = true;
+    // Exercise selected default values as well as the implicit R2007 header
+    // suppression value. The override mask preserves explicit presence.
+    table.m_titleSuppressed = false;
+    table.m_headerSuppressed = true;
+    table.m_flowDirection = 0;
+    table.m_horizontalCellMargin = 0.0;
+    table.m_verticalCellMargin = 0.0;
+    table.m_borderLineweightOverrideFlags = 131201u;
+    table.m_tableBorderLineweights[0] = 0;
+    table.m_tableBorderLineweights[7] = 65534;
+    table.m_tableBorderLineweights[17] = 211;
+    table.m_hasTableBorderLineweightOverrides[0] = true;
+    table.m_hasTableBorderLineweightOverrides[7] = true;
+    table.m_hasTableBorderLineweightOverrides[17] = true;
+    table.m_borderVisibilityOverrideFlags = 65794u;
+    table.m_tableBorderVisibilities[1] = 0;
+    table.m_tableBorderVisibilities[8] = 1;
+    table.m_tableBorderVisibilities[16] = 0;
+    table.m_hasTableBorderVisibilityOverrides[1] = true;
+    table.m_hasTableBorderVisibilityOverrides[8] = true;
+    table.m_hasTableBorderVisibilityOverrides[16] = true;
+    writer.addTable(table);
+
+    const auto output = directory / "table.dxf";
+    const auto exportCurrent = [&]() {
+        return writer.fileExport(
+            output.string(), DRW::AC1021, binary, &data, false, false,
+            dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::Compatible,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
+    };
+    const auto checkReadback = [&]() {
+        dx_data readback;
+        dx_iface reader;
+        if (!reader.fileImport(output.string(), &readback, false)
+            || readback.tables.size() != 1u)
+            return false;
+        const DRW_Table& actual = readback.tables.front();
+        return actual.m_tableOverrideFlags == 0x007FFFFFu
+            && !actual.m_titleSuppressed && actual.m_headerSuppressed
+            && actual.m_flowDirection == 0
+            && actual.m_horizontalCellMargin == 0.0
+            && actual.m_verticalCellMargin == 0.0
+            && actual.m_tableRowAlignmentOverrides
+                == std::array<int, 3>{{2, 5, 8}}
+            && actual.m_tableRowHeightOverrides
+                == std::array<double, 3>{{0.0, 2.5, 3.5}}
+            && actual.m_tableRowTextStyleNames
+                == std::array<UTF8STRING, 3>{{"TABLE_TITLE", "TABLE_HEADER",
+                                               "TABLE_DATA"}}
+            && actual.m_tableRowFillNone
+                == std::array<bool, 3>{{true, false, true}}
+            && actual.m_tableRowTextColors[0].method == 0xC0u
+            && actual.m_tableRowTextColors[0].index == 256u
+            && actual.m_tableRowTextColors[1].method == 0xC1u
+            && actual.m_tableRowTextColors[1].index == 0u
+            && actual.m_tableRowTextColors[2].method == 0xC3u
+            && actual.m_tableRowTextColors[2].index == 7u
+            && actual.m_tableRowFillColors[0].method == 0xC0u
+            && actual.m_tableRowFillColors[0].index == 256u
+            && actual.m_tableRowFillColors[1].method == 0xC1u
+            && actual.m_tableRowFillColors[1].index == 0u
+            && actual.m_tableRowFillColors[2].method == 0xC3u
+            && actual.m_tableRowFillColors[2].index == 3u
+            && actual.m_borderLineweightOverrideFlags == 131201u
+            && actual.m_tableBorderLineweights[0] == 0
+            && actual.m_tableBorderLineweights[7] == 65534
+            && actual.m_tableBorderLineweights[17] == 211
+            && actual.m_borderVisibilityOverrideFlags == 65794u
+            && actual.m_tableBorderVisibilities[1] == 0
+            && actual.m_tableBorderVisibilities[8] == 1
+            && actual.m_tableBorderVisibilities[16] == 0
+            && actual.m_content.m_rows[0].m_cells[0].m_textAlignment == 4
+            && actual.m_content.m_rows[0].m_cells[0].m_backgroundEnabled
+            && actual.m_content.m_rows[0].m_cells[0].m_fillColorRgb == 3
+            && actual.m_content.m_rows[0].m_cells[0].m_textColorRgb == 4
+            && actual.m_content.m_rows[0].m_cells[0].m_borders[0].m_lineWeight == 13
+            && !actual.m_content.m_rows[0].m_cells[0].m_borders[0].m_visible;
+    };
+    const auto checkWire = [&]() {
+        std::ifstream stream(output, std::ios::binary);
+        if (!stream)
+            return false;
+        if (binary)
+            stream.seekg(22);
+        std::unique_ptr<dxfReader> dxf = binary
+            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&stream))
+            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&stream));
+        bool inTable = false;
+        std::array<bool, 6> seen{};
+        std::vector<int> alignments;
+        std::vector<int> fillColors;
+        std::vector<int> textColors;
+        std::vector<int> fillEnabled;
+        std::vector<std::string> rowTextStyles;
+        std::vector<double> rowTextHeights;
+        std::vector<std::pair<int, int>> borderLineweights;
+        std::vector<std::pair<int, int>> borderVisibilities;
+        int code = 0;
+        while (dxf->readRec(&code)) {
+            if (code == 0) {
+                const std::string value = dxf->getString();
+                if (inTable)
+                    break;
+                inTable = value == "ACAD_TABLE";
+            } else if (inTable) {
+                switch (code) {
+                case 93:
+                    seen[0] = dxf->getInt32() == 0x7FFFFF;
+                    break;
+                case 70:
+                    seen[1] = dxf->getInt32() == 0;
+                    break;
+                case 40:
+                    seen[2] = dxf->getDouble() == 0.0;
+                    break;
+                case 41:
+                    seen[3] = dxf->getDouble() == 0.0;
+                    break;
+                case 280:
+                    seen[4] = dxf->getInt32() == 0;
+                    break;
+                case 281:
+                    seen[5] = dxf->getInt32() == 1;
+                    break;
+                case 170:
+                    alignments.push_back(dxf->getInt32());
+                    break;
+                case 7:
+                    rowTextStyles.push_back(dxf->getUtf8String());
+                    break;
+                case 140:
+                    rowTextHeights.push_back(dxf->getDouble());
+                    break;
+                case 63:
+                    fillColors.push_back(dxf->getInt32());
+                    break;
+                case 64:
+                    textColors.push_back(dxf->getInt32());
+                    break;
+                case 283:
+                    fillEnabled.push_back(dxf->getInt32());
+                    break;
+                case 274: case 275: case 276: case 277: case 278: case 279:
+                    borderLineweights.emplace_back(code, dxf->getInt32());
+                    break;
+                case 284: case 285: case 286: case 287: case 288: case 289:
+                    borderVisibilities.emplace_back(code, dxf->getInt32());
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        return inTable && std::all_of(seen.begin(), seen.end(),
+                                      [](bool value) { return value; })
+            && alignments == std::vector<int>({4, 2, 5, 8})
+            && rowTextStyles == std::vector<std::string>(
+                {"TABLE_TITLE", "TABLE_HEADER", "TABLE_DATA"})
+            && rowTextHeights == std::vector<double>({0.0, 2.5, 3.5})
+            && fillColors == std::vector<int>({3, 256, 0, 3})
+            && textColors == std::vector<int>({4, 256, 0, 7})
+            && fillEnabled == std::vector<int>({1, 0, 1, 0})
+            && borderLineweights == std::vector<std::pair<int, int>>(
+                {{279, 13}, {274, 0}, {275, -2}, {279, 211}})
+            && borderVisibilities == std::vector<std::pair<int, int>>(
+                {{289, 0}, {285, 1}, {286, 0}, {288, 1}});
+    };
+    if (!exportCurrent())
+        return fail("TABLE explicit scalar default override output failed");
+    if (!checkWire())
+        return fail("TABLE explicit scalar default override wire order failed");
+    if (!checkReadback())
+        return fail("TABLE explicit scalar default override readback failed");
+
+    return verifyTableScalarOverrideRefusals(
+        data, output, exportCurrent, checkWire, checkReadback,
+        setRowColorProfile);
 }
 
 std::string generatedDwgTableProxyGraphic() {
