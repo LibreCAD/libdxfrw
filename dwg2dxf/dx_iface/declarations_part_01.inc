@@ -23,6 +23,21 @@
     static bool validateDwgAssociativeCompletePreflight(dx_data*,bool);
     template<typename Report> bool validateDxfExportModelDocPreflight(
         dx_data*,DRW::Version,DxfExportPreflightState&,const Report&);
+    void resetDxfExportStyleAndSortState();
+    void resetDxfExportGraphPreparationState();
+    bool validateDxfExportGraphAfterSun(
+        DRW::Version v, bool binary, bool debug, bool requireResolvedOwners,
+        dx_dwgReadCompletenessPolicy readCompletenessPolicy,
+        DRW::DxfTextWritePolicy targetTextPolicy,
+        dx_dxfProxyGraphicsPolicy proxyGraphicsPolicy,
+        DxfExportPreflightState& preflightState,
+        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
+        std::vector<std::uint32_t>& sunDictionaryHandles,
+        std::string& sunGraphFailure);
+    bool validateDxfMLeaderReferenceGraph(DRW::Version v, bool debug,
+                                          bool requireResolvedOwners);
+    bool validateDxfMLineReferenceGraph(bool debug, bool requireResolvedOwners);
     bool prepareDxfExportPreflight(
         dx_data* data, DRW::Version version, bool binary, bool debug,
         bool requireResolvedOwners,

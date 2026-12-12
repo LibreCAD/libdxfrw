@@ -1168,6 +1168,657 @@ bool dx_iface::prepareDxfExportOutputAndWrite(
     return success;
 }
 
+void dx_iface::resetDxfExportStyleAndSortState() {
+    m_sourceTextAdmission = {};
+    m_tableFallbacks.clear();
+    m_emittedTableHandles.clear();
+    m_tableStylesToEmit.clear();
+    m_tableStyleDictionaryHandles.clear();
+    m_dwgTableStyleOutputSources.clear();
+    m_dwgTableStyleDictionarySources.clear();
+    m_dwgTableStyleCellMapDictionarySources.clear();
+    m_dwgTableStyleCellMapSources.clear();
+    m_dwgTableStyleNamedObjectDictionarySource = DRW_Dictionary{};
+    m_dwgTableStyleRootSourceCaptured = false;
+    m_dwgTableStyleOutputSourceOwner = nullptr;
+    m_dwgTableStyleOutputSourceVersion = DRW::UNKNOWNV;
+    m_dwgTableStyleOutputSourceGeneration = 0u;
+    m_dwgTableStylesInspected = false;
+    m_dwgAerialTableStyleTablesInspected = false;
+    m_dwgDictionaryDefaultOutputSources.clear();
+    m_dwgDictionaryDefaultOutputSourceOwner = nullptr;
+    m_dwgDictionaryDefaultOutputSourceVersion = DRW::UNKNOWNV;
+    m_dwgDictionaryDefaultOutputGeneration = 0u;
+    m_dwgDictionaryDefaultOutputInspected = false;
+    m_ac1027DefaultLayerInspected = false;
+    m_ac1024DefaultLayersInspected = false;
+    m_sortDictionaryHandles.clear();
+    m_sortOwnerHandles.clear();
+    m_sortDictionaryOutputs.clear();
+    m_sortEmissionTables.clear();
+    m_dwgSortEntsOutputSources.clear();
+    m_dwgOmittedSortEntsOutputSources.clear();
+    m_dwgSortEntsOutputSourceOwner = nullptr;
+    m_dwgSortEntsOutputGeneration = 0u;
+    m_dwgSortEntsOutputInspected = false;
+}
+
+void dx_iface::resetDxfExportGraphPreparationState() {
+    m_acdsHistoryObjects.clear();
+    m_acdsDxfHistoryObjects.clear();
+    m_acdsDxfHistoryClasses.clear();
+    m_acdsDxfHistoryReceipt = {};
+    m_acdsDxfHistoryInspected = false;
+    m_acdsDxfHistoryGeneration = 0u;
+    m_acdsTypedHistoryObjects.clear();
+    m_acdsTypedEvaluationGraphs.clear();
+    m_acdsMaterialHandles.clear();
+    m_dxfMaterialHandles.clear();
+    m_dxfMaterialWriteSources.clear();
+    m_customDxfDictionaryVarHandles.clear();m_dxfDictionaryVars.clear();m_dxfDictionaryVarOwner=nullptr;m_dxfDictionaryVarsInspected=false;
+    m_dxfScales.clear(); m_dxfScaleState.dictionaries.clear(); m_dxfScaleState.owner=nullptr; m_dxfScalesInspected=false;
+    m_dxfMLineStyles.clear(); m_dxfMLineStyleState={}; m_dxfMLineStylesInspected=false;
+    m_dxfMLeaderStyles.clear(); m_dwgMLeaderStyleOutputSources.clear();
+    m_dwgMLeaderStyleOutputOwner=nullptr;
+    m_dwgMLeaderStyleOutputGeneration=0u;
+    m_dwgMLeaderStylesInspected=false;
+    m_dwgAerialMLeaderProofRequired=false;
+    m_dwgAerialMLeaderTablesInspected=false;
+    m_dwgMLineStyleOutputSources.clear();
+    m_dwgMLineStyleOutputOwner=nullptr;
+    m_dwgMLineStyleOutputGeneration=0u;
+    m_dwgMLineStylesInspected=false;
+    m_dwgLayoutOutputSources.clear();
+    m_dwgNodDictionaryOutputSources.clear();
+    m_dwgLayoutOutputDictionary = DRW_Dictionary{};
+    m_dwgLayoutOutputNod = DRW_Dictionary{};
+    m_dwgLayoutOutputNodComplete = false;
+    m_dwgLayoutOutputNodHandle = 0u;
+    m_dwgLayoutOutputNodHardOwner = 0;
+    m_dwgLayoutOutputNodEntry = {};
+    m_dwgLayoutOutputOwner = nullptr;
+    m_dwgLayoutOutputGeneration = 0u;
+    m_dwgLayoutOutputSourceVersion = DRW::UNKNOWNV;
+    m_dwgLayoutsObjectsInspected = false;
+    m_dwgLayoutBlocksInspected = false;
+    m_legacyLayoutBlocksInspected = false;
+    m_dwgLayerStateOutputSource = {};
+    m_dwgLayerStateOutputOwner = nullptr;
+    m_dwgLayerStateOutputGeneration = 0u;
+    m_dwgLayerStateOutputSourceVersion = DRW::UNKNOWNV;
+    m_dwgLayerStateOutputPrepared = false;
+    m_dwgLayerStateOutputInspected = false;
+    m_dwgLayerStateAppIdTableInspected = false;
+    m_dwgLayerStateNestedInspected = false;
+    m_dxfMLeaderStyleState={}; m_dxfMLeaderStylesInspected=false;
+    m_dxfMLineLinetypes.clear();m_dxfMLineAppIds.clear();m_dxfMLineLinetypesInspected=false;m_dxfMLineLinetypeCount=0u;
+    m_dxfMaterialWriteDictionaries.clear();
+    m_dxfMaterialWriteReceipt = {};
+    m_dxfMaterialWriteInspected = false;
+    m_dwgAerialByBlockMaterialInspected = false;
+    m_dwgAerialGlobalMaterialEedTablesInspected = false;
+    m_dwgAerialGlobalMaterialEedObjectsInspected = false;
+    m_dxfMaterialWriteRequired = false;
+    m_backgroundHandlesToWrite.clear();
+    m_sunHandlesToWrite.clear();
+    m_liveSectionHandlesToWrite.clear();
+    m_spatialFilterHandlesToWrite.clear();
+    m_pointCloudExDictionaryHandle = 0u;
+    m_pointCloudExDefinitionHandles.clear();
+    m_pointCloudExReactorHandles.clear();
+    m_pointCloudClassicDictionaryHandle = 0u;
+    m_pointCloudClassicRootKey.clear();
+    m_pointCloudClassicDefinitionHandles.clear();
+    m_pointCloudClassicReactorHandles.clear();
+}
+
+bool dx_iface::validateDxfExportGraphAfterSun(
+        DRW::Version v, bool binary, bool debug, bool requireResolvedOwners,
+        dx_dwgReadCompletenessPolicy readCompletenessPolicy,
+        DRW::DxfTextWritePolicy targetTextPolicy,
+        dx_dxfProxyGraphicsPolicy proxyGraphicsPolicy,
+        DxfExportPreflightState& preflightState,
+        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
+        std::vector<std::uint32_t>& sunDictionaryHandles,
+        std::string& sunGraphFailure) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    if (!collectSunOwnerGraph(*cData, v, m_sunHandlesToWrite,
+                              sunDictionaryHandles,
+                              sunGraphFailure)) {
+        reportPreflightFailure("SUN owner graph closure: " + sunGraphFailure);
+        return false;
+    }
+    for (const std::uint32_t handle : sunDictionaryHandles) {
+        if (std::find(m_extensionDictionaryHandles.begin(),
+                      m_extensionDictionaryHandles.end(), handle)
+            == m_extensionDictionaryHandles.end())
+            m_extensionDictionaryHandles.push_back(handle);
+    }
+    for (const DRW_Vport& vport : cData->VPorts) {
+        if (vport.m_sunHandle != 0
+            && std::find(m_sunHandlesToWrite.begin(),
+                         m_sunHandlesToWrite.end(), vport.m_sunHandle)
+                == m_sunHandlesToWrite.end()) {
+            reportPreflightFailure("VPORT 361 SUN target is not in the validated owner graph");
+            return false;
+        }
+        const bool hasShadePlotFields = vport.hasDxfShadePlotMode
+            || vport.shadePlotMode != 0 || vport.hasDxfShadePlotHandle
+            || vport.shadePlotHandle != 0;
+        if (hasShadePlotFields && v < DRW::AC1021) {
+            reportPreflightFailure(
+                "VPORT shade-plot fields require a conservative AC1021+ target");
+            return false;
+        }
+        if (vport.shadePlotMode < 0 || vport.shadePlotMode > 3) {
+            reportPreflightFailure(
+                "VPORT modern shade-plot modes lack a qualified target graph");
+            return false;
+        }
+        if (vport.shadePlotHandle != 0) {
+            reportPreflightFailure(
+                "VPORT code-333 shade target lacks a qualified object closure");
+            return false;
+        }
+    }
+    if (!dxfProxyGraphicsPolicyPreserved(
+            cData, v, proxyGraphicsPolicy))
+        return false;
+    if (!dxfDataLinkOutputGraphClosed(
+            cData, debug, requireResolvedOwners))
+        return false;
+    if (!validateDxfOutputCaptureProfiles(
+            cData, v, debug, requireResolvedOwners))
+        return false;
+    const bool hasCellStyleMapCarriers =
+        !cData->cellStyleMaps.empty() || !cData->rawCellStyleMaps.empty();
+    if (hasCellStyleMapCarriers
+        && cData->sourceFormat != dx_source_format::DXF
+        && cData->sourceFormat != dx_source_format::DWG) {
+        reportPreflightFailure(
+            "CELLSTYLEMAP output requires a qualified DXF or DWG source");
+        return false;
+    }
+    if (hasCellStyleMapCarriers
+        && cData->sourceFormat == dx_source_format::DXF
+        && (cData->sourceVersion == DRW::UNKNOWNV
+            || cData->sourceVersion != v
+            || !cData->dxfReadOutcome.attempted
+            || !cData->dxfReadOutcome.readReturned
+            || !cData->dxfReadOutcome.operationSucceeded
+            || cData->dxfReadOutcome.sourceVersion != cData->sourceVersion)) {
+        reportPreflightFailure(
+            "DXF-origin CELLSTYLEMAP replay requires the successful exact source version");
+        return false;
+    }
+    if (cData->rawDictionaryDefaultCaptureFailed
+        || cData->dictionaryDefaultImport.captureFailed
+        || cData->dictionaryDefaultImport.resourceLimitExceeded) {
+        reportPreflightFailure(
+            "DICTIONARYWDFLT/PLACEHOLDER raw carrier capture incomplete or over budget");
+        return false;
+    }
+    if (!validateDxfExportCoreGraphPreflight(
+            cData, v, debug, requireResolvedOwners, preflightState))
+        return false;
+    if (!prepareDxfExportOutputRootProfile(
+            cData, v, debug, requireResolvedOwners, preflightState))
+        return false;
+    if (!prepareDxfExportNamedObjectGraph(
+            cData, v, binary, debug, requireResolvedOwners,
+            readCompletenessPolicy, targetTextPolicy, preflightState,
+            selectedBlockRecordXdicts, backgroundRootEntries))
+        return false;
+    if (preflightState.validateMLineStyles
+        && m_extensionMLineStyleHandles.size() != cData->mLineStyles.size()) {
+        reportPreflightFailure(
+            "MLINESTYLE records are not fully reachable from the validated object graph");
+        return false;
+    }
+    if (preflightState.validateMLeaderStyles
+        && m_extensionMLeaderStyleHandles.size() != cData->mLeaderStyles.size()) {
+        reportPreflightFailure(
+            "MLEADERSTYLE records are not fully reachable from the validated object graph");
+        return false;
+    }
+    return true;
+}
+
+bool dx_iface::validateDxfMLeaderReferenceGraph(
+        DRW::Version v, bool debug, bool requireResolvedOwners) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    try {
+        std::unordered_map<std::uint32_t, std::size_t> lineTypeTargets;
+        std::unordered_map<std::uint32_t, std::size_t> textStyleTargets;
+        std::unordered_map<std::uint32_t, std::size_t> mleaderStyleTargets;
+        std::unordered_map<std::uint32_t, std::string> blockRecordTargets;
+        struct AttDefTarget {
+            std::size_t count{0};
+            std::uint32_t owner{0};
+        };
+        struct MLeaderOwner {
+            const DRW_MLeader* entity{nullptr};
+            const dx_ifaceBlock* containingBlock{nullptr};
+        };
+        std::unordered_map<std::uint32_t, AttDefTarget> attDefTargets;
+        std::unordered_map<std::uint32_t, std::size_t> otherTargets;
+        std::vector<MLeaderOwner> mleaderEntities;
+        const auto countTarget = [](auto& targets, std::uint32_t handle) {
+            if (handle != 0 && handle != DRW::NoHandle)
+                ++targets[handle];
+        };
+        for (const DRW_LType& lineType : cData->lineTypes)
+            countTarget(lineTypeTargets, lineType.handle);
+        for (const DRW_Textstyle& textStyle : cData->textStyles)
+            countTarget(textStyleTargets, textStyle.handle);
+        for (const DRW_MLeaderStyle& style : cData->mLeaderStyles)
+            countTarget(mleaderStyleTargets, style.handle);
+
+        const auto countOtherTableHandles = [&otherTargets](
+                const auto& records) {
+            for (const auto& record : records)
+                if (record.handle != 0 && record.handle != DRW::NoHandle)
+                    ++otherTargets[record.handle];
+        };
+        countOtherTableHandles(cData->layers);
+        countOtherTableHandles(cData->dimStyles);
+        countOtherTableHandles(cData->VPorts);
+        countOtherTableHandles(cData->views);
+        countOtherTableHandles(cData->ucsList);
+        countOtherTableHandles(cData->appIds);
+        countOtherTableHandles(cData->dictionaries);
+        countOtherTableHandles(cData->plotSettings);
+        countOtherTableHandles(cData->sortEntsTables);
+        countOtherTableHandles(cData->tables);
+        countOtherTableHandles(cData->fields);
+        countOtherTableHandles(cData->fieldLists);
+        countOtherTableHandles(cData->dictionaryWithDefaults);
+        countOtherTableHandles(cData->placeholders);
+        countOtherTableHandles(cData->mLineStyles);
+        countOtherTableHandles(cData->tableStyles);
+        countOtherTableHandles(cData->detailViewStyles);
+        countOtherTableHandles(cData->sectionViewStyles);
+        countOtherTableHandles(cData->scales);
+        countOtherTableHandles(cData->dictionaryVars);
+        countOtherTableHandles(cData->xRecords);
+        countOtherTableHandles(cData->materials);
+        countOtherTableHandles(cData->backgrounds);
+        countOtherTableHandles(cData->suns);
+        countOtherTableHandles(cData->visualStyles);
+        countOtherTableHandles(cData->proxyObjects);
+        if (cData->namedObjectDictionary.handle != 0
+            && cData->namedObjectDictionary.handle != DRW::NoHandle)
+            ++otherTargets[cData->namedObjectDictionary.handle];
+
+        const auto collectEntityTargets = [&] (
+                const std::list<DRW_Entity*>& entities,
+                const dx_ifaceBlock* containingBlock) {
+            for (const DRW_Entity* entity : entities) {
+                if (entity == nullptr)
+                    continue;
+                if (entity->eType == DRW::ATTDEF) {
+                    const auto* attDef =
+                        dynamic_cast<const DRW_Attdef*>(entity);
+                    if (attDef != nullptr && attDef->handle != 0
+                        && attDef->handle != DRW::NoHandle) {
+                        AttDefTarget& target =
+                            attDefTargets[attDef->handle];
+                        if (target.count == 0)
+                            target.owner = attDef->parentHandle;
+                        ++target.count;
+                    }
+                } else {
+                    countTarget(otherTargets, entity->handle);
+                }
+                if (entity->eType == DRW::MLEADER) {
+                    const auto* mleader =
+                        dynamic_cast<const DRW_MLeader*>(entity);
+                    if (mleader == nullptr)
+                        return false;
+                    mleaderEntities.push_back(
+                        {mleader, containingBlock});
+                }
+            }
+            return true;
+        };
+        if ((cData->mBlock != nullptr
+                && !collectEntityTargets(
+                    cData->mBlock->ent, cData->mBlock))) {
+            reportPreflightFailure(
+                "MLEADER entity typed identity inventory");
+            return false;
+        }
+        for (const dx_ifaceBlock* block : cData->blocks) {
+            if (block != nullptr
+                && !collectEntityTargets(block->ent, block)) {
+                reportPreflightFailure(
+                    "MLEADER entity typed identity inventory");
+                return false;
+            }
+        }
+
+        // BLOCK_RECORD callbacks are authoritative. A BLOCK wrapper's
+        // parentHandle is only the adapter's identity alias when that
+        // table callback is absent; matching aliases do not create a
+        // second target, while duplicate wrappers remain ambiguous.
+        for (const DRW_Block_Record& record : cData->blockRecords) {
+            if (record.handle == 0 || record.handle == DRW::NoHandle
+                || record.name.empty()
+                || !blockRecordTargets.emplace(
+                    record.handle, record.name).second) {
+                reportPreflightFailure(
+                    "MLEADERSTYLE BLOCK_RECORD target inventory is ambiguous");
+                return false;
+            }
+        }
+        std::unordered_set<std::uint32_t> wrapperOnlyBlockHandles;
+        for (const dx_ifaceBlock* block : cData->blocks) {
+            if (block == nullptr || block->parentHandle == 0
+                || block->parentHandle == DRW::NoHandle)
+                continue;
+            if (block->name.empty()) {
+                reportPreflightFailure(
+                    "MLEADERSTYLE BLOCK wrapper target has no name");
+                return false;
+            }
+            const auto explicitRecord =
+                blockRecordTargets.find(block->parentHandle);
+            if (explicitRecord != blockRecordTargets.end()) {
+                if (layoutSymbolKey(explicitRecord->second)
+                    != layoutSymbolKey(block->name)) {
+                    reportPreflightFailure(
+                        "MLEADERSTYLE BLOCK_RECORD alias has conflicting names");
+                    return false;
+                }
+                continue;
+            }
+            if (!wrapperOnlyBlockHandles.insert(block->parentHandle).second
+                || !blockRecordTargets.emplace(
+                    block->parentHandle, block->name).second) {
+                reportPreflightFailure(
+                    "MLEADERSTYLE BLOCK wrapper target is ambiguous");
+                return false;
+            }
+        }
+
+        const auto hasUniqueTarget = [&lineTypeTargets, &textStyleTargets,
+                                      &mleaderStyleTargets,
+                                      &blockRecordTargets, &attDefTargets,
+                                      &otherTargets](
+                std::uint32_t handle, int expectedKind) {
+            if (handle == 0)
+                return true;
+            const std::size_t lineTypes = lineTypeTargets.count(handle) != 0
+                ? lineTypeTargets.at(handle) : 0u;
+            const std::size_t textStyles = textStyleTargets.count(handle) != 0
+                ? textStyleTargets.at(handle) : 0u;
+            const std::size_t mleaderStyles =
+                mleaderStyleTargets.count(handle) != 0
+                    ? mleaderStyleTargets.at(handle) : 0u;
+            const std::size_t blockRecords =
+                blockRecordTargets.count(handle) != 0 ? 1u : 0u;
+            const auto attDef = attDefTargets.find(handle);
+            const std::size_t attDefs = attDef != attDefTargets.end()
+                ? attDef->second.count : 0u;
+            const std::size_t others = otherTargets.count(handle) != 0
+                ? otherTargets.at(handle) : 0u;
+            const std::size_t total = lineTypes + textStyles
+                + mleaderStyles + blockRecords + attDefs + others;
+            const std::size_t expected = expectedKind == 0 ? lineTypes
+                : expectedKind == 1 ? blockRecords
+                : expectedKind == 2 ? textStyles : mleaderStyles;
+            return total == 1u && expected == 1u;
+        };
+        for (const DRW_MLeaderStyle& style : cData->mLeaderStyles) {
+            if (!hasUniqueTarget(style.leaderLineTypeHandle.ref, 0)
+                || !hasUniqueTarget(style.arrowHeadBlockHandle.ref, 1)
+                || !hasUniqueTarget(style.textStyleHandle.ref, 2)
+                || !hasUniqueTarget(style.blockHandle.ref, 1)) {
+                reportPreflightFailure(
+                    "MLEADERSTYLE property reference has a dangling, ambiguous, or wrong-kind target");
+                return false;
+            }
+        }
+
+        const auto hasUniqueAttDefTarget = [&attDefTargets,
+                                             &lineTypeTargets,
+                                             &textStyleTargets,
+                                             &mleaderStyleTargets,
+                                             &blockRecordTargets,
+                                             &otherTargets](
+                std::uint32_t handle, std::uint32_t expectedOwner) {
+            if (handle == 0 || expectedOwner == 0)
+                return false;
+            const auto target = attDefTargets.find(handle);
+            if (target == attDefTargets.end() || target->second.count != 1u
+                || target->second.owner != expectedOwner)
+                return false;
+            const std::size_t otherKinds =
+                (lineTypeTargets.count(handle) != 0
+                    ? lineTypeTargets.at(handle) : 0u)
+                + (textStyleTargets.count(handle) != 0
+                    ? textStyleTargets.at(handle) : 0u)
+                + (mleaderStyleTargets.count(handle) != 0
+                    ? mleaderStyleTargets.at(handle) : 0u)
+                + (blockRecordTargets.count(handle) != 0 ? 1u : 0u)
+                + (otherTargets.count(handle) != 0
+                    ? otherTargets.at(handle) : 0u);
+            return otherKinds == 0u;
+        };
+        std::string mleaderReferenceFailure;
+        const auto validateMLeaderEntities =
+            [this, &blockRecordTargets, &mleaderStyleTargets,
+             &hasUniqueTarget,
+             &hasUniqueAttDefTarget, &mleaderReferenceFailure, v](
+                const std::vector<MLeaderOwner>& entities) {
+            const auto reject = [&mleaderReferenceFailure](
+                    const char* reason) {
+                mleaderReferenceFailure = reason;
+                return false;
+            };
+            const auto isRootedStyle = [this](
+                    std::uint32_t handle) {
+                return std::find(m_extensionMLeaderStyleHandles.begin(),
+                                 m_extensionMLeaderStyleHandles.end(),
+                                 handle)
+                    != m_extensionMLeaderStyleHandles.end();
+            };
+            const auto expectedContainingOwner =
+                [this, &blockRecordTargets](const MLeaderOwner& owned) {
+                if (owned.containingBlock == nullptr)
+                    return std::uint32_t{0};
+                if (owned.containingBlock != cData->mBlock)
+                    return owned.containingBlock->parentHandle;
+                const std::string expectedName =
+                    owned.entity != nullptr
+                        && owned.entity->space == DRW::PaperSpace
+                    ? "*PAPER_SPACE" : "*MODEL_SPACE";
+                std::uint32_t owner = 0;
+                std::size_t matches = 0;
+                for (const auto& target : blockRecordTargets) {
+                    if (layoutSymbolKey(target.second) == expectedName) {
+                        owner = target.first;
+                        ++matches;
+                    }
+                }
+                return matches == 1u ? owner : std::uint32_t{0};
+            };
+            for (const MLeaderOwner& owned : entities) {
+                const DRW_MLeader* entity = owned.entity;
+                if (entity == nullptr || entity->styleHandle.ref == 0
+                    || !hasUniqueTarget(entity->styleHandle.ref, 3)
+                    || mleaderStyleTargets.count(entity->styleHandle.ref)
+                        != 1u
+                    || !isRootedStyle(entity->styleHandle.ref))
+                    return reject(
+                        "style group-340 target is missing, wrong-kind, ambiguous, or unrooted");
+                const std::uint32_t owner = entity->parentHandle;
+                const std::uint32_t expectedOwner =
+                    expectedContainingOwner(owned);
+                if (owner == 0 || owner == DRW::NoHandle
+                    || blockRecordTargets.count(owner) != 1u
+                    || expectedOwner == 0
+                    || expectedOwner == DRW::NoHandle
+                    || owner != expectedOwner)
+                    return reject(
+                        "entity group-330 owner does not match its containing BLOCK_RECORD");
+                const auto validateOptional = [&hasUniqueTarget](
+                        std::uint32_t handle, int expectedKind) {
+                    return handle == 0
+                        || hasUniqueTarget(handle, expectedKind);
+                };
+                if (!validateOptional(
+                        entity->leaderLineTypeHandle.ref, 0)
+                    || !validateOptional(entity->arrowHeadHandle.ref, 1)
+                    || !validateOptional(
+                        entity->styleTextStyleHandle.ref, 2)
+                    || !validateOptional(entity->styleBlockHandle.ref, 1))
+                    return reject(
+                        "entity groups 341-344 contain a dangling, ambiguous, or wrong-kind target");
+                if ((!entity->context.hasTextContents
+                        && entity->context.textStyleHandle.ref != 0)
+                    || !validateOptional(
+                        entity->context.textStyleHandle.ref, 2)
+                    || (!entity->context.hasContentsBlock
+                        && entity->context.blockTableRecordHandle.ref != 0)
+                    || !validateOptional(
+                        entity->context.blockTableRecordHandle.ref, 1))
+                    return reject(
+                        "context group-340/341 target is absent from its content branch or has the wrong kind");
+                for (const DRW_MLeaderRoot& root : entity->context.roots) {
+                    for (const DRW_MLeaderLeaderLine& line :
+                         root.leaderLines) {
+                        if (!validateOptional(
+                                line.lineTypeHandle.ref, 0)
+                            || !validateOptional(line.arrowHandle.ref, 1))
+                            return reject(
+                                "leader-line group-340/341 target has the wrong kind or is not unique");
+                    }
+                }
+                if (v > DRW::AC1021
+                    && (!entity->arrowHeads.empty()
+                        || !entity->blockLabels.empty()))
+                    return reject(
+                        "AC1021 legacy reference arrays cannot be represented by the selected target version");
+                if (v <= DRW::AC1021) {
+                    for (const DRW_MLeader::ArrowHeadEntry& entry :
+                         entity->arrowHeads) {
+                        if (!validateOptional(entry.handle.ref, 1))
+                            return reject(
+                                "legacy arrowhead group-345 target is not a unique BLOCK_RECORD");
+                    }
+                    if (!entity->blockLabels.empty()
+                        && !entity->context.hasContentsBlock)
+                        return reject(
+                            "legacy block-label array has no block content context");
+                    for (const DRW_MLeader::BlockLabelEntry& entry :
+                         entity->blockLabels) {
+                        if (!hasUniqueAttDefTarget(
+                                entry.attDefHandle.ref,
+                                entity->context.blockTableRecordHandle.ref))
+                            return reject(
+                                "legacy block-label group-330 target is not a unique ATTDEF in the content BLOCK_RECORD");
+                    }
+                }
+            }
+            return true;
+        };
+        if (!validateMLeaderEntities(mleaderEntities)) {
+            reportPreflightFailure(std::string(
+                "MLEADER entity owner/reference graph closure: ")
+                + mleaderReferenceFailure);
+            return false;
+        }
+    } catch (...) {
+        reportPreflightFailure(
+            "MLEADERSTYLE property-reference inventory allocation");
+        return false;
+    }
+    return true;
+}
+
+bool dx_iface::validateDxfMLineReferenceGraph(
+        bool debug, bool requireResolvedOwners) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    try {
+        std::unordered_map<std::uint32_t, const DRW_MLineStyle*> styles;
+        styles.reserve(cData->mLineStyles.size());
+        for (const DRW_MLineStyle& style : cData->mLineStyles) {
+            if (!styles.emplace(style.handle, &style).second) {
+                reportPreflightFailure(
+                    "MLINE style handle is ambiguous");
+                return false;
+            }
+        }
+        std::unordered_set<std::uint32_t> reachableStyles;
+        reachableStyles.reserve(m_extensionMLineStyleHandles.size());
+        reachableStyles.insert(m_extensionMLineStyleHandles.begin(),
+                               m_extensionMLineStyleHandles.end());
+        const auto validateMLineEntities = [this, &styles,
+                                            &reachableStyles](
+                const std::list<DRW_Entity*>& entities) {
+            for (const DRW_Entity* entity : entities) {
+                if (entity == nullptr || entity->eType != DRW::MLINE)
+                    continue;
+                const auto* mline = dynamic_cast<const DRW_MLine*>(entity);
+                if (mline == nullptr || mline->styleHandle == 0
+                    || mline->styleHandle == DRW::NoHandle)
+                    return false;
+                const auto style = styles.find(mline->styleHandle);
+                if (style==styles.end()) return false;
+                const auto source=m_dxfMLineStyles.find(mline->styleHandle);
+                const bool selectedCountProjection=source!=m_dxfMLineStyles.end()
+                    && source->second.countChanged && mline->numLines!=style->second->elements.size();
+                if (reachableStyles.count(mline->styleHandle) != 1u
+                    || (mline->numLines != style->second->elements.size() && !selectedCountProjection)
+                    || (style->second->name.empty() && !m_mlineStyleNamesToWrite.count(mline->styleHandle)))
+                    return false;
+                const bool authority=cData->sourceFormat==dx_source_format::DXF
+                    && source!=m_dxfMLineStyles.end() && source->second.dictionaryOrigin;
+                if (!authority && !mline->styleName.empty()
+                    && layoutSymbolKey(mline->styleName)!=layoutSymbolKey(style->second->name)) return false;
+                if (!m_mlineStyleNamesToWrite.count(mline->styleHandle))
+                    m_mlineStyleNamesToWrite.emplace(mline->styleHandle,style->second->name);
+            }
+            return true;
+        };
+        if ((cData->mBlock != nullptr
+             && !validateMLineEntities(cData->mBlock->ent))) {
+            reportPreflightFailure(
+                "MLINE code-340 style target/name or element count is invalid");
+            return false;
+        }
+        for (const dx_ifaceBlock* block : cData->blocks) {
+            if (block != nullptr
+                && !validateMLineEntities(block->ent)) {
+                reportPreflightFailure(
+                    "MLINE code-340 style target/name or element count is invalid");
+                return false;
+            }
+        }
+    } catch (...) {
+        reportPreflightFailure("MLINE style-reference inventory allocation");
+        return false;
+    }
+    return true;
+}
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
@@ -1388,38 +2039,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         decltype(m_mlineStyleNamesToWrite)& names;
         ~MLineStyleNameScope() { names.clear(); }
     } mlineStyleNameScope{m_mlineStyleNamesToWrite};
-    m_sourceTextAdmission = {};
-    m_tableFallbacks.clear();
-    m_emittedTableHandles.clear();
-    m_tableStylesToEmit.clear();
-    m_tableStyleDictionaryHandles.clear();
-    m_dwgTableStyleOutputSources.clear();
-    m_dwgTableStyleDictionarySources.clear();
-    m_dwgTableStyleCellMapDictionarySources.clear();
-    m_dwgTableStyleCellMapSources.clear();
-    m_dwgTableStyleNamedObjectDictionarySource = DRW_Dictionary{};
-    m_dwgTableStyleRootSourceCaptured = false;
-    m_dwgTableStyleOutputSourceOwner = nullptr;
-    m_dwgTableStyleOutputSourceVersion = DRW::UNKNOWNV;
-    m_dwgTableStyleOutputSourceGeneration = 0u;
-    m_dwgTableStylesInspected = false;
-    m_dwgAerialTableStyleTablesInspected = false;
-    m_dwgDictionaryDefaultOutputSources.clear();
-    m_dwgDictionaryDefaultOutputSourceOwner = nullptr;
-    m_dwgDictionaryDefaultOutputSourceVersion = DRW::UNKNOWNV;
-    m_dwgDictionaryDefaultOutputGeneration = 0u;
-    m_dwgDictionaryDefaultOutputInspected = false;
-    m_ac1027DefaultLayerInspected = false;
-    m_ac1024DefaultLayersInspected = false;
-    m_sortDictionaryHandles.clear();
-    m_sortOwnerHandles.clear();
-    m_sortDictionaryOutputs.clear();
-    m_sortEmissionTables.clear();
-    m_dwgSortEntsOutputSources.clear();
-    m_dwgOmittedSortEntsOutputSources.clear();
-    m_dwgSortEntsOutputSourceOwner = nullptr;
-    m_dwgSortEntsOutputGeneration = 0u;
-    m_dwgSortEntsOutputInspected = false;
+    resetDxfExportStyleAndSortState();
     if (sourceTextPolicy == dx_dxfSourceTextPolicy::RequireValidSource) {
         m_sourceTextAdmission = fData == nullptr
             ? dx_dxfSourceTextAdmission{dx_dxfSourceTextStatus::EvidenceUnavailable, 0}
@@ -1505,72 +2125,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     } dwgDynamicBlockOutputScope{*this};
     std::map<std::uint32_t,std::uint32_t> selectedBlockRecordXdicts;
     std::vector<std::pair<std::string, std::uint32_t>> backgroundRootEntries;
-    m_acdsHistoryObjects.clear();
-    m_acdsDxfHistoryObjects.clear();
-    m_acdsDxfHistoryClasses.clear();
-    m_acdsDxfHistoryReceipt = {};
-    m_acdsDxfHistoryInspected = false;
-    m_acdsDxfHistoryGeneration = 0u;
-    m_acdsTypedHistoryObjects.clear();
-    m_acdsTypedEvaluationGraphs.clear();
-    m_acdsMaterialHandles.clear();
-    m_dxfMaterialHandles.clear();
-    m_dxfMaterialWriteSources.clear();
-    m_customDxfDictionaryVarHandles.clear();m_dxfDictionaryVars.clear();m_dxfDictionaryVarOwner=nullptr;m_dxfDictionaryVarsInspected=false;
-    m_dxfScales.clear(); m_dxfScaleState.dictionaries.clear(); m_dxfScaleState.owner=nullptr; m_dxfScalesInspected=false;
-    m_dxfMLineStyles.clear(); m_dxfMLineStyleState={}; m_dxfMLineStylesInspected=false;
-    m_dxfMLeaderStyles.clear(); m_dwgMLeaderStyleOutputSources.clear();
-    m_dwgMLeaderStyleOutputOwner=nullptr;
-    m_dwgMLeaderStyleOutputGeneration=0u;
-    m_dwgMLeaderStylesInspected=false;
-    m_dwgAerialMLeaderProofRequired=false;
-    m_dwgAerialMLeaderTablesInspected=false;
-    m_dwgMLineStyleOutputSources.clear();
-    m_dwgMLineStyleOutputOwner=nullptr;
-    m_dwgMLineStyleOutputGeneration=0u;
-    m_dwgMLineStylesInspected=false;
-    m_dwgLayoutOutputSources.clear();
-    m_dwgNodDictionaryOutputSources.clear();
-    m_dwgLayoutOutputDictionary = DRW_Dictionary{};
-    m_dwgLayoutOutputNod = DRW_Dictionary{};
-    m_dwgLayoutOutputNodComplete = false;
-    m_dwgLayoutOutputNodHandle = 0u;
-    m_dwgLayoutOutputNodHardOwner = 0;
-    m_dwgLayoutOutputNodEntry = {};
-    m_dwgLayoutOutputOwner = nullptr;
-    m_dwgLayoutOutputGeneration = 0u;
-    m_dwgLayoutOutputSourceVersion = DRW::UNKNOWNV;
-    m_dwgLayoutsObjectsInspected = false;
-    m_dwgLayoutBlocksInspected = false;
-    m_legacyLayoutBlocksInspected = false;
-    m_dwgLayerStateOutputSource = {};
-    m_dwgLayerStateOutputOwner = nullptr;
-    m_dwgLayerStateOutputGeneration = 0u;
-    m_dwgLayerStateOutputSourceVersion = DRW::UNKNOWNV;
-    m_dwgLayerStateOutputPrepared = false;
-    m_dwgLayerStateOutputInspected = false;
-    m_dwgLayerStateAppIdTableInspected = false;
-    m_dwgLayerStateNestedInspected = false;
-    m_dxfMLeaderStyleState={}; m_dxfMLeaderStylesInspected=false;
-    m_dxfMLineLinetypes.clear();m_dxfMLineAppIds.clear();m_dxfMLineLinetypesInspected=false;m_dxfMLineLinetypeCount=0u;
-    m_dxfMaterialWriteDictionaries.clear();
-    m_dxfMaterialWriteReceipt = {};
-    m_dxfMaterialWriteInspected = false;
-    m_dwgAerialByBlockMaterialInspected = false;
-    m_dwgAerialGlobalMaterialEedTablesInspected = false;
-    m_dwgAerialGlobalMaterialEedObjectsInspected = false;
-    m_dxfMaterialWriteRequired = false;
-    m_backgroundHandlesToWrite.clear();
-    m_sunHandlesToWrite.clear();
-    m_liveSectionHandlesToWrite.clear();
-    m_spatialFilterHandlesToWrite.clear();
-    m_pointCloudExDictionaryHandle = 0u;
-    m_pointCloudExDefinitionHandles.clear();
-    m_pointCloudExReactorHandles.clear();
-    m_pointCloudClassicDictionaryHandle = 0u;
-    m_pointCloudClassicRootKey.clear();
-    m_pointCloudClassicDefinitionHandles.clear();
-    m_pointCloudClassicReactorHandles.clear();
+    resetDxfExportGraphPreparationState();
     const auto reportPreflightFailure = [debug, requireResolvedOwners](
             const std::string& stage) {
         if (debug || requireResolvedOwners) {
@@ -1593,516 +2148,18 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     }
     std::string sunGraphFailure;
     std::vector<std::uint32_t> sunDictionaryHandles;
-    if (!collectSunOwnerGraph(*cData, v, m_sunHandlesToWrite,
-                              sunDictionaryHandles,
-                              sunGraphFailure)) {
-        reportPreflightFailure("SUN owner graph closure: " + sunGraphFailure);
+    if (!validateDxfExportGraphAfterSun(
+            v, binary, debug, requireResolvedOwners, readCompletenessPolicy,
+            targetTextPolicy, proxyGraphicsPolicy, preflightState,
+            selectedBlockRecordXdicts, backgroundRootEntries,
+            sunDictionaryHandles, sunGraphFailure))
         return false;
-    }
-    for (const std::uint32_t handle : sunDictionaryHandles) {
-        if (std::find(m_extensionDictionaryHandles.begin(),
-                      m_extensionDictionaryHandles.end(), handle)
-            == m_extensionDictionaryHandles.end())
-            m_extensionDictionaryHandles.push_back(handle);
-    }
-    for (const DRW_Vport& vport : cData->VPorts) {
-        if (vport.m_sunHandle != 0
-            && std::find(m_sunHandlesToWrite.begin(),
-                         m_sunHandlesToWrite.end(), vport.m_sunHandle)
-                == m_sunHandlesToWrite.end()) {
-            reportPreflightFailure("VPORT 361 SUN target is not in the validated owner graph");
-            return false;
-        }
-        const bool hasShadePlotFields = vport.hasDxfShadePlotMode
-            || vport.shadePlotMode != 0 || vport.hasDxfShadePlotHandle
-            || vport.shadePlotHandle != 0;
-        if (hasShadePlotFields && v < DRW::AC1021) {
-            reportPreflightFailure(
-                "VPORT shade-plot fields require a conservative AC1021+ target");
-            return false;
-        }
-        if (vport.shadePlotMode < 0 || vport.shadePlotMode > 3) {
-            reportPreflightFailure(
-                "VPORT modern shade-plot modes lack a qualified target graph");
-            return false;
-        }
-        if (vport.shadePlotHandle != 0) {
-            reportPreflightFailure(
-                "VPORT code-333 shade target lacks a qualified object closure");
-            return false;
-        }
-    }
-    if (!dxfProxyGraphicsPolicyPreserved(
-            cData, v, proxyGraphicsPolicy))
-        return false;
-    if (!dxfDataLinkOutputGraphClosed(
-            cData, debug, requireResolvedOwners))
-        return false;
-    if (!validateDxfOutputCaptureProfiles(
-            cData, v, debug, requireResolvedOwners))
-        return false;
-    const bool hasCellStyleMapCarriers =
-        !cData->cellStyleMaps.empty() || !cData->rawCellStyleMaps.empty();
-    if (hasCellStyleMapCarriers
-        && cData->sourceFormat != dx_source_format::DXF
-        && cData->sourceFormat != dx_source_format::DWG) {
-        reportPreflightFailure(
-            "CELLSTYLEMAP output requires a qualified DXF or DWG source");
-        return false;
-    }
-    if (hasCellStyleMapCarriers
-        && cData->sourceFormat == dx_source_format::DXF
-        && (cData->sourceVersion == DRW::UNKNOWNV
-            || cData->sourceVersion != v
-            || !cData->dxfReadOutcome.attempted
-            || !cData->dxfReadOutcome.readReturned
-            || !cData->dxfReadOutcome.operationSucceeded
-            || cData->dxfReadOutcome.sourceVersion != cData->sourceVersion)) {
-        reportPreflightFailure(
-            "DXF-origin CELLSTYLEMAP replay requires the successful exact source version");
-        return false;
-    }
-    if (cData->rawDictionaryDefaultCaptureFailed
-        || cData->dictionaryDefaultImport.captureFailed
-        || cData->dictionaryDefaultImport.resourceLimitExceeded) {
-        reportPreflightFailure(
-            "DICTIONARYWDFLT/PLACEHOLDER raw carrier capture incomplete or over budget");
-        return false;
-    }
-    if (!validateDxfExportCoreGraphPreflight(
-            cData, v, debug, requireResolvedOwners, preflightState))
-        return false;
-    if (!prepareDxfExportOutputRootProfile(
-            cData, v, debug, requireResolvedOwners, preflightState))
-        return false;
-    if (!prepareDxfExportNamedObjectGraph(
-            cData, v, binary, debug, requireResolvedOwners,
-            readCompletenessPolicy, targetTextPolicy, preflightState,
-            selectedBlockRecordXdicts, backgroundRootEntries))
-        return false;
-    if (preflightState.validateMLineStyles
-        && m_extensionMLineStyleHandles.size() != cData->mLineStyles.size()) {
-        reportPreflightFailure(
-            "MLINESTYLE records are not fully reachable from the validated object graph");
-        return false;
-    }
     if (preflightState.validateMLeaderStyles
-        && m_extensionMLeaderStyleHandles.size() != cData->mLeaderStyles.size()) {
-        reportPreflightFailure(
-            "MLEADERSTYLE records are not fully reachable from the validated object graph");
+        && !validateDxfMLeaderReferenceGraph(v, debug, requireResolvedOwners))
         return false;
-    }
-    if (preflightState.validateMLeaderStyles) {
-        try {
-            std::unordered_map<std::uint32_t, std::size_t> lineTypeTargets;
-            std::unordered_map<std::uint32_t, std::size_t> textStyleTargets;
-            std::unordered_map<std::uint32_t, std::size_t> mleaderStyleTargets;
-            std::unordered_map<std::uint32_t, std::string> blockRecordTargets;
-            struct AttDefTarget {
-                std::size_t count{0};
-                std::uint32_t owner{0};
-            };
-            struct MLeaderOwner {
-                const DRW_MLeader* entity{nullptr};
-                const dx_ifaceBlock* containingBlock{nullptr};
-            };
-            std::unordered_map<std::uint32_t, AttDefTarget> attDefTargets;
-            std::unordered_map<std::uint32_t, std::size_t> otherTargets;
-            std::vector<MLeaderOwner> mleaderEntities;
-            const auto countTarget = [](auto& targets, std::uint32_t handle) {
-                if (handle != 0 && handle != DRW::NoHandle)
-                    ++targets[handle];
-            };
-            for (const DRW_LType& lineType : cData->lineTypes)
-                countTarget(lineTypeTargets, lineType.handle);
-            for (const DRW_Textstyle& textStyle : cData->textStyles)
-                countTarget(textStyleTargets, textStyle.handle);
-            for (const DRW_MLeaderStyle& style : cData->mLeaderStyles)
-                countTarget(mleaderStyleTargets, style.handle);
-
-            const auto countOtherTableHandles = [&otherTargets](
-                    const auto& records) {
-                for (const auto& record : records)
-                    if (record.handle != 0 && record.handle != DRW::NoHandle)
-                        ++otherTargets[record.handle];
-            };
-            countOtherTableHandles(cData->layers);
-            countOtherTableHandles(cData->dimStyles);
-            countOtherTableHandles(cData->VPorts);
-            countOtherTableHandles(cData->views);
-            countOtherTableHandles(cData->ucsList);
-            countOtherTableHandles(cData->appIds);
-            countOtherTableHandles(cData->dictionaries);
-            countOtherTableHandles(cData->plotSettings);
-            countOtherTableHandles(cData->sortEntsTables);
-            countOtherTableHandles(cData->tables);
-            countOtherTableHandles(cData->fields);
-            countOtherTableHandles(cData->fieldLists);
-            countOtherTableHandles(cData->dictionaryWithDefaults);
-            countOtherTableHandles(cData->placeholders);
-            countOtherTableHandles(cData->mLineStyles);
-            countOtherTableHandles(cData->tableStyles);
-            countOtherTableHandles(cData->detailViewStyles);
-            countOtherTableHandles(cData->sectionViewStyles);
-            countOtherTableHandles(cData->scales);
-            countOtherTableHandles(cData->dictionaryVars);
-            countOtherTableHandles(cData->xRecords);
-            countOtherTableHandles(cData->materials);
-            countOtherTableHandles(cData->backgrounds);
-            countOtherTableHandles(cData->suns);
-            countOtherTableHandles(cData->visualStyles);
-            countOtherTableHandles(cData->proxyObjects);
-            if (cData->namedObjectDictionary.handle != 0
-                && cData->namedObjectDictionary.handle != DRW::NoHandle)
-                ++otherTargets[cData->namedObjectDictionary.handle];
-
-            const auto collectEntityTargets = [&] (
-                    const std::list<DRW_Entity*>& entities,
-                    const dx_ifaceBlock* containingBlock) {
-                for (const DRW_Entity* entity : entities) {
-                    if (entity == nullptr)
-                        continue;
-                    if (entity->eType == DRW::ATTDEF) {
-                        const auto* attDef =
-                            dynamic_cast<const DRW_Attdef*>(entity);
-                        if (attDef != nullptr && attDef->handle != 0
-                            && attDef->handle != DRW::NoHandle) {
-                            AttDefTarget& target =
-                                attDefTargets[attDef->handle];
-                            if (target.count == 0)
-                                target.owner = attDef->parentHandle;
-                            ++target.count;
-                        }
-                    } else {
-                        countTarget(otherTargets, entity->handle);
-                    }
-                    if (entity->eType == DRW::MLEADER) {
-                        const auto* mleader =
-                            dynamic_cast<const DRW_MLeader*>(entity);
-                        if (mleader == nullptr)
-                            return false;
-                        mleaderEntities.push_back(
-                            {mleader, containingBlock});
-                    }
-                }
-                return true;
-            };
-            if ((cData->mBlock != nullptr
-                    && !collectEntityTargets(
-                        cData->mBlock->ent, cData->mBlock))) {
-                reportPreflightFailure(
-                    "MLEADER entity typed identity inventory");
-                return false;
-            }
-            for (const dx_ifaceBlock* block : cData->blocks) {
-                if (block != nullptr
-                    && !collectEntityTargets(block->ent, block)) {
-                    reportPreflightFailure(
-                        "MLEADER entity typed identity inventory");
-                    return false;
-                }
-            }
-
-            // BLOCK_RECORD callbacks are authoritative. A BLOCK wrapper's
-            // parentHandle is only the adapter's identity alias when that
-            // table callback is absent; matching aliases do not create a
-            // second target, while duplicate wrappers remain ambiguous.
-            for (const DRW_Block_Record& record : cData->blockRecords) {
-                if (record.handle == 0 || record.handle == DRW::NoHandle
-                    || record.name.empty()
-                    || !blockRecordTargets.emplace(
-                        record.handle, record.name).second) {
-                    reportPreflightFailure(
-                        "MLEADERSTYLE BLOCK_RECORD target inventory is ambiguous");
-                    return false;
-                }
-            }
-            std::unordered_set<std::uint32_t> wrapperOnlyBlockHandles;
-            for (const dx_ifaceBlock* block : cData->blocks) {
-                if (block == nullptr || block->parentHandle == 0
-                    || block->parentHandle == DRW::NoHandle)
-                    continue;
-                if (block->name.empty()) {
-                    reportPreflightFailure(
-                        "MLEADERSTYLE BLOCK wrapper target has no name");
-                    return false;
-                }
-                const auto explicitRecord =
-                    blockRecordTargets.find(block->parentHandle);
-                if (explicitRecord != blockRecordTargets.end()) {
-                    if (layoutSymbolKey(explicitRecord->second)
-                        != layoutSymbolKey(block->name)) {
-                        reportPreflightFailure(
-                            "MLEADERSTYLE BLOCK_RECORD alias has conflicting names");
-                        return false;
-                    }
-                    continue;
-                }
-                if (!wrapperOnlyBlockHandles.insert(block->parentHandle).second
-                    || !blockRecordTargets.emplace(
-                        block->parentHandle, block->name).second) {
-                    reportPreflightFailure(
-                        "MLEADERSTYLE BLOCK wrapper target is ambiguous");
-                    return false;
-                }
-            }
-
-            const auto hasUniqueTarget = [&lineTypeTargets, &textStyleTargets,
-                                          &mleaderStyleTargets,
-                                          &blockRecordTargets, &attDefTargets,
-                                          &otherTargets](
-                    std::uint32_t handle, int expectedKind) {
-                if (handle == 0)
-                    return true;
-                const std::size_t lineTypes = lineTypeTargets.count(handle) != 0
-                    ? lineTypeTargets.at(handle) : 0u;
-                const std::size_t textStyles = textStyleTargets.count(handle) != 0
-                    ? textStyleTargets.at(handle) : 0u;
-                const std::size_t mleaderStyles =
-                    mleaderStyleTargets.count(handle) != 0
-                        ? mleaderStyleTargets.at(handle) : 0u;
-                const std::size_t blockRecords =
-                    blockRecordTargets.count(handle) != 0 ? 1u : 0u;
-                const auto attDef = attDefTargets.find(handle);
-                const std::size_t attDefs = attDef != attDefTargets.end()
-                    ? attDef->second.count : 0u;
-                const std::size_t others = otherTargets.count(handle) != 0
-                    ? otherTargets.at(handle) : 0u;
-                const std::size_t total = lineTypes + textStyles
-                    + mleaderStyles + blockRecords + attDefs + others;
-                const std::size_t expected = expectedKind == 0 ? lineTypes
-                    : expectedKind == 1 ? blockRecords
-                    : expectedKind == 2 ? textStyles : mleaderStyles;
-                return total == 1u && expected == 1u;
-            };
-            for (const DRW_MLeaderStyle& style : cData->mLeaderStyles) {
-                if (!hasUniqueTarget(style.leaderLineTypeHandle.ref, 0)
-                    || !hasUniqueTarget(style.arrowHeadBlockHandle.ref, 1)
-                    || !hasUniqueTarget(style.textStyleHandle.ref, 2)
-                    || !hasUniqueTarget(style.blockHandle.ref, 1)) {
-                    reportPreflightFailure(
-                        "MLEADERSTYLE property reference has a dangling, ambiguous, or wrong-kind target");
-                    return false;
-                }
-            }
-
-            const auto hasUniqueAttDefTarget = [&attDefTargets,
-                                                 &lineTypeTargets,
-                                                 &textStyleTargets,
-                                                 &mleaderStyleTargets,
-                                                 &blockRecordTargets,
-                                                 &otherTargets](
-                    std::uint32_t handle, std::uint32_t expectedOwner) {
-                if (handle == 0 || expectedOwner == 0)
-                    return false;
-                const auto target = attDefTargets.find(handle);
-                if (target == attDefTargets.end() || target->second.count != 1u
-                    || target->second.owner != expectedOwner)
-                    return false;
-                const std::size_t otherKinds =
-                    (lineTypeTargets.count(handle) != 0
-                        ? lineTypeTargets.at(handle) : 0u)
-                    + (textStyleTargets.count(handle) != 0
-                        ? textStyleTargets.at(handle) : 0u)
-                    + (mleaderStyleTargets.count(handle) != 0
-                        ? mleaderStyleTargets.at(handle) : 0u)
-                    + (blockRecordTargets.count(handle) != 0 ? 1u : 0u)
-                    + (otherTargets.count(handle) != 0
-                        ? otherTargets.at(handle) : 0u);
-                return otherKinds == 0u;
-            };
-            std::string mleaderReferenceFailure;
-            const auto validateMLeaderEntities =
-                [this, &blockRecordTargets, &mleaderStyleTargets,
-                 &hasUniqueTarget,
-                 &hasUniqueAttDefTarget, &mleaderReferenceFailure, v](
-                    const std::vector<MLeaderOwner>& entities) {
-                const auto reject = [&mleaderReferenceFailure](
-                        const char* reason) {
-                    mleaderReferenceFailure = reason;
-                    return false;
-                };
-                const auto isRootedStyle = [this](
-                        std::uint32_t handle) {
-                    return std::find(m_extensionMLeaderStyleHandles.begin(),
-                                     m_extensionMLeaderStyleHandles.end(),
-                                     handle)
-                        != m_extensionMLeaderStyleHandles.end();
-                };
-                const auto expectedContainingOwner =
-                    [this, &blockRecordTargets](const MLeaderOwner& owned) {
-                    if (owned.containingBlock == nullptr)
-                        return std::uint32_t{0};
-                    if (owned.containingBlock != cData->mBlock)
-                        return owned.containingBlock->parentHandle;
-                    const std::string expectedName =
-                        owned.entity != nullptr
-                            && owned.entity->space == DRW::PaperSpace
-                        ? "*PAPER_SPACE" : "*MODEL_SPACE";
-                    std::uint32_t owner = 0;
-                    std::size_t matches = 0;
-                    for (const auto& target : blockRecordTargets) {
-                        if (layoutSymbolKey(target.second) == expectedName) {
-                            owner = target.first;
-                            ++matches;
-                        }
-                    }
-                    return matches == 1u ? owner : std::uint32_t{0};
-                };
-                for (const MLeaderOwner& owned : entities) {
-                    const DRW_MLeader* entity = owned.entity;
-                    if (entity == nullptr || entity->styleHandle.ref == 0
-                        || !hasUniqueTarget(entity->styleHandle.ref, 3)
-                        || mleaderStyleTargets.count(entity->styleHandle.ref)
-                            != 1u
-                        || !isRootedStyle(entity->styleHandle.ref))
-                        return reject(
-                            "style group-340 target is missing, wrong-kind, ambiguous, or unrooted");
-                    const std::uint32_t owner = entity->parentHandle;
-                    const std::uint32_t expectedOwner =
-                        expectedContainingOwner(owned);
-                    if (owner == 0 || owner == DRW::NoHandle
-                        || blockRecordTargets.count(owner) != 1u
-                        || expectedOwner == 0
-                        || expectedOwner == DRW::NoHandle
-                        || owner != expectedOwner)
-                        return reject(
-                            "entity group-330 owner does not match its containing BLOCK_RECORD");
-                    const auto validateOptional = [&hasUniqueTarget](
-                            std::uint32_t handle, int expectedKind) {
-                        return handle == 0
-                            || hasUniqueTarget(handle, expectedKind);
-                    };
-                    if (!validateOptional(
-                            entity->leaderLineTypeHandle.ref, 0)
-                        || !validateOptional(entity->arrowHeadHandle.ref, 1)
-                        || !validateOptional(
-                            entity->styleTextStyleHandle.ref, 2)
-                        || !validateOptional(entity->styleBlockHandle.ref, 1))
-                        return reject(
-                            "entity groups 341-344 contain a dangling, ambiguous, or wrong-kind target");
-                    if ((!entity->context.hasTextContents
-                            && entity->context.textStyleHandle.ref != 0)
-                        || !validateOptional(
-                            entity->context.textStyleHandle.ref, 2)
-                        || (!entity->context.hasContentsBlock
-                            && entity->context.blockTableRecordHandle.ref != 0)
-                        || !validateOptional(
-                            entity->context.blockTableRecordHandle.ref, 1))
-                        return reject(
-                            "context group-340/341 target is absent from its content branch or has the wrong kind");
-                    for (const DRW_MLeaderRoot& root : entity->context.roots) {
-                        for (const DRW_MLeaderLeaderLine& line :
-                             root.leaderLines) {
-                            if (!validateOptional(
-                                    line.lineTypeHandle.ref, 0)
-                                || !validateOptional(line.arrowHandle.ref, 1))
-                                return reject(
-                                    "leader-line group-340/341 target has the wrong kind or is not unique");
-                        }
-                    }
-                    if (v > DRW::AC1021
-                        && (!entity->arrowHeads.empty()
-                            || !entity->blockLabels.empty()))
-                        return reject(
-                            "AC1021 legacy reference arrays cannot be represented by the selected target version");
-                    if (v <= DRW::AC1021) {
-                        for (const DRW_MLeader::ArrowHeadEntry& entry :
-                             entity->arrowHeads) {
-                            if (!validateOptional(entry.handle.ref, 1))
-                                return reject(
-                                    "legacy arrowhead group-345 target is not a unique BLOCK_RECORD");
-                        }
-                        if (!entity->blockLabels.empty()
-                            && !entity->context.hasContentsBlock)
-                            return reject(
-                                "legacy block-label array has no block content context");
-                        for (const DRW_MLeader::BlockLabelEntry& entry :
-                             entity->blockLabels) {
-                            if (!hasUniqueAttDefTarget(
-                                    entry.attDefHandle.ref,
-                                    entity->context.blockTableRecordHandle.ref))
-                                return reject(
-                                    "legacy block-label group-330 target is not a unique ATTDEF in the content BLOCK_RECORD");
-                        }
-                    }
-                }
-                return true;
-            };
-            if (!validateMLeaderEntities(mleaderEntities)) {
-                reportPreflightFailure(std::string(
-                    "MLEADER entity owner/reference graph closure: ")
-                    + mleaderReferenceFailure);
-                return false;
-            }
-        } catch (...) {
-            reportPreflightFailure(
-                "MLEADERSTYLE property-reference inventory allocation");
-            return false;
-        }
-    }
-    if (preflightState.hasMLineEntity) {
-        try {
-            std::unordered_map<std::uint32_t, const DRW_MLineStyle*> styles;
-            styles.reserve(cData->mLineStyles.size());
-            for (const DRW_MLineStyle& style : cData->mLineStyles) {
-                if (!styles.emplace(style.handle, &style).second) {
-                    reportPreflightFailure(
-                        "MLINE style handle is ambiguous");
-                    return false;
-                }
-            }
-            std::unordered_set<std::uint32_t> reachableStyles;
-            reachableStyles.reserve(m_extensionMLineStyleHandles.size());
-            reachableStyles.insert(m_extensionMLineStyleHandles.begin(),
-                                   m_extensionMLineStyleHandles.end());
-            const auto validateMLineEntities = [this, &styles,
-                                                &reachableStyles](
-                    const std::list<DRW_Entity*>& entities) {
-                for (const DRW_Entity* entity : entities) {
-                    if (entity == nullptr || entity->eType != DRW::MLINE)
-                        continue;
-                    const auto* mline = dynamic_cast<const DRW_MLine*>(entity);
-                    if (mline == nullptr || mline->styleHandle == 0
-                        || mline->styleHandle == DRW::NoHandle)
-                        return false;
-                    const auto style = styles.find(mline->styleHandle);
-                    if (style==styles.end()) return false;
-                    const auto source=m_dxfMLineStyles.find(mline->styleHandle);
-                    const bool selectedCountProjection=source!=m_dxfMLineStyles.end()
-                        && source->second.countChanged && mline->numLines!=style->second->elements.size();
-                    if (reachableStyles.count(mline->styleHandle) != 1u
-                        || (mline->numLines != style->second->elements.size() && !selectedCountProjection)
-                        || (style->second->name.empty() && !m_mlineStyleNamesToWrite.count(mline->styleHandle)))
-                        return false;
-                    const bool authority=cData->sourceFormat==dx_source_format::DXF
-                        && source!=m_dxfMLineStyles.end() && source->second.dictionaryOrigin;
-                    if (!authority && !mline->styleName.empty()
-                        && layoutSymbolKey(mline->styleName)!=layoutSymbolKey(style->second->name)) return false;
-                    if (!m_mlineStyleNamesToWrite.count(mline->styleHandle))
-                        m_mlineStyleNamesToWrite.emplace(mline->styleHandle,style->second->name);
-                }
-                return true;
-            };
-            if ((cData->mBlock != nullptr
-                 && !validateMLineEntities(cData->mBlock->ent))) {
-                reportPreflightFailure(
-                    "MLINE code-340 style target/name or element count is invalid");
-                return false;
-            }
-            for (const dx_ifaceBlock* block : cData->blocks) {
-                if (block != nullptr
-                    && !validateMLineEntities(block->ent)) {
-                    reportPreflightFailure(
-                        "MLINE code-340 style target/name or element count is invalid");
-                    return false;
-                }
-            }
-        } catch (...) {
-            reportPreflightFailure("MLINE style-reference inventory allocation");
-            return false;
-        }
-    }
+    if (preflightState.hasMLineEntity
+        && !validateDxfMLineReferenceGraph(debug, requireResolvedOwners))
+        return false;
     if (!prepareDxfMLineConsumers(v,binary)) {
         reportPreflightFailure("MLINE original redundant-name/reference binding");
         return false;
