@@ -19,10 +19,12 @@ class DictionaryDefaultExport final : public dx_iface {
 public:
     long failAt = -1;
     long reached = 0;
+    unsigned callbacks = 0u;
     bool directTyped = false;
     DRW::Version targetVersion = DRW::AC1027;
 
     void writeObjects() override {
+        ++callbacks;
         if (directTyped) {
             bool emitted = false;
             const auto emit = [this]() {
@@ -277,10 +279,6 @@ bool run(const std::filesystem::path& directory) {
         || data.dictionaryWithDefaults.front().m_defaultEntryHandle != 0x11u
         || data.rawPlaceholders.front().handle != 0x11u)
         return fail("generated DICTIONARYWDFLT graph did not import");
-    const DRW_RawDxfObject sourceRawDictionary =
-        data.rawDictionaryWithDefaults.front();
-    const DRW_RawDxfObject ac1014RawDictionary =
-        ac1014Data.rawDictionaryWithDefaults.front();
     DictionaryDefaultExport exporter;
     dx_data* activeData = &data;
     const std::string sentinel = "prior dictionary-default bytes\n";
@@ -291,16 +289,71 @@ bool run(const std::filesystem::path& directory) {
             activeData, false, true);
     };
 
+    // The generated AC1027 source is not the qualified legacy plot-source
+    // profile required for strict cross-version conversion. Preserve the
+    // explicit refusal instead of treating it as writer allocation coverage.
+    exporter.directTyped = true;
+    const auto sourceDictionary = data.dictionaryWithDefaults.front();
+    const auto sourcePlaceholder = data.rawPlaceholders.front();
+    const auto sourceRawDictionary = data.rawDictionaryWithDefaults.front();
+    for (const bool binary : {false, true}) {
+        {
+            std::ofstream previous(outputPath, std::ios::binary | std::ios::trunc);
+            previous << sentinel;
+            if (!previous)
+                return fail("could not seed cross-version destination");
+        }
+        const unsigned callbacksBefore = exporter.callbacks;
+        std::string current;
+        if (write(DRW::AC1015, binary)
+            || exporter.callbacks != callbacksBefore
+            || !readAll(outputPath, current) || current != sentinel
+            || !sourceUnchanged(data, sourceDictionary, sourcePlaceholder,
+                                sourceRawDictionary, true))
+            return fail("unqualified cross-version graph was not refused before OBJECTS");
+    }
+
     for (const DRW::Version version :
          {DRW::AC1014, DRW::AC1015, DRW::AC1018, DRW::AC1021,
           DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
-      activeData = version == DRW::AC1014 ? &ac1014Data : &data;
+      // Import a generated same-version DXF for each writer target. Mutating
+      // sourceVersion after import would bypass source-capture semantics.
+      dx_data versionData;
+      if (version != DRW::AC1014) {
+          const char* magic = nullptr;
+          switch (version) {
+          case DRW::AC1015: magic = "AC1015"; break;
+          case DRW::AC1018: magic = "AC1018"; break;
+          case DRW::AC1021: magic = "AC1021"; break;
+          case DRW::AC1024: magic = "AC1024"; break;
+          case DRW::AC1027: magic = "AC1027"; break;
+          case DRW::AC1032: magic = "AC1032"; break;
+          default: return fail("unexpected source version");
+          }
+          std::string generated(sourceText);
+          const auto magicPosition = generated.find("AC1027");
+          if (magicPosition == std::string::npos)
+              return fail("source version marker is missing");
+          generated.replace(magicPosition, 6u, magic);
+          {
+              std::ofstream source(sourcePath, std::ios::binary | std::ios::trunc);
+              source << generated;
+              if (!source) return fail("could not create version-specific source");
+          }
+          if (!import(sourcePath, versionData))
+              return fail("version-specific source import failed");
+      }
+      activeData = version == DRW::AC1014 ? &ac1014Data : &versionData;
+      if (activeData->dictionaryWithDefaults.empty()
+          || activeData->rawPlaceholders.empty()
+          || activeData->rawDictionaryWithDefaults.empty())
+          return fail("version-specific source graph is incomplete");
       const DRW_DictionaryWithDefault sourceDictionary =
           activeData->dictionaryWithDefaults.front();
       const DRW_RawDxfObject sourcePlaceholder =
           activeData->rawPlaceholders.front();
       const DRW_RawDxfObject& rawDictionaryBaseline =
-          version == DRW::AC1014 ? ac1014RawDictionary : sourceRawDictionary;
+          activeData->rawDictionaryWithDefaults.front();
       for (const bool directTyped : {false, true}) {
         if (!directTyped && version != DRW::AC1027)
             continue;
