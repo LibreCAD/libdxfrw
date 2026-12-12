@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "support/tracked_allocation_failure.h"
+#include "support/binary_read_fixture.h"
 
 namespace {
 constexpr std::uint32_t kTextStyleHandle = 0xE511u;
@@ -116,14 +117,7 @@ bool sameMap(const DRW_CellStyleMap& actual,
     return true;
 }
 
-bool readBytes(const std::filesystem::path& path, std::string& bytes) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>{input},
-                 std::istreambuf_iterator<char>{});
-    return !input.bad();
-}
+using binary_read_fixture::readBytes;
 
 bool readbackMatches(const std::filesystem::path& path, int expectedStyleId) {
     dx_data data;

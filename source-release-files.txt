@@ -237,6 +237,7 @@ metrics/p5-associative-output-visitor-split-validation.md
 metrics/p5-attdef-scope-split-validation.md
 metrics/p5-attempt-counted-allocation-dedup-traceability.md
 metrics/p5-binary-read-allocation-fixture-traceability.md
+metrics/p5-binary-read-style-objects-traceability.md
 metrics/p5-binary-read-tracked-extra-traceability.md
 metrics/p5-block-group-count-fixture-traceability.md
 metrics/p5-coverage-baseline-failures.txt
