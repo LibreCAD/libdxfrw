@@ -361,167 +361,9 @@ bool makeDwgDynamicTwoPointParameterGroups(
         ? true : reject("extended-data serialization profile");
 }
 
-bool makeDwgDynamicOutputGroups(
-        const DRW_EvaluationGraph& source, dxfRW& writer,
-        std::vector<DRW_Variant>& groups) {
-    groups.clear();
-    groups.reserve(2u + source.m_nodes.size() * 8u
-                   + source.m_edges.size() * 10u + 8u);
-    // writeEvaluationGraph writes its owner handle before reserved app-data.
-    if (source.parentHandle == 0u
-        || !appendDwgDynamicObjectHeader(
-            groups, source, source.parentHandle, writer, true))
-        return false;
-    appendDwgDynamicString(groups, 100, "AcDbEvalGraph");
-    appendDwgDynamicInt(groups, 96, source.m_value96);
-    appendDwgDynamicInt(groups, 97, source.m_value97);
-    for (const DRW_EvaluationGraphNode& node : source.m_nodes) {
-        if (node.m_expressionHandle == 0u
-            || node.m_expressionHandle == DRW::NoHandle)
-            return false;
-        appendDwgDynamicInt(groups, 91, node.m_index);
-        appendDwgDynamicInt(groups, 93, node.m_flags);
-        appendDwgDynamicInt(groups, 95, node.m_nextNodeIndex);
-        appendDwgDynamicHandle(groups, 360, node.m_expressionHandle, writer);
-        appendDwgDynamicInt(groups, 92, node.m_data1);
-        appendDwgDynamicInt(groups, 92, node.m_data2);
-        appendDwgDynamicInt(groups, 92, node.m_data3);
-        appendDwgDynamicInt(groups, 92, node.m_data4);
-    }
-    for (const DRW_EvaluationGraphEdge& edge : source.m_edges) {
-        appendDwgDynamicInt(groups, 92, edge.m_value92);
-        appendDwgDynamicInt(groups, 93, edge.m_value93);
-        appendDwgDynamicInt(groups, 94, edge.m_value94);
-        appendDwgDynamicInt(groups, 91, edge.m_value91a);
-        appendDwgDynamicInt(groups, 91, edge.m_value91b);
-        appendDwgDynamicInt(groups, 92, edge.m_value92a);
-        appendDwgDynamicInt(groups, 92, edge.m_value92b);
-        appendDwgDynamicInt(groups, 92, edge.m_value92c);
-        appendDwgDynamicInt(groups, 92, edge.m_value92d);
-        appendDwgDynamicInt(groups, 92, edge.m_value92e);
-    }
-    return true;
-}
-
-bool makeDwgDynamicOutputGroups(
-        const DRW_DynamicBlockObject& source, dxfRW& writer,
-        std::vector<DRW_Variant>& groups,
-        std::string* failure = nullptr) {
-    groups.clear();
-    groups.reserve(400u);
-    const bool twoPointParameter =
-        source.m_kind == DRW_DynamicBlockObject::Kind::FlipParameter
-        || source.m_kind == DRW_DynamicBlockObject::Kind::LinearParameter
-        || source.m_kind
-            == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter
-        || source.m_kind
-            == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter;
-    if (source.parentHandle == 0u
-        || (!twoPointParameter
-            && !appendDwgDynamicObjectHeader(
-                groups, source, source.parentHandle, writer, false,
-                false, false))) {
-        if (failure != nullptr)
-            *failure = "table-entry header or supported metadata";
-        return false;
-    }
-    if (source.m_kind
-            == DRW_DynamicBlockObject::Kind::EvalExprOnly) {
-        const bool evalExprVersion =
-            (source.m_major == 29u && source.m_minor == 2u)
-            || (source.m_major == 33u && source.m_minor == 29u);
-        if (source.m_recordName != "ACDB_DYNAMICBLOCKPROXYNODE"
-            || !source.m_bodyFullyDecoded || !source.m_evalExprParsed
-            || !evalExprVersion
-            || source.m_nodeId > static_cast<std::uint32_t>(
-                   std::numeric_limits<std::int32_t>::max())
-            || source.m_parentId != std::numeric_limits<std::uint32_t>::max()
-            || source.m_valueCode != -9999 || source.m_hasValueDouble
-            || source.m_valueHandle != 0u || source.m_elementParsed
-            || !source.m_elementName.empty() || source.m_elementMajor != 0u
-            || source.m_elementMinor != 0u || source.m_eed1071 != 0
-            || !source.reactorHandles.empty())
-            return false;
-        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
-        appendDwgDynamicInt(groups, 90,
-                            static_cast<std::int32_t>(source.m_nodeId));
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        return true;
-    }
-    if (source.m_kind
-            == DRW_DynamicBlockObject::Kind::ParameterDependencyBody) {
-        if (source.m_recordName != "BLOCKPARAMDEPENDENCYBODY"
-            || !source.m_bodyFullyDecoded || source.m_evalExprParsed
-            || source.m_elementParsed || source.m_adbVersion != 1
-            || source.m_dimensionBaseVersion != 1
-            || source.m_classVersion != 0
-            || source.m_dependencyName.empty()
-            || source.m_dependencyName.size()
-                > DRW::kMaxDxfBinaryPayloadBytes
-            || groups.size() > DRW::kMaxDxfRawRecordGroups - 7u)
-            return false;
-        appendDwgDynamicString(groups, 100, "AcDbAssocDependencyBody");
-        appendDwgDynamicInt(groups, 90, source.m_adbVersion);
-        appendDwgDynamicString(
-            groups, 100, "AcDbImpAssocDimDependencyBodyBase");
-        appendDwgDynamicInt(groups, 90, source.m_dimensionBaseVersion);
-        appendDwgDynamicString(groups, 1, source.m_dependencyName);
-        appendDwgDynamicString(
-            groups, 100, "AcDbBlockParameterDependencyBody");
-        appendDwgDynamicInt(groups, 90, source.m_classVersion);
-        return true;
-    }
-    if (source.m_kind == DRW_DynamicBlockObject::Kind::PurgePreventer) {
-        appendDwgDynamicString(
-            groups, 100, "AcDbDynamicBlockPurgePreventer");
-        appendDwgDynamicInt(groups, 70, source.m_purgeFlag);
-        return true;
-    }
-    if (source.m_kind
-            == DRW_DynamicBlockObject::Kind::GripLocationComponent) {
-        const bool noValue = source.m_valueCode == -9999
-            && !source.m_hasValueDouble && source.m_valueDouble == 0.0;
-        const bool doubleValue = source.m_valueCode == 40
-            && source.m_hasValueDouble
-            && std::isfinite(source.m_valueDouble);
-        const std::size_t profileGroups = doubleValue ? 10u : 7u;
-        if (source.m_recordName != "BLOCKGRIPLOCATIONCOMPONENT"
-            || !source.m_bodyFullyDecoded || !source.m_evalExprParsed
-            || source.m_major != 29u || source.m_minor != 2u
-            || source.m_nodeId > static_cast<std::uint32_t>(
-                   std::numeric_limits<std::int32_t>::max())
-            || (!noValue && !doubleValue)
-            || source.m_valueHandle != 0u
-            || (source.m_parentId != 0u
-                && source.m_parentId
-                    != std::numeric_limits<std::uint32_t>::max())
-            || source.m_gripExpr.empty()
-            || source.m_gripExpr.size()
-                > DRW::kMaxDxfBinaryPayloadBytes
-            || !source.reactorHandles.empty()
-            || groups.size() > DRW::kMaxDxfRawRecordGroups
-            || profileGroups
-                > DRW::kMaxDxfRawRecordGroups - groups.size()) {
-            if (failure != nullptr)
-                *failure = "GripLocation component source field profile";
-            return false;
-        }
-        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
-        appendDwgDynamicInt(groups, 90,
-                            static_cast<std::int32_t>(source.m_nodeId));
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        if (doubleValue) {
-            appendDwgDynamicString(groups, 1, "");
-            appendDwgDynamicInt(groups, 70, source.m_valueCode);
-            groups.emplace_back(40, source.m_valueDouble);
-        }
-        appendDwgDynamicString(groups, 100, "AcDbBlockGripExpr");
-        appendDwgDynamicInt(groups, 91, source.m_gripType);
-        appendDwgDynamicString(groups, 300, source.m_gripExpr);
-        return true;
-    }
+bool makeDwgDynamicGripGroups(const DRW_DynamicBlockObject& source,
+        std::vector<DRW_Variant>& groups, std::string* failure, bool& handled) {
+    handled = true;
     const bool alignmentGrip =
         source.m_recordName == "BLOCKALIGNMENTGRIP";
     const bool flipGrip = source.m_recordName == "BLOCKFLIPGRIP";
@@ -639,226 +481,12 @@ bool makeDwgDynamicOutputGroups(
             groups, 100, "AcDbBlockVisibilityGrip");
         return true;
     }
-    if (source.m_kind
-            == DRW_DynamicBlockObject::Kind::BasePointParameter) {
-        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
-        appendDwgDynamicInt(groups, 90,
-                            static_cast<std::int32_t>(source.m_nodeId));
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        appendDwgDynamicString(groups, 100, "AcDbBlockElement");
-        appendDwgDynamicString(groups, 300, source.m_elementName);
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        appendDwgDynamicInt(groups, 1071, source.m_eed1071);
-        appendDwgDynamicString(groups, 100, "AcDbBlockParameter");
-        appendDwgDynamicInt(groups, 280, source.m_showProperties ? 1 : 0);
-        appendDwgDynamicInt(groups, 281, source.m_chainActions ? 1 : 0);
-        appendDwgDynamicString(groups, 100, "AcDbBlock1PtParameter");
-        groups.emplace_back(1010, source.m_defPoint.x);
-        groups.emplace_back(1020, source.m_defPoint.y);
-        groups.emplace_back(1030, source.m_defPoint.z);
-        appendDwgDynamicInt(groups, 93, source.m_parameterValue93);
-        appendDwgDynamicInt(groups, 170, source.m_parameterValue170);
-        appendDwgDynamicInt(groups, 171, source.m_parameterValue171);
-        appendDwgDynamicString(
-            groups, 100, "AcDbBlockBasepointParameter");
-        groups.emplace_back(1011, source.m_point.x);
-        groups.emplace_back(1021, source.m_point.y);
-        groups.emplace_back(1031, source.m_point.z);
-        groups.emplace_back(1012, source.m_basePoint.x);
-        groups.emplace_back(1022, source.m_basePoint.y);
-        groups.emplace_back(1032, source.m_basePoint.z);
-        return true;
-    }
-    if (source.m_kind
-            == DRW_DynamicBlockObject::Kind::FlipParameter
-        || source.m_kind
-            == DRW_DynamicBlockObject::Kind::LinearParameter
-        || source.m_kind
-            == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter
-        || source.m_kind
-            == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter)
-        return makeDwgDynamicTwoPointParameterGroups(
-            source, writer, groups, failure);
-    if (source.m_kind
-            == DRW_DynamicBlockObject::Kind::AlignmentParameter) {
-        const bool versions =
-            (source.m_major == 29u && source.m_minor == 2u
-                && source.m_elementMajor == 29u
-                && source.m_elementMinor == 2u)
-            || (source.m_major == 33u && source.m_minor == 29u
-                && source.m_elementMajor == 33u
-                && source.m_elementMinor == 29u);
-        std::size_t groupCount = 33u;
-        std::size_t stringBytes = source.m_elementName.size();
-        if (!source.m_bodyFullyDecoded || !source.m_evalExprParsed
-            || !source.m_elementParsed || !versions
-            || source.m_nodeId > static_cast<std::uint32_t>(
-                   std::numeric_limits<std::int32_t>::max())
-            || source.m_valueCode != -9999 || source.m_hasValueDouble
-            || source.m_valueHandle != 0u
-            || (source.m_parentId != DRW::NoHandle
-                && source.m_parentId
-                    != std::numeric_limits<std::uint32_t>::max())
-            || !std::isfinite(source.m_firstPoint.x)
-            || !std::isfinite(source.m_firstPoint.y)
-            || !std::isfinite(source.m_firstPoint.z)
-            || !std::isfinite(source.m_secondPoint.x)
-            || !std::isfinite(source.m_secondPoint.y)
-            || !std::isfinite(source.m_secondPoint.z)
-            || stringBytes > DRW::kMaxDxfBinaryPayloadBytes)
-            return false;
-        for (std::size_t property = 0u;
-             property < source.m_twoPointPropertyCodes.size();
-             ++property) {
-            const auto& codes = source.m_twoPointPropertyCodes[property];
-            const auto& names = source.m_twoPointPropertyNames[property];
-            if (codes.size() != names.size()
-                || codes.size() > static_cast<std::size_t>(
-                       std::numeric_limits<std::int16_t>::max())
-                || codes.size()
-                    > (DRW::kMaxDxfRawRecordGroups - groupCount) / 2u)
-                return false;
-            groupCount += codes.size() * 2u;
-            for (const UTF8STRING& name : names) {
-                if (name.size() > DRW::kMaxDxfBinaryPayloadBytes
-                        - stringBytes)
-                    return false;
-                stringBytes += name.size();
-            }
-        }
-        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
-        appendDwgDynamicInt(groups, 90,
-                            static_cast<std::int32_t>(source.m_nodeId));
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        appendDwgDynamicString(groups, 100, "AcDbBlockElement");
-        appendDwgDynamicString(groups, 300, source.m_elementName);
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        appendDwgDynamicInt(groups, 1071, source.m_eed1071);
-        appendDwgDynamicString(groups, 100, "AcDbBlockParameter");
-        appendDwgDynamicInt(groups, 280,
-                            source.m_showProperties ? 1 : 0);
-        appendDwgDynamicInt(groups, 281,
-                            source.m_chainActions ? 1 : 0);
-        appendDwgDynamicString(groups, 100, "AcDbBlock2PtParameter");
-        groups.emplace_back(1010, source.m_firstPoint.x);
-        groups.emplace_back(1020, source.m_firstPoint.y);
-        groups.emplace_back(1030, source.m_firstPoint.z);
-        groups.emplace_back(1011, source.m_secondPoint.x);
-        groups.emplace_back(1021, source.m_secondPoint.y);
-        groups.emplace_back(1031, source.m_secondPoint.z);
-        appendDwgDynamicInt(groups, 170, 4);
-        for (const std::int32_t state : source.m_propertyStates)
-            appendDwgDynamicInt(groups, 91, state);
-        for (std::size_t property = 0u;
-             property < source.m_twoPointPropertyCodes.size(); ++property) {
-            const auto& codes = source.m_twoPointPropertyCodes[property];
-            const auto& names = source.m_twoPointPropertyNames[property];
-            const int countCode = 171 + static_cast<int>(property);
-            const int connectionCode = 92 + static_cast<int>(property);
-            const int connectionNameCode = 301 + static_cast<int>(property);
-            appendDwgDynamicInt(groups, countCode,
-                static_cast<std::int32_t>(codes.size()));
-            for (std::size_t index = 0u; index < codes.size(); ++index) {
-                appendDwgDynamicInt(groups, connectionCode, codes[index]);
-                appendDwgDynamicString(
-                    groups, connectionNameCode, names[index]);
-            }
-        }
-        appendDwgDynamicInt(
-            groups, 177, source.m_parameterBaseLocation);
-        appendDwgDynamicString(
-            groups, 100, "AcDbBlockAlignmentParameter");
-        appendDwgDynamicInt(
-            groups, 280, source.m_alignPerpendicular ? 1 : 0);
-        return true;
-    }
-    if (source.m_kind == DRW_DynamicBlockObject::Kind::FlipAction) {
-        const bool versions =
-            (source.m_major == 29u && source.m_minor == 2u
-                && source.m_elementMajor == 29u
-                && source.m_elementMinor == 2u)
-            || (source.m_major == 33u && source.m_minor == 29u
-                && source.m_elementMajor == 33u
-                && source.m_elementMinor == 29u);
-        std::size_t groupCount = 26u;
-        std::size_t stringBytes = source.m_elementName.size();
-        if (!source.m_bodyFullyDecoded || !source.m_evalExprParsed
-            || !source.m_elementParsed || !versions
-            || source.m_nodeId > static_cast<std::uint32_t>(
-                   std::numeric_limits<std::int32_t>::max())
-            || source.m_valueCode != -9999 || source.m_hasValueDouble
-            || source.m_valueHandle != 0u
-            || (source.m_parentId != DRW::NoHandle
-                && source.m_parentId
-                    != std::numeric_limits<std::uint32_t>::max())
-            || source.m_actionCount < 0 || source.m_dependencyCount < 0
-            || source.m_actionCount > std::numeric_limits<std::int16_t>::max()
-            || source.m_dependencyCount
-                > std::numeric_limits<std::int16_t>::max()
-            || source.m_actionIndexes.size()
-                != static_cast<std::size_t>(source.m_actionCount)
-            || source.m_dependencyHandles.size()
-                != static_cast<std::size_t>(source.m_dependencyCount)
-            || source.m_connectionCodes.size() != 4u
-            || source.m_connectionNames.size() != 4u
-            || !std::isfinite(source.m_displayLocation.x)
-            || !std::isfinite(source.m_displayLocation.y)
-            || !std::isfinite(source.m_displayLocation.z)
-            || stringBytes > DRW::kMaxDxfBinaryPayloadBytes)
-            return false;
-        const std::size_t totalReferences =
-            static_cast<std::size_t>(source.m_actionCount)
-            + static_cast<std::size_t>(source.m_dependencyCount);
-        if (totalReferences
-            > DRW::kMaxDxfRawRecordGroups - groupCount)
-            return false;
-        groupCount += totalReferences;
-        for (const std::uint32_t handle : source.m_dependencyHandles) {
-            if (handle == 0u || handle == DRW::NoHandle)
-                return false;
-        }
-        for (const UTF8STRING& name : source.m_connectionNames) {
-            if (name.size() > DRW::kMaxDxfBinaryPayloadBytes - stringBytes)
-                return false;
-            stringBytes += name.size();
-        }
-        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
-        appendDwgDynamicInt(groups, 90,
-                            static_cast<std::int32_t>(source.m_nodeId));
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        appendDwgDynamicString(groups, 100, "AcDbBlockElement");
-        appendDwgDynamicString(groups, 300, source.m_elementName);
-        appendDwgDynamicInt(groups, 98, 33);
-        appendDwgDynamicInt(groups, 99, 29);
-        appendDwgDynamicInt(groups, 1071, source.m_eed1071);
-        appendDwgDynamicString(groups, 100, "AcDbBlockAction");
-        appendDwgDynamicInt(groups, 70, source.m_actionCount);
-        for (const std::int32_t actionIndex : source.m_actionIndexes)
-            appendDwgDynamicInt(groups, 91, actionIndex);
-        appendDwgDynamicInt(groups, 71, source.m_dependencyCount);
-        for (const std::uint32_t handle : source.m_dependencyHandles)
-            appendDwgDynamicHandle(groups, 330, handle, writer);
-        groups.emplace_back(1010, source.m_displayLocation.x);
-        groups.emplace_back(1020, source.m_displayLocation.y);
-        groups.emplace_back(1030, source.m_displayLocation.z);
-        appendDwgDynamicString(groups, 100, "AcDbBlockFlipAction");
-        for (std::size_t index = 0u;
-             index < source.m_connectionCodes.size(); ++index) {
-            appendDwgDynamicInt(groups,
-                92 + static_cast<int>(index), source.m_connectionCodes[index]);
-        }
-        for (std::size_t index = 0u;
-             index < source.m_connectionNames.size(); ++index) {
-            appendDwgDynamicString(groups,
-                301 + static_cast<int>(index), source.m_connectionNames[index]);
-        }
-        return true;
-    }
+    handled = false;
+    return false;
+}
+
+bool makeDwgDynamicActionOrVisibilityGroups(const DRW_DynamicBlockObject& source,
+        dxfRW& writer, std::vector<DRW_Variant>& groups) {
     const auto appendActionPrefix = [&]() {
         const bool versions =
             (source.m_major == 29u && source.m_minor == 2u
@@ -1186,6 +814,393 @@ bool makeDwgDynamicOutputGroups(
             appendDwgDynamicHandle(groups, 333, handle, writer);
     }
     return true;
+}
+
+bool makeDwgDynamicOutputGroups(
+        const DRW_EvaluationGraph& source, dxfRW& writer,
+        std::vector<DRW_Variant>& groups) {
+    groups.clear();
+    groups.reserve(2u + source.m_nodes.size() * 8u
+                   + source.m_edges.size() * 10u + 8u);
+    // writeEvaluationGraph writes its owner handle before reserved app-data.
+    if (source.parentHandle == 0u
+        || !appendDwgDynamicObjectHeader(
+            groups, source, source.parentHandle, writer, true))
+        return false;
+    appendDwgDynamicString(groups, 100, "AcDbEvalGraph");
+    appendDwgDynamicInt(groups, 96, source.m_value96);
+    appendDwgDynamicInt(groups, 97, source.m_value97);
+    for (const DRW_EvaluationGraphNode& node : source.m_nodes) {
+        if (node.m_expressionHandle == 0u
+            || node.m_expressionHandle == DRW::NoHandle)
+            return false;
+        appendDwgDynamicInt(groups, 91, node.m_index);
+        appendDwgDynamicInt(groups, 93, node.m_flags);
+        appendDwgDynamicInt(groups, 95, node.m_nextNodeIndex);
+        appendDwgDynamicHandle(groups, 360, node.m_expressionHandle, writer);
+        appendDwgDynamicInt(groups, 92, node.m_data1);
+        appendDwgDynamicInt(groups, 92, node.m_data2);
+        appendDwgDynamicInt(groups, 92, node.m_data3);
+        appendDwgDynamicInt(groups, 92, node.m_data4);
+    }
+    for (const DRW_EvaluationGraphEdge& edge : source.m_edges) {
+        appendDwgDynamicInt(groups, 92, edge.m_value92);
+        appendDwgDynamicInt(groups, 93, edge.m_value93);
+        appendDwgDynamicInt(groups, 94, edge.m_value94);
+        appendDwgDynamicInt(groups, 91, edge.m_value91a);
+        appendDwgDynamicInt(groups, 91, edge.m_value91b);
+        appendDwgDynamicInt(groups, 92, edge.m_value92a);
+        appendDwgDynamicInt(groups, 92, edge.m_value92b);
+        appendDwgDynamicInt(groups, 92, edge.m_value92c);
+        appendDwgDynamicInt(groups, 92, edge.m_value92d);
+        appendDwgDynamicInt(groups, 92, edge.m_value92e);
+    }
+    return true;
+}
+
+bool makeDwgDynamicOutputGroups(
+        const DRW_DynamicBlockObject& source, dxfRW& writer,
+        std::vector<DRW_Variant>& groups,
+        std::string* failure = nullptr) {
+    groups.clear();
+    groups.reserve(400u);
+    const bool twoPointParameter =
+        source.m_kind == DRW_DynamicBlockObject::Kind::FlipParameter
+        || source.m_kind == DRW_DynamicBlockObject::Kind::LinearParameter
+        || source.m_kind
+            == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter
+        || source.m_kind
+            == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter;
+    if (source.parentHandle == 0u
+        || (!twoPointParameter
+            && !appendDwgDynamicObjectHeader(
+                groups, source, source.parentHandle, writer, false,
+                false, false))) {
+        if (failure != nullptr)
+            *failure = "table-entry header or supported metadata";
+        return false;
+    }
+    if (source.m_kind
+            == DRW_DynamicBlockObject::Kind::EvalExprOnly) {
+        const bool evalExprVersion =
+            (source.m_major == 29u && source.m_minor == 2u)
+            || (source.m_major == 33u && source.m_minor == 29u);
+        if (source.m_recordName != "ACDB_DYNAMICBLOCKPROXYNODE"
+            || !source.m_bodyFullyDecoded || !source.m_evalExprParsed
+            || !evalExprVersion
+            || source.m_nodeId > static_cast<std::uint32_t>(
+                   std::numeric_limits<std::int32_t>::max())
+            || source.m_parentId != std::numeric_limits<std::uint32_t>::max()
+            || source.m_valueCode != -9999 || source.m_hasValueDouble
+            || source.m_valueHandle != 0u || source.m_elementParsed
+            || !source.m_elementName.empty() || source.m_elementMajor != 0u
+            || source.m_elementMinor != 0u || source.m_eed1071 != 0
+            || !source.reactorHandles.empty())
+            return false;
+        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
+        appendDwgDynamicInt(groups, 90,
+                            static_cast<std::int32_t>(source.m_nodeId));
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        return true;
+    }
+    if (source.m_kind
+            == DRW_DynamicBlockObject::Kind::ParameterDependencyBody) {
+        if (source.m_recordName != "BLOCKPARAMDEPENDENCYBODY"
+            || !source.m_bodyFullyDecoded || source.m_evalExprParsed
+            || source.m_elementParsed || source.m_adbVersion != 1
+            || source.m_dimensionBaseVersion != 1
+            || source.m_classVersion != 0
+            || source.m_dependencyName.empty()
+            || source.m_dependencyName.size()
+                > DRW::kMaxDxfBinaryPayloadBytes
+            || groups.size() > DRW::kMaxDxfRawRecordGroups - 7u)
+            return false;
+        appendDwgDynamicString(groups, 100, "AcDbAssocDependencyBody");
+        appendDwgDynamicInt(groups, 90, source.m_adbVersion);
+        appendDwgDynamicString(
+            groups, 100, "AcDbImpAssocDimDependencyBodyBase");
+        appendDwgDynamicInt(groups, 90, source.m_dimensionBaseVersion);
+        appendDwgDynamicString(groups, 1, source.m_dependencyName);
+        appendDwgDynamicString(
+            groups, 100, "AcDbBlockParameterDependencyBody");
+        appendDwgDynamicInt(groups, 90, source.m_classVersion);
+        return true;
+    }
+    if (source.m_kind == DRW_DynamicBlockObject::Kind::PurgePreventer) {
+        appendDwgDynamicString(
+            groups, 100, "AcDbDynamicBlockPurgePreventer");
+        appendDwgDynamicInt(groups, 70, source.m_purgeFlag);
+        return true;
+    }
+    if (source.m_kind
+            == DRW_DynamicBlockObject::Kind::GripLocationComponent) {
+        const bool noValue = source.m_valueCode == -9999
+            && !source.m_hasValueDouble && source.m_valueDouble == 0.0;
+        const bool doubleValue = source.m_valueCode == 40
+            && source.m_hasValueDouble
+            && std::isfinite(source.m_valueDouble);
+        const std::size_t profileGroups = doubleValue ? 10u : 7u;
+        if (source.m_recordName != "BLOCKGRIPLOCATIONCOMPONENT"
+            || !source.m_bodyFullyDecoded || !source.m_evalExprParsed
+            || source.m_major != 29u || source.m_minor != 2u
+            || source.m_nodeId > static_cast<std::uint32_t>(
+                   std::numeric_limits<std::int32_t>::max())
+            || (!noValue && !doubleValue)
+            || source.m_valueHandle != 0u
+            || (source.m_parentId != 0u
+                && source.m_parentId
+                    != std::numeric_limits<std::uint32_t>::max())
+            || source.m_gripExpr.empty()
+            || source.m_gripExpr.size()
+                > DRW::kMaxDxfBinaryPayloadBytes
+            || !source.reactorHandles.empty()
+            || groups.size() > DRW::kMaxDxfRawRecordGroups
+            || profileGroups
+                > DRW::kMaxDxfRawRecordGroups - groups.size()) {
+            if (failure != nullptr)
+                *failure = "GripLocation component source field profile";
+            return false;
+        }
+        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
+        appendDwgDynamicInt(groups, 90,
+                            static_cast<std::int32_t>(source.m_nodeId));
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        if (doubleValue) {
+            appendDwgDynamicString(groups, 1, "");
+            appendDwgDynamicInt(groups, 70, source.m_valueCode);
+            groups.emplace_back(40, source.m_valueDouble);
+        }
+        appendDwgDynamicString(groups, 100, "AcDbBlockGripExpr");
+        appendDwgDynamicInt(groups, 91, source.m_gripType);
+        appendDwgDynamicString(groups, 300, source.m_gripExpr);
+        return true;
+    }
+    bool gripHandled = false;
+    const bool gripResult = makeDwgDynamicGripGroups(source,groups,failure,gripHandled);
+    if (gripHandled) return gripResult;
+    if (source.m_kind
+            == DRW_DynamicBlockObject::Kind::BasePointParameter) {
+        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
+        appendDwgDynamicInt(groups, 90,
+                            static_cast<std::int32_t>(source.m_nodeId));
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        appendDwgDynamicString(groups, 100, "AcDbBlockElement");
+        appendDwgDynamicString(groups, 300, source.m_elementName);
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        appendDwgDynamicInt(groups, 1071, source.m_eed1071);
+        appendDwgDynamicString(groups, 100, "AcDbBlockParameter");
+        appendDwgDynamicInt(groups, 280, source.m_showProperties ? 1 : 0);
+        appendDwgDynamicInt(groups, 281, source.m_chainActions ? 1 : 0);
+        appendDwgDynamicString(groups, 100, "AcDbBlock1PtParameter");
+        groups.emplace_back(1010, source.m_defPoint.x);
+        groups.emplace_back(1020, source.m_defPoint.y);
+        groups.emplace_back(1030, source.m_defPoint.z);
+        appendDwgDynamicInt(groups, 93, source.m_parameterValue93);
+        appendDwgDynamicInt(groups, 170, source.m_parameterValue170);
+        appendDwgDynamicInt(groups, 171, source.m_parameterValue171);
+        appendDwgDynamicString(
+            groups, 100, "AcDbBlockBasepointParameter");
+        groups.emplace_back(1011, source.m_point.x);
+        groups.emplace_back(1021, source.m_point.y);
+        groups.emplace_back(1031, source.m_point.z);
+        groups.emplace_back(1012, source.m_basePoint.x);
+        groups.emplace_back(1022, source.m_basePoint.y);
+        groups.emplace_back(1032, source.m_basePoint.z);
+        return true;
+    }
+    if (source.m_kind
+            == DRW_DynamicBlockObject::Kind::FlipParameter
+        || source.m_kind
+            == DRW_DynamicBlockObject::Kind::LinearParameter
+        || source.m_kind
+            == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter
+        || source.m_kind
+            == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter)
+        return makeDwgDynamicTwoPointParameterGroups(
+            source, writer, groups, failure);
+    if (source.m_kind
+            == DRW_DynamicBlockObject::Kind::AlignmentParameter) {
+        const bool versions =
+            (source.m_major == 29u && source.m_minor == 2u
+                && source.m_elementMajor == 29u
+                && source.m_elementMinor == 2u)
+            || (source.m_major == 33u && source.m_minor == 29u
+                && source.m_elementMajor == 33u
+                && source.m_elementMinor == 29u);
+        std::size_t groupCount = 33u;
+        std::size_t stringBytes = source.m_elementName.size();
+        if (!source.m_bodyFullyDecoded || !source.m_evalExprParsed
+            || !source.m_elementParsed || !versions
+            || source.m_nodeId > static_cast<std::uint32_t>(
+                   std::numeric_limits<std::int32_t>::max())
+            || source.m_valueCode != -9999 || source.m_hasValueDouble
+            || source.m_valueHandle != 0u
+            || (source.m_parentId != DRW::NoHandle
+                && source.m_parentId
+                    != std::numeric_limits<std::uint32_t>::max())
+            || !std::isfinite(source.m_firstPoint.x)
+            || !std::isfinite(source.m_firstPoint.y)
+            || !std::isfinite(source.m_firstPoint.z)
+            || !std::isfinite(source.m_secondPoint.x)
+            || !std::isfinite(source.m_secondPoint.y)
+            || !std::isfinite(source.m_secondPoint.z)
+            || stringBytes > DRW::kMaxDxfBinaryPayloadBytes)
+            return false;
+        for (std::size_t property = 0u;
+             property < source.m_twoPointPropertyCodes.size();
+             ++property) {
+            const auto& codes = source.m_twoPointPropertyCodes[property];
+            const auto& names = source.m_twoPointPropertyNames[property];
+            if (codes.size() != names.size()
+                || codes.size() > static_cast<std::size_t>(
+                       std::numeric_limits<std::int16_t>::max())
+                || codes.size()
+                    > (DRW::kMaxDxfRawRecordGroups - groupCount) / 2u)
+                return false;
+            groupCount += codes.size() * 2u;
+            for (const UTF8STRING& name : names) {
+                if (name.size() > DRW::kMaxDxfBinaryPayloadBytes
+                        - stringBytes)
+                    return false;
+                stringBytes += name.size();
+            }
+        }
+        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
+        appendDwgDynamicInt(groups, 90,
+                            static_cast<std::int32_t>(source.m_nodeId));
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        appendDwgDynamicString(groups, 100, "AcDbBlockElement");
+        appendDwgDynamicString(groups, 300, source.m_elementName);
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        appendDwgDynamicInt(groups, 1071, source.m_eed1071);
+        appendDwgDynamicString(groups, 100, "AcDbBlockParameter");
+        appendDwgDynamicInt(groups, 280,
+                            source.m_showProperties ? 1 : 0);
+        appendDwgDynamicInt(groups, 281,
+                            source.m_chainActions ? 1 : 0);
+        appendDwgDynamicString(groups, 100, "AcDbBlock2PtParameter");
+        groups.emplace_back(1010, source.m_firstPoint.x);
+        groups.emplace_back(1020, source.m_firstPoint.y);
+        groups.emplace_back(1030, source.m_firstPoint.z);
+        groups.emplace_back(1011, source.m_secondPoint.x);
+        groups.emplace_back(1021, source.m_secondPoint.y);
+        groups.emplace_back(1031, source.m_secondPoint.z);
+        appendDwgDynamicInt(groups, 170, 4);
+        for (const std::int32_t state : source.m_propertyStates)
+            appendDwgDynamicInt(groups, 91, state);
+        for (std::size_t property = 0u;
+             property < source.m_twoPointPropertyCodes.size(); ++property) {
+            const auto& codes = source.m_twoPointPropertyCodes[property];
+            const auto& names = source.m_twoPointPropertyNames[property];
+            const int countCode = 171 + static_cast<int>(property);
+            const int connectionCode = 92 + static_cast<int>(property);
+            const int connectionNameCode = 301 + static_cast<int>(property);
+            appendDwgDynamicInt(groups, countCode,
+                static_cast<std::int32_t>(codes.size()));
+            for (std::size_t index = 0u; index < codes.size(); ++index) {
+                appendDwgDynamicInt(groups, connectionCode, codes[index]);
+                appendDwgDynamicString(
+                    groups, connectionNameCode, names[index]);
+            }
+        }
+        appendDwgDynamicInt(
+            groups, 177, source.m_parameterBaseLocation);
+        appendDwgDynamicString(
+            groups, 100, "AcDbBlockAlignmentParameter");
+        appendDwgDynamicInt(
+            groups, 280, source.m_alignPerpendicular ? 1 : 0);
+        return true;
+    }
+    if (source.m_kind == DRW_DynamicBlockObject::Kind::FlipAction) {
+        const bool versions =
+            (source.m_major == 29u && source.m_minor == 2u
+                && source.m_elementMajor == 29u
+                && source.m_elementMinor == 2u)
+            || (source.m_major == 33u && source.m_minor == 29u
+                && source.m_elementMajor == 33u
+                && source.m_elementMinor == 29u);
+        std::size_t groupCount = 26u;
+        std::size_t stringBytes = source.m_elementName.size();
+        if (!source.m_bodyFullyDecoded || !source.m_evalExprParsed
+            || !source.m_elementParsed || !versions
+            || source.m_nodeId > static_cast<std::uint32_t>(
+                   std::numeric_limits<std::int32_t>::max())
+            || source.m_valueCode != -9999 || source.m_hasValueDouble
+            || source.m_valueHandle != 0u
+            || (source.m_parentId != DRW::NoHandle
+                && source.m_parentId
+                    != std::numeric_limits<std::uint32_t>::max())
+            || source.m_actionCount < 0 || source.m_dependencyCount < 0
+            || source.m_actionCount > std::numeric_limits<std::int16_t>::max()
+            || source.m_dependencyCount
+                > std::numeric_limits<std::int16_t>::max()
+            || source.m_actionIndexes.size()
+                != static_cast<std::size_t>(source.m_actionCount)
+            || source.m_dependencyHandles.size()
+                != static_cast<std::size_t>(source.m_dependencyCount)
+            || source.m_connectionCodes.size() != 4u
+            || source.m_connectionNames.size() != 4u
+            || !std::isfinite(source.m_displayLocation.x)
+            || !std::isfinite(source.m_displayLocation.y)
+            || !std::isfinite(source.m_displayLocation.z)
+            || stringBytes > DRW::kMaxDxfBinaryPayloadBytes)
+            return false;
+        const std::size_t totalReferences =
+            static_cast<std::size_t>(source.m_actionCount)
+            + static_cast<std::size_t>(source.m_dependencyCount);
+        if (totalReferences
+            > DRW::kMaxDxfRawRecordGroups - groupCount)
+            return false;
+        groupCount += totalReferences;
+        for (const std::uint32_t handle : source.m_dependencyHandles) {
+            if (handle == 0u || handle == DRW::NoHandle)
+                return false;
+        }
+        for (const UTF8STRING& name : source.m_connectionNames) {
+            if (name.size() > DRW::kMaxDxfBinaryPayloadBytes - stringBytes)
+                return false;
+            stringBytes += name.size();
+        }
+        appendDwgDynamicString(groups, 100, "AcDbEvalExpr");
+        appendDwgDynamicInt(groups, 90,
+                            static_cast<std::int32_t>(source.m_nodeId));
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        appendDwgDynamicString(groups, 100, "AcDbBlockElement");
+        appendDwgDynamicString(groups, 300, source.m_elementName);
+        appendDwgDynamicInt(groups, 98, 33);
+        appendDwgDynamicInt(groups, 99, 29);
+        appendDwgDynamicInt(groups, 1071, source.m_eed1071);
+        appendDwgDynamicString(groups, 100, "AcDbBlockAction");
+        appendDwgDynamicInt(groups, 70, source.m_actionCount);
+        for (const std::int32_t actionIndex : source.m_actionIndexes)
+            appendDwgDynamicInt(groups, 91, actionIndex);
+        appendDwgDynamicInt(groups, 71, source.m_dependencyCount);
+        for (const std::uint32_t handle : source.m_dependencyHandles)
+            appendDwgDynamicHandle(groups, 330, handle, writer);
+        groups.emplace_back(1010, source.m_displayLocation.x);
+        groups.emplace_back(1020, source.m_displayLocation.y);
+        groups.emplace_back(1030, source.m_displayLocation.z);
+        appendDwgDynamicString(groups, 100, "AcDbBlockFlipAction");
+        for (std::size_t index = 0u;
+             index < source.m_connectionCodes.size(); ++index) {
+            appendDwgDynamicInt(groups,
+                92 + static_cast<int>(index), source.m_connectionCodes[index]);
+        }
+        for (std::size_t index = 0u;
+             index < source.m_connectionNames.size(); ++index) {
+            appendDwgDynamicString(groups,
+                301 + static_cast<int>(index), source.m_connectionNames[index]);
+        }
+        return true;
+    }
+    return makeDwgDynamicActionOrVisibilityGroups(source,writer,groups);
 }
 
 bool sameOpaqueDwgSourceFrame(const DRW_UnsupportedObject& a,
