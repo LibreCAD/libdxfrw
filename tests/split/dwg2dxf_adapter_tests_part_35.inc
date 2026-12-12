@@ -51,6 +51,436 @@
 #include <utility>
 #include <vector>
 namespace {
+bool preparePhysicalMaterialProjection(
+        const dx_data& source, dx_data& selected, dx_data* exportData,
+        const DRW_Dictionary& sourceOwner,
+        const std::map<std::uint32_t, const DRW_Dictionary*>& sourceDictionaries,
+        std::set<std::uint32_t>& selectedXRecordHandles, DRW::Version outputVersion) {
+    if (exportData == &selected) {
+        selected.sourceFormat = source.sourceFormat;
+        selected.sourceVersion = source.sourceVersion;
+        selected.importGeneration = source.importGeneration;
+        selected.dwgReadOutcome = source.dwgReadOutcome;
+        if (outputVersion == DRW::AC1027) {
+            DxIfaceStandardDwgCaptureTestAccess::copyAc1027MaterialSourceProof(
+                source, selected);
+        }
+        selected.namedObjectDictionary = source.namedObjectDictionary;
+        selected.namedObjectDictionary.m_entries.erase(
+            std::remove_if(selected.namedObjectDictionary.m_entries.begin(),
+                selected.namedObjectDictionary.m_entries.end(),
+                [](const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name != "ACAD_MATERIAL"
+                        && entry.m_name != "ACAD_IMAGE_VARS";
+                }), selected.namedObjectDictionary.m_entries.end());
+        selected.hasNamedObjectDictionary = true;
+        if (outputVersion == DRW::AC1027) {
+            selected.dwgRasterVariables = source.dwgRasterVariables;
+            selected.rasterVariablesRetainedRecords =
+                source.rasterVariablesRetainedRecords;
+            selected.rasterVariablesRetainedBytes =
+                source.rasterVariablesRetainedBytes;
+            selected.rasterVariablesCaptureFailed =
+                source.rasterVariablesCaptureFailed;
+        }
+        std::set<std::uint32_t> selectedDictionaryHandles;
+        selectedDictionaryHandles.insert(sourceOwner.handle);
+        for (const DRW_Material& material : source.materials) {
+            if (material.xDictHandle != 0u)
+                selectedDictionaryHandles.insert(material.xDictHandle);
+        }
+        for (const std::uint32_t handle : selectedDictionaryHandles) {
+            const auto dictionary = sourceDictionaries.find(handle);
+            if (dictionary == sourceDictionaries.end())
+                return fail("selected MATERIAL projection has a missing dependency dictionary");
+            selected.dictionaries.push_back(*dictionary->second);
+            if (outputVersion == DRW::AC1027
+                && !DxIfaceStandardDwgCaptureTestAccess::copyStandardObjectFrame(
+                    source, selected, handle))
+                return fail("AC1027 selected MATERIAL graph lacks its dictionary source frame");
+            if (handle == sourceOwner.handle)
+                continue;
+            for (const DRW_Dictionary::Entry& entry :
+                 dictionary->second->m_entries)
+                selectedXRecordHandles.insert(entry.m_handle);
+        }
+        for (const std::uint32_t handle : selectedXRecordHandles) {
+            const auto record = std::find_if(source.xRecords.begin(),
+                source.xRecords.end(), [handle](const DRW_XRecord& candidate) {
+                    return candidate.handle == handle;
+                });
+            if (record == source.xRecords.end())
+                return fail("selected MATERIAL projection has a non-XRECORD extension target");
+            selected.xRecords.push_back(*record);
+        }
+        selected.materials = source.materials;
+        for (const DRW_Class& value : source.dxfClasses)
+            if (value.recName == "MATERIAL")
+                selected.dxfClasses.push_back(value);
+        selected.materialImport = source.materialImport;
+        selected.materialRetainedRecords = source.materialRetainedRecords;
+        selected.materialRetainedBytes = source.materialRetainedBytes;
+        selected.materialCaptureFailed = source.materialCaptureFailed;
+        selected.xRecordRetainedRecords = source.xRecordRetainedRecords;
+        selected.xRecordRetainedItems = source.xRecordRetainedItems;
+        selected.xRecordRetainedBytes = source.xRecordRetainedBytes;
+        selected.xRecordCaptureFailed = source.xRecordCaptureFailed;
+        selected.namedResourceImport = source.namedResourceImport;
+        selected.namedResourceImport.scaleRange = {0u, 0u};
+        selected.namedResourceImport.dictionaryVarRange = {0u, 0u};
+        selected.namedResourceImport.mLineStyleRange = {0u, 0u};
+        selected.namedResourceImport.mLeaderStyleRange = {0u, 0u};
+        selected.namedResourceImport.rawRange = {0u, 0u};
+        selected.namedResourceImport.typedRetainedRecords = 0u;
+        selected.namedResourceImport.typedRetainedBytes = 0u;
+        selected.namedResourceImport.typedCaptureFailed = false;
+        selected.namedResourceImport.typedResourceLimitExceeded = false;
+        selected.namedResourceImport.rawCallbacks = 0u;
+        selected.namedResourceImport.rawGroupCount = 0u;
+        selected.namedResourceImport.retainedBytes = 0u;
+        selected.namedResourceImport.captureFailed = false;
+        selected.namedResourceImport.resourceLimitExceeded = false;
+        selected.namedResourceImport.successful = true;
+        selected.namedResourceTypedRetainedRecords = 0u;
+        selected.namedResourceTypedRetainedBytes = 0u;
+        selected.namedResourceTypedCaptureFailed = false;
+        selected.namedResourceTypedResourceLimitExceeded = false;
+        selected.rawNamedResourceRetainedRecords = 0u;
+        selected.rawNamedResourceRawGroups = 0u;
+        selected.rawNamedResourceRetainedBytes = 0u;
+        selected.rawNamedResourceCaptureFailed = false;
+        if (!selected.hasSingleSuccessfulNamedResourceImport()
+            || !selected.hasSingleSuccessfulMaterialImport())
+            return fail("selected MATERIAL projection lost its source receipts");
+    }
+
+    return true;
+}
+
+template <typename Writer, typename Owners, typename IndexMaterials, typename IndexDictionaries>
+bool verifyPhysicalMaterialReadback(
+        const dx_data& source, const dx_data& selected, const dx_data* exportData,
+        const DRW_Dictionary& sourceOwner, const Owners& sourceOwners,
+        const std::map<std::uint32_t, const DRW_Dictionary*>& sourceDictionaries,
+        const std::set<std::uint32_t>& selectedXRecordHandles,
+        DRW::Version outputVersion, bool binary, const std::filesystem::path& outputPath,
+        const Writer& writer, const IndexMaterials& indexMaterials,
+        const IndexDictionaries& indexDictionaries) {
+    using MaterialsByHandle = std::map<std::uint32_t, const DRW_Material*>;
+    using DictionariesByHandle = std::map<std::uint32_t, const DRW_Dictionary*>;
+    const auto mapHandle = [&writer](std::uint32_t sourceHandle,
+                                     std::uint32_t& outputHandle) {
+        outputHandle = 0u;
+        if (sourceHandle == 0u)
+            return true;
+        if (sourceHandle == DRW::NoHandle
+            || writer.ambiguousHandles.count(sourceHandle) != 0u)
+            return false;
+        const auto found = writer.remappedHandles.find(sourceHandle);
+        if (found == writer.remappedHandles.end()
+            || found->second == 0u || found->second == DRW::NoHandle)
+            return false;
+        outputHandle = found->second;
+        return true;
+    };
+    const auto isHandleCode = [](int code) {
+        return (code >= 320 && code <= 369)
+            || (code >= 390 && code <= 399)
+            || code == 480 || code == 481 || code == 1005;
+    };
+    const auto sameDictionaryGraphNode = [&](const DRW_Dictionary& expected,
+                                             const DRW_Dictionary& actual) {
+        std::uint32_t mappedParent = 0u;
+        if (!mapHandle(static_cast<std::uint32_t>(expected.parentHandle),
+                mappedParent)
+            || actual.parentHandle != mappedParent
+            || expected.cloning != actual.cloning
+            || expected.hardOwner != actual.hardOwner
+            || expected.reactorHandles.size()
+                != actual.reactorHandles.size()
+            || expected.m_entries.size() != actual.m_entries.size())
+            return false;
+        for (std::size_t index = 0u;
+             index < expected.reactorHandles.size(); ++index) {
+            std::uint32_t mappedReactor = 0u;
+            if (!mapHandle(expected.reactorHandles[index], mappedReactor)
+                || actual.reactorHandles[index] != mappedReactor)
+                return false;
+        }
+        for (std::size_t index = 0u;
+             index < expected.m_entries.size(); ++index) {
+            const DRW_Dictionary::Entry& lhs = expected.m_entries[index];
+            const DRW_Dictionary::Entry& rhs = actual.m_entries[index];
+            std::uint32_t mappedTarget = 0u;
+            if (lhs.m_name != rhs.m_name
+                || (lhs.m_dxfHandleCode
+                        != DRW_Dictionary::Entry::DxfHandleCode::Unspecified
+                    && lhs.m_dxfHandleCode != rhs.m_dxfHandleCode)
+                || !mapHandle(lhs.m_handle, mappedTarget)
+                || rhs.m_handle != mappedTarget)
+                return false;
+        }
+        return true;
+    };
+    const auto sameXRecordPayload = [&](const DRW_XRecord& expected,
+                                        const DRW_XRecord& actual) {
+        if (expected.m_cloning != actual.m_cloning
+            || expected.m_dataEntries.size() != actual.m_dataEntries.size())
+            return false;
+        for (std::size_t index = 0u;
+             index < expected.m_dataEntries.size(); ++index) {
+            const DRW_Variant& lhs = expected.m_dataEntries[index];
+            const DRW_Variant& rhs = actual.m_dataEntries[index];
+            if (lhs.code() != rhs.code())
+                return false;
+            if (isHandleCode(lhs.code())
+                && lhs.type() == DRW_Variant::STRING
+                && rhs.type() == DRW_Variant::INTEGER64) {
+                if (lhs.content.s == nullptr)
+                    return false;
+                std::uint64_t sourceTarget = 0u;
+                const std::string& text = *lhs.content.s;
+                const auto parsed = std::from_chars(text.data(),
+                    text.data() + text.size(), sourceTarget, 16);
+                std::uint32_t mappedTarget = 0u;
+                if (parsed.ec != std::errc()
+                    || parsed.ptr != text.data() + text.size()
+                    || sourceTarget > std::numeric_limits<std::uint32_t>::max()
+                    || !mapHandle(static_cast<std::uint32_t>(sourceTarget),
+                        mappedTarget)
+                    || rhs.i64_val() != static_cast<std::int64_t>(mappedTarget))
+                    return false;
+                continue;
+            }
+            if (lhs.type() != rhs.type())
+                return false;
+            if (lhs.type() == DRW_Variant::INTEGER
+                && lhs.i_val() != rhs.i_val())
+                return false;
+            if (lhs.type() == DRW_Variant::INTEGER64
+                && lhs.i64_val() != rhs.i64_val())
+                return false;
+            if (lhs.type() == DRW_Variant::STRING
+                && (!lhs.content.s || !rhs.content.s
+                    || *lhs.content.s != *rhs.content.s))
+                return false;
+            if (lhs.type() == DRW_Variant::BINARY
+                && (!lhs.binary() || !rhs.binary()
+                    || *lhs.binary() != *rhs.binary()))
+                return false;
+            if (lhs.type() == DRW_Variant::DOUBLE
+                && lhs.d_val() != rhs.d_val())
+                return false;
+        }
+        return true;
+    };
+    std::uint32_t outputNodHandle = 0u;
+    std::uint32_t outputOwnerHandle = 0u;
+    if (!mapHandle(source.namedObjectDictionary.handle, outputNodHandle)
+        || !mapHandle(sourceOwner.handle, outputOwnerHandle))
+        return fail("physical MATERIAL NOD/owner identities lack staged bindings");
+
+    dx_iface outputReader;
+    dx_data output;
+    MaterialsByHandle outputByHandle;
+    DictionariesByHandle outputDictionaries;
+    if (!outputReader.fileImport(outputPath.string(), &output, false)
+        || output.sourceFormat != dx_source_format::DXF
+        || output.sourceVersion != outputVersion
+        || output.materials.size() != sourceOwners.size()
+        || !indexMaterials(output, outputByHandle)
+        || !indexDictionaries(output, outputDictionaries)
+        || !output.hasNamedObjectDictionary
+        || output.namedObjectDictionary.handle != outputNodHandle)
+        return fail("physical MATERIAL output did not reopen with the expected identities");
+    const auto outputOwnerFound = outputDictionaries.find(
+        outputOwnerHandle);
+    if (outputOwnerFound == outputDictionaries.end()
+        || outputOwnerFound->second
+            == &output.namedObjectDictionary
+        || outputOwnerFound->second->parentHandle != outputNodHandle
+        || !sameDictionaryGraphNode(sourceOwner,
+            *outputOwnerFound->second)
+        || outputOwnerFound->second->m_entries.size()
+            != sourceOwner.m_entries.size())
+        return fail("physical ACAD_MATERIAL owner dictionary is incomplete on readback");
+    const DRW_Dictionary& outputOwner = *outputOwnerFound->second;
+    const auto outputRootEntry = std::find_if(
+        output.namedObjectDictionary.m_entries.begin(),
+        output.namedObjectDictionary.m_entries.end(),
+        [outputOwnerHandle](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_MATERIAL"
+                && entry.m_handle == outputOwnerHandle;
+        });
+    if (outputRootEntry == output.namedObjectDictionary.m_entries.end()
+        || std::count_if(output.namedObjectDictionary.m_entries.begin(),
+            output.namedObjectDictionary.m_entries.end(),
+            [outputOwnerHandle](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ACAD_MATERIAL"
+                    && entry.m_handle == outputOwnerHandle;
+            }) != 1)
+        return fail("physical MATERIAL NOD key does not uniquely bind its owner");
+
+    std::set<std::uint32_t> outputIdentities;
+    for (const auto& item : sourceOwners) {
+        const std::uint32_t sourceHandle = item.first;
+        const auto& expected = item.second;
+        std::uint32_t mappedHandle = 0u;
+        if (!mapHandle(sourceHandle, mappedHandle)
+            || !outputIdentities.insert(mappedHandle).second)
+            return fail("physical MATERIAL source identity mapping is ambiguous");
+        const auto actualFound = outputByHandle.find(mappedHandle);
+        if (actualFound == outputByHandle.end())
+            return fail("physical MATERIAL source identity is absent from readback");
+        const DRW_Material& actual = *actualFound->second;
+        std::uint32_t mappedParent = 0u, mappedXdict = 0u;
+        if (!mapHandle(static_cast<std::uint32_t>(
+                           expected.material->parentHandle), mappedParent)
+            || !mapHandle(expected.material->xDictHandle, mappedXdict)
+            || actual.handle != mappedHandle
+            || actual.tType != expected.material->tType
+            || actual.name != expected.material->name
+            || actual.flags != expected.material->flags
+            || actual.parentHandle != mappedParent
+            || actual.parentHandle != outputOwnerHandle
+            || actual.xDictHandle != mappedXdict
+            || !dxfMaterial::sameBodyState(*expected.material, actual)
+            || actual.reactorHandles.size()
+                != expected.material->reactorHandles.size())
+            return fail("physical MATERIAL typed fields or common links changed on readback");
+        for (std::size_t index = 0u;
+             index < expected.material->reactorHandles.size(); ++index) {
+            std::uint32_t mappedReactor = 0u;
+            if (!mapHandle(expected.material->reactorHandles[index],
+                           mappedReactor)
+                || actual.reactorHandles[index] != mappedReactor)
+                return fail("physical MATERIAL reactor role changed on readback");
+        }
+        const auto sourceKey = std::find_if(
+            sourceOwner.m_entries.begin(), sourceOwner.m_entries.end(),
+            [&expected](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == expected.key;
+            });
+        const auto outputKey = std::find_if(
+            outputOwner.m_entries.begin(), outputOwner.m_entries.end(),
+            [&expected](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == expected.key;
+            });
+        if (sourceKey == sourceOwner.m_entries.end()
+            || sourceKey->m_handle != sourceHandle
+            || outputKey == outputOwner.m_entries.end()
+            || std::count_if(outputOwner.m_entries.begin(),
+                outputOwner.m_entries.end(), [&expected](
+                    const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == expected.key;
+                }) != 1
+            || outputKey->m_handle != mappedHandle)
+            return fail("physical MATERIAL dictionary key does not bind its staged identity");
+
+        if (expected.material->xDictHandle != 0u) {
+            const auto sourceExtension = sourceDictionaries.find(
+                expected.material->xDictHandle);
+            const auto outputExtension = outputDictionaries.find(
+                mappedXdict);
+            if (sourceExtension == sourceDictionaries.end()
+                || outputExtension == outputDictionaries.end()
+                || !sameDictionaryGraphNode(*sourceExtension->second,
+                    *outputExtension->second)
+                || outputExtension->second->parentHandle != mappedHandle
+                || sourceExtension->second->m_entries.size()
+                    != outputExtension->second->m_entries.size())
+                return fail("physical MATERIAL extension-dictionary owner changed on readback");
+            for (const DRW_Dictionary::Entry& extensionEntry :
+                 sourceExtension->second->m_entries) {
+                std::uint32_t mappedTarget = 0u;
+                if (!mapHandle(extensionEntry.m_handle, mappedTarget))
+                    return fail("physical MATERIAL extension target is unmapped");
+                const auto outputEntry = std::find_if(
+                    outputExtension->second->m_entries.begin(),
+                    outputExtension->second->m_entries.end(),
+                    [&extensionEntry](const DRW_Dictionary::Entry& entry) {
+                        return entry.m_name == extensionEntry.m_name;
+                    });
+                if (outputEntry == outputExtension->second->m_entries.end()
+                    || outputEntry->m_handle != mappedTarget)
+                    return fail("physical MATERIAL extension dictionary entry changed on readback");
+            }
+        }
+    }
+    if (exportData == &selected) {
+        // This selector covers source profiles with different extension
+        // dictionary closure sizes; compare against the selected graph.
+        if (output.xRecords.size() != selectedXRecordHandles.size()) {
+            std::string handles;
+            for (const std::uint32_t handle : selectedXRecordHandles)
+                handles += " " + std::to_string(handle);
+            return fail("AC1021 MATERIAL extension-XRECORD census changed on readback: selected="
+                + std::to_string(selectedXRecordHandles.size()) + " output="
+                + std::to_string(output.xRecords.size()) + " handles=" + handles);
+        }
+        std::set<std::uint32_t> emittedXRecordHandles;
+        for (const std::uint32_t sourceHandle : selectedXRecordHandles) {
+            const auto sourceRecord = std::find_if(source.xRecords.begin(),
+                source.xRecords.end(), [sourceHandle](
+                    const DRW_XRecord& value) {
+                    return value.handle == sourceHandle;
+                });
+            std::uint32_t mappedHandle = 0u;
+            if (sourceRecord == source.xRecords.end()
+                || !mapHandle(sourceHandle, mappedHandle)
+                || !emittedXRecordHandles.insert(mappedHandle).second)
+                return fail("AC1021 MATERIAL extension-XRECORD source identity is missing or ambiguous");
+            const auto outputRecord = std::find_if(output.xRecords.begin(),
+                output.xRecords.end(), [mappedHandle](
+                    const DRW_XRecord& value) {
+                    return value.handle == mappedHandle;
+                });
+            std::uint32_t mappedOwner = 0u;
+            if (outputRecord == output.xRecords.end()
+                || !mapHandle(static_cast<std::uint32_t>(
+                        sourceRecord->parentHandle), mappedOwner)
+                || outputRecord->parentHandle != mappedOwner
+                || !sameXRecordPayload(*sourceRecord, *outputRecord))
+                return fail("AC1021 MATERIAL extension-XRECORD owner or payload changed on readback");
+        }
+    }
+    const auto materialClass = std::find_if(
+        output.dxfClasses.begin(), output.dxfClasses.end(),
+        [](const DRW_Class& value) {
+            return value.recName == "MATERIAL"
+                && value.className == "AcDbMaterial";
+        });
+    const std::size_t materialClassCount = static_cast<std::size_t>(
+        std::count_if(output.dxfClasses.begin(),
+            output.dxfClasses.end(), [](const DRW_Class& value) {
+                return value.recName == "MATERIAL"
+                    && value.className == "AcDbMaterial";
+            }));
+    if (outputIdentities.size() != 3u
+        || outputIdentities.size() != outputByHandle.size()
+        || materialClassCount != 1u
+        || materialClass == output.dxfClasses.end()
+        || materialClass->instanceCount != 3) {
+        std::string classDetails;
+        for (const DRW_Class& value : output.dxfClasses)
+            if (value.recName == "MATERIAL")
+                classDetails += " [" + value.recName + "/"
+                    + value.className + "/"
+                    + std::to_string(value.instanceCount) + "]";
+        return fail("physical MATERIAL identity or class-instance census changed: identities="
+            + std::to_string(outputIdentities.size()) + "/"
+            + std::to_string(outputByHandle.size()) + " classCount="
+            + std::to_string(materialClassCount) + classDetails);
+    }
+
+    std::cerr << "Physical MATERIAL "
+              << (binary ? "binary" : "ASCII")
+              << " readback passed: 3 identities, ACAD_MATERIAL keys, "
+                 "typed body/common links, extension-dictionary roles, "
+                 "atomic refusal and same-adapter retry.\n";
+    return true;
+}
+
 bool physicalMaterialOutputReadback(
         const std::filesystem::path& sourcePath,
         DRW::Version outputVersion = DRW::AC1024) {
@@ -168,103 +598,9 @@ bool physicalMaterialOutputReadback(
     dx_data* const exportData =
         outputVersion == DRW::AC1021 || outputVersion == DRW::AC1027
             ? &selected : &source;
-    if (exportData == &selected) {
-        selected.sourceFormat = source.sourceFormat;
-        selected.sourceVersion = source.sourceVersion;
-        selected.importGeneration = source.importGeneration;
-        selected.dwgReadOutcome = source.dwgReadOutcome;
-        if (outputVersion == DRW::AC1027) {
-            DxIfaceStandardDwgCaptureTestAccess::copyAc1027MaterialSourceProof(
-                source, selected);
-        }
-        selected.namedObjectDictionary = source.namedObjectDictionary;
-        selected.namedObjectDictionary.m_entries.erase(
-            std::remove_if(selected.namedObjectDictionary.m_entries.begin(),
-                selected.namedObjectDictionary.m_entries.end(),
-                [](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name != "ACAD_MATERIAL"
-                        && entry.m_name != "ACAD_IMAGE_VARS";
-                }), selected.namedObjectDictionary.m_entries.end());
-        selected.hasNamedObjectDictionary = true;
-        if (outputVersion == DRW::AC1027) {
-            selected.dwgRasterVariables = source.dwgRasterVariables;
-            selected.rasterVariablesRetainedRecords =
-                source.rasterVariablesRetainedRecords;
-            selected.rasterVariablesRetainedBytes =
-                source.rasterVariablesRetainedBytes;
-            selected.rasterVariablesCaptureFailed =
-                source.rasterVariablesCaptureFailed;
-        }
-        std::set<std::uint32_t> selectedDictionaryHandles;
-        selectedDictionaryHandles.insert(sourceOwner.handle);
-        for (const DRW_Material& material : source.materials) {
-            if (material.xDictHandle != 0u)
-                selectedDictionaryHandles.insert(material.xDictHandle);
-        }
-        for (const std::uint32_t handle : selectedDictionaryHandles) {
-            const auto dictionary = sourceDictionaries.find(handle);
-            if (dictionary == sourceDictionaries.end())
-                return fail("selected MATERIAL projection has a missing dependency dictionary");
-            selected.dictionaries.push_back(*dictionary->second);
-            if (outputVersion == DRW::AC1027
-                && !DxIfaceStandardDwgCaptureTestAccess::copyStandardObjectFrame(
-                    source, selected, handle))
-                return fail("AC1027 selected MATERIAL graph lacks its dictionary source frame");
-            if (handle == sourceOwner.handle)
-                continue;
-            for (const DRW_Dictionary::Entry& entry :
-                 dictionary->second->m_entries)
-                selectedXRecordHandles.insert(entry.m_handle);
-        }
-        for (const std::uint32_t handle : selectedXRecordHandles) {
-            const auto record = std::find_if(source.xRecords.begin(),
-                source.xRecords.end(), [handle](const DRW_XRecord& candidate) {
-                    return candidate.handle == handle;
-                });
-            if (record == source.xRecords.end())
-                return fail("selected MATERIAL projection has a non-XRECORD extension target");
-            selected.xRecords.push_back(*record);
-        }
-        selected.materials = source.materials;
-        for (const DRW_Class& value : source.dxfClasses)
-            if (value.recName == "MATERIAL")
-                selected.dxfClasses.push_back(value);
-        selected.materialImport = source.materialImport;
-        selected.materialRetainedRecords = source.materialRetainedRecords;
-        selected.materialRetainedBytes = source.materialRetainedBytes;
-        selected.materialCaptureFailed = source.materialCaptureFailed;
-        selected.xRecordRetainedRecords = source.xRecordRetainedRecords;
-        selected.xRecordRetainedItems = source.xRecordRetainedItems;
-        selected.xRecordRetainedBytes = source.xRecordRetainedBytes;
-        selected.xRecordCaptureFailed = source.xRecordCaptureFailed;
-        selected.namedResourceImport = source.namedResourceImport;
-        selected.namedResourceImport.scaleRange = {0u, 0u};
-        selected.namedResourceImport.dictionaryVarRange = {0u, 0u};
-        selected.namedResourceImport.mLineStyleRange = {0u, 0u};
-        selected.namedResourceImport.mLeaderStyleRange = {0u, 0u};
-        selected.namedResourceImport.rawRange = {0u, 0u};
-        selected.namedResourceImport.typedRetainedRecords = 0u;
-        selected.namedResourceImport.typedRetainedBytes = 0u;
-        selected.namedResourceImport.typedCaptureFailed = false;
-        selected.namedResourceImport.typedResourceLimitExceeded = false;
-        selected.namedResourceImport.rawCallbacks = 0u;
-        selected.namedResourceImport.rawGroupCount = 0u;
-        selected.namedResourceImport.retainedBytes = 0u;
-        selected.namedResourceImport.captureFailed = false;
-        selected.namedResourceImport.resourceLimitExceeded = false;
-        selected.namedResourceImport.successful = true;
-        selected.namedResourceTypedRetainedRecords = 0u;
-        selected.namedResourceTypedRetainedBytes = 0u;
-        selected.namedResourceTypedCaptureFailed = false;
-        selected.namedResourceTypedResourceLimitExceeded = false;
-        selected.rawNamedResourceRetainedRecords = 0u;
-        selected.rawNamedResourceRawGroups = 0u;
-        selected.rawNamedResourceRetainedBytes = 0u;
-        selected.rawNamedResourceCaptureFailed = false;
-        if (!selected.hasSingleSuccessfulNamedResourceImport()
-            || !selected.hasSingleSuccessfulMaterialImport())
-            return fail("selected MATERIAL projection lost its source receipts");
-    }
+    if (!preparePhysicalMaterialProjection(source, selected, exportData, sourceOwner,
+            sourceDictionaries, selectedXRecordHandles, outputVersion))
+        return false;
 
     const auto outputEncoding = [&](bool binary) {
         const auto nonce = std::chrono::steady_clock::now()
@@ -460,317 +796,9 @@ bool physicalMaterialOutputReadback(
         if (!exportPartial())
             return fail("corrected physical MATERIAL graph could not retry on the same adapter");
 
-        const auto mapHandle = [&writer](std::uint32_t sourceHandle,
-                                         std::uint32_t& outputHandle) {
-            outputHandle = 0u;
-            if (sourceHandle == 0u)
-                return true;
-            if (sourceHandle == DRW::NoHandle
-                || writer.ambiguousHandles.count(sourceHandle) != 0u)
-                return false;
-            const auto found = writer.remappedHandles.find(sourceHandle);
-            if (found == writer.remappedHandles.end()
-                || found->second == 0u || found->second == DRW::NoHandle)
-                return false;
-            outputHandle = found->second;
-            return true;
-        };
-        const auto isHandleCode = [](int code) {
-            return (code >= 320 && code <= 369)
-                || (code >= 390 && code <= 399)
-                || code == 480 || code == 481 || code == 1005;
-        };
-        const auto sameDictionaryGraphNode = [&](const DRW_Dictionary& expected,
-                                                 const DRW_Dictionary& actual) {
-            std::uint32_t mappedParent = 0u;
-            if (!mapHandle(static_cast<std::uint32_t>(expected.parentHandle),
-                    mappedParent)
-                || actual.parentHandle != mappedParent
-                || expected.cloning != actual.cloning
-                || expected.hardOwner != actual.hardOwner
-                || expected.reactorHandles.size()
-                    != actual.reactorHandles.size()
-                || expected.m_entries.size() != actual.m_entries.size())
-                return false;
-            for (std::size_t index = 0u;
-                 index < expected.reactorHandles.size(); ++index) {
-                std::uint32_t mappedReactor = 0u;
-                if (!mapHandle(expected.reactorHandles[index], mappedReactor)
-                    || actual.reactorHandles[index] != mappedReactor)
-                    return false;
-            }
-            for (std::size_t index = 0u;
-                 index < expected.m_entries.size(); ++index) {
-                const DRW_Dictionary::Entry& lhs = expected.m_entries[index];
-                const DRW_Dictionary::Entry& rhs = actual.m_entries[index];
-                std::uint32_t mappedTarget = 0u;
-                if (lhs.m_name != rhs.m_name
-                    || (lhs.m_dxfHandleCode
-                            != DRW_Dictionary::Entry::DxfHandleCode::Unspecified
-                        && lhs.m_dxfHandleCode != rhs.m_dxfHandleCode)
-                    || !mapHandle(lhs.m_handle, mappedTarget)
-                    || rhs.m_handle != mappedTarget)
-                    return false;
-            }
-            return true;
-        };
-        const auto sameXRecordPayload = [&](const DRW_XRecord& expected,
-                                            const DRW_XRecord& actual) {
-            if (expected.m_cloning != actual.m_cloning
-                || expected.m_dataEntries.size() != actual.m_dataEntries.size())
-                return false;
-            for (std::size_t index = 0u;
-                 index < expected.m_dataEntries.size(); ++index) {
-                const DRW_Variant& lhs = expected.m_dataEntries[index];
-                const DRW_Variant& rhs = actual.m_dataEntries[index];
-                if (lhs.code() != rhs.code())
-                    return false;
-                if (isHandleCode(lhs.code())
-                    && lhs.type() == DRW_Variant::STRING
-                    && rhs.type() == DRW_Variant::INTEGER64) {
-                    if (lhs.content.s == nullptr)
-                        return false;
-                    std::uint64_t sourceTarget = 0u;
-                    const std::string& text = *lhs.content.s;
-                    const auto parsed = std::from_chars(text.data(),
-                        text.data() + text.size(), sourceTarget, 16);
-                    std::uint32_t mappedTarget = 0u;
-                    if (parsed.ec != std::errc()
-                        || parsed.ptr != text.data() + text.size()
-                        || sourceTarget > std::numeric_limits<std::uint32_t>::max()
-                        || !mapHandle(static_cast<std::uint32_t>(sourceTarget),
-                            mappedTarget)
-                        || rhs.i64_val() != static_cast<std::int64_t>(mappedTarget))
-                        return false;
-                    continue;
-                }
-                if (lhs.type() != rhs.type())
-                    return false;
-                if (lhs.type() == DRW_Variant::INTEGER
-                    && lhs.i_val() != rhs.i_val())
-                    return false;
-                if (lhs.type() == DRW_Variant::INTEGER64
-                    && lhs.i64_val() != rhs.i64_val())
-                    return false;
-                if (lhs.type() == DRW_Variant::STRING
-                    && (!lhs.content.s || !rhs.content.s
-                        || *lhs.content.s != *rhs.content.s))
-                    return false;
-                if (lhs.type() == DRW_Variant::BINARY
-                    && (!lhs.binary() || !rhs.binary()
-                        || *lhs.binary() != *rhs.binary()))
-                    return false;
-                if (lhs.type() == DRW_Variant::DOUBLE
-                    && lhs.d_val() != rhs.d_val())
-                    return false;
-            }
-            return true;
-        };
-        std::uint32_t outputNodHandle = 0u;
-        std::uint32_t outputOwnerHandle = 0u;
-        if (!mapHandle(source.namedObjectDictionary.handle, outputNodHandle)
-            || !mapHandle(sourceOwner.handle, outputOwnerHandle))
-            return fail("physical MATERIAL NOD/owner identities lack staged bindings");
-
-        dx_iface outputReader;
-        dx_data output;
-        MaterialsByHandle outputByHandle;
-        DictionariesByHandle outputDictionaries;
-        if (!outputReader.fileImport(outputPath.string(), &output, false)
-            || output.sourceFormat != dx_source_format::DXF
-            || output.sourceVersion != outputVersion
-            || output.materials.size() != sourceOwners.size()
-            || !indexMaterials(output, outputByHandle)
-            || !indexDictionaries(output, outputDictionaries)
-            || !output.hasNamedObjectDictionary
-            || output.namedObjectDictionary.handle != outputNodHandle)
-            return fail("physical MATERIAL output did not reopen with the expected identities");
-        const auto outputOwnerFound = outputDictionaries.find(
-            outputOwnerHandle);
-        if (outputOwnerFound == outputDictionaries.end()
-            || outputOwnerFound->second
-                == &output.namedObjectDictionary
-            || outputOwnerFound->second->parentHandle != outputNodHandle
-            || !sameDictionaryGraphNode(sourceOwner,
-                *outputOwnerFound->second)
-            || outputOwnerFound->second->m_entries.size()
-                != sourceOwner.m_entries.size())
-            return fail("physical ACAD_MATERIAL owner dictionary is incomplete on readback");
-        const DRW_Dictionary& outputOwner = *outputOwnerFound->second;
-        const auto outputRootEntry = std::find_if(
-            output.namedObjectDictionary.m_entries.begin(),
-            output.namedObjectDictionary.m_entries.end(),
-            [outputOwnerHandle](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_MATERIAL"
-                    && entry.m_handle == outputOwnerHandle;
-            });
-        if (outputRootEntry == output.namedObjectDictionary.m_entries.end()
-            || std::count_if(output.namedObjectDictionary.m_entries.begin(),
-                output.namedObjectDictionary.m_entries.end(),
-                [outputOwnerHandle](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == "ACAD_MATERIAL"
-                        && entry.m_handle == outputOwnerHandle;
-                }) != 1)
-            return fail("physical MATERIAL NOD key does not uniquely bind its owner");
-
-        std::set<std::uint32_t> outputIdentities;
-        for (const auto& item : sourceOwners) {
-            const std::uint32_t sourceHandle = item.first;
-            const MaterialOwner& expected = item.second;
-            std::uint32_t mappedHandle = 0u;
-            if (!mapHandle(sourceHandle, mappedHandle)
-                || !outputIdentities.insert(mappedHandle).second)
-                return fail("physical MATERIAL source identity mapping is ambiguous");
-            const auto actualFound = outputByHandle.find(mappedHandle);
-            if (actualFound == outputByHandle.end())
-                return fail("physical MATERIAL source identity is absent from readback");
-            const DRW_Material& actual = *actualFound->second;
-            std::uint32_t mappedParent = 0u, mappedXdict = 0u;
-            if (!mapHandle(static_cast<std::uint32_t>(
-                               expected.material->parentHandle), mappedParent)
-                || !mapHandle(expected.material->xDictHandle, mappedXdict)
-                || actual.handle != mappedHandle
-                || actual.tType != expected.material->tType
-                || actual.name != expected.material->name
-                || actual.flags != expected.material->flags
-                || actual.parentHandle != mappedParent
-                || actual.parentHandle != outputOwnerHandle
-                || actual.xDictHandle != mappedXdict
-                || !dxfMaterial::sameBodyState(*expected.material, actual)
-                || actual.reactorHandles.size()
-                    != expected.material->reactorHandles.size())
-                return fail("physical MATERIAL typed fields or common links changed on readback");
-            for (std::size_t index = 0u;
-                 index < expected.material->reactorHandles.size(); ++index) {
-                std::uint32_t mappedReactor = 0u;
-                if (!mapHandle(expected.material->reactorHandles[index],
-                               mappedReactor)
-                    || actual.reactorHandles[index] != mappedReactor)
-                    return fail("physical MATERIAL reactor role changed on readback");
-            }
-            const auto sourceKey = std::find_if(
-                sourceOwner.m_entries.begin(), sourceOwner.m_entries.end(),
-                [&expected](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == expected.key;
-                });
-            const auto outputKey = std::find_if(
-                outputOwner.m_entries.begin(), outputOwner.m_entries.end(),
-                [&expected](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == expected.key;
-                });
-            if (sourceKey == sourceOwner.m_entries.end()
-                || sourceKey->m_handle != sourceHandle
-                || outputKey == outputOwner.m_entries.end()
-                || std::count_if(outputOwner.m_entries.begin(),
-                    outputOwner.m_entries.end(), [&expected](
-                        const DRW_Dictionary::Entry& entry) {
-                        return entry.m_name == expected.key;
-                    }) != 1
-                || outputKey->m_handle != mappedHandle)
-                return fail("physical MATERIAL dictionary key does not bind its staged identity");
-
-            if (expected.material->xDictHandle != 0u) {
-                const auto sourceExtension = sourceDictionaries.find(
-                    expected.material->xDictHandle);
-                const auto outputExtension = outputDictionaries.find(
-                    mappedXdict);
-                if (sourceExtension == sourceDictionaries.end()
-                    || outputExtension == outputDictionaries.end()
-                    || !sameDictionaryGraphNode(*sourceExtension->second,
-                        *outputExtension->second)
-                    || outputExtension->second->parentHandle != mappedHandle
-                    || sourceExtension->second->m_entries.size()
-                        != outputExtension->second->m_entries.size())
-                    return fail("physical MATERIAL extension-dictionary owner changed on readback");
-                for (const DRW_Dictionary::Entry& extensionEntry :
-                     sourceExtension->second->m_entries) {
-                    std::uint32_t mappedTarget = 0u;
-                    if (!mapHandle(extensionEntry.m_handle, mappedTarget))
-                        return fail("physical MATERIAL extension target is unmapped");
-                    const auto outputEntry = std::find_if(
-                        outputExtension->second->m_entries.begin(),
-                        outputExtension->second->m_entries.end(),
-                        [&extensionEntry](const DRW_Dictionary::Entry& entry) {
-                            return entry.m_name == extensionEntry.m_name;
-                        });
-                    if (outputEntry == outputExtension->second->m_entries.end()
-                        || outputEntry->m_handle != mappedTarget)
-                        return fail("physical MATERIAL extension dictionary entry changed on readback");
-                }
-            }
-        }
-        if (exportData == &selected) {
-            // This selector covers source profiles with different extension
-            // dictionary closure sizes; compare against the selected graph.
-            if (output.xRecords.size() != selectedXRecordHandles.size()) {
-                std::string handles;
-                for (const std::uint32_t handle : selectedXRecordHandles)
-                    handles += " " + std::to_string(handle);
-                return fail("AC1021 MATERIAL extension-XRECORD census changed on readback: selected="
-                    + std::to_string(selectedXRecordHandles.size()) + " output="
-                    + std::to_string(output.xRecords.size()) + " handles=" + handles);
-            }
-            std::set<std::uint32_t> emittedXRecordHandles;
-            for (const std::uint32_t sourceHandle : selectedXRecordHandles) {
-                const auto sourceRecord = std::find_if(source.xRecords.begin(),
-                    source.xRecords.end(), [sourceHandle](
-                        const DRW_XRecord& value) {
-                        return value.handle == sourceHandle;
-                    });
-                std::uint32_t mappedHandle = 0u;
-                if (sourceRecord == source.xRecords.end()
-                    || !mapHandle(sourceHandle, mappedHandle)
-                    || !emittedXRecordHandles.insert(mappedHandle).second)
-                    return fail("AC1021 MATERIAL extension-XRECORD source identity is missing or ambiguous");
-                const auto outputRecord = std::find_if(output.xRecords.begin(),
-                    output.xRecords.end(), [mappedHandle](
-                        const DRW_XRecord& value) {
-                        return value.handle == mappedHandle;
-                    });
-                std::uint32_t mappedOwner = 0u;
-                if (outputRecord == output.xRecords.end()
-                    || !mapHandle(static_cast<std::uint32_t>(
-                            sourceRecord->parentHandle), mappedOwner)
-                    || outputRecord->parentHandle != mappedOwner
-                    || !sameXRecordPayload(*sourceRecord, *outputRecord))
-                    return fail("AC1021 MATERIAL extension-XRECORD owner or payload changed on readback");
-            }
-        }
-        const auto materialClass = std::find_if(
-            output.dxfClasses.begin(), output.dxfClasses.end(),
-            [](const DRW_Class& value) {
-                return value.recName == "MATERIAL"
-                    && value.className == "AcDbMaterial";
-            });
-        const std::size_t materialClassCount = static_cast<std::size_t>(
-            std::count_if(output.dxfClasses.begin(),
-                output.dxfClasses.end(), [](const DRW_Class& value) {
-                    return value.recName == "MATERIAL"
-                        && value.className == "AcDbMaterial";
-                }));
-        if (outputIdentities.size() != 3u
-            || outputIdentities.size() != outputByHandle.size()
-            || materialClassCount != 1u
-            || materialClass == output.dxfClasses.end()
-            || materialClass->instanceCount != 3) {
-            std::string classDetails;
-            for (const DRW_Class& value : output.dxfClasses)
-                if (value.recName == "MATERIAL")
-                    classDetails += " [" + value.recName + "/"
-                        + value.className + "/"
-                        + std::to_string(value.instanceCount) + "]";
-            return fail("physical MATERIAL identity or class-instance census changed: identities="
-                + std::to_string(outputIdentities.size()) + "/"
-                + std::to_string(outputByHandle.size()) + " classCount="
-                + std::to_string(materialClassCount) + classDetails);
-        }
-
-        std::cerr << "Physical MATERIAL "
-                  << (binary ? "binary" : "ASCII")
-                  << " readback passed: 3 identities, ACAD_MATERIAL keys, "
-                     "typed body/common links, extension-dictionary roles, "
-                     "atomic refusal and same-adapter retry.\n";
-        return true;
+        return verifyPhysicalMaterialReadback(source, selected, exportData, sourceOwner,
+            sourceOwners, sourceDictionaries, selectedXRecordHandles, outputVersion,
+            binary, outputPath, writer, indexMaterials, indexDictionaries);
     };
     return outputEncoding(false) && outputEncoding(true);
 }

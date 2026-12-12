@@ -1,4 +1,7 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: verifyPhysicalMaterialReadback
+refactored: preparePhysicalMaterialProjection
+refactored: physicalMaterialOutputReadback
 refactored: verifyPhysicalViewportOutputReadback
 refactored: verifyPhysicalViewportAncillaryGraphs
 refactored: rootedImageDictionaryUnselectedControls
