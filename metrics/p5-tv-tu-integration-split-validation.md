@@ -32,3 +32,21 @@ Original, refactored and ASan outputs share SHA-256
 the entity and XRECORD negative logs have SHA-256
 `17e3c6949796d026cc8e47be5affb96c5ec8f26863a8441f5ac0ea77a6155864`
 and `73f639be2fc494e35f211df05ed3438c7e50272a79280b2ec2fe155b77f4bb04`.
+
+## Follow-up: legacy XRECORD fixture
+
+The AC1018 failure above was traced to the fixture asking the legacy XRECORD
+writer to emit a literal `\U+` prefix. `writeXRecordText` deliberately refuses
+that spelling for versions through AC1018 because independent readers disagree
+on quoting it. The generated AC1018 fixture now uses `XRECORD A`, matching its
+existing expected source and output values; the AC1021 fixture retains the
+literal-prefix case and all its original expectations. A new direct encoder
+control checks that the ambiguous legacy spelling is refused without changing
+the staged buffers and that a corrected value subsequently encodes. It does not
+establish a portable encoding for the rejected spelling.
+
+With that fixture, the isolated normal and Debug ASan/UBSan selectors both
+complete the generated AC1018 and AC1021 entity checks and their ASCII and
+binary XRECORD readbacks. The actual Release target passes the direct selector
+and registered `libdxfrw_gbk_codepage` CTest. The writer/parser implementation
+was not changed.

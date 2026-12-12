@@ -587,6 +587,24 @@ void testDwgTvTuEntityIntegration(TestContext& t) {
     constexpr const char* xrecordFollowingValue = "AFTER-XRECORD";
     constexpr const char* xrecordSource = "XRECORD \\U+0041";
 
+    // Legacy XRECORD text rejects literal CIF prefixes until a safe
+    // interoperable spelling exists; a corrected value must still encode.
+    struct LegacyXRecordProbe : DRW_XRecord {
+        using DRW_XRecord::encodeDwg;
+    } legacyProbe;
+    legacyProbe.m_dataEntries.emplace_back(1, UTF8STRING(xrecordSource));
+    dwgBufferW legacyBody;
+    dwgBufferW legacyHandles;
+    const bool literalRefused = !legacyProbe.encodeDwg(
+        DRW::AC1018, &legacyBody, nullptr, &legacyHandles)
+        && legacyBody.bitCount() == 0u && legacyHandles.bitCount() == 0u;
+    legacyProbe.m_dataEntries.clear();
+    legacyProbe.m_dataEntries.emplace_back(1, UTF8STRING("XRECORD A"));
+    const bool correctedEncoded = legacyProbe.encodeDwg(
+        DRW::AC1018, &legacyBody, nullptr, &legacyHandles);
+    t.expect(literalRefused && correctedEncoded,
+             "legacy XRECORD refuses literal CIF and accepts a corrected value");
+
     for (const VersionRow& row : rows) {
         const std::string stem = "libdxfrw-tv-tu-entity-"
             + std::to_string(nonce) + "-"
@@ -654,7 +672,9 @@ void testDwgTvTuEntityIntegration(TestContext& t) {
                 DRW_XRecord record;
                 record.handle = xrecordHandle;
                 record.parentHandle = dictionary.handle;
-                record.m_dataEntries.emplace_back(1, UTF8STRING(xrecordSource));
+                // Legacy XRECORD cannot safely quote a literal CIF prefix.
+                record.m_dataEntries.emplace_back(1, UTF8STRING(
+                    writer.getVersion() <= DRW::AC1018 ? "XRECORD A" : xrecordSource));
                 record.m_dataEntries.emplace_back(
                     2, UTF8STRING(xrecordFollowingValue));
                 xrecordRawReplayAdmitted =
