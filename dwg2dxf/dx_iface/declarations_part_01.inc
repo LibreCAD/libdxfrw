@@ -97,6 +97,8 @@
     bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
+    bool writeObjectsStyleFamilyRecords(const char*& objectWritePhase);
+    bool writeObjectsScalarAndStyleRecords(const char*& objectWritePhase);
     bool writeObjectsStyleRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);

@@ -216,6 +216,444 @@ bool dx_iface::writeObjectsDictionaryRecords(const char*& objectWritePhase, std:
         return true;
 }
 
+bool dx_iface::writeObjectsStyleFamilyRecords(const char*& objectWritePhase) {
+    std::unordered_set<std::uint32_t> mlineStyleHandles;
+    const auto isMLineStyleName = [](std::string name) {
+        for (char& character : name) {
+            if (character >= 'a' && character <= 'z')
+                character = static_cast<char>(character - 'a' + 'A');
+        }
+        return name == "MLINESTYLE";
+    };
+    objectWritePhase = "MLINESTYLE records";
+    for (std::uint32_t handle : m_extensionMLineStyleHandles) {
+        if (cData->sourceFormat == dx_source_format::DXF) {
+            const auto source=m_dxfMLineStyles.find(handle);
+            if (source==m_dxfMLineStyles.end()) { dxfW->writeRawDxfObject(nullptr); return false; }
+            auto& plan=source->second;
+            if (plan.stringOverrides.empty()
+                ? !dxfW->writeRawDxfObject(&plan.output)
+                : !dxfW->writeRawDxfObjectWithStringOverrides(&plan.output,plan.stringOverrides)) return false;
+            continue;
+        }
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawStyle = nullptr;
+        DRW_MLineStyle* typedStyle = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
+            if (!isMLineStyleName(object.name) || object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawStyle = &object;
+        }
+        for (DRW_MLineStyle& style : cData->mLineStyles) {
+            if (style.handle != handle)
+                continue;
+            ++typedMatches;
+            typedStyle = &style;
+        }
+        if (!mlineStyleHandles.insert(handle).second) {
+            DRW_DBG("DXF MLINESTYLE output has duplicate selected handle ");
+            DRW_DBG(handle);
+            DRW_DBG("\n");
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG) {
+            if (rawMatches != 0u || typedMatches != 1u
+                || typedStyle == nullptr) {
+                DRW_DBG("DXF MLINESTYLE source binding mismatch handle/raw/typed=");
+                DRW_DBG(handle); DRW_DBG("/"); DRW_DBG(rawMatches);
+                DRW_DBG("/"); DRW_DBG(typedMatches); DRW_DBG("\n");
+                return false;
+            }
+            if (!cData->hasSingleSuccessfulNamedResourceImport()) {
+                DRW_DBG("DXF MLINESTYLE has no unique successful named-resource import handle=");
+                DRW_DBG(handle); DRW_DBG("\n");
+                return false;
+            }
+            const auto frozen = m_dwgMLineStyleOutputSources.find(handle);
+            DRW_MLineStyle frozenStyle;
+            DRW_MLineStyle* outputStyle = typedStyle;
+            if (frozen != m_dwgMLineStyleOutputSources.end()) {
+                if (!hasUnchangedDwgMLineStyleOutputSources())
+                    return false;
+                frozenStyle = frozen->second.model;
+                outputStyle = &frozenStyle;
+            }
+            if (!dxfW->writeMLineStyle(outputStyle)) {
+                DRW_DBG("DXF MLINESTYLE writer rejected handle=");
+                DRW_DBG(handle); DRW_DBG(" name=");
+                DRW_DBG(typedStyle->name.c_str()); DRW_DBG("\n");
+                return false;
+            }
+        } else if (rawMatches != 1u || typedMatches != 1u
+                   || rawStyle == nullptr
+                   || !cData->hasSingleSuccessfulNamedResourceImport()
+                   || !dxfW->writeRawDxfObject(rawStyle)) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    std::unordered_set<std::uint32_t> mleaderStyleHandles;
+    const auto isMLeaderStyleName = [](std::string name) {
+        for (char& character : name) {
+            if (character >= 'a' && character <= 'z')
+                character = static_cast<char>(character - 'a' + 'A');
+        }
+        return name == "MLEADERSTYLE";
+    };
+    objectWritePhase = "MLEADERSTYLE records";
+    for (std::uint32_t handle : m_extensionMLeaderStyleHandles) {
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawStyle = nullptr;
+        DRW_MLeaderStyle* typedStyle = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
+            if (!isMLeaderStyleName(object.name) || object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawStyle = &object;
+        }
+        for (DRW_MLeaderStyle& style : cData->mLeaderStyles) {
+            if (style.handle != handle)
+                continue;
+            ++typedMatches;
+            typedStyle = &style;
+        }
+        if (!mleaderStyleHandles.insert(handle).second) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG) {
+            if (rawMatches != 0u || typedMatches != 1u
+                || typedStyle == nullptr
+                || !cData->hasSingleSuccessfulNamedResourceImport()
+                || !dxfW->writeMLeaderStyle(typedStyle))
+                return false;
+        } else {
+            const auto prepared = m_dxfMLeaderStyles.find(handle);
+            DRW_RawDxfObject* outputStyle = rawStyle;
+            if (prepared != m_dxfMLeaderStyles.end())
+                outputStyle = &prepared->second.output;
+            if (rawMatches != 1u || typedMatches != 1u
+                || rawStyle == nullptr
+                || !cData->hasSingleSuccessfulNamedResourceImport()
+                || !dxfW->writeRawDxfObject(outputStyle)) {
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+        }
+    }
+    objectWritePhase = "VISUALSTYLE records";
+    std::unordered_set<std::uint32_t> visualStyleHandles;
+    for (std::uint32_t handle : m_extensionVisualStyleHandles) {
+        if (cData->sourceFormat == dx_source_format::DWG) {
+            std::size_t rawMatches = 0u;
+            std::size_t typedMatches = 0u;
+            const DRW_VisualStyle* typed = nullptr;
+            for (DRW_RawDxfObject& object :
+                 cData->rawVisualStyleObjects) {
+                rawMatches += object.handle == handle ? 1u : 0u;
+            }
+            for (const DRW_VisualStyle& style : cData->visualStyles) {
+                if (style.handle != handle)
+                    continue;
+                ++typedMatches;
+                typed = &style;
+            }
+            if (rawMatches != 0u || typedMatches != 1u
+                || typed == nullptr
+                || !cData->hasCompleteDwgVisualStyleSourceProfile()
+                || dxfW->getVersion() != cData->sourceVersion
+                || !writeVisualStyleRaw(nullptr, typed))
+                return false;
+        } else {
+            std::size_t matches = 0u;
+            for (DRW_RawDxfObject& object :
+                 cData->rawVisualStyleObjects) {
+                if (object.handle != handle)
+                    continue;
+                ++matches;
+                if (!dxfW->writeRawDxfObject(&object)) {
+                    const DRW_OperationDiagnostic diagnostic =
+                        dxfW->getLastDiagnostic();
+                    std::cerr << "DXF-origin VISUALSTYLE raw replay failed: handle="
+                              << handle << " code=" << diagnostic.code
+                              << " message=" << diagnostic.message << '\n';
+                    return false;
+                }
+            }
+            if (matches != 1u) {
+                std::cerr << "DXF-origin VISUALSTYLE raw replay identity mismatch: handle="
+                          << handle << " matches=" << matches << '\n';
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+        }
+        if (!visualStyleHandles.insert(handle).second) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    objectWritePhase = "TABLESTYLE records";
+    std::unordered_set<std::uint32_t> tableStyleHandles;
+    for (std::uint32_t handle : m_extensionTableStyleHandles) {
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawStyle = nullptr;
+        DRW_TableStyle* typedStyle = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawTableStyles) {
+            if (object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawStyle = &object;
+        }
+        for (DRW_TableStyle& style : cData->tableStyles) {
+            if (style.handle != handle)
+                continue;
+            ++typedMatches;
+            typedStyle = &style;
+        }
+        if (!tableStyleHandles.insert(handle).second) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG) {
+            const auto frozen = m_dwgTableStyleOutputSources.find(handle);
+            if (rawMatches != 0u || typedMatches != 1u
+                || typedStyle == nullptr
+                || (frozen != m_dwgTableStyleOutputSources.end()
+                    ? !hasUnchangedDwgTableStyleOutputSources()
+                        || !dxfW->writeTableStyle(
+                            &frozen->second, cData->textStyles)
+                    : !dxfW->writeTableStyle(
+                        typedStyle, cData->textStyles)))
+                return false;
+        } else if (rawMatches != 1u || typedMatches != 1u
+                   || rawStyle == nullptr
+                   || !writeTableStyleRaw(rawStyle, typedStyle)) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    objectWritePhase = "CELLSTYLEMAP records";
+    std::unordered_set<std::uint32_t> cellStyleMapHandles;
+    for (std::uint32_t handle : m_extensionCellStyleMapHandles) {
+        if (!cellStyleMapHandles.insert(handle).second) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+        std::size_t matches = 0;
+        DRW_CellStyleMap* cellStyleMap = nullptr;
+        for (DRW_CellStyleMap& candidate : cData->cellStyleMaps) {
+            if (candidate.handle != handle)
+                continue;
+            ++matches;
+            cellStyleMap = &candidate;
+        }
+        if (matches != 1u || cellStyleMap == nullptr)
+            return false;
+        if (cData->sourceFormat == dx_source_format::DXF) {
+            if (!writeCellStyleMapRaw(
+                    handle, cellStyleMap, dxfW->getVersion())) {
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+        } else if (cData->sourceFormat != dx_source_format::DWG
+                   || !dxfW->writeCellStyleMap(cellStyleMap)) {
+            return false;
+        }
+    }
+    objectWritePhase = "detail-view style records";
+    std::unordered_set<std::uint32_t> detailViewStyleHandles;
+    for (std::uint32_t handle : m_extensionDetailViewStyleHandles) {
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawStyle = nullptr;
+        DRW_DetailViewStyle* typedStyle = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawDetailViewStyles) {
+            if (object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawStyle = &object;
+        }
+        for (DRW_DetailViewStyle& style : cData->detailViewStyles) {
+            if (style.handle == handle) {
+                ++typedMatches;
+                typedStyle = &style;
+            }
+        }
+        const bool typedDwgStyle =
+            cData->sourceFormat == dx_source_format::DWG;
+        const bool dxfCarrierStyle =
+            cData->sourceFormat == dx_source_format::DXF
+            && rawMatches == 1u && rawStyle != nullptr;
+        const bool styleImportValid =
+            cData->hasSingleSuccessfulModelDocViewStyleImport();
+        if ((!typedDwgStyle && !dxfCarrierStyle)
+            || !detailViewStyleHandles.insert(handle).second
+            || (typedDwgStyle && rawMatches != 0u)
+            || typedMatches != 1u || typedStyle == nullptr
+            || !styleImportValid
+            || !writeDetailViewStyleRaw(
+                typedDwgStyle ? nullptr : rawStyle, typedStyle)) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    objectWritePhase = "section-view style records";
+    std::unordered_set<std::uint32_t> sectionViewStyleHandles;
+    for (std::uint32_t handle : m_extensionSectionViewStyleHandles) {
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawStyle = nullptr;
+        DRW_SectionViewStyle* typedStyle = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawSectionViewStyles) {
+            if (object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawStyle = &object;
+        }
+        for (DRW_SectionViewStyle& style : cData->sectionViewStyles) {
+            if (style.handle == handle) {
+                ++typedMatches;
+                typedStyle = &style;
+            }
+        }
+        const bool typedDwgStyle =
+            cData->sourceFormat == dx_source_format::DWG;
+        const bool dxfCarrierStyle =
+            cData->sourceFormat == dx_source_format::DXF
+            && rawMatches == 1u && rawStyle != nullptr;
+        if ((!typedDwgStyle && !dxfCarrierStyle)
+            || !sectionViewStyleHandles.insert(handle).second
+            || (typedDwgStyle && rawMatches != 0u)
+            || typedMatches != 1u || typedStyle == nullptr
+            || !cData->hasSingleSuccessfulModelDocViewStyleImport()
+            || !writeSectionViewStyleRaw(
+                typedDwgStyle ? nullptr : rawStyle, typedStyle)) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    return true;
+}
+
+bool dx_iface::writeObjectsScalarAndStyleRecords(const char*& objectWritePhase) {
+    std::unordered_set<std::uint32_t> dictionaryVarHandles;
+    const auto isDictionaryVarName = [](std::string name) {
+        for (char& character : name) {
+            if (character >= 'a' && character <= 'z')
+                character = static_cast<char>(character - 'a' + 'A');
+        }
+        return name == "DICTIONARYVAR";
+    };
+    const auto isScaleName = [](std::string name) {
+        for (char& character : name) {
+            if (character >= 'a' && character <= 'z')
+                character = static_cast<char>(character - 'a' + 'A');
+        }
+        return name == "SCALE";
+    };
+    objectWritePhase = "DICTIONARYVAR records";
+    for (std::uint32_t handle : m_extensionDictionaryVarHandles) {
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawVar = nullptr;
+        DRW_DictionaryVar* typedVar = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
+            if (!isDictionaryVarName(object.name)
+                || object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawVar = &object;
+        }
+        for (DRW_DictionaryVar& value : cData->dictionaryVars) {
+            if (value.handle != handle)
+                continue;
+            ++typedMatches;
+            typedVar = &value;
+        }
+        if (!dictionaryVarHandles.insert(handle).second) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG) {
+            const auto frozen =
+                m_dwgDictionaryVarOutputSources.find(handle);
+            if (rawMatches != 0u || typedMatches != 1u
+                || typedVar == nullptr
+                || frozen == m_dwgDictionaryVarOutputSources.end()
+                || !hasUnchangedDwgDictionaryVars()
+                || !dxfW->writeDictionaryVar(&frozen->second.model))
+                return false;
+        } else if (m_dxfDictionaryVars.count(handle) != 0u) {
+            if (!hasUnchangedDxfDictionaryVars()) return false;
+            auto& source=m_dxfDictionaryVars.at(handle);
+            if (source.stringOverrides.empty()
+                ? !dxfW->writeRawDxfObject(&source.output)
+                : !dxfW->writeRawDxfObjectWithStringOverrides(&source.output,source.stringOverrides)) return false;
+        } else if (rawMatches != 1u || typedMatches != 1u
+                   || rawVar == nullptr
+                   || !dxfW->writeRawDxfObject(rawVar)) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    objectWritePhase = "SCALE records";
+    std::unordered_set<std::uint32_t> scaleHandles;
+    for (std::uint32_t handle : m_extensionScaleHandles) {
+        if (cData->sourceFormat == dx_source_format::DXF) {
+            const auto source = m_dxfScales.find(handle);
+            if (source == m_dxfScales.end()) {
+                dxfW->writeRawDxfObject(nullptr);
+                return false;
+            }
+            auto& plan = source->second;
+            if (plan.stringOverrides.empty()
+                ? !dxfW->writeRawDxfObject(&plan.output)
+                : !dxfW->writeRawDxfObjectWithStringOverrides(&plan.output, plan.stringOverrides)) return false;
+            continue;
+        }
+        std::size_t rawMatches = 0;
+        std::size_t typedMatches = 0;
+        DRW_RawDxfObject* rawScale = nullptr;
+        DRW_Scale* typedScale = nullptr;
+        for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
+            if (!isScaleName(object.name) || object.handle != handle)
+                continue;
+            ++rawMatches;
+            rawScale = &object;
+        }
+        for (DRW_Scale& value : cData->scales) {
+            if (value.handle != handle)
+                continue;
+            ++typedMatches;
+            typedScale = &value;
+        }
+        if (!scaleHandles.insert(handle).second) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG) {
+            const auto frozen = m_dwgScaleOutputSources.find(handle);
+            if (rawMatches != 0u || typedMatches != 1u
+                || typedScale == nullptr
+                || frozen == m_dwgScaleOutputSources.end()
+                || !hasUnchangedDwgScales()
+                || !dxfW->writeScale(&frozen->second.model))
+                return false;
+        } else if (rawMatches != 1u || typedMatches != 1u
+                   || rawScale == nullptr
+                   || !dxfW->writeRawDxfObject(rawScale)) {
+            dxfW->writeRawDxfObject(nullptr);
+            return false;
+        }
+    }
+    return writeObjectsStyleFamilyRecords(objectWritePhase);
+}
+
 bool dx_iface::writeObjectsStyleRecords(const char*& objectWritePhase, std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles) {
         objectWritePhase = "plot settings";
@@ -534,437 +972,7 @@ bool dx_iface::writeObjectsStyleRecords(const char*& objectWritePhase, std::uint
                 return false;
             }
         }
-        std::unordered_set<std::uint32_t> dictionaryVarHandles;
-        const auto isDictionaryVarName = [](std::string name) {
-            for (char& character : name) {
-                if (character >= 'a' && character <= 'z')
-                    character = static_cast<char>(character - 'a' + 'A');
-            }
-            return name == "DICTIONARYVAR";
-        };
-        const auto isScaleName = [](std::string name) {
-            for (char& character : name) {
-                if (character >= 'a' && character <= 'z')
-                    character = static_cast<char>(character - 'a' + 'A');
-            }
-            return name == "SCALE";
-        };
-        objectWritePhase = "DICTIONARYVAR records";
-        for (std::uint32_t handle : m_extensionDictionaryVarHandles) {
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawVar = nullptr;
-            DRW_DictionaryVar* typedVar = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
-                if (!isDictionaryVarName(object.name)
-                    || object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawVar = &object;
-            }
-            for (DRW_DictionaryVar& value : cData->dictionaryVars) {
-                if (value.handle != handle)
-                    continue;
-                ++typedMatches;
-                typedVar = &value;
-            }
-            if (!dictionaryVarHandles.insert(handle).second) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                const auto frozen =
-                    m_dwgDictionaryVarOutputSources.find(handle);
-                if (rawMatches != 0u || typedMatches != 1u
-                    || typedVar == nullptr
-                    || frozen == m_dwgDictionaryVarOutputSources.end()
-                    || !hasUnchangedDwgDictionaryVars()
-                    || !dxfW->writeDictionaryVar(&frozen->second.model))
-                    return false;
-            } else if (m_dxfDictionaryVars.count(handle) != 0u) {
-                if (!hasUnchangedDxfDictionaryVars()) return false;
-                auto& source=m_dxfDictionaryVars.at(handle);
-                if (source.stringOverrides.empty()
-                    ? !dxfW->writeRawDxfObject(&source.output)
-                    : !dxfW->writeRawDxfObjectWithStringOverrides(&source.output,source.stringOverrides)) return false;
-            } else if (rawMatches != 1u || typedMatches != 1u
-                       || rawVar == nullptr
-                       || !dxfW->writeRawDxfObject(rawVar)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        objectWritePhase = "SCALE records";
-        std::unordered_set<std::uint32_t> scaleHandles;
-        for (std::uint32_t handle : m_extensionScaleHandles) {
-            if (cData->sourceFormat == dx_source_format::DXF) {
-                const auto source = m_dxfScales.find(handle);
-                if (source == m_dxfScales.end()) {
-                    dxfW->writeRawDxfObject(nullptr);
-                    return false;
-                }
-                auto& plan = source->second;
-                if (plan.stringOverrides.empty()
-                    ? !dxfW->writeRawDxfObject(&plan.output)
-                    : !dxfW->writeRawDxfObjectWithStringOverrides(&plan.output, plan.stringOverrides)) return false;
-                continue;
-            }
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawScale = nullptr;
-            DRW_Scale* typedScale = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
-                if (!isScaleName(object.name) || object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawScale = &object;
-            }
-            for (DRW_Scale& value : cData->scales) {
-                if (value.handle != handle)
-                    continue;
-                ++typedMatches;
-                typedScale = &value;
-            }
-            if (!scaleHandles.insert(handle).second) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                const auto frozen = m_dwgScaleOutputSources.find(handle);
-                if (rawMatches != 0u || typedMatches != 1u
-                    || typedScale == nullptr
-                    || frozen == m_dwgScaleOutputSources.end()
-                    || !hasUnchangedDwgScales()
-                    || !dxfW->writeScale(&frozen->second.model))
-                    return false;
-            } else if (rawMatches != 1u || typedMatches != 1u
-                       || rawScale == nullptr
-                       || !dxfW->writeRawDxfObject(rawScale)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        std::unordered_set<std::uint32_t> mlineStyleHandles;
-        const auto isMLineStyleName = [](std::string name) {
-            for (char& character : name) {
-                if (character >= 'a' && character <= 'z')
-                    character = static_cast<char>(character - 'a' + 'A');
-            }
-            return name == "MLINESTYLE";
-        };
-        objectWritePhase = "MLINESTYLE records";
-        for (std::uint32_t handle : m_extensionMLineStyleHandles) {
-            if (cData->sourceFormat == dx_source_format::DXF) {
-                const auto source=m_dxfMLineStyles.find(handle);
-                if (source==m_dxfMLineStyles.end()) { dxfW->writeRawDxfObject(nullptr); return false; }
-                auto& plan=source->second;
-                if (plan.stringOverrides.empty()
-                    ? !dxfW->writeRawDxfObject(&plan.output)
-                    : !dxfW->writeRawDxfObjectWithStringOverrides(&plan.output,plan.stringOverrides)) return false;
-                continue;
-            }
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawStyle = nullptr;
-            DRW_MLineStyle* typedStyle = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
-                if (!isMLineStyleName(object.name) || object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawStyle = &object;
-            }
-            for (DRW_MLineStyle& style : cData->mLineStyles) {
-                if (style.handle != handle)
-                    continue;
-                ++typedMatches;
-                typedStyle = &style;
-            }
-            if (!mlineStyleHandles.insert(handle).second) {
-                DRW_DBG("DXF MLINESTYLE output has duplicate selected handle ");
-                DRW_DBG(handle);
-                DRW_DBG("\n");
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                if (rawMatches != 0u || typedMatches != 1u
-                    || typedStyle == nullptr) {
-                    DRW_DBG("DXF MLINESTYLE source binding mismatch handle/raw/typed=");
-                    DRW_DBG(handle); DRW_DBG("/"); DRW_DBG(rawMatches);
-                    DRW_DBG("/"); DRW_DBG(typedMatches); DRW_DBG("\n");
-                    return false;
-                }
-                if (!cData->hasSingleSuccessfulNamedResourceImport()) {
-                    DRW_DBG("DXF MLINESTYLE has no unique successful named-resource import handle=");
-                    DRW_DBG(handle); DRW_DBG("\n");
-                    return false;
-                }
-                const auto frozen = m_dwgMLineStyleOutputSources.find(handle);
-                DRW_MLineStyle frozenStyle;
-                DRW_MLineStyle* outputStyle = typedStyle;
-                if (frozen != m_dwgMLineStyleOutputSources.end()) {
-                    if (!hasUnchangedDwgMLineStyleOutputSources())
-                        return false;
-                    frozenStyle = frozen->second.model;
-                    outputStyle = &frozenStyle;
-                }
-                if (!dxfW->writeMLineStyle(outputStyle)) {
-                    DRW_DBG("DXF MLINESTYLE writer rejected handle=");
-                    DRW_DBG(handle); DRW_DBG(" name=");
-                    DRW_DBG(typedStyle->name.c_str()); DRW_DBG("\n");
-                    return false;
-                }
-            } else if (rawMatches != 1u || typedMatches != 1u
-                       || rawStyle == nullptr
-                       || !cData->hasSingleSuccessfulNamedResourceImport()
-                       || !dxfW->writeRawDxfObject(rawStyle)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        std::unordered_set<std::uint32_t> mleaderStyleHandles;
-        const auto isMLeaderStyleName = [](std::string name) {
-            for (char& character : name) {
-                if (character >= 'a' && character <= 'z')
-                    character = static_cast<char>(character - 'a' + 'A');
-            }
-            return name == "MLEADERSTYLE";
-        };
-        objectWritePhase = "MLEADERSTYLE records";
-        for (std::uint32_t handle : m_extensionMLeaderStyleHandles) {
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawStyle = nullptr;
-            DRW_MLeaderStyle* typedStyle = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawNamedResourceObjects) {
-                if (!isMLeaderStyleName(object.name) || object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawStyle = &object;
-            }
-            for (DRW_MLeaderStyle& style : cData->mLeaderStyles) {
-                if (style.handle != handle)
-                    continue;
-                ++typedMatches;
-                typedStyle = &style;
-            }
-            if (!mleaderStyleHandles.insert(handle).second) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                if (rawMatches != 0u || typedMatches != 1u
-                    || typedStyle == nullptr
-                    || !cData->hasSingleSuccessfulNamedResourceImport()
-                    || !dxfW->writeMLeaderStyle(typedStyle))
-                    return false;
-            } else {
-                const auto prepared = m_dxfMLeaderStyles.find(handle);
-                DRW_RawDxfObject* outputStyle = rawStyle;
-                if (prepared != m_dxfMLeaderStyles.end())
-                    outputStyle = &prepared->second.output;
-                if (rawMatches != 1u || typedMatches != 1u
-                    || rawStyle == nullptr
-                    || !cData->hasSingleSuccessfulNamedResourceImport()
-                    || !dxfW->writeRawDxfObject(outputStyle)) {
-                    dxfW->writeRawDxfObject(nullptr);
-                    return false;
-                }
-            }
-        }
-        objectWritePhase = "VISUALSTYLE records";
-        std::unordered_set<std::uint32_t> visualStyleHandles;
-        for (std::uint32_t handle : m_extensionVisualStyleHandles) {
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                std::size_t rawMatches = 0u;
-                std::size_t typedMatches = 0u;
-                const DRW_VisualStyle* typed = nullptr;
-                for (DRW_RawDxfObject& object :
-                     cData->rawVisualStyleObjects) {
-                    rawMatches += object.handle == handle ? 1u : 0u;
-                }
-                for (const DRW_VisualStyle& style : cData->visualStyles) {
-                    if (style.handle != handle)
-                        continue;
-                    ++typedMatches;
-                    typed = &style;
-                }
-                if (rawMatches != 0u || typedMatches != 1u
-                    || typed == nullptr
-                    || !cData->hasCompleteDwgVisualStyleSourceProfile()
-                    || dxfW->getVersion() != cData->sourceVersion
-                    || !writeVisualStyleRaw(nullptr, typed))
-                    return false;
-            } else {
-                std::size_t matches = 0u;
-                for (DRW_RawDxfObject& object :
-                     cData->rawVisualStyleObjects) {
-                    if (object.handle != handle)
-                        continue;
-                    ++matches;
-                    if (!dxfW->writeRawDxfObject(&object)) {
-                        const DRW_OperationDiagnostic diagnostic =
-                            dxfW->getLastDiagnostic();
-                        std::cerr << "DXF-origin VISUALSTYLE raw replay failed: handle="
-                                  << handle << " code=" << diagnostic.code
-                                  << " message=" << diagnostic.message << '\n';
-                        return false;
-                    }
-                }
-                if (matches != 1u) {
-                    std::cerr << "DXF-origin VISUALSTYLE raw replay identity mismatch: handle="
-                              << handle << " matches=" << matches << '\n';
-                    dxfW->writeRawDxfObject(nullptr);
-                    return false;
-                }
-            }
-            if (!visualStyleHandles.insert(handle).second) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        objectWritePhase = "TABLESTYLE records";
-        std::unordered_set<std::uint32_t> tableStyleHandles;
-        for (std::uint32_t handle : m_extensionTableStyleHandles) {
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawStyle = nullptr;
-            DRW_TableStyle* typedStyle = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawTableStyles) {
-                if (object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawStyle = &object;
-            }
-            for (DRW_TableStyle& style : cData->tableStyles) {
-                if (style.handle != handle)
-                    continue;
-                ++typedMatches;
-                typedStyle = &style;
-            }
-            if (!tableStyleHandles.insert(handle).second) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                const auto frozen = m_dwgTableStyleOutputSources.find(handle);
-                if (rawMatches != 0u || typedMatches != 1u
-                    || typedStyle == nullptr
-                    || (frozen != m_dwgTableStyleOutputSources.end()
-                        ? !hasUnchangedDwgTableStyleOutputSources()
-                            || !dxfW->writeTableStyle(
-                                &frozen->second, cData->textStyles)
-                        : !dxfW->writeTableStyle(
-                            typedStyle, cData->textStyles)))
-                    return false;
-            } else if (rawMatches != 1u || typedMatches != 1u
-                       || rawStyle == nullptr
-                       || !writeTableStyleRaw(rawStyle, typedStyle)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        objectWritePhase = "CELLSTYLEMAP records";
-        std::unordered_set<std::uint32_t> cellStyleMapHandles;
-        for (std::uint32_t handle : m_extensionCellStyleMapHandles) {
-            if (!cellStyleMapHandles.insert(handle).second) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-            std::size_t matches = 0;
-            DRW_CellStyleMap* cellStyleMap = nullptr;
-            for (DRW_CellStyleMap& candidate : cData->cellStyleMaps) {
-                if (candidate.handle != handle)
-                    continue;
-                ++matches;
-                cellStyleMap = &candidate;
-            }
-            if (matches != 1u || cellStyleMap == nullptr)
-                return false;
-            if (cData->sourceFormat == dx_source_format::DXF) {
-                if (!writeCellStyleMapRaw(
-                        handle, cellStyleMap, dxfW->getVersion())) {
-                    dxfW->writeRawDxfObject(nullptr);
-                    return false;
-                }
-            } else if (cData->sourceFormat != dx_source_format::DWG
-                       || !dxfW->writeCellStyleMap(cellStyleMap)) {
-                return false;
-            }
-        }
-        objectWritePhase = "detail-view style records";
-        std::unordered_set<std::uint32_t> detailViewStyleHandles;
-        for (std::uint32_t handle : m_extensionDetailViewStyleHandles) {
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawStyle = nullptr;
-            DRW_DetailViewStyle* typedStyle = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawDetailViewStyles) {
-                if (object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawStyle = &object;
-            }
-            for (DRW_DetailViewStyle& style : cData->detailViewStyles) {
-                if (style.handle == handle) {
-                    ++typedMatches;
-                    typedStyle = &style;
-                }
-            }
-            const bool typedDwgStyle =
-                cData->sourceFormat == dx_source_format::DWG;
-            const bool dxfCarrierStyle =
-                cData->sourceFormat == dx_source_format::DXF
-                && rawMatches == 1u && rawStyle != nullptr;
-            const bool styleImportValid =
-                cData->hasSingleSuccessfulModelDocViewStyleImport();
-            if ((!typedDwgStyle && !dxfCarrierStyle)
-                || !detailViewStyleHandles.insert(handle).second
-                || (typedDwgStyle && rawMatches != 0u)
-                || typedMatches != 1u || typedStyle == nullptr
-                || !styleImportValid
-                || !writeDetailViewStyleRaw(
-                    typedDwgStyle ? nullptr : rawStyle, typedStyle)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        objectWritePhase = "section-view style records";
-        std::unordered_set<std::uint32_t> sectionViewStyleHandles;
-        for (std::uint32_t handle : m_extensionSectionViewStyleHandles) {
-            std::size_t rawMatches = 0;
-            std::size_t typedMatches = 0;
-            DRW_RawDxfObject* rawStyle = nullptr;
-            DRW_SectionViewStyle* typedStyle = nullptr;
-            for (DRW_RawDxfObject& object : cData->rawSectionViewStyles) {
-                if (object.handle != handle)
-                    continue;
-                ++rawMatches;
-                rawStyle = &object;
-            }
-            for (DRW_SectionViewStyle& style : cData->sectionViewStyles) {
-                if (style.handle == handle) {
-                    ++typedMatches;
-                    typedStyle = &style;
-                }
-            }
-            const bool typedDwgStyle =
-                cData->sourceFormat == dx_source_format::DWG;
-            const bool dxfCarrierStyle =
-                cData->sourceFormat == dx_source_format::DXF
-                && rawMatches == 1u && rawStyle != nullptr;
-            if ((!typedDwgStyle && !dxfCarrierStyle)
-                || !sectionViewStyleHandles.insert(handle).second
-                || (typedDwgStyle && rawMatches != 0u)
-                || typedMatches != 1u || typedStyle == nullptr
-                || !cData->hasSingleSuccessfulModelDocViewStyleImport()
-                || !writeSectionViewStyleRaw(
-                    typedDwgStyle ? nullptr : rawStyle, typedStyle)) {
-                dxfW->writeRawDxfObject(nullptr);
-                return false;
-            }
-        }
-        return true;
+        return writeObjectsScalarAndStyleRecords(objectWritePhase);
 }
 
 bool dx_iface::writeObjectsProxyAndAcdsRecords(
