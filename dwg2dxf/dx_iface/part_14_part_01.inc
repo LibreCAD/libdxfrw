@@ -487,6 +487,603 @@ bool dx_iface::inspectDwgLayerStateOutput(
     }
 }
 
+void dx_iface::stageDwgLayoutNodProfile(
+        const DRW_Dictionary& nod,
+        bool ac1015Profile, bool ac1018Profile, bool ac1021Profile,
+        bool ac1021LineweightsProfile, bool ac1021ColorwhProfile,
+        bool ac1021TrueTypeProfile, bool ac1021PlotScreeningProfile,
+        bool debug, std::map<std::uint32_t, DwgNodDictionaryOutputSource>& selectedNodDictionaries,
+        bool& completeNodProfile) {
+    const auto findDictionary = [this](std::uint32_t handle)
+            -> const DRW_Dictionary* {
+        const DRW_Dictionary* result = nullptr;
+        for (const DRW_Dictionary& dictionary : cData->dictionaries) {
+            if (dictionary.handle != handle)
+                continue;
+            if (result != nullptr)
+                return nullptr;
+            result = &dictionary;
+        }
+        return result;
+    };
+    const auto findDictionaryWithDefault = [this](std::uint32_t handle)
+            -> const DRW_DictionaryWithDefault* {
+        const DRW_DictionaryWithDefault* result = nullptr;
+        for (const DRW_DictionaryWithDefault& dictionary :
+             cData->dictionaryWithDefaults) {
+            if (dictionary.handle != handle)
+                continue;
+            if (result != nullptr)
+                return nullptr;
+            result = &dictionary;
+        }
+        return result;
+    };
+    if (ac1018Profile || ac1015Profile || ac1021Profile) {
+        const std::vector<const char*> emptyRootNames =
+            (ac1021LineweightsProfile || ac1021ColorwhProfile
+                || ac1021TrueTypeProfile
+                || ac1021PlotScreeningProfile)
+            ? std::vector<const char*>{
+                "ACAD_GROUP", "ACAD_PLOTSETTINGS", "ACAD_COLOR"}
+            : ac1021Profile
+            ? std::vector<const char*>{"ACAD_PLOTSETTINGS"}
+            : ac1018Profile
+            ? std::vector<const char*>{
+                "ACAD_GROUP", "ACAD_PLOTSETTINGS",
+                "ACAD_MATERIAL", "ACAD_COLOR"}
+            : std::vector<const char*>{
+                "ACAD_GROUP", "ACAD_PLOTSETTINGS"};
+        bool emptyRootProfile = true;
+        for (const char* name : emptyRootNames) {
+            const auto entry = std::find_if(
+                nod.m_entries.begin(), nod.m_entries.end(),
+                [name](const DRW_Dictionary::Entry& candidate) {
+                    return candidate.m_name == name;
+                });
+            if (entry == nod.m_entries.end()
+                || std::count_if(nod.m_entries.begin(), nod.m_entries.end(),
+                    [name](const DRW_Dictionary::Entry& candidate) {
+                        return candidate.m_name == name;
+                    }) != 1u) {
+                emptyRootProfile = false;
+                break;
+            }
+            const DRW_Dictionary* dictionary = findDictionary(
+                entry->m_handle);
+            const auto key = std::make_pair(
+                cData->importGeneration, entry->m_handle);
+            if (cData->m_opaqueDwgSourceFrameIdentities.count(key) != 1u) {
+                emptyRootProfile = false;
+                break;
+            }
+            const DRW_UnsupportedObject* frame = nullptr;
+            const auto opaqueFrame = cData->m_opaqueDwgSourceFrames.find(key);
+            if (opaqueFrame != cData->m_opaqueDwgSourceFrames.end()) {
+                frame = &opaqueFrame->second;
+            } else {
+                const auto standardFrame =
+                    cData->m_standardDwgObjectFrames.find(key);
+                if (standardFrame != cData->m_standardDwgObjectFrames.end())
+                    frame = &standardFrame->second.raw;
+            }
+            if (dictionary == nullptr
+                || dictionary->handle != entry->m_handle
+                || dictionary->parentHandle != nod.handle
+                || dictionary->hardOwner != 0
+                || dictionary->cloning != 1 || dictionary->countCap
+                || !dictionary->hasCompleteDwgEntries()
+                || !dictionary->m_entries.empty()
+                || !dictionary->appData.empty()
+                || !dictionary->extData.empty()
+                || dictionary->hasDataStorageBinaryData()
+                || dictionary->hasDwgCommonLinkTail()
+                || !dictionary->pendingAppIdResolutions.empty()
+                || !dictionary->pendingLayerRefResolutions.empty()
+                || dictionary->reactorHandles
+                    != std::vector<std::uint32_t>{nod.handle}
+                || frame == nullptr || frame->m_objectType != 42
+                || frame->m_handle != entry->m_handle
+                || frame->m_isEntity
+                || frame->m_version != cData->sourceVersion
+                || frame->m_hasDataStorage) {
+                emptyRootProfile = false;
+                break;
+            }
+            DwgNodDictionaryOutputSource snapshot;
+            snapshot.model = *dictionary;
+            snapshot.nodEntry = *entry;
+            if (!selectedNodDictionaries.emplace(
+                    dictionary->handle, std::move(snapshot)).second) {
+                emptyRootProfile = false;
+                break;
+            }
+        }
+        if (!emptyRootProfile)
+            selectedNodDictionaries.clear();
+
+        // Admit complete physical NODs only for the observed AC1015
+        // five-key and AC1018 nine-key graphs. Empty-root child proofs
+        // cover the bounded empty dictionaries; every other NOD edge
+        // must resolve to one typed DICTIONARY/DICTIONARYWDFLT owned by
+        // this NOD. Staged inspection checks the emitted graph against
+        // this frozen source model.
+        const std::vector<const char*> expectedNodNames =
+            (ac1021LineweightsProfile || ac1021ColorwhProfile
+                || ac1021TrueTypeProfile
+                || ac1021PlotScreeningProfile)
+            ? std::vector<const char*>{
+                "ACAD_COLOR", "ACAD_GROUP", "ACAD_LAYOUT",
+                "ACAD_MATERIAL", "ACAD_MLINESTYLE",
+                "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME",
+                "ACAD_TABLESTYLE", "ACAD_VISUALSTYLE",
+                "AcDbVariableDictionary", "ASE_INDEX_DICTIONARY"}
+            : ac1018Profile
+            ? std::vector<const char*>{
+                "ACAD_COLOR", "ACAD_GROUP", "ACAD_LAYOUT",
+                "ACAD_MATERIAL", "ACAD_MLINESTYLE",
+                "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME",
+                "ACAD_TABLESTYLE", "AcDbVariableDictionary"}
+            : std::vector<const char*>{
+                "ACAD_GROUP", "ACAD_LAYOUT", "ACAD_MLINESTYLE",
+                "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME"};
+        if (selectedNodDictionaries.size() == emptyRootNames.size()
+            && nod.m_entries.size() == expectedNodNames.size()
+            && nod.parentHandle == 0u && nod.hardOwner == 0
+            && nod.cloning == 1 && !nod.countCap
+            && nod.flags == 0 && nod.xDictHandle == 0u
+            && nod.reactorHandles.empty() && nod.appData.empty()
+            && nod.extData.empty() && !nod.hasDataStorageBinaryData()
+            && !nod.hasDwgCommonLinkTail()
+            && nod.pendingAppIdResolutions.empty()
+            && nod.pendingLayerRefResolutions.empty()
+            && cData->m_opaqueDwgSourceFrameIdentities.count(
+                   {cData->importGeneration, nod.handle}) == 1u) {
+            std::set<std::string> names;
+            std::set<std::uint32_t> targets;
+            completeNodProfile = true;
+            for (const char* expectedName : expectedNodNames) {
+                if (std::count_if(nod.m_entries.begin(), nod.m_entries.end(),
+                        [expectedName](const DRW_Dictionary::Entry& entry) {
+                            return entry.m_name == expectedName;
+                        }) != 1u) {
+                    completeNodProfile = false;
+                    break;
+                }
+            }
+            for (const DRW_Dictionary::Entry& entry : nod.m_entries) {
+                if (!completeNodProfile)
+                    break;
+                const auto dictionary = findDictionary(entry.m_handle);
+                const auto dictionaryWithDefault =
+                    findDictionaryWithDefault(entry.m_handle);
+                if (!names.insert(entry.m_name).second
+                    || entry.m_handle == 0u
+                    || entry.m_handle == DRW::NoHandle
+                    || !targets.insert(entry.m_handle).second
+                    || ((dictionary != nullptr)
+                        == (dictionaryWithDefault != nullptr))) {
+                    completeNodProfile = false;
+                    break;
+                }
+                if (dictionary != nullptr) {
+                    if (dictionary->parentHandle != nod.handle
+                        || dictionary->countCap
+                        || !dictionary->hasCompleteDwgEntries()) {
+                        completeNodProfile = false;
+                        break;
+                    }
+                } else if (dictionaryWithDefault->parentHandle != nod.handle
+                    || dictionaryWithDefault->countCap
+                    || !dictionaryWithDefault->hasCompleteDwgEntries()
+                    || dictionaryWithDefault->m_defaultEntryHandle == 0u
+                    || dictionaryWithDefault->m_defaultEntryHandle
+                        == DRW::NoHandle) {
+                    completeNodProfile = false;
+                    break;
+                }
+            }
+            std::size_t nodBytes = 0u, nodItems = 0u;
+            if (completeNodProfile
+                && (!estimateDictionaryTypedBytes(nod, nodBytes, nodItems)
+                    || nodBytes > kMaxAdapterDictionaryTypedRetainedBytes
+                    || nodItems > kMaxAdapterDictionaryTypedEntries))
+                completeNodProfile = false;
+        }
+        if (!completeNodProfile && debug) {
+            std::cerr << "LAYOUT complete source-version NOD profile skipped: entries="
+                      << nod.m_entries.size() << " selected-empty-roots="
+                      << selectedNodDictionaries.size() << " owner="
+                      << nod.parentHandle << " hard/cloning="
+                      << nod.hardOwner << '/' << nod.cloning
+                      << " flags=" << nod.flags << " xdict="
+                      << nod.xDictHandle << " reactors/app/eed="
+                      << nod.reactorHandles.size() << '/'
+                      << nod.appData.size() << '/' << nod.extData.size()
+                      << " storage/tail="
+                      << nod.hasDataStorageBinaryData() << '/'
+                      << nod.hasDwgCommonLinkTail() << " frame="
+                      << cData->m_opaqueDwgSourceFrameIdentities.count(
+                             {cData->importGeneration, nod.handle})
+                      << '\n';
+            for (const DRW_Dictionary::Entry& entry : nod.m_entries) {
+                const auto* dictionary = findDictionary(entry.m_handle);
+                const auto* dictionaryWithDefault =
+                    findDictionaryWithDefault(entry.m_handle);
+                std::cerr << "  NOD entry '" << entry.m_name << "' -> 0x"
+                          << std::hex << entry.m_handle << std::dec
+                          << " typed-dictionary=" << (dictionary != nullptr)
+                          << " typed-default="
+                          << (dictionaryWithDefault != nullptr)
+                          << " owner="
+                          << (dictionary != nullptr
+                                  ? dictionary->parentHandle
+                                  : dictionaryWithDefault != nullptr
+                                      ? dictionaryWithDefault->parentHandle
+                                      : 0u)
+                          << '\n';
+            }
+        }
+    }
+}
+
+bool dx_iface::stageDwgLayoutSourceProfiles(
+        const DRW_Dictionary* layoutDictionary,
+        const std::vector<const char*>& expected,
+        bool ac1015Profile, bool ac1018Profile, bool ac1024AerialProfile,
+        bool expectedLayoutDictionaryCommonTail, bool debug,
+        std::map<std::uint32_t, DwgLayoutOutputSource>& selected,
+        std::set<std::string>& selectedNames,
+        std::vector<std::uint32_t>& stagedLayoutExtensionDictionaries,
+        std::vector<std::uint32_t>& stagedLayoutExtensionXRecords) {
+    const auto skip = [debug](const char* stage) {
+        if (debug)
+            std::cerr << "LAYOUT DWG source profile skipped: " << stage
+                      << '\n';
+        return true;
+    };
+    const auto findDictionary = [this](std::uint32_t handle)
+            -> const DRW_Dictionary* {
+        const DRW_Dictionary* result = nullptr;
+        for (const DRW_Dictionary& dictionary : cData->dictionaries) {
+            if (dictionary.handle != handle)
+                continue;
+            if (result != nullptr)
+                return nullptr;
+            result = &dictionary;
+        }
+        return result;
+    };
+    const auto findBlockRecord = [this](std::uint32_t handle)
+            -> const DRW_Block_Record* {
+        const DRW_Block_Record* result = nullptr;
+        for (const DRW_Block_Record& record : cData->blockRecords) {
+            if (record.handle != handle)
+                continue;
+            if (result != nullptr)
+                return nullptr;
+            result = &record;
+        }
+        return result;
+    };
+    const auto findXRecord = [this](std::uint32_t handle)
+            -> const DRW_XRecord* {
+        const DRW_XRecord* result = nullptr;
+        for (const DRW_XRecord& record : cData->xRecords) {
+            if (record.handle != handle)
+                continue;
+            if (result != nullptr)
+                return nullptr;
+            result = &record;
+        }
+        return result;
+    };
+    for (const DRW_Layout& layout : cData->layouts) {
+        const auto expectedLayout = std::find_if(expected.begin(), expected.end(),
+            [&layout](const auto& item) {
+                return layout.name == item;
+            });
+        if (expectedLayout == expected.end()
+            || selected.count(layout.handle) != 0u
+            || !selectedNames.insert(layout.name).second)
+            return !skip("unique source-version LAYOUT identities");
+        if (layout.parentHandle != layoutDictionary->handle)
+            return !skip("LAYOUT owner dictionary role");
+        if (layout.plotViewHandle.ref != 0u
+            || layout.shadePlotHandle.ref != 0u
+            || layout.baseUcsHandle.ref != 0u
+            || layout.namedUcsHandle.ref != 0u)
+            return !skip("unqualified LAYOUT plot/UCS references");
+        if (layout.hasDataStorageBinaryData()
+            || layout.hasDwgCommonLinkTail()
+            || !layout.appData.empty()
+            || (ac1018Profile && !layout.extData.empty())
+            || (!ac1018Profile && !layout.extData.empty()
+                && layout.extData.size() != 6u)) {
+            if (debug)
+                std::cerr << "LAYOUT common/EED shape: handle="
+                          << std::hex << layout.handle << std::dec
+                          << " name=" << layout.name
+                          << " data-storage="
+                          << layout.hasDataStorageBinaryData()
+                          << " common-tail="
+                          << layout.hasDwgCommonLinkTail()
+                          << " app-data=" << layout.appData.size()
+                          << " ext-data=" << layout.extData.size()
+                          << '\n';
+            return !skip("unqualified LAYOUT common data or EED shape");
+        }
+        if (layout.viewportCount < 0
+            || layout.viewportCount > DRW_Layout::kMaxViewportCount
+            || layout.viewportCount
+                != static_cast<std::int32_t>(layout.viewportHandles.size())) {
+            if (debug)
+                std::cerr << "LAYOUT viewport shape: handle="
+                          << std::hex << layout.handle << std::dec
+                          << " name=" << layout.name
+                          << " count=" << layout.viewportCount
+                          << " handles=" << layout.viewportHandles.size()
+                          << '\n';
+            return !skip("LAYOUT viewport-list shape");
+        }
+        const auto frame = cData->m_opaqueDwgSourceFrames.find(
+            {cData->importGeneration, layout.handle});
+        const bool frameIdentityMatches =
+            frame != cData->m_opaqueDwgSourceFrames.end()
+            && frame->second.m_objectType == 82
+            && frame->second.m_handle == layout.handle
+            && !frame->second.m_isEntity
+            && frame->second.m_version == cData->sourceVersion
+            && !frame->second.m_hasDataStorage;
+        // LAYOUT stores its common parent/reactor handles in the object
+        // handle stream after the typed body (ODA §20.4.84). The AC1015
+        // and AC1018 raw callback frames have no validated common-link
+        // fields; bind those roles from the independently checked typed
+        // parser result and rooted dictionary instead. Keep the AC1024
+        // frame common-link evidence requirement unchanged.
+        const bool frameCommonMatches = frameIdentityMatches
+            && ((ac1015Profile || ac1018Profile)
+                ? frame->second.m_parentHandle == 0u
+                    && !frame->second.m_commonHandleDataValidated
+                    && frame->second.m_commonLinkEvidence
+                        == DRW_DwgCommonLinkEvidence::Unknown
+                    && layout.parentHandle == layoutDictionary->handle
+                    && layout.reactorCount() == 1
+                    && layout.reactorHandles
+                        == std::vector<std::uint32_t>{
+                            layoutDictionary->handle}
+                : frame->second.m_parentHandle == layout.parentHandle
+                    && drwDwgCommonLinkEvidenceValidated(
+                        frame->second.m_commonLinkEvidence));
+        if (!frameIdentityMatches || !frameCommonMatches) {
+            if (debug)
+                std::cerr << "LAYOUT source callback detail: handle="
+                          << std::hex << layout.handle << std::dec
+                          << " found="
+                          << (frame != cData->m_opaqueDwgSourceFrames.end())
+                          << " identity=" << frameIdentityMatches
+                          << " frame-type="
+                          << (frame == cData->m_opaqueDwgSourceFrames.end()
+                                  ? -1 : frame->second.m_objectType)
+                          << " frame-handle="
+                          << (frame == cData->m_opaqueDwgSourceFrames.end()
+                                  ? 0u : frame->second.m_handle)
+                          << " frame-version="
+                          << (frame == cData->m_opaqueDwgSourceFrames.end()
+                                  ? DRW::UNKNOWNV : frame->second.m_version)
+                          << " frame-parent="
+                          << (frame == cData->m_opaqueDwgSourceFrames.end()
+                                  ? 0u : frame->second.m_parentHandle)
+                          << " common-validated="
+                          << (frame != cData->m_opaqueDwgSourceFrames.end()
+                              && frame->second.m_commonHandleDataValidated)
+                          << " common-evidence="
+                          << (frame == cData->m_opaqueDwgSourceFrames.end()
+                                  ? -1 : static_cast<int>(
+                                      frame->second.m_commonLinkEvidence))
+                          << " typed-parent=" << layout.parentHandle
+                          << " reactors=" << layout.reactorCount()
+                          << '\n';
+            return !skip("physical type-82 source callback frame");
+        }
+        const auto dictionaryEntry = std::find_if(
+            layoutDictionary->m_entries.begin(),
+            layoutDictionary->m_entries.end(),
+            [&layout](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == layout.name
+                    && entry.m_handle == layout.handle;
+            });
+        if (dictionaryEntry == layoutDictionary->m_entries.end()
+            || std::count_if(layoutDictionary->m_entries.begin(),
+                layoutDictionary->m_entries.end(),
+                [&layout](const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == layout.name
+                        && entry.m_handle == layout.handle;
+                }) != 1u)
+            return !skip("unique layout dictionary membership");
+        const DRW_Block_Record* blockRecord = findBlockRecord(
+            layout.paperSpaceBlockRecordHandle.ref);
+        const DRW_Dictionary* extension =
+            findDictionary(layout.xDictHandle);
+        if (blockRecord == nullptr
+            || blockRecord->layoutHandle != layout.handle
+            || ((layout.xDictHandle == 0u) != (extension == nullptr))
+            || (extension != nullptr
+                && (extension->parentHandle != layout.handle
+                    || extension->hardOwner != 1
+                    || extension->cloning != 1
+                    || extension->countCap
+                    || !extension->hasCompleteDwgEntries()
+                    || extension->m_entries.empty()
+                    || extension->m_entries.size() > 2u
+                    || !extension->appData.empty()
+                    || !extension->extData.empty()
+                    || extension->hasDataStorageBinaryData()
+                    || extension->hasDwgCommonLinkTail()
+                        != expectedLayoutDictionaryCommonTail
+                    || !extension->pendingAppIdResolutions.empty()
+                    || !extension->pendingLayerRefResolutions.empty()))) {
+            if (debug) {
+                std::cerr << "LAYOUT owner/dependency shape: layout="
+                          << std::hex << layout.handle << std::dec
+                          << " name=" << layout.name
+                          << " block-ref="
+                          << layout.paperSpaceBlockRecordHandle.ref
+                          << " block-found=" << (blockRecord != nullptr)
+                          << " block-layout="
+                          << (blockRecord == nullptr
+                                  ? 0u : blockRecord->layoutHandle)
+                          << " extension=" << std::hex
+                          << layout.xDictHandle << std::dec
+                          << " extension-found=" << (extension != nullptr);
+                if (extension != nullptr)
+                    std::cerr << " parent=" << std::hex
+                              << extension->parentHandle << std::dec
+                              << " hard-owner=" << extension->hardOwner
+                              << " cloning=" << extension->cloning
+                              << " capped="
+                              << extension->countCap.has_value()
+                              << " entries=" << extension->m_entries.size()
+                              << " app-data=" << extension->appData.size()
+                              << " ext-data=" << extension->extData.size()
+                              << " data-storage="
+                              << extension->hasDataStorageBinaryData()
+                              << " common-tail="
+                              << extension->hasDwgCommonLinkTail()
+                              << " pending-app/layer="
+                              << extension->pendingAppIdResolutions.size()
+                              << '/' << extension->pendingLayerRefResolutions.size();
+                std::cerr << '\n';
+            }
+            return !skip("BLOCK_RECORD backlink or extension dictionary shape");
+        }
+        std::vector<std::uint32_t> extensionXRecordHandles;
+        std::vector<DRW_XRecord> extensionXRecordModels;
+        if (extension != nullptr) {
+            bool sourceBoundAerialExtension = false;
+            if (ac1024AerialProfile && layout.handle == 0x22u
+                && extension->handle == 0x301u) {
+                const auto sourceFrameMatches = [this](
+                        std::uint32_t handle, int objectType,
+                        const DRW_TableEntry& model) {
+                    const auto frame =
+                        cData->m_standardDwgObjectFrames.find(
+                            {cData->importGeneration, handle});
+                    return frame
+                            != cData->m_standardDwgObjectFrames.end()
+                        && frame->second.generation
+                            == cData->importGeneration
+                        && frame->second.publicationSeen
+                        && frame->second.payloadMatched
+                        && !frame->second.opaquePayload
+                        && frame->second.typedBaseline != nullptr
+                        && frame->second.raw.m_handle == handle
+                        && frame->second.raw.m_objectType == objectType
+                        && !frame->second.raw.m_isEntity
+                        && frame->second.raw.m_version
+                            == cData->sourceVersion
+                        && drwDwgCommonLinkEvidenceValidated(
+                            frame->second.raw.m_commonLinkEvidence)
+                        && standardDwgModelsEqual(
+                            *frame->second.typedBaseline, model,
+                            cData->sourceVersion, objectType);
+                };
+                const DRW_Dictionary::Entry* thumbnailEdge =
+                    extension->m_entries.size() == 1u
+                    ? &extension->m_entries.front() : nullptr;
+                const DRW_XRecord* thumbnail = thumbnailEdge == nullptr
+                    || thumbnailEdge->m_name
+                        != "ADSK_XREC_LAYOUTTHUMBNAIL"
+                    || thumbnailEdge->m_handle != 0x302u
+                    || thumbnailEdge->m_dxfHandleCode
+                        != DRW_Dictionary::Entry::DxfHandleCode::Unspecified
+                    ? nullptr : findXRecord(thumbnailEdge->m_handle);
+                sourceBoundAerialExtension =
+                    extension->parentHandle == layout.handle
+                    && extension->hardOwner == 1
+                    && extension->cloning == 1
+                    && !extension->countCap
+                    && extension->hasCompleteDwgEntries()
+                    && extension->reactorHandles.empty()
+                    && extension->appData.empty()
+                    && extension->extData.empty()
+                    && !extension->hasDataStorageBinaryData()
+                    && extension->hasDwgCommonLinkTail()
+                    && extension->pendingAppIdResolutions.empty()
+                    && extension->pendingLayerRefResolutions.empty()
+                    && thumbnail != nullptr
+                    && thumbnail->tType == DRW::XRECORD
+                    && thumbnail->parentHandle == extension->handle
+                    && thumbnail->reactorHandles
+                        == std::vector<std::uint32_t>{extension->handle}
+                    && !thumbnail->m_rawDataValid
+                    && thumbnail->m_handleValues.empty()
+                    && thumbnail->m_dataEntries.size() == 1073u
+                    && thumbnail->m_values.size() == 1073u
+                    && sourceFrameMatches(
+                        extension->handle, dwgObjType::DICTIONARY,
+                        *extension)
+                    && sourceFrameMatches(
+                        thumbnail->handle, dwgObjType::XRECORD,
+                        *thumbnail);
+                if (sourceBoundAerialExtension) {
+                    stagedLayoutExtensionDictionaries.push_back(
+                        extension->handle);
+                    stagedLayoutExtensionXRecords.push_back(
+                        thumbnail->handle);
+                }
+            }
+            if (!sourceBoundAerialExtension
+                && std::find(m_extensionDictionaryHandles.begin(),
+                             m_extensionDictionaryHandles.end(),
+                             extension->handle)
+                    == m_extensionDictionaryHandles.end())
+                return !skip("LAYOUT extension dictionary closure");
+            std::set<std::string> childNames;
+            std::set<std::uint32_t> childHandles;
+            extensionXRecordHandles.reserve(extension->m_entries.size());
+            extensionXRecordModels.reserve(extension->m_entries.size());
+            for (const DRW_Dictionary::Entry& childEntry :
+                 extension->m_entries) {
+                if ((childEntry.m_name != "ADSK_XREC_LAYOUTTHUMBNAIL"
+                        && childEntry.m_name
+                            != "ImpressionDefaultExportArea")
+                    || !childNames.insert(childEntry.m_name).second
+                    || !childHandles.insert(childEntry.m_handle).second)
+                    return !skip("LAYOUT extension key/target profile");
+                const DRW_XRecord* child =
+                    findXRecord(childEntry.m_handle);
+                if (child == nullptr
+                    || child->parentHandle != extension->handle
+                    || (!sourceBoundAerialExtension
+                        && std::find(m_extensionXRecordHandles.begin(),
+                                     m_extensionXRecordHandles.end(),
+                                     child->handle)
+                            == m_extensionXRecordHandles.end()))
+                    return !skip("LAYOUT extension XRECORD dependency");
+                extensionXRecordHandles.push_back(child->handle);
+                extensionXRecordModels.push_back(*child);
+            }
+        }
+        for (const std::uint32_t viewport : layout.viewportHandles) {
+            if (viewport == 0u || viewport == DRW::NoHandle)
+                return !skip("invalid layout viewport-list handle");
+        }
+        DwgLayoutOutputSource snapshot;
+        snapshot.model = layout;
+        snapshot.blockRecord = *blockRecord;
+        if (extension != nullptr)
+            snapshot.extensionDictionary = *extension;
+        snapshot.extensionXRecordHandles =
+            std::move(extensionXRecordHandles);
+        snapshot.extensionXRecordModels =
+            std::move(extensionXRecordModels);
+        if (!selected.emplace(layout.handle, std::move(snapshot)).second)
+            return !skip("two unique physical layout identities");
+    }
+    return true;
+}
+
 bool dx_iface::prepareDwgLayouts(DRW::Version version, bool debug) noexcept {
     m_dwgLayoutOutputSources.clear();
     m_dwgNodDictionaryOutputSources.clear();
@@ -590,43 +1187,6 @@ bool dx_iface::prepareDwgLayouts(DRW::Version version, bool debug) noexcept {
         }
         return result;
     };
-    const auto findDictionaryWithDefault = [this](std::uint32_t handle)
-            -> const DRW_DictionaryWithDefault* {
-        const DRW_DictionaryWithDefault* result = nullptr;
-        for (const DRW_DictionaryWithDefault& dictionary :
-             cData->dictionaryWithDefaults) {
-            if (dictionary.handle != handle)
-                continue;
-            if (result != nullptr)
-                return nullptr;
-            result = &dictionary;
-        }
-        return result;
-    };
-    const auto findBlockRecord = [this](std::uint32_t handle)
-            -> const DRW_Block_Record* {
-        const DRW_Block_Record* result = nullptr;
-        for (const DRW_Block_Record& record : cData->blockRecords) {
-            if (record.handle != handle)
-                continue;
-            if (result != nullptr)
-                return nullptr;
-            result = &record;
-        }
-        return result;
-    };
-    const auto findXRecord = [this](std::uint32_t handle)
-            -> const DRW_XRecord* {
-        const DRW_XRecord* result = nullptr;
-        for (const DRW_XRecord& record : cData->xRecords) {
-            if (record.handle != handle)
-                continue;
-            if (result != nullptr)
-                return nullptr;
-            result = &record;
-        }
-        return result;
-    };
     const DRW_Dictionary& nod = cData->namedObjectDictionary;
     const auto rootEntry = std::find_if(nod.m_entries.begin(), nod.m_entries.end(),
         [](const DRW_Dictionary::Entry& entry) {
@@ -697,515 +1257,17 @@ bool dx_iface::prepareDwgLayouts(DRW::Version version, bool debug) noexcept {
     std::vector<std::uint32_t> stagedLayoutExtensionXRecords;
     bool completeNodProfile = false;
     try {
-        if (ac1018Profile || ac1015Profile || ac1021Profile) {
-            const std::vector<const char*> emptyRootNames =
-                (ac1021LineweightsProfile || ac1021ColorwhProfile
-                    || ac1021TrueTypeProfile
-                    || ac1021PlotScreeningProfile)
-                ? std::vector<const char*>{
-                    "ACAD_GROUP", "ACAD_PLOTSETTINGS", "ACAD_COLOR"}
-                : ac1021Profile
-                ? std::vector<const char*>{"ACAD_PLOTSETTINGS"}
-                : ac1018Profile
-                ? std::vector<const char*>{
-                    "ACAD_GROUP", "ACAD_PLOTSETTINGS",
-                    "ACAD_MATERIAL", "ACAD_COLOR"}
-                : std::vector<const char*>{
-                    "ACAD_GROUP", "ACAD_PLOTSETTINGS"};
-            bool emptyRootProfile = true;
-            for (const char* name : emptyRootNames) {
-                const auto entry = std::find_if(
-                    nod.m_entries.begin(), nod.m_entries.end(),
-                    [name](const DRW_Dictionary::Entry& candidate) {
-                        return candidate.m_name == name;
-                    });
-                if (entry == nod.m_entries.end()
-                    || std::count_if(nod.m_entries.begin(), nod.m_entries.end(),
-                        [name](const DRW_Dictionary::Entry& candidate) {
-                            return candidate.m_name == name;
-                        }) != 1u) {
-                    emptyRootProfile = false;
-                    break;
-                }
-                const DRW_Dictionary* dictionary = findDictionary(
-                    entry->m_handle);
-                const auto key = std::make_pair(
-                    cData->importGeneration, entry->m_handle);
-                if (cData->m_opaqueDwgSourceFrameIdentities.count(key) != 1u) {
-                    emptyRootProfile = false;
-                    break;
-                }
-                const DRW_UnsupportedObject* frame = nullptr;
-                const auto opaqueFrame = cData->m_opaqueDwgSourceFrames.find(key);
-                if (opaqueFrame != cData->m_opaqueDwgSourceFrames.end()) {
-                    frame = &opaqueFrame->second;
-                } else {
-                    const auto standardFrame =
-                        cData->m_standardDwgObjectFrames.find(key);
-                    if (standardFrame != cData->m_standardDwgObjectFrames.end())
-                        frame = &standardFrame->second.raw;
-                }
-                if (dictionary == nullptr
-                    || dictionary->handle != entry->m_handle
-                    || dictionary->parentHandle != nod.handle
-                    || dictionary->hardOwner != 0
-                    || dictionary->cloning != 1 || dictionary->countCap
-                    || !dictionary->hasCompleteDwgEntries()
-                    || !dictionary->m_entries.empty()
-                    || !dictionary->appData.empty()
-                    || !dictionary->extData.empty()
-                    || dictionary->hasDataStorageBinaryData()
-                    || dictionary->hasDwgCommonLinkTail()
-                    || !dictionary->pendingAppIdResolutions.empty()
-                    || !dictionary->pendingLayerRefResolutions.empty()
-                    || dictionary->reactorHandles
-                        != std::vector<std::uint32_t>{nod.handle}
-                    || frame == nullptr || frame->m_objectType != 42
-                    || frame->m_handle != entry->m_handle
-                    || frame->m_isEntity
-                    || frame->m_version != cData->sourceVersion
-                    || frame->m_hasDataStorage) {
-                    emptyRootProfile = false;
-                    break;
-                }
-                DwgNodDictionaryOutputSource snapshot;
-                snapshot.model = *dictionary;
-                snapshot.nodEntry = *entry;
-                if (!selectedNodDictionaries.emplace(
-                        dictionary->handle, std::move(snapshot)).second) {
-                    emptyRootProfile = false;
-                    break;
-                }
-            }
-            if (!emptyRootProfile)
-                selectedNodDictionaries.clear();
-
-            // Admit complete physical NODs only for the observed AC1015
-            // five-key and AC1018 nine-key graphs. Empty-root child proofs
-            // cover the bounded empty dictionaries; every other NOD edge
-            // must resolve to one typed DICTIONARY/DICTIONARYWDFLT owned by
-            // this NOD. Staged inspection checks the emitted graph against
-            // this frozen source model.
-            const std::vector<const char*> expectedNodNames =
-                (ac1021LineweightsProfile || ac1021ColorwhProfile
-                    || ac1021TrueTypeProfile
-                    || ac1021PlotScreeningProfile)
-                ? std::vector<const char*>{
-                    "ACAD_COLOR", "ACAD_GROUP", "ACAD_LAYOUT",
-                    "ACAD_MATERIAL", "ACAD_MLINESTYLE",
-                    "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME",
-                    "ACAD_TABLESTYLE", "ACAD_VISUALSTYLE",
-                    "AcDbVariableDictionary", "ASE_INDEX_DICTIONARY"}
-                : ac1018Profile
-                ? std::vector<const char*>{
-                    "ACAD_COLOR", "ACAD_GROUP", "ACAD_LAYOUT",
-                    "ACAD_MATERIAL", "ACAD_MLINESTYLE",
-                    "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME",
-                    "ACAD_TABLESTYLE", "AcDbVariableDictionary"}
-                : std::vector<const char*>{
-                    "ACAD_GROUP", "ACAD_LAYOUT", "ACAD_MLINESTYLE",
-                    "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME"};
-            if (selectedNodDictionaries.size() == emptyRootNames.size()
-                && nod.m_entries.size() == expectedNodNames.size()
-                && nod.parentHandle == 0u && nod.hardOwner == 0
-                && nod.cloning == 1 && !nod.countCap
-                && nod.flags == 0 && nod.xDictHandle == 0u
-                && nod.reactorHandles.empty() && nod.appData.empty()
-                && nod.extData.empty() && !nod.hasDataStorageBinaryData()
-                && !nod.hasDwgCommonLinkTail()
-                && nod.pendingAppIdResolutions.empty()
-                && nod.pendingLayerRefResolutions.empty()
-                && cData->m_opaqueDwgSourceFrameIdentities.count(
-                       {cData->importGeneration, nod.handle}) == 1u) {
-                std::set<std::string> names;
-                std::set<std::uint32_t> targets;
-                completeNodProfile = true;
-                for (const char* expectedName : expectedNodNames) {
-                    if (std::count_if(nod.m_entries.begin(), nod.m_entries.end(),
-                            [expectedName](const DRW_Dictionary::Entry& entry) {
-                                return entry.m_name == expectedName;
-                            }) != 1u) {
-                        completeNodProfile = false;
-                        break;
-                    }
-                }
-                for (const DRW_Dictionary::Entry& entry : nod.m_entries) {
-                    if (!completeNodProfile)
-                        break;
-                    const auto dictionary = findDictionary(entry.m_handle);
-                    const auto dictionaryWithDefault =
-                        findDictionaryWithDefault(entry.m_handle);
-                    if (!names.insert(entry.m_name).second
-                        || entry.m_handle == 0u
-                        || entry.m_handle == DRW::NoHandle
-                        || !targets.insert(entry.m_handle).second
-                        || ((dictionary != nullptr)
-                            == (dictionaryWithDefault != nullptr))) {
-                        completeNodProfile = false;
-                        break;
-                    }
-                    if (dictionary != nullptr) {
-                        if (dictionary->parentHandle != nod.handle
-                            || dictionary->countCap
-                            || !dictionary->hasCompleteDwgEntries()) {
-                            completeNodProfile = false;
-                            break;
-                        }
-                    } else if (dictionaryWithDefault->parentHandle != nod.handle
-                        || dictionaryWithDefault->countCap
-                        || !dictionaryWithDefault->hasCompleteDwgEntries()
-                        || dictionaryWithDefault->m_defaultEntryHandle == 0u
-                        || dictionaryWithDefault->m_defaultEntryHandle
-                            == DRW::NoHandle) {
-                        completeNodProfile = false;
-                        break;
-                    }
-                }
-                std::size_t nodBytes = 0u, nodItems = 0u;
-                if (completeNodProfile
-                    && (!estimateDictionaryTypedBytes(nod, nodBytes, nodItems)
-                        || nodBytes > kMaxAdapterDictionaryTypedRetainedBytes
-                        || nodItems > kMaxAdapterDictionaryTypedEntries))
-                    completeNodProfile = false;
-            }
-            if (!completeNodProfile && debug) {
-                std::cerr << "LAYOUT complete source-version NOD profile skipped: entries="
-                          << nod.m_entries.size() << " selected-empty-roots="
-                          << selectedNodDictionaries.size() << " owner="
-                          << nod.parentHandle << " hard/cloning="
-                          << nod.hardOwner << '/' << nod.cloning
-                          << " flags=" << nod.flags << " xdict="
-                          << nod.xDictHandle << " reactors/app/eed="
-                          << nod.reactorHandles.size() << '/'
-                          << nod.appData.size() << '/' << nod.extData.size()
-                          << " storage/tail="
-                          << nod.hasDataStorageBinaryData() << '/'
-                          << nod.hasDwgCommonLinkTail() << " frame="
-                          << cData->m_opaqueDwgSourceFrameIdentities.count(
-                                 {cData->importGeneration, nod.handle})
-                          << '\n';
-                for (const DRW_Dictionary::Entry& entry : nod.m_entries) {
-                    const auto* dictionary = findDictionary(entry.m_handle);
-                    const auto* dictionaryWithDefault =
-                        findDictionaryWithDefault(entry.m_handle);
-                    std::cerr << "  NOD entry '" << entry.m_name << "' -> 0x"
-                              << std::hex << entry.m_handle << std::dec
-                              << " typed-dictionary=" << (dictionary != nullptr)
-                              << " typed-default="
-                              << (dictionaryWithDefault != nullptr)
-                              << " owner="
-                              << (dictionary != nullptr
-                                      ? dictionary->parentHandle
-                                      : dictionaryWithDefault != nullptr
-                                          ? dictionaryWithDefault->parentHandle
-                                          : 0u)
-                              << '\n';
-                }
-            }
-        }
-        for (const DRW_Layout& layout : cData->layouts) {
-            const auto expectedLayout = std::find_if(expected.begin(), expected.end(),
-                [&layout](const auto& item) {
-                    return layout.name == item;
-                });
-            if (expectedLayout == expected.end()
-                || selected.count(layout.handle) != 0u
-                || !selectedNames.insert(layout.name).second)
-                return skip("unique source-version LAYOUT identities");
-            if (layout.parentHandle != layoutDictionary->handle)
-                return skip("LAYOUT owner dictionary role");
-            if (layout.plotViewHandle.ref != 0u
-                || layout.shadePlotHandle.ref != 0u
-                || layout.baseUcsHandle.ref != 0u
-                || layout.namedUcsHandle.ref != 0u)
-                return skip("unqualified LAYOUT plot/UCS references");
-            if (layout.hasDataStorageBinaryData()
-                || layout.hasDwgCommonLinkTail()
-                || !layout.appData.empty()
-                || (ac1018Profile && !layout.extData.empty())
-                || (!ac1018Profile && !layout.extData.empty()
-                    && layout.extData.size() != 6u)) {
-                if (debug)
-                    std::cerr << "LAYOUT common/EED shape: handle="
-                              << std::hex << layout.handle << std::dec
-                              << " name=" << layout.name
-                              << " data-storage="
-                              << layout.hasDataStorageBinaryData()
-                              << " common-tail="
-                              << layout.hasDwgCommonLinkTail()
-                              << " app-data=" << layout.appData.size()
-                              << " ext-data=" << layout.extData.size()
-                              << '\n';
-                return skip("unqualified LAYOUT common data or EED shape");
-            }
-            if (layout.viewportCount < 0
-                || layout.viewportCount > DRW_Layout::kMaxViewportCount
-                || layout.viewportCount
-                    != static_cast<std::int32_t>(layout.viewportHandles.size())) {
-                if (debug)
-                    std::cerr << "LAYOUT viewport shape: handle="
-                              << std::hex << layout.handle << std::dec
-                              << " name=" << layout.name
-                              << " count=" << layout.viewportCount
-                              << " handles=" << layout.viewportHandles.size()
-                              << '\n';
-                return skip("LAYOUT viewport-list shape");
-            }
-            const auto frame = cData->m_opaqueDwgSourceFrames.find(
-                {cData->importGeneration, layout.handle});
-            const bool frameIdentityMatches =
-                frame != cData->m_opaqueDwgSourceFrames.end()
-                && frame->second.m_objectType == 82
-                && frame->second.m_handle == layout.handle
-                && !frame->second.m_isEntity
-                && frame->second.m_version == cData->sourceVersion
-                && !frame->second.m_hasDataStorage;
-            // LAYOUT stores its common parent/reactor handles in the object
-            // handle stream after the typed body (ODA §20.4.84). The AC1015
-            // and AC1018 raw callback frames have no validated common-link
-            // fields; bind those roles from the independently checked typed
-            // parser result and rooted dictionary instead. Keep the AC1024
-            // frame common-link evidence requirement unchanged.
-            const bool frameCommonMatches = frameIdentityMatches
-                && ((ac1015Profile || ac1018Profile)
-                    ? frame->second.m_parentHandle == 0u
-                        && !frame->second.m_commonHandleDataValidated
-                        && frame->second.m_commonLinkEvidence
-                            == DRW_DwgCommonLinkEvidence::Unknown
-                        && layout.parentHandle == layoutDictionary->handle
-                        && layout.reactorCount() == 1
-                        && layout.reactorHandles
-                            == std::vector<std::uint32_t>{
-                                layoutDictionary->handle}
-                    : frame->second.m_parentHandle == layout.parentHandle
-                        && drwDwgCommonLinkEvidenceValidated(
-                            frame->second.m_commonLinkEvidence));
-            if (!frameIdentityMatches || !frameCommonMatches) {
-                if (debug)
-                    std::cerr << "LAYOUT source callback detail: handle="
-                              << std::hex << layout.handle << std::dec
-                              << " found="
-                              << (frame != cData->m_opaqueDwgSourceFrames.end())
-                              << " identity=" << frameIdentityMatches
-                              << " frame-type="
-                              << (frame == cData->m_opaqueDwgSourceFrames.end()
-                                      ? -1 : frame->second.m_objectType)
-                              << " frame-handle="
-                              << (frame == cData->m_opaqueDwgSourceFrames.end()
-                                      ? 0u : frame->second.m_handle)
-                              << " frame-version="
-                              << (frame == cData->m_opaqueDwgSourceFrames.end()
-                                      ? DRW::UNKNOWNV : frame->second.m_version)
-                              << " frame-parent="
-                              << (frame == cData->m_opaqueDwgSourceFrames.end()
-                                      ? 0u : frame->second.m_parentHandle)
-                              << " common-validated="
-                              << (frame != cData->m_opaqueDwgSourceFrames.end()
-                                  && frame->second.m_commonHandleDataValidated)
-                              << " common-evidence="
-                              << (frame == cData->m_opaqueDwgSourceFrames.end()
-                                      ? -1 : static_cast<int>(
-                                          frame->second.m_commonLinkEvidence))
-                              << " typed-parent=" << layout.parentHandle
-                              << " reactors=" << layout.reactorCount()
-                              << '\n';
-                return skip("physical type-82 source callback frame");
-            }
-            const auto dictionaryEntry = std::find_if(
-                layoutDictionary->m_entries.begin(),
-                layoutDictionary->m_entries.end(),
-                [&layout](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == layout.name
-                        && entry.m_handle == layout.handle;
-                });
-            if (dictionaryEntry == layoutDictionary->m_entries.end()
-                || std::count_if(layoutDictionary->m_entries.begin(),
-                    layoutDictionary->m_entries.end(),
-                    [&layout](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_name == layout.name
-                            && entry.m_handle == layout.handle;
-                    }) != 1u)
-                return skip("unique layout dictionary membership");
-            const DRW_Block_Record* blockRecord = findBlockRecord(
-                layout.paperSpaceBlockRecordHandle.ref);
-            const DRW_Dictionary* extension =
-                findDictionary(layout.xDictHandle);
-            if (blockRecord == nullptr
-                || blockRecord->layoutHandle != layout.handle
-                || ((layout.xDictHandle == 0u) != (extension == nullptr))
-                || (extension != nullptr
-                    && (extension->parentHandle != layout.handle
-                        || extension->hardOwner != 1
-                        || extension->cloning != 1
-                        || extension->countCap
-                        || !extension->hasCompleteDwgEntries()
-                        || extension->m_entries.empty()
-                        || extension->m_entries.size() > 2u
-                        || !extension->appData.empty()
-                        || !extension->extData.empty()
-                        || extension->hasDataStorageBinaryData()
-                        || extension->hasDwgCommonLinkTail()
-                            != expectedLayoutDictionaryCommonTail
-                        || !extension->pendingAppIdResolutions.empty()
-                        || !extension->pendingLayerRefResolutions.empty()))) {
-                if (debug) {
-                    std::cerr << "LAYOUT owner/dependency shape: layout="
-                              << std::hex << layout.handle << std::dec
-                              << " name=" << layout.name
-                              << " block-ref="
-                              << layout.paperSpaceBlockRecordHandle.ref
-                              << " block-found=" << (blockRecord != nullptr)
-                              << " block-layout="
-                              << (blockRecord == nullptr
-                                      ? 0u : blockRecord->layoutHandle)
-                              << " extension=" << std::hex
-                              << layout.xDictHandle << std::dec
-                              << " extension-found=" << (extension != nullptr);
-                    if (extension != nullptr)
-                        std::cerr << " parent=" << std::hex
-                                  << extension->parentHandle << std::dec
-                                  << " hard-owner=" << extension->hardOwner
-                                  << " cloning=" << extension->cloning
-                                  << " capped="
-                                  << extension->countCap.has_value()
-                                  << " entries=" << extension->m_entries.size()
-                                  << " app-data=" << extension->appData.size()
-                                  << " ext-data=" << extension->extData.size()
-                                  << " data-storage="
-                                  << extension->hasDataStorageBinaryData()
-                                  << " common-tail="
-                                  << extension->hasDwgCommonLinkTail()
-                                  << " pending-app/layer="
-                                  << extension->pendingAppIdResolutions.size()
-                                  << '/' << extension->pendingLayerRefResolutions.size();
-                    std::cerr << '\n';
-                }
-                return skip("BLOCK_RECORD backlink or extension dictionary shape");
-            }
-            std::vector<std::uint32_t> extensionXRecordHandles;
-            std::vector<DRW_XRecord> extensionXRecordModels;
-            if (extension != nullptr) {
-                bool sourceBoundAerialExtension = false;
-                if (ac1024AerialProfile && layout.handle == 0x22u
-                    && extension->handle == 0x301u) {
-                    const auto sourceFrameMatches = [this](
-                            std::uint32_t handle, int objectType,
-                            const DRW_TableEntry& model) {
-                        const auto frame =
-                            cData->m_standardDwgObjectFrames.find(
-                                {cData->importGeneration, handle});
-                        return frame
-                                != cData->m_standardDwgObjectFrames.end()
-                            && frame->second.generation
-                                == cData->importGeneration
-                            && frame->second.publicationSeen
-                            && frame->second.payloadMatched
-                            && !frame->second.opaquePayload
-                            && frame->second.typedBaseline != nullptr
-                            && frame->second.raw.m_handle == handle
-                            && frame->second.raw.m_objectType == objectType
-                            && !frame->second.raw.m_isEntity
-                            && frame->second.raw.m_version
-                                == cData->sourceVersion
-                            && drwDwgCommonLinkEvidenceValidated(
-                                frame->second.raw.m_commonLinkEvidence)
-                            && standardDwgModelsEqual(
-                                *frame->second.typedBaseline, model,
-                                cData->sourceVersion, objectType);
-                    };
-                    const DRW_Dictionary::Entry* thumbnailEdge =
-                        extension->m_entries.size() == 1u
-                        ? &extension->m_entries.front() : nullptr;
-                    const DRW_XRecord* thumbnail = thumbnailEdge == nullptr
-                        || thumbnailEdge->m_name
-                            != "ADSK_XREC_LAYOUTTHUMBNAIL"
-                        || thumbnailEdge->m_handle != 0x302u
-                        || thumbnailEdge->m_dxfHandleCode
-                            != DRW_Dictionary::Entry::DxfHandleCode::Unspecified
-                        ? nullptr : findXRecord(thumbnailEdge->m_handle);
-                    sourceBoundAerialExtension =
-                        extension->parentHandle == layout.handle
-                        && extension->hardOwner == 1
-                        && extension->cloning == 1
-                        && !extension->countCap
-                        && extension->hasCompleteDwgEntries()
-                        && extension->reactorHandles.empty()
-                        && extension->appData.empty()
-                        && extension->extData.empty()
-                        && !extension->hasDataStorageBinaryData()
-                        && extension->hasDwgCommonLinkTail()
-                        && extension->pendingAppIdResolutions.empty()
-                        && extension->pendingLayerRefResolutions.empty()
-                        && thumbnail != nullptr
-                        && thumbnail->tType == DRW::XRECORD
-                        && thumbnail->parentHandle == extension->handle
-                        && thumbnail->reactorHandles
-                            == std::vector<std::uint32_t>{extension->handle}
-                        && !thumbnail->m_rawDataValid
-                        && thumbnail->m_handleValues.empty()
-                        && thumbnail->m_dataEntries.size() == 1073u
-                        && thumbnail->m_values.size() == 1073u
-                        && sourceFrameMatches(
-                            extension->handle, dwgObjType::DICTIONARY,
-                            *extension)
-                        && sourceFrameMatches(
-                            thumbnail->handle, dwgObjType::XRECORD,
-                            *thumbnail);
-                    if (sourceBoundAerialExtension) {
-                        stagedLayoutExtensionDictionaries.push_back(
-                            extension->handle);
-                        stagedLayoutExtensionXRecords.push_back(
-                            thumbnail->handle);
-                    }
-                }
-                if (!sourceBoundAerialExtension
-                    && std::find(m_extensionDictionaryHandles.begin(),
-                                 m_extensionDictionaryHandles.end(),
-                                 extension->handle)
-                        == m_extensionDictionaryHandles.end())
-                    return skip("LAYOUT extension dictionary closure");
-                std::set<std::string> childNames;
-                std::set<std::uint32_t> childHandles;
-                extensionXRecordHandles.reserve(extension->m_entries.size());
-                extensionXRecordModels.reserve(extension->m_entries.size());
-                for (const DRW_Dictionary::Entry& childEntry :
-                     extension->m_entries) {
-                    if ((childEntry.m_name != "ADSK_XREC_LAYOUTTHUMBNAIL"
-                            && childEntry.m_name
-                                != "ImpressionDefaultExportArea")
-                        || !childNames.insert(childEntry.m_name).second
-                        || !childHandles.insert(childEntry.m_handle).second)
-                        return skip("LAYOUT extension key/target profile");
-                    const DRW_XRecord* child =
-                        findXRecord(childEntry.m_handle);
-                    if (child == nullptr
-                        || child->parentHandle != extension->handle
-                        || (!sourceBoundAerialExtension
-                            && std::find(m_extensionXRecordHandles.begin(),
-                                         m_extensionXRecordHandles.end(),
-                                         child->handle)
-                                == m_extensionXRecordHandles.end()))
-                        return skip("LAYOUT extension XRECORD dependency");
-                    extensionXRecordHandles.push_back(child->handle);
-                    extensionXRecordModels.push_back(*child);
-                }
-            }
-            for (const std::uint32_t viewport : layout.viewportHandles) {
-                if (viewport == 0u || viewport == DRW::NoHandle)
-                    return skip("invalid layout viewport-list handle");
-            }
-            DwgLayoutOutputSource snapshot;
-            snapshot.model = layout;
-            snapshot.blockRecord = *blockRecord;
-            if (extension != nullptr)
-                snapshot.extensionDictionary = *extension;
-            snapshot.extensionXRecordHandles =
-                std::move(extensionXRecordHandles);
-            snapshot.extensionXRecordModels =
-                std::move(extensionXRecordModels);
-            if (!selected.emplace(layout.handle, std::move(snapshot)).second)
-                return skip("two unique physical layout identities");
-        }
+        stageDwgLayoutNodProfile(
+            nod, ac1015Profile, ac1018Profile, ac1021Profile,
+            ac1021LineweightsProfile, ac1021ColorwhProfile, ac1021TrueTypeProfile,
+            ac1021PlotScreeningProfile, debug, selectedNodDictionaries,
+            completeNodProfile);
+        if (!stageDwgLayoutSourceProfiles(
+                layoutDictionary, expected, ac1015Profile, ac1018Profile,
+                ac1024AerialProfile, expectedLayoutDictionaryCommonTail, debug,
+                selected, selectedNames, stagedLayoutExtensionDictionaries,
+                stagedLayoutExtensionXRecords))
+            return true;
         const bool expectedPaperLayouts = ac1021PlotScreeningProfile
             ? selectedNames.count("Fill Patterns") == 1u
                 && selectedNames.count("Grayscales") == 1u

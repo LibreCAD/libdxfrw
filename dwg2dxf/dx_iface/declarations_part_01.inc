@@ -1223,6 +1223,22 @@
     bool m_dwgLayoutsObjectsInspected{false};
     bool m_dwgLayoutBlocksInspected{false};
     bool m_legacyLayoutBlocksInspected{false};
+    void stageDwgLayoutNodProfile(
+        const DRW_Dictionary& nod,
+        bool ac1015Profile, bool ac1018Profile, bool ac1021Profile,
+        bool ac1021LineweightsProfile, bool ac1021ColorwhProfile,
+        bool ac1021TrueTypeProfile, bool ac1021PlotScreeningProfile,
+        bool debug, std::map<std::uint32_t, DwgNodDictionaryOutputSource>& selectedNodDictionaries,
+        bool& completeNodProfile);
+    bool stageDwgLayoutSourceProfiles(
+        const DRW_Dictionary* layoutDictionary,
+        const std::vector<const char*>& expected,
+        bool ac1015Profile, bool ac1018Profile, bool ac1024AerialProfile,
+        bool expectedLayoutDictionaryCommonTail, bool debug,
+        std::map<std::uint32_t, DwgLayoutOutputSource>& selected,
+        std::set<std::string>& selectedNames,
+        std::vector<std::uint32_t>& stagedLayoutExtensionDictionaries,
+        std::vector<std::uint32_t>& stagedLayoutExtensionXRecords);
     bool prepareDwgLayouts(DRW::Version version, bool debug) noexcept;
     bool hasUnchangedDwgLayoutOutputSources(bool debug=false) const noexcept;
     bool inspectDwgLayouts(const dxfRW::DxfObjectsWriteView&,
