@@ -21,6 +21,10 @@ refactored: qualifyMLeaderAdapterSerializer
 refactored: verifyUnrootedMLeaderSourceControls
 refactored: invalidMLeaderReferenceControls
 refactored: verifyInvalidMLeaderReferences
+refactored: collectPlaceholderLinks
+refactored: verifyDictionaryPlaceholderReceipts
+refactored: verifyTypedDwgDictionaryDefault
+refactored: dictionaryWithDefaultAdapterRoundTrip
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath

@@ -268,6 +268,274 @@ bool associativeDxfStrictLossGate() {
     return true;
 }
 
+bool collectPlaceholderLinks(
+        const DRW_RawDxfObject& object,
+        std::vector<std::uint32_t>& reactors,
+        std::vector<std::uint32_t>& owners) {
+    bool inReactors = false;
+    std::size_t ownerCount = 0;
+    for (const DRW_Variant& group : object.groups) {
+        if (group.code() == 102) {
+            if (group.type() != DRW_Variant::STRING
+                || group.c_str() == nullptr)
+                return false;
+            const std::string marker(group.c_str());
+            if (marker == "{ACAD_REACTORS" && !inReactors) {
+                inReactors = true;
+            } else if (marker == "}" && inReactors) {
+                inReactors = false;
+            } else {
+                return false;
+            }
+        } else if (group.code() == 330) {
+            std::uint32_t handle = 0;
+            if (group.type() == DRW_Variant::INTEGER) {
+                if (group.i_val() < 0)
+                    return false;
+                handle = static_cast<std::uint32_t>(group.i_val());
+            } else if (group.type() == DRW_Variant::STRING
+                       && group.c_str() != nullptr) {
+                const std::string text(group.c_str());
+                std::uint64_t parsed = 0;
+                const auto result = std::from_chars(
+                    text.data(), text.data() + text.size(), parsed, 16);
+                if (result.ec != std::errc{}
+                    || result.ptr != text.data() + text.size()
+                    || parsed > std::numeric_limits<std::uint32_t>::max())
+                    return false;
+                handle = static_cast<std::uint32_t>(parsed);
+            } else {
+                return false;
+            }
+            if (inReactors)
+                reactors.push_back(handle);
+            else {
+                owners.push_back(handle);
+                ++ownerCount;
+            }
+        } else if (group.code() != 5) {
+            return false;
+        }
+    }
+    return !inReactors && ownerCount == 1u;
+}
+
+bool verifyDictionaryPlaceholderReceipts(dx_data& imported,
+        DRW_RawDxfObject& importedPlaceholder,
+        std::vector<DRW_Variant>& scopedReactorGroups,
+        std::vector<UTF8STRING>& scopedReactorValues,
+        std::vector<DRW_Variant>& reactorScope) {
+    const std::vector<DRW_Variant> originalPlaceholderGroups =
+        importedPlaceholder.groups;
+    const std::vector<UTF8STRING> originalPlaceholderValues =
+        importedPlaceholder.rawValues;
+    const auto receiptAcceptsPlaceholder = [&](
+        const std::vector<DRW_Variant>& groups,
+        const std::vector<UTF8STRING>& values) {
+        importedPlaceholder.groups = groups;
+        importedPlaceholder.rawValues = values;
+        const bool accepted =
+            imported.hasSingleSuccessfulDictionaryDefaultImport();
+        importedPlaceholder.groups = originalPlaceholderGroups;
+        importedPlaceholder.rawValues = originalPlaceholderValues;
+        return accepted;
+    };
+    const auto receiptRejectsPlaceholder = [&](
+        const std::vector<DRW_Variant>& groups,
+        const std::vector<UTF8STRING>& values) {
+        return !receiptAcceptsPlaceholder(groups, values);
+    };
+    scopedReactorGroups =
+        originalPlaceholderGroups;
+    scopedReactorValues =
+        originalPlaceholderValues;
+    const auto ownerGroup = std::find_if(
+        scopedReactorGroups.begin(), scopedReactorGroups.end(),
+        [](const DRW_Variant& group) { return group.code() == 330; });
+    if (ownerGroup == scopedReactorGroups.end())
+        return fail("generated PLACEHOLDER source has no owner group");
+    const std::size_t ownerIndex = static_cast<std::size_t>(
+        std::distance(scopedReactorGroups.begin(), ownerGroup));
+    reactorScope = {
+        DRW_Variant(102, UTF8STRING("{ACAD_REACTORS")),
+        DRW_Variant(330, UTF8STRING("10")),
+        DRW_Variant(102, UTF8STRING("}"))};
+    scopedReactorGroups.insert(ownerGroup, reactorScope.begin(),
+                               reactorScope.end());
+    if (importedPlaceholder.hasRawValues) {
+        scopedReactorValues.insert(
+            scopedReactorValues.begin()
+                + static_cast<std::ptrdiff_t>(ownerIndex),
+            {"{ACAD_REACTORS", "10", "}"});
+    }
+    if (!receiptAcceptsPlaceholder(scopedReactorGroups,
+                                   scopedReactorValues))
+        return fail("complete scoped PLACEHOLDER reactor was not recognized in its own group-102 scope");
+
+    std::vector<DRW_Variant> multipleReactorGroups =
+        scopedReactorGroups;
+    std::vector<UTF8STRING> multipleReactorValues =
+        scopedReactorValues;
+    multipleReactorGroups.insert(
+        multipleReactorGroups.begin()
+            + static_cast<std::ptrdiff_t>(ownerIndex + 2u),
+        DRW_Variant(330, UTF8STRING("10")));
+    if (importedPlaceholder.hasRawValues) {
+        multipleReactorValues.insert(
+            multipleReactorValues.begin()
+                + static_cast<std::ptrdiff_t>(ownerIndex + 2u),
+            "10");
+    }
+    if (!receiptRejectsPlaceholder(multipleReactorGroups,
+                                   multipleReactorValues))
+        return fail("multiple PLACEHOLDER reactor pointers exceeded the admitted bounded profile");
+
+    std::vector<DRW_Variant> unclosedReactorGroups =
+        scopedReactorGroups;
+    std::vector<UTF8STRING> unclosedReactorValues =
+        scopedReactorValues;
+    unclosedReactorGroups.erase(
+        unclosedReactorGroups.begin()
+            + static_cast<std::ptrdiff_t>(ownerIndex + 2u));
+    if (importedPlaceholder.hasRawValues) {
+        unclosedReactorValues.erase(
+            unclosedReactorValues.begin()
+                + static_cast<std::ptrdiff_t>(ownerIndex + 2u));
+    }
+    if (!receiptRejectsPlaceholder(unclosedReactorGroups,
+                                   unclosedReactorValues))
+        return fail("unclosed PLACEHOLDER reactor scope was accepted");
+
+    std::vector<DRW_Variant> unscopedReactorGroups =
+        originalPlaceholderGroups;
+    std::vector<UTF8STRING> unscopedReactorValues =
+        originalPlaceholderValues;
+    const auto unscopedOwner = std::find_if(
+        unscopedReactorGroups.begin(), unscopedReactorGroups.end(),
+        [](const DRW_Variant& group) { return group.code() == 330; });
+    const std::size_t unscopedOwnerIndex = static_cast<std::size_t>(
+        std::distance(unscopedReactorGroups.begin(), unscopedOwner));
+    unscopedReactorGroups.insert(unscopedOwner,
+                                 DRW_Variant(330, UTF8STRING("C")));
+    if (importedPlaceholder.hasRawValues) {
+        unscopedReactorValues.insert(
+            unscopedReactorValues.begin()
+                + static_cast<std::ptrdiff_t>(unscopedOwnerIndex),
+            "C");
+    }
+    if (!receiptRejectsPlaceholder(unscopedReactorGroups,
+                                   unscopedReactorValues))
+        return fail("unscoped PLACEHOLDER code-330 reference was accepted as a reactor");
+
+    std::vector<DRW_Variant> duplicateOwnerGroups =
+        originalPlaceholderGroups;
+    std::vector<UTF8STRING> duplicateOwnerValues =
+        originalPlaceholderValues;
+    duplicateOwnerGroups.emplace_back(330, UTF8STRING("10"));
+    if (importedPlaceholder.hasRawValues)
+        duplicateOwnerValues.emplace_back("10");
+    if (!receiptRejectsPlaceholder(duplicateOwnerGroups,
+                                   duplicateOwnerValues))
+        return fail("duplicate PLACEHOLDER owner was accepted");
+
+    std::vector<DRW_Variant> missingOwnerGroups =
+        originalPlaceholderGroups;
+    std::vector<UTF8STRING> missingOwnerValues =
+        originalPlaceholderValues;
+    missingOwnerGroups.pop_back();
+    if (importedPlaceholder.hasRawValues)
+        missingOwnerValues.pop_back();
+    if (!receiptRejectsPlaceholder(missingOwnerGroups,
+                                   missingOwnerValues))
+        return fail("PLACEHOLDER without a trailing owner was accepted");
+
+    importedPlaceholder.groups = scopedReactorGroups;
+    importedPlaceholder.rawValues = scopedReactorValues;
+    if (!imported.hasSingleSuccessfulDictionaryDefaultImport())
+        return fail("rooted WDFLT graph lost its validated scoped reactor before export");
+
+    return true;
+}
+
+bool verifyTypedDwgDictionaryDefault(const std::filesystem::path& directory) {
+    // Synthetic DWG-origin receipt: exercise the typed callback adapter path
+    // without claiming that a real DWG reader produced this graph.
+    dx_data typedDwg;
+    typedDwg.importGeneration = 1;
+    typedDwg.sourceFormat = dx_source_format::DWG;
+    typedDwg.sourceVersion = DRW::AC1027;
+    typedDwg.dwgReadOutcome.attempted = true;
+    typedDwg.dwgReadOutcome.operationSucceeded = true;
+    typedDwg.dwgReadOutcome.sourceVersion = DRW::AC1027;
+    typedDwg.hasNamedObjectDictionary = true;
+    typedDwg.namedObjectDictionary.handle = 0xCu;
+    typedDwg.namedObjectDictionary.name = "NOD";
+    typedDwg.namedObjectDictionary.m_entries.push_back(
+        {"ACAD_PLOTSTYLENAME", 0x900u});
+    DRW_DictionaryWithDefault typedDictionary;
+    typedDictionary.handle = 0x900u;
+    typedDictionary.parentHandle = 0xCu;
+    typedDictionary.hardOwner = 0;
+    typedDictionary.cloning = 1;
+    typedDictionary.m_defaultEntryHandle = 0x901u;
+    typedDwg.dictionaryWithDefaults.push_back(typedDictionary);
+    DRW_AcDbPlaceholder typedPlaceholder;
+    typedPlaceholder.handle = 0x901u;
+    typedPlaceholder.parentHandle = 0x900u;
+    typedPlaceholder.reactorHandles = {0x900u};
+    typedDwg.placeholders.push_back(typedPlaceholder);
+    dx_dictionaryDefaultImportReceipt& typedReceipt =
+        typedDwg.dictionaryDefaultImport;
+    typedReceipt.generation = 1;
+    typedReceipt.sourceFormat = dx_source_format::DWG;
+    typedReceipt.sourceVersion = DRW::AC1027;
+    typedReceipt.dictionaryWithDefaultRange = {0u, 1u};
+    typedReceipt.placeholderRange = {0u, 1u};
+    typedReceipt.successful = true;
+    if (!typedDwg.hasSingleSuccessfulDictionaryDefaultImport())
+        return fail("synthetic typed DWG receipt did not validate its owner-dictionary reactor");
+
+    const std::filesystem::path typedOutput =
+        directory / "typed-dwg-reactor.dxf";
+    const std::string typedSentinel = "preserve typed refusal\n";
+    {
+        std::ofstream existing(typedOutput, std::ios::binary);
+        if (!existing || !(existing << typedSentinel))
+            return fail("could not seed the typed DWG refusal destination");
+    }
+    dx_iface typedWriter;
+    typedDwg.placeholders.front().reactorHandles = {0xBEEFu};
+    const bool typedRefused = !typedWriter.fileExport(
+        typedOutput.string(), DRW::AC1027, false, &typedDwg, false);
+    std::ifstream typedSentinelInput(typedOutput, std::ios::binary);
+    const std::string typedPreserved{
+        std::istreambuf_iterator<char>{typedSentinelInput},
+        std::istreambuf_iterator<char>{}};
+    if (!typedRefused || typedPreserved != typedSentinel)
+        return fail("typed PLACEHOLDER reactor outside the owner graph was not refused atomically");
+    typedDwg.placeholders.front().reactorHandles = {0x900u};
+    if (!typedWriter.fileExport(typedOutput.string(), DRW::AC1027, false,
+                               &typedDwg, false))
+        return fail("corrected typed PLACEHOLDER owner-dictionary reactor did not retry on the same adapter");
+    dx_data typedReadback;
+    dx_iface typedRereader;
+    if (!typedRereader.fileImport(typedOutput.string(), &typedReadback, false)
+        || !typedReadback.hasSingleSuccessfulDictionaryDefaultImport()
+        || typedReadback.rawPlaceholders.size() != 1u
+        || typedReadback.dictionaryWithDefaults.size() != 1u)
+        return fail("typed DWG-origin PLACEHOLDER reactor did not survive DXF readback");
+    std::vector<std::uint32_t> typedReactors;
+    std::vector<std::uint32_t> typedOwners;
+    if (!collectPlaceholderLinks(typedReadback.rawPlaceholders.front(),
+                                 typedReactors, typedOwners)
+        || typedReactors != std::vector<std::uint32_t>{
+            typedReadback.dictionaryWithDefaults.front().handle}
+        || typedOwners != std::vector<std::uint32_t>{
+            typedReadback.dictionaryWithDefaults.front().handle})
+        return fail("typed PLACEHOLDER reactor and owner did not resolve to the emitted WDFLT");
+    return true;
+}
+
 bool dictionaryWithDefaultAdapterRoundTrip() {
     const auto nonce = std::chrono::steady_clock::now()
         .time_since_epoch().count();
@@ -286,58 +554,6 @@ bool dictionaryWithDefaultAdapterRoundTrip() {
             std::filesystem::remove_all(path, ignored);
         }
     } cleanup{directory};
-    const auto collectPlaceholderLinks = [](
-            const DRW_RawDxfObject& object,
-            std::vector<std::uint32_t>& reactors,
-            std::vector<std::uint32_t>& owners) {
-        bool inReactors = false;
-        std::size_t ownerCount = 0;
-        for (const DRW_Variant& group : object.groups) {
-            if (group.code() == 102) {
-                if (group.type() != DRW_Variant::STRING
-                    || group.c_str() == nullptr)
-                    return false;
-                const std::string marker(group.c_str());
-                if (marker == "{ACAD_REACTORS" && !inReactors) {
-                    inReactors = true;
-                } else if (marker == "}" && inReactors) {
-                    inReactors = false;
-                } else {
-                    return false;
-                }
-            } else if (group.code() == 330) {
-                std::uint32_t handle = 0;
-                if (group.type() == DRW_Variant::INTEGER) {
-                    if (group.i_val() < 0)
-                        return false;
-                    handle = static_cast<std::uint32_t>(group.i_val());
-                } else if (group.type() == DRW_Variant::STRING
-                           && group.c_str() != nullptr) {
-                    const std::string text(group.c_str());
-                    std::uint64_t parsed = 0;
-                    const auto result = std::from_chars(
-                        text.data(), text.data() + text.size(), parsed, 16);
-                    if (result.ec != std::errc{}
-                        || result.ptr != text.data() + text.size()
-                        || parsed > std::numeric_limits<std::uint32_t>::max())
-                        return false;
-                    handle = static_cast<std::uint32_t>(parsed);
-                } else {
-                    return false;
-                }
-                if (inReactors)
-                    reactors.push_back(handle);
-                else {
-                    owners.push_back(handle);
-                    ++ownerCount;
-                }
-            } else if (group.code() != 5) {
-                return false;
-            }
-        }
-        return !inReactors && ownerCount == 1u;
-    };
-
     const std::filesystem::path source = directory / "source.dxf";
     // Exercise an out-of-owner-order source that the reader accepts, with the
     // PLACEHOLDER before its DICTIONARYWDFLT owner; export must restore the
@@ -389,134 +605,11 @@ bool dictionaryWithDefaultAdapterRoundTrip() {
             return fail("DICTIONARYWDFLT NOD pre-scan exceeded its edge budget before refusal");
 
         DRW_RawDxfObject& importedPlaceholder = imported.rawPlaceholders.front();
-        const std::vector<DRW_Variant> originalPlaceholderGroups =
-            importedPlaceholder.groups;
-        const std::vector<UTF8STRING> originalPlaceholderValues =
-            importedPlaceholder.rawValues;
-        const auto receiptAcceptsPlaceholder = [&](
-            const std::vector<DRW_Variant>& groups,
-            const std::vector<UTF8STRING>& values) {
-            importedPlaceholder.groups = groups;
-            importedPlaceholder.rawValues = values;
-            const bool accepted =
-                imported.hasSingleSuccessfulDictionaryDefaultImport();
-            importedPlaceholder.groups = originalPlaceholderGroups;
-            importedPlaceholder.rawValues = originalPlaceholderValues;
-            return accepted;
-        };
-        const auto receiptRejectsPlaceholder = [&](
-            const std::vector<DRW_Variant>& groups,
-            const std::vector<UTF8STRING>& values) {
-            return !receiptAcceptsPlaceholder(groups, values);
-        };
-        std::vector<DRW_Variant> scopedReactorGroups =
-            originalPlaceholderGroups;
-        std::vector<UTF8STRING> scopedReactorValues =
-            originalPlaceholderValues;
-        const auto ownerGroup = std::find_if(
-            scopedReactorGroups.begin(), scopedReactorGroups.end(),
-            [](const DRW_Variant& group) { return group.code() == 330; });
-        if (ownerGroup == scopedReactorGroups.end())
-            return fail("generated PLACEHOLDER source has no owner group");
-        const std::size_t ownerIndex = static_cast<std::size_t>(
-            std::distance(scopedReactorGroups.begin(), ownerGroup));
-        const std::vector<DRW_Variant> reactorScope{
-            DRW_Variant(102, UTF8STRING("{ACAD_REACTORS")),
-            DRW_Variant(330, UTF8STRING("10")),
-            DRW_Variant(102, UTF8STRING("}"))};
-        scopedReactorGroups.insert(ownerGroup, reactorScope.begin(),
-                                   reactorScope.end());
-        if (importedPlaceholder.hasRawValues) {
-            scopedReactorValues.insert(
-                scopedReactorValues.begin()
-                    + static_cast<std::ptrdiff_t>(ownerIndex),
-                {"{ACAD_REACTORS", "10", "}"});
-        }
-        if (!receiptAcceptsPlaceholder(scopedReactorGroups,
-                                       scopedReactorValues))
-            return fail("complete scoped PLACEHOLDER reactor was not recognized in its own group-102 scope");
-
-        std::vector<DRW_Variant> multipleReactorGroups =
-            scopedReactorGroups;
-        std::vector<UTF8STRING> multipleReactorValues =
-            scopedReactorValues;
-        multipleReactorGroups.insert(
-            multipleReactorGroups.begin()
-                + static_cast<std::ptrdiff_t>(ownerIndex + 2u),
-            DRW_Variant(330, UTF8STRING("10")));
-        if (importedPlaceholder.hasRawValues) {
-            multipleReactorValues.insert(
-                multipleReactorValues.begin()
-                    + static_cast<std::ptrdiff_t>(ownerIndex + 2u),
-                "10");
-        }
-        if (!receiptRejectsPlaceholder(multipleReactorGroups,
-                                       multipleReactorValues))
-            return fail("multiple PLACEHOLDER reactor pointers exceeded the admitted bounded profile");
-
-        std::vector<DRW_Variant> unclosedReactorGroups =
-            scopedReactorGroups;
-        std::vector<UTF8STRING> unclosedReactorValues =
-            scopedReactorValues;
-        unclosedReactorGroups.erase(
-            unclosedReactorGroups.begin()
-                + static_cast<std::ptrdiff_t>(ownerIndex + 2u));
-        if (importedPlaceholder.hasRawValues) {
-            unclosedReactorValues.erase(
-                unclosedReactorValues.begin()
-                    + static_cast<std::ptrdiff_t>(ownerIndex + 2u));
-        }
-        if (!receiptRejectsPlaceholder(unclosedReactorGroups,
-                                       unclosedReactorValues))
-            return fail("unclosed PLACEHOLDER reactor scope was accepted");
-
-        std::vector<DRW_Variant> unscopedReactorGroups =
-            originalPlaceholderGroups;
-        std::vector<UTF8STRING> unscopedReactorValues =
-            originalPlaceholderValues;
-        const auto unscopedOwner = std::find_if(
-            unscopedReactorGroups.begin(), unscopedReactorGroups.end(),
-            [](const DRW_Variant& group) { return group.code() == 330; });
-        const std::size_t unscopedOwnerIndex = static_cast<std::size_t>(
-            std::distance(unscopedReactorGroups.begin(), unscopedOwner));
-        unscopedReactorGroups.insert(unscopedOwner,
-                                     DRW_Variant(330, UTF8STRING("C")));
-        if (importedPlaceholder.hasRawValues) {
-            unscopedReactorValues.insert(
-                unscopedReactorValues.begin()
-                    + static_cast<std::ptrdiff_t>(unscopedOwnerIndex),
-                "C");
-        }
-        if (!receiptRejectsPlaceholder(unscopedReactorGroups,
-                                       unscopedReactorValues))
-            return fail("unscoped PLACEHOLDER code-330 reference was accepted as a reactor");
-
-        std::vector<DRW_Variant> duplicateOwnerGroups =
-            originalPlaceholderGroups;
-        std::vector<UTF8STRING> duplicateOwnerValues =
-            originalPlaceholderValues;
-        duplicateOwnerGroups.emplace_back(330, UTF8STRING("10"));
-        if (importedPlaceholder.hasRawValues)
-            duplicateOwnerValues.emplace_back("10");
-        if (!receiptRejectsPlaceholder(duplicateOwnerGroups,
-                                       duplicateOwnerValues))
-            return fail("duplicate PLACEHOLDER owner was accepted");
-
-        std::vector<DRW_Variant> missingOwnerGroups =
-            originalPlaceholderGroups;
-        std::vector<UTF8STRING> missingOwnerValues =
-            originalPlaceholderValues;
-        missingOwnerGroups.pop_back();
-        if (importedPlaceholder.hasRawValues)
-            missingOwnerValues.pop_back();
-        if (!receiptRejectsPlaceholder(missingOwnerGroups,
-                                       missingOwnerValues))
-            return fail("PLACEHOLDER without a trailing owner was accepted");
-
-        importedPlaceholder.groups = scopedReactorGroups;
-        importedPlaceholder.rawValues = scopedReactorValues;
-        if (!imported.hasSingleSuccessfulDictionaryDefaultImport())
-            return fail("rooted WDFLT graph lost its validated scoped reactor before export");
+        std::vector<DRW_Variant> scopedReactorGroups;
+        std::vector<UTF8STRING> scopedReactorValues;
+        std::vector<DRW_Variant> reactorScope;
+        if (!verifyDictionaryPlaceholderReceipts(imported, importedPlaceholder,
+                scopedReactorGroups, scopedReactorValues, reactorScope)) return false;
 
         const auto rootEntry = std::find_if(
             imported.namedObjectDictionary.m_entries.begin(),
@@ -818,82 +911,7 @@ bool dictionaryWithDefaultAdapterRoundTrip() {
             return fail("default PLACEHOLDER was emitted before its owning DICTIONARYWDFLT");
     }
 
-    // Synthetic DWG-origin receipt: exercise the typed callback adapter path
-    // without claiming that a real DWG reader produced this graph.
-    dx_data typedDwg;
-    typedDwg.importGeneration = 1;
-    typedDwg.sourceFormat = dx_source_format::DWG;
-    typedDwg.sourceVersion = DRW::AC1027;
-    typedDwg.dwgReadOutcome.attempted = true;
-    typedDwg.dwgReadOutcome.operationSucceeded = true;
-    typedDwg.dwgReadOutcome.sourceVersion = DRW::AC1027;
-    typedDwg.hasNamedObjectDictionary = true;
-    typedDwg.namedObjectDictionary.handle = 0xCu;
-    typedDwg.namedObjectDictionary.name = "NOD";
-    typedDwg.namedObjectDictionary.m_entries.push_back(
-        {"ACAD_PLOTSTYLENAME", 0x900u});
-    DRW_DictionaryWithDefault typedDictionary;
-    typedDictionary.handle = 0x900u;
-    typedDictionary.parentHandle = 0xCu;
-    typedDictionary.hardOwner = 0;
-    typedDictionary.cloning = 1;
-    typedDictionary.m_defaultEntryHandle = 0x901u;
-    typedDwg.dictionaryWithDefaults.push_back(typedDictionary);
-    DRW_AcDbPlaceholder typedPlaceholder;
-    typedPlaceholder.handle = 0x901u;
-    typedPlaceholder.parentHandle = 0x900u;
-    typedPlaceholder.reactorHandles = {0x900u};
-    typedDwg.placeholders.push_back(typedPlaceholder);
-    dx_dictionaryDefaultImportReceipt& typedReceipt =
-        typedDwg.dictionaryDefaultImport;
-    typedReceipt.generation = 1;
-    typedReceipt.sourceFormat = dx_source_format::DWG;
-    typedReceipt.sourceVersion = DRW::AC1027;
-    typedReceipt.dictionaryWithDefaultRange = {0u, 1u};
-    typedReceipt.placeholderRange = {0u, 1u};
-    typedReceipt.successful = true;
-    if (!typedDwg.hasSingleSuccessfulDictionaryDefaultImport())
-        return fail("synthetic typed DWG receipt did not validate its owner-dictionary reactor");
-
-    const std::filesystem::path typedOutput =
-        directory / "typed-dwg-reactor.dxf";
-    const std::string typedSentinel = "preserve typed refusal\n";
-    {
-        std::ofstream existing(typedOutput, std::ios::binary);
-        if (!existing || !(existing << typedSentinel))
-            return fail("could not seed the typed DWG refusal destination");
-    }
-    dx_iface typedWriter;
-    typedDwg.placeholders.front().reactorHandles = {0xBEEFu};
-    const bool typedRefused = !typedWriter.fileExport(
-        typedOutput.string(), DRW::AC1027, false, &typedDwg, false);
-    std::ifstream typedSentinelInput(typedOutput, std::ios::binary);
-    const std::string typedPreserved{
-        std::istreambuf_iterator<char>{typedSentinelInput},
-        std::istreambuf_iterator<char>{}};
-    if (!typedRefused || typedPreserved != typedSentinel)
-        return fail("typed PLACEHOLDER reactor outside the owner graph was not refused atomically");
-    typedDwg.placeholders.front().reactorHandles = {0x900u};
-    if (!typedWriter.fileExport(typedOutput.string(), DRW::AC1027, false,
-                               &typedDwg, false))
-        return fail("corrected typed PLACEHOLDER owner-dictionary reactor did not retry on the same adapter");
-    dx_data typedReadback;
-    dx_iface typedRereader;
-    if (!typedRereader.fileImport(typedOutput.string(), &typedReadback, false)
-        || !typedReadback.hasSingleSuccessfulDictionaryDefaultImport()
-        || typedReadback.rawPlaceholders.size() != 1u
-        || typedReadback.dictionaryWithDefaults.size() != 1u)
-        return fail("typed DWG-origin PLACEHOLDER reactor did not survive DXF readback");
-    std::vector<std::uint32_t> typedReactors;
-    std::vector<std::uint32_t> typedOwners;
-    if (!collectPlaceholderLinks(typedReadback.rawPlaceholders.front(),
-                                 typedReactors, typedOwners)
-        || typedReactors != std::vector<std::uint32_t>{
-            typedReadback.dictionaryWithDefaults.front().handle}
-        || typedOwners != std::vector<std::uint32_t>{
-            typedReadback.dictionaryWithDefaults.front().handle})
-        return fail("typed PLACEHOLDER reactor and owner did not resolve to the emitted WDFLT");
-    return true;
+    return verifyTypedDwgDictionaryDefault(directory);
 }
 
 void populateExtensionChain(dx_data& data, std::size_t count, bool wide = false) {
