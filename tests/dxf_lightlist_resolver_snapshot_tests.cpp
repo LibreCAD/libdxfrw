@@ -2,6 +2,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdxfrw.h"
 #include "support/one_shot_allocation_failure.h"
+#include "support/binary_read_fixture.h"
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -118,14 +119,7 @@ static int physical(const std::filesystem::path& source, const std::filesystem::
     return 0;
 }
 
-static bool readBytes(const std::filesystem::path& path, std::string& bytes) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>{input},
-                 std::istreambuf_iterator<char>{});
-    return !input.bad();
-}
+using binary_read_fixture::readBytes;
 
 static bool allocationSweep(const std::filesystem::path& directory) {
     const auto path = directory / "allocation-lightlist.dxf";
