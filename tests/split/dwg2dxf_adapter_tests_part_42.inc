@@ -609,323 +609,9 @@ bool rootMLeaderStyleAttachmentControls(
     return verifyMLeaderStyleTextAngleAndAlignment(directory, encoding, binary);
 }
 
-bool rootMLeaderStyleEnumBooleanStringControls(
+bool verifyMLeaderStyleStringControls(
         const std::filesystem::path& directory,
         const std::string& encoding, bool binary) {
-    const auto verifyControlEnum = [&](int code, const char* name,
-            std::uint16_t DRW_MLeaderStyle::*member,
-            std::uint16_t sourceValue, std::uint16_t requestedValue,
-            std::array<std::uint16_t, 2> invalidValues) {
-        const auto enumSource = directory
-            / (std::string("root-mleaderstyle-") + name + "-source-"
-                + encoding + ".dxf");
-        dx_data enumData;
-        dx_iface enumReader;
-        if (!generateRootMLeaderStyleControl(enumSource, binary)
-            || !enumReader.fileImport(enumSource.string(), &enumData, false))
-            return fail(std::string("could not import MLEADERSTYLE ")
-                + name + " source");
-        auto enumStyle = std::find_if(enumData.mLeaderStyles.begin(),
-            enumData.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        auto enumRaw = std::find_if(enumData.rawNamedResourceObjects.begin(),
-            enumData.rawNamedResourceObjects.end(),
-            [](const DRW_RawDxfObject& candidate) {
-                return candidate.name == "MLEADERSTYLE"
-                    && candidate.handle == 0x1Cu;
-            });
-        if (enumStyle == enumData.mLeaderStyles.end()
-            || enumRaw == enumData.rawNamedResourceObjects.end()
-            || (*enumStyle).*member != sourceValue)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " typed source value mismatch");
-        const auto sourceField = std::find_if(enumRaw->groups.begin(),
-            enumRaw->groups.end(), [code](const DRW_Variant& field) {
-                return field.code() == code;
-            });
-        if (sourceField == enumRaw->groups.end()
-            || sourceField->type() != DRW_Variant::INTEGER
-            || sourceField->i_val() != sourceValue
-            || std::count_if(enumRaw->groups.begin(), enumRaw->groups.end(),
-                [code](const DRW_Variant& field) {
-                    return field.code() == code;
-                }) != 1)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " source has no unique INTEGER field");
-        const std::size_t fieldSlot = static_cast<std::size_t>(
-            sourceField - enumRaw->groups.begin());
-        const DRW_RawDxfObject originalRaw = *enumRaw;
-        const DRW_MLeaderStyle originalStyle = *enumStyle;
-        (*enumStyle).*member = requestedValue;
-        const auto enumOutput = directory
-            / (std::string("root-mleaderstyle-") + name + "-output-"
-                + encoding + ".dxf");
-        const std::string sentinel = std::string("existing MLEADERSTYLE ")
-            + name + " output survives\n";
-        const auto seedSentinel = [&]() {
-            std::ofstream previous(enumOutput,
-                std::ios::binary | std::ios::trunc);
-            return previous && static_cast<bool>(previous << sentinel);
-        };
-        const auto sentinelSurvives = [&]() {
-            std::ifstream previous(enumOutput, std::ios::binary);
-            const std::string preserved(
-                (std::istreambuf_iterator<char>(previous)),
-                std::istreambuf_iterator<char>());
-            return !previous.bad() && preserved == sentinel;
-        };
-        if (!seedSentinel())
-            return fail(std::string("could not seed MLEADERSTYLE ")
-                + name + " refusal");
-        const std::uint16_t conflictingRawValue = sourceValue == 0u ? 1u : 0u;
-        enumRaw->groups[fieldSlot] = DRW_Variant(code, conflictingRawValue);
-        if (enumRaw->hasRawValues && !binary)
-            enumRaw->rawValues[fieldSlot] = std::to_string(conflictingRawValue);
-        dx_iface enumWriter;
-        if (enumWriter.fileExport(enumOutput.string(), DRW::AC1027, binary,
-                &enumData, false, true)
-            || !sentinelSurvives())
-            return fail(std::string("conflicting raw and typed MLEADERSTYLE ")
-                + name + " edit was accepted");
-        *enumRaw = originalRaw;
-
-        for (const std::uint16_t invalidValue : invalidValues) {
-            (*enumStyle).*member = invalidValue;
-            if (!seedSentinel()
-                || enumWriter.fileExport(enumOutput.string(), DRW::AC1027,
-                    binary, &enumData, false, true)
-                || !sentinelSurvives())
-                return fail(std::string("out-of-range MLEADERSTYLE ")
-                    + name + " value was accepted");
-        }
-        (*enumStyle).*member = requestedValue;
-        if (!enumWriter.fileExport(enumOutput.string(), DRW::AC1027, binary,
-                &enumData, false, true))
-            return fail(std::string("same-adapter MLEADERSTYLE ") + name
-                + " retry failed: " + enumWriter.extensionGraphFailureDetail());
-
-        dx_data enumReadback;
-        dx_iface enumOutputReader;
-        if (!enumOutputReader.fileImport(enumOutput.string(), &enumReadback,
-                false))
-            return fail(std::string("could not read back MLEADERSTYLE ")
-                + name + " output");
-        const auto emittedStyle = std::find_if(enumReadback.mLeaderStyles.begin(),
-            enumReadback.mLeaderStyles.end(),
-            [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        if (emittedStyle == enumReadback.mLeaderStyles.end()
-            || (*emittedStyle).*member != requestedValue)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " typed output/readback mismatch");
-        const auto emittedRaw = std::find_if(
-            enumReadback.rawNamedResourceObjects.begin(),
-            enumReadback.rawNamedResourceObjects.end(),
-            [handle = emittedStyle->handle](const DRW_RawDxfObject& candidate) {
-                return candidate.name == "MLEADERSTYLE"
-                    && candidate.handle == handle;
-            });
-        if (emittedRaw == enumReadback.rawNamedResourceObjects.end()
-            || std::count_if(emittedRaw->groups.begin(), emittedRaw->groups.end(),
-                [code, requestedValue](const DRW_Variant& field) {
-                    return field.code() == code
-                        && field.type() == DRW_Variant::INTEGER
-                        && field.i_val() == requestedValue;
-                }) != 1)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " exact output field proof failed");
-        const auto crossOutput = directory
-            / (std::string("root-mleaderstyle-") + name + "-cross-"
-                + encoding + ".dxf");
-        dx_iface crossWriter;
-        dx_data crossReadback;
-        dx_iface crossReader;
-        if (!crossWriter.fileExport(crossOutput.string(), DRW::AC1027, !binary,
-                &enumData, false, true)
-            || !crossReader.fileImport(crossOutput.string(), &crossReadback,
-                false))
-            return fail(std::string("cross-format MLEADERSTYLE ") + name
-                + " output failed");
-        const auto crossStyle = std::find_if(crossReadback.mLeaderStyles.begin(),
-            crossReadback.mLeaderStyles.end(),
-            [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        return crossStyle != crossReadback.mLeaderStyles.end()
-            && (*crossStyle).*member == requestedValue;
-    };
-    if (!verifyControlEnum(170, "content-type",
-            &DRW_MLeaderStyle::contentType, 0u, 3u, {{4u, 65535u}})
-        || !verifyControlEnum(171, "draw-mleader-order",
-            &DRW_MLeaderStyle::drawMLeaderOrder, 0u, 1u, {{2u, 65535u}})
-        || !verifyControlEnum(172, "draw-leader-order",
-            &DRW_MLeaderStyle::drawLeaderOrder, 0u, 1u, {{2u, 65535u}})
-        || !verifyControlEnum(173, "leader-type",
-            &DRW_MLeaderStyle::leaderType, 1u, 2u, {{3u, 65535u}})
-        || !verifyControlEnum(177, "block-connection",
-            &DRW_MLeaderStyle::blockConnectionType, 0u, 1u, {{2u, 65535u}})
-        || !verifyControlEnum(271, "attachment-direction",
-            &DRW_MLeaderStyle::attachmentDirection, 0u, 1u,
-            {{2u, 65535u}})
-        || !verifyControlEnum(272, "bottom-attachment",
-            &DRW_MLeaderStyle::bottomAttachment, 9u, 10u, {{8u, 11u}})
-        || !verifyControlEnum(273, "top-attachment",
-            &DRW_MLeaderStyle::topAttachment, 9u, 10u, {{8u, 11u}}))
-        return false;
-
-    const auto verifyBooleanField = [&](int code, const char* name,
-            bool DRW_MLeaderStyle::*member) {
-        const auto boolSource = directory
-            / (std::string("root-mleaderstyle-") + name + "-source-"
-                + encoding + ".dxf");
-        dx_data boolData;
-        dx_iface boolReader;
-        if (!generateRootMLeaderStyleControl(boolSource, binary)
-            || !boolReader.fileImport(boolSource.string(), &boolData, false))
-            return fail(std::string("could not import MLEADERSTYLE ")
-                + name + " source");
-        auto boolStyle = std::find_if(boolData.mLeaderStyles.begin(),
-            boolData.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        auto boolRaw = std::find_if(boolData.rawNamedResourceObjects.begin(),
-            boolData.rawNamedResourceObjects.end(),
-            [](const DRW_RawDxfObject& candidate) {
-                return candidate.name == "MLEADERSTYLE"
-                    && candidate.handle == 0x1Cu;
-            });
-        if (boolStyle == boolData.mLeaderStyles.end()
-            || boolRaw == boolData.rawNamedResourceObjects.end())
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " typed source or raw body is missing");
-        const bool sourceValue = (*boolStyle).*member;
-        const bool requestedValue = !sourceValue;
-        const auto sourceField = std::find_if(boolRaw->groups.begin(),
-            boolRaw->groups.end(), [code](const DRW_Variant& field) {
-                return field.code() == code;
-            });
-        if (sourceField == boolRaw->groups.end()
-            || sourceField->type() != DRW_Variant::INTEGER
-            || sourceField->i_val() != static_cast<int>(sourceValue)
-            || std::count_if(boolRaw->groups.begin(), boolRaw->groups.end(),
-                [code](const DRW_Variant& field) {
-                    return field.code() == code;
-                }) != 1)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " source has no unique Boolean-coded INTEGER field");
-        const std::size_t fieldSlot = static_cast<std::size_t>(
-            sourceField - boolRaw->groups.begin());
-        const DRW_RawDxfObject originalRaw = *boolRaw;
-        (*boolStyle).*member = requestedValue;
-        const auto boolOutput = directory
-            / (std::string("root-mleaderstyle-") + name + "-output-"
-                + encoding + ".dxf");
-        const std::string sentinel = std::string("existing MLEADERSTYLE ")
-            + name + " output survives\n";
-        const auto seedSentinel = [&]() {
-            std::ofstream previous(boolOutput,
-                std::ios::binary | std::ios::trunc);
-            return previous && static_cast<bool>(previous << sentinel);
-        };
-        const auto sentinelSurvives = [&]() {
-            std::ifstream previous(boolOutput, std::ios::binary);
-            const std::string preserved(
-                (std::istreambuf_iterator<char>(previous)),
-                std::istreambuf_iterator<char>());
-            return !previous.bad() && preserved == sentinel;
-        };
-        if (!seedSentinel())
-            return fail(std::string("could not seed MLEADERSTYLE ")
-                + name + " refusal");
-        boolRaw->groups[fieldSlot] = DRW_Variant(code,
-            static_cast<std::int32_t>(requestedValue));
-        if (boolRaw->hasRawValues && !binary)
-            boolRaw->rawValues[fieldSlot] = requestedValue ? "1" : "0";
-        dx_iface boolWriter;
-        if (boolWriter.fileExport(boolOutput.string(), DRW::AC1027, binary,
-                &boolData, false, true)
-            || !sentinelSurvives())
-            return fail(std::string("conflicting raw and typed MLEADERSTYLE ")
-                + name + " edit was accepted");
-        *boolRaw = originalRaw;
-        if (!boolWriter.fileExport(boolOutput.string(), DRW::AC1027, binary,
-                &boolData, false, true))
-            return fail(std::string("same-adapter MLEADERSTYLE ") + name
-                + " retry failed: "
-                + boolWriter.extensionGraphFailureDetail());
-
-        dx_data boolReadback;
-        dx_iface boolOutputReader;
-        if (!boolOutputReader.fileImport(boolOutput.string(), &boolReadback,
-                false))
-            return fail(std::string("could not read back MLEADERSTYLE ")
-                + name + " output");
-        const auto emittedStyle = std::find_if(boolReadback.mLeaderStyles.begin(),
-            boolReadback.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        if (emittedStyle == boolReadback.mLeaderStyles.end()
-            || (*emittedStyle).*member != requestedValue)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " typed output/readback mismatch");
-        const auto emittedRaw = std::find_if(
-            boolReadback.rawNamedResourceObjects.begin(),
-            boolReadback.rawNamedResourceObjects.end(),
-            [handle = emittedStyle->handle](const DRW_RawDxfObject& candidate) {
-                return candidate.name == "MLEADERSTYLE"
-                    && candidate.handle == handle;
-            });
-        if (emittedRaw == boolReadback.rawNamedResourceObjects.end()
-            || std::count_if(emittedRaw->groups.begin(), emittedRaw->groups.end(),
-                [code, requestedValue](const DRW_Variant& field) {
-                    return field.code() == code
-                        && field.type() == DRW_Variant::INTEGER
-                        && field.i_val() == static_cast<int>(requestedValue);
-                }) != 1)
-            return fail(std::string("MLEADERSTYLE ") + name
-                + " exact Boolean output field proof failed");
-
-        const auto crossOutput = directory
-            / (std::string("root-mleaderstyle-") + name + "-cross-"
-                + encoding + ".dxf");
-        dx_iface crossWriter;
-        dx_data crossReadback;
-        dx_iface crossReader;
-        if (!crossWriter.fileExport(crossOutput.string(), DRW::AC1027, !binary,
-                &boolData, false, true)
-            || !crossReader.fileImport(crossOutput.string(), &crossReadback,
-                false))
-            return fail(std::string("cross-format MLEADERSTYLE ") + name
-                + " output failed");
-        const auto crossStyle = std::find_if(crossReadback.mLeaderStyles.begin(),
-            crossReadback.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
-                return candidate.name == "STANDARD";
-            });
-        return crossStyle != crossReadback.mLeaderStyles.end()
-            && (*crossStyle).*member == requestedValue;
-    };
-    if (!verifyBooleanField(290, "landing-enabled",
-            &DRW_MLeaderStyle::landingEnabled)
-        || !verifyBooleanField(291, "auto-include-landing",
-            &DRW_MLeaderStyle::autoIncludeLanding)
-        || !verifyBooleanField(292, "text-frame-enabled",
-            &DRW_MLeaderStyle::textFrameEnabled)
-        || !verifyBooleanField(293, "block-scale-enabled",
-            &DRW_MLeaderStyle::blockScaleEnabled)
-        || !verifyBooleanField(294, "block-rotation-enabled",
-            &DRW_MLeaderStyle::blockRotationEnabled)
-        || !verifyBooleanField(295, "property-changed",
-            &DRW_MLeaderStyle::propertyChanged)
-        || !verifyBooleanField(296, "annotative",
-            &DRW_MLeaderStyle::isAnnotative)
-        || !verifyBooleanField(297, "always-align-text-left",
-            &DRW_MLeaderStyle::alwaysAlignTextLeft)
-        || !verifyBooleanField(298, "text-extended",
-            &DRW_MLeaderStyle::textExtended))
-        return false;
-
     const auto verifyStringField = [&](int code, const char* name,
             std::string DRW_MLeaderStyle::*member,
             const std::string& sourceValue,
@@ -1301,6 +987,326 @@ bool rootMLeaderStyleEnumBooleanStringControls(
             + lateStringCompositionWriter.extensionGraphFailureDetail());
 
     return true;
+}
+
+bool rootMLeaderStyleEnumBooleanStringControls(
+        const std::filesystem::path& directory,
+        const std::string& encoding, bool binary) {
+    const auto verifyControlEnum = [&](int code, const char* name,
+            std::uint16_t DRW_MLeaderStyle::*member,
+            std::uint16_t sourceValue, std::uint16_t requestedValue,
+            std::array<std::uint16_t, 2> invalidValues) {
+        const auto enumSource = directory
+            / (std::string("root-mleaderstyle-") + name + "-source-"
+                + encoding + ".dxf");
+        dx_data enumData;
+        dx_iface enumReader;
+        if (!generateRootMLeaderStyleControl(enumSource, binary)
+            || !enumReader.fileImport(enumSource.string(), &enumData, false))
+            return fail(std::string("could not import MLEADERSTYLE ")
+                + name + " source");
+        auto enumStyle = std::find_if(enumData.mLeaderStyles.begin(),
+            enumData.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        auto enumRaw = std::find_if(enumData.rawNamedResourceObjects.begin(),
+            enumData.rawNamedResourceObjects.end(),
+            [](const DRW_RawDxfObject& candidate) {
+                return candidate.name == "MLEADERSTYLE"
+                    && candidate.handle == 0x1Cu;
+            });
+        if (enumStyle == enumData.mLeaderStyles.end()
+            || enumRaw == enumData.rawNamedResourceObjects.end()
+            || (*enumStyle).*member != sourceValue)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " typed source value mismatch");
+        const auto sourceField = std::find_if(enumRaw->groups.begin(),
+            enumRaw->groups.end(), [code](const DRW_Variant& field) {
+                return field.code() == code;
+            });
+        if (sourceField == enumRaw->groups.end()
+            || sourceField->type() != DRW_Variant::INTEGER
+            || sourceField->i_val() != sourceValue
+            || std::count_if(enumRaw->groups.begin(), enumRaw->groups.end(),
+                [code](const DRW_Variant& field) {
+                    return field.code() == code;
+                }) != 1)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " source has no unique INTEGER field");
+        const std::size_t fieldSlot = static_cast<std::size_t>(
+            sourceField - enumRaw->groups.begin());
+        const DRW_RawDxfObject originalRaw = *enumRaw;
+        const DRW_MLeaderStyle originalStyle = *enumStyle;
+        (*enumStyle).*member = requestedValue;
+        const auto enumOutput = directory
+            / (std::string("root-mleaderstyle-") + name + "-output-"
+                + encoding + ".dxf");
+        const std::string sentinel = std::string("existing MLEADERSTYLE ")
+            + name + " output survives\n";
+        const auto seedSentinel = [&]() {
+            std::ofstream previous(enumOutput,
+                std::ios::binary | std::ios::trunc);
+            return previous && static_cast<bool>(previous << sentinel);
+        };
+        const auto sentinelSurvives = [&]() {
+            std::ifstream previous(enumOutput, std::ios::binary);
+            const std::string preserved(
+                (std::istreambuf_iterator<char>(previous)),
+                std::istreambuf_iterator<char>());
+            return !previous.bad() && preserved == sentinel;
+        };
+        if (!seedSentinel())
+            return fail(std::string("could not seed MLEADERSTYLE ")
+                + name + " refusal");
+        const std::uint16_t conflictingRawValue = sourceValue == 0u ? 1u : 0u;
+        enumRaw->groups[fieldSlot] = DRW_Variant(code, conflictingRawValue);
+        if (enumRaw->hasRawValues && !binary)
+            enumRaw->rawValues[fieldSlot] = std::to_string(conflictingRawValue);
+        dx_iface enumWriter;
+        if (enumWriter.fileExport(enumOutput.string(), DRW::AC1027, binary,
+                &enumData, false, true)
+            || !sentinelSurvives())
+            return fail(std::string("conflicting raw and typed MLEADERSTYLE ")
+                + name + " edit was accepted");
+        *enumRaw = originalRaw;
+
+        for (const std::uint16_t invalidValue : invalidValues) {
+            (*enumStyle).*member = invalidValue;
+            if (!seedSentinel()
+                || enumWriter.fileExport(enumOutput.string(), DRW::AC1027,
+                    binary, &enumData, false, true)
+                || !sentinelSurvives())
+                return fail(std::string("out-of-range MLEADERSTYLE ")
+                    + name + " value was accepted");
+        }
+        (*enumStyle).*member = requestedValue;
+        if (!enumWriter.fileExport(enumOutput.string(), DRW::AC1027, binary,
+                &enumData, false, true))
+            return fail(std::string("same-adapter MLEADERSTYLE ") + name
+                + " retry failed: " + enumWriter.extensionGraphFailureDetail());
+
+        dx_data enumReadback;
+        dx_iface enumOutputReader;
+        if (!enumOutputReader.fileImport(enumOutput.string(), &enumReadback,
+                false))
+            return fail(std::string("could not read back MLEADERSTYLE ")
+                + name + " output");
+        const auto emittedStyle = std::find_if(enumReadback.mLeaderStyles.begin(),
+            enumReadback.mLeaderStyles.end(),
+            [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        if (emittedStyle == enumReadback.mLeaderStyles.end()
+            || (*emittedStyle).*member != requestedValue)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " typed output/readback mismatch");
+        const auto emittedRaw = std::find_if(
+            enumReadback.rawNamedResourceObjects.begin(),
+            enumReadback.rawNamedResourceObjects.end(),
+            [handle = emittedStyle->handle](const DRW_RawDxfObject& candidate) {
+                return candidate.name == "MLEADERSTYLE"
+                    && candidate.handle == handle;
+            });
+        if (emittedRaw == enumReadback.rawNamedResourceObjects.end()
+            || std::count_if(emittedRaw->groups.begin(), emittedRaw->groups.end(),
+                [code, requestedValue](const DRW_Variant& field) {
+                    return field.code() == code
+                        && field.type() == DRW_Variant::INTEGER
+                        && field.i_val() == requestedValue;
+                }) != 1)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " exact output field proof failed");
+        const auto crossOutput = directory
+            / (std::string("root-mleaderstyle-") + name + "-cross-"
+                + encoding + ".dxf");
+        dx_iface crossWriter;
+        dx_data crossReadback;
+        dx_iface crossReader;
+        if (!crossWriter.fileExport(crossOutput.string(), DRW::AC1027, !binary,
+                &enumData, false, true)
+            || !crossReader.fileImport(crossOutput.string(), &crossReadback,
+                false))
+            return fail(std::string("cross-format MLEADERSTYLE ") + name
+                + " output failed");
+        const auto crossStyle = std::find_if(crossReadback.mLeaderStyles.begin(),
+            crossReadback.mLeaderStyles.end(),
+            [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        return crossStyle != crossReadback.mLeaderStyles.end()
+            && (*crossStyle).*member == requestedValue;
+    };
+    if (!verifyControlEnum(170, "content-type",
+            &DRW_MLeaderStyle::contentType, 0u, 3u, {{4u, 65535u}})
+        || !verifyControlEnum(171, "draw-mleader-order",
+            &DRW_MLeaderStyle::drawMLeaderOrder, 0u, 1u, {{2u, 65535u}})
+        || !verifyControlEnum(172, "draw-leader-order",
+            &DRW_MLeaderStyle::drawLeaderOrder, 0u, 1u, {{2u, 65535u}})
+        || !verifyControlEnum(173, "leader-type",
+            &DRW_MLeaderStyle::leaderType, 1u, 2u, {{3u, 65535u}})
+        || !verifyControlEnum(177, "block-connection",
+            &DRW_MLeaderStyle::blockConnectionType, 0u, 1u, {{2u, 65535u}})
+        || !verifyControlEnum(271, "attachment-direction",
+            &DRW_MLeaderStyle::attachmentDirection, 0u, 1u,
+            {{2u, 65535u}})
+        || !verifyControlEnum(272, "bottom-attachment",
+            &DRW_MLeaderStyle::bottomAttachment, 9u, 10u, {{8u, 11u}})
+        || !verifyControlEnum(273, "top-attachment",
+            &DRW_MLeaderStyle::topAttachment, 9u, 10u, {{8u, 11u}}))
+        return false;
+
+    const auto verifyBooleanField = [&](int code, const char* name,
+            bool DRW_MLeaderStyle::*member) {
+        const auto boolSource = directory
+            / (std::string("root-mleaderstyle-") + name + "-source-"
+                + encoding + ".dxf");
+        dx_data boolData;
+        dx_iface boolReader;
+        if (!generateRootMLeaderStyleControl(boolSource, binary)
+            || !boolReader.fileImport(boolSource.string(), &boolData, false))
+            return fail(std::string("could not import MLEADERSTYLE ")
+                + name + " source");
+        auto boolStyle = std::find_if(boolData.mLeaderStyles.begin(),
+            boolData.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        auto boolRaw = std::find_if(boolData.rawNamedResourceObjects.begin(),
+            boolData.rawNamedResourceObjects.end(),
+            [](const DRW_RawDxfObject& candidate) {
+                return candidate.name == "MLEADERSTYLE"
+                    && candidate.handle == 0x1Cu;
+            });
+        if (boolStyle == boolData.mLeaderStyles.end()
+            || boolRaw == boolData.rawNamedResourceObjects.end())
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " typed source or raw body is missing");
+        const bool sourceValue = (*boolStyle).*member;
+        const bool requestedValue = !sourceValue;
+        const auto sourceField = std::find_if(boolRaw->groups.begin(),
+            boolRaw->groups.end(), [code](const DRW_Variant& field) {
+                return field.code() == code;
+            });
+        if (sourceField == boolRaw->groups.end()
+            || sourceField->type() != DRW_Variant::INTEGER
+            || sourceField->i_val() != static_cast<int>(sourceValue)
+            || std::count_if(boolRaw->groups.begin(), boolRaw->groups.end(),
+                [code](const DRW_Variant& field) {
+                    return field.code() == code;
+                }) != 1)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " source has no unique Boolean-coded INTEGER field");
+        const std::size_t fieldSlot = static_cast<std::size_t>(
+            sourceField - boolRaw->groups.begin());
+        const DRW_RawDxfObject originalRaw = *boolRaw;
+        (*boolStyle).*member = requestedValue;
+        const auto boolOutput = directory
+            / (std::string("root-mleaderstyle-") + name + "-output-"
+                + encoding + ".dxf");
+        const std::string sentinel = std::string("existing MLEADERSTYLE ")
+            + name + " output survives\n";
+        const auto seedSentinel = [&]() {
+            std::ofstream previous(boolOutput,
+                std::ios::binary | std::ios::trunc);
+            return previous && static_cast<bool>(previous << sentinel);
+        };
+        const auto sentinelSurvives = [&]() {
+            std::ifstream previous(boolOutput, std::ios::binary);
+            const std::string preserved(
+                (std::istreambuf_iterator<char>(previous)),
+                std::istreambuf_iterator<char>());
+            return !previous.bad() && preserved == sentinel;
+        };
+        if (!seedSentinel())
+            return fail(std::string("could not seed MLEADERSTYLE ")
+                + name + " refusal");
+        boolRaw->groups[fieldSlot] = DRW_Variant(code,
+            static_cast<std::int32_t>(requestedValue));
+        if (boolRaw->hasRawValues && !binary)
+            boolRaw->rawValues[fieldSlot] = requestedValue ? "1" : "0";
+        dx_iface boolWriter;
+        if (boolWriter.fileExport(boolOutput.string(), DRW::AC1027, binary,
+                &boolData, false, true)
+            || !sentinelSurvives())
+            return fail(std::string("conflicting raw and typed MLEADERSTYLE ")
+                + name + " edit was accepted");
+        *boolRaw = originalRaw;
+        if (!boolWriter.fileExport(boolOutput.string(), DRW::AC1027, binary,
+                &boolData, false, true))
+            return fail(std::string("same-adapter MLEADERSTYLE ") + name
+                + " retry failed: "
+                + boolWriter.extensionGraphFailureDetail());
+
+        dx_data boolReadback;
+        dx_iface boolOutputReader;
+        if (!boolOutputReader.fileImport(boolOutput.string(), &boolReadback,
+                false))
+            return fail(std::string("could not read back MLEADERSTYLE ")
+                + name + " output");
+        const auto emittedStyle = std::find_if(boolReadback.mLeaderStyles.begin(),
+            boolReadback.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        if (emittedStyle == boolReadback.mLeaderStyles.end()
+            || (*emittedStyle).*member != requestedValue)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " typed output/readback mismatch");
+        const auto emittedRaw = std::find_if(
+            boolReadback.rawNamedResourceObjects.begin(),
+            boolReadback.rawNamedResourceObjects.end(),
+            [handle = emittedStyle->handle](const DRW_RawDxfObject& candidate) {
+                return candidate.name == "MLEADERSTYLE"
+                    && candidate.handle == handle;
+            });
+        if (emittedRaw == boolReadback.rawNamedResourceObjects.end()
+            || std::count_if(emittedRaw->groups.begin(), emittedRaw->groups.end(),
+                [code, requestedValue](const DRW_Variant& field) {
+                    return field.code() == code
+                        && field.type() == DRW_Variant::INTEGER
+                        && field.i_val() == static_cast<int>(requestedValue);
+                }) != 1)
+            return fail(std::string("MLEADERSTYLE ") + name
+                + " exact Boolean output field proof failed");
+
+        const auto crossOutput = directory
+            / (std::string("root-mleaderstyle-") + name + "-cross-"
+                + encoding + ".dxf");
+        dx_iface crossWriter;
+        dx_data crossReadback;
+        dx_iface crossReader;
+        if (!crossWriter.fileExport(crossOutput.string(), DRW::AC1027, !binary,
+                &boolData, false, true)
+            || !crossReader.fileImport(crossOutput.string(), &crossReadback,
+                false))
+            return fail(std::string("cross-format MLEADERSTYLE ") + name
+                + " output failed");
+        const auto crossStyle = std::find_if(crossReadback.mLeaderStyles.begin(),
+            crossReadback.mLeaderStyles.end(), [](const DRW_MLeaderStyle& candidate) {
+                return candidate.name == "STANDARD";
+            });
+        return crossStyle != crossReadback.mLeaderStyles.end()
+            && (*crossStyle).*member == requestedValue;
+    };
+    if (!verifyBooleanField(290, "landing-enabled",
+            &DRW_MLeaderStyle::landingEnabled)
+        || !verifyBooleanField(291, "auto-include-landing",
+            &DRW_MLeaderStyle::autoIncludeLanding)
+        || !verifyBooleanField(292, "text-frame-enabled",
+            &DRW_MLeaderStyle::textFrameEnabled)
+        || !verifyBooleanField(293, "block-scale-enabled",
+            &DRW_MLeaderStyle::blockScaleEnabled)
+        || !verifyBooleanField(294, "block-rotation-enabled",
+            &DRW_MLeaderStyle::blockRotationEnabled)
+        || !verifyBooleanField(295, "property-changed",
+            &DRW_MLeaderStyle::propertyChanged)
+        || !verifyBooleanField(296, "annotative",
+            &DRW_MLeaderStyle::isAnnotative)
+        || !verifyBooleanField(297, "always-align-text-left",
+            &DRW_MLeaderStyle::alwaysAlignTextLeft)
+        || !verifyBooleanField(298, "text-extended",
+            &DRW_MLeaderStyle::textExtended))
+        return false;
+
+    return verifyMLeaderStyleStringControls(directory, encoding, binary);
 }
 
 bool rootMLeaderStyleWriterClosure(const std::filesystem::path& directory,

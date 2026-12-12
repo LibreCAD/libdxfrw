@@ -27,6 +27,8 @@ refactored: verifyTypedDwgDictionaryDefault
 refactored: dictionaryWithDefaultAdapterRoundTrip
 refactored: rootMLeaderStyleAttachmentControls
 refactored: verifyMLeaderStyleTextAngleAndAlignment
+refactored: rootMLeaderStyleEnumBooleanStringControls
+refactored: verifyMLeaderStyleStringControls
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
