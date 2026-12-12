@@ -1,5 +1,534 @@
 namespace {
 
+template<typename HasCompletePrefix>
+void auditAssociativeDwgEmptyActionReferences(
+        const dx_data& data, dx_associativeDwgImportReceipt& receipt,
+        const HasCompletePrefix& hasCompletePrefix) {
+    const auto hasRecordSuffix = [](const std::string& recordName,
+                                    const char* suffix) {
+        const std::string suffixName(suffix);
+        return recordName.size() >= suffixName.size()
+            && sameAsciiName(
+                recordName.substr(recordName.size() - suffixName.size()),
+                suffixName);
+    };
+    const auto isAssociativeActionRecord =
+        [&](const DRW_AssociativeObject& object) {
+            return hasRecordSuffix(object.m_recordName, "ACTION")
+                || hasRecordSuffix(object.m_recordName, "NETWORK")
+                || hasRecordSuffix(object.m_recordName, "VARIABLE")
+                || hasRecordSuffix(object.m_recordName,
+                                   "2DCONSTRAINTGROUP");
+        };
+    bool associativeActionEmptyReferenceProfileComplete = true;
+    std::size_t associativeActionReferenceWork = 0u;
+    for (std::size_t index = receipt.typedRange.begin;
+         index < receipt.typedRange.end; ++index) {
+        const DRW_AssociativeObject& action =
+            data.dwgAssociativeObjects[index];
+        if (!isAssociativeActionRecord(action))
+            continue;
+        ++receipt.associativeActionRecords;
+        if (!hasCompletePrefix(
+                action, DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)) {
+            associativeActionEmptyReferenceProfileComplete = false;
+            continue;
+        }
+        if (action.m_actionBodyHandle != 0u) {
+            if (associativeActionReferenceWork
+                >= kMaxAssociativeDwgActionReferences) {
+                receipt.associativeActionReferenceLimitExceeded = true;
+                associativeActionEmptyReferenceProfileComplete = false;
+            } else {
+                ++associativeActionReferenceWork;
+                ++receipt.associativeActionBodyReferences;
+            }
+            associativeActionEmptyReferenceProfileComplete = false;
+        }
+        if (action.m_dependencies.size()
+            > kMaxAssociativeDwgActionReferences
+                - associativeActionReferenceWork) {
+            receipt.associativeActionReferenceLimitExceeded = true;
+            associativeActionEmptyReferenceProfileComplete = false;
+        } else {
+            associativeActionReferenceWork +=
+                action.m_dependencies.size();
+            receipt.associativeActionDependencyReferences +=
+                action.m_dependencies.size();
+        }
+        if (!action.m_dependencies.empty())
+            associativeActionEmptyReferenceProfileComplete = false;
+        if (action.m_classVersion > 1u) {
+            if (action.m_ownedParamPrefixCount
+                    != action.m_ownedParams.size()
+                || !action.m_valueParamsParsed
+                || action.m_valueParamCount != 0u)
+                associativeActionEmptyReferenceProfileComplete = false;
+        } else if (!action.m_ownedParams.empty()
+                   || action.m_valueParamsParsed
+                   || action.m_valueParamCount != 0u) {
+            associativeActionEmptyReferenceProfileComplete = false;
+        }
+        if (action.m_ownedParams.size()
+            > kMaxAssociativeDwgActionReferences
+                - associativeActionReferenceWork) {
+            receipt.associativeActionReferenceLimitExceeded = true;
+            associativeActionEmptyReferenceProfileComplete = false;
+        } else {
+            associativeActionReferenceWork += action.m_ownedParams.size();
+            receipt.associativeActionOwnedParamReferences +=
+                action.m_ownedParams.size();
+        }
+        if (!action.m_ownedParams.empty())
+            associativeActionEmptyReferenceProfileComplete = false;
+    }
+    receipt.associativeActionEmptyReferenceProfileComplete =
+        receipt.associativeActionRecords > 0u
+        && associativeActionEmptyReferenceProfileComplete
+        && !receipt.associativeActionReferenceLimitExceeded
+        && receipt.associativeActionBodyReferences == 0u
+        && receipt.associativeActionDependencyReferences == 0u
+        && receipt.associativeActionOwnedParamReferences == 0u;
+
+}
+
+void auditAssociativeDwgNodeConnections(
+        const std::vector<DRW_AssociativeConstraintNode>& nodes,
+        const std::unordered_map<std::int32_t,
+            const DRW_AssociativeConstraintNode*>& nodesById,
+        bool uniqueNodeIds, dx_associativeDwgImportReceipt& receipt,
+        bool& constraintNodeGraphComplete) {
+    std::size_t connectionCount = 0u;
+    for (const DRW_AssociativeConstraintNode& node : nodes) {
+        if (node.m_connections.size()
+            > kMaxAssociativeDwgConstraintNodeWork
+                - connectionCount) {
+            receipt.constraintGroupNodeLimitExceeded = true;
+            constraintNodeGraphComplete = false;
+            break;
+        }
+        connectionCount += node.m_connections.size();
+    }
+    if (connectionCount
+        > kMaxAssociativeDwgConstraintNodeWork
+            - receipt
+                  .constraintGroupNodeConnectionReferences) {
+        receipt.constraintGroupNodeLimitExceeded = true;
+        constraintNodeGraphComplete = false;
+    } else {
+        receipt.constraintGroupNodeConnectionReferences +=
+            connectionCount;
+        std::unordered_set<std::uint64_t> directedEdges;
+        directedEdges.reserve(connectionCount);
+        for (const DRW_AssociativeConstraintNode& node : nodes) {
+            std::unordered_set<std::int32_t> uniqueConnections;
+            uniqueConnections.reserve(node.m_connections.size());
+            for (std::int32_t targetId : node.m_connections) {
+                if (!uniqueConnections.insert(targetId).second)
+                    constraintNodeGraphComplete = false;
+                const auto target = nodesById.find(targetId);
+                if (!uniqueNodeIds || target == nodesById.end()) {
+                    constraintNodeGraphComplete = false;
+                } else {
+                    ++receipt
+                          .constraintGroupNodeConnectionTargetsVerified;
+                }
+                const std::uint64_t edge =
+                    (static_cast<std::uint64_t>(
+                         static_cast<std::uint32_t>(
+                             node.m_nodeId))
+                     << 32)
+                    | static_cast<std::uint32_t>(targetId);
+                directedEdges.insert(edge);
+            }
+        }
+        for (const DRW_AssociativeConstraintNode& node : nodes) {
+            for (std::int32_t targetId : node.m_connections) {
+                const std::uint64_t reverseEdge =
+                    (static_cast<std::uint64_t>(
+                         static_cast<std::uint32_t>(targetId))
+                     << 32)
+                    | static_cast<std::uint32_t>(node.m_nodeId);
+                if (directedEdges.count(reverseEdge) == 0u)
+                    constraintNodeGraphComplete = false;
+                else
+                    ++receipt
+                          .constraintGroupNodeUndirectedEdgesVerified;
+            }
+        }
+    }
+
+}
+
+template<typename IsRecord, typename HasCompletePrefix,
+         typename HasOwnerRoute, typename HasReactorBacklink>
+void auditAssociativeDwgGeometryDependencies(
+        const dx_data& data, const DRW_AssociativeObject& group,
+        const std::vector<DRW_AssociativeConstraintNode>& nodes,
+        const DwgAssociativeObjectMap& byHandle,
+        const std::unordered_map<std::uint32_t,
+            DwgAssociativeEntityLocation>& associativeEntitiesByHandle,
+        const DwgAssociativeBlockRecordMap& blockRecordsByHandle,
+        bool blockRecordHandlesUnique, const IsRecord& isRecord,
+        const HasCompletePrefix& hasCompletePrefix,
+        const HasOwnerRoute& hasAssociativeEntityOwnerRoute,
+        const HasReactorBacklink& hasOneReactorBacklink,
+        std::unordered_set<std::uint32_t>& uniqueGeometryDependencies,
+        dx_associativeDwgImportReceipt& receipt,
+        bool& constraintGeometryDependencyGraphComplete) {
+    for (const DRW_AssociativeConstraintNode& node : nodes) {
+        if (node.m_geometryDependencyHandle == 0u) {
+            if (node.m_hasGeometryDependency
+                && node.m_geometryDependencyCode
+                    != DRW::DwgSoftPointer)
+                constraintGeometryDependencyGraphComplete =
+                    false;
+            continue;
+        }
+        if (!node.m_hasGeometryDependency
+            || node.m_geometryDependencyCode
+                != DRW::DwgSoftPointer
+            || node.m_geometryDependencyHandle
+                > std::numeric_limits<std::uint32_t>::max()
+            || receipt.constraintGroupGeometryDependencyReferences
+                >= kMaxAssociativeDwgConstraintNodeWork) {
+            constraintGeometryDependencyGraphComplete = false;
+            if (receipt.constraintGroupGeometryDependencyReferences
+                >= kMaxAssociativeDwgConstraintNodeWork)
+                receipt.constraintGroupGeometryDependencyLimitExceeded =
+                    true;
+            continue;
+        }
+
+        const std::uint32_t dependencyHandle =
+            static_cast<std::uint32_t>(
+                node.m_geometryDependencyHandle);
+        ++receipt.constraintGroupGeometryDependencyReferences;
+        if (dependencyHandle == 0u
+            || dependencyHandle == DRW::NoHandle
+            || !uniqueGeometryDependencies.insert(
+                dependencyHandle).second) {
+            constraintGeometryDependencyGraphComplete =
+                false;
+            continue;
+        }
+
+        const auto dependencyIt =
+            byHandle.find(dependencyHandle);
+        if (dependencyIt == byHandle.end()) {
+            constraintGeometryDependencyGraphComplete =
+                false;
+            continue;
+        }
+        const DRW_AssociativeObject& dependency =
+            *dependencyIt->second;
+        if (!isRecord(dependency,
+                      "ACDBASSOCGEOMDEPENDENCY",
+                      "ASSOCGEOMDEPENDENCY")
+            || dependency.parentHandle != group.handle
+            || !hasCompletePrefix(
+                dependency,
+                DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)
+            || !hasCompletePrefix(
+                dependency,
+                DRW_AssociativePrefixStatus::Kind::AcDbAssocGeomDependency)) {
+            constraintGeometryDependencyGraphComplete =
+                false;
+            continue;
+        }
+        ++receipt
+              .constraintGroupGeometryDependencyTargetsVerified;
+
+        const std::size_t groupActionReferences =
+            static_cast<std::size_t>(std::count(
+                group.m_constraintActions.begin(),
+                group.m_constraintActions.end(),
+                dependencyHandle));
+        if (!group.m_constraintActionsParsed
+            || groupActionReferences != 1u) {
+            constraintGeometryDependencyGraphComplete =
+                false;
+        } else {
+            ++receipt
+                  .constraintGroupGeometryDependencyActionEdgesVerified;
+        }
+
+        ++receipt.constraintGroupDependentOnObjectReferences;
+        const auto dependentOn =
+            associativeEntitiesByHandle.find(
+                dependency.m_dependencyHandle);
+        if (dependency.m_dependencyHandle == 0u
+            || dependency.m_dependencyHandle
+                == DRW::NoHandle
+            || dependentOn
+                == associativeEntitiesByHandle.end()) {
+            constraintGeometryDependencyGraphComplete =
+                false;
+        } else {
+            const DwgAssociativeEntityLocation& location =
+                dependentOn->second;
+            ++receipt
+                  .constraintGroupDependentOnObjectTargetsVerified;
+            if (hasAssociativeEntityOwnerRoute(location))
+                ++receipt
+                      .constraintGroupDependentOnObjectOwnerRoutesVerified;
+            else
+                constraintGeometryDependencyGraphComplete =
+                    false;
+            if (hasOneReactorBacklink(
+                    *location.entity, dependencyHandle))
+                ++receipt
+                      .constraintGroupDependentOnObjectReactorBacklinksVerified;
+            else
+                constraintGeometryDependencyGraphComplete =
+                    false;
+        }
+
+        const auto auditDependencyLink =
+            [&](std::uint32_t targetHandle,
+                bool isReadDependency) {
+                if (targetHandle == 0u)
+                    return;
+                if (isReadDependency)
+                    ++receipt
+                          .constraintGroupReadDependencyReferences;
+                else
+                    ++receipt
+                          .constraintGroupNodeHandleReferences;
+                if (targetHandle == DRW::NoHandle
+                    || receipt
+                           .constraintGroupDependencyLinkReferences
+                        >= kMaxAssociativeDwgConstraintNodeWork) {
+                    constraintGeometryDependencyGraphComplete =
+                        false;
+                    if (receipt
+                            .constraintGroupDependencyLinkReferences
+                        >= kMaxAssociativeDwgConstraintNodeWork)
+                        receipt
+                            .constraintGroupGeometryDependencyLimitExceeded =
+                            true;
+                    return;
+                }
+                ++receipt
+                      .constraintGroupDependencyLinkReferences;
+
+                const auto targetObject =
+                    byHandle.find(targetHandle);
+                const auto targetEntity =
+                    associativeEntitiesByHandle.find(
+                        targetHandle);
+                if (targetObject != byHandle.end()
+                    && targetEntity
+                        != associativeEntitiesByHandle.end()) {
+                    constraintGeometryDependencyGraphComplete =
+                        false;
+                    return;
+                }
+                if (targetObject != byHandle.end()) {
+                    const DRW_AssociativeObject& linked =
+                        *targetObject->second;
+                    if (!isRecord(
+                            linked,
+                            "ACDBASSOCGEOMDEPENDENCY",
+                            "ASSOCGEOMDEPENDENCY")
+                        || linked.parentHandle != group.handle
+                        || linked.m_dependencyHandle
+                            != dependency.m_dependencyHandle
+                        || !hasCompletePrefix(
+                            linked,
+                            DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)
+                        || !hasCompletePrefix(
+                            linked,
+                            DRW_AssociativePrefixStatus::Kind::AcDbAssocGeomDependency)) {
+                        constraintGeometryDependencyGraphComplete =
+                            false;
+                        return;
+                    }
+                    ++receipt
+                          .constraintGroupDependencyLinkTargetsVerified;
+                    const std::size_t linkedActionReferences =
+                        static_cast<std::size_t>(std::count(
+                            group.m_constraintActions.begin(),
+                            group.m_constraintActions.end(),
+                            targetHandle));
+                    if (!group.m_constraintActionsParsed
+                        || linkedActionReferences != 1u) {
+                        constraintGeometryDependencyGraphComplete =
+                            false;
+                        return;
+                    }
+                    ++receipt
+                          .constraintGroupDependencyLinkActionEdgesVerified;
+                    const bool reciprocal = isReadDependency
+                        ? linked.m_writeDependencyHandle
+                            == dependency.handle
+                        : linked.m_readDependencyHandle
+                            == dependency.handle;
+                    if (!reciprocal) {
+                        constraintGeometryDependencyGraphComplete =
+                            false;
+                        return;
+                    }
+                    ++receipt
+                          .constraintGroupDependencyLinkReciprocalEdgesVerified;
+                    return;
+                }
+                if (targetEntity ==
+                    associativeEntitiesByHandle.end()) {
+                    constraintGeometryDependencyGraphComplete =
+                        false;
+                    return;
+                }
+                const DwgAssociativeEntityLocation& location =
+                    targetEntity->second;
+                ++receipt
+                      .constraintGroupDependencyLinkTargetsVerified;
+                ++receipt
+                      .constraintGroupDependencyLinkEntityTargetsVerified;
+                if (hasAssociativeEntityOwnerRoute(location))
+                    ++receipt
+                          .constraintGroupDependencyLinkEntityOwnerRoutesVerified;
+                else
+                    constraintGeometryDependencyGraphComplete =
+                        false;
+                if (hasOneReactorBacklink(
+                        *location.entity,
+                        dependencyHandle))
+                    ++receipt
+                          .constraintGroupDependencyLinkEntityReactorBacklinksVerified;
+                else
+                    constraintGeometryDependencyGraphComplete =
+                        false;
+                if (!isReadDependency
+                    || dependentOn
+                        == associativeEntitiesByHandle.end())
+                    return;
+                const DRW_Insert* insert =
+                    dynamic_cast<const DRW_Insert*>(
+                        dependentOn->second.entity);
+                if (insert == nullptr
+                    || location.block == data.mBlock)
+                    return;
+                const std::uint32_t referencedBlockRecord =
+                    insert->blockRecH.ref;
+                if (referencedBlockRecord != 0u
+                    && referencedBlockRecord != DRW::NoHandle
+                    && location.entity->parentHandle
+                        == referencedBlockRecord
+                    && location.block->parentHandle
+                        == referencedBlockRecord
+                    && blockRecordHandlesUnique
+                    && blockRecordsByHandle.find(
+                           referencedBlockRecord)
+                        != blockRecordsByHandle.end()) {
+                    ++receipt
+                          .constraintGroupNestedReadOwnerEdgesVerified;
+                } else {
+                    constraintGeometryDependencyGraphComplete =
+                        false;
+                }
+            };
+        auditDependencyLink(
+            dependency.m_readDependencyHandle, true);
+        auditDependencyLink(
+            dependency.m_writeDependencyHandle, false);
+    }
+
+}
+
+void auditAssociativeDwgRigidSets(
+        const std::vector<DRW_AssociativeConstraintNode>& nodes,
+        const std::unordered_map<std::int32_t,
+            const DRW_AssociativeConstraintNode*>& nodesById,
+        bool uniqueNodeIds,
+        std::unordered_map<std::int32_t, std::int32_t>& rigidSetOwnerByMember,
+        dx_associativeDwgImportReceipt& receipt,
+        bool& constraintNodeGraphComplete) {
+    for (const DRW_AssociativeConstraintNode& rigidSet : nodes) {
+        if (rigidSet.m_dataKind
+            != DRW_AssociativeConstraintNode::DataKind::RigidSet)
+            continue;
+        if (!rigidSet.m_hasRigidSetReservedFlag
+            || !rigidSet.m_hasRigidSetTransform
+            || rigidSet.m_rigidSetGeometryIds.size()
+                > kMaxAssociativeDwgConstraintNodeWork
+                    - receipt
+                          .constraintGroupRigidSetMemberReferences) {
+            if (rigidSet.m_rigidSetGeometryIds.size()
+                > kMaxAssociativeDwgConstraintNodeWork
+                    - receipt
+                          .constraintGroupRigidSetMemberReferences)
+                receipt.constraintGroupNodeLimitExceeded = true;
+            constraintNodeGraphComplete = false;
+            continue;
+        }
+        receipt.constraintGroupRigidSetMemberReferences +=
+            rigidSet.m_rigidSetGeometryIds.size();
+        std::unordered_set<std::int32_t> uniqueMembers;
+        uniqueMembers.reserve(
+            rigidSet.m_rigidSetGeometryIds.size());
+        for (std::int32_t memberId :
+             rigidSet.m_rigidSetGeometryIds) {
+            if (!uniqueMembers.insert(memberId).second)
+                constraintNodeGraphComplete = false;
+            const auto memberIt = nodesById.find(memberId);
+            if (!uniqueNodeIds || memberIt == nodesById.end()) {
+                constraintNodeGraphComplete = false;
+                continue;
+            }
+            const DRW_AssociativeConstraintNode& member =
+                *memberIt->second;
+            const bool supportedGeometryKind =
+                member.m_dataKind
+                    == DRW_AssociativeConstraintNode::DataKind::BoundedLine
+                || member.m_dataKind
+                    == DRW_AssociativeConstraintNode::DataKind::ImplicitPoint
+                || member.m_dataKind
+                    == DRW_AssociativeConstraintNode::DataKind::Line
+                || member.m_dataKind
+                    == DRW_AssociativeConstraintNode::DataKind::Circle
+                || member.m_dataKind
+                    == DRW_AssociativeConstraintNode::DataKind::Arc;
+            if (!member.m_classDataParsed
+                || !supportedGeometryKind
+                || !member.m_hasGeometryDependency
+                || member.m_geometryDependencyCode
+                    != DRW::DwgSoftPointer
+                || member.m_geometryNodeId != rigidSet.m_nodeId
+                || !rigidSetOwnerByMember.emplace(
+                        memberId, rigidSet.m_nodeId).second) {
+                constraintNodeGraphComplete = false;
+                continue;
+            }
+            ++receipt
+                  .constraintGroupRigidSetMembersVerified;
+            ++receipt
+                  .constraintGroupRigidSetOwnershipEdgesVerified;
+            if (member.m_dataKind
+                == DRW_AssociativeConstraintNode::DataKind::ImplicitPoint) {
+                const auto curve = nodesById.find(
+                    member.m_curveNodeId);
+                const bool curveKindMatches =
+                    curve != nodesById.end()
+                    && (curve->second->m_dataKind
+                            == DRW_AssociativeConstraintNode::DataKind::BoundedLine
+                        || curve->second->m_dataKind
+                            == DRW_AssociativeConstraintNode::DataKind::Line
+                        || curve->second->m_dataKind
+                            == DRW_AssociativeConstraintNode::DataKind::Circle
+                        || curve->second->m_dataKind
+                            == DRW_AssociativeConstraintNode::DataKind::Arc);
+                if (!curveKindMatches
+                    || curve->second->m_geometryNodeId
+                        != rigidSet.m_nodeId
+                    || uniqueMembers.count(member.m_curveNodeId)
+                        == 0u)
+                    constraintNodeGraphComplete = false;
+            }
+        }
+    }
+}
+
 void completeAssociativeDwgImportReceipt(dx_data& data,
                                          bool success) noexcept {
     dx_associativeDwgImportReceipt& receipt = data.associativeDwgImport;
@@ -65,91 +594,7 @@ void completeAssociativeDwgImportReceipt(dx_data& data,
         if (!uniqueAssociativeHandles)
             return;
 
-        const auto hasRecordSuffix = [](const std::string& recordName,
-                                        const char* suffix) {
-            const std::string suffixName(suffix);
-            return recordName.size() >= suffixName.size()
-                && sameAsciiName(
-                    recordName.substr(recordName.size() - suffixName.size()),
-                    suffixName);
-        };
-        const auto isAssociativeActionRecord =
-            [&](const DRW_AssociativeObject& object) {
-                return hasRecordSuffix(object.m_recordName, "ACTION")
-                    || hasRecordSuffix(object.m_recordName, "NETWORK")
-                    || hasRecordSuffix(object.m_recordName, "VARIABLE")
-                    || hasRecordSuffix(object.m_recordName,
-                                       "2DCONSTRAINTGROUP");
-            };
-        bool associativeActionEmptyReferenceProfileComplete = true;
-        std::size_t associativeActionReferenceWork = 0u;
-        for (std::size_t index = receipt.typedRange.begin;
-             index < receipt.typedRange.end; ++index) {
-            const DRW_AssociativeObject& action =
-                data.dwgAssociativeObjects[index];
-            if (!isAssociativeActionRecord(action))
-                continue;
-            ++receipt.associativeActionRecords;
-            if (!hasCompletePrefix(
-                    action, DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)) {
-                associativeActionEmptyReferenceProfileComplete = false;
-                continue;
-            }
-            if (action.m_actionBodyHandle != 0u) {
-                if (associativeActionReferenceWork
-                    >= kMaxAssociativeDwgActionReferences) {
-                    receipt.associativeActionReferenceLimitExceeded = true;
-                    associativeActionEmptyReferenceProfileComplete = false;
-                } else {
-                    ++associativeActionReferenceWork;
-                    ++receipt.associativeActionBodyReferences;
-                }
-                associativeActionEmptyReferenceProfileComplete = false;
-            }
-            if (action.m_dependencies.size()
-                > kMaxAssociativeDwgActionReferences
-                    - associativeActionReferenceWork) {
-                receipt.associativeActionReferenceLimitExceeded = true;
-                associativeActionEmptyReferenceProfileComplete = false;
-            } else {
-                associativeActionReferenceWork +=
-                    action.m_dependencies.size();
-                receipt.associativeActionDependencyReferences +=
-                    action.m_dependencies.size();
-            }
-            if (!action.m_dependencies.empty())
-                associativeActionEmptyReferenceProfileComplete = false;
-            if (action.m_classVersion > 1u) {
-                if (action.m_ownedParamPrefixCount
-                        != action.m_ownedParams.size()
-                    || !action.m_valueParamsParsed
-                    || action.m_valueParamCount != 0u)
-                    associativeActionEmptyReferenceProfileComplete = false;
-            } else if (!action.m_ownedParams.empty()
-                       || action.m_valueParamsParsed
-                       || action.m_valueParamCount != 0u) {
-                associativeActionEmptyReferenceProfileComplete = false;
-            }
-            if (action.m_ownedParams.size()
-                > kMaxAssociativeDwgActionReferences
-                    - associativeActionReferenceWork) {
-                receipt.associativeActionReferenceLimitExceeded = true;
-                associativeActionEmptyReferenceProfileComplete = false;
-            } else {
-                associativeActionReferenceWork += action.m_ownedParams.size();
-                receipt.associativeActionOwnedParamReferences +=
-                    action.m_ownedParams.size();
-            }
-            if (!action.m_ownedParams.empty())
-                associativeActionEmptyReferenceProfileComplete = false;
-        }
-        receipt.associativeActionEmptyReferenceProfileComplete =
-            receipt.associativeActionRecords > 0u
-            && associativeActionEmptyReferenceProfileComplete
-            && !receipt.associativeActionReferenceLimitExceeded
-            && receipt.associativeActionBodyReferences == 0u
-            && receipt.associativeActionDependencyReferences == 0u
-            && receipt.associativeActionOwnedParamReferences == 0u;
+        auditAssociativeDwgEmptyActionReferences(data, receipt, hasCompletePrefix);
 
         DwgAssociativeObjectMap networksByHandle;
         DwgAssociativeBlockRecordMap blockRecordsByHandle;
@@ -293,413 +738,26 @@ void completeAssociativeDwgImportReceipt(dx_data& data,
                     }
                     const bool uniqueNodeIds =
                         nodesById.size() == nodes.size();
-                    std::size_t connectionCount = 0u;
-                    for (const DRW_AssociativeConstraintNode& node : nodes) {
-                        if (node.m_connections.size()
-                            > kMaxAssociativeDwgConstraintNodeWork
-                                - connectionCount) {
-                            receipt.constraintGroupNodeLimitExceeded = true;
-                            constraintNodeGraphComplete = false;
-                            break;
-                        }
-                        connectionCount += node.m_connections.size();
-                    }
-                    if (connectionCount
-                        > kMaxAssociativeDwgConstraintNodeWork
-                            - receipt
-                                  .constraintGroupNodeConnectionReferences) {
-                        receipt.constraintGroupNodeLimitExceeded = true;
-                        constraintNodeGraphComplete = false;
-                    } else {
-                        receipt.constraintGroupNodeConnectionReferences +=
-                            connectionCount;
-                        std::unordered_set<std::uint64_t> directedEdges;
-                        directedEdges.reserve(connectionCount);
-                        for (const DRW_AssociativeConstraintNode& node : nodes) {
-                            std::unordered_set<std::int32_t> uniqueConnections;
-                            uniqueConnections.reserve(node.m_connections.size());
-                            for (std::int32_t targetId : node.m_connections) {
-                                if (!uniqueConnections.insert(targetId).second)
-                                    constraintNodeGraphComplete = false;
-                                const auto target = nodesById.find(targetId);
-                                if (!uniqueNodeIds || target == nodesById.end()) {
-                                    constraintNodeGraphComplete = false;
-                                } else {
-                                    ++receipt
-                                          .constraintGroupNodeConnectionTargetsVerified;
-                                }
-                                const std::uint64_t edge =
-                                    (static_cast<std::uint64_t>(
-                                         static_cast<std::uint32_t>(
-                                             node.m_nodeId))
-                                     << 32)
-                                    | static_cast<std::uint32_t>(targetId);
-                                directedEdges.insert(edge);
-                            }
-                        }
-                        for (const DRW_AssociativeConstraintNode& node : nodes) {
-                            for (std::int32_t targetId : node.m_connections) {
-                                const std::uint64_t reverseEdge =
-                                    (static_cast<std::uint64_t>(
-                                         static_cast<std::uint32_t>(targetId))
-                                     << 32)
-                                    | static_cast<std::uint32_t>(node.m_nodeId);
-                                if (directedEdges.count(reverseEdge) == 0u)
-                                    constraintNodeGraphComplete = false;
-                                else
-                                    ++receipt
-                                          .constraintGroupNodeUndirectedEdgesVerified;
-                            }
-                        }
-                    }
+                    auditAssociativeDwgNodeConnections(
+                        nodes, nodesById, uniqueNodeIds, receipt,
+                        constraintNodeGraphComplete);
 
                     std::unordered_set<std::uint32_t>
                         uniqueGeometryDependencies;
                     uniqueGeometryDependencies.reserve(nodes.size());
-                    for (const DRW_AssociativeConstraintNode& node : nodes) {
-                        if (node.m_geometryDependencyHandle == 0u) {
-                            if (node.m_hasGeometryDependency
-                                && node.m_geometryDependencyCode
-                                    != DRW::DwgSoftPointer)
-                                constraintGeometryDependencyGraphComplete =
-                                    false;
-                            continue;
-                        }
-                        if (!node.m_hasGeometryDependency
-                            || node.m_geometryDependencyCode
-                                != DRW::DwgSoftPointer
-                            || node.m_geometryDependencyHandle
-                                > std::numeric_limits<std::uint32_t>::max()
-                            || receipt.constraintGroupGeometryDependencyReferences
-                                >= kMaxAssociativeDwgConstraintNodeWork) {
-                            constraintGeometryDependencyGraphComplete = false;
-                            if (receipt.constraintGroupGeometryDependencyReferences
-                                >= kMaxAssociativeDwgConstraintNodeWork)
-                                receipt.constraintGroupGeometryDependencyLimitExceeded =
-                                    true;
-                            continue;
-                        }
-
-                        const std::uint32_t dependencyHandle =
-                            static_cast<std::uint32_t>(
-                                node.m_geometryDependencyHandle);
-                        ++receipt.constraintGroupGeometryDependencyReferences;
-                        if (dependencyHandle == 0u
-                            || dependencyHandle == DRW::NoHandle
-                            || !uniqueGeometryDependencies.insert(
-                                dependencyHandle).second) {
-                            constraintGeometryDependencyGraphComplete =
-                                false;
-                            continue;
-                        }
-
-                        const auto dependencyIt =
-                            byHandle.find(dependencyHandle);
-                        if (dependencyIt == byHandle.end()) {
-                            constraintGeometryDependencyGraphComplete =
-                                false;
-                            continue;
-                        }
-                        const DRW_AssociativeObject& dependency =
-                            *dependencyIt->second;
-                        if (!isRecord(dependency,
-                                      "ACDBASSOCGEOMDEPENDENCY",
-                                      "ASSOCGEOMDEPENDENCY")
-                            || dependency.parentHandle != group.handle
-                            || !hasCompletePrefix(
-                                dependency,
-                                DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)
-                            || !hasCompletePrefix(
-                                dependency,
-                                DRW_AssociativePrefixStatus::Kind::AcDbAssocGeomDependency)) {
-                            constraintGeometryDependencyGraphComplete =
-                                false;
-                            continue;
-                        }
-                        ++receipt
-                              .constraintGroupGeometryDependencyTargetsVerified;
-
-                        const std::size_t groupActionReferences =
-                            static_cast<std::size_t>(std::count(
-                                group.m_constraintActions.begin(),
-                                group.m_constraintActions.end(),
-                                dependencyHandle));
-                        if (!group.m_constraintActionsParsed
-                            || groupActionReferences != 1u) {
-                            constraintGeometryDependencyGraphComplete =
-                                false;
-                        } else {
-                            ++receipt
-                                  .constraintGroupGeometryDependencyActionEdgesVerified;
-                        }
-
-                        ++receipt.constraintGroupDependentOnObjectReferences;
-                        const auto dependentOn =
-                            associativeEntitiesByHandle.find(
-                                dependency.m_dependencyHandle);
-                        if (dependency.m_dependencyHandle == 0u
-                            || dependency.m_dependencyHandle
-                                == DRW::NoHandle
-                            || dependentOn
-                                == associativeEntitiesByHandle.end()) {
-                            constraintGeometryDependencyGraphComplete =
-                                false;
-                        } else {
-                            const DwgAssociativeEntityLocation& location =
-                                dependentOn->second;
-                            ++receipt
-                                  .constraintGroupDependentOnObjectTargetsVerified;
-                            if (hasAssociativeEntityOwnerRoute(location))
-                                ++receipt
-                                      .constraintGroupDependentOnObjectOwnerRoutesVerified;
-                            else
-                                constraintGeometryDependencyGraphComplete =
-                                    false;
-                            if (hasOneReactorBacklink(
-                                    *location.entity, dependencyHandle))
-                                ++receipt
-                                      .constraintGroupDependentOnObjectReactorBacklinksVerified;
-                            else
-                                constraintGeometryDependencyGraphComplete =
-                                    false;
-                        }
-
-                        const auto auditDependencyLink =
-                            [&](std::uint32_t targetHandle,
-                                bool isReadDependency) {
-                                if (targetHandle == 0u)
-                                    return;
-                                if (isReadDependency)
-                                    ++receipt
-                                          .constraintGroupReadDependencyReferences;
-                                else
-                                    ++receipt
-                                          .constraintGroupNodeHandleReferences;
-                                if (targetHandle == DRW::NoHandle
-                                    || receipt
-                                           .constraintGroupDependencyLinkReferences
-                                        >= kMaxAssociativeDwgConstraintNodeWork) {
-                                    constraintGeometryDependencyGraphComplete =
-                                        false;
-                                    if (receipt
-                                            .constraintGroupDependencyLinkReferences
-                                        >= kMaxAssociativeDwgConstraintNodeWork)
-                                        receipt
-                                            .constraintGroupGeometryDependencyLimitExceeded =
-                                            true;
-                                    return;
-                                }
-                                ++receipt
-                                      .constraintGroupDependencyLinkReferences;
-
-                                const auto targetObject =
-                                    byHandle.find(targetHandle);
-                                const auto targetEntity =
-                                    associativeEntitiesByHandle.find(
-                                        targetHandle);
-                                if (targetObject != byHandle.end()
-                                    && targetEntity
-                                        != associativeEntitiesByHandle.end()) {
-                                    constraintGeometryDependencyGraphComplete =
-                                        false;
-                                    return;
-                                }
-                                if (targetObject != byHandle.end()) {
-                                    const DRW_AssociativeObject& linked =
-                                        *targetObject->second;
-                                    if (!isRecord(
-                                            linked,
-                                            "ACDBASSOCGEOMDEPENDENCY",
-                                            "ASSOCGEOMDEPENDENCY")
-                                        || linked.parentHandle != group.handle
-                                        || linked.m_dependencyHandle
-                                            != dependency.m_dependencyHandle
-                                        || !hasCompletePrefix(
-                                            linked,
-                                            DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)
-                                        || !hasCompletePrefix(
-                                            linked,
-                                            DRW_AssociativePrefixStatus::Kind::AcDbAssocGeomDependency)) {
-                                        constraintGeometryDependencyGraphComplete =
-                                            false;
-                                        return;
-                                    }
-                                    ++receipt
-                                          .constraintGroupDependencyLinkTargetsVerified;
-                                    const std::size_t linkedActionReferences =
-                                        static_cast<std::size_t>(std::count(
-                                            group.m_constraintActions.begin(),
-                                            group.m_constraintActions.end(),
-                                            targetHandle));
-                                    if (!group.m_constraintActionsParsed
-                                        || linkedActionReferences != 1u) {
-                                        constraintGeometryDependencyGraphComplete =
-                                            false;
-                                        return;
-                                    }
-                                    ++receipt
-                                          .constraintGroupDependencyLinkActionEdgesVerified;
-                                    const bool reciprocal = isReadDependency
-                                        ? linked.m_writeDependencyHandle
-                                            == dependency.handle
-                                        : linked.m_readDependencyHandle
-                                            == dependency.handle;
-                                    if (!reciprocal) {
-                                        constraintGeometryDependencyGraphComplete =
-                                            false;
-                                        return;
-                                    }
-                                    ++receipt
-                                          .constraintGroupDependencyLinkReciprocalEdgesVerified;
-                                    return;
-                                }
-                                if (targetEntity ==
-                                    associativeEntitiesByHandle.end()) {
-                                    constraintGeometryDependencyGraphComplete =
-                                        false;
-                                    return;
-                                }
-                                const DwgAssociativeEntityLocation& location =
-                                    targetEntity->second;
-                                ++receipt
-                                      .constraintGroupDependencyLinkTargetsVerified;
-                                ++receipt
-                                      .constraintGroupDependencyLinkEntityTargetsVerified;
-                                if (hasAssociativeEntityOwnerRoute(location))
-                                    ++receipt
-                                          .constraintGroupDependencyLinkEntityOwnerRoutesVerified;
-                                else
-                                    constraintGeometryDependencyGraphComplete =
-                                        false;
-                                if (hasOneReactorBacklink(
-                                        *location.entity,
-                                        dependencyHandle))
-                                    ++receipt
-                                          .constraintGroupDependencyLinkEntityReactorBacklinksVerified;
-                                else
-                                    constraintGeometryDependencyGraphComplete =
-                                        false;
-                                if (!isReadDependency
-                                    || dependentOn
-                                        == associativeEntitiesByHandle.end())
-                                    return;
-                                const DRW_Insert* insert =
-                                    dynamic_cast<const DRW_Insert*>(
-                                        dependentOn->second.entity);
-                                if (insert == nullptr
-                                    || location.block == data.mBlock)
-                                    return;
-                                const std::uint32_t referencedBlockRecord =
-                                    insert->blockRecH.ref;
-                                if (referencedBlockRecord != 0u
-                                    && referencedBlockRecord != DRW::NoHandle
-                                    && location.entity->parentHandle
-                                        == referencedBlockRecord
-                                    && location.block->parentHandle
-                                        == referencedBlockRecord
-                                    && blockRecordHandlesUnique
-                                    && blockRecordsByHandle.find(
-                                           referencedBlockRecord)
-                                        != blockRecordsByHandle.end()) {
-                                    ++receipt
-                                          .constraintGroupNestedReadOwnerEdgesVerified;
-                                } else {
-                                    constraintGeometryDependencyGraphComplete =
-                                        false;
-                                }
-                            };
-                        auditDependencyLink(
-                            dependency.m_readDependencyHandle, true);
-                        auditDependencyLink(
-                            dependency.m_writeDependencyHandle, false);
-                    }
+                    auditAssociativeDwgGeometryDependencies(
+                        data, group, nodes, byHandle, associativeEntitiesByHandle,
+                        blockRecordsByHandle, blockRecordHandlesUnique,
+                        isRecord, hasCompletePrefix, hasAssociativeEntityOwnerRoute,
+                        hasOneReactorBacklink, uniqueGeometryDependencies, receipt,
+                        constraintGeometryDependencyGraphComplete);
 
                     std::unordered_map<std::int32_t, std::int32_t>
                         rigidSetOwnerByMember;
                     rigidSetOwnerByMember.reserve(nodes.size());
-                    for (const DRW_AssociativeConstraintNode& rigidSet : nodes) {
-                        if (rigidSet.m_dataKind
-                            != DRW_AssociativeConstraintNode::DataKind::RigidSet)
-                            continue;
-                        if (!rigidSet.m_hasRigidSetReservedFlag
-                            || !rigidSet.m_hasRigidSetTransform
-                            || rigidSet.m_rigidSetGeometryIds.size()
-                                > kMaxAssociativeDwgConstraintNodeWork
-                                    - receipt
-                                          .constraintGroupRigidSetMemberReferences) {
-                            if (rigidSet.m_rigidSetGeometryIds.size()
-                                > kMaxAssociativeDwgConstraintNodeWork
-                                    - receipt
-                                          .constraintGroupRigidSetMemberReferences)
-                                receipt.constraintGroupNodeLimitExceeded = true;
-                            constraintNodeGraphComplete = false;
-                            continue;
-                        }
-                        receipt.constraintGroupRigidSetMemberReferences +=
-                            rigidSet.m_rigidSetGeometryIds.size();
-                        std::unordered_set<std::int32_t> uniqueMembers;
-                        uniqueMembers.reserve(
-                            rigidSet.m_rigidSetGeometryIds.size());
-                        for (std::int32_t memberId :
-                             rigidSet.m_rigidSetGeometryIds) {
-                            if (!uniqueMembers.insert(memberId).second)
-                                constraintNodeGraphComplete = false;
-                            const auto memberIt = nodesById.find(memberId);
-                            if (!uniqueNodeIds || memberIt == nodesById.end()) {
-                                constraintNodeGraphComplete = false;
-                                continue;
-                            }
-                            const DRW_AssociativeConstraintNode& member =
-                                *memberIt->second;
-                            const bool supportedGeometryKind =
-                                member.m_dataKind
-                                    == DRW_AssociativeConstraintNode::DataKind::BoundedLine
-                                || member.m_dataKind
-                                    == DRW_AssociativeConstraintNode::DataKind::ImplicitPoint
-                                || member.m_dataKind
-                                    == DRW_AssociativeConstraintNode::DataKind::Line
-                                || member.m_dataKind
-                                    == DRW_AssociativeConstraintNode::DataKind::Circle
-                                || member.m_dataKind
-                                    == DRW_AssociativeConstraintNode::DataKind::Arc;
-                            if (!member.m_classDataParsed
-                                || !supportedGeometryKind
-                                || !member.m_hasGeometryDependency
-                                || member.m_geometryDependencyCode
-                                    != DRW::DwgSoftPointer
-                                || member.m_geometryNodeId != rigidSet.m_nodeId
-                                || !rigidSetOwnerByMember.emplace(
-                                        memberId, rigidSet.m_nodeId).second) {
-                                constraintNodeGraphComplete = false;
-                                continue;
-                            }
-                            ++receipt
-                                  .constraintGroupRigidSetMembersVerified;
-                            ++receipt
-                                  .constraintGroupRigidSetOwnershipEdgesVerified;
-                            if (member.m_dataKind
-                                == DRW_AssociativeConstraintNode::DataKind::ImplicitPoint) {
-                                const auto curve = nodesById.find(
-                                    member.m_curveNodeId);
-                                const bool curveKindMatches =
-                                    curve != nodesById.end()
-                                    && (curve->second->m_dataKind
-                                            == DRW_AssociativeConstraintNode::DataKind::BoundedLine
-                                        || curve->second->m_dataKind
-                                            == DRW_AssociativeConstraintNode::DataKind::Line
-                                        || curve->second->m_dataKind
-                                            == DRW_AssociativeConstraintNode::DataKind::Circle
-                                        || curve->second->m_dataKind
-                                            == DRW_AssociativeConstraintNode::DataKind::Arc);
-                                if (!curveKindMatches
-                                    || curve->second->m_geometryNodeId
-                                        != rigidSet.m_nodeId
-                                    || uniqueMembers.count(member.m_curveNodeId)
-                                        == 0u)
-                                    constraintNodeGraphComplete = false;
-                            }
-                        }
-                    }
+                    auditAssociativeDwgRigidSets(
+                        nodes, nodesById, uniqueNodeIds, rigidSetOwnerByMember,
+                        receipt, constraintNodeGraphComplete);
                 }
             }
             if (!group.m_constraintActionsParsed
