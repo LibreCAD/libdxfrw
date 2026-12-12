@@ -69,7 +69,6 @@ set(LIBDXFRW_CLI_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/prepare_extension_object_graph_part_00.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/prepare_extension_object_graph_part_01.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/prepare_extension_object_graph_part_02.inc"
-    "${CMAKE_CURRENT_LIST_DIR}/dx_iface/extension_graph_owner_roots.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/prepare_extension_object_graph_part_03.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/part_05_part_00.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface/part_05_part_01.inc"

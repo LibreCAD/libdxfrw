@@ -21,7 +21,6 @@
 #include "dx_iface/prepare_extension_object_graph_part_00.inc"
 #include "dx_iface/prepare_extension_object_graph_part_01.inc"
 #include "dx_iface/prepare_extension_object_graph_part_02.inc"
-#include "dx_iface/extension_graph_owner_roots.inc"
 #include "dx_iface/prepare_extension_object_graph_part_03.inc"
 #include "dx_iface/part_05_part_00.inc"
 #include "dx_iface/part_05_part_01.inc"
