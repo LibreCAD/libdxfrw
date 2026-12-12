@@ -108,3 +108,79 @@ For every match, the hash was searched across the 45 notes. When the hash was ab
 | `1e7f95bfd` | `xrecord-callback-dedup` (existing note updated in later commit) |
 
 The method checked all 45 tracked `*traceability.md` filenames are linked in this ledger; it is a coverage index, not independent verification of every claim inside each note. Subject matching can miss deletions or consolidations named `extract`, `factor`, `refactor` or unrelated wording, and the keyword pass also includes a separate `common` extraction that is not necessarily deduplication. Diff review remains necessary before calling the scope exhaustive. Temp mutation artifacts can expire.
+
+## Baseline-to-head assertion and registration scope audit
+
+A separate read-only lexical audit compared archived `3afea759f647ff3582e177edf9a92d122f1320eb` (the plan's measured baseline, **before** the P1 carve-out) with `c26f124d1ed6c7094d7c697f1fc1c98c727ccae1`. The complete pre-existing P5.4 note index above remains historical; this audit does not establish that every test or behavior is equivalent. The archive and scan commands were:
+
+```sh
+mkdir -p /private/tmp/pr106-p54-delete-audit/baseline /private/tmp/pr106-p54-delete-audit/head
+git archive 3afea759f647ff3582e177edf9a92d122f1320eb tests | tar -x -C /private/tmp/pr106-p54-delete-audit/baseline
+git archive c26f124d1ed6c7094d7c697f1fc1c98c727ccae1 tests | tar -x -C /private/tmp/pr106-p54-delete-audit/head
+python3 /private/tmp/pr106-p54-delete-audit/scan.py > /private/tmp/pr106-p54-delete-audit/scan.log
+python3 /private/tmp/pr106-p54-delete-audit/macro-scan.py > /private/tmp/pr106-p54-delete-audit/macro-scan.log
+python3 /private/tmp/pr106-p54-delete-audit/other-scan.py > /private/tmp/pr106-p54-delete-audit/other-scan.log
+git log --format='%h %s' --no-merges -G 't[.]expect[[:space:]]*\(|\b(CHECK|assert|REQUIRE)[[:space:]]*\(' 3afea759f..c26f124d1 -- tests
+```
+
+The scans use the balanced-parenthesis Python script below over `.cpp`, `.h`, `.hpp` and `.inc` files. For `t.expect`, the key is the last string literal in each call, so dynamic concatenated labels are only partially identified. For `CHECK`/`REQUIRE`/`assert`, the key is the entire argument expression with whitespace removed. A third scan keys calls named `fail`, `failure`, `check`, `expect` or `expectAtomicPreflightRefusal` by their last literal. This is lexical matching, not a C++ parser or coverage measurement: comments, macro definitions, generated labels, line continuations and strings can confound it; nonliteral or differently named custom checks, moved/changed operands, control-flow reachability and fixtures require independent review. Whitespace normalization also does not preserve semantics inside a string. The `git log -G` search finds 56 commits touching these syntactic forms; it is a candidate list, not 56 individually verified unchanged bodies. Reports and intermediate data are temporary.
+
+* `t.expect` found 8,315 distinct old and 8,325 new literal keys: one absent key and two reduced multiplicities. The absent DICTIONARYWDFLT key was replaced in `40a6acb26` by the custom/generated graph check, including identity and exact per-version cardinality; see [dictionary-default validation](p5-dictionary-default-writer-baseline-validation.md). The two reduced keys are the LINE/CIRCLE rollback and alias checks whose shared helper still runs both profiles; see [LINE/CIRCLE mapping](p5-line-circle-encoder-dedup-traceability.md). ACIS's later duplicate was introduced and removed between the two endpoints and therefore requires its separate 11-assertion mapping and mutation note.
+* The `CHECK`/`REQUIRE`/`assert` expression scan found 298 distinct old and new normalized keys, with no missing keys or reduced multiplicities. The third call-name scan found 16,155 old and 16,180 new literal keys: the same DICTIONARYWDFLT label plus two further absent diagnostics, and the same two LINE/CIRCLE multiplicity reductions. The removed invalid TABLE `Space(2)` fixture was an intentional G1 correction in `aeacf5c1b`: forming the invalid unfixed-enum value is not a safe test; raw-input validation controls replaced that strategy. The BLOCKVISIBILITYGRIP group-92 rejection assumption was corrected in `dbbe88540` to verify value 20 roundtrip and test unsupported orientation/refusal/retry instead; see [visibility calibration](p5-dwg-dynamic-projector-split-validation.md). These are behavior/test corrections, not duplicate-test deletions.
+* A second lexical comparison found 21 retained `t.expect` label groups whose full normalized expressions differed. Examples include P1's PlotSettings method-to-free-helper change, five renamed resolver-helper calls, a strengthened binary framing check, the DICTIONARYWDFLT correction, two ACIS dynamic-label groups and four MATERIAL extraction/qualification groups. The moved typed-MATERIAL clause was additionally compared after whitespace and `expected.` qualification removal: all 5,852 normalized characters match. Labels alone do not establish equivalence for the other changed expressions.
+* A broader literal inventory of strings at least 25 characters found 64 distinct missing strings among 29,652 baseline strings. The great majority are changed include paths; the diagnostic changes above and the P1.6 `DWG_FIELD_PAYLOAD_RECEIPT` semantic-adapter marker are separately accounted for. This is a triage aid, not an assertion inventory.
+* The baseline-to-head file diff shows 31 deleted Python test/evidence files, all removed by P1.4/P1.5 (`ef3775e7c`, `44c02989e`), not P5.4 deduplication. P1 classified 61 CTest registrations for removal; that is a separate approved scope decision, not a claim that those evidence checks were retained.
+
+At `c26f124d1`, a fresh isolated matching Ninja/Apple Clang Release configuration compared generated registration commands/properties against `metrics/p5-coverage-ctest-registrations.txt.gz`: **1,490 commands and property sets matched**. Independently the saved reconciled 1,551 pre-carve names minus all 61 names in `/Users/dli/.claude/plans/pr106/data/drop-tests.txt` equaled the 1,490 unique generated names; zero additional missing names, extras or duplicates. This covers registration identity in this configuration, not execution or independent approval of the earlier P1 classifications. Commands and outputs:
+
+```sh
+cmake -S . -B /private/tmp/pr106-p54-delete-audit/registration-build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG -fprofile-instr-generate -fcoverage-mapping' -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON
+python3 tools/compare_ctest_registrations.py --build /private/tmp/pr106-p54-delete-audit/registration-build --baseline metrics/p5-coverage-ctest-registrations.txt.gz
+ctest --test-dir /private/tmp/pr106-p54-delete-audit/registration-build --show-only=json-v1 > /private/tmp/pr106-p54-delete-audit/ctest.json
+```
+
+The exact scanner used for the `t.expect` report follows; the two derivative scripts change `pat` as described above and, for the macro scan, key the normalized whole argument rather than the final literal:
+
+```python
+from pathlib import Path
+from collections import defaultdict,Counter
+import re,json
+base=Path('/private/tmp/pr106-p54-delete-audit')
+pat=re.compile(r'\bt\s*\.\s*expect\s*\(')
+strings=re.compile(r'"(?:\\.|[^"\\])*"')
+def calls(root):
+ out=defaultdict(list)
+ for p in root.rglob('*'):
+  if not p.is_file() or p.suffix not in {'.cpp','.h','.inc','.hpp'}:continue
+  s=p.read_text(errors='replace')
+  for m in pat.finditer(s):
+   i=m.end(); depth=1; state='code'; start=i
+   while i<len(s) and depth:
+    c=s[i]; n=s[i+1] if i+1<len(s) else ''
+    if state=='code':
+     if c=='"':state='string'
+     elif c=="'":state='char'
+     elif c=='/' and n=='/':state='line';i+=1
+     elif c=='/' and n=='*':state='block';i+=1
+     elif c=='(':depth+=1
+     elif c==')':depth-=1
+    elif state in ('string','char'):
+     if c=='\\':i+=1
+     elif (state=='string' and c=='"') or (state=='char' and c=="'"):state='code'
+    elif state=='line' and c=='\n':state='code'
+    elif state=='block' and c=='*' and n=='/':state='code';i+=1
+    i+=1
+   text=s[start:i-1]
+   literals=strings.findall(text)
+   if literals:
+    label=literals[-1]
+    out[label].append({'path':str(p.relative_to(root)),'line':s.count('\n',0,m.start())+1,'body':text})
+ return out
+old=calls(base/'baseline'/'tests'); new=calls(base/'head'/'tests')
+removed={k:v for k,v in old.items() if k not in new}
+decreased={k:{'old':v,'new':new[k]} for k,v in old.items() if k in new and len(v)>len(new[k])}
+(base/'assertion-scan.json').write_text(json.dumps({'removed':removed,'decreased':decreased},indent=2))
+print('old labels',len(old),'new labels',len(new),'removed labels',len(removed),'decreased labels',len(decreased))
+for k,v in removed.items(): print('ABSENT', k,','.join(f"{x['path']}:{x['line']}" for x in v))
+
+```
