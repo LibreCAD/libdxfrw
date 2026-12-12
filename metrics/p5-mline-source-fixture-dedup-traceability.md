@@ -48,3 +48,27 @@ These are controlled **test-input and test-object mutations**, not changes to th
 The combined scratch mutation diff SHA-256 is `1eff2fd5ef3334db8723184ef8e1b73d69aa9333f31928597a24d3d0196cc0d6`. Work, fields, records, retained-peak, same-adapter retry and callback-retry mutant logs hash respectively to `b1663647025f81522604ce8a5477d9fd00b15c603865fbb0036e8b0411eb3c31`, `6e3db2de3618b7939e92ce608b1f15728d66cf80cb3e44f37597fa218d1a171e`, `4e5bb66c57b8f33b49768fdae8574e536fa46732a205431b4a81d366bf423127`, `cb1f92915c2b4a2b3c37a19398176bcf754f2b5c36e64342958e62a51544c339`, `d1058f9ca0d0afb12ce5df32d6020b9b9b3f39290ad69a3bbc35fb31bd81445e`, and `80fe2863d40030737a60e1cef4d187cda942e02419eb83ee1fec943cd7338e31`. The adapter object snapshot hashes to `48fa73c1c5341e4893884459f9859cf8148900405b10d41861c1b16bf8bde136`; the core and support archives are local build snapshots, not an independent implementation. Scratch artifacts may disappear.
 
 The registered MLINE source-dependency target was rebuilt against the then-stable adapter and its CTest passed 1/1 in Release and 1/1 in ASan after these scratch controls. A later in-progress SectionViewStyle candidate is outside those runs.
+
+## Follow-up: whole-source late-phase assertion controls
+
+Nine independent scratch-only controls extend the shared fixture's whole-source capture evidence beyond the early binary-signature failure. A scratch copy of the current whole-source driver, its two split fragments and shared MLINE source fixture was compiled at `-O0 -std=c++17` with warnings as errors against isolated normal adapter and core snapshots. The clean default run completed both ASCII and binary profiles, including the 18 version-header captures, nine hostile-callback modes and all three quota/retry dimensions.
+
+Three controls separately changed the fields, retained-bytes or work limit test input from one below its observed bound to one above it. Each reached the retained no-authority assertion and exited 11. Two more disabled only the scratch adversary's selected Skip or DuplicateFinish mode; each reached the hostile-callback no-authority assertion and exited 6. Four controls separately omitted truncation or trailing bytes in ASCII or binary fixture input. The original truncation and trailing-data assertions rejected the unexpectedly valid input with exits 45 and 47 respectively. The binary cases first completed the ASCII profile. Scratch diagnostics name each selected perturbation; the hostile-mode diagnostics also record the distinct mode values. Restoring the split driver byte-for-byte, rebuilding and rerunning produced output identical to baseline.
+
+These controls mutate only disposable **test limits, adversary modes or input bytes**; they do not change production source capture, parser, callback or writer code. They demonstrate sensitivity of representative later checks, not every hostile mode, quota value, binary framing variant or production mutation. The original signature-bit framing control and its limitations remain separate, and generated DXF fixtures are not independent producer interoperability evidence.
+
+| Scratch control | Expected exit | Mutant log SHA-256 |
+|---|---:|---|
+| Fields limit | 11 | `c7e10d83e48c2f66d361a80ec03ccedd44068402ff2e9d18adf3c7d0a1350280` |
+| Bytes limit | 11 | `d06ccb70ce53443b507abd472cbe60b719663169b089d6531071bce49274ea77` |
+| Work limit | 11 | `ab762f58fbe9d856d6d37e9f6780bb775c356f551144eea05011a81ff9344b41` |
+| Skip callback disabled | 6 | `9e86bc85cfdbd0a4e067da9e10e7fc4c9f47848b72c56d234c97d087edae69f7` |
+| Duplicate-finish callback disabled | 6 | `5c8e8661d4f024e2ccc86b31ec579d3f273f73bc71d5d314d2818dd9d233596c` |
+| ASCII truncation omitted | 45 | `c81042ff47d3975b402b405781f76a58a798b5ccf9bf63b178ee21d8431b43ae` |
+| Binary truncation omitted | 45 | `38a1449da18f2190461f3e89cd710a588dbb738ae93b97df64aa062965e57a10` |
+| ASCII trailing bytes omitted | 47 | `b4db3a4da11f7d23e73ed4eacef29170743625e23e38bca02cf7f9fd5a286c87` |
+| Binary trailing bytes omitted | 47 | `e7159dc0377efc900a89943f72f29eed224e943d88caeb56805e15c4bb3c234a` |
+
+The combined scratch diff hashes to `fb906b073dd38ac0fdb742f50e26301ec4c6c4db0f410b48b89abe47e0df519f`. The normal adapter object snapshot hashes to `b84560964be583a5573dfd9cedbd0b5631b22ccd5709d224d543f6cd0b747a05`; the linked core/support archives are local build snapshots, not an independent implementation. Scratch artifacts may disappear.
+
+The registered whole-source capture target was rebuilt against the then-stable adapter and its CTest passed 1/1 in Release and 1/1 in ASan after these scratch controls. A later in-progress DetailViewStyle candidate is outside those runs.
