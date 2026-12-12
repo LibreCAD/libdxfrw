@@ -920,6 +920,18 @@
         ExamineEdge&& examineEdge,
         QueueTarget&& queueTarget,
         FindDictionaryEntryTargetOwner&& findDictionaryEntryTargetOwner);
+    template<typename GraphFrame, typename GraphState, typename Reject>
+    bool queueExtensionGraphTarget(
+        dx_data* data, std::uint32_t handle, bool requireDictionary,
+        std::vector<GraphFrame>& frames, GraphState& graphState, Reject&& reject);
+    template<typename GraphState>
+    std::uint32_t extensionGraphDictionaryEntryOwner(
+        std::uint32_t handle, std::size_t& matches, GraphState& graphState);
+    template<typename GraphFrame, typename GraphState, typename Reject,
+             typename ExamineEdge, typename QueueTarget>
+    bool processExtensionGraphAssociativeActions(
+        dx_data* data, GraphFrame& frame, GraphState& graphState,
+        Reject&& reject, ExamineEdge&& examineEdge, QueueTarget&& queueTarget);
     template<typename GraphState, typename Reject, typename ExamineEdge,
              typename PreflightEdgeCandidateCount,
              typename ExamineXRecordPayloadSlot>

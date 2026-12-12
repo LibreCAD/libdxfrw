@@ -1297,25 +1297,223 @@ bool dx_iface::processExtensionGraphEntriesPhase(
     return true;
 }
 
-template<typename GraphState, typename Reject, typename ExamineEdge,
-         typename PreflightEdgeCandidateCount,
-         typename ExamineXRecordPayloadSlot>
-bool dx_iface::visitExtensionGraphTarget(
+template<typename GraphFrame, typename GraphState, typename Reject>
+bool dx_iface::queueExtensionGraphTarget(
         dx_data* data, std::uint32_t handle, bool requireDictionary,
-        GraphState& graphState, Reject&& reject,
-        ExamineEdge&& examineEdge,
-        PreflightEdgeCandidateCount&& preflightEdgeCandidateCount,
-        ExamineXRecordPayloadSlot&& examineXRecordPayloadSlot) {
+        std::vector<GraphFrame>& frames, GraphState& graphState, Reject&& reject) {
+    using Phase = decltype(std::declval<GraphFrame>().phase);
     auto& dictionaries = std::get<0>(graphState);
     auto& dictionariesWithDefault = std::get<2>(graphState);
-    auto& placeholders = std::get<3>(graphState);
-    auto& rawPlaceholders = std::get<5>(graphState);
     auto& xrecords = std::get<6>(graphState);
     auto& materials = std::get<7>(graphState);
     auto& underlayDefinitions = std::get<8>(graphState);
     auto& associativeRecords = std::get<9>(graphState);
     auto& dimensionAssociations = std::get<10>(graphState);
-    auto& dynamicBlockObjectsByHandle = std::get<11>(graphState);
+    auto& dictionaryVars = std::get<13>(graphState);
+    auto& scales = std::get<15>(graphState);
+    auto& mlineStyles = std::get<17>(graphState);
+    auto& mleaderStyles = std::get<19>(graphState);
+    auto& visualStyles = std::get<21>(graphState);
+    auto& tableStyles = std::get<23>(graphState);
+    auto& detailViewStyles = std::get<26>(graphState);
+    auto& sectionViewStyles = std::get<28>(graphState);
+    auto& plotSettings = std::get<30>(graphState);
+    auto& rasterVariables = std::get<31>(graphState);
+    auto& wipeoutVariables = std::get<32>(graphState);
+    auto& sunStudies = std::get<33>(graphState);
+    auto& renderSettings = std::get<34>(graphState);
+    auto& dbColors = std::get<37>(graphState);
+    auto& activeGraphHandle = std::get<71>(graphState);
+    auto& activeGraphSourceHandle = std::get<72>(graphState);
+    auto& activeGraphPhase = std::get<73>(graphState);
+    auto& allowDxfAssociativeTraversal = std::get<74>(graphState);
+    if (activeGraphHandle != 0u
+        && activeGraphHandle != DRW::NoHandle
+        && activeGraphHandle != handle)
+        activeGraphSourceHandle = activeGraphHandle;
+    activeGraphHandle = handle;
+    activeGraphPhase = requireDictionary
+        ? "required dictionary lookup" : "reactor target lookup";
+    const auto underlayDefinition = underlayDefinitions.find(handle);
+    if (!requireDictionary
+        && underlayDefinition != underlayDefinitions.end()) {
+        GraphFrame frame{handle};
+        frame.underlayDefinition = underlayDefinition->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto material = materials.find(handle);
+    if (!requireDictionary && material != materials.end()) {
+        GraphFrame frame{handle}; frame.material = material->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto dbColor = dbColors.find(handle);
+    if (!requireDictionary && dbColor != dbColors.end()) {
+        GraphFrame frame{handle}; frame.dbColor = dbColor->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto associative = associativeRecords.find(handle);
+    if (!requireDictionary
+        && (data->sourceFormat == dx_source_format::DWG
+            || allowDxfAssociativeTraversal)
+        && associative != associativeRecords.end()) {
+        GraphFrame frame{handle};
+        frame.associative = associative->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto dimensionAssociation =
+        dimensionAssociations.find(handle);
+    if (!requireDictionary
+        && dimensionAssociation != dimensionAssociations.end()) {
+        GraphFrame frame{handle};
+        frame.dimensionAssociation =
+            dimensionAssociation->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto dictionaryWithDefault =
+        dictionariesWithDefault.find(handle);
+    if (dictionaryWithDefault != dictionariesWithDefault.end()) {
+        if (requireDictionary)
+            return reject();
+        GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                    nullptr, nullptr, Phase::Enter, 0};
+        frame.dictionaryWithDefault =
+            dictionaryWithDefault->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto dictionary = dictionaries.find(handle);
+    if (dictionary != dictionaries.end()) {
+        if (handle == 0xCu || handle == 0xDu)
+            return reject();
+        frames.push_back({handle, dictionary->second, nullptr, nullptr,
+                          nullptr, nullptr, nullptr, Phase::Enter, 0});
+        return true;
+    }
+    const auto record = xrecords.find(handle);
+    if (record != xrecords.end()) {
+        if (requireDictionary)
+            return reject();
+        frames.push_back({handle, nullptr, record->second, nullptr,
+                          nullptr, nullptr, nullptr, Phase::Enter, 0});
+        return true;
+    }
+    const auto dictionaryVar = dictionaryVars.find(handle);
+    if (!requireDictionary && dictionaryVar != dictionaryVars.end()) {
+        frames.push_back({handle, nullptr, nullptr,
+                          dictionaryVar->second, nullptr, nullptr, nullptr,
+                          Phase::Enter, 0});
+        return true;
+    }
+    const auto scale = scales.find(handle);
+    if (!requireDictionary && scale != scales.end()) {
+        frames.push_back({handle, nullptr, nullptr, nullptr,
+                          scale->second, nullptr, nullptr,
+                          Phase::Enter, 0});
+        return true;
+    }
+    const auto mlineStyle = mlineStyles.find(handle);
+    if (!requireDictionary && mlineStyle != mlineStyles.end()) {
+        GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                    nullptr, nullptr, Phase::Enter, 0};
+        frame.mlineStyle = mlineStyle->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto mleaderStyle = mleaderStyles.find(handle);
+    if (!requireDictionary && mleaderStyle != mleaderStyles.end()) {
+        GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                    nullptr, nullptr, Phase::Enter, 0};
+        frame.mleaderStyle = mleaderStyle->second;
+        frames.push_back(frame);
+        return true;
+    }
+    const auto visualStyle = visualStyles.find(handle);
+    if (!requireDictionary && visualStyle != visualStyles.end()) {
+        frames.push_back({handle, nullptr, nullptr, nullptr,
+                          nullptr, visualStyle->second, nullptr,
+                          Phase::Enter, 0});
+        return true;
+    }
+    const auto tableStyle = tableStyles.find(handle);
+    if (!requireDictionary) {
+        const auto detailViewStyle = detailViewStyles.find(handle);
+        if (detailViewStyle != detailViewStyles.end()) {
+            GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, Phase::Enter, 0};
+            frame.detailViewStyle = detailViewStyle->second;
+            frames.push_back(frame);
+            return true;
+        }
+        const auto sectionViewStyle = sectionViewStyles.find(handle);
+        if (sectionViewStyle != sectionViewStyles.end()) {
+            GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, Phase::Enter, 0};
+            frame.sectionViewStyle = sectionViewStyle->second;
+            frames.push_back(frame);
+            return true;
+        }
+        const auto plotSettingsTarget = plotSettings.find(handle);
+        if (plotSettingsTarget != plotSettings.end()) {
+            GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, Phase::Enter, 0};
+            frame.plotSettings = plotSettingsTarget->second;
+            frames.push_back(frame);
+            return true;
+        }
+        const auto rasterVariablesTarget = rasterVariables.find(handle);
+        if (rasterVariablesTarget != rasterVariables.end()) {
+            GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, Phase::Enter, 0};
+            frame.rasterVariables = rasterVariablesTarget->second;
+            frames.push_back(frame);
+            return true;
+        }
+        const auto wipeoutVariablesTarget =
+            wipeoutVariables.find(handle);
+        if (wipeoutVariablesTarget != wipeoutVariables.end()) {
+            GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, Phase::Enter, 0};
+            frame.wipeoutVariables = wipeoutVariablesTarget->second;
+            frames.push_back(frame);
+            return true;
+        }
+        const auto sunStudyTarget = sunStudies.find(handle);
+        if (sunStudyTarget != sunStudies.end()) {
+            GraphFrame frame{handle}; frame.sunStudy = sunStudyTarget->second;
+            frames.push_back(frame);
+            return true;
+        }
+        const auto renderSettingsTarget = renderSettings.find(handle);
+        if (renderSettingsTarget != renderSettings.end()) {
+            GraphFrame frame{handle, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, Phase::Enter, 0};
+            frame.renderSettings = renderSettingsTarget->second;
+            frames.push_back(frame);
+            return true;
+        }
+    }
+    if (requireDictionary || tableStyle == tableStyles.end())
+        return reject();
+    frames.push_back({handle, nullptr, nullptr, nullptr, nullptr,
+                      nullptr, tableStyle->second, Phase::Enter, 0});
+    return true;
+}
+
+template<typename GraphState>
+std::uint32_t dx_iface::extensionGraphDictionaryEntryOwner(
+        std::uint32_t handle, std::size_t& matches, GraphState& graphState) {
+    auto& dictionaries = std::get<0>(graphState);
+    auto& dictionariesWithDefault = std::get<2>(graphState);
+    auto& xrecords = std::get<6>(graphState);
+    auto& materials = std::get<7>(graphState);
+    auto& underlayDefinitions = std::get<8>(graphState);
+    auto& associativeRecords = std::get<9>(graphState);
+    auto& dimensionAssociations = std::get<10>(graphState);
     auto& dictionaryVars = std::get<13>(graphState);
     auto& scales = std::get<15>(graphState);
     auto& mlineStyles = std::get<17>(graphState);
@@ -1331,247 +1529,6 @@ bool dx_iface::visitExtensionGraphTarget(
     auto& renderSettings = std::get<34>(graphState);
     auto& blockRepresentationData = std::get<36>(graphState);
     auto& dbColors = std::get<37>(graphState);
-    auto& linetypeHandles = std::get<38>(graphState);
-    auto& groupReferenceHandles = std::get<39>(graphState);
-    auto& imageDefinitionOwners = std::get<40>(graphState);
-    auto& generatedDictionaryOwners = std::get<41>(graphState);
-    auto& blockDelimiterHandles = std::get<42>(graphState);
-    auto& visiting = std::get<43>(graphState);
-    auto& visitedDictionaries = std::get<44>(graphState);
-    auto& visitedDictionariesWithDefault = std::get<45>(graphState);
-    auto& visitedXRecords = std::get<46>(graphState);
-    auto& visitedDictionaryVars = std::get<47>(graphState);
-    auto& visitedScales = std::get<49>(graphState);
-    auto& visitedMLineStyles = std::get<50>(graphState);
-    auto& visitedMLeaderStyles = std::get<51>(graphState);
-    auto& visitedVisualStyles = std::get<52>(graphState);
-    auto& visitedTableStyles = std::get<53>(graphState);
-    auto& visitedDetailViewStyles = std::get<56>(graphState);
-    auto& visitedSectionViewStyles = std::get<57>(graphState);
-    auto& visitedPlotSettings = std::get<58>(graphState);
-    auto& visitedRasterVariables = std::get<59>(graphState);
-    auto& visitedWipeoutVariables = std::get<60>(graphState);
-    auto& visitedSunStudies = std::get<61>(graphState);
-    auto& visitedRenderSettings = std::get<62>(graphState);
-    auto& visitedMaterials = std::get<63>(graphState);
-    auto& visitedDbColors = std::get<64>(graphState);
-    auto& visitedUnderlayDefinitions = std::get<65>(graphState);
-    auto& visitedAssociatives = std::get<66>(graphState);
-    auto& visitedDimensionAssociations = std::get<67>(graphState);
-    auto& selectedLayerStateScaleNodHandle = std::get<68>(graphState);
-    auto& selectedLayerStateScaleDictionaryHandle = std::get<69>(graphState);
-    auto& activeGraphHandle = std::get<71>(graphState);
-    auto& activeGraphSourceHandle = std::get<72>(graphState);
-    auto& activeGraphPhase = std::get<73>(graphState);
-    auto& allowDxfAssociativeTraversal = std::get<74>(graphState);
-    enum class Phase {
-        Enter, ExtensionDictionary, Reactors, AssociativeActions,
-        DefaultEntry, Entries, Leave
-    };
-    struct Frame {
-        std::uint32_t handle;
-        const DRW_Dictionary* dictionary{nullptr};
-        const DRW_XRecord* record{nullptr};
-        const DRW_DictionaryVar* dictionaryVar{nullptr};
-        const DRW_Scale* scale{nullptr};
-        const DRW_VisualStyle* visualStyle{nullptr};
-        const DRW_TableStyle* tableStyle{nullptr};
-        Phase phase{Phase::Enter};
-        std::size_t index{0};
-        const DRW_MLineStyle* mlineStyle{nullptr};
-        const DRW_MLeaderStyle* mleaderStyle{nullptr};
-        const DRW_PlotSettings* plotSettings{nullptr};
-        const DRW_RasterVariables* rasterVariables{nullptr};
-        const DRW_WipeoutVariables* wipeoutVariables{nullptr};
-        const DRW_SunStudy* sunStudy{nullptr};
-        const DRW_RenderSettings* renderSettings{nullptr};
-        const DRW_DictionaryWithDefault* dictionaryWithDefault{nullptr};
-        const DRW_DetailViewStyle* detailViewStyle{nullptr};
-        const DRW_SectionViewStyle* sectionViewStyle{nullptr};
-        const DRW_Material* material{nullptr};
-        const DRW_DbColor* dbColor{nullptr};
-        const DRW_AssociativeObject* associative{nullptr};
-        const DRW_DimensionAssociation* dimensionAssociation{nullptr};
-        const DRW_UnderlayDefinition* underlayDefinition{nullptr};
-    };
-    std::vector<Frame> frames;
-    const auto queueTarget = [&](std::uint32_t handle, bool requireDictionary) {
-        if (activeGraphHandle != 0u
-            && activeGraphHandle != DRW::NoHandle
-            && activeGraphHandle != handle)
-            activeGraphSourceHandle = activeGraphHandle;
-        activeGraphHandle = handle;
-        activeGraphPhase = requireDictionary
-            ? "required dictionary lookup" : "reactor target lookup";
-        const auto underlayDefinition = underlayDefinitions.find(handle);
-        if (!requireDictionary
-            && underlayDefinition != underlayDefinitions.end()) {
-            Frame frame{handle};
-            frame.underlayDefinition = underlayDefinition->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto material = materials.find(handle);
-        if (!requireDictionary && material != materials.end()) {
-            Frame frame{handle}; frame.material = material->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto dbColor = dbColors.find(handle);
-        if (!requireDictionary && dbColor != dbColors.end()) {
-            Frame frame{handle}; frame.dbColor = dbColor->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto associative = associativeRecords.find(handle);
-        if (!requireDictionary
-            && (data->sourceFormat == dx_source_format::DWG
-                || allowDxfAssociativeTraversal)
-            && associative != associativeRecords.end()) {
-            Frame frame{handle};
-            frame.associative = associative->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto dimensionAssociation =
-            dimensionAssociations.find(handle);
-        if (!requireDictionary
-            && dimensionAssociation != dimensionAssociations.end()) {
-            Frame frame{handle};
-            frame.dimensionAssociation =
-                dimensionAssociation->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto dictionaryWithDefault =
-            dictionariesWithDefault.find(handle);
-        if (dictionaryWithDefault != dictionariesWithDefault.end()) {
-            if (requireDictionary)
-                return reject();
-            Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                        nullptr, nullptr, Phase::Enter, 0};
-            frame.dictionaryWithDefault =
-                dictionaryWithDefault->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto dictionary = dictionaries.find(handle);
-        if (dictionary != dictionaries.end()) {
-            if (handle == 0xCu || handle == 0xDu)
-                return reject();
-            frames.push_back({handle, dictionary->second, nullptr, nullptr,
-                              nullptr, nullptr, nullptr, Phase::Enter, 0});
-            return true;
-        }
-        const auto record = xrecords.find(handle);
-        if (record != xrecords.end()) {
-            if (requireDictionary)
-                return reject();
-            frames.push_back({handle, nullptr, record->second, nullptr,
-                              nullptr, nullptr, nullptr, Phase::Enter, 0});
-            return true;
-        }
-        const auto dictionaryVar = dictionaryVars.find(handle);
-        if (!requireDictionary && dictionaryVar != dictionaryVars.end()) {
-            frames.push_back({handle, nullptr, nullptr,
-                              dictionaryVar->second, nullptr, nullptr, nullptr,
-                              Phase::Enter, 0});
-            return true;
-        }
-        const auto scale = scales.find(handle);
-        if (!requireDictionary && scale != scales.end()) {
-            frames.push_back({handle, nullptr, nullptr, nullptr,
-                              scale->second, nullptr, nullptr,
-                              Phase::Enter, 0});
-            return true;
-        }
-        const auto mlineStyle = mlineStyles.find(handle);
-        if (!requireDictionary && mlineStyle != mlineStyles.end()) {
-            Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                        nullptr, nullptr, Phase::Enter, 0};
-            frame.mlineStyle = mlineStyle->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto mleaderStyle = mleaderStyles.find(handle);
-        if (!requireDictionary && mleaderStyle != mleaderStyles.end()) {
-            Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                        nullptr, nullptr, Phase::Enter, 0};
-            frame.mleaderStyle = mleaderStyle->second;
-            frames.push_back(frame);
-            return true;
-        }
-        const auto visualStyle = visualStyles.find(handle);
-        if (!requireDictionary && visualStyle != visualStyles.end()) {
-            frames.push_back({handle, nullptr, nullptr, nullptr,
-                              nullptr, visualStyle->second, nullptr,
-                              Phase::Enter, 0});
-            return true;
-        }
-        const auto tableStyle = tableStyles.find(handle);
-        if (!requireDictionary) {
-            const auto detailViewStyle = detailViewStyles.find(handle);
-            if (detailViewStyle != detailViewStyles.end()) {
-                Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, Phase::Enter, 0};
-                frame.detailViewStyle = detailViewStyle->second;
-                frames.push_back(frame);
-                return true;
-            }
-            const auto sectionViewStyle = sectionViewStyles.find(handle);
-            if (sectionViewStyle != sectionViewStyles.end()) {
-                Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, Phase::Enter, 0};
-                frame.sectionViewStyle = sectionViewStyle->second;
-                frames.push_back(frame);
-                return true;
-            }
-            const auto plotSettingsTarget = plotSettings.find(handle);
-            if (plotSettingsTarget != plotSettings.end()) {
-                Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, Phase::Enter, 0};
-                frame.plotSettings = plotSettingsTarget->second;
-                frames.push_back(frame);
-                return true;
-            }
-            const auto rasterVariablesTarget = rasterVariables.find(handle);
-            if (rasterVariablesTarget != rasterVariables.end()) {
-                Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, Phase::Enter, 0};
-                frame.rasterVariables = rasterVariablesTarget->second;
-                frames.push_back(frame);
-                return true;
-            }
-            const auto wipeoutVariablesTarget =
-                wipeoutVariables.find(handle);
-            if (wipeoutVariablesTarget != wipeoutVariables.end()) {
-                Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, Phase::Enter, 0};
-                frame.wipeoutVariables = wipeoutVariablesTarget->second;
-                frames.push_back(frame);
-                return true;
-            }
-            const auto sunStudyTarget = sunStudies.find(handle);
-            if (sunStudyTarget != sunStudies.end()) {
-                Frame frame{handle}; frame.sunStudy = sunStudyTarget->second;
-                frames.push_back(frame);
-                return true;
-            }
-            const auto renderSettingsTarget = renderSettings.find(handle);
-            if (renderSettingsTarget != renderSettings.end()) {
-                Frame frame{handle, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, Phase::Enter, 0};
-                frame.renderSettings = renderSettingsTarget->second;
-                frames.push_back(frame);
-                return true;
-            }
-        }
-        if (requireDictionary || tableStyle == tableStyles.end())
-            return reject();
-        frames.push_back({handle, nullptr, nullptr, nullptr, nullptr,
-                          nullptr, tableStyle->second, Phase::Enter, 0});
-        return true;
-    };
     const auto findDictionaryEntryTargetOwner =
         [&](std::uint32_t handle, std::size_t& matches) {
             std::uint32_t owner = DRW::NoHandle;
@@ -1606,6 +1563,224 @@ bool dx_iface::visitExtensionGraphTarget(
             addOwner(blockRepresentationData);
             addOwner(underlayDefinitions);
             return owner;
+        };
+
+    return findDictionaryEntryTargetOwner(handle, matches);
+}
+
+template<typename GraphFrame, typename GraphState, typename Reject,
+         typename ExamineEdge, typename QueueTarget>
+bool dx_iface::processExtensionGraphAssociativeActions(
+        dx_data* data, GraphFrame& frame, GraphState& graphState,
+        Reject&& reject, ExamineEdge&& examineEdge, QueueTarget&& queueTarget) {
+    using Phase = decltype(frame.phase);
+    auto& dynamicBlockObjectsByHandle = std::get<11>(graphState);
+    auto& visiting = std::get<43>(graphState);
+    auto& visitedAssociatives = std::get<66>(graphState);
+    if (frame.associative == nullptr) {
+        frame.index = 0;
+        frame.phase = Phase::DefaultEntry;
+        return true;
+    }
+    if (layoutSymbolKey(frame.associative->m_recordName)
+            == "ACDBASSOCNETWORK"
+        && frame.index
+            < frame.associative->m_actions.size()) {
+        const std::uint32_t actionHandle =
+            frame.associative->m_actions[frame.index++]
+                .m_handle;
+        if (m_selectedDwgAssociativeSource == data
+            && frame.associative->handle
+                == m_selectedDwgAssociativeRootHandle
+            && m_selectedDwgAssociativeChildDictionaries
+                .count(actionHandle) == 0u)
+            return true;
+        if (!examineEdge())
+            return false;
+        if (visiting.count(actionHandle) == 0u
+            && visitedAssociatives.count(actionHandle) == 0u
+            && !queueTarget(actionHandle, false))
+            return false;
+        return true;
+    }
+    if (layoutSymbolKey(frame.associative->m_recordName)
+            == "ACDBASSOC2DCONSTRAINTGROUP"
+        && frame.index
+            < frame.associative
+                   ->m_constraintActions.size()) {
+        const std::uint32_t actionHandle =
+            frame.associative->m_constraintActions[
+                frame.index++];
+        if (!examineEdge())
+            return false;
+        if (visiting.count(actionHandle) == 0u
+            && visitedAssociatives.count(actionHandle) == 0u
+            && !queueTarget(actionHandle, false))
+            return false;
+        return true;
+    }
+    if (layoutSymbolKey(frame.associative->m_recordName)
+            == "ACDBASSOCVARIABLE"
+        && frame.index
+            < frame.associative
+                   ->m_variableOwnedDependencies.size()) {
+        const std::uint32_t dependencyHandle =
+            frame.associative->m_variableOwnedDependencies[
+                frame.index++].m_handle;
+        if (!examineEdge())
+            return false;
+        if (visiting.count(dependencyHandle) == 0u
+            && visitedAssociatives.count(dependencyHandle) == 0u
+            && !queueTarget(dependencyHandle, false))
+            return false;
+        return true;
+    }
+    if (layoutSymbolKey(frame.associative->m_recordName)
+            == "ACDBASSOCDEPENDENCY"
+        && frame.index == 0u) {
+        const std::uint32_t bodyHandle =
+            frame.associative->m_dependencyBodyHandle;
+        ++frame.index;
+        if (bodyHandle == 0u
+            || bodyHandle == DRW::NoHandle
+            || !examineEdge())
+            return reject(
+                ExtensionGraphFailure::InvalidGraph,
+                "ACDBASSOCDEPENDENCY dimension body is not reachable in the selected graph");
+        const auto dynamicBody =
+            dynamicBlockObjectsByHandle.find(bodyHandle);
+        if (dynamicBody
+            != dynamicBlockObjectsByHandle.end()) {
+            if (dynamicBody->second->m_kind
+                    != DRW_DynamicBlockObject::Kind::ParameterDependencyBody
+                || dynamicBody->second->parentHandle
+                    != frame.associative->handle
+                || !dynamicBody->second->m_bodyFullyDecoded)
+                return reject(
+                    ExtensionGraphFailure::InvalidGraph,
+                    "ACDBASSOCDEPENDENCY dynamic body has the wrong type, owner, or decode state");
+            // Dynamic-block dependency bodies are captured and
+            // emitted by the dynamic-block graph-set route.
+            // They are not associative records and must not be
+            // queued through this associative-only DFS.
+            return true;
+        }
+        if (visiting.count(bodyHandle) == 0u
+            && visitedAssociatives.count(bodyHandle) == 0u
+            && !queueTarget(bodyHandle, false))
+            return reject(
+                ExtensionGraphFailure::InvalidGraph,
+                "ACDBASSOCDEPENDENCY dimension body is not reachable in the selected graph");
+        return true;
+    }
+    if (layoutSymbolKey(frame.associative->m_recordName)
+            == "ACDBASSOCVALUEDEPENDENCY"
+        && frame.index < 3u) {
+        const DRW_AssociativeObject& dependency =
+            *frame.associative;
+        const std::uint32_t targetHandle =
+            frame.index == 0u
+                ? dependency.m_dependencyHandle
+                : frame.index == 1u
+                    ? dependency.m_readDependencyHandle
+                    : dependency.m_dependencyNodeHandle;
+        ++frame.index;
+        if (targetHandle == 0u)
+            return true;
+        if (!examineEdge())
+            return false;
+        if (visiting.count(targetHandle) == 0u
+            && visitedAssociatives.count(targetHandle) == 0u
+            && !queueTarget(targetHandle, false))
+            return false;
+        return true;
+    }
+    frame.index = 0;
+    frame.phase = Phase::DefaultEntry;
+    return true;
+}
+
+template<typename GraphState, typename Reject, typename ExamineEdge,
+         typename PreflightEdgeCandidateCount,
+         typename ExamineXRecordPayloadSlot>
+bool dx_iface::visitExtensionGraphTarget(
+        dx_data* data, std::uint32_t handle, bool requireDictionary,
+        GraphState& graphState, Reject&& reject,
+        ExamineEdge&& examineEdge,
+        PreflightEdgeCandidateCount&& preflightEdgeCandidateCount,
+        ExamineXRecordPayloadSlot&& examineXRecordPayloadSlot) {
+    auto& dictionaries = std::get<0>(graphState);
+    auto& placeholders = std::get<3>(graphState);
+    auto& rawPlaceholders = std::get<5>(graphState);
+    auto& linetypeHandles = std::get<38>(graphState);
+    auto& groupReferenceHandles = std::get<39>(graphState);
+    auto& imageDefinitionOwners = std::get<40>(graphState);
+    auto& generatedDictionaryOwners = std::get<41>(graphState);
+    auto& blockDelimiterHandles = std::get<42>(graphState);
+    auto& visiting = std::get<43>(graphState);
+    auto& visitedDictionaries = std::get<44>(graphState);
+    auto& visitedDictionariesWithDefault = std::get<45>(graphState);
+    auto& visitedXRecords = std::get<46>(graphState);
+    auto& visitedDictionaryVars = std::get<47>(graphState);
+    auto& visitedScales = std::get<49>(graphState);
+    auto& visitedMLineStyles = std::get<50>(graphState);
+    auto& visitedMLeaderStyles = std::get<51>(graphState);
+    auto& visitedVisualStyles = std::get<52>(graphState);
+    auto& visitedTableStyles = std::get<53>(graphState);
+    auto& visitedDetailViewStyles = std::get<56>(graphState);
+    auto& visitedSectionViewStyles = std::get<57>(graphState);
+    auto& visitedPlotSettings = std::get<58>(graphState);
+    auto& visitedRasterVariables = std::get<59>(graphState);
+    auto& visitedWipeoutVariables = std::get<60>(graphState);
+    auto& visitedSunStudies = std::get<61>(graphState);
+    auto& visitedRenderSettings = std::get<62>(graphState);
+    auto& visitedMaterials = std::get<63>(graphState);
+    auto& visitedDbColors = std::get<64>(graphState);
+    auto& visitedUnderlayDefinitions = std::get<65>(graphState);
+    auto& visitedAssociatives = std::get<66>(graphState);
+    auto& visitedDimensionAssociations = std::get<67>(graphState);
+    auto& selectedLayerStateScaleNodHandle = std::get<68>(graphState);
+    auto& selectedLayerStateScaleDictionaryHandle = std::get<69>(graphState);
+    auto& activeGraphHandle = std::get<71>(graphState);
+    auto& activeGraphPhase = std::get<73>(graphState);
+    enum class Phase {
+        Enter, ExtensionDictionary, Reactors, AssociativeActions,
+        DefaultEntry, Entries, Leave
+    };
+    struct Frame {
+        std::uint32_t handle;
+        const DRW_Dictionary* dictionary{nullptr};
+        const DRW_XRecord* record{nullptr};
+        const DRW_DictionaryVar* dictionaryVar{nullptr};
+        const DRW_Scale* scale{nullptr};
+        const DRW_VisualStyle* visualStyle{nullptr};
+        const DRW_TableStyle* tableStyle{nullptr};
+        Phase phase{Phase::Enter};
+        std::size_t index{0};
+        const DRW_MLineStyle* mlineStyle{nullptr};
+        const DRW_MLeaderStyle* mleaderStyle{nullptr};
+        const DRW_PlotSettings* plotSettings{nullptr};
+        const DRW_RasterVariables* rasterVariables{nullptr};
+        const DRW_WipeoutVariables* wipeoutVariables{nullptr};
+        const DRW_SunStudy* sunStudy{nullptr};
+        const DRW_RenderSettings* renderSettings{nullptr};
+        const DRW_DictionaryWithDefault* dictionaryWithDefault{nullptr};
+        const DRW_DetailViewStyle* detailViewStyle{nullptr};
+        const DRW_SectionViewStyle* sectionViewStyle{nullptr};
+        const DRW_Material* material{nullptr};
+        const DRW_DbColor* dbColor{nullptr};
+        const DRW_AssociativeObject* associative{nullptr};
+        const DRW_DimensionAssociation* dimensionAssociation{nullptr};
+        const DRW_UnderlayDefinition* underlayDefinition{nullptr};
+    };
+    std::vector<Frame> frames;
+    const auto queueTarget = [&](std::uint32_t target, bool required) {
+        return queueExtensionGraphTarget(data, target, required, frames,
+                                         graphState, reject);
+    };
+    const auto findDictionaryEntryTargetOwner =
+        [&](std::uint32_t target, std::size_t& matches) {
+            return extensionGraphDictionaryEntryOwner(target, matches, graphState);
         };
 
     activeGraphPhase = "target queueing";
@@ -1761,126 +1936,9 @@ bool dx_iface::visitExtensionGraphTarget(
             }
             break;
         case Phase::AssociativeActions:
-            if (frame.associative == nullptr) {
-                frame.index = 0;
-                frame.phase = Phase::DefaultEntry;
-                break;
-            }
-            if (layoutSymbolKey(frame.associative->m_recordName)
-                    == "ACDBASSOCNETWORK"
-                && frame.index
-                    < frame.associative->m_actions.size()) {
-                const std::uint32_t actionHandle =
-                    frame.associative->m_actions[frame.index++]
-                        .m_handle;
-                if (m_selectedDwgAssociativeSource == data
-                    && frame.associative->handle
-                        == m_selectedDwgAssociativeRootHandle
-                    && m_selectedDwgAssociativeChildDictionaries
-                        .count(actionHandle) == 0u)
-                    break;
-                if (!examineEdge())
-                    return false;
-                if (visiting.count(actionHandle) == 0u
-                    && visitedAssociatives.count(actionHandle) == 0u
-                    && !queueTarget(actionHandle, false))
-                    return false;
-                break;
-            }
-            if (layoutSymbolKey(frame.associative->m_recordName)
-                    == "ACDBASSOC2DCONSTRAINTGROUP"
-                && frame.index
-                    < frame.associative
-                           ->m_constraintActions.size()) {
-                const std::uint32_t actionHandle =
-                    frame.associative->m_constraintActions[
-                        frame.index++];
-                if (!examineEdge())
-                    return false;
-                if (visiting.count(actionHandle) == 0u
-                    && visitedAssociatives.count(actionHandle) == 0u
-                    && !queueTarget(actionHandle, false))
-                    return false;
-                break;
-            }
-            if (layoutSymbolKey(frame.associative->m_recordName)
-                    == "ACDBASSOCVARIABLE"
-                && frame.index
-                    < frame.associative
-                           ->m_variableOwnedDependencies.size()) {
-                const std::uint32_t dependencyHandle =
-                    frame.associative->m_variableOwnedDependencies[
-                        frame.index++].m_handle;
-                if (!examineEdge())
-                    return false;
-                if (visiting.count(dependencyHandle) == 0u
-                    && visitedAssociatives.count(dependencyHandle) == 0u
-                    && !queueTarget(dependencyHandle, false))
-                    return false;
-                break;
-            }
-            if (layoutSymbolKey(frame.associative->m_recordName)
-                    == "ACDBASSOCDEPENDENCY"
-                && frame.index == 0u) {
-                const std::uint32_t bodyHandle =
-                    frame.associative->m_dependencyBodyHandle;
-                ++frame.index;
-                if (bodyHandle == 0u
-                    || bodyHandle == DRW::NoHandle
-                    || !examineEdge())
-                    return reject(
-                        ExtensionGraphFailure::InvalidGraph,
-                        "ACDBASSOCDEPENDENCY dimension body is not reachable in the selected graph");
-                const auto dynamicBody =
-                    dynamicBlockObjectsByHandle.find(bodyHandle);
-                if (dynamicBody
-                    != dynamicBlockObjectsByHandle.end()) {
-                    if (dynamicBody->second->m_kind
-                            != DRW_DynamicBlockObject::Kind::ParameterDependencyBody
-                        || dynamicBody->second->parentHandle
-                            != frame.associative->handle
-                        || !dynamicBody->second->m_bodyFullyDecoded)
-                        return reject(
-                            ExtensionGraphFailure::InvalidGraph,
-                            "ACDBASSOCDEPENDENCY dynamic body has the wrong type, owner, or decode state");
-                    // Dynamic-block dependency bodies are captured and
-                    // emitted by the dynamic-block graph-set route.
-                    // They are not associative records and must not be
-                    // queued through this associative-only DFS.
-                    break;
-                }
-                if (visiting.count(bodyHandle) == 0u
-                    && visitedAssociatives.count(bodyHandle) == 0u
-                    && !queueTarget(bodyHandle, false))
-                    return reject(
-                        ExtensionGraphFailure::InvalidGraph,
-                        "ACDBASSOCDEPENDENCY dimension body is not reachable in the selected graph");
-                break;
-            }
-            if (layoutSymbolKey(frame.associative->m_recordName)
-                    == "ACDBASSOCVALUEDEPENDENCY"
-                && frame.index < 3u) {
-                const DRW_AssociativeObject& dependency =
-                    *frame.associative;
-                const std::uint32_t targetHandle =
-                    frame.index == 0u
-                        ? dependency.m_dependencyHandle
-                        : frame.index == 1u
-                            ? dependency.m_readDependencyHandle
-                            : dependency.m_dependencyNodeHandle;
-                ++frame.index;
-                if (targetHandle == 0u)
-                    break;
-                if (!examineEdge())
-                    return false;
-                if (visiting.count(targetHandle) == 0u
-                    && visitedAssociatives.count(targetHandle) == 0u
-                    && !queueTarget(targetHandle, false))
-                    return false;
-                break;
-            }
-            frame.index = 0;
-            frame.phase = Phase::DefaultEntry;
+            if (!processExtensionGraphAssociativeActions(
+                    data, frame, graphState, reject, examineEdge, queueTarget))
+                return false;
             break;
         case Phase::DefaultEntry:
             if (frame.dictionaryWithDefault != nullptr) {
