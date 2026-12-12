@@ -1,3 +1,7 @@
+refactored: reportOpaqueSourceIdentity
+refactored: reportOpaqueTypedObjects
+refactored: reportOpaqueStyleObjects
+refactored: opaqueDwgSourceInventory
 source: tests/dwg2dxf_adapter_tests.cpp
 refactored: emitDynamicCensusObjects
 refactored: emitDynamicCensusTargets

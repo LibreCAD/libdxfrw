@@ -51,25 +51,7 @@
 #include <utility>
 #include <vector>
 namespace {
-bool opaqueDwgSourceInventory(const std::string& sourcePath) {
-    struct SortEntsSpanCaptureScope {
-        SortEntsSpanCaptureScope() {
-            DRW::setSortEntsSpanDiagnostic(true);
-        }
-        ~SortEntsSpanCaptureScope() {
-            DRW::setSortEntsSpanDiagnostic(false);
-        }
-    } spanCaptureScope;
-    dx_data data;
-    dx_iface importer;
-  if (!importer.fileImport(sourcePath, &data, false) ||
-      data.sourceFormat != dx_source_format::DWG ||
-      (data.sourceVersion != DRW::AC1021 &&
-       data.sourceVersion != DRW::AC1027) ||
-      !data.hasCompleteOpaqueDwgSourceCapture()) {
-        std::cerr << "opaque DWG inventory: source import/capture incomplete\n";
-        return false;
-    }
+void reportOpaqueSourceIdentity(dx_data& data) {
   const char *versionName =
       data.sourceVersion == DRW::AC1021 ? "AC1021" : "AC1027";
   std::cout
@@ -124,9 +106,9 @@ bool opaqueDwgSourceInventory(const std::string& sourcePath) {
             << " layers=" << data.layers.size()
             << " dimStyles=" << data.dimStyles.size()
             << " vports=" << data.VPorts.size() << '\n';
-  if (!reportOpaqueScaleAndDictionaryInventory(data)
-      || !reportOpaqueLayoutRasterAndMlineInventory(data))
-    return false;
+}
+
+bool reportOpaqueTypedObjects(dx_data& data) {
   for (const DRW_AcDbPlaceholder& placeholder : data.placeholders) {
     const DRW_UnsupportedObject* rawFrame =
         DxIfaceStandardDwgCaptureTestAccess::opaqueSourceFrame(
@@ -353,6 +335,10 @@ bool opaqueDwgSourceInventory(const std::string& sourcePath) {
                  " xdict=0 bodyHandleFields=0"
                  " bodyReferenceRule=LIBREDWG-dwg2.spec-SUN\n";
   }
+  return true;
+}
+
+bool reportOpaqueStyleObjects(dx_data& data) {
   for (const DRW_TableStyle &style : data.tableStyles) {
     std::cout << " typedBodyFrame type=TABLESTYLE handle=" << style.handle
               << " rows=" << style.m_rowStyles.size()
@@ -639,6 +625,34 @@ bool opaqueDwgSourceInventory(const std::string& sourcePath) {
                 << " role=textStyle target=" << style.textStyleHandle.ref
                 << '\n';
   }
+  return true;
+}
+
+bool opaqueDwgSourceInventory(const std::string& sourcePath) {
+    struct SortEntsSpanCaptureScope {
+        SortEntsSpanCaptureScope() {
+            DRW::setSortEntsSpanDiagnostic(true);
+        }
+        ~SortEntsSpanCaptureScope() {
+            DRW::setSortEntsSpanDiagnostic(false);
+        }
+    } spanCaptureScope;
+    dx_data data;
+    dx_iface importer;
+  if (!importer.fileImport(sourcePath, &data, false) ||
+      data.sourceFormat != dx_source_format::DWG ||
+      (data.sourceVersion != DRW::AC1021 &&
+       data.sourceVersion != DRW::AC1027) ||
+      !data.hasCompleteOpaqueDwgSourceCapture()) {
+        std::cerr << "opaque DWG inventory: source import/capture incomplete\n";
+        return false;
+    }
+  reportOpaqueSourceIdentity(data);
+  if (!reportOpaqueScaleAndDictionaryInventory(data)
+      || !reportOpaqueLayoutRasterAndMlineInventory(data))
+    return false;
+  if (!reportOpaqueTypedObjects(data) || !reportOpaqueStyleObjects(data))
+    return false;
   const auto reportHandle = [](std::uint32_t owner, const char *role,
                                std::uint32_t target) {
     if (target != 0u)
