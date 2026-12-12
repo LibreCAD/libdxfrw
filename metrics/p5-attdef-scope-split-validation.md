@@ -28,8 +28,8 @@ and 8 refusal/retry cases and fail on the first binary case with the format
 error. A fixture-only mutant leaves the APPID provider present for the first
 ASCII refusal case; the extracted selector rejects that mutant. The clean
 selector rerun again completes ASCII and fails the first binary case. These
-selectors used the copied normal build adapter object and libraries; neither
-binary-profile completion nor sanitizer coverage of the helper is established.
+selectors used the copied normal build adapter object and libraries.
+Binary-profile completion is not established; see the sanitizer selector below.
 
 ## Isolated XDICTIONARY-chain matrices
 
@@ -55,5 +55,20 @@ SHA-256 of the scratch evidence (paths relative to that directory):
 - `restored-run.log`: `d0c49059238775a7a28a000c8109659a1d2b5915caa04cfa52cca973a8123ff1`
 
 These negative controls demonstrate the corresponding ASCII refusal checks
-react to a changed fixture. They do not prove binary-profile behavior, ASan
-coverage of the moved phases, or production-reader correctness.
+react to a changed fixture. They do not prove binary-profile behavior,
+binary-profile sanitizer coverage, or production-reader correctness.
+
+## Follow-up: isolated sanitizer selectors
+
+The extracted APPID and XDICTIONARY-chain scratch selectors were separately
+compiled with Debug ASan/UBSan and linked against copied instrumented adapter
+and library objects. With a distinct temporary directory, the APPID selector
+reached the first binary case after its ASCII matrices; the chain selector
+reported completion of its 3, 6, 4 and 2 ASCII matrices. Both then failed at
+the same binary import error as the normal selectors, without a sanitizer
+diagnostic. These are instrumented scratch selectors, not passing registered
+CTests; their binary profiles remain blocked. The temporary output logs are
+`/private/tmp/pr106-attdef-asan-evidence/appid.log` (SHA-256
+`67d073c86eee041dc13a2ebe810f48d4cdc3fb98ebc93a1128048744588b2e73`)
+and `chain.log` (SHA-256
+`d1350a64b8a7a77e7f75fae31e7bf2def35d4d694d6e2b27c9e8c0e405cdaf88`).
