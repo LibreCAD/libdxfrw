@@ -217,10 +217,32 @@ bool exercisePointAlpha(const std::filesystem::path& path, bool binary) {
             if (!output.write(&writer, DRW::AC1024, binary) || !writer.ok || !check(inherited)) return false;
         }
     }
-    // An unrelated LINE is not subjected to the POINT-only guard.
+    // LINE has its own legacy alpha refusal and supported-version carrier.
     DRW_Line line; line.secPoint = {3., 0., 0.}; line.transparency = 0x03000080;
+    class LineAlphaReader : public LC3CompatCheck {
+    public:
+        void addLine(const DRW_Line& value) override {
+            ++count; alpha = value.transparency; valid = value.secPoint.x == 3.;
+        }
+        unsigned count = 0u;
+        int alpha = -2;
+        bool valid = false;
+    };
+    const auto checkLine = [&](int expected) {
+        dxfRW input(path.string().c_str()); LineAlphaReader reader;
+        return input.read(&reader, false) && reader.count == 1u
+            && reader.valid && reader.alpha == expected;
+    };
+    { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << "sentinel"; }
     writer.entity = &line; writer.entry = Entry::Line; writer.ok = false;
-    return output.write(&writer, DRW::AC1015, binary) && writer.ok;
+    if (output.write(&writer, DRW::AC1015, binary) || writer.ok
+        || contents(path) != "sentinel") return false;
+    line.transparency = 0; writer.ok = false;
+    if (!output.write(&writer, DRW::AC1015, binary) || !writer.ok
+        || !checkLine(0)) return false;
+    line.transparency = 0x03000080; writer.ok = false;
+    return output.write(&writer, DRW::AC1018, binary) && writer.ok
+        && checkLine(0x03000080);
 }
 class CircleColorReader : public LC3CompatCheck {
 public:
@@ -267,11 +289,35 @@ bool exerciseCircleColor(const std::filesystem::path& path, bool binary) {
             }
         }
     }
-    // The guard intentionally applies only to CIRCLE, not its ARC subclass.
+    // ARC has its own legacy truecolor refusal even through CIRCLE dispatch.
     DRW_Arc arc; arc.basePoint = circle.basePoint; arc.radious = circle.radious;
     arc.endangle = 1.; arc.color = 3; arc.color24 = 0x336699;
+    class ArcReader : public LC3CompatCheck {
+    public:
+        void addArc(const DRW_Arc& value) override {
+            ++count; color = value.color24;
+            valid = value.basePoint.x == 1. && value.basePoint.y == 2.
+                && value.radious == 4. && std::fabs(value.endangle - 1.) < 1e-10;
+        }
+        unsigned count = 0u;
+        int color = -2;
+        bool valid = false;
+    };
+    const auto checkArc = [&](int expected) {
+        dxfRW input(path.string().c_str()); ArcReader reader;
+        return input.read(&reader, false) && reader.count == 1u
+            && reader.valid && reader.color == expected;
+    };
+    { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << "sentinel"; }
     writer.entity = &arc; writer.entry = Entry::Circle; writer.ok = false;
-    return output.write(&writer, DRW::AC1015, binary) && writer.ok;
+    if (output.write(&writer, DRW::AC1015, binary) || writer.ok
+        || contents(path) != "sentinel") return false;
+    arc.color24 = -1; writer.ok = false;
+    if (!output.write(&writer, DRW::AC1015, binary) || !writer.ok
+        || !checkArc(-1)) return false;
+    arc.color24 = 0x336699; writer.ok = false;
+    return output.write(&writer, DRW::AC1018, binary) && writer.ok
+        && checkArc(0x336699);
 }
 bool exercise(const std::filesystem::path& path, bool binary) {
     dxfRW output(path.string().c_str());
