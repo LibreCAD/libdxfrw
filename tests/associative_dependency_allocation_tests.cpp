@@ -11,7 +11,7 @@
 #include <new>
 #include <string>
 
-#include "support/objects_allocation_failure.h"
+#include "support/objects_tracked_emission_fixture.h"
 
 namespace {
 
@@ -107,23 +107,7 @@ public:
             if (emitted && profile == DependencyProfile::Base)
                 emitted = output.writeAssociativeDependencyBody(&body);
         };
-        if (failAt < 0) {
-            emit();
-            return;
-        }
-        const auto before = failedAllocations;
-        try {
-            AllocationFailure failure(failAt);
-            emit();
-            reached = failedAllocations != before
-                ? static_cast<long>(failedAllocations - before)
-                : failAt - allocationsBeforeFailure;
-        } catch (const std::bad_alloc&) {
-            reached = failedAllocations != before
-                ? static_cast<long>(failedAllocations - before)
-                : failAt - allocationsBeforeFailure;
-            throw;
-        }
+        runTrackedObjectsEmission(emit, failAt, reached);
     }
 
     bool finalizeDxfWrite() override { return emitted; }
