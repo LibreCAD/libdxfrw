@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "support/table_allocation_failure.h"
+#include "support/table_allocation_io_fixture.h"
 
 namespace {
 DRW_LType makeLType() {
@@ -114,7 +115,7 @@ public:
     bool accepted = false;
 };
 
-bool readBytes(const std::filesystem::path& path, std::string& bytes);
+using table_allocation_fixture::readBytes;
 
 class CanonicalLTypeExport final : public LC3CompatCheck {
 public:
@@ -405,31 +406,13 @@ public:
     std::vector<DRW_LType> lineTypes;
 };
 
-const char* versionCode(DRW::Version version) {
-    switch (version) {
-    case DRW::AC1014: return "AC1014";
-    case DRW::AC1015: return "AC1015";
-    case DRW::AC1018: return "AC1018";
-    case DRW::AC1021: return "AC1021";
-    case DRW::AC1024: return "AC1024";
-    case DRW::AC1027: return "AC1027";
-    case DRW::AC1032: return "AC1032";
-    default: return "unknown";
-    }
-}
+using table_allocation_fixture::versionCode;
 
 constexpr std::array<DRW::Version, 7> ltypeVersions{{
     DRW::AC1014, DRW::AC1015, DRW::AC1018, DRW::AC1021,
     DRW::AC1024, DRW::AC1027, DRW::AC1032}};
 
-bool readBytes(const std::filesystem::path& path, std::string& bytes) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>{input},
-                 std::istreambuf_iterator<char>{});
-    return !input.bad();
-}
+
 
 bool readbackMatches(const std::filesystem::path& path) {
     dxfRW codec(path.string().c_str());
