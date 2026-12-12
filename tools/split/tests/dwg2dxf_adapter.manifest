@@ -31,6 +31,9 @@ refactored: rootMLeaderStyleEnumBooleanStringControls
 refactored: verifyMLeaderStyleStringControls
 refactored: rootMLeaderStyleColorControls
 refactored: verifyMLeaderStyleBlockColorControls
+refactored: tableWriterRoundTrip
+refactored: verifyTableStyleGraphAndFallback
+refactored: verifyTableUnsupportedLinksAndFallback
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath

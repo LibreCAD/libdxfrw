@@ -1146,168 +1146,176 @@ bool tableStyleNestedRawNetRoundTrip(bool binary, std::uint64_t nonce) {
     return true;
 }
 
-bool tableWriterRoundTrip(bool binary) {
-    const auto nonce = std::chrono::steady_clock::now()
-                           .time_since_epoch()
-                           .count();
-    const std::filesystem::path output =
+template<class Nonce>
+bool verifyTableUnsupportedLinksAndFallback(bool binary, Nonce nonce,
+                                             std::error_code& ignored) {
+    // A semantically complete table that references a TABLESTYLE must not be
+    // serialized with a dangling 342 pointer while the style graph is absent.
+    const std::filesystem::path rejected =
         std::filesystem::temp_directory_path()
-        / ("libdxfrw-table-write-" + std::to_string(nonce)
+        / ("libdxfrw-table-write-reject-" + std::to_string(nonce) + ".dxf");
+    dx_data unsupported;
+    dx_iface unsupportedWriter;
+    unsupportedWriter.cData = &unsupported;
+    unsupportedWriter.currentBlock = unsupported.mBlock;
+    DRW_Table styled = makeTextTableControl();
+    styled.handle = 0x510u;
+    styled.m_tableStyleHandle = 0x520u;
+    styled.m_content.m_tableStyleHandle = 0x520u;
+    unsupportedWriter.addTable(styled);
+    if (unsupportedWriter.fileExport(rejected.string(), DRW::AC1027, binary,
+                                     &unsupported, false)
+        || std::filesystem::exists(rejected)) {
+        std::filesystem::remove(rejected, ignored);
+        return fail("TABLE writer accepted an unresolved TABLESTYLE graph");
+    }
+
+    const std::filesystem::path linkedRejected =
+        std::filesystem::temp_directory_path()
+        / ("libdxfrw-table-linked-data-reject-" + std::to_string(nonce)
            + (binary ? "-binary.dxf" : "-ascii.dxf"));
-    if (std::filesystem::exists(output))
-        return fail("generated ACAD_TABLE writer path unexpectedly exists");
+    dx_data linkedData;
+    dx_iface linkedWriter;
+    linkedWriter.cData = &linkedData;
+    linkedWriter.currentBlock = linkedData.mBlock;
+    DRW_Table linkedTable = makeTextTableControl();
+    linkedTable.handle = 0x515u;
+    DRW_TableCell& linkedCell = linkedTable.m_content.m_rows[0].m_cells[0];
+    linkedCell.m_hasLinkedData = true;
+    linkedCell.m_dataLinkHandle = 0xA710u;
+    linkedCell.m_linkedDataRowCount = 2;
+    linkedCell.m_linkedDataColumnCount = 3;
+    linkedCell.m_linkedDataUnknown = 0x55;
+    linkedWriter.addTable(linkedTable);
+    if (linkedWriter.fileExport(linkedRejected.string(), DRW::AC1027, binary,
+                                &linkedData, false)
+        || std::filesystem::exists(linkedRejected)) {
+        std::filesystem::remove(linkedRejected, ignored);
+        return fail("TABLE writer published a table whose DATALINK graph is not represented");
+    }
 
-    const std::filesystem::path fieldRejectedOutput =
-        output.string() + "-field-rejected";
+    const std::filesystem::path fallbackOutput =
+        std::filesystem::temp_directory_path()
+        / ("libdxfrw-table-linked-fallback-" + std::to_string(nonce)
+           + (binary ? "-binary.dxf" : "-ascii.dxf"));
+    dx_data fallbackData;
+    dx_iface fallbackWriter;
+    fallbackWriter.cData = &fallbackData;
+    fallbackWriter.currentBlock = fallbackData.mBlock;
+    DRW_Table incompleteLinkedTable = makeTextTableControl();
+    incompleteLinkedTable.handle = 0x516u;
+    incompleteLinkedTable.m_semanticContentComplete = false;
+    incompleteLinkedTable.proxyGraphics = generatedDwgTableProxyGraphic();
+    incompleteLinkedTable.numProxyGraph = static_cast<int>(
+        incompleteLinkedTable.proxyGraphics.size());
+    DrwEntityEncodeTestAccess::setParsedDwgProxy(
+        incompleteLinkedTable, DRW::AC1027);
+    if (!incompleteLinkedTable.authorizeParsedDwgProxyGraphicsReplay())
+        return fail("could not authorize generated incomplete TABLE proxy cache");
+    DRW_TableCell& incompleteLinkedCell =
+        incompleteLinkedTable.m_content.m_rows[0].m_cells[0];
+    incompleteLinkedCell.m_hasLinkedData = true;
+    incompleteLinkedCell.m_dataLinkHandle = 0xA710u;
+    incompleteLinkedCell.m_linkedDataRowCount = 2;
+    incompleteLinkedCell.m_linkedDataColumnCount = 3;
+    incompleteLinkedCell.m_linkedDataUnknown = 0x55;
+    fallbackWriter.addTable(incompleteLinkedTable);
+    if (!fallbackWriter.fileExport(fallbackOutput.string(), DRW::AC1027,
+                                   binary, &fallbackData, false)) {
+        std::filesystem::remove(fallbackOutput, ignored);
+        return fail("incomplete linked TABLE did not retain the legacy INSERT projection");
+    }
+    dx_data fallbackReadback;
+    dx_iface fallbackReader;
+    const bool fallbackImported = fallbackReader.fileImport(
+        fallbackOutput.string(), &fallbackReadback, false);
+    std::filesystem::remove(fallbackOutput, ignored);
+    const std::size_t retainedInserts = fallbackReadback.mBlock != nullptr
+        ? static_cast<std::size_t>(std::count_if(
+              fallbackReadback.mBlock->ent.begin(),
+              fallbackReadback.mBlock->ent.end(),
+            [&incompleteLinkedTable](const DRW_Entity* entity) {
+                const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
+                return insert != nullptr
+                    && insert->name == incompleteLinkedTable.name;
+            }))
+        : 0u;
+    bool retainedProxyGraphics = false;
+    if (fallbackReadback.mBlock != nullptr) {
+        for (const DRW_Entity* entity : fallbackReadback.mBlock->ent) {
+            const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
+            if (insert != nullptr
+                && insert->name == incompleteLinkedTable.name
+                && insert->proxyGraphics == incompleteLinkedTable.proxyGraphics) {
+                retainedProxyGraphics = true;
+                break;
+            }
+        }
+    }
+    if (!fallbackImported || !fallbackReadback.tables.empty()
+        || retainedInserts != 1u || !retainedProxyGraphics)
+        return fail("incomplete linked TABLE was not downgraded to one readable INSERT fallback: imported="
+            + std::to_string(fallbackImported) + " tables="
+            + std::to_string(fallbackReadback.tables.size()) + " insert="
+            + std::to_string(retainedInserts) + " entities="
+            + std::to_string(fallbackReadback.mBlock != nullptr
+                ? fallbackReadback.mBlock->ent.size() : 0u)
+            + " proxyGraphics=" + std::to_string(retainedProxyGraphics));
+
+    const std::filesystem::path fallbackRejected =
+        std::filesystem::temp_directory_path()
+        / ("libdxfrw-table-linked-fallback-reject-" + std::to_string(nonce)
+           + (binary ? "-binary.dxf" : "-ascii.dxf"));
+    const std::string fallbackSentinel = "prior incomplete TABLE proxy output";
     {
-        std::ofstream sentinel(fieldRejectedOutput,
-            std::ios::binary | std::ios::trunc);
-        if (!sentinel)
-            return fail("could not create FIELD refusal sentinel destination");
-        sentinel << "existing destination";
+        std::ofstream output(fallbackRejected, std::ios::binary | std::ios::trunc);
+        output << fallbackSentinel;
     }
-    dx_data fieldData;
-    dx_iface fieldWriter;
-    fieldWriter.cData = &fieldData;
-    fieldWriter.currentBlock = fieldData.mBlock;
-    DRW_Table fieldTable = makeTextTableControl();
-    fieldTable.m_content.m_fieldHandles = {0x303u};
-    fieldWriter.addTable(fieldTable);
-    const bool fieldAccepted = fieldWriter.fileExport(
-        fieldRejectedOutput.string(), DRW::AC1027, binary, &fieldData, false);
-    std::ifstream fieldSentinel(fieldRejectedOutput, std::ios::binary);
-    const std::string fieldSentinelContents{
-        std::istreambuf_iterator<char>(fieldSentinel),
-        std::istreambuf_iterator<char>()};
-    std::error_code fieldIgnored;
-    std::filesystem::remove(fieldRejectedOutput, fieldIgnored);
-    if (fieldAccepted || fieldSentinelContents != "existing destination")
-        return fail("TABLE FIELD reference was not refused without replacing output");
-
-    dx_data authored;
-    dx_iface writer;
-    writer.cData = &authored;
-    writer.currentBlock = authored.mBlock;
-    DRW_Textstyle tableFont;
-    tableFont.handle = 0x560u;
-    tableFont.name = "TABLE_FONT";
-    authored.textStyles.push_back(tableFont);
-    DRW_Table table = makeTextTableControl();
-    DRW_TableCell& overriddenCell = table.m_content.m_rows[1].m_cells[1];
-    overriddenCell.m_flags = 7;
-    overriddenCell.m_edgeFlags = 5;
-    overriddenCell.m_autoFit = true;
-    overriddenCell.m_textStyleName = "TABLE_FONT";
-    overriddenCell.m_overrideFlags = 0x80u;
-    overriddenCell.m_virtualEdgeFlags = 3;
-    overriddenCell.m_textHeight = 2.5;
-    overriddenCell.m_textAlignment = 5;
-    overriddenCell.m_textColorRgb = 123;
-    overriddenCell.m_fillColorRgb = 456;
-    overriddenCell.m_backgroundEnabled = true;
-    overriddenCell.m_borders[0].m_colorRgb = 321;
-    overriddenCell.m_borders[0].m_lineWeight = 18;
-    overriddenCell.m_borders[0].m_visible = false;
-    writer.addTable(table);
-    DRW_Line suffix;
-    suffix.handle = 0x501u;
-    suffix.basePoint = DRW_Coord(1.0, 2.0, 0.0);
-    suffix.secPoint = DRW_Coord(3.0, 4.0, 0.0);
-    writer.addLine(suffix);
-    if (authored.tables.size() != 1u || authored.mBlock->ent.size() != 2u
-        || !writer.fileExport(output.string(), DRW::AC1027, binary,
-                              &authored, false))
-        return fail("bounded text ACAD_TABLE writer export failed");
-
-    dx_data reread;
-    dx_iface reader;
-    if (!reader.fileImport(output.string(), &reread, false)) {
-        std::error_code ignored;
-        std::filesystem::remove(output, ignored);
-        return fail("could not re-import generated ACAD_TABLE output");
+    if (fallbackWriter.fileExport(
+            fallbackRejected.string(), DRW::AC1024, binary, &fallbackData,
+            false, false, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::Compatible,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved)) {
+        std::filesystem::remove(fallbackRejected, ignored);
+        return fail("incomplete TABLE proxy cache was accepted for another revision");
     }
-    std::error_code ignored;
-    std::filesystem::remove(output, ignored);
-    if (reread.tables.size() != 1u || reread.mBlock == nullptr
-        || reread.mBlock->ent.size() != 2u)
-        return fail("TABLE writer emitted no typed TABLE or duplicated its fallback");
-    const DRW_Table& parsed = reread.tables.front();
-    const auto* fallback =
-        dynamic_cast<const DRW_Insert*>(reread.mBlock->ent.front());
-    const auto* parsedSuffix =
-        dynamic_cast<const DRW_Line*>(*std::next(reread.mBlock->ent.begin()));
-    const std::string parsedText = parsed.m_content.m_rows.size() == 2u
-            && parsed.m_content.m_rows[0].m_cells.size() == 2u
-            && !parsed.m_content.m_rows[0].m_cells[0].m_contents.empty()
-        ? parsed.m_content.m_rows[0].m_cells[0].m_contents.front().m_text
-        : std::string("<missing>");
-    const DRW_TableCell& parsedOverriddenCell =
-        parsed.m_content.m_rows[1].m_cells[1];
-    if (parsed.m_content.m_rows.size() != 2u
-        || parsed.m_content.m_columns.size() != 2u
-        || parsed.m_content.m_mergedRanges.size() != 1u
-        || !parsed.m_content.m_rows[0].m_cells[0].m_isMerged
-        || parsedText != std::string(250, 'T') + "X"
-        || parsed.m_content.m_rows[0].m_cells[1].m_contents.front().m_text != ""
-        || parsedOverriddenCell.m_flags != overriddenCell.m_flags
-        || parsedOverriddenCell.m_edgeFlags != overriddenCell.m_edgeFlags
-        || !parsedOverriddenCell.m_autoFit
-        || parsedOverriddenCell.m_textStyleName != "TABLE_FONT"
-        || parsedOverriddenCell.m_overrideFlags != overriddenCell.m_overrideFlags
-        || parsedOverriddenCell.m_virtualEdgeFlags
-            != overriddenCell.m_virtualEdgeFlags
-        || parsedOverriddenCell.m_textHeight != overriddenCell.m_textHeight
-        || parsedOverriddenCell.m_textAlignment != overriddenCell.m_textAlignment
-        || parsedOverriddenCell.m_textColorRgb != overriddenCell.m_textColorRgb
-        || parsedOverriddenCell.m_fillColorRgb != overriddenCell.m_fillColorRgb
-        || !parsedOverriddenCell.m_backgroundEnabled
-        || parsedOverriddenCell.m_borders[0].m_colorRgb != 321
-        || parsedOverriddenCell.m_borders[0].m_lineWeight != 18
-        || parsedOverriddenCell.m_borders[0].m_visible
-        || std::none_of(reread.textStyles.begin(), reread.textStyles.end(),
-            [](const DRW_Textstyle& style) {
-                return style.name == "TABLE_FONT";
-            })
-        || fallback == nullptr || fallback->eType != DRW::INSERT
-        || fallback->name != "*T500" || parsedSuffix == nullptr
-        || parsedSuffix->handle == 0u || parsedSuffix->secPoint.y != 4.0)
-        return fail("TABLE writer changed cell semantics or the 2D fallback sequence: rows="
-            + std::to_string(parsed.m_content.m_rows.size()) + " columns="
-            + std::to_string(parsed.m_content.m_columns.size()) + " merges="
-            + std::to_string(parsed.m_content.m_mergedRanges.size()) + " text-size="
-            + std::to_string(parsedText.size()) + " fallback="
-            + std::to_string(fallback != nullptr) + " name="
-            + (fallback != nullptr ? fallback->name : std::string("<missing>"))
-            + " suffix=" + std::to_string(parsedSuffix != nullptr)
-            + " suffix-handle="
-            + std::to_string(parsedSuffix != nullptr ? parsedSuffix->handle : 0u));
-
-    for (DRW::Version version : {DRW::AC1018, DRW::AC1021, DRW::AC1024}) {
-        if (!tableWriterVersionRoundTrip(version, binary, nonce))
-            return false;
+    std::ifstream fallbackPreserved(fallbackRejected, std::ios::binary);
+    if (std::string(std::istreambuf_iterator<char>(fallbackPreserved), {})
+        != fallbackSentinel) {
+        std::filesystem::remove(fallbackRejected, ignored);
+        return fail("wrong-revision TABLE proxy refusal replaced its destination");
     }
-    if (!typedDwgTableStyleDxfRoundTrip(binary, nonce))
-        return false;
-    for (const auto& suppression : {
-             std::pair<bool, bool>{false, false},
-             std::pair<bool, bool>{false, true},
-             std::pair<bool, bool>{true, true}}) {
-        if (!tableWriterVersionRoundTrip(
-                DRW::AC1024, binary, nonce + 1u
-                    + static_cast<std::uint64_t>(suppression.first ? 2u : 0u)
-                    + static_cast<std::uint64_t>(suppression.second ? 1u : 0u),
-                suppression.first, suppression.second)
-            || !typedDwgTableStyleDxfRoundTrip(
-                binary, nonce + 5u
-                    + static_cast<std::uint64_t>(suppression.first ? 2u : 0u)
-                    + static_cast<std::uint64_t>(suppression.second ? 1u : 0u),
-                suppression.first, suppression.second)
-            || !typedDwgTableStyleIdentityCollision(binary))
-            return false;
-    }
-    if (!tableBlockCellWriterRoundTrip(binary, nonce))
-        return false;
+    std::filesystem::remove(fallbackRejected, ignored);
+    if (!fallbackWriter.fileExport(
+            fallbackOutput.string(), DRW::AC1027, binary, &fallbackData,
+            false, false, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::Compatible,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved))
+        return fail("same-adapter TABLE proxy retry failed after revision refusal");
+    dx_data fallbackRetryReadback;
+    dx_iface fallbackRetryReader;
+    if (!fallbackRetryReader.fileImport(
+            fallbackOutput.string(), &fallbackRetryReadback, false)
+        || !fallbackRetryReadback.tables.empty()
+        || fallbackRetryReadback.mBlock == nullptr
+        || std::count_if(
+               fallbackRetryReadback.mBlock->ent.cbegin(),
+               fallbackRetryReadback.mBlock->ent.cend(),
+               [&incompleteLinkedTable](const DRW_Entity* entity) {
+                   const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
+                   return insert != nullptr
+                       && insert->name == incompleteLinkedTable.name
+                       && insert->proxyGraphics
+                           == incompleteLinkedTable.proxyGraphics;
+               }) != 1)
+        return fail("same-adapter TABLE proxy retry lost exact INSERT fallback bytes");
+    std::filesystem::remove(fallbackOutput, ignored);
+    return true;
+}
 
+template<class Nonce>
+bool verifyTableStyleGraphAndFallback(bool binary, Nonce nonce,
+                                      std::error_code& ignored) {
     // Keep the table's style reference closed through NOD -> style dictionary
     // -> typed/raw TABLESTYLE records. Use a generated file in the temp folder;
     // no fixture is added to the repository.
@@ -1657,168 +1665,172 @@ bool tableWriterRoundTrip(bool binary) {
         return fail("TABLE writer published a cell with an unresolved text style");
     }
 
-    // A semantically complete table that references a TABLESTYLE must not be
-    // serialized with a dangling 342 pointer while the style graph is absent.
-    const std::filesystem::path rejected =
-        std::filesystem::temp_directory_path()
-        / ("libdxfrw-table-write-reject-" + std::to_string(nonce) + ".dxf");
-    dx_data unsupported;
-    dx_iface unsupportedWriter;
-    unsupportedWriter.cData = &unsupported;
-    unsupportedWriter.currentBlock = unsupported.mBlock;
-    DRW_Table styled = makeTextTableControl();
-    styled.handle = 0x510u;
-    styled.m_tableStyleHandle = 0x520u;
-    styled.m_content.m_tableStyleHandle = 0x520u;
-    unsupportedWriter.addTable(styled);
-    if (unsupportedWriter.fileExport(rejected.string(), DRW::AC1027, binary,
-                                     &unsupported, false)
-        || std::filesystem::exists(rejected)) {
-        std::filesystem::remove(rejected, ignored);
-        return fail("TABLE writer accepted an unresolved TABLESTYLE graph");
-    }
+    return verifyTableUnsupportedLinksAndFallback(binary, nonce, ignored);
+}
 
-    const std::filesystem::path linkedRejected =
+bool tableWriterRoundTrip(bool binary) {
+    const auto nonce = std::chrono::steady_clock::now()
+                           .time_since_epoch()
+                           .count();
+    const std::filesystem::path output =
         std::filesystem::temp_directory_path()
-        / ("libdxfrw-table-linked-data-reject-" + std::to_string(nonce)
+        / ("libdxfrw-table-write-" + std::to_string(nonce)
            + (binary ? "-binary.dxf" : "-ascii.dxf"));
-    dx_data linkedData;
-    dx_iface linkedWriter;
-    linkedWriter.cData = &linkedData;
-    linkedWriter.currentBlock = linkedData.mBlock;
-    DRW_Table linkedTable = makeTextTableControl();
-    linkedTable.handle = 0x515u;
-    DRW_TableCell& linkedCell = linkedTable.m_content.m_rows[0].m_cells[0];
-    linkedCell.m_hasLinkedData = true;
-    linkedCell.m_dataLinkHandle = 0xA710u;
-    linkedCell.m_linkedDataRowCount = 2;
-    linkedCell.m_linkedDataColumnCount = 3;
-    linkedCell.m_linkedDataUnknown = 0x55;
-    linkedWriter.addTable(linkedTable);
-    if (linkedWriter.fileExport(linkedRejected.string(), DRW::AC1027, binary,
-                                &linkedData, false)
-        || std::filesystem::exists(linkedRejected)) {
-        std::filesystem::remove(linkedRejected, ignored);
-        return fail("TABLE writer published a table whose DATALINK graph is not represented");
-    }
+    if (std::filesystem::exists(output))
+        return fail("generated ACAD_TABLE writer path unexpectedly exists");
 
-    const std::filesystem::path fallbackOutput =
-        std::filesystem::temp_directory_path()
-        / ("libdxfrw-table-linked-fallback-" + std::to_string(nonce)
-           + (binary ? "-binary.dxf" : "-ascii.dxf"));
-    dx_data fallbackData;
-    dx_iface fallbackWriter;
-    fallbackWriter.cData = &fallbackData;
-    fallbackWriter.currentBlock = fallbackData.mBlock;
-    DRW_Table incompleteLinkedTable = makeTextTableControl();
-    incompleteLinkedTable.handle = 0x516u;
-    incompleteLinkedTable.m_semanticContentComplete = false;
-    incompleteLinkedTable.proxyGraphics = generatedDwgTableProxyGraphic();
-    incompleteLinkedTable.numProxyGraph = static_cast<int>(
-        incompleteLinkedTable.proxyGraphics.size());
-    DrwEntityEncodeTestAccess::setParsedDwgProxy(
-        incompleteLinkedTable, DRW::AC1027);
-    if (!incompleteLinkedTable.authorizeParsedDwgProxyGraphicsReplay())
-        return fail("could not authorize generated incomplete TABLE proxy cache");
-    DRW_TableCell& incompleteLinkedCell =
-        incompleteLinkedTable.m_content.m_rows[0].m_cells[0];
-    incompleteLinkedCell.m_hasLinkedData = true;
-    incompleteLinkedCell.m_dataLinkHandle = 0xA710u;
-    incompleteLinkedCell.m_linkedDataRowCount = 2;
-    incompleteLinkedCell.m_linkedDataColumnCount = 3;
-    incompleteLinkedCell.m_linkedDataUnknown = 0x55;
-    fallbackWriter.addTable(incompleteLinkedTable);
-    if (!fallbackWriter.fileExport(fallbackOutput.string(), DRW::AC1027,
-                                   binary, &fallbackData, false)) {
-        std::filesystem::remove(fallbackOutput, ignored);
-        return fail("incomplete linked TABLE did not retain the legacy INSERT projection");
-    }
-    dx_data fallbackReadback;
-    dx_iface fallbackReader;
-    const bool fallbackImported = fallbackReader.fileImport(
-        fallbackOutput.string(), &fallbackReadback, false);
-    std::filesystem::remove(fallbackOutput, ignored);
-    const std::size_t retainedInserts = fallbackReadback.mBlock != nullptr
-        ? static_cast<std::size_t>(std::count_if(
-              fallbackReadback.mBlock->ent.begin(),
-              fallbackReadback.mBlock->ent.end(),
-            [&incompleteLinkedTable](const DRW_Entity* entity) {
-                const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
-                return insert != nullptr
-                    && insert->name == incompleteLinkedTable.name;
-            }))
-        : 0u;
-    bool retainedProxyGraphics = false;
-    if (fallbackReadback.mBlock != nullptr) {
-        for (const DRW_Entity* entity : fallbackReadback.mBlock->ent) {
-            const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
-            if (insert != nullptr
-                && insert->name == incompleteLinkedTable.name
-                && insert->proxyGraphics == incompleteLinkedTable.proxyGraphics) {
-                retainedProxyGraphics = true;
-                break;
-            }
-        }
-    }
-    if (!fallbackImported || !fallbackReadback.tables.empty()
-        || retainedInserts != 1u || !retainedProxyGraphics)
-        return fail("incomplete linked TABLE was not downgraded to one readable INSERT fallback: imported="
-            + std::to_string(fallbackImported) + " tables="
-            + std::to_string(fallbackReadback.tables.size()) + " insert="
-            + std::to_string(retainedInserts) + " entities="
-            + std::to_string(fallbackReadback.mBlock != nullptr
-                ? fallbackReadback.mBlock->ent.size() : 0u)
-            + " proxyGraphics=" + std::to_string(retainedProxyGraphics));
-
-    const std::filesystem::path fallbackRejected =
-        std::filesystem::temp_directory_path()
-        / ("libdxfrw-table-linked-fallback-reject-" + std::to_string(nonce)
-           + (binary ? "-binary.dxf" : "-ascii.dxf"));
-    const std::string fallbackSentinel = "prior incomplete TABLE proxy output";
+    const std::filesystem::path fieldRejectedOutput =
+        output.string() + "-field-rejected";
     {
-        std::ofstream output(fallbackRejected, std::ios::binary | std::ios::trunc);
-        output << fallbackSentinel;
+        std::ofstream sentinel(fieldRejectedOutput,
+            std::ios::binary | std::ios::trunc);
+        if (!sentinel)
+            return fail("could not create FIELD refusal sentinel destination");
+        sentinel << "existing destination";
     }
-    if (fallbackWriter.fileExport(
-            fallbackRejected.string(), DRW::AC1024, binary, &fallbackData,
-            false, false, dx_dxfSourceTextPolicy::Compatible,
-            DRW::DxfTextWritePolicy::Compatible,
-            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved)) {
-        std::filesystem::remove(fallbackRejected, ignored);
-        return fail("incomplete TABLE proxy cache was accepted for another revision");
+    dx_data fieldData;
+    dx_iface fieldWriter;
+    fieldWriter.cData = &fieldData;
+    fieldWriter.currentBlock = fieldData.mBlock;
+    DRW_Table fieldTable = makeTextTableControl();
+    fieldTable.m_content.m_fieldHandles = {0x303u};
+    fieldWriter.addTable(fieldTable);
+    const bool fieldAccepted = fieldWriter.fileExport(
+        fieldRejectedOutput.string(), DRW::AC1027, binary, &fieldData, false);
+    std::ifstream fieldSentinel(fieldRejectedOutput, std::ios::binary);
+    const std::string fieldSentinelContents{
+        std::istreambuf_iterator<char>(fieldSentinel),
+        std::istreambuf_iterator<char>()};
+    std::error_code fieldIgnored;
+    std::filesystem::remove(fieldRejectedOutput, fieldIgnored);
+    if (fieldAccepted || fieldSentinelContents != "existing destination")
+        return fail("TABLE FIELD reference was not refused without replacing output");
+
+    dx_data authored;
+    dx_iface writer;
+    writer.cData = &authored;
+    writer.currentBlock = authored.mBlock;
+    DRW_Textstyle tableFont;
+    tableFont.handle = 0x560u;
+    tableFont.name = "TABLE_FONT";
+    authored.textStyles.push_back(tableFont);
+    DRW_Table table = makeTextTableControl();
+    DRW_TableCell& overriddenCell = table.m_content.m_rows[1].m_cells[1];
+    overriddenCell.m_flags = 7;
+    overriddenCell.m_edgeFlags = 5;
+    overriddenCell.m_autoFit = true;
+    overriddenCell.m_textStyleName = "TABLE_FONT";
+    overriddenCell.m_overrideFlags = 0x80u;
+    overriddenCell.m_virtualEdgeFlags = 3;
+    overriddenCell.m_textHeight = 2.5;
+    overriddenCell.m_textAlignment = 5;
+    overriddenCell.m_textColorRgb = 123;
+    overriddenCell.m_fillColorRgb = 456;
+    overriddenCell.m_backgroundEnabled = true;
+    overriddenCell.m_borders[0].m_colorRgb = 321;
+    overriddenCell.m_borders[0].m_lineWeight = 18;
+    overriddenCell.m_borders[0].m_visible = false;
+    writer.addTable(table);
+    DRW_Line suffix;
+    suffix.handle = 0x501u;
+    suffix.basePoint = DRW_Coord(1.0, 2.0, 0.0);
+    suffix.secPoint = DRW_Coord(3.0, 4.0, 0.0);
+    writer.addLine(suffix);
+    if (authored.tables.size() != 1u || authored.mBlock->ent.size() != 2u
+        || !writer.fileExport(output.string(), DRW::AC1027, binary,
+                              &authored, false))
+        return fail("bounded text ACAD_TABLE writer export failed");
+
+    dx_data reread;
+    dx_iface reader;
+    if (!reader.fileImport(output.string(), &reread, false)) {
+        std::error_code ignored;
+        std::filesystem::remove(output, ignored);
+        return fail("could not re-import generated ACAD_TABLE output");
     }
-    std::ifstream fallbackPreserved(fallbackRejected, std::ios::binary);
-    if (std::string(std::istreambuf_iterator<char>(fallbackPreserved), {})
-        != fallbackSentinel) {
-        std::filesystem::remove(fallbackRejected, ignored);
-        return fail("wrong-revision TABLE proxy refusal replaced its destination");
+    std::error_code ignored;
+    std::filesystem::remove(output, ignored);
+    if (reread.tables.size() != 1u || reread.mBlock == nullptr
+        || reread.mBlock->ent.size() != 2u)
+        return fail("TABLE writer emitted no typed TABLE or duplicated its fallback");
+    const DRW_Table& parsed = reread.tables.front();
+    const auto* fallback =
+        dynamic_cast<const DRW_Insert*>(reread.mBlock->ent.front());
+    const auto* parsedSuffix =
+        dynamic_cast<const DRW_Line*>(*std::next(reread.mBlock->ent.begin()));
+    const std::string parsedText = parsed.m_content.m_rows.size() == 2u
+            && parsed.m_content.m_rows[0].m_cells.size() == 2u
+            && !parsed.m_content.m_rows[0].m_cells[0].m_contents.empty()
+        ? parsed.m_content.m_rows[0].m_cells[0].m_contents.front().m_text
+        : std::string("<missing>");
+    const DRW_TableCell& parsedOverriddenCell =
+        parsed.m_content.m_rows[1].m_cells[1];
+    if (parsed.m_content.m_rows.size() != 2u
+        || parsed.m_content.m_columns.size() != 2u
+        || parsed.m_content.m_mergedRanges.size() != 1u
+        || !parsed.m_content.m_rows[0].m_cells[0].m_isMerged
+        || parsedText != std::string(250, 'T') + "X"
+        || parsed.m_content.m_rows[0].m_cells[1].m_contents.front().m_text != ""
+        || parsedOverriddenCell.m_flags != overriddenCell.m_flags
+        || parsedOverriddenCell.m_edgeFlags != overriddenCell.m_edgeFlags
+        || !parsedOverriddenCell.m_autoFit
+        || parsedOverriddenCell.m_textStyleName != "TABLE_FONT"
+        || parsedOverriddenCell.m_overrideFlags != overriddenCell.m_overrideFlags
+        || parsedOverriddenCell.m_virtualEdgeFlags
+            != overriddenCell.m_virtualEdgeFlags
+        || parsedOverriddenCell.m_textHeight != overriddenCell.m_textHeight
+        || parsedOverriddenCell.m_textAlignment != overriddenCell.m_textAlignment
+        || parsedOverriddenCell.m_textColorRgb != overriddenCell.m_textColorRgb
+        || parsedOverriddenCell.m_fillColorRgb != overriddenCell.m_fillColorRgb
+        || !parsedOverriddenCell.m_backgroundEnabled
+        || parsedOverriddenCell.m_borders[0].m_colorRgb != 321
+        || parsedOverriddenCell.m_borders[0].m_lineWeight != 18
+        || parsedOverriddenCell.m_borders[0].m_visible
+        || std::none_of(reread.textStyles.begin(), reread.textStyles.end(),
+            [](const DRW_Textstyle& style) {
+                return style.name == "TABLE_FONT";
+            })
+        || fallback == nullptr || fallback->eType != DRW::INSERT
+        || fallback->name != "*T500" || parsedSuffix == nullptr
+        || parsedSuffix->handle == 0u || parsedSuffix->secPoint.y != 4.0)
+        return fail("TABLE writer changed cell semantics or the 2D fallback sequence: rows="
+            + std::to_string(parsed.m_content.m_rows.size()) + " columns="
+            + std::to_string(parsed.m_content.m_columns.size()) + " merges="
+            + std::to_string(parsed.m_content.m_mergedRanges.size()) + " text-size="
+            + std::to_string(parsedText.size()) + " fallback="
+            + std::to_string(fallback != nullptr) + " name="
+            + (fallback != nullptr ? fallback->name : std::string("<missing>"))
+            + " suffix=" + std::to_string(parsedSuffix != nullptr)
+            + " suffix-handle="
+            + std::to_string(parsedSuffix != nullptr ? parsedSuffix->handle : 0u));
+
+    for (DRW::Version version : {DRW::AC1018, DRW::AC1021, DRW::AC1024}) {
+        if (!tableWriterVersionRoundTrip(version, binary, nonce))
+            return false;
     }
-    std::filesystem::remove(fallbackRejected, ignored);
-    if (!fallbackWriter.fileExport(
-            fallbackOutput.string(), DRW::AC1027, binary, &fallbackData,
-            false, false, dx_dxfSourceTextPolicy::Compatible,
-            DRW::DxfTextWritePolicy::Compatible,
-            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved))
-        return fail("same-adapter TABLE proxy retry failed after revision refusal");
-    dx_data fallbackRetryReadback;
-    dx_iface fallbackRetryReader;
-    if (!fallbackRetryReader.fileImport(
-            fallbackOutput.string(), &fallbackRetryReadback, false)
-        || !fallbackRetryReadback.tables.empty()
-        || fallbackRetryReadback.mBlock == nullptr
-        || std::count_if(
-               fallbackRetryReadback.mBlock->ent.cbegin(),
-               fallbackRetryReadback.mBlock->ent.cend(),
-               [&incompleteLinkedTable](const DRW_Entity* entity) {
-                   const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
-                   return insert != nullptr
-                       && insert->name == incompleteLinkedTable.name
-                       && insert->proxyGraphics
-                           == incompleteLinkedTable.proxyGraphics;
-               }) != 1)
-        return fail("same-adapter TABLE proxy retry lost exact INSERT fallback bytes");
-    std::filesystem::remove(fallbackOutput, ignored);
-    return true;
+    if (!typedDwgTableStyleDxfRoundTrip(binary, nonce))
+        return false;
+    for (const auto& suppression : {
+             std::pair<bool, bool>{false, false},
+             std::pair<bool, bool>{false, true},
+             std::pair<bool, bool>{true, true}}) {
+        if (!tableWriterVersionRoundTrip(
+                DRW::AC1024, binary, nonce + 1u
+                    + static_cast<std::uint64_t>(suppression.first ? 2u : 0u)
+                    + static_cast<std::uint64_t>(suppression.second ? 1u : 0u),
+                suppression.first, suppression.second)
+            || !typedDwgTableStyleDxfRoundTrip(
+                binary, nonce + 5u
+                    + static_cast<std::uint64_t>(suppression.first ? 2u : 0u)
+                    + static_cast<std::uint64_t>(suppression.second ? 1u : 0u),
+                suppression.first, suppression.second)
+            || !typedDwgTableStyleIdentityCollision(binary))
+            return false;
+    }
+    if (!tableBlockCellWriterRoundTrip(binary, nonce))
+        return false;
+
+    return verifyTableStyleGraphAndFallback(binary, nonce, ignored);
 }
 
 bool tableFallbackRuntimeTypeRoundTrip(bool binary) {
