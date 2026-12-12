@@ -1280,14 +1280,19 @@ void testDictionaryWithDefaultWriter(TestContext& t) {
                     return object.name == "ACDBPLACEHOLDER"
                         && object.handle == 0xC00u;
                 });
-            t.expect(parsed && reopened.dictionaryWithDefaults.size() == 1u
-                         && reopened.dictionaryWithDefaults.front().hasCompleteDxfPayload()
-                         && reopened.dictionaryWithDefaults.front().handle == 0xA00u
-                         && reopened.dictionaryWithDefaults.front().m_entries.size() == 2u
-                         && reopened.dictionaryWithDefaults.front().m_entries[0].m_handle == 0xB00u
-                         && reopened.dictionaryWithDefaults.front().m_entries[1].m_handle == 0xB01u
-                         && reopened.dictionaryWithDefaults.front().m_defaultEntryHandle == 0xC00u
-                         && reopened.dictionaryWithDefaults.front().cloning
+            const auto customDictionary = std::find_if(
+                reopened.dictionaryWithDefaults.begin(), reopened.dictionaryWithDefaults.end(),
+                [](const DRW_DictionaryWithDefault& item) { return item.handle == 0xA00u; });
+            const std::size_t expectedCount = version == DRW::AC1014 ? 1u : 2u;
+            t.expect(parsed && reopened.dictionaryWithDefaults.size() == expectedCount
+                         && customDictionary != reopened.dictionaryWithDefaults.end()
+                         && customDictionary->hasCompleteDxfPayload()
+                         && customDictionary->parentHandle == 0xCu
+                         && customDictionary->m_entries.size() == 2u
+                         && customDictionary->m_entries[0].m_handle == 0xB00u
+                         && customDictionary->m_entries[1].m_handle == 0xB01u
+                         && customDictionary->m_defaultEntryHandle == 0xC00u
+                         && customDictionary->cloning
                              == (version == DRW::AC1014 ? 0 : 2)
                          && rawPlaceholder != rereader.rawObjects.end()
                          && rawPlaceholder->parentHandle == 0xA00u,
@@ -1297,19 +1302,87 @@ void testDictionaryWithDefaultWriter(TestContext& t) {
             dx_iface adapterReader;
             const bool adapterParsed = adapterReader.fileImport(
                 path.string(), &adapterImported, false);
-            t.expect(adapterParsed
-                         && adapterImported.dictionaryWithDefaults.size() == 1u
-                         && adapterImported.rawDictionaryWithDefaults.size() == 1u
-                         && adapterImported.rawPlaceholders.size() == 1u
-                         && adapterImported.hasSingleSuccessfulDictionaryDefaultImport(),
-                     "production adapter retains WDFLT/PLACEHOLDER raw companions with one-import identity evidence");
-            if (adapterParsed && !adapterImported.rawPlaceholders.empty()) {
-                ++adapterImported.rawPlaceholders.front().parentHandle;
+            const auto graphMatches = [&](const dx_data& imported) {
+                if (!imported.hasSingleSuccessfulDictionaryDefaultImport()
+                    || imported.dictionaryWithDefaults.size() != expectedCount
+                    || imported.rawDictionaryWithDefaults.size() != expectedCount
+                    || imported.rawPlaceholders.size() != expectedCount)
+                    return false;
+                const auto typedMatches = [&](std::uint32_t handle, std::uint32_t parent,
+                                              std::uint32_t target, const char* entryName) {
+                    const auto count = std::count_if(imported.dictionaryWithDefaults.begin(),
+                        imported.dictionaryWithDefaults.end(), [&](const DRW_DictionaryWithDefault& item) {
+                            if (item.handle != handle) return false;
+                            if (item.parentHandle != parent || item.m_defaultEntryHandle != target
+                                || !item.hasCompleteDxfPayload()) return false;
+                            if (entryName == nullptr)
+                                return item.m_entries.size() == 2u
+                                    && item.m_entries[0].m_name == "CHILD_A"
+                                    && item.m_entries[0].m_handle == 0xB00u
+                                    && item.m_entries[1].m_name == "CHILD_B"
+                                    && item.m_entries[1].m_handle == 0xB01u;
+                            return item.m_entries.size() == 1u
+                                && item.m_entries.front().m_name == entryName
+                                && item.m_entries.front().m_handle == target;
+                        });
+                    return count == 1;
+                };
+                const auto rawMatches = [](const auto& records,
+                                           std::uint32_t handle, std::uint32_t parent) {
+                    return std::count_if(records.begin(), records.end(),
+                        [&](const DRW_RawDxfObject& item) {
+                            return item.handle == handle && item.parentHandle == parent;
+                        }) == 1;
+                };
+                if (!typedMatches(0xA00u, 0xCu, 0xC00u, nullptr)
+                    || !rawMatches(imported.rawDictionaryWithDefaults, 0xA00u, 0xCu)
+                    || !rawMatches(imported.rawPlaceholders, 0xC00u, 0xA00u))
+                    return false;
+                if (version == DRW::AC1014) return true;
+                const auto rootCount = std::count_if(
+                    imported.namedObjectDictionary.m_entries.begin(),
+                    imported.namedObjectDictionary.m_entries.end(),
+                    [](const DRW_Dictionary::Entry& entry) {
+                        return entry.m_name == "ACAD_PLOTSTYLENAME" && entry.m_handle == 0xEu;
+                    });
+                return imported.hasNamedObjectDictionary
+                    && imported.namedObjectDictionary.handle == 0xCu
+                    && rootCount == 1
+                    && typedMatches(0xEu, 0xCu, 0xFu, "Normal")
+                    && rawMatches(imported.rawDictionaryWithDefaults, 0xEu, 0xCu)
+                    && rawMatches(imported.rawPlaceholders, 0xFu, 0xEu);
+            };
+            t.expect(adapterParsed && graphMatches(adapterImported),
+                     "production adapter retains the custom and generated default graphs with one-import identity evidence");
+            for (const std::uint32_t dictionaryHandle : {0xA00u, 0xEu}) {
+                if (dictionaryHandle == 0xEu && version == DRW::AC1014) continue;
+                const auto dictionary = std::find_if(
+                    adapterImported.dictionaryWithDefaults.begin(), adapterImported.dictionaryWithDefaults.end(),
+                    [dictionaryHandle](const DRW_DictionaryWithDefault& item) {
+                        return item.handle == dictionaryHandle;
+                    });
+                if (dictionary == adapterImported.dictionaryWithDefaults.end()
+                    || dictionary->m_entries.empty()) {
+                    t.expect(false, "selected default graph has a mutable entry for its negative control");
+                    continue;
+                }
+                ++dictionary->m_entries.front().m_handle;
+                t.expect(adapterImported.hasSingleSuccessfulDictionaryDefaultImport()
+                             && !graphMatches(adapterImported),
+                         "default graph check rejects a changed selected entry");
+                --dictionary->m_entries.front().m_handle;
+                t.expect(graphMatches(adapterImported),
+                         "default graph check accepts the restored selected entry");
+            }
+            auto selectedPlaceholder = std::find_if(
+                adapterImported.rawPlaceholders.begin(), adapterImported.rawPlaceholders.end(),
+                [](const DRW_RawDxfObject& item) { return item.handle == 0xC00u; });
+            if (adapterParsed && selectedPlaceholder != adapterImported.rawPlaceholders.end()) {
+                ++selectedPlaceholder->parentHandle;
                 t.expect(!adapterImported.hasSingleSuccessfulDictionaryDefaultImport(),
                          "default-placeholder evidence rejects mismatched source owner");
-                --adapterImported.rawPlaceholders.front().parentHandle;
-                adapterImported.rawPlaceholders.push_back(
-                    adapterImported.rawPlaceholders.front());
+                --selectedPlaceholder->parentHandle;
+                adapterImported.rawPlaceholders.push_back(*selectedPlaceholder);
                 t.expect(!adapterImported.hasSingleSuccessfulDictionaryDefaultImport(),
                          "default-placeholder evidence rejects duplicate raw identity");
             }

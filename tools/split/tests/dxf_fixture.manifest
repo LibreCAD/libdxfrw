@@ -1,4 +1,5 @@
 source: tests/dxf_fixture_tests.cpp
+refactored: testDictionaryWithDefaultWriter
 refactored: verifyXrefFooterGraphAndRetry
 refactored: verifyXrefWireProfiles
 refactored: verifyBackgroundSunExtensionRetry
