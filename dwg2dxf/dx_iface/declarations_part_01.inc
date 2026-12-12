@@ -1294,6 +1294,9 @@
     mutable bool m_dxfMLineDependencySourceLivePreflightPassed{false};
     static bool chargeMlineComparisonWork(const std::vector<DRW_MLineElement>& elements,
         std::size_t passes,std::size_t& work,std::size_t limit) noexcept;
+    bool validateDxfMLineRemoval(const DRW_MLineStyle&,const DRW_MLineStyle&,const DRW_MLineStyle&,
+        const DRW_RawDxfObject&,const DRW_RawDxfObject&,std::size_t&,std::size_t&,
+        std::size_t,std::size_t,std::array<std::size_t,UINT8_MAX>&);
     bool prepareDxfMLineStyles(DRW::Version version, bool binary,
         DRW::DxfTextWritePolicy policy=DRW::DxfTextWritePolicy::Compatible) noexcept;
     bool hasUnchangedDxfMLineStyles(bool deferConsumedGeometry=false) const noexcept;

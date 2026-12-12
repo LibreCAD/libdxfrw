@@ -1532,6 +1532,132 @@ bool dx_iface::chargeMlineComparisonWork(const std::vector<DRW_MLineElement>& el
     return true;
 }
 
+bool dx_iface::validateDxfMLineRemoval(
+        const DRW_MLineStyle& value,const DRW_MLineStyle& original,const DRW_MLineStyle& parsed,
+        const DRW_RawDxfObject& context,const DRW_RawDxfObject& raw,
+        std::size_t& bytes,std::size_t& removalWork,std::size_t originalBytes,std::size_t retained,
+        std::array<std::size_t,UINT8_MAX>& survivorIndices) {
+    // Reuse exact matching first. A changed survivor must retain
+    // at least two of offset, ACI and LTYPE, plus every other
+    // field, with exactly one original across the anchor union.
+    std::size_t originalTyped=0u,originalItems=0u;
+    if (!chargeMlineComparisonWork(original.elements,2u,removalWork,kMaxAdapterBasicTableItems)
+        || !estimateMLineStyleTypedBytes(original,originalTyped,originalItems)
+        || !chargeNamedResourceBytes(bytes,originalBytes)
+        || !chargeNamedResourceBytes(bytes,retained)
+        || !chargeNamedResourceBytes(bytes,retained)
+        || !chargeNamedResourceBytes(bytes,originalTyped)
+        || !chargeNamedResourceBytes(bytes,originalTyped)) return false;
+    // Compare the non-element carrier exactly as before; element
+    // identity is established by the unique ordered embedding.
+    DRW_MLineStyle shape=original;shape.elements=value.elements;
+    if (!mlineFieldsEqual(value,shape,false,false,false,true,true,true)) return false;
+    const auto sameNonEditable=[](const DRW_MLineElement& a,const DRW_MLineElement& b) {
+        return a.color24==b.color24 && a.colorMethod==b.colorMethod && a.colorFlags==b.colorFlags
+            && a.colorName==b.colorName && a.colorBookName==b.colorBookName
+            && a.colorDwgIndex==b.colorDwgIndex
+            && a.linetypeIndex==b.linetypeIndex && a.linetypeHandle==b.linetypeHandle;
+    };
+    const auto sameAnchor=[&](const DRW_MLineElement& a,const DRW_MLineElement& b) {
+        return retainedDoubleEqual(a.offset,b.offset) && a.linetype==b.linetype && sameNonEditable(a,b);
+    };
+    const auto sameElement=[&](const DRW_MLineElement& a,const DRW_MLineElement& b) {
+        return a.color==b.color && sameAnchor(a,b);
+    };
+    const auto exactSubsequence=[&]() {
+        std::size_t cursor=0u;
+        for (std::size_t i=0u;i<value.elements.size();++i) {
+            while (cursor<original.elements.size() && !sameElement(original.elements[cursor],value.elements[i])) ++cursor;
+            if (cursor==original.elements.size()) return false;
+            survivorIndices[i]=cursor++;
+        }
+        cursor=original.elements.size();
+        for (std::size_t i=value.elements.size();i>0u;--i) {
+            while (cursor>0u && !sameElement(original.elements[cursor-1u],value.elements[i-1u])) --cursor;
+            if (!cursor || cursor-1u!=survivorIndices[i-1u]) return false;
+            --cursor;
+        }
+        return true;
+    };
+    if (!exactSubsequence()) {
+        // The fallback compares each survivor to every original;
+        // bound its complete byte-sensitive cross-product first.
+        if (!chargeMlineComparisonWork(original.elements,value.elements.size(),
+                removalWork,kMaxAdapterBasicTableItems)) return false;
+        // Prefer candidates with at least two unchanged anchors.
+        // Only when no such candidate exists may one unchanged
+        // LTYPE identify the source tuple, and that single-anchor
+        // candidate must be unique. This admits the selected
+        // unique retained-LTYPE profile without expanding
+        // offset-only or ACI-only authority.
+        std::size_t previous=0u;
+        for (std::size_t i=0u;i<value.elements.size();++i) {
+            const auto& survivor=value.elements[i];
+            std::size_t strongMatches=0u,strongIndex=0u,weakMatches=0u,weakIndex=0u;
+            for (std::size_t j=0u;j<original.elements.size();++j) {
+                const auto& source=original.elements[j];
+                const bool sameOffset=retainedDoubleEqual(source.offset,survivor.offset);
+                const bool sameColor=source.color==survivor.color;
+                const bool sameLinetype=source.linetype==survivor.linetype;
+                const unsigned anchors=static_cast<unsigned>(sameOffset)
+                    +static_cast<unsigned>(sameColor)+static_cast<unsigned>(sameLinetype);
+                if (!anchors||!sameNonEditable(source,survivor)) continue;
+                if (anchors>=2u) {++strongMatches;strongIndex=j;}
+                else if (sameLinetype) {++weakMatches;weakIndex=j;}
+            }
+            const std::size_t matched=strongMatches?strongMatches:weakMatches;
+            const std::size_t index=strongMatches?strongIndex:weakIndex;
+            if (matched!=1u || (i && index<=previous) || !std::isfinite(survivor.offset)) return false;
+            if ((survivor.color!=original.elements[index].color
+                    || !retainedDoubleEqual(survivor.offset,original.elements[index].offset))
+                && (survivor.color<0 || survivor.color>256)) return false;
+            survivorIndices[i]=index;previous=index;
+        }
+    }
+    // The source-name comparisons and validation of requested
+    // names each need a byte-sensitive linear precharge in
+    // addition to the anchor matching work. Stage both charges
+    // so failure leaves the accumulated counter unchanged.
+    std::size_t referenceWork=removalWork;
+    if (!chargeMlineComparisonWork(original.elements,1u,referenceWork,kMaxAdapterBasicTableItems)
+        || !chargeMlineComparisonWork(value.elements,1u,referenceWork,kMaxAdapterBasicTableItems)) return false;
+    removalWork=referenceWork;
+    // A changed reference is copied to the semantic projection,
+    // the encoded field, and the staged output (including ASCII
+    // spelling). Charge those copies before allocating them.
+    std::size_t changedReferences=0u,referenceBytes=0u;
+    for (std::size_t i=0u;i<value.elements.size();++i) {
+        const auto& next=value.elements[i].linetype;
+        const auto& old=original.elements[survivorIndices[i]].linetype;
+        if (next==old) continue;
+        if (next.empty() || !DRW_TextCodec::isUtf8ScalarText(next)) return false;
+        ++changedReferences;
+        // A modern strict DXF spelling may expand one input byte
+        // to seven (for example CIF quoting). Account for encoded
+        // temporaries, writer/group copies, output and spelling,
+        // projection and decode staging before allocating them.
+        for (unsigned copy=0u;copy<8u;++copy)
+            if (!addAssociativeSlotBytes(next.size(),7u,referenceBytes)
+                || !addAssociativeRetainedBytes(1u,referenceBytes)) return false;
+    }
+    if (!addAssociativeSlotBytes(changedReferences,3u*sizeof(DRW_Variant)+2u*sizeof(UTF8STRING),referenceBytes)
+        || !chargeNamedResourceBytes(bytes,referenceBytes)) return false;
+    bool originalReactor=false,rawReactor=false;
+    std::array<std::array<std::size_t,3>,UINT8_MAX> before{},current{};
+    std::size_t beforeCount=0u,currentCount=0u;
+    if (parsed.elements.size()!=original.elements.size()
+        || !mlineRetargetCoreBody(context,originalReactor)
+        || !mlineRetargetCoreBody(raw,rawReactor) || originalReactor!=rawReactor
+        || !mlineRemovalTuples(context,original.elements.size(),before,beforeCount)
+        || !mlineRemovalTuples(raw,original.elements.size(),current,currentCount)
+        || (context.hasRawValues && context.rawValues.size()!=context.groups.size())) return false;
+    for (std::size_t i=0u;i<original.elements.size();++i) for (std::size_t j=0u;j<before[i].size();++j) {
+        if (!retainedVariantEqual(context.groups[before[i][j]],raw.groups[current[i][j]])
+            || (raw.hasRawValues && context.rawValues[before[i][j]]!=raw.rawValues[current[i][j]])) return false;
+    }
+    return true;
+}
+
 bool dx_iface::prepareDxfMLineStyles(DRW::Version version,bool binary,
         DRW::DxfTextWritePolicy policy) noexcept {
     m_dxfMLineStyles.clear();m_dxfMLineStyleState={};m_dxfMLineStylesInspected=false;
@@ -1643,124 +1769,8 @@ bool dx_iface::prepareDxfMLineStyles(DRW::Version version,bool binary,
                         || added.linetype.empty() || !DRW_TextCodec::isUtf8ScalarText(added.linetype)) return false;
                 }
             } else if (remove) {
-                // Reuse exact matching first. A changed survivor must retain
-                // at least two of offset, ACI and LTYPE, plus every other
-                // field, with exactly one original across the anchor union.
-                std::size_t originalTyped=0u,originalItems=0u;
-                if (!chargeMlineComparisonWork(original.elements,2u,removalWork,kMaxAdapterBasicTableItems)
-                    || !estimateMLineStyleTypedBytes(original,originalTyped,originalItems)
-                    || !chargeNamedResourceBytes(bytes,originalBytes)
-                    || !chargeNamedResourceBytes(bytes,retained)
-                    || !chargeNamedResourceBytes(bytes,retained)
-                    || !chargeNamedResourceBytes(bytes,originalTyped)
-                    || !chargeNamedResourceBytes(bytes,originalTyped)) return false;
-                // Compare the non-element carrier exactly as before; element
-                // identity is established by the unique ordered embedding.
-                DRW_MLineStyle shape=original;shape.elements=value.elements;
-                if (!mlineFieldsEqual(value,shape,false,false,false,true,true,true)) return false;
-                const auto sameNonEditable=[](const DRW_MLineElement& a,const DRW_MLineElement& b) {
-                    return a.color24==b.color24 && a.colorMethod==b.colorMethod && a.colorFlags==b.colorFlags
-                        && a.colorName==b.colorName && a.colorBookName==b.colorBookName
-                        && a.colorDwgIndex==b.colorDwgIndex
-                        && a.linetypeIndex==b.linetypeIndex && a.linetypeHandle==b.linetypeHandle;
-                };
-                const auto sameAnchor=[&](const DRW_MLineElement& a,const DRW_MLineElement& b) {
-                    return retainedDoubleEqual(a.offset,b.offset) && a.linetype==b.linetype && sameNonEditable(a,b);
-                };
-                const auto sameElement=[&](const DRW_MLineElement& a,const DRW_MLineElement& b) {
-                    return a.color==b.color && sameAnchor(a,b);
-                };
-                const auto exactSubsequence=[&]() {
-                    std::size_t cursor=0u;
-                    for (std::size_t i=0u;i<value.elements.size();++i) {
-                        while (cursor<original.elements.size() && !sameElement(original.elements[cursor],value.elements[i])) ++cursor;
-                        if (cursor==original.elements.size()) return false;
-                        survivorIndices[i]=cursor++;
-                    }
-                    cursor=original.elements.size();
-                    for (std::size_t i=value.elements.size();i>0u;--i) {
-                        while (cursor>0u && !sameElement(original.elements[cursor-1u],value.elements[i-1u])) --cursor;
-                        if (!cursor || cursor-1u!=survivorIndices[i-1u]) return false;
-                        --cursor;
-                    }
-                    return true;
-                };
-                if (!exactSubsequence()) {
-                    // The fallback compares each survivor to every original;
-                    // bound its complete byte-sensitive cross-product first.
-                    if (!chargeMlineComparisonWork(original.elements,value.elements.size(),
-                            removalWork,kMaxAdapterBasicTableItems)) return false;
-                    // Prefer candidates with at least two unchanged anchors.
-                    // Only when no such candidate exists may one unchanged
-                    // LTYPE identify the source tuple, and that single-anchor
-                    // candidate must be unique. This admits the selected
-                    // unique retained-LTYPE profile without expanding
-                    // offset-only or ACI-only authority.
-                    std::size_t previous=0u;
-                    for (std::size_t i=0u;i<value.elements.size();++i) {
-                        const auto& survivor=value.elements[i];
-                        std::size_t strongMatches=0u,strongIndex=0u,weakMatches=0u,weakIndex=0u;
-                        for (std::size_t j=0u;j<original.elements.size();++j) {
-                            const auto& source=original.elements[j];
-                            const bool sameOffset=retainedDoubleEqual(source.offset,survivor.offset);
-                            const bool sameColor=source.color==survivor.color;
-                            const bool sameLinetype=source.linetype==survivor.linetype;
-                            const unsigned anchors=static_cast<unsigned>(sameOffset)
-                                +static_cast<unsigned>(sameColor)+static_cast<unsigned>(sameLinetype);
-                            if (!anchors||!sameNonEditable(source,survivor)) continue;
-                            if (anchors>=2u) {++strongMatches;strongIndex=j;}
-                            else if (sameLinetype) {++weakMatches;weakIndex=j;}
-                        }
-                        const std::size_t matched=strongMatches?strongMatches:weakMatches;
-                        const std::size_t index=strongMatches?strongIndex:weakIndex;
-                        if (matched!=1u || (i && index<=previous) || !std::isfinite(survivor.offset)) return false;
-                        if ((survivor.color!=original.elements[index].color
-                                || !retainedDoubleEqual(survivor.offset,original.elements[index].offset))
-                            && (survivor.color<0 || survivor.color>256)) return false;
-                        survivorIndices[i]=index;previous=index;
-                    }
-                }
-                // The source-name comparisons and validation of requested
-                // names each need a byte-sensitive linear precharge in
-                // addition to the anchor matching work. Stage both charges
-                // so failure leaves the accumulated counter unchanged.
-                std::size_t referenceWork=removalWork;
-                if (!chargeMlineComparisonWork(original.elements,1u,referenceWork,kMaxAdapterBasicTableItems)
-                    || !chargeMlineComparisonWork(value.elements,1u,referenceWork,kMaxAdapterBasicTableItems)) return false;
-                removalWork=referenceWork;
-                // A changed reference is copied to the semantic projection,
-                // the encoded field, and the staged output (including ASCII
-                // spelling). Charge those copies before allocating them.
-                std::size_t changedReferences=0u,referenceBytes=0u;
-                for (std::size_t i=0u;i<value.elements.size();++i) {
-                    const auto& next=value.elements[i].linetype;
-                    const auto& old=original.elements[survivorIndices[i]].linetype;
-                    if (next==old) continue;
-                    if (next.empty() || !DRW_TextCodec::isUtf8ScalarText(next)) return false;
-                    ++changedReferences;
-                    // A modern strict DXF spelling may expand one input byte
-                    // to seven (for example CIF quoting). Account for encoded
-                    // temporaries, writer/group copies, output and spelling,
-                    // projection and decode staging before allocating them.
-                    for (unsigned copy=0u;copy<8u;++copy)
-                        if (!addAssociativeSlotBytes(next.size(),7u,referenceBytes)
-                            || !addAssociativeRetainedBytes(1u,referenceBytes)) return false;
-                }
-                if (!addAssociativeSlotBytes(changedReferences,3u*sizeof(DRW_Variant)+2u*sizeof(UTF8STRING),referenceBytes)
-                    || !chargeNamedResourceBytes(bytes,referenceBytes)) return false;
-                bool originalReactor=false,rawReactor=false;
-                std::array<std::array<std::size_t,3>,UINT8_MAX> before{},current{};
-                std::size_t beforeCount=0u,currentCount=0u;
-                if (parsed.elements.size()!=original.elements.size()
-                    || !mlineRetargetCoreBody(context,originalReactor)
-                    || !mlineRetargetCoreBody(raw,rawReactor) || originalReactor!=rawReactor
-                    || !mlineRemovalTuples(context,original.elements.size(),before,beforeCount)
-                    || !mlineRemovalTuples(raw,original.elements.size(),current,currentCount)
-                    || (context.hasRawValues && context.rawValues.size()!=context.groups.size())) return false;
-                for (std::size_t i=0u;i<original.elements.size();++i) for (std::size_t j=0u;j<before[i].size();++j) {
-                    if (!retainedVariantEqual(context.groups[before[i][j]],raw.groups[current[i][j]])
-                        || (raw.hasRawValues && context.rawValues[before[i][j]]!=raw.rawValues[current[i][j]])) return false;
-                }
+                if (!validateDxfMLineRemoval(value,original,parsed,context,raw,bytes,
+                        removalWork,originalBytes,retained,survivorIndices)) return false;
             } else if (!mlineFieldsEqual(value,original,false,false,false,false,false,false)) return false;
             // Reconcile DXF names below; DWG index/handle mirrors retain their
             // original meaning and cannot authorize a DXF reference edit.
