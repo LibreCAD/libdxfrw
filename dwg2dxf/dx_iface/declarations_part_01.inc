@@ -17,6 +17,9 @@
         bool hasPointCloudObjectRecords{false};
         bool includeNamedObjectRoot{false};
     };
+    static bool validateDwgAssociativeCompletePreflight(dx_data*,bool);
+    template<typename Report> bool validateDxfExportModelDocPreflight(
+        dx_data*,DRW::Version,DxfExportPreflightState&,const Report&);
     bool prepareDxfExportPreflight(
         dx_data* data, DRW::Version version, bool binary, bool debug,
         bool requireResolvedOwners,

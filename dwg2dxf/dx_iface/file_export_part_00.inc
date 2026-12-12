@@ -479,6 +479,364 @@ bool dx_iface::validateDxfOutputCaptureProfiles(
     return true;
 }
 
+bool dx_iface::validateDwgAssociativeCompletePreflight(
+        dx_data* cData, bool requireCompleteDwgRead) {
+    if (requireCompleteDwgRead
+        && cData->sourceFormat == dx_source_format::DWG) {
+        const dx_associativeDwgImportReceipt& receipt =
+            cData->associativeDwgImport;
+        const std::size_t stored = cData->dwgAssociativeObjects.size();
+        if (receipt.typedCallbacks != 0u || stored != 0u
+            || receipt.resourceLimitExceeded || receipt.captureFailed
+            || cData->dwgAssociativeCaptureFailed) {
+            const bool receiptMatchesImport =
+                receipt.generation == cData->importGeneration
+                && receipt.sourceVersion == cData->sourceVersion
+                && receipt.successful && receipt.captureComplete
+                && receipt.typedRange.begin == 0u
+                && receipt.typedRange.begin <= receipt.typedRange.end
+                && receipt.typedRange.end == stored
+                && stored - receipt.typedRange.begin
+                    == receipt.typedCallbacks;
+            if (!receiptMatchesImport || receipt.resourceLimitExceeded
+                || receipt.captureFailed
+                || cData->dwgAssociativeCaptureFailed) {
+            try {
+                std::cerr
+                    << "DXF export preflight failed: "
+                       "dwg-associative-capture-not-admitted"
+                    << " generation=" << receipt.generation
+                    << " callbacks=" << receipt.typedCallbacks
+                    << " stored=" << stored
+                    << " receiptMatches=" << (receiptMatchesImport ? 1 : 0)
+                    << " captureComplete="
+                    << (receipt.captureComplete ? 1 : 0)
+                    << " graphAuditAttempted="
+                    << (receipt.graphAuditAttempted ? 1 : 0)
+                    << " bodies=" << receipt.dimensionDependencyBodies
+                    << " bodyDependencyEdges="
+                    << receipt.bodyDependencyEdges
+                    << " dependencyGroupEdges="
+                    << receipt.dependencyGroupEdges
+                    << " groupNetworkEdges="
+                    << receipt.groupNetworkEdges
+                    << " constraintGroupRecords="
+                    << receipt.constraintGroupRecords
+                    << " constraintGroupActionListsParsed="
+                    << receipt.constraintGroupActionListsParsed
+                    << " constraintGroupActionReferences="
+                    << receipt.constraintGroupActionReferences
+                    << " constraintGroupActionTargetsVerified="
+                    << receipt.constraintGroupActionTargetsVerified
+                    << " constraintGroupActionLimitExceeded="
+                    << (receipt.constraintGroupActionLimitExceeded ? 1 : 0)
+                    << " constraintGroupActionClosureComplete="
+                    << (receipt.constraintGroupActionClosureComplete ? 1 : 0)
+                    << " constraintGroupNodeRecords="
+                    << receipt.constraintGroupNodeRecords
+                    << " constraintGroupNodeConnectionReferences="
+                    << receipt.constraintGroupNodeConnectionReferences
+                    << " constraintGroupNodeConnectionTargetsVerified="
+                    << receipt
+                           .constraintGroupNodeConnectionTargetsVerified
+                    << " constraintGroupNodeUndirectedEdgesVerified="
+                    << receipt
+                           .constraintGroupNodeUndirectedEdgesVerified
+                    << " constraintGroupRigidSetMemberReferences="
+                    << receipt.constraintGroupRigidSetMemberReferences
+                    << " constraintGroupRigidSetMembersVerified="
+                    << receipt.constraintGroupRigidSetMembersVerified
+                    << " constraintGroupRigidSetOwnershipEdgesVerified="
+                    << receipt
+                           .constraintGroupRigidSetOwnershipEdgesVerified
+                    << " constraintGroupNodeLimitExceeded="
+                    << (receipt.constraintGroupNodeLimitExceeded ? 1 : 0)
+                    << " constraintGroupNodeGraphClosureComplete="
+                    << (receipt.constraintGroupNodeGraphClosureComplete ? 1 : 0)
+                    << " constraintGroupGeometryDependencyReferences="
+                    << receipt.constraintGroupGeometryDependencyReferences
+                    << " constraintGroupGeometryDependencyTargetsVerified="
+                    << receipt.constraintGroupGeometryDependencyTargetsVerified
+                    << " constraintGroupGeometryDependencyActionEdgesVerified="
+                    << receipt
+                           .constraintGroupGeometryDependencyActionEdgesVerified
+                    << " constraintGroupDependentOnObjectReferences="
+                    << receipt.constraintGroupDependentOnObjectReferences
+                    << " constraintGroupDependentOnObjectTargetsVerified="
+                    << receipt.constraintGroupDependentOnObjectTargetsVerified
+                    << " constraintGroupDependentOnObjectOwnerRoutesVerified="
+                    << receipt
+                           .constraintGroupDependentOnObjectOwnerRoutesVerified
+                    << " constraintGroupDependentOnObjectReactorBacklinksVerified="
+                    << receipt
+                           .constraintGroupDependentOnObjectReactorBacklinksVerified
+                    << " constraintGroupReadDependencyReferences="
+                    << receipt.constraintGroupReadDependencyReferences
+                    << " constraintGroupNodeHandleReferences="
+                    << receipt.constraintGroupNodeHandleReferences
+                    << " constraintGroupDependencyLinkReferences="
+                    << receipt.constraintGroupDependencyLinkReferences
+                    << " constraintGroupDependencyLinkTargetsVerified="
+                    << receipt.constraintGroupDependencyLinkTargetsVerified
+                    << " constraintGroupDependencyLinkActionEdgesVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkActionEdgesVerified
+                    << " constraintGroupDependencyLinkReciprocalEdgesVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkReciprocalEdgesVerified
+                    << " constraintGroupDependencyLinkEntityTargetsVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkEntityTargetsVerified
+                    << " constraintGroupDependencyLinkEntityOwnerRoutesVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkEntityOwnerRoutesVerified
+                    << " constraintGroupDependencyLinkEntityReactorBacklinksVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkEntityReactorBacklinksVerified
+                    << " constraintGroupNestedReadOwnerEdgesVerified="
+                    << receipt.constraintGroupNestedReadOwnerEdgesVerified
+                    << " constraintGroupGeometryDependencyLimitExceeded="
+                    << (receipt.constraintGroupGeometryDependencyLimitExceeded
+                            ? 1 : 0)
+                    << " constraintGroupGeometryDependencyClosureComplete="
+                    << (receipt.constraintGroupGeometryDependencyClosureComplete
+                            ? 1 : 0)
+                    << " associativeNetworkRecords="
+                    << receipt.associativeNetworkRecords
+                    << " associativeNetworkActionListsParsed="
+                    << receipt.associativeNetworkActionListsParsed
+                    << " associativeNetworkActionReferences="
+                    << receipt.associativeNetworkActionReferences
+                    << " associativeNetworkActionTargetsVerified="
+                    << receipt.associativeNetworkActionTargetsVerified
+                    << " associativeNetworkParentEdgesVerified="
+                    << receipt.associativeNetworkParentEdgesVerified
+                    << " associativeNetworkRootRecords="
+                    << receipt.associativeNetworkRootRecords
+                    << " associativeNetworkDictionaryEntryReferences="
+                    << receipt.associativeNetworkDictionaryEntryReferences
+                    << " associativeNetworkDictionaryEntriesVerified="
+                    << receipt.associativeNetworkDictionaryEntriesVerified
+                    << " associativeNetworkDictionaryOwnerChainReferences="
+                    << receipt
+                           .associativeNetworkDictionaryOwnerChainReferences
+                    << " associativeNetworkDictionaryOwnerEdgesVerified="
+                    << receipt
+                           .associativeNetworkDictionaryOwnerEdgesVerified
+                    << " associativeNetworkDictionaryNodAnchorsVerified="
+                    << receipt
+                           .associativeNetworkDictionaryNodAnchorsVerified
+                    << " associativeNetworkDictionaryBlockRecordAnchorsVerified="
+                    << receipt
+                           .associativeNetworkDictionaryBlockRecordAnchorsVerified
+                    << " associativeNetworkActionLimitExceeded="
+                    << (receipt.associativeNetworkActionLimitExceeded ? 1 : 0)
+                    << " associativeNetworkDictionaryOwnerChainLimitExceeded="
+                    << (receipt
+                            .associativeNetworkDictionaryOwnerChainLimitExceeded
+                            ? 1 : 0)
+                    << " associativeNetworkActionClosureComplete="
+                    << (receipt.associativeNetworkActionClosureComplete ? 1 : 0)
+                    << " associativeNetworkDictionaryEntryClosureComplete="
+                    << (receipt.associativeNetworkDictionaryEntryClosureComplete
+                            ? 1 : 0)
+                    << " associativeNetworkDictionaryOwnerChainsComplete="
+                    << (receipt
+                            .associativeNetworkDictionaryOwnerChainsComplete
+                            ? 1 : 0)
+                    << " associativeNetworkParentChainsComplete="
+                    << (receipt.associativeNetworkParentChainsComplete ? 1 : 0)
+                    << " associativeActionRecords="
+                    << receipt.associativeActionRecords
+                    << " associativeActionBodyReferences="
+                    << receipt.associativeActionBodyReferences
+                    << " associativeActionDependencyReferences="
+                    << receipt.associativeActionDependencyReferences
+                    << " associativeActionOwnedParamReferences="
+                    << receipt.associativeActionOwnedParamReferences
+                    << " associativeActionReferenceLimitExceeded="
+                    << (receipt.associativeActionReferenceLimitExceeded
+                            ? 1 : 0)
+                    << " associativeActionEmptyReferenceProfileComplete="
+                    << (receipt.associativeActionEmptyReferenceProfileComplete
+                            ? 1 : 0)
+                    << " associativeValueDependencyRecords="
+                    << receipt.associativeValueDependencyRecords
+                    << " associativeValueDependencyReferences="
+                    << receipt.associativeValueDependencyReferences
+                    << " associativeValueDependencyTargetsVerified="
+                    << receipt.associativeValueDependencyTargetsVerified
+                    << " associativeValueDependencyOwnerRoutesVerified="
+                    << receipt.associativeValueDependencyOwnerRoutesVerified
+                    << " associativeValueDependencyGroupActionEdgesVerified="
+                    << receipt.associativeValueDependencyGroupActionEdgesVerified
+                    << " associativeValueDependencyVariableOwnerEdgesVerified="
+                    << receipt.associativeValueDependencyVariableOwnerEdgesVerified
+                    << " associativeValueDependencyNetworkEdgesVerified="
+                    << receipt.associativeValueDependencyNetworkEdgesVerified
+                    << " associativeValueDependencyReactorBacklinksVerified="
+                    << receipt.associativeValueDependencyReactorBacklinksVerified
+                    << " associativeValueDependencyLinkReferences="
+                    << receipt.associativeValueDependencyLinkReferences
+                    << " associativeValueDependencyLinkTargetsVerified="
+                    << receipt.associativeValueDependencyLinkTargetsVerified
+                    << " associativeValueDependencyLinkReciprocalEdgesVerified="
+                    << receipt.associativeValueDependencyLinkReciprocalEdgesVerified
+                    << " associativeValueDependencyLinkSourceEdgesVerified="
+                    << receipt.associativeValueDependencyLinkSourceEdgesVerified
+                    << " associativeValueDependencyLinkNetworkEdgesVerified="
+                    << receipt.associativeValueDependencyLinkNetworkEdgesVerified
+                    << " associativeValueDependencyLimitExceeded="
+                    << (receipt.associativeValueDependencyLimitExceeded
+                            ? 1 : 0)
+                    << " associativeValueDependencyClosureComplete="
+                    << (receipt.associativeValueDependencyClosureComplete
+                            ? 1 : 0)
+                    << " associativeDependencyRecords="
+                    << receipt.associativeDependencyRecords
+                    << " associativeDependencyTargetReferences="
+                    << receipt.associativeDependencyTargetReferences
+                    << " associativeDependencyDimensionTargetsVerified="
+                    << receipt.associativeDependencyDimensionTargetsVerified
+                    << " associativeDependencyBlockParameterTargetsVerified="
+                    << receipt.associativeDependencyBlockParameterTargetsVerified
+                    << " associativeDependencyTargetOwnerRoutesVerified="
+                    << receipt.associativeDependencyTargetOwnerRoutesVerified
+                    << " associativeDependencyOwnerGroupRoutesVerified="
+                    << receipt.associativeDependencyOwnerGroupRoutesVerified
+                    << " associativeDependencyNetworkEdgesVerified="
+                    << receipt.associativeDependencyNetworkEdgesVerified
+                    << " associativeDependencyBodyReferences="
+                    << receipt.associativeDependencyBodyReferences
+                    << " associativeDependencyDimensionBodiesVerified="
+                    << receipt.associativeDependencyDimensionBodiesVerified
+                    << " associativeDependencyBlockParameterBodiesVerified="
+                    << receipt.associativeDependencyBlockParameterBodiesVerified
+                    << " associativeDependencyBodyOwnerEdgesVerified="
+                    << receipt.associativeDependencyBodyOwnerEdgesVerified
+                    << " associativeDependencyReactorBacklinksVerified="
+                    << receipt.associativeDependencyReactorBacklinksVerified
+                    << " associativeDependencyLinkReferences="
+                    << receipt.associativeDependencyLinkReferences
+                    << " associativeDependencyLinkTargetsVerified="
+                    << receipt.associativeDependencyLinkTargetsVerified
+                    << " associativeDependencyLinkReciprocalEdgesVerified="
+                    << receipt.associativeDependencyLinkReciprocalEdgesVerified
+                    << " associativeDependencyLinkTargetEdgesVerified="
+                    << receipt.associativeDependencyLinkTargetEdgesVerified
+                    << " associativeDependencyLinkOwnerRoutesVerified="
+                    << receipt.associativeDependencyLinkOwnerRoutesVerified
+                    << " associativeDependencyLimitExceeded="
+                    << (receipt.associativeDependencyLimitExceeded ? 1 : 0)
+                    << " associativeDependencyClosureComplete="
+                    << (receipt.associativeDependencyClosureComplete ? 1 : 0)
+                    << " selectedGraphEdgesComplete="
+                    << (receipt.selectedGraphEdgesComplete ? 1 : 0)
+                    << " limitExceeded="
+                    << (receipt.resourceLimitExceeded ? 1 : 0) << '\n';
+            } catch (...) {
+                // Reporting cannot authorize lossy publication.
+            }
+            return false;
+            }
+        }
+    }
+    return true;
+}
+
+template<typename Report>
+bool dx_iface::validateDxfExportModelDocPreflight(
+        dx_data* cData, DRW::Version v, DxfExportPreflightState& state,
+        const Report& reportPreflightFailure) {
+    state.hasModelDocViewStyleRecords =
+        !cData->detailViewStyles.empty()
+        || !cData->sectionViewStyles.empty()
+        || !cData->rawDetailViewStyles.empty()
+        || !cData->rawSectionViewStyles.empty();
+    if (state.hasModelDocViewStyleRecords) {
+        if (!cData->hasSingleSuccessfulModelDocViewStyleImport()) {
+            reportPreflightFailure("ModelDocViewStyle source generation");
+            return false;
+        }
+        if (!cData->hasClosedModelDocViewStyleResourceReferences()) {
+            reportPreflightFailure(
+                "ModelDocViewStyle resource-reference closure");
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DXF
+            && cData->sourceVersion != v) {
+            reportPreflightFailure(
+                "ModelDocViewStyle raw replay requires the exact DXF source version");
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG
+            && cData->sourceVersion != v) {
+            reportPreflightFailure(
+                "typed DWG ModelDocViewStyle serialization requires the exact DWG source version");
+            return false;
+        }
+        if (cData->sourceFormat != dx_source_format::DXF
+            && cData->sourceFormat != dx_source_format::DWG) {
+            reportPreflightFailure(
+                "ModelDocViewStyle output requires a qualified DXF or DWG source");
+            return false;
+        }
+        if (!cData->hasNamedObjectDictionary
+            || cData->namedObjectDictionary.handle == 0
+            || cData->namedObjectDictionary.handle == DRW::NoHandle) {
+            reportPreflightFailure(
+                "ModelDocViewStyle replay requires the position-identified NOD");
+            return false;
+        }
+
+        const auto hasClosedArrowBlock = [cData](std::uint32_t handle) {
+            if (handle == 0)
+                return true;
+            const DRW_Block_Record* target = nullptr;
+            std::size_t targetCount = 0;
+            for (const DRW_Block_Record& record : cData->blockRecords) {
+                if (record.handle != handle)
+                    continue;
+                target = &record;
+                ++targetCount;
+            }
+            if (targetCount != 1u || target == nullptr
+                || target->name.empty())
+                return false;
+            const dx_ifaceBlock* body = nullptr;
+            std::size_t bodyCount = 0;
+            for (const dx_ifaceBlock* candidate : cData->blocks) {
+                if (candidate == nullptr
+                    || candidate->parentHandle != handle
+                    || layoutSymbolKey(candidate->name)
+                        != layoutSymbolKey(target->name))
+                    continue;
+                body = candidate;
+                ++bodyCount;
+            }
+            return bodyCount == 1u && body != nullptr
+                && body->hasEndBlockData
+                && body->endBlockData.parentHandle == handle;
+        };
+        for (const DRW_DetailViewStyle& style : cData->detailViewStyles) {
+            if (!hasClosedArrowBlock(style.m_arrowSymbolHandle)) {
+                reportPreflightFailure(
+                    "DETAILVIEWSTYLE arrow BLOCK_RECORD/body closure");
+                return false;
+            }
+        }
+        for (const DRW_SectionViewStyle& style : cData->sectionViewStyles) {
+            if (!hasClosedArrowBlock(style.m_arrowStartSymbolHandle)
+                || !hasClosedArrowBlock(style.m_arrowEndSymbolHandle)) {
+                reportPreflightFailure(
+                    "SECTIONVIEWSTYLE arrow BLOCK_RECORD/body closure");
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool dx_iface::prepareDxfExportPreflight(
         dx_data* cData, DRW::Version v, bool binary, bool debug,
         bool requireResolvedOwners,
@@ -830,266 +1188,8 @@ bool dx_iface::prepareDxfExportPreflight(
             }
         }
     }
-    if (requireCompleteDwgRead
-        && cData->sourceFormat == dx_source_format::DWG) {
-        const dx_associativeDwgImportReceipt& receipt =
-            cData->associativeDwgImport;
-        const std::size_t stored = cData->dwgAssociativeObjects.size();
-        if (receipt.typedCallbacks != 0u || stored != 0u
-            || receipt.resourceLimitExceeded || receipt.captureFailed
-            || cData->dwgAssociativeCaptureFailed) {
-            const bool receiptMatchesImport =
-                receipt.generation == cData->importGeneration
-                && receipt.sourceVersion == cData->sourceVersion
-                && receipt.successful && receipt.captureComplete
-                && receipt.typedRange.begin == 0u
-                && receipt.typedRange.begin <= receipt.typedRange.end
-                && receipt.typedRange.end == stored
-                && stored - receipt.typedRange.begin
-                    == receipt.typedCallbacks;
-            if (!receiptMatchesImport || receipt.resourceLimitExceeded
-                || receipt.captureFailed
-                || cData->dwgAssociativeCaptureFailed) {
-            try {
-                std::cerr
-                    << "DXF export preflight failed: "
-                       "dwg-associative-capture-not-admitted"
-                    << " generation=" << receipt.generation
-                    << " callbacks=" << receipt.typedCallbacks
-                    << " stored=" << stored
-                    << " receiptMatches=" << (receiptMatchesImport ? 1 : 0)
-                    << " captureComplete="
-                    << (receipt.captureComplete ? 1 : 0)
-                    << " graphAuditAttempted="
-                    << (receipt.graphAuditAttempted ? 1 : 0)
-                    << " bodies=" << receipt.dimensionDependencyBodies
-                    << " bodyDependencyEdges="
-                    << receipt.bodyDependencyEdges
-                    << " dependencyGroupEdges="
-                    << receipt.dependencyGroupEdges
-                    << " groupNetworkEdges="
-                    << receipt.groupNetworkEdges
-                    << " constraintGroupRecords="
-                    << receipt.constraintGroupRecords
-                    << " constraintGroupActionListsParsed="
-                    << receipt.constraintGroupActionListsParsed
-                    << " constraintGroupActionReferences="
-                    << receipt.constraintGroupActionReferences
-                    << " constraintGroupActionTargetsVerified="
-                    << receipt.constraintGroupActionTargetsVerified
-                    << " constraintGroupActionLimitExceeded="
-                    << (receipt.constraintGroupActionLimitExceeded ? 1 : 0)
-                    << " constraintGroupActionClosureComplete="
-                    << (receipt.constraintGroupActionClosureComplete ? 1 : 0)
-                    << " constraintGroupNodeRecords="
-                    << receipt.constraintGroupNodeRecords
-                    << " constraintGroupNodeConnectionReferences="
-                    << receipt.constraintGroupNodeConnectionReferences
-                    << " constraintGroupNodeConnectionTargetsVerified="
-                    << receipt
-                           .constraintGroupNodeConnectionTargetsVerified
-                    << " constraintGroupNodeUndirectedEdgesVerified="
-                    << receipt
-                           .constraintGroupNodeUndirectedEdgesVerified
-                    << " constraintGroupRigidSetMemberReferences="
-                    << receipt.constraintGroupRigidSetMemberReferences
-                    << " constraintGroupRigidSetMembersVerified="
-                    << receipt.constraintGroupRigidSetMembersVerified
-                    << " constraintGroupRigidSetOwnershipEdgesVerified="
-                    << receipt
-                           .constraintGroupRigidSetOwnershipEdgesVerified
-                    << " constraintGroupNodeLimitExceeded="
-                    << (receipt.constraintGroupNodeLimitExceeded ? 1 : 0)
-                    << " constraintGroupNodeGraphClosureComplete="
-                    << (receipt.constraintGroupNodeGraphClosureComplete ? 1 : 0)
-                    << " constraintGroupGeometryDependencyReferences="
-                    << receipt.constraintGroupGeometryDependencyReferences
-                    << " constraintGroupGeometryDependencyTargetsVerified="
-                    << receipt.constraintGroupGeometryDependencyTargetsVerified
-                    << " constraintGroupGeometryDependencyActionEdgesVerified="
-                    << receipt
-                           .constraintGroupGeometryDependencyActionEdgesVerified
-                    << " constraintGroupDependentOnObjectReferences="
-                    << receipt.constraintGroupDependentOnObjectReferences
-                    << " constraintGroupDependentOnObjectTargetsVerified="
-                    << receipt.constraintGroupDependentOnObjectTargetsVerified
-                    << " constraintGroupDependentOnObjectOwnerRoutesVerified="
-                    << receipt
-                           .constraintGroupDependentOnObjectOwnerRoutesVerified
-                    << " constraintGroupDependentOnObjectReactorBacklinksVerified="
-                    << receipt
-                           .constraintGroupDependentOnObjectReactorBacklinksVerified
-                    << " constraintGroupReadDependencyReferences="
-                    << receipt.constraintGroupReadDependencyReferences
-                    << " constraintGroupNodeHandleReferences="
-                    << receipt.constraintGroupNodeHandleReferences
-                    << " constraintGroupDependencyLinkReferences="
-                    << receipt.constraintGroupDependencyLinkReferences
-                    << " constraintGroupDependencyLinkTargetsVerified="
-                    << receipt.constraintGroupDependencyLinkTargetsVerified
-                    << " constraintGroupDependencyLinkActionEdgesVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkActionEdgesVerified
-                    << " constraintGroupDependencyLinkReciprocalEdgesVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkReciprocalEdgesVerified
-                    << " constraintGroupDependencyLinkEntityTargetsVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkEntityTargetsVerified
-                    << " constraintGroupDependencyLinkEntityOwnerRoutesVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkEntityOwnerRoutesVerified
-                    << " constraintGroupDependencyLinkEntityReactorBacklinksVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkEntityReactorBacklinksVerified
-                    << " constraintGroupNestedReadOwnerEdgesVerified="
-                    << receipt.constraintGroupNestedReadOwnerEdgesVerified
-                    << " constraintGroupGeometryDependencyLimitExceeded="
-                    << (receipt.constraintGroupGeometryDependencyLimitExceeded
-                            ? 1 : 0)
-                    << " constraintGroupGeometryDependencyClosureComplete="
-                    << (receipt.constraintGroupGeometryDependencyClosureComplete
-                            ? 1 : 0)
-                    << " associativeNetworkRecords="
-                    << receipt.associativeNetworkRecords
-                    << " associativeNetworkActionListsParsed="
-                    << receipt.associativeNetworkActionListsParsed
-                    << " associativeNetworkActionReferences="
-                    << receipt.associativeNetworkActionReferences
-                    << " associativeNetworkActionTargetsVerified="
-                    << receipt.associativeNetworkActionTargetsVerified
-                    << " associativeNetworkParentEdgesVerified="
-                    << receipt.associativeNetworkParentEdgesVerified
-                    << " associativeNetworkRootRecords="
-                    << receipt.associativeNetworkRootRecords
-                    << " associativeNetworkDictionaryEntryReferences="
-                    << receipt.associativeNetworkDictionaryEntryReferences
-                    << " associativeNetworkDictionaryEntriesVerified="
-                    << receipt.associativeNetworkDictionaryEntriesVerified
-                    << " associativeNetworkDictionaryOwnerChainReferences="
-                    << receipt
-                           .associativeNetworkDictionaryOwnerChainReferences
-                    << " associativeNetworkDictionaryOwnerEdgesVerified="
-                    << receipt
-                           .associativeNetworkDictionaryOwnerEdgesVerified
-                    << " associativeNetworkDictionaryNodAnchorsVerified="
-                    << receipt
-                           .associativeNetworkDictionaryNodAnchorsVerified
-                    << " associativeNetworkDictionaryBlockRecordAnchorsVerified="
-                    << receipt
-                           .associativeNetworkDictionaryBlockRecordAnchorsVerified
-                    << " associativeNetworkActionLimitExceeded="
-                    << (receipt.associativeNetworkActionLimitExceeded ? 1 : 0)
-                    << " associativeNetworkDictionaryOwnerChainLimitExceeded="
-                    << (receipt
-                            .associativeNetworkDictionaryOwnerChainLimitExceeded
-                            ? 1 : 0)
-                    << " associativeNetworkActionClosureComplete="
-                    << (receipt.associativeNetworkActionClosureComplete ? 1 : 0)
-                    << " associativeNetworkDictionaryEntryClosureComplete="
-                    << (receipt.associativeNetworkDictionaryEntryClosureComplete
-                            ? 1 : 0)
-                    << " associativeNetworkDictionaryOwnerChainsComplete="
-                    << (receipt
-                            .associativeNetworkDictionaryOwnerChainsComplete
-                            ? 1 : 0)
-                    << " associativeNetworkParentChainsComplete="
-                    << (receipt.associativeNetworkParentChainsComplete ? 1 : 0)
-                    << " associativeActionRecords="
-                    << receipt.associativeActionRecords
-                    << " associativeActionBodyReferences="
-                    << receipt.associativeActionBodyReferences
-                    << " associativeActionDependencyReferences="
-                    << receipt.associativeActionDependencyReferences
-                    << " associativeActionOwnedParamReferences="
-                    << receipt.associativeActionOwnedParamReferences
-                    << " associativeActionReferenceLimitExceeded="
-                    << (receipt.associativeActionReferenceLimitExceeded
-                            ? 1 : 0)
-                    << " associativeActionEmptyReferenceProfileComplete="
-                    << (receipt.associativeActionEmptyReferenceProfileComplete
-                            ? 1 : 0)
-                    << " associativeValueDependencyRecords="
-                    << receipt.associativeValueDependencyRecords
-                    << " associativeValueDependencyReferences="
-                    << receipt.associativeValueDependencyReferences
-                    << " associativeValueDependencyTargetsVerified="
-                    << receipt.associativeValueDependencyTargetsVerified
-                    << " associativeValueDependencyOwnerRoutesVerified="
-                    << receipt.associativeValueDependencyOwnerRoutesVerified
-                    << " associativeValueDependencyGroupActionEdgesVerified="
-                    << receipt.associativeValueDependencyGroupActionEdgesVerified
-                    << " associativeValueDependencyVariableOwnerEdgesVerified="
-                    << receipt.associativeValueDependencyVariableOwnerEdgesVerified
-                    << " associativeValueDependencyNetworkEdgesVerified="
-                    << receipt.associativeValueDependencyNetworkEdgesVerified
-                    << " associativeValueDependencyReactorBacklinksVerified="
-                    << receipt.associativeValueDependencyReactorBacklinksVerified
-                    << " associativeValueDependencyLinkReferences="
-                    << receipt.associativeValueDependencyLinkReferences
-                    << " associativeValueDependencyLinkTargetsVerified="
-                    << receipt.associativeValueDependencyLinkTargetsVerified
-                    << " associativeValueDependencyLinkReciprocalEdgesVerified="
-                    << receipt.associativeValueDependencyLinkReciprocalEdgesVerified
-                    << " associativeValueDependencyLinkSourceEdgesVerified="
-                    << receipt.associativeValueDependencyLinkSourceEdgesVerified
-                    << " associativeValueDependencyLinkNetworkEdgesVerified="
-                    << receipt.associativeValueDependencyLinkNetworkEdgesVerified
-                    << " associativeValueDependencyLimitExceeded="
-                    << (receipt.associativeValueDependencyLimitExceeded
-                            ? 1 : 0)
-                    << " associativeValueDependencyClosureComplete="
-                    << (receipt.associativeValueDependencyClosureComplete
-                            ? 1 : 0)
-                    << " associativeDependencyRecords="
-                    << receipt.associativeDependencyRecords
-                    << " associativeDependencyTargetReferences="
-                    << receipt.associativeDependencyTargetReferences
-                    << " associativeDependencyDimensionTargetsVerified="
-                    << receipt.associativeDependencyDimensionTargetsVerified
-                    << " associativeDependencyBlockParameterTargetsVerified="
-                    << receipt.associativeDependencyBlockParameterTargetsVerified
-                    << " associativeDependencyTargetOwnerRoutesVerified="
-                    << receipt.associativeDependencyTargetOwnerRoutesVerified
-                    << " associativeDependencyOwnerGroupRoutesVerified="
-                    << receipt.associativeDependencyOwnerGroupRoutesVerified
-                    << " associativeDependencyNetworkEdgesVerified="
-                    << receipt.associativeDependencyNetworkEdgesVerified
-                    << " associativeDependencyBodyReferences="
-                    << receipt.associativeDependencyBodyReferences
-                    << " associativeDependencyDimensionBodiesVerified="
-                    << receipt.associativeDependencyDimensionBodiesVerified
-                    << " associativeDependencyBlockParameterBodiesVerified="
-                    << receipt.associativeDependencyBlockParameterBodiesVerified
-                    << " associativeDependencyBodyOwnerEdgesVerified="
-                    << receipt.associativeDependencyBodyOwnerEdgesVerified
-                    << " associativeDependencyReactorBacklinksVerified="
-                    << receipt.associativeDependencyReactorBacklinksVerified
-                    << " associativeDependencyLinkReferences="
-                    << receipt.associativeDependencyLinkReferences
-                    << " associativeDependencyLinkTargetsVerified="
-                    << receipt.associativeDependencyLinkTargetsVerified
-                    << " associativeDependencyLinkReciprocalEdgesVerified="
-                    << receipt.associativeDependencyLinkReciprocalEdgesVerified
-                    << " associativeDependencyLinkTargetEdgesVerified="
-                    << receipt.associativeDependencyLinkTargetEdgesVerified
-                    << " associativeDependencyLinkOwnerRoutesVerified="
-                    << receipt.associativeDependencyLinkOwnerRoutesVerified
-                    << " associativeDependencyLimitExceeded="
-                    << (receipt.associativeDependencyLimitExceeded ? 1 : 0)
-                    << " associativeDependencyClosureComplete="
-                    << (receipt.associativeDependencyClosureComplete ? 1 : 0)
-                    << " selectedGraphEdgesComplete="
-                    << (receipt.selectedGraphEdgesComplete ? 1 : 0)
-                    << " limitExceeded="
-                    << (receipt.resourceLimitExceeded ? 1 : 0) << '\n';
-            } catch (...) {
-                // Reporting cannot authorize lossy publication.
-            }
-            return false;
-            }
-        }
-    }
+    if (!validateDwgAssociativeCompletePreflight(
+            cData, requireCompleteDwgRead)) return false;
     const bool hasNamedResourceRecords =
         !cData->scales.empty() || !cData->dictionaryVars.empty()
         || !cData->mLineStyles.empty() || !cData->mLeaderStyles.empty()
@@ -1103,92 +1203,8 @@ bool dx_iface::prepareDxfExportPreflight(
         reportPreflightFailure("named-resource source generation");
         return false;
     }
-    state.hasModelDocViewStyleRecords =
-        !cData->detailViewStyles.empty()
-        || !cData->sectionViewStyles.empty()
-        || !cData->rawDetailViewStyles.empty()
-        || !cData->rawSectionViewStyles.empty();
-    if (state.hasModelDocViewStyleRecords) {
-        if (!cData->hasSingleSuccessfulModelDocViewStyleImport()) {
-            reportPreflightFailure("ModelDocViewStyle source generation");
-            return false;
-        }
-        if (!cData->hasClosedModelDocViewStyleResourceReferences()) {
-            reportPreflightFailure(
-                "ModelDocViewStyle resource-reference closure");
-            return false;
-        }
-        if (cData->sourceFormat == dx_source_format::DXF
-            && cData->sourceVersion != v) {
-            reportPreflightFailure(
-                "ModelDocViewStyle raw replay requires the exact DXF source version");
-            return false;
-        }
-        if (cData->sourceFormat == dx_source_format::DWG
-            && cData->sourceVersion != v) {
-            reportPreflightFailure(
-                "typed DWG ModelDocViewStyle serialization requires the exact DWG source version");
-            return false;
-        }
-        if (cData->sourceFormat != dx_source_format::DXF
-            && cData->sourceFormat != dx_source_format::DWG) {
-            reportPreflightFailure(
-                "ModelDocViewStyle output requires a qualified DXF or DWG source");
-            return false;
-        }
-        if (!cData->hasNamedObjectDictionary
-            || cData->namedObjectDictionary.handle == 0
-            || cData->namedObjectDictionary.handle == DRW::NoHandle) {
-            reportPreflightFailure(
-                "ModelDocViewStyle replay requires the position-identified NOD");
-            return false;
-        }
-
-        const auto hasClosedArrowBlock = [cData](std::uint32_t handle) {
-            if (handle == 0)
-                return true;
-            const DRW_Block_Record* target = nullptr;
-            std::size_t targetCount = 0;
-            for (const DRW_Block_Record& record : cData->blockRecords) {
-                if (record.handle != handle)
-                    continue;
-                target = &record;
-                ++targetCount;
-            }
-            if (targetCount != 1u || target == nullptr
-                || target->name.empty())
-                return false;
-            const dx_ifaceBlock* body = nullptr;
-            std::size_t bodyCount = 0;
-            for (const dx_ifaceBlock* candidate : cData->blocks) {
-                if (candidate == nullptr
-                    || candidate->parentHandle != handle
-                    || layoutSymbolKey(candidate->name)
-                        != layoutSymbolKey(target->name))
-                    continue;
-                body = candidate;
-                ++bodyCount;
-            }
-            return bodyCount == 1u && body != nullptr
-                && body->hasEndBlockData
-                && body->endBlockData.parentHandle == handle;
-        };
-        for (const DRW_DetailViewStyle& style : cData->detailViewStyles) {
-            if (!hasClosedArrowBlock(style.m_arrowSymbolHandle)) {
-                reportPreflightFailure(
-                    "DETAILVIEWSTYLE arrow BLOCK_RECORD/body closure");
-                return false;
-            }
-        }
-        for (const DRW_SectionViewStyle& style : cData->sectionViewStyles) {
-            if (!hasClosedArrowBlock(style.m_arrowStartSymbolHandle)
-                || !hasClosedArrowBlock(style.m_arrowEndSymbolHandle)) {
-                reportPreflightFailure(
-                    "SECTIONVIEWSTYLE arrow BLOCK_RECORD/body closure");
-                return false;
-            }
-        }
-    }
+    if (!validateDxfExportModelDocPreflight(
+            cData, v, state, reportPreflightFailure)) return false;
     if (cData->sourceFormat == dx_source_format::DWG
         && readCompletenessPolicy
                == dx_dwgReadCompletenessPolicy::AllowPartial
