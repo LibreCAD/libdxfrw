@@ -259,15 +259,15 @@ bool insertRawDxfTextGroup(DRW_RawDxfObject& raw,
 
 namespace detail_view_style_fields {
     enum DetailField : std::size_t {
-        DocVersion, DocDescription, DocModified, DocDisplayName, DocFlags,
-        ClassVersion, Flags, IdentifierStyle, ArrowSymbol, BoundaryLineType,
-        ViewLabelTextStyle, ConnectionLineType, BorderLineType,
-        IdentifierColor, ArrowColor, BoundaryLineColor, ViewLabelTextColor,
-        ConnectionLineColor, BorderLineColor, IdentifierHeight, ArrowSize,
-        IdentifierOffset, ViewLabelTextHeight, ViewLabelOffset,
-        BoundaryLineWeight, ViewLabelAttachment, ViewLabelAlignment,
-        ConnectionLineWeight, BorderLineWeight, IdentifierPlacement,
-        ModelEdge, IdentifierExclude, ViewLabelPattern, DetailFieldCount
+        Detail_DocVersion, Detail_DocDescription, Detail_DocModified, Detail_DocDisplayName, Detail_DocFlags,
+        Detail_ClassVersion, Detail_Flags, Detail_IdentifierStyle, Detail_ArrowSymbol, Detail_BoundaryLineType,
+        Detail_ViewLabelTextStyle, Detail_ConnectionLineType, Detail_BorderLineType,
+        Detail_IdentifierColor, Detail_ArrowColor, Detail_BoundaryLineColor, Detail_ViewLabelTextColor,
+        Detail_ConnectionLineColor, Detail_BorderLineColor, Detail_IdentifierHeight, Detail_ArrowSize,
+        Detail_IdentifierOffset, Detail_ViewLabelTextHeight, Detail_ViewLabelOffset,
+        Detail_BoundaryLineWeight, Detail_ViewLabelAttachment, Detail_ViewLabelAlignment,
+        Detail_ConnectionLineWeight, Detail_BorderLineWeight, Detail_IdentifierPlacement,
+        Detail_ModelEdge, Detail_IdentifierExclude, Detail_ViewLabelPattern, Detail_DetailFieldCount
     };
 } // namespace detail_view_style_fields
 
@@ -275,7 +275,7 @@ template<typename SetInteger, typename SetUnsigned, typename SetDouble,
          typename SetString, typename SetHandle>
 bool overlayExistingDetailViewStyleGroups(
         DRW_RawDxfObject& raw, const DRW_DetailViewStyle& style,
-        std::array<bool, detail_view_style_fields::DetailFieldCount>& seen,
+        std::array<bool, detail_view_style_fields::Detail_DetailFieldCount>& seen,
         const SetInteger& setRawDxfInteger, const SetUnsigned& setRawDxfUnsigned,
         const SetDouble& setRawDxfDouble, const SetString& setRawDxfString,
         const SetHandle& setRawDxfHandle) {
@@ -306,25 +306,25 @@ bool overlayExistingDetailViewStyleGroups(
         if (subclass == "AcDbModelDocViewStyle") {
             switch (code) {
             case 70:
-                mark(DocVersion);
+                mark(Detail_DocVersion);
                 if (!setRawDxfInteger(group,
                         style.m_modelDoc.m_modelDocClassVersion)) return false;
                 break;
             case 3:
-                mark(DocDescription);
+                mark(Detail_DocDescription);
                 if (!setRawDxfString(group, style.m_modelDoc.m_description)) return false;
                 break;
             case 290:
-                mark(DocModified);
+                mark(Detail_DocModified);
                 if (!setRawDxfInteger(group,
                         style.m_modelDoc.m_modifiedForRecompute ? 1 : 0)) return false;
                 break;
             case 300:
-                mark(DocDisplayName);
+                mark(Detail_DocDisplayName);
                 if (!setRawDxfString(group, style.m_modelDoc.m_displayName)) return false;
                 break;
             case 90:
-                mark(DocFlags);
+                mark(Detail_DocFlags);
                 if (!setRawDxfUnsigned(group,
                         style.m_modelDoc.m_viewStyleFlags)) return false;
                 break;
@@ -344,25 +344,25 @@ bool overlayExistingDetailViewStyleGroups(
         }
         switch (code) {
         case 70:
-            mark(ClassVersion);
+            mark(Detail_ClassVersion);
             if (!setRawDxfInteger(group, style.m_classVersion)) return false;
             break;
         case 340:
             if (currentGroup == 1) {
                 const bool first = handleCount++ == 0;
-                mark(first ? IdentifierStyle : ArrowSymbol);
+                mark(first ? Detail_IdentifierStyle : Detail_ArrowSymbol);
                 const std::uint32_t value = first
                     ? style.m_identifierStyleHandle : style.m_arrowSymbolHandle;
                 if (!setRawDxfHandle(group, value)) return false;
             } else if (currentGroup == 2) {
-                mark(BoundaryLineType);
+                mark(Detail_BoundaryLineType);
                 if (!setRawDxfHandle(group, style.m_boundaryLineTypeHandle)) return false;
             } else if (currentGroup == 3) {
-                mark(ViewLabelTextStyle);
+                mark(Detail_ViewLabelTextStyle);
                 if (!setRawDxfHandle(group, style.m_viewLabelTextStyleHandle)) return false;
             } else if (currentGroup == 4) {
                 const bool first = handleCount++ == 0;
-                mark(first ? ConnectionLineType : BorderLineType);
+                mark(first ? Detail_ConnectionLineType : Detail_BorderLineType);
                 const std::uint32_t value = first
                     ? style.m_connectionLineTypeHandle : style.m_borderLineTypeHandle;
                 if (!setRawDxfHandle(group, value)) return false;
@@ -371,23 +371,23 @@ bool overlayExistingDetailViewStyleGroups(
         case 62:
             if (currentGroup == 1) {
                 const bool first = colorCount++ == 0;
-                mark(first ? IdentifierColor : ArrowColor);
+                mark(first ? Detail_IdentifierColor : Detail_ArrowColor);
                 const std::size_t colorIndex = first ? 0u : 1u;
                 const int value = viewStyleDxfAciValue(
                     style.m_colorCmc[colorIndex], first
                     ? style.m_identifierColor : style.m_arrowSymbolColor);
                 if (!setRawDxfInteger(group, value)) return false;
             } else if (currentGroup == 2) {
-                mark(BoundaryLineColor);
+                mark(Detail_BoundaryLineColor);
                 if (!setRawDxfInteger(group, viewStyleDxfAciValue(
                         style.m_colorCmc[2], style.m_boundaryLineColor))) return false;
             } else if (currentGroup == 3) {
-                mark(ViewLabelTextColor);
+                mark(Detail_ViewLabelTextColor);
                 if (!setRawDxfInteger(group, viewStyleDxfAciValue(
                         style.m_colorCmc[3], style.m_viewLabelTextColor))) return false;
             } else if (currentGroup == 4) {
                 const bool first = colorCount++ == 0;
-                mark(first ? ConnectionLineColor : BorderLineColor);
+                mark(first ? Detail_ConnectionLineColor : Detail_BorderLineColor);
                 const std::size_t colorIndex = first ? 4u : 5u;
                 const int value = viewStyleDxfAciValue(
                     style.m_colorCmc[colorIndex], first
@@ -398,8 +398,8 @@ bool overlayExistingDetailViewStyleGroups(
         case 40:
             if (currentGroup == 1) {
                 const std::size_t occurrence = doubleCount++;
-                mark(occurrence == 0 ? IdentifierHeight
-                    : occurrence == 1 ? ArrowSize : IdentifierOffset);
+                mark(occurrence == 0 ? Detail_IdentifierHeight
+                    : occurrence == 1 ? Detail_ArrowSize : Detail_IdentifierOffset);
                 const double value = occurrence == 0
                     ? style.m_identifierHeight
                     : occurrence == 1 ? style.m_arrowSymbolSize
@@ -407,7 +407,7 @@ bool overlayExistingDetailViewStyleGroups(
                 if (!setRawDxfDouble(group, value)) return false;
             } else if (currentGroup == 3) {
                 const bool first = doubleCount++ == 0;
-                mark(first ? ViewLabelTextHeight : ViewLabelOffset);
+                mark(first ? Detail_ViewLabelTextHeight : Detail_ViewLabelOffset);
                 const double value = first
                     ? style.m_viewLabelTextHeight : style.m_viewLabelOffset;
                 if (!setRawDxfDouble(group, value)) return false;
@@ -415,20 +415,20 @@ bool overlayExistingDetailViewStyleGroups(
             break;
         case 90:
             if (currentGroup == 0 || currentGroup == -1) {
-                mark(Flags);
+                mark(Detail_Flags);
                 if (!setRawDxfUnsigned(group, style.m_flags)) return false;
             } else if (currentGroup == 2) {
-                mark(BoundaryLineWeight);
+                mark(Detail_BoundaryLineWeight);
                 if (!setRawDxfInteger(group, style.m_boundaryLineWeight)) return false;
             } else if (currentGroup == 3) {
                 const bool first = longCount++ == 0;
-                mark(first ? ViewLabelAttachment : ViewLabelAlignment);
+                mark(first ? Detail_ViewLabelAttachment : Detail_ViewLabelAlignment);
                 const std::uint32_t value = first
                     ? style.m_viewLabelAttachment : style.m_viewLabelAlignment;
                 if (!setRawDxfUnsigned(group, value)) return false;
             } else if (currentGroup == 4) {
                 const bool first = longCount++ == 0;
-                mark(first ? ConnectionLineWeight : BorderLineWeight);
+                mark(first ? Detail_ConnectionLineWeight : Detail_BorderLineWeight);
                 const std::int32_t value = first
                     ? style.m_connectionLineWeight : style.m_borderLineWeight;
                 if (!setRawDxfInteger(group, value)) return false;
@@ -436,19 +436,19 @@ bool overlayExistingDetailViewStyleGroups(
             break;
         case 280:
             if (currentGroup == 1) {
-                mark(IdentifierPlacement);
+                mark(Detail_IdentifierPlacement);
                 if (!setRawDxfInteger(group, style.m_identifierPlacement)) return false;
             } else if (currentGroup == 4) {
-                mark(ModelEdge);
+                mark(Detail_ModelEdge);
                 if (!setRawDxfInteger(group, style.m_modelEdge)) return false;
             }
             break;
         case 300:
             if (currentGroup == 1) {
-                mark(IdentifierExclude);
+                mark(Detail_IdentifierExclude);
                 if (!setRawDxfString(group, style.m_identifierExcludeCharacters)) return false;
             } else if (currentGroup == 3) {
-                mark(ViewLabelPattern);
+                mark(Detail_ViewLabelPattern);
                 if (!setRawDxfString(group, style.m_viewLabelPattern)) return false;
             }
             break;
@@ -482,7 +482,7 @@ bool insertDetailIdentifierGroups(DRW_RawDxfObject& raw,
         && !insertGroup1Handle(style.m_identifierStyleHandle))
         return false;
     if (insertArrowSymbol) {
-        if (missing(IdentifierStyle) && !insertIdentifierStyle
+        if (missing(Detail_IdentifierStyle) && !insertIdentifierStyle
             && !insertRawDxfGroup(raw, "AcDbDetailViewStyle", 1,
                 DRW_Variant(340, UTF8STRING("0")), "0"))
             return false;
@@ -503,7 +503,7 @@ bool insertDetailIdentifierGroups(DRW_RawDxfObject& raw,
         && !insertGroup1Color(0u, style.m_identifierColor))
         return false;
     if (insertArrowColor) {
-        if (missing(IdentifierColor) && !insertIdentifierColor
+        if (missing(Detail_IdentifierColor) && !insertIdentifierColor
             && !insertGroup1Color(0u, style.m_identifierColor))
             return false;
         if (!insertGroup1Color(1u, style.m_arrowSymbolColor))
@@ -533,8 +533,8 @@ bool insertDetailIdentifierGroups(DRW_RawDxfObject& raw,
     };
     for (int occurrence = 0; occurrence <= lastMissingGroup1Double;
          ++occurrence) {
-        const DetailField field = occurrence == 0 ? IdentifierHeight
-            : occurrence == 1 ? ArrowSize : IdentifierOffset;
+        const DetailField field = occurrence == 0 ? Detail_IdentifierHeight
+            : occurrence == 1 ? Detail_ArrowSize : Detail_IdentifierOffset;
         if (missing(field)) {
             const double value = occurrence == 0
                 ? style.m_identifierHeight
@@ -559,7 +559,7 @@ bool insertDetailLabelMeasurements(DRW_RawDxfObject& raw,
     for (int occurrence = 0; occurrence <= lastMissingGroup3Double;
          ++occurrence) {
         const DetailField field = occurrence == 0
-            ? ViewLabelTextHeight : ViewLabelOffset;
+            ? Detail_ViewLabelTextHeight : Detail_ViewLabelOffset;
         if (missing(field)) {
             const double value = occurrence == 0
                 ? style.m_viewLabelTextHeight : style.m_viewLabelOffset;
@@ -584,7 +584,7 @@ bool insertDetailLabelMeasurements(DRW_RawDxfObject& raw,
     for (int occurrence = 0; occurrence <= lastMissingGroup3Long;
          ++occurrence) {
         const DetailField field = occurrence == 0
-            ? ViewLabelAttachment : ViewLabelAlignment;
+            ? Detail_ViewLabelAttachment : Detail_ViewLabelAlignment;
         if (missing(field)) {
             const std::uint32_t unsignedValue = occurrence == 0
                 ? style.m_viewLabelAttachment : style.m_viewLabelAlignment;
@@ -616,7 +616,7 @@ bool insertDetailConnectionGroups(DRW_RawDxfObject& raw,
         && !insertGroup4Handle(style.m_connectionLineTypeHandle))
         return false;
     if (insertBorderLineType) {
-        if (missing(ConnectionLineType) && !insertConnectionLineType
+        if (missing(Detail_ConnectionLineType) && !insertConnectionLineType
             && !insertGroup4Handle(style.m_connectionLineTypeHandle))
             return false;
         if (!insertGroup4Handle(style.m_borderLineTypeHandle))
@@ -636,7 +636,7 @@ bool insertDetailConnectionGroups(DRW_RawDxfObject& raw,
         && !insertGroup4Color(4u, style.m_connectionLineColor))
         return false;
     if (insertBorderLineColor) {
-        if (missing(ConnectionLineColor) && !insertConnectionLineColor
+        if (missing(Detail_ConnectionLineColor) && !insertConnectionLineColor
             && !insertGroup4Color(4u, style.m_connectionLineColor))
             return false;
         if (!insertGroup4Color(5u, style.m_borderLineColor))
@@ -650,7 +650,7 @@ bool insertDetailConnectionGroups(DRW_RawDxfObject& raw,
     for (int occurrence = 0; occurrence <= lastMissingGroup4Weight;
          ++occurrence) {
         const DetailField field = occurrence == 0
-            ? ConnectionLineWeight : BorderLineWeight;
+            ? Detail_ConnectionLineWeight : Detail_BorderLineWeight;
         if (missing(field)) {
             const std::int32_t value = occurrence == 0
                 ? style.m_connectionLineWeight : style.m_borderLineWeight;
@@ -828,7 +828,7 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
     };
 
     using namespace detail_view_style_fields;
-    std::array<bool, DetailFieldCount> seen{};
+    std::array<bool, Detail_DetailFieldCount> seen{};
     if (!overlayExistingDetailViewStyleGroups(raw, style, seen,
             setRawDxfInteger, setRawDxfUnsigned, setRawDxfDouble,
             setRawDxfString, setRawDxfHandle))
@@ -837,150 +837,150 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
     const auto missing = [&seen](DetailField field) {
         return !seen[static_cast<std::size_t>(field)];
     };
-    const bool insertDocVersion = missing(DocVersion)
+    const bool insertDocVersion = missing(Detail_DocVersion)
         && style.m_modelDoc.m_modelDocClassVersion
             != defaults.m_modelDoc.m_modelDocClassVersion;
-    const bool insertDocDescription = missing(DocDescription)
+    const bool insertDocDescription = missing(Detail_DocDescription)
         && style.m_modelDoc.m_description
             != defaults.m_modelDoc.m_description;
-    const bool insertDocModified = missing(DocModified)
+    const bool insertDocModified = missing(Detail_DocModified)
         && style.m_modelDoc.m_modifiedForRecompute
             != defaults.m_modelDoc.m_modifiedForRecompute;
-    const bool insertDocDisplayName = missing(DocDisplayName)
+    const bool insertDocDisplayName = missing(Detail_DocDisplayName)
         && style.m_modelDoc.m_displayName
             != defaults.m_modelDoc.m_displayName;
-    const bool insertDocFlags = missing(DocFlags)
+    const bool insertDocFlags = missing(Detail_DocFlags)
         && style.m_modelDoc.m_viewStyleFlags
             != defaults.m_modelDoc.m_viewStyleFlags;
-    const bool insertClassVersion = missing(ClassVersion)
+    const bool insertClassVersion = missing(Detail_ClassVersion)
         && style.m_classVersion != defaults.m_classVersion;
-    const bool insertFlags = missing(Flags)
+    const bool insertFlags = missing(Detail_Flags)
         && style.m_flags != defaults.m_flags;
-    const bool insertIdentifierExclude = missing(IdentifierExclude)
+    const bool insertIdentifierExclude = missing(Detail_IdentifierExclude)
         && style.m_identifierExcludeCharacters
             != defaults.m_identifierExcludeCharacters;
-    const bool insertViewLabelPattern = missing(ViewLabelPattern)
+    const bool insertViewLabelPattern = missing(Detail_ViewLabelPattern)
         && style.m_viewLabelPattern != defaults.m_viewLabelPattern;
-    const bool insertViewLabelTextStyle = missing(ViewLabelTextStyle)
+    const bool insertViewLabelTextStyle = missing(Detail_ViewLabelTextStyle)
         && style.m_viewLabelTextStyleHandle
             != defaults.m_viewLabelTextStyleHandle;
-    const bool insertIdentifierStyle = missing(IdentifierStyle)
+    const bool insertIdentifierStyle = missing(Detail_IdentifierStyle)
         && style.m_identifierStyleHandle != defaults.m_identifierStyleHandle;
-    const bool insertArrowSymbol = missing(ArrowSymbol)
+    const bool insertArrowSymbol = missing(Detail_ArrowSymbol)
         && style.m_arrowSymbolHandle != defaults.m_arrowSymbolHandle;
-    const bool insertIdentifierColor = missing(IdentifierColor)
+    const bool insertIdentifierColor = missing(Detail_IdentifierColor)
         && style.m_identifierColor != defaults.m_identifierColor;
-    const bool insertArrowColor = missing(ArrowColor)
+    const bool insertArrowColor = missing(Detail_ArrowColor)
         && style.m_arrowSymbolColor != defaults.m_arrowSymbolColor;
-    const bool insertIdentifierHeight = missing(IdentifierHeight)
+    const bool insertIdentifierHeight = missing(Detail_IdentifierHeight)
         && style.m_identifierHeight != defaults.m_identifierHeight;
-    const bool insertArrowSize = missing(ArrowSize)
+    const bool insertArrowSize = missing(Detail_ArrowSize)
         && style.m_arrowSymbolSize != defaults.m_arrowSymbolSize;
-    const bool insertIdentifierOffset = missing(IdentifierOffset)
+    const bool insertIdentifierOffset = missing(Detail_IdentifierOffset)
         && style.m_identifierOffset != defaults.m_identifierOffset;
-    const bool insertViewLabelTextHeight = missing(ViewLabelTextHeight)
+    const bool insertViewLabelTextHeight = missing(Detail_ViewLabelTextHeight)
         && style.m_viewLabelTextHeight != defaults.m_viewLabelTextHeight;
-    const bool insertViewLabelOffset = missing(ViewLabelOffset)
+    const bool insertViewLabelOffset = missing(Detail_ViewLabelOffset)
         && style.m_viewLabelOffset != defaults.m_viewLabelOffset;
-    const bool insertViewLabelAttachment = missing(ViewLabelAttachment)
+    const bool insertViewLabelAttachment = missing(Detail_ViewLabelAttachment)
         && style.m_viewLabelAttachment != defaults.m_viewLabelAttachment;
-    const bool insertViewLabelAlignment = missing(ViewLabelAlignment)
+    const bool insertViewLabelAlignment = missing(Detail_ViewLabelAlignment)
         && style.m_viewLabelAlignment != defaults.m_viewLabelAlignment;
-    const bool insertConnectionLineType = missing(ConnectionLineType)
+    const bool insertConnectionLineType = missing(Detail_ConnectionLineType)
         && style.m_connectionLineTypeHandle
             != defaults.m_connectionLineTypeHandle;
-    const bool insertBorderLineType = missing(BorderLineType)
+    const bool insertBorderLineType = missing(Detail_BorderLineType)
         && style.m_borderLineTypeHandle != defaults.m_borderLineTypeHandle;
-    const bool insertConnectionLineColor = missing(ConnectionLineColor)
+    const bool insertConnectionLineColor = missing(Detail_ConnectionLineColor)
         && style.m_connectionLineColor != defaults.m_connectionLineColor;
-    const bool insertBorderLineColor = missing(BorderLineColor)
+    const bool insertBorderLineColor = missing(Detail_BorderLineColor)
         && style.m_borderLineColor != defaults.m_borderLineColor;
-    const bool insertConnectionLineWeight = missing(ConnectionLineWeight)
+    const bool insertConnectionLineWeight = missing(Detail_ConnectionLineWeight)
         && style.m_connectionLineWeight != defaults.m_connectionLineWeight;
-    const bool insertBorderLineWeight = missing(BorderLineWeight)
+    const bool insertBorderLineWeight = missing(Detail_BorderLineWeight)
         && style.m_borderLineWeight != defaults.m_borderLineWeight;
-    const bool insertViewLabelTextColor = missing(ViewLabelTextColor)
+    const bool insertViewLabelTextColor = missing(Detail_ViewLabelTextColor)
         && style.m_viewLabelTextColor != defaults.m_viewLabelTextColor;
-    const bool insertIdentifierPlacement = missing(IdentifierPlacement)
+    const bool insertIdentifierPlacement = missing(Detail_IdentifierPlacement)
         && style.m_identifierPlacement != defaults.m_identifierPlacement;
-    const bool insertModelEdge = missing(ModelEdge)
+    const bool insertModelEdge = missing(Detail_ModelEdge)
         && style.m_modelEdge != defaults.m_modelEdge;
-    const bool insertBoundaryLineType = missing(BoundaryLineType)
+    const bool insertBoundaryLineType = missing(Detail_BoundaryLineType)
         && style.m_boundaryLineTypeHandle
             != defaults.m_boundaryLineTypeHandle;
-    const bool insertBoundaryLineColor = missing(BoundaryLineColor)
+    const bool insertBoundaryLineColor = missing(Detail_BoundaryLineColor)
         && style.m_boundaryLineColor != defaults.m_boundaryLineColor;
-    const bool insertBoundaryLineWeight = missing(BoundaryLineWeight)
+    const bool insertBoundaryLineWeight = missing(Detail_BoundaryLineWeight)
         && style.m_boundaryLineWeight != defaults.m_boundaryLineWeight;
-    if ((missing(DocVersion) && !insertDocVersion
+    if ((missing(Detail_DocVersion) && !insertDocVersion
             && style.m_modelDoc.m_modelDocClassVersion
                 != defaults.m_modelDoc.m_modelDocClassVersion)
-        || (missing(DocDescription) && !insertDocDescription
+        || (missing(Detail_DocDescription) && !insertDocDescription
             && style.m_modelDoc.m_description != defaults.m_modelDoc.m_description)
-        || (missing(DocModified) && !insertDocModified
+        || (missing(Detail_DocModified) && !insertDocModified
             && style.m_modelDoc.m_modifiedForRecompute
                 != defaults.m_modelDoc.m_modifiedForRecompute)
-        || (missing(DocDisplayName) && !insertDocDisplayName
+        || (missing(Detail_DocDisplayName) && !insertDocDisplayName
             && style.m_modelDoc.m_displayName != defaults.m_modelDoc.m_displayName)
-        || (missing(DocFlags) && !insertDocFlags
+        || (missing(Detail_DocFlags) && !insertDocFlags
             && style.m_modelDoc.m_viewStyleFlags
                 != defaults.m_modelDoc.m_viewStyleFlags)
-        || (missing(ClassVersion) && !insertClassVersion
+        || (missing(Detail_ClassVersion) && !insertClassVersion
             && style.m_classVersion != defaults.m_classVersion)
-        || (missing(Flags) && !insertFlags
+        || (missing(Detail_Flags) && !insertFlags
             && style.m_flags != defaults.m_flags)
-        || (missing(IdentifierStyle) && !insertIdentifierStyle
+        || (missing(Detail_IdentifierStyle) && !insertIdentifierStyle
             && style.m_identifierStyleHandle != defaults.m_identifierStyleHandle)
-        || (missing(ArrowSymbol) && !insertArrowSymbol
+        || (missing(Detail_ArrowSymbol) && !insertArrowSymbol
             && style.m_arrowSymbolHandle != defaults.m_arrowSymbolHandle)
-        || (missing(BoundaryLineType) && !insertBoundaryLineType
+        || (missing(Detail_BoundaryLineType) && !insertBoundaryLineType
             && style.m_boundaryLineTypeHandle != defaults.m_boundaryLineTypeHandle)
-        || (missing(ViewLabelTextStyle) && !insertViewLabelTextStyle
+        || (missing(Detail_ViewLabelTextStyle) && !insertViewLabelTextStyle
             && style.m_viewLabelTextStyleHandle != defaults.m_viewLabelTextStyleHandle)
-        || (missing(ConnectionLineType) && !insertConnectionLineType
+        || (missing(Detail_ConnectionLineType) && !insertConnectionLineType
             && style.m_connectionLineTypeHandle != defaults.m_connectionLineTypeHandle)
-        || (missing(BorderLineType) && !insertBorderLineType
+        || (missing(Detail_BorderLineType) && !insertBorderLineType
             && style.m_borderLineTypeHandle != defaults.m_borderLineTypeHandle)
-        || (missing(IdentifierColor) && !insertIdentifierColor
+        || (missing(Detail_IdentifierColor) && !insertIdentifierColor
             && style.m_identifierColor != defaults.m_identifierColor)
-        || (missing(ArrowColor) && !insertArrowColor
+        || (missing(Detail_ArrowColor) && !insertArrowColor
             && style.m_arrowSymbolColor != defaults.m_arrowSymbolColor)
-        || (missing(BoundaryLineColor) && !insertBoundaryLineColor
+        || (missing(Detail_BoundaryLineColor) && !insertBoundaryLineColor
             && style.m_boundaryLineColor != defaults.m_boundaryLineColor)
-        || (missing(ViewLabelTextColor) && !insertViewLabelTextColor
+        || (missing(Detail_ViewLabelTextColor) && !insertViewLabelTextColor
             && style.m_viewLabelTextColor != defaults.m_viewLabelTextColor)
-        || (missing(ConnectionLineColor) && !insertConnectionLineColor
+        || (missing(Detail_ConnectionLineColor) && !insertConnectionLineColor
             && style.m_connectionLineColor != defaults.m_connectionLineColor)
-        || (missing(BorderLineColor) && !insertBorderLineColor
+        || (missing(Detail_BorderLineColor) && !insertBorderLineColor
             && style.m_borderLineColor != defaults.m_borderLineColor)
-        || (missing(IdentifierHeight) && !insertIdentifierHeight
+        || (missing(Detail_IdentifierHeight) && !insertIdentifierHeight
             && style.m_identifierHeight != defaults.m_identifierHeight)
-        || (missing(ArrowSize) && !insertArrowSize
+        || (missing(Detail_ArrowSize) && !insertArrowSize
             && style.m_arrowSymbolSize != defaults.m_arrowSymbolSize)
-        || (missing(IdentifierOffset) && !insertIdentifierOffset
+        || (missing(Detail_IdentifierOffset) && !insertIdentifierOffset
             && style.m_identifierOffset != defaults.m_identifierOffset)
-        || (missing(ViewLabelTextHeight) && !insertViewLabelTextHeight
+        || (missing(Detail_ViewLabelTextHeight) && !insertViewLabelTextHeight
             && style.m_viewLabelTextHeight != defaults.m_viewLabelTextHeight)
-        || (missing(ViewLabelOffset) && !insertViewLabelOffset
+        || (missing(Detail_ViewLabelOffset) && !insertViewLabelOffset
             && style.m_viewLabelOffset != defaults.m_viewLabelOffset)
-        || (missing(BoundaryLineWeight) && !insertBoundaryLineWeight
+        || (missing(Detail_BoundaryLineWeight) && !insertBoundaryLineWeight
             && style.m_boundaryLineWeight != defaults.m_boundaryLineWeight)
-        || (missing(ViewLabelAttachment) && !insertViewLabelAttachment
+        || (missing(Detail_ViewLabelAttachment) && !insertViewLabelAttachment
             && style.m_viewLabelAttachment != defaults.m_viewLabelAttachment)
-        || (missing(ViewLabelAlignment) && !insertViewLabelAlignment
+        || (missing(Detail_ViewLabelAlignment) && !insertViewLabelAlignment
             && style.m_viewLabelAlignment != defaults.m_viewLabelAlignment)
-        || (missing(ConnectionLineWeight) && !insertConnectionLineWeight
+        || (missing(Detail_ConnectionLineWeight) && !insertConnectionLineWeight
             && style.m_connectionLineWeight != defaults.m_connectionLineWeight)
-        || (missing(BorderLineWeight) && !insertBorderLineWeight
+        || (missing(Detail_BorderLineWeight) && !insertBorderLineWeight
             && style.m_borderLineWeight != defaults.m_borderLineWeight)
-        || (missing(IdentifierPlacement) && !insertIdentifierPlacement
+        || (missing(Detail_IdentifierPlacement) && !insertIdentifierPlacement
             && style.m_identifierPlacement != defaults.m_identifierPlacement)
-        || (missing(ModelEdge) && !insertModelEdge
+        || (missing(Detail_ModelEdge) && !insertModelEdge
             && style.m_modelEdge != defaults.m_modelEdge)
-        || (missing(IdentifierExclude) && !insertIdentifierExclude
+        || (missing(Detail_IdentifierExclude) && !insertIdentifierExclude
             && style.m_identifierExcludeCharacters
                 != defaults.m_identifierExcludeCharacters)
-        || (missing(ViewLabelPattern) && !insertViewLabelPattern
+        || (missing(Detail_ViewLabelPattern) && !insertViewLabelPattern
             && style.m_viewLabelPattern != defaults.m_viewLabelPattern)) {
         return false;
     }
