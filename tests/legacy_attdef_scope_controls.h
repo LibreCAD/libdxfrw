@@ -332,6 +332,7 @@ bool verifyLegacyXDictionaryChainRefusals(const std::filesystem::path& path,
 }
 
 bool legacyAttdefScopeTests(const std::filesystem::path& path) {
+    if (!verifyBinaryFixtureWidths(path)) return false;
     using A=DxIfaceTableSourceTestAccess;using S=DRW_DxfIdentitySource;
     struct Probe final:dx_iface {
         bool active=true;unsigned fault=0u;bool duplicateBlockTargetIdentity=false;
