@@ -38,6 +38,8 @@ refactored: associativeDwgGeometryDependencyGraphExport
 refactored: verifyAssociativeGeometryDxfReplay
 refactored: associativeDwgRootNetworkValueDependencyExport
 refactored: verifyAssociativeValueDependencyReadback
+refactored: buildModelDocViewStyleExpectedRaw
+refactored: prepareModelDocMissingSectionFields
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath

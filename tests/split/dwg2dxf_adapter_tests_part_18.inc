@@ -779,6 +779,288 @@ bool runModelDocViewStyleAdmissionControls(
     return true;
 }
 
+bool prepareModelDocMissingSectionFields(
+        dx_data& data, std::list<DRW_RawDxfObject>& expectedSectionRaw,
+        const std::filesystem::path& path) {
+    const auto removeSectionGroup2Colors = [](DRW_RawDxfObject& object) {
+        std::string subclass;
+        int currentStyleGroup = -1;
+        std::size_t removed = 0;
+        for (std::size_t index = 0; index < object.groups.size();) {
+            const DRW_Variant& group = object.groups[index];
+            if (group.code() == 100
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr) {
+                subclass = group.c_str();
+                currentStyleGroup = -1;
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && group.code() == 71
+                && group.type() == DRW_Variant::INTEGER) {
+                currentStyleGroup = group.i_val();
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && currentStyleGroup == 2 && group.code() == 62) {
+                if (object.hasRawValues
+                    && object.rawValues.size() != object.groups.size())
+                    return std::numeric_limits<std::size_t>::max();
+                object.groups.erase(object.groups.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+                if (object.hasRawValues)
+                    object.rawValues.erase(object.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(index));
+                ++removed;
+                continue;
+            }
+            ++index;
+        }
+        return removed;
+    };
+    if (removeSectionGroup2Colors(expectedSectionRaw.front()) != 2u
+        || removeSectionGroup2Colors(data.rawSectionViewStyles.front()) != 2u) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("could not construct the missing SectionViewStyle group-2 colors");
+    }
+    const auto removeSectionGroup2LineWeights = [](
+            DRW_RawDxfObject& object) {
+        std::string subclass;
+        int currentStyleGroup = -1;
+        std::size_t removed = 0;
+        for (std::size_t index = 0; index < object.groups.size();) {
+            const DRW_Variant& group = object.groups[index];
+            if (group.code() == 100
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr) {
+                subclass = group.c_str();
+                currentStyleGroup = -1;
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && group.code() == 71
+                && group.type() == DRW_Variant::INTEGER) {
+                currentStyleGroup = group.i_val();
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && currentStyleGroup == 2 && group.code() == 90) {
+                if (object.hasRawValues
+                    && object.rawValues.size() != object.groups.size())
+                    return std::numeric_limits<std::size_t>::max();
+                object.groups.erase(object.groups.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+                if (object.hasRawValues)
+                    object.rawValues.erase(object.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(index));
+                ++removed;
+                continue;
+            }
+            ++index;
+        }
+        return removed;
+    };
+    if (removeSectionGroup2LineWeights(expectedSectionRaw.front()) != 2u
+        || removeSectionGroup2LineWeights(
+            data.rawSectionViewStyles.front()) != 2u) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("could not construct the missing SectionViewStyle group-2 line weights");
+    }
+    const auto removeSectionGroup2LineTypes = [](
+            DRW_RawDxfObject& object) {
+        std::string subclass;
+        int currentStyleGroup = -1;
+        std::size_t removed = 0;
+        for (std::size_t index = 0; index < object.groups.size();) {
+            const DRW_Variant& group = object.groups[index];
+            if (group.code() == 100
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr) {
+                subclass = group.c_str();
+                currentStyleGroup = -1;
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && group.code() == 71
+                && group.type() == DRW_Variant::INTEGER) {
+                currentStyleGroup = group.i_val();
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && currentStyleGroup == 2 && group.code() == 340) {
+                if (object.hasRawValues
+                    && object.rawValues.size() != object.groups.size())
+                    return std::numeric_limits<std::size_t>::max();
+                object.groups.erase(object.groups.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+                if (object.hasRawValues)
+                    object.rawValues.erase(object.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(index));
+                ++removed;
+                continue;
+            }
+            ++index;
+        }
+        return removed;
+    };
+    if (removeSectionGroup2LineTypes(expectedSectionRaw.front()) != 2u
+        || removeSectionGroup2LineTypes(
+            data.rawSectionViewStyles.front()) != 2u) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("could not construct the missing SectionViewStyle group-2 linetype references");
+    }
+    const auto removeSectionGroup2LineMeasurements = [](
+            DRW_RawDxfObject& object) {
+        std::string subclass;
+        int currentStyleGroup = -1;
+        std::size_t removed = 0;
+        for (std::size_t index = 0; index < object.groups.size();) {
+            const DRW_Variant& group = object.groups[index];
+            if (group.code() == 100
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr) {
+                subclass = group.c_str();
+                currentStyleGroup = -1;
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && group.code() == 71
+                && group.type() == DRW_Variant::INTEGER) {
+                currentStyleGroup = group.i_val();
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && currentStyleGroup == 2 && group.code() == 40) {
+                if (object.hasRawValues
+                    && object.rawValues.size() != object.groups.size())
+                    return std::numeric_limits<std::size_t>::max();
+                object.groups.erase(object.groups.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+                if (object.hasRawValues)
+                    object.rawValues.erase(object.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(index));
+                ++removed;
+                continue;
+            }
+            ++index;
+        }
+        return removed;
+    };
+    if (removeSectionGroup2LineMeasurements(
+            expectedSectionRaw.front()) != 3u
+        || removeSectionGroup2LineMeasurements(
+            data.rawSectionViewStyles.front()) != 3u) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("could not construct the missing SectionViewStyle group-2 line measurements");
+    }
+    const auto removeSectionGroup3LabelMeasurements = [](
+            DRW_RawDxfObject& object) {
+        std::string subclass;
+        int currentStyleGroup = -1;
+        std::size_t removed = 0;
+        for (std::size_t index = 0; index < object.groups.size();) {
+            const DRW_Variant& group = object.groups[index];
+            if (group.code() == 100
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr) {
+                subclass = group.c_str();
+                currentStyleGroup = -1;
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && group.code() == 71
+                && group.type() == DRW_Variant::INTEGER) {
+                currentStyleGroup = group.i_val();
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && currentStyleGroup == 3 && group.code() == 40) {
+                if (object.hasRawValues
+                    && object.rawValues.size() != object.groups.size())
+                    return std::numeric_limits<std::size_t>::max();
+                object.groups.erase(object.groups.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+                if (object.hasRawValues)
+                    object.rawValues.erase(object.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(index));
+                ++removed;
+                continue;
+            }
+            ++index;
+        }
+        return removed;
+    };
+    if (removeSectionGroup3LabelMeasurements(
+            expectedSectionRaw.front()) != 2u
+        || removeSectionGroup3LabelMeasurements(
+            data.rawSectionViewStyles.front()) != 2u) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("could not construct the missing SectionViewStyle group-3 label measurements");
+    }
+    const auto removeSectionGroup3LabelModes = [](
+            DRW_RawDxfObject& object) {
+        std::string subclass;
+        int currentStyleGroup = -1;
+        std::size_t removed = 0;
+        for (std::size_t index = 0; index < object.groups.size();) {
+            const DRW_Variant& group = object.groups[index];
+            if (group.code() == 100
+                && group.type() == DRW_Variant::STRING
+                && group.c_str() != nullptr) {
+                subclass = group.c_str();
+                currentStyleGroup = -1;
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && group.code() == 71
+                && group.type() == DRW_Variant::INTEGER) {
+                currentStyleGroup = group.i_val();
+                ++index;
+                continue;
+            }
+            if (subclass == "AcDbSectionViewStyle"
+                && currentStyleGroup == 3 && group.code() == 90) {
+                if (object.hasRawValues
+                    && object.rawValues.size() != object.groups.size())
+                    return std::numeric_limits<std::size_t>::max();
+                object.groups.erase(object.groups.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+                if (object.hasRawValues)
+                    object.rawValues.erase(object.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(index));
+                ++removed;
+                continue;
+            }
+            ++index;
+        }
+        return removed;
+    };
+    if (removeSectionGroup3LabelModes(expectedSectionRaw.front()) != 2u
+        || removeSectionGroup3LabelModes(
+            data.rawSectionViewStyles.front()) != 2u) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("could not construct the missing SectionViewStyle group-3 label modes");
+    }
+    return true;
+}
+
 bool buildModelDocViewStyleExpectedRaw(
         dx_data& data, const std::filesystem::path& path,
         const std::filesystem::path& output,
@@ -932,282 +1214,8 @@ bool buildModelDocViewStyleExpectedRaw(
             std::filesystem::remove(path, ignored);
             return fail("could not construct the missing SectionViewStyle ModelDocViewStyle fields");
         }
-        const auto removeSectionGroup2Colors = [](DRW_RawDxfObject& object) {
-            std::string subclass;
-            int currentStyleGroup = -1;
-            std::size_t removed = 0;
-            for (std::size_t index = 0; index < object.groups.size();) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 100
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr) {
-                    subclass = group.c_str();
-                    currentStyleGroup = -1;
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && group.code() == 71
-                    && group.type() == DRW_Variant::INTEGER) {
-                    currentStyleGroup = group.i_val();
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && currentStyleGroup == 2 && group.code() == 62) {
-                    if (object.hasRawValues
-                        && object.rawValues.size() != object.groups.size())
-                        return std::numeric_limits<std::size_t>::max();
-                    object.groups.erase(object.groups.begin()
-                        + static_cast<std::ptrdiff_t>(index));
-                    if (object.hasRawValues)
-                        object.rawValues.erase(object.rawValues.begin()
-                            + static_cast<std::ptrdiff_t>(index));
-                    ++removed;
-                    continue;
-                }
-                ++index;
-            }
-            return removed;
-        };
-        if (removeSectionGroup2Colors(expectedSectionRaw.front()) != 2u
-            || removeSectionGroup2Colors(data.rawSectionViewStyles.front()) != 2u) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("could not construct the missing SectionViewStyle group-2 colors");
-        }
-        const auto removeSectionGroup2LineWeights = [](
-                DRW_RawDxfObject& object) {
-            std::string subclass;
-            int currentStyleGroup = -1;
-            std::size_t removed = 0;
-            for (std::size_t index = 0; index < object.groups.size();) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 100
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr) {
-                    subclass = group.c_str();
-                    currentStyleGroup = -1;
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && group.code() == 71
-                    && group.type() == DRW_Variant::INTEGER) {
-                    currentStyleGroup = group.i_val();
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && currentStyleGroup == 2 && group.code() == 90) {
-                    if (object.hasRawValues
-                        && object.rawValues.size() != object.groups.size())
-                        return std::numeric_limits<std::size_t>::max();
-                    object.groups.erase(object.groups.begin()
-                        + static_cast<std::ptrdiff_t>(index));
-                    if (object.hasRawValues)
-                        object.rawValues.erase(object.rawValues.begin()
-                            + static_cast<std::ptrdiff_t>(index));
-                    ++removed;
-                    continue;
-                }
-                ++index;
-            }
-            return removed;
-        };
-        if (removeSectionGroup2LineWeights(expectedSectionRaw.front()) != 2u
-            || removeSectionGroup2LineWeights(
-                data.rawSectionViewStyles.front()) != 2u) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("could not construct the missing SectionViewStyle group-2 line weights");
-        }
-        const auto removeSectionGroup2LineTypes = [](
-                DRW_RawDxfObject& object) {
-            std::string subclass;
-            int currentStyleGroup = -1;
-            std::size_t removed = 0;
-            for (std::size_t index = 0; index < object.groups.size();) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 100
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr) {
-                    subclass = group.c_str();
-                    currentStyleGroup = -1;
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && group.code() == 71
-                    && group.type() == DRW_Variant::INTEGER) {
-                    currentStyleGroup = group.i_val();
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && currentStyleGroup == 2 && group.code() == 340) {
-                    if (object.hasRawValues
-                        && object.rawValues.size() != object.groups.size())
-                        return std::numeric_limits<std::size_t>::max();
-                    object.groups.erase(object.groups.begin()
-                        + static_cast<std::ptrdiff_t>(index));
-                    if (object.hasRawValues)
-                        object.rawValues.erase(object.rawValues.begin()
-                            + static_cast<std::ptrdiff_t>(index));
-                    ++removed;
-                    continue;
-                }
-                ++index;
-            }
-            return removed;
-        };
-        if (removeSectionGroup2LineTypes(expectedSectionRaw.front()) != 2u
-            || removeSectionGroup2LineTypes(
-                data.rawSectionViewStyles.front()) != 2u) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("could not construct the missing SectionViewStyle group-2 linetype references");
-        }
-        const auto removeSectionGroup2LineMeasurements = [](
-                DRW_RawDxfObject& object) {
-            std::string subclass;
-            int currentStyleGroup = -1;
-            std::size_t removed = 0;
-            for (std::size_t index = 0; index < object.groups.size();) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 100
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr) {
-                    subclass = group.c_str();
-                    currentStyleGroup = -1;
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && group.code() == 71
-                    && group.type() == DRW_Variant::INTEGER) {
-                    currentStyleGroup = group.i_val();
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && currentStyleGroup == 2 && group.code() == 40) {
-                    if (object.hasRawValues
-                        && object.rawValues.size() != object.groups.size())
-                        return std::numeric_limits<std::size_t>::max();
-                    object.groups.erase(object.groups.begin()
-                        + static_cast<std::ptrdiff_t>(index));
-                    if (object.hasRawValues)
-                        object.rawValues.erase(object.rawValues.begin()
-                            + static_cast<std::ptrdiff_t>(index));
-                    ++removed;
-                    continue;
-                }
-                ++index;
-            }
-            return removed;
-        };
-        if (removeSectionGroup2LineMeasurements(
-                expectedSectionRaw.front()) != 3u
-            || removeSectionGroup2LineMeasurements(
-                data.rawSectionViewStyles.front()) != 3u) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("could not construct the missing SectionViewStyle group-2 line measurements");
-        }
-        const auto removeSectionGroup3LabelMeasurements = [](
-                DRW_RawDxfObject& object) {
-            std::string subclass;
-            int currentStyleGroup = -1;
-            std::size_t removed = 0;
-            for (std::size_t index = 0; index < object.groups.size();) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 100
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr) {
-                    subclass = group.c_str();
-                    currentStyleGroup = -1;
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && group.code() == 71
-                    && group.type() == DRW_Variant::INTEGER) {
-                    currentStyleGroup = group.i_val();
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && currentStyleGroup == 3 && group.code() == 40) {
-                    if (object.hasRawValues
-                        && object.rawValues.size() != object.groups.size())
-                        return std::numeric_limits<std::size_t>::max();
-                    object.groups.erase(object.groups.begin()
-                        + static_cast<std::ptrdiff_t>(index));
-                    if (object.hasRawValues)
-                        object.rawValues.erase(object.rawValues.begin()
-                            + static_cast<std::ptrdiff_t>(index));
-                    ++removed;
-                    continue;
-                }
-                ++index;
-            }
-            return removed;
-        };
-        if (removeSectionGroup3LabelMeasurements(
-                expectedSectionRaw.front()) != 2u
-            || removeSectionGroup3LabelMeasurements(
-                data.rawSectionViewStyles.front()) != 2u) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("could not construct the missing SectionViewStyle group-3 label measurements");
-        }
-        const auto removeSectionGroup3LabelModes = [](
-                DRW_RawDxfObject& object) {
-            std::string subclass;
-            int currentStyleGroup = -1;
-            std::size_t removed = 0;
-            for (std::size_t index = 0; index < object.groups.size();) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 100
-                    && group.type() == DRW_Variant::STRING
-                    && group.c_str() != nullptr) {
-                    subclass = group.c_str();
-                    currentStyleGroup = -1;
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && group.code() == 71
-                    && group.type() == DRW_Variant::INTEGER) {
-                    currentStyleGroup = group.i_val();
-                    ++index;
-                    continue;
-                }
-                if (subclass == "AcDbSectionViewStyle"
-                    && currentStyleGroup == 3 && group.code() == 90) {
-                    if (object.hasRawValues
-                        && object.rawValues.size() != object.groups.size())
-                        return std::numeric_limits<std::size_t>::max();
-                    object.groups.erase(object.groups.begin()
-                        + static_cast<std::ptrdiff_t>(index));
-                    if (object.hasRawValues)
-                        object.rawValues.erase(object.rawValues.begin()
-                            + static_cast<std::ptrdiff_t>(index));
-                    ++removed;
-                    continue;
-                }
-                ++index;
-            }
-            return removed;
-        };
-        if (removeSectionGroup3LabelModes(expectedSectionRaw.front()) != 2u
-            || removeSectionGroup3LabelModes(
-                data.rawSectionViewStyles.front()) != 2u) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("could not construct the missing SectionViewStyle group-3 label modes");
-        }
+        if (!prepareModelDocMissingSectionFields(data, expectedSectionRaw, path))
+            return false;
         data.detailViewStyles.front().m_modelDoc.m_description =
             "DOC_DESCRIPTION_EDITED";
         data.detailViewStyles.front().m_identifierHeight = 1.75;
