@@ -41,16 +41,15 @@ struct Replay:dx_iface {
         return dx_iface::finalizeDxfWrite();
     }
 };
-bool run(const std::filesystem::path& dir) {
-    const auto input=dir/"input.dxf",output=dir/"output.dxf";
-    std::size_t profiles=0u,readbacks=0u,refusals=0u,retries=0u,callbacks=0u,presence=0u,prepFaults=0u,lengthRefusals=0u,lengthBoundaries=0u,unsupported=0u,scopeControls=0u,encodingRefusals=0u,corruptions=0u,geometryGuards=0u,scalarReadbacks=0u,scalarConflicts=0u,scalarPresence=0u,invalidScalars=0u,signedZeros=0u;
-    std::size_t textProfiles=0u,textReadbacks=0u,textInsertions=0u,textCallbacks=0u,textShadows=0u,textSpellings=0u,textAppScopes=0u,textLateNames=0u;
-    std::size_t aciProfiles=0u,aciReadbacks=0u,aciConflicts=0u,aciInvalid=0u,aciCallbacks=0u,aciInsertions=0u,aciScopes=0u,aciTransports=0u,aciCorruptions=0u,aciBoundary=0u;
-    const auto fail=[&](int line){materialAllocationCountdown=-1;std::cerr<<"MLINESTYLE transaction line="<<line<<" profiles="<<profiles<<" readbacks="<<readbacks<<" refusals="<<refusals<<'\n';return false;};
-    if(!mlineUnusedOffsetControls::run(dir))return fail(__LINE__);
-    if(!mlineRetargetControls::run(dir))return fail(__LINE__);
-    if(!mlineLtypeDefaultFlagControls::run(dir))return fail(__LINE__);
-    if(!mlineLtypeEditControls::run(dir))return fail(__LINE__);
+template <typename Fail>
+bool verifyAciColorTransactions(
+        const std::filesystem::path& dir, const std::filesystem::path& input,
+        const std::filesystem::path& output, const Fail& fail,
+        std::size_t& readbacks, std::size_t& refusals, std::size_t& retries,
+        std::size_t& aciProfiles, std::size_t& aciReadbacks,
+        std::size_t& aciConflicts, std::size_t& aciInvalid,
+        std::size_t& aciCallbacks, std::size_t& aciInsertions,
+        std::size_t& aciScopes, std::size_t& aciCorruptions) {
     for(bool sourceBinary:{false,true})for(bool binary:{false,true}) {
         dx_iface adapter;dx_data data;
         if(!write(input,recipe("AC1027",sourceBinary),sourceBinary,"AC1027")||!adapter.fileImport(input.string(),&data,false))return fail(__LINE__);
@@ -133,6 +132,22 @@ bool run(const std::filesystem::path& dir) {
             ||!aciOpaque(output,binary)||!aciRawUnchanged(before,raw(data)))return fail(__LINE__);
         aciCorruptions+=replay.corruptions;++readbacks;++aciReadbacks;
     }
+    return true;
+}
+
+bool run(const std::filesystem::path& dir) {
+    const auto input=dir/"input.dxf",output=dir/"output.dxf";
+    std::size_t profiles=0u,readbacks=0u,refusals=0u,retries=0u,callbacks=0u,presence=0u,prepFaults=0u,lengthRefusals=0u,lengthBoundaries=0u,unsupported=0u,scopeControls=0u,encodingRefusals=0u,corruptions=0u,geometryGuards=0u,scalarReadbacks=0u,scalarConflicts=0u,scalarPresence=0u,invalidScalars=0u,signedZeros=0u;
+    std::size_t textProfiles=0u,textReadbacks=0u,textInsertions=0u,textCallbacks=0u,textShadows=0u,textSpellings=0u,textAppScopes=0u,textLateNames=0u;
+    std::size_t aciProfiles=0u,aciReadbacks=0u,aciConflicts=0u,aciInvalid=0u,aciCallbacks=0u,aciInsertions=0u,aciScopes=0u,aciTransports=0u,aciCorruptions=0u,aciBoundary=0u;
+    const auto fail=[&](int line){materialAllocationCountdown=-1;std::cerr<<"MLINESTYLE transaction line="<<line<<" profiles="<<profiles<<" readbacks="<<readbacks<<" refusals="<<refusals<<'\n';return false;};
+    if(!mlineUnusedOffsetControls::run(dir))return fail(__LINE__);
+    if(!mlineRetargetControls::run(dir))return fail(__LINE__);
+    if(!mlineLtypeDefaultFlagControls::run(dir))return fail(__LINE__);
+    if(!mlineLtypeEditControls::run(dir))return fail(__LINE__);
+    if(!verifyAciColorTransactions(dir,input,output,fail,readbacks,refusals,retries,
+            aciProfiles,aciReadbacks,aciConflicts,aciInvalid,aciCallbacks,
+            aciInsertions,aciScopes,aciCorruptions))return false;
     for(bool binary:{false,true})for(int transported:{-1,257}) {
         auto fields=recipe("AC1027",binary);bool style=false,first=false;unsigned offsets=0u;
         for(auto& field:fields) {
