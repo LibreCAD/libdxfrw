@@ -184,3 +184,94 @@ print('old labels',len(old),'new labels',len(new),'removed labels',len(removed),
 for k,v in removed.items(): print('ABSENT', k,','.join(f"{x['path']}:{x['line']}" for x in v))
 
 ```
+## Follow-up: 21 changed assertion-expression groups
+
+The baseline-to-head scan above identified 21 retained diagnostic-label groups with changed assertion text between `3afea759f647ff3582e177edf9a92d122f1320eb` and `c26f124d1ed6c7094d7c697f1fc1c98c727ccae1`. The following audit covers those 21 groups, not every assertion or surrounding fixture. `verify21.py` uses the earlier balanced-call scanner and reports **19 matching expression groups under the explicit substitutions below and two deliberate changes**. Each label/occurrence is printed in `verify21.log`.
+
+| Groups | Baseline → head mapping | Result and scope |
+|---|---|---|
+| Two ACIS transaction-refusal labels (four rooted-projection occurrences and three surface-node occurrences) | `graph_preservation_tests.cpp` → `graph_preservation_part_06.inc` | Matching expressions after `wireCoordinateNames` → `coordinateNames`; both arrays contain exactly `x`, `y`, `z`. This does not independently prove equivalent helper invocation or full surrounding control flow. |
+| Eight AC1015 PlotSettings frame-match/refusal labels | `dwg_object_vectors_tests.cpp:24485–24514` → `dwg_object_vectors_part_12.inc:461–491` | Matching assertion operands after replacing old `object.matchesAc1015RawNoEed(raw)` with `dwgEvidenceTests::matchesAc1015RawNoEed(object, raw)`. The former production member body and retained test helper match after whitespace normalization, `settings.` qualification and substituting `PlotSettingsParser` for the access wrapper. The wrapper exposes the inherited `parseDwg`; this is not independent proof of the complete P1 move. |
+| Five optional-reference resolver labels | `dxf_fixture_tests.cpp:32157–32226` → `dxf_fixture_part_15.inc:1711–1784` | Matching expressions after `resolverGroupValues` → `appValues`; original noncapturing lambda body and extracted helper match after whitespace normalization. |
+| Four MATERIAL capture/output labels | `dxf_fixture_tests.cpp:55247–56637` → `dxf_fixture_material_input.inc`, `_fields.inc`, `_graph.inc` | Three expressions match after removing `expected.` qualification. The typed/raw MATERIAL expression matches fully after additionally inlining `materialTypedFieldsMatch`; the prior expected-vector setup matches the new constructor after translating declarations to assignments and the diffuse-vector constructor to `assign`. This compares source text and expected data, not runtime results or full scope/lifetime behavior. |
+| WDFLT typed/raw placeholder label | `dxf_fixture_tests.cpp:17591` → `dxf_fixture_part_08.inc:1287` | Deliberate test correction in `40a6acb26`: old exact single-pair cardinality/front-record check becomes version-specific one/two pairs, selects custom handle `A00`, retains original payload/entry/default/cloning/placeholder-owner checks, and additionally checks parent. The adjacent adapter receipt assertion was also replaced by explicit custom and generated plot-style graph verification. See `p5-dictionary-default-writer-baseline-validation.md`; no literal-equivalence claim. |
+| Binary LWPOLYLINE following-record label | `dxf_fixture_tests.cpp:28283` → `dxf_fixture_part_13.inc:2097` | Deliberate test-observer correction in `0e44ea0b9`: the original `scanned && nextRecordIsLine && reachedEof` conjunction remains, with `dictionaryByteEnd != 0u` added for the later dictionary-width corruption check. No full-parser equivalence claim. |
+
+The two deliberate changes are recognized by label in `verify21.py` and reviewed against source and existing validation records; the script does not itself prove their correctness. Expressions are compared by removing whitespace, including whitespace that might occur in literals; the specific compared literals were unchanged in the inspected groups. The simple body extractor ends at a column-zero `}` and is valid for the inspected PlotSettings helpers, not a general C++ parser. No build or test was run for this read-only comparison, and normalization, unchanged assertion text and earlier mutation evidence do not establish final-head execution or every input profile.
+
+Reproduce after preparing both `tests` archives and `scan.py` exactly as described in the preceding scope audit:
+
+```sh
+python3 /private/tmp/pr106-p54-delete-audit/verify21.py > /private/tmp/pr106-p54-delete-audit/verify21.log
+```
+
+Scratch source `verify21.py` SHA-256 `9d9510db7fc8518c16521a4a8f281b11763ffaae005f141fb4e89084bac68d0d`; `scan.py` `5e80fa55acc529a081be275dc4e0148487c8ed3ef01e1b414e096f02453ce5d0`; successful log `bd3024d141a29ae575f3a2357a946d442b65da687579ee5c856d144ef5811746`. The script below is reproduced for durability; `scan.py` is included in the preceding scope audit.
+
+Save the following as `/private/tmp/pr106-p54-delete-audit/verify21.py` after restoring `scan.py` and the archives:
+
+```python
+from pathlib import Path
+import re, subprocess
+exec(Path('/private/tmp/pr106-p54-delete-audit/scan.py').read_text().split('old=calls')[0])
+old = calls(base/'baseline'/'tests'); new = calls(base/'head'/'tests')
+norm=lambda text:re.sub(r'\s+','',text)
+count=0
+def compare(label, transform=lambda s:s):
+ global count
+ key='"'+label+'"'
+ before=sorted(norm(x['body']) for x in old[key])
+ after=sorted(norm(transform(x['body'])) for x in new[key])
+ assert before==after, label
+ count+=1
+ print('MATCH', label, 'occurrences',len(before))
+
+graph=[' refuses rooted projection transactionally',' refuses at its surface node transactionally']
+for label in graph:compare(label,lambda s:s.replace('wireCoordinateNames','coordinateNames'))
+baseline_graph=(base/'baseline/tests/graph_preservation_tests.cpp').read_text()
+head_graph=(base/'head/tests/split/graph_preservation_part_06.inc').read_text()
+assert 'const std::array<const char*, 3> coordinateNames {{"x", "y", "z"}};' in baseline_graph
+assert 'const std::array<const char*, 3> wireCoordinateNames {{"x", "y", "z"}};' in head_graph
+
+plot=[k for k in old if k.startswith('"AC1015 ') and ('raw match rejects' in k or 'exact source frame matches its typed PlotSettings' in k or 'source mismatch refuses without mutating' in k)]
+assert len(plot)==8
+for key in plot:
+ label=key[1:-1]
+ compare(label,lambda s:re.sub(r'dwgEvidenceTests::matchesAc1015RawNoEed\((\w+),\s*(\w+)\)',r'\1.matchesAc1015RawNoEed(\2)',s))
+repo='/Users/dli/dev/libdxfrw/.claude/worktrees/pr-106-dwg-dxf-plan-40805e'
+legacy=subprocess.check_output(['git','show','3afea759f:src/drw_objects.cpp'],cwd=repo,text=True)
+current=subprocess.check_output(['git','show','c26f124d1:tests/support/dwg_source_verifiers.cpp'],cwd=repo,text=True)
+def function_body(s,anchor):
+ p=s.index(anchor);p=s.index('{',p)+1;q=s.index('\n}',p);return s[p:q]
+a=function_body(legacy,'bool DRW_PlotSettings::matchesAc1015RawNoEed(')
+b=function_body(current,'bool matchesAc1015RawNoEed(').replace('settings.','').replace('PlotSettingsParser parsed','DRW_PlotSettings parsed')
+assert norm(a)==norm(b)
+assert 'using DRW_PlotSettings::parseDwg;' in current
+print('MATCH PlotSettings member/free helper body after parameter/access-wrapper substitutions')
+
+resolver=['direct optional references map once and omit zero targets','only known 102 reference groups resolve; outputs are terminal','table-record optional references resolve and omit absent targets','table-record known application groups resolve exactly once','without a resolver, ordinary handle remapping still covers known and opaque groups']
+for label in resolver:compare(label,lambda s:s.replace('resolverGroupValues','appValues'))
+a=(base/'baseline/tests/dxf_fixture_tests.cpp').read_text();b=(base/'head/tests/split/dxf_fixture_part_15.inc').read_text()
+x=a.index('        const auto appValues = [](');x=a.index('{\n',x)+2;y=a.index('\n        };',x)
+u=b.index('std::vector<std::string> resolverGroupValues(');u=b.index('{\n',u)+2;v=b.index('\n}',u)
+assert norm(a[x:y])==norm(b[u:v])
+print('MATCH original resolver lambda and extracted helper body')
+
+material=['MATERIAL receipt binds bounded raw capture to one successful import generation','ASCII/binary MATERIAL projection preserves payload, rooted dictionary, and remapped group-347 target','ASCII MATERIAL colors, physical controls, and all map families project to Binary without loss']
+for label in material:compare(label,lambda s:s.replace('expected.',''))
+label='typed/raw MATERIAL pairing preserves diffuse-map fields separately from repeated normal-map tags, plus colors, matrices, order, and ASCII spellings'
+h=(base/'head/tests/split/dxf_fixture_material_fields.inc').read_text();p=h.index('    return material.handle')+len('    return ');q=h.index(';\n}',p)
+compare(label,lambda s:s.replace('materialTypedFieldsMatch(material, expected)',h[p:q],1).replace('expected.',''))
+oldsetup=a[a.index('    std::vector<int> expectedCodes{',a.index('void testMaterialRawCapture(')):];oldsetup=oldsetup[:oldsetup.index('    for (const bool binary : {false, true})')]
+newsetup=(base/'head/tests/split/dxf_fixture_part_27.inc').read_text();newsetup=newsetup[newsetup.index('    MaterialRawCaptureExpectations() {')+len('    MaterialRawCaptureExpectations() {'):];newsetup=newsetup[:newsetup.index('\n    }\n};')]
+oldsetup=re.sub(r'(?:const\s+)?std::vector<[^>]+>\s+(expected\w+)\s*\{',r'\1 = {',oldsetup)
+oldsetup=re.sub(r'\s*std::vector<[^>]+>\s+(expected\w+)\s*;', '',oldsetup)
+oldsetup=re.sub(r'const\s+std::vector<double>\s+expectedDiffuseMapperValues\s*\((.*?)\);',r'expectedDiffuseMapperValues.assign(\1);',oldsetup,flags=re.S)
+assert norm(oldsetup)==norm(newsetup)
+print('MATCH original MATERIAL expected-vector setup and extracted constructor')
+assert count==19,count
+for label in ['typed WDFLT and raw placeholder preserve the remapped default edge and owner','Binary-DXF LWPOLYLINE widths preserve following LINE and exact EOF framing']:
+ key='"'+label+'"';assert len(old[key])==len(new[key])==1
+ print('DOCUMENTED CHANGE',label)
+print('PASS: 19 expression groups match under specified substitutions; 2 have documented deliberate changes')
+
+```

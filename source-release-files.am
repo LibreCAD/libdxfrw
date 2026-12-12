@@ -269,6 +269,7 @@ EXTRA_DIST = \
     metrics/p5-extension-graph-enter-profiles-validation.md \
     metrics/p5-extension-graph-entry-profiles-validation.md \
     metrics/p5-extension-graph-traversal-phases-validation.md \
+    metrics/p5-final-release-ctest-98b93c98.md \
     metrics/p5-function-inventory-24b7d8bc3.md \
     metrics/p5-function-inventory-eceb87ed4.md \
     metrics/p5-g2-header-install-audit-eceb87ed4.md \
