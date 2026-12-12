@@ -230,6 +230,7 @@ metrics/p5-ac1021-count-bitlong-patch-fixture-traceability.md
 metrics/p5-ac1021-geometry-wire-dedup-traceability.md
 metrics/p5-ac1024-count-bitlong-patch-fixture-traceability.md
 metrics/p5-ac1024-count-frame-dedup-traceability.md
+metrics/p5-ac1024-entity-count-reset-retry-traceability.md
 metrics/p5-acds-source-name-dedup-traceability.md
 metrics/p5-acis-loop-dedup-traceability.md
 metrics/p5-associative-import-receipt-split-validation.md
