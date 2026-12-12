@@ -945,26 +945,8 @@ bool hasExpectedAcdsSchemaDefinitions(const DRW_RawDxfSection& section) {
     return schemaIndex == expected.size();
 }
 
-bool runDxfAcdsMultipleDataStorageProjection(
-    bool binary, const std::filesystem::path& directory, bool keepOutput) {
-    const std::filesystem::path output = directory /
-        (std::string("libdxfrw-ac1027-acds-multiple-")
-         + (binary ? "binary" : "ascii") + ".dxf");
-    const std::filesystem::path replayOutput = directory /
-        (std::string("libdxfrw-ac1027-acds-multiple-replay-")
-         + (binary ? "binary" : "ascii") + ".dxf");
-    const std::filesystem::path omittedChunkOutput = directory /
-        (std::string("libdxfrw-ac1027-acds-multiple-omitted-")
-         + (binary ? "binary" : "ascii") + ".dxf");
-    const std::filesystem::path reorderedChunkOutput = directory /
-        (std::string("libdxfrw-ac1027-acds-multiple-reordered-")
-         + (binary ? "binary" : "ascii") + ".dxf");
-    std::error_code ec;
-    std::filesystem::remove(output, ec);
-    std::filesystem::remove(replayOutput, ec);
-    std::filesystem::remove(omittedChunkOutput, ec);
-    std::filesystem::remove(reorderedChunkOutput, ec);
-
+template <typename Next>
+bool withAcdsMultiPayloadFixtures(const Next& next) {
     const auto sab = [](std::uint8_t suffix) {
         return makeLocalSabCarrierToken(suffix);
     };
@@ -987,372 +969,27 @@ bool runDxfAcdsMultipleDataStorageProjection(
         0x00u, 0x00u, 0x00u, 0x00u, 'I', 'E', 'N', 'D',
         0xAEu, 0x42u, 0x60u, 0x82u};
 
-    dx_data source;
-    const auto addModeler = [&source](
-        DRW::ETYPE type, std::uint32_t handle,
-        const std::vector<std::uint8_t>& payload) {
-        auto* modeler = new DRW_ModelerGeometry(type);
-        modeler->handle = handle;
-        modeler->m_modelerVersion = 2;
-        modeler->m_dwgSourceVersion = DRW::AC1027;
-        setLocallyAuthoredModelerShell(*modeler);
-        modeler->m_hasModelerData = true;
-        modeler->setHasDataStorageBinaryData(true);
-        modeler->hasDataStorageRecord = true;
-        modeler->dataStorageHandle = handle;
-        char handleText[9] = {};
-        std::snprintf(handleText, sizeof(handleText), "%X", handle);
-        modeler->dataStorageHandleKey = handleText;
-        // This is a DWG-internal lookup index, not the DXF ACDSRECORD code.
-        modeler->dataStorageSchemaIndex = 5u;
-        modeler->dataStorageData = payload;
-        source.mBlock->ent.push_back(modeler);
-        return modeler;
-    };
-    auto* box = addModeler(DRW::E3DSOLID, 0xFC20u, boxPayload);
-    auto* extrusion = addModeler(
-        DRW::E3DSOLID, 0xFC21u, extrusionPayload);
-    auto* region = addModeler(DRW::REGION, 0xFC22u, regionPayload);
-    auto* followingPoint = new DRW_Point();
-    followingPoint->handle = 0xFC23u;
-    followingPoint->basePoint.x = 123.25;
-    followingPoint->basePoint.y = -45.5;
-    followingPoint->basePoint.z = 6.75;
-    source.mBlock->ent.push_back(followingPoint);
-    addLocalAcdsHistoryClosure(source, *box, 0x30Eu, 0x30Du, 0x30Cu,
-                               546u, "ACSH_BOX_CLASS", "AcDbShBox",
-                               "cn:AcDbShBox");
-    addLocalAcdsHistoryClosure(source, *extrusion, 0x40Eu, 0x40Du, 0x40Cu,
-                               547u, "ACSH_EXTRUSION_CLASS",
-                               "AcDbShExtrusion", "cn:AcDbShExtrusion");
+    return next(boxPayload, extrusionPayload, regionPayload, pngPayload);
+}
 
-    DRW_DataStorageSection storage = makeLocalAcadSharpDataStorageSection(
-        box->handle, boxPayload);
-    DRW_DataStorageRecord extrusionRecord =
-        makeLocalAcadSharpDataStorageSection(extrusion->handle, extrusionPayload)
-            .records.front();
-    storage.records.push_back(std::move(extrusionRecord));
-    DRW_DataStorageRecord regionRecord =
-        makeLocalAcadSharpDataStorageSection(region->handle, regionPayload)
-            .records.front();
-    storage.records.push_back(std::move(regionRecord));
-    for (const std::uint32_t handle : {0xA602u, 0xA770u}) {
-        DRW_DataStorageRecord thumbnail;
-        thumbnail.handle = handle;
-        char handleText[9] = {};
-        std::snprintf(handleText, sizeof(handleText), "%X", handle);
-        thumbnail.handleKey = handleText;
-        thumbnail.isHandleSafe = true;
-        thumbnail.schemaIndex = 0u;
-        thumbnail.dataByteLength =
-            static_cast<std::uint32_t>(pngPayload.size());
-        thumbnail.payload = pngPayload;
-        storage.records.push_back(std::move(thumbnail));
-    }
-
-    // Match the difficult external ordering: an unowned thumbnail precedes
-    // the modeler records, and the remaining owner-keyed records do not
-    // follow the entity order. Build a consistent in-memory index as well;
-    // the writer must associate records by explicit owner key, not vector
-    // position or callback order.
-    if (storage.records.size() != 5u)
-        return false;
-    const std::array<std::size_t, 5u> recordOrder {{3u, 2u, 4u, 0u, 1u}};
-    std::vector<DRW_DataStorageRecord> reorderedRecords;
-    reorderedRecords.reserve(recordOrder.size());
-    for (const std::size_t index : recordOrder)
-        reorderedRecords.push_back(std::move(storage.records[index]));
-    storage.records = std::move(reorderedRecords);
-    storage.recordIndexByHandle.clear();
-    storage.recordIndexByHandleKey.clear();
-    for (std::size_t index = 0u; index < storage.records.size(); ++index) {
-        const DRW_DataStorageRecord& record = storage.records[index];
-        storage.recordIndexByHandle.emplace(record.handle, index);
-        storage.recordIndexByHandleKey.emplace(record.handleKey, index);
-    }
-    // A thumbnail may be unlinked from parsed modeler callbacks while its
-    // record handle still exists in the source HANDLE map. Preserve both
-    // accounting classes through the same strict ACDSDATA projection gate.
-    storage.orphanRecordCount = 1u;
-    storage.unboundRecordCount = 1u;
-    source.dataStorageSections.push_back(std::move(storage));
-
-    dx_iface exporter;
-    if (!exporter.fileExport(output.string(), DRW::AC1027, binary,
-                             &source, false)) {
-        if (!keepOutput)
-            std::filesystem::remove(output, ec);
-        return false;
-    }
-    dx_data imported;
-    dx_iface importer;
-    if (!importer.fileImport(output.string(), &imported, false)
-        || imported.rawDxfSections.size() != 1u
-        || imported.rawDxfSections.front().m_name != "ACDSDATA") {
-        if (!keepOutput)
-            std::filesystem::remove(output, ec);
-        return false;
-    }
-    const auto followingPointMatches = [](const dx_data& data) {
-        if (data.mBlock == nullptr || data.mBlock->ent.size() != 4u)
-            return false;
-        auto entityIt = data.mBlock->ent.begin();
-        for (std::size_t index = 0; index < 3u; ++index, ++entityIt) {
-            const DRW_Entity* entity = *entityIt;
-            if (entity == nullptr
-                || (entity->eType != DRW::E3DSOLID
-                    && entity->eType != DRW::REGION))
-                return false;
-        }
-        const auto* point = dynamic_cast<const DRW_Point*>(
-            data.mBlock->ent.back());
-        return point != nullptr && point->eType == DRW::POINT
-            && point->handle != 0u
-            && point->basePoint.x == 123.25
-            && point->basePoint.y == -45.5
-            && point->basePoint.z == 6.75;
-    };
-
-    const auto decodeHex = [](const std::string& text,
-                              std::vector<std::uint8_t>& bytes) {
-        if ((text.size() & 1u) != 0u)
-            return false;
-        const auto nibble = [](unsigned char value) {
-            if (value >= '0' && value <= '9')
-                return static_cast<int>(value - '0');
-            if (value >= 'A' && value <= 'F')
-                return static_cast<int>(value - 'A' + 10);
-            if (value >= 'a' && value <= 'f')
-                return static_cast<int>(value - 'a' + 10);
-            return -1;
-        };
-        for (std::size_t index = 0; index < text.size(); index += 2u) {
-            const int high = nibble(static_cast<unsigned char>(text[index]));
-            const int low = nibble(static_cast<unsigned char>(text[index + 1u]));
-            if (high < 0 || low < 0)
-                return false;
-            bytes.push_back(static_cast<std::uint8_t>((high << 4) | low));
-        }
-        return true;
-    };
-    const std::map<std::string, std::vector<std::uint8_t>> expectedThumbnails{
-        {"A602", pngPayload}, {"A770", pngPayload}};
+template <typename BoxIterator, typename Collect, typename CanonicalRecords,
+          typename CanonicalPayloads, typename PointMatches>
+bool verifyAcdsMultiReplayAndRetry(
+        bool result, bool binary, bool keepOutput, std::error_code& ec,
+        const std::filesystem::path& output, const std::filesystem::path& replayOutput,
+        const std::filesystem::path& omittedChunkOutput,
+        const std::filesystem::path& reorderedChunkOutput, dx_data& imported,
+        const std::vector<std::uint8_t>& boxPayload,
+        const std::vector<std::vector<std::uint8_t>>& expectedModelerSabPayloads,
+        const std::map<std::string, std::vector<std::uint8_t>>& observedRecords,
+        const std::map<std::string, std::vector<std::size_t>>& observedChunks,
+        const BoxIterator& boxRecord, std::size_t asmRecordCount,
+        std::size_t thumbnailRecordCount, const Collect& collectRecords,
+        const CanonicalRecords& canonicalizeRecords,
+        const CanonicalPayloads& canonicalizePayloads,
+        const PointMatches& followingPointMatches) {
     using ACDSRecordMap = std::map<std::string, std::vector<std::uint8_t>>;
     using ACDSChunkMap = std::map<std::string, std::vector<std::size_t>>;
-    const auto collectRecords = [&decodeHex](
-        const DRW_RawDxfSection& section, ACDSRecordMap& observedRecords,
-        ACDSChunkMap& observedChunks, bool& recordsValid,
-        std::size_t& asmRecordCount, std::size_t& thumbnailRecordCount) {
-        const auto& groups = section.m_groups;
-        for (std::size_t start = 0; start < groups.size();) {
-            if (groups[start].code() != 0
-                || groups[start].type() != DRW_Variant::STRING
-                || groups[start].c_str() == nullptr
-                || std::strcmp(groups[start].c_str(), "ACDSRECORD") != 0) {
-                ++start;
-                continue;
-            }
-            std::size_t end = start + 1u;
-            while (end < groups.size() && groups[end].code() != 0)
-                ++end;
-            std::string key;
-            std::string propertyName;
-            std::vector<std::uint8_t> payload;
-            std::vector<std::size_t> chunkLengths;
-            std::uint32_t declaredLength = 0;
-            std::int32_t schemaCode = -1;
-            bool inId = false;
-            for (std::size_t index = start + 1u; index < end; ++index) {
-                const DRW_Variant& group = groups[index];
-                if (group.code() == 90
-                    && group.type() == DRW_Variant::INTEGER) {
-                    schemaCode = static_cast<std::int32_t>(group.i_val());
-                } else if (group.code() == 2
-                           && group.type() == DRW_Variant::STRING
-                           && group.c_str() != nullptr) {
-                    inId = std::strcmp(group.c_str(), "AcDbDs::ID") == 0;
-                    if (!inId)
-                        propertyName = group.c_str();
-                } else if (inId && group.code() == 320
-                           && group.type() == DRW_Variant::STRING
-                           && group.c_str() != nullptr) {
-                    key = group.c_str();
-                } else if (group.code() == 94
-                           && group.type() == DRW_Variant::INTEGER
-                           && group.i_val() >= 0) {
-                    declaredLength =
-                        static_cast<std::uint32_t>(group.i_val());
-                } else if ((propertyName == "ASM_Data"
-                            || propertyName == "Thumbnail_Data")
-                           && group.code() == 310
-                           && group.type() == DRW_Variant::STRING
-                           && group.c_str() != nullptr) {
-                    const std::size_t oldSize = payload.size();
-                    const bool decoded = decodeHex(group.c_str(), payload);
-                    recordsValid = recordsValid && decoded;
-                    if (decoded)
-                        chunkLengths.push_back(payload.size() - oldSize);
-                }
-            }
-            if (propertyName == "ASM_Data") {
-                ++asmRecordCount;
-                recordsValid = recordsValid && schemaCode == 1;
-            } else if (propertyName == "Thumbnail_Data") {
-                ++thumbnailRecordCount;
-                recordsValid = recordsValid && schemaCode == 0;
-            } else {
-                recordsValid = false;
-            }
-            if (key.empty() || payload.size() != declaredLength
-                || !observedRecords.emplace(key, std::move(payload)).second
-                || !observedChunks.emplace(key, std::move(chunkLengths)).second) {
-                recordsValid = false;
-            }
-            start = end;
-        }
-    };
-    const auto canonicalizeRecords = [](const ACDSRecordMap& records,
-                                        const ACDSChunkMap& chunks) {
-        std::vector<std::pair<std::vector<std::uint8_t>,
-                              std::vector<std::size_t>>> canonical;
-        for (const auto& record : records) {
-            const auto chunkLengths = chunks.find(record.first);
-            if (chunkLengths != chunks.end())
-                canonical.emplace_back(record.second, chunkLengths->second);
-        }
-        std::sort(canonical.begin(), canonical.end());
-        return canonical;
-    };
-    const auto canonicalizePayloads = [](const ACDSRecordMap& records) {
-        std::vector<std::vector<std::uint8_t>> canonical;
-        for (const auto& record : records)
-            canonical.push_back(record.second);
-        std::sort(canonical.begin(), canonical.end());
-        return canonical;
-    };
-    ACDSRecordMap observedRecords;
-    ACDSChunkMap observedChunks;
-    bool recordsValid = true;
-    std::size_t asmRecordCount = 0;
-    std::size_t thumbnailRecordCount = 0;
-    collectRecords(imported.rawDxfSections.front(), observedRecords,
-                   observedChunks, recordsValid, asmRecordCount,
-                   thumbnailRecordCount);
-
-    std::vector<std::string> modelerHandleKeys;
-    std::size_t solidCount = 0;
-    std::size_t regionCount = 0;
-    for (const DRW_Entity* entity : imported.mBlock->ent) {
-        if (entity == nullptr)
-            continue;
-        if (entity->eType == DRW::E3DSOLID)
-            ++solidCount;
-        else if (entity->eType == DRW::REGION)
-            ++regionCount;
-        else
-            continue;
-        const auto* modeler = static_cast<const DRW_ModelerGeometry*>(entity);
-        char handleText[9] = {};
-        std::snprintf(handleText, sizeof(handleText), "%X", modeler->handle);
-        modelerHandleKeys.emplace_back(handleText);
-    }
-    std::sort(modelerHandleKeys.begin(), modelerHandleKeys.end());
-    std::vector<std::vector<std::uint8_t>> modelerSabPayloads;
-    bool modelerAssociationsMatch = modelerHandleKeys.size() == 3u;
-    for (const std::string& handleKey : modelerHandleKeys) {
-        const auto record = observedRecords.find(handleKey);
-        if (record == observedRecords.end()
-            || record->second.size() < 15u
-            || !std::equal(boxPayload.begin(), boxPayload.begin() + 15,
-                           record->second.begin())) {
-            modelerAssociationsMatch = false;
-            continue;
-        }
-        modelerSabPayloads.push_back(record->second);
-    }
-    std::sort(modelerSabPayloads.begin(), modelerSabPayloads.end());
-    std::vector<std::vector<std::uint8_t>> expectedModelerSabPayloads{
-        boxPayload, extrusionPayload, regionPayload};
-    std::sort(expectedModelerSabPayloads.begin(),
-              expectedModelerSabPayloads.end());
-    const bool thumbnailsMatch =
-        observedRecords.size() == modelerHandleKeys.size()
-                                  + expectedThumbnails.size()
-        && std::all_of(
-            expectedThumbnails.begin(), expectedThumbnails.end(),
-            [&observedRecords](const auto& expected) {
-                const auto record = observedRecords.find(expected.first);
-                return record != observedRecords.end()
-                    && record->second == expected.second;
-            });
-    const auto boxRecord = std::find_if(
-        observedRecords.begin(), observedRecords.end(),
-        [&boxPayload](const auto& record) {
-            return record.second == boxPayload;
-        });
-    const auto boxChunkLengths = boxRecord == observedRecords.end()
-        ? observedChunks.end() : observedChunks.find(boxRecord->first);
-    const bool boxOwnerAndChunksMatch = boxRecord != observedRecords.end()
-        && std::find(modelerHandleKeys.begin(), modelerHandleKeys.end(),
-                     boxRecord->first) != modelerHandleKeys.end()
-        && boxChunkLengths != observedChunks.end()
-        && boxChunkLengths->second == std::vector<std::size_t>{127u, 127u, 2u};
-
-    const std::array<std::pair<const char*, int>, 7> expectedClasses{{
-        {"ACSH_HISTORY_CLASS", 2}, {"ACAD_EVALUATION_GRAPH", 2},
-        {"ACSH_BOX_CLASS", 1}, {"ACSH_EXTRUSION_CLASS", 1},
-        {"MATERIAL", 3}, {"ACDBDICTIONARYWDFLT", 1},
-        {"ACDBPLACEHOLDER", 1}}};
-    bool classesMatch = imported.dxfClasses.size() == expectedClasses.size();
-    if (classesMatch) {
-        for (std::size_t index = 0; index < expectedClasses.size(); ++index) {
-            const DRW_Class& cls = imported.dxfClasses[index];
-            if (cls.recName != expectedClasses[index].first
-                || cls.instanceCount != expectedClasses[index].second) {
-                classesMatch = false;
-                break;
-            }
-        }
-    }
-    bool result = recordsValid && observedRecords.size() == 5u
-        && asmRecordCount == 3u && thumbnailRecordCount == 2u
-        && solidCount == 2u && regionCount == 1u
-        && followingPointMatches(imported)
-        && modelerAssociationsMatch
-        && boxOwnerAndChunksMatch
-        && modelerSabPayloads == expectedModelerSabPayloads
-        && thumbnailsMatch
-        && imported.proxyObjects.size() == 6u
-        && imported.rawProxyObjects.size() == 6u && classesMatch
-        && hasExpectedAcdsSchemaDefinitions(imported.rawDxfSections.front());
-    if (!result) {
-        std::cerr << "ACDS multi-projection details: recordsValid="
-                  << recordsValid << " observedRecords="
-                  << observedRecords.size() << " ASM=" << asmRecordCount
-                  << " thumbnails=" << thumbnailRecordCount
-                  << " solids=" << solidCount << " regions=" << regionCount
-                  << " modeler associations=" << modelerAssociationsMatch
-                  << " 256-byte owner/chunks=" << boxOwnerAndChunksMatch
-                  << " SABs=" << modelerSabPayloads.size() << " proxies="
-                  << imported.proxyObjects.size() << "/"
-                  << imported.rawProxyObjects.size() << " classes="
-                  << classesMatch << " schema="
-                  << hasExpectedAcdsSchemaDefinitions(
-                         imported.rawDxfSections.front()) << '\n';
-        std::cerr << "ACDS multi-projection entity types:";
-        for (const DRW_Entity* entity : imported.mBlock->ent) {
-            if (entity != nullptr)
-                std::cerr << ' ' << static_cast<int>(entity->eType)
-                          << ':' << entity->handle;
-        }
-        std::cerr << '\n';
-        std::cerr << "ACDS multi-projection classes (" << imported.dxfClasses.size()
-                  << "):";
-        for (const DRW_Class& cls : imported.dxfClasses)
-            std::cerr << ' ' << cls.recName << '/' << cls.className
-                      << '/' << cls.instanceCount;
-        std::cerr << '\n';
-    }
     bool replayValid = false;
     if (result) {
         std::vector<std::uint32_t> sourceIdentities;
@@ -1680,6 +1317,404 @@ bool runDxfAcdsMultipleDataStorageProjection(
     if (!keepOutput)
         std::filesystem::remove(reorderedChunkOutput, ec);
     return result;
+}
+
+bool runDxfAcdsMultipleDataStorageProjection(
+    bool binary, const std::filesystem::path& directory, bool keepOutput) {
+    const std::filesystem::path output = directory /
+        (std::string("libdxfrw-ac1027-acds-multiple-")
+         + (binary ? "binary" : "ascii") + ".dxf");
+    const std::filesystem::path replayOutput = directory /
+        (std::string("libdxfrw-ac1027-acds-multiple-replay-")
+         + (binary ? "binary" : "ascii") + ".dxf");
+    const std::filesystem::path omittedChunkOutput = directory /
+        (std::string("libdxfrw-ac1027-acds-multiple-omitted-")
+         + (binary ? "binary" : "ascii") + ".dxf");
+    const std::filesystem::path reorderedChunkOutput = directory /
+        (std::string("libdxfrw-ac1027-acds-multiple-reordered-")
+         + (binary ? "binary" : "ascii") + ".dxf");
+    std::error_code ec;
+    std::filesystem::remove(output, ec);
+    std::filesystem::remove(replayOutput, ec);
+    std::filesystem::remove(omittedChunkOutput, ec);
+    std::filesystem::remove(reorderedChunkOutput, ec);
+
+    return withAcdsMultiPayloadFixtures([&](
+            auto& boxPayload, const auto& extrusionPayload,
+            const auto& regionPayload, const auto& pngPayload) {
+        dx_data source;
+        const auto addModeler = [&source](
+            DRW::ETYPE type, std::uint32_t handle,
+            const std::vector<std::uint8_t>& payload) {
+            auto* modeler = new DRW_ModelerGeometry(type);
+            modeler->handle = handle;
+            modeler->m_modelerVersion = 2;
+            modeler->m_dwgSourceVersion = DRW::AC1027;
+            setLocallyAuthoredModelerShell(*modeler);
+            modeler->m_hasModelerData = true;
+            modeler->setHasDataStorageBinaryData(true);
+            modeler->hasDataStorageRecord = true;
+            modeler->dataStorageHandle = handle;
+            char handleText[9] = {};
+            std::snprintf(handleText, sizeof(handleText), "%X", handle);
+            modeler->dataStorageHandleKey = handleText;
+            // This is a DWG-internal lookup index, not the DXF ACDSRECORD code.
+            modeler->dataStorageSchemaIndex = 5u;
+            modeler->dataStorageData = payload;
+            source.mBlock->ent.push_back(modeler);
+            return modeler;
+        };
+        auto* box = addModeler(DRW::E3DSOLID, 0xFC20u, boxPayload);
+        auto* extrusion = addModeler(
+            DRW::E3DSOLID, 0xFC21u, extrusionPayload);
+        auto* region = addModeler(DRW::REGION, 0xFC22u, regionPayload);
+        auto* followingPoint = new DRW_Point();
+        followingPoint->handle = 0xFC23u;
+        followingPoint->basePoint.x = 123.25;
+        followingPoint->basePoint.y = -45.5;
+        followingPoint->basePoint.z = 6.75;
+        source.mBlock->ent.push_back(followingPoint);
+        addLocalAcdsHistoryClosure(source, *box, 0x30Eu, 0x30Du, 0x30Cu,
+                                   546u, "ACSH_BOX_CLASS", "AcDbShBox",
+                                   "cn:AcDbShBox");
+        addLocalAcdsHistoryClosure(source, *extrusion, 0x40Eu, 0x40Du, 0x40Cu,
+                                   547u, "ACSH_EXTRUSION_CLASS",
+                                   "AcDbShExtrusion", "cn:AcDbShExtrusion");
+
+        DRW_DataStorageSection storage = makeLocalAcadSharpDataStorageSection(
+            box->handle, boxPayload);
+        DRW_DataStorageRecord extrusionRecord =
+            makeLocalAcadSharpDataStorageSection(extrusion->handle, extrusionPayload)
+                .records.front();
+        storage.records.push_back(std::move(extrusionRecord));
+        DRW_DataStorageRecord regionRecord =
+            makeLocalAcadSharpDataStorageSection(region->handle, regionPayload)
+                .records.front();
+        storage.records.push_back(std::move(regionRecord));
+        for (const std::uint32_t handle : {0xA602u, 0xA770u}) {
+            DRW_DataStorageRecord thumbnail;
+            thumbnail.handle = handle;
+            char handleText[9] = {};
+            std::snprintf(handleText, sizeof(handleText), "%X", handle);
+            thumbnail.handleKey = handleText;
+            thumbnail.isHandleSafe = true;
+            thumbnail.schemaIndex = 0u;
+            thumbnail.dataByteLength =
+                static_cast<std::uint32_t>(pngPayload.size());
+            thumbnail.payload = pngPayload;
+            storage.records.push_back(std::move(thumbnail));
+        }
+
+        // Match the difficult external ordering: an unowned thumbnail precedes
+        // the modeler records, and the remaining owner-keyed records do not
+        // follow the entity order. Build a consistent in-memory index as well;
+        // the writer must associate records by explicit owner key, not vector
+        // position or callback order.
+        if (storage.records.size() != 5u)
+            return false;
+        const std::array<std::size_t, 5u> recordOrder {{3u, 2u, 4u, 0u, 1u}};
+        std::vector<DRW_DataStorageRecord> reorderedRecords;
+        reorderedRecords.reserve(recordOrder.size());
+        for (const std::size_t index : recordOrder)
+            reorderedRecords.push_back(std::move(storage.records[index]));
+        storage.records = std::move(reorderedRecords);
+        storage.recordIndexByHandle.clear();
+        storage.recordIndexByHandleKey.clear();
+        for (std::size_t index = 0u; index < storage.records.size(); ++index) {
+            const DRW_DataStorageRecord& record = storage.records[index];
+            storage.recordIndexByHandle.emplace(record.handle, index);
+            storage.recordIndexByHandleKey.emplace(record.handleKey, index);
+        }
+        // A thumbnail may be unlinked from parsed modeler callbacks while its
+        // record handle still exists in the source HANDLE map. Preserve both
+        // accounting classes through the same strict ACDSDATA projection gate.
+        storage.orphanRecordCount = 1u;
+        storage.unboundRecordCount = 1u;
+        source.dataStorageSections.push_back(std::move(storage));
+
+        dx_iface exporter;
+        if (!exporter.fileExport(output.string(), DRW::AC1027, binary,
+                                 &source, false)) {
+            if (!keepOutput)
+                std::filesystem::remove(output, ec);
+            return false;
+        }
+        dx_data imported;
+        dx_iface importer;
+        if (!importer.fileImport(output.string(), &imported, false)
+            || imported.rawDxfSections.size() != 1u
+            || imported.rawDxfSections.front().m_name != "ACDSDATA") {
+            if (!keepOutput)
+                std::filesystem::remove(output, ec);
+            return false;
+        }
+        const auto followingPointMatches = [](const dx_data& data) {
+            if (data.mBlock == nullptr || data.mBlock->ent.size() != 4u)
+                return false;
+            auto entityIt = data.mBlock->ent.begin();
+            for (std::size_t index = 0; index < 3u; ++index, ++entityIt) {
+                const DRW_Entity* entity = *entityIt;
+                if (entity == nullptr
+                    || (entity->eType != DRW::E3DSOLID
+                        && entity->eType != DRW::REGION))
+                    return false;
+            }
+            const auto* point = dynamic_cast<const DRW_Point*>(
+                data.mBlock->ent.back());
+            return point != nullptr && point->eType == DRW::POINT
+                && point->handle != 0u
+                && point->basePoint.x == 123.25
+                && point->basePoint.y == -45.5
+                && point->basePoint.z == 6.75;
+        };
+
+        const auto decodeHex = [](const std::string& text,
+                                  std::vector<std::uint8_t>& bytes) {
+            if ((text.size() & 1u) != 0u)
+                return false;
+            const auto nibble = [](unsigned char value) {
+                if (value >= '0' && value <= '9')
+                    return static_cast<int>(value - '0');
+                if (value >= 'A' && value <= 'F')
+                    return static_cast<int>(value - 'A' + 10);
+                if (value >= 'a' && value <= 'f')
+                    return static_cast<int>(value - 'a' + 10);
+                return -1;
+            };
+            for (std::size_t index = 0; index < text.size(); index += 2u) {
+                const int high = nibble(static_cast<unsigned char>(text[index]));
+                const int low = nibble(static_cast<unsigned char>(text[index + 1u]));
+                if (high < 0 || low < 0)
+                    return false;
+                bytes.push_back(static_cast<std::uint8_t>((high << 4) | low));
+            }
+            return true;
+        };
+        const std::map<std::string, std::vector<std::uint8_t>> expectedThumbnails{
+            {"A602", pngPayload}, {"A770", pngPayload}};
+        using ACDSRecordMap = std::map<std::string, std::vector<std::uint8_t>>;
+        using ACDSChunkMap = std::map<std::string, std::vector<std::size_t>>;
+        const auto collectRecords = [&decodeHex](
+            const DRW_RawDxfSection& section, ACDSRecordMap& observedRecords,
+            ACDSChunkMap& observedChunks, bool& recordsValid,
+            std::size_t& asmRecordCount, std::size_t& thumbnailRecordCount) {
+            const auto& groups = section.m_groups;
+            for (std::size_t start = 0; start < groups.size();) {
+                if (groups[start].code() != 0
+                    || groups[start].type() != DRW_Variant::STRING
+                    || groups[start].c_str() == nullptr
+                    || std::strcmp(groups[start].c_str(), "ACDSRECORD") != 0) {
+                    ++start;
+                    continue;
+                }
+                std::size_t end = start + 1u;
+                while (end < groups.size() && groups[end].code() != 0)
+                    ++end;
+                std::string key;
+                std::string propertyName;
+                std::vector<std::uint8_t> payload;
+                std::vector<std::size_t> chunkLengths;
+                std::uint32_t declaredLength = 0;
+                std::int32_t schemaCode = -1;
+                bool inId = false;
+                for (std::size_t index = start + 1u; index < end; ++index) {
+                    const DRW_Variant& group = groups[index];
+                    if (group.code() == 90
+                        && group.type() == DRW_Variant::INTEGER) {
+                        schemaCode = static_cast<std::int32_t>(group.i_val());
+                    } else if (group.code() == 2
+                               && group.type() == DRW_Variant::STRING
+                               && group.c_str() != nullptr) {
+                        inId = std::strcmp(group.c_str(), "AcDbDs::ID") == 0;
+                        if (!inId)
+                            propertyName = group.c_str();
+                    } else if (inId && group.code() == 320
+                               && group.type() == DRW_Variant::STRING
+                               && group.c_str() != nullptr) {
+                        key = group.c_str();
+                    } else if (group.code() == 94
+                               && group.type() == DRW_Variant::INTEGER
+                               && group.i_val() >= 0) {
+                        declaredLength =
+                            static_cast<std::uint32_t>(group.i_val());
+                    } else if ((propertyName == "ASM_Data"
+                                || propertyName == "Thumbnail_Data")
+                               && group.code() == 310
+                               && group.type() == DRW_Variant::STRING
+                               && group.c_str() != nullptr) {
+                        const std::size_t oldSize = payload.size();
+                        const bool decoded = decodeHex(group.c_str(), payload);
+                        recordsValid = recordsValid && decoded;
+                        if (decoded)
+                            chunkLengths.push_back(payload.size() - oldSize);
+                    }
+                }
+                if (propertyName == "ASM_Data") {
+                    ++asmRecordCount;
+                    recordsValid = recordsValid && schemaCode == 1;
+                } else if (propertyName == "Thumbnail_Data") {
+                    ++thumbnailRecordCount;
+                    recordsValid = recordsValid && schemaCode == 0;
+                } else {
+                    recordsValid = false;
+                }
+                if (key.empty() || payload.size() != declaredLength
+                    || !observedRecords.emplace(key, std::move(payload)).second
+                    || !observedChunks.emplace(key, std::move(chunkLengths)).second) {
+                    recordsValid = false;
+                }
+                start = end;
+            }
+        };
+        const auto canonicalizeRecords = [](const ACDSRecordMap& records,
+                                            const ACDSChunkMap& chunks) {
+            std::vector<std::pair<std::vector<std::uint8_t>,
+                                  std::vector<std::size_t>>> canonical;
+            for (const auto& record : records) {
+                const auto chunkLengths = chunks.find(record.first);
+                if (chunkLengths != chunks.end())
+                    canonical.emplace_back(record.second, chunkLengths->second);
+            }
+            std::sort(canonical.begin(), canonical.end());
+            return canonical;
+        };
+        const auto canonicalizePayloads = [](const ACDSRecordMap& records) {
+            std::vector<std::vector<std::uint8_t>> canonical;
+            for (const auto& record : records)
+                canonical.push_back(record.second);
+            std::sort(canonical.begin(), canonical.end());
+            return canonical;
+        };
+        ACDSRecordMap observedRecords;
+        ACDSChunkMap observedChunks;
+        bool recordsValid = true;
+        std::size_t asmRecordCount = 0;
+        std::size_t thumbnailRecordCount = 0;
+        collectRecords(imported.rawDxfSections.front(), observedRecords,
+                       observedChunks, recordsValid, asmRecordCount,
+                       thumbnailRecordCount);
+
+        std::vector<std::string> modelerHandleKeys;
+        std::size_t solidCount = 0;
+        std::size_t regionCount = 0;
+        for (const DRW_Entity* entity : imported.mBlock->ent) {
+            if (entity == nullptr)
+                continue;
+            if (entity->eType == DRW::E3DSOLID)
+                ++solidCount;
+            else if (entity->eType == DRW::REGION)
+                ++regionCount;
+            else
+                continue;
+            const auto* modeler = static_cast<const DRW_ModelerGeometry*>(entity);
+            char handleText[9] = {};
+            std::snprintf(handleText, sizeof(handleText), "%X", modeler->handle);
+            modelerHandleKeys.emplace_back(handleText);
+        }
+        std::sort(modelerHandleKeys.begin(), modelerHandleKeys.end());
+        std::vector<std::vector<std::uint8_t>> modelerSabPayloads;
+        bool modelerAssociationsMatch = modelerHandleKeys.size() == 3u;
+        for (const std::string& handleKey : modelerHandleKeys) {
+            const auto record = observedRecords.find(handleKey);
+            if (record == observedRecords.end()
+                || record->second.size() < 15u
+                || !std::equal(boxPayload.begin(), boxPayload.begin() + 15,
+                               record->second.begin())) {
+                modelerAssociationsMatch = false;
+                continue;
+            }
+            modelerSabPayloads.push_back(record->second);
+        }
+        std::sort(modelerSabPayloads.begin(), modelerSabPayloads.end());
+        std::vector<std::vector<std::uint8_t>> expectedModelerSabPayloads{
+            boxPayload, extrusionPayload, regionPayload};
+        std::sort(expectedModelerSabPayloads.begin(),
+                  expectedModelerSabPayloads.end());
+        const bool thumbnailsMatch =
+            observedRecords.size() == modelerHandleKeys.size()
+                                      + expectedThumbnails.size()
+            && std::all_of(
+                expectedThumbnails.begin(), expectedThumbnails.end(),
+                [&observedRecords](const auto& expected) {
+                    const auto record = observedRecords.find(expected.first);
+                    return record != observedRecords.end()
+                        && record->second == expected.second;
+                });
+        const auto boxRecord = std::find_if(
+            observedRecords.begin(), observedRecords.end(),
+            [&boxPayload](const auto& record) {
+                return record.second == boxPayload;
+            });
+        const auto boxChunkLengths = boxRecord == observedRecords.end()
+            ? observedChunks.end() : observedChunks.find(boxRecord->first);
+        const bool boxOwnerAndChunksMatch = boxRecord != observedRecords.end()
+            && std::find(modelerHandleKeys.begin(), modelerHandleKeys.end(),
+                         boxRecord->first) != modelerHandleKeys.end()
+            && boxChunkLengths != observedChunks.end()
+            && boxChunkLengths->second == std::vector<std::size_t>{127u, 127u, 2u};
+
+        const std::array<std::pair<const char*, int>, 7> expectedClasses{{
+            {"ACSH_HISTORY_CLASS", 2}, {"ACAD_EVALUATION_GRAPH", 2},
+            {"ACSH_BOX_CLASS", 1}, {"ACSH_EXTRUSION_CLASS", 1},
+            {"MATERIAL", 3}, {"ACDBDICTIONARYWDFLT", 1},
+            {"ACDBPLACEHOLDER", 1}}};
+        bool classesMatch = imported.dxfClasses.size() == expectedClasses.size();
+        if (classesMatch) {
+            for (std::size_t index = 0; index < expectedClasses.size(); ++index) {
+                const DRW_Class& cls = imported.dxfClasses[index];
+                if (cls.recName != expectedClasses[index].first
+                    || cls.instanceCount != expectedClasses[index].second) {
+                    classesMatch = false;
+                    break;
+                }
+            }
+        }
+        bool result = recordsValid && observedRecords.size() == 5u
+            && asmRecordCount == 3u && thumbnailRecordCount == 2u
+            && solidCount == 2u && regionCount == 1u
+            && followingPointMatches(imported)
+            && modelerAssociationsMatch
+            && boxOwnerAndChunksMatch
+            && modelerSabPayloads == expectedModelerSabPayloads
+            && thumbnailsMatch
+            && imported.proxyObjects.size() == 6u
+            && imported.rawProxyObjects.size() == 6u && classesMatch
+            && hasExpectedAcdsSchemaDefinitions(imported.rawDxfSections.front());
+        if (!result) {
+            std::cerr << "ACDS multi-projection details: recordsValid="
+                      << recordsValid << " observedRecords="
+                      << observedRecords.size() << " ASM=" << asmRecordCount
+                      << " thumbnails=" << thumbnailRecordCount
+                      << " solids=" << solidCount << " regions=" << regionCount
+                      << " modeler associations=" << modelerAssociationsMatch
+                      << " 256-byte owner/chunks=" << boxOwnerAndChunksMatch
+                      << " SABs=" << modelerSabPayloads.size() << " proxies="
+                      << imported.proxyObjects.size() << "/"
+                      << imported.rawProxyObjects.size() << " classes="
+                      << classesMatch << " schema="
+                      << hasExpectedAcdsSchemaDefinitions(
+                             imported.rawDxfSections.front()) << '\n';
+            std::cerr << "ACDS multi-projection entity types:";
+            for (const DRW_Entity* entity : imported.mBlock->ent) {
+                if (entity != nullptr)
+                    std::cerr << ' ' << static_cast<int>(entity->eType)
+                              << ':' << entity->handle;
+            }
+            std::cerr << '\n';
+            std::cerr << "ACDS multi-projection classes (" << imported.dxfClasses.size()
+                      << "):";
+            for (const DRW_Class& cls : imported.dxfClasses)
+                std::cerr << ' ' << cls.recName << '/' << cls.className
+                          << '/' << cls.instanceCount;
+            std::cerr << '\n';
+        }
+        return verifyAcdsMultiReplayAndRetry(result, binary, keepOutput, ec,
+            output, replayOutput, omittedChunkOutput, reorderedChunkOutput, imported,
+            boxPayload, expectedModelerSabPayloads, observedRecords, observedChunks,
+            boxRecord, asmRecordCount, thumbnailRecordCount, collectRecords,
+            canonicalizeRecords, canonicalizePayloads,
+            followingPointMatches);
+    });
 }
 
 bool runAcdsHistoryCallbackCapture() {

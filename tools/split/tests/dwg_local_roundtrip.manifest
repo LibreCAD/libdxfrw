@@ -1,4 +1,7 @@
 source: tests/dwg_local_roundtrip_tests.cpp
+refactored: verifyAcdsMultiReplayAndRetry
+refactored: withAcdsMultiPayloadFixtures
+refactored: runDxfAcdsMultipleDataStorageProjection
 refactored: DwgBlockRecordXrefWireTestAccess::verifyFixedObjectClassLedger
 refactored: DwgBlockRecordXrefWireTestAccess::fixedObjectFrameAvoidsFullCheckpoint
 refactored: runDxfSurfaceRoundTrip
