@@ -1,4 +1,240 @@
 namespace {
+template <typename LayoutIterator, typename FindEntity, typename FindLine,
+          typename CollectViewports, typename BlockRecordHandle>
+void verifyDwgViewportProjectionOutput(
+        TestContext& t, dx_data& source, dx_iface& exporter,
+        const std::filesystem::path& output,
+        const std::filesystem::path& reorderedListOutput, bool binary,
+        const LayoutIterator& sheetALayout, const LayoutIterator& sheetBLayout,
+        const FindEntity& findEntity, const FindLine& findLine,
+        const CollectViewports& collectViewports,
+        const BlockRecordHandle& blockRecordHandle) {
+    const auto currentPaperLayout = std::find_if(
+        source.layouts.begin(), source.layouts.end(),
+        [](const DRW_Layout& layout) { return layout.name == "Sheet A"; });
+    t.expect(currentPaperLayout != source.layouts.end(),
+             "generated DWG control has its current paper-space LAYOUT");
+    if (currentPaperLayout == source.layouts.end()) return;
+    // DWG ENTITIES carries current-space entities without an explicit
+    // BLOCK_RECORD owner. LAYOUT 331 must still resolve that viewport.
+    {
+        std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+        sentinel << "DXF ownerless viewport destination";
+    }
+    source.sourceFormat = dx_source_format::DXF;
+    const bool dxfOwnerlessRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &source, false);
+    std::ifstream rejectedDxf(output, std::ios::binary);
+    const std::string rejectedDxfContents(
+        (std::istreambuf_iterator<char>(rejectedDxf)),
+        std::istreambuf_iterator<char>());
+    t.expect(dxfOwnerlessRejected
+                 && rejectedDxfContents
+                     == "DXF ownerless viewport destination",
+             "ownerless current-space inference is DWG-only and atomic");
+    source.sourceFormat = dx_source_format::DWG;
+    const bool exported = exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &source, false);
+    dx_data readback;
+    dx_iface reader;
+    const bool reread = exported
+        && reader.fileImport(output.string(), &readback, false);
+    t.expect(reread,
+             "ASCII/binary DWG-origin multi-layout projection round-trips");
+    if (!reread) return;
+
+    const std::uint32_t ownerA = blockRecordHandle(readback, "*Paper_Space");
+    const std::uint32_t ownerB = blockRecordHandle(readback, "*Paper_Space0");
+    const std::uint32_t ownerModel = blockRecordHandle(readback, "*Model_Space");
+    const std::uint32_t ownerOrdinary =
+        blockRecordHandle(readback, "Ordinary_Block");
+    const auto projectedViewports = collectViewports(readback);
+    const auto projectedSourceA = std::find_if(
+        projectedViewports.begin(), projectedViewports.end(),
+        [](const DRW_Viewport* viewport) {
+            return viewport->centerPX == 700.0;
+        });
+    const auto projectedTargetA = std::find_if(
+        projectedViewports.begin(), projectedViewports.end(),
+        [](const DRW_Viewport* viewport) {
+            return viewport->centerPX == 0x705u;
+        });
+    const bool layerOverrideReferencesProjected =
+        projectedSourceA != projectedViewports.end()
+        && projectedTargetA != projectedViewports.end()
+        && (*projectedSourceA)->layerOverrideReferences.size() == 3u
+        && std::all_of(
+            (*projectedSourceA)->layerOverrideReferences.cbegin(),
+            (*projectedSourceA)->layerOverrideReferences.cend(),
+            [target = *projectedTargetA](
+                const DRW_Viewport::LayerOverrideReference& reference) {
+                return (reference.groupCode == 335
+                        || reference.groupCode == 343
+                        || reference.groupCode == 344)
+                    && reference.handle == target->handle;
+            });
+    t.expect(layerOverrideReferencesProjected,
+             "VIEWPORT 335/343/344 targets remap to the emitted VIEWPORT identity in ASCII and Binary DXF");
+    const auto collectLayoutViewportProjection =
+        [&collectViewports, &blockRecordHandle](const dx_data& data) {
+            using Projection =
+                std::pair<std::string, std::pair<int, int>>;
+            std::map<double, Projection> projectionByCenter;
+            const std::uint32_t sheetA =
+                blockRecordHandle(data, "*Paper_Space");
+            const std::uint32_t sheetB =
+                blockRecordHandle(data, "*Paper_Space0");
+            bool uniqueCenters = sheetA != 0 && sheetB != 0
+                && sheetA != sheetB;
+            for (const DRW_Viewport* viewport : collectViewports(data)) {
+                if (viewport->parentHandle != sheetA
+                    && viewport->parentHandle != sheetB)
+                    continue;
+                const std::string ownerName =
+                    viewport->parentHandle == sheetA
+                        ? "Sheet A" : "Sheet B";
+                const auto inserted = projectionByCenter.emplace(
+                    viewport->centerPX,
+                    std::make_pair(ownerName,
+                        std::make_pair(viewport->vpstatus,
+                                       viewport->vpID)));
+                uniqueCenters = uniqueCenters && inserted.second;
+            }
+            return std::make_pair(
+                uniqueCenters && projectionByCenter.size() == 4u,
+                std::move(projectionByCenter));
+        };
+    const auto baselineLayoutProjection =
+        collectLayoutViewportProjection(readback);
+    const std::vector<std::uint32_t> savedSheetAViewportHandles =
+        sheetALayout->viewportHandles;
+    const std::vector<std::uint32_t> savedSheetBViewportHandles =
+        sheetBLayout->viewportHandles;
+    std::reverse(sheetALayout->viewportHandles.begin(),
+                 sheetALayout->viewportHandles.end());
+    std::reverse(sheetBLayout->viewportHandles.begin(),
+                 sheetBLayout->viewportHandles.end());
+    dx_iface reorderedListExporter;
+    const bool reorderedListExported = reorderedListExporter.fileExport(
+        reorderedListOutput.string(), DRW::AC1027, binary, &source, false);
+    dx_data reorderedListReadback;
+    dx_iface reorderedListReader;
+    const bool reorderedListRead = reorderedListExported
+        && reorderedListReader.fileImport(
+            reorderedListOutput.string(), &reorderedListReadback, false);
+    sheetALayout->viewportHandles = savedSheetAViewportHandles;
+    sheetBLayout->viewportHandles = savedSheetBViewportHandles;
+    const auto reorderedLayoutProjection = reorderedListRead
+        ? collectLayoutViewportProjection(reorderedListReadback)
+        : std::make_pair(
+            false, std::map<double,
+                std::pair<std::string, std::pair<int, int>>>{});
+    t.expect(baselineLayoutProjection.first && reorderedListRead
+                 && reorderedLayoutProjection.first
+                 && baselineLayoutProjection.second
+                     == reorderedLayoutProjection.second,
+             "reversing DWG LAYOUT viewport-list order does not change the identity-bound DXF 68/69 projection");
+    const auto byOwner = [&projectedViewports](std::uint32_t owner) {
+        std::vector<const DRW_Viewport*> result;
+        for (const DRW_Viewport* viewport : projectedViewports)
+            if (viewport->parentHandle == owner) result.push_back(viewport);
+        return result;
+    };
+    const auto a = byOwner(ownerA);
+    const auto b = byOwner(ownerB);
+    const auto model = byOwner(ownerModel);
+    const auto ordinary = byOwner(ownerOrdinary);
+    t.expect(ownerA != 0 && ownerB != 0 && a.size() == 2u
+                 && a[0]->vpstatus == 1 && a[0]->vpID == 1
+                 && a[1]->vpstatus == 2 && a[1]->vpID == 2
+                 && b.size() == 2u && b[0]->vpstatus == 1
+                 && b[0]->vpID == 1 && b[1]->vpstatus == 2
+                 && b[1]->vpID == 2,
+             "explicit and ownerless current-space VIEWPORTs project per LAYOUT");
+    const auto emittedCurrentLayout = std::find_if(
+        readback.layouts.begin(), readback.layouts.end(),
+        [](const DRW_Layout& layout) { return layout.name == "Sheet A"; });
+    const DRW_Viewport* emittedLastViewport = nullptr;
+    if (emittedCurrentLayout != readback.layouts.end()) {
+        emittedLastViewport = dynamic_cast<const DRW_Viewport*>(
+            findEntity(readback,
+                emittedCurrentLayout->lastActiveViewportHandle.ref));
+    }
+    t.expect(emittedLastViewport != nullptr
+                 && emittedLastViewport->parentHandle == ownerA
+                 && emittedLastViewport->vpstatus == 2
+                 && emittedLastViewport->vpID == 2,
+             "LAYOUT 331 remaps to its emitted ownerless current-space VIEWPORT");
+    t.expect(model.size() == 1u && model[0]->vpstatus == -1
+                 && model[0]->vpID == 37 && ordinary.size() == 1u
+                 && ordinary[0]->vpstatus == -1 && ordinary[0]->vpID == 37,
+             "model-space and ordinary-block VIEWPORT values are not projected");
+    const auto* afterA = findLine(readback, ownerA, 31.0);
+    const auto* afterB = findLine(readback, ownerB, 41.0);
+    const auto* afterOrdinary = findLine(readback, ownerOrdinary, 51.0);
+    t.expect(afterA != nullptr && afterA->parentHandle == ownerA
+                 && afterA->basePoint.x == 31.0
+                 && afterB != nullptr && afterB->parentHandle == ownerB
+                 && afterB->basePoint.x == 41.0
+                 && afterOrdinary != nullptr
+                 && afterOrdinary->parentHandle == ownerOrdinary
+                 && afterOrdinary->basePoint.x == 51.0,
+             "following entities retain owner/payload alignment");
+    const auto* unchanged = dynamic_cast<const DRW_Viewport*>(findEntity(source, 0x700u));
+    t.expect(unchanged != nullptr && unchanged->vpstatus == 0
+                 && unchanged->vpID == 0,
+             "projection does not mutate retained source VIEWPORT fields");
+
+    const bool hadNamedObjectDictionary = source.hasNamedObjectDictionary;
+    std::vector<DRW_Layout> savedLayouts;
+    savedLayouts.swap(source.layouts);
+    source.hasNamedObjectDictionary = false;
+    DRW_Block_Record duplicateOwner;
+    duplicateOwner.handle = 0x601u;
+    duplicateOwner.parentHandle = 0x1u;
+    duplicateOwner.name = "Ambiguous_Paper_Record";
+    duplicateOwner.layoutHandle = 0x200u;
+    source.blockRecords.push_back(duplicateOwner);
+    {
+        std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+        sentinel << "ambiguous viewport destination";
+    }
+    const bool ambiguousRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &source, false);
+    std::ifstream ambiguousPreserved(output, std::ios::binary);
+    const std::string ambiguousContents(
+        (std::istreambuf_iterator<char>(ambiguousPreserved)),
+        std::istreambuf_iterator<char>());
+    t.expect(ambiguousRejected
+                 && ambiguousContents == "ambiguous viewport destination",
+             "ambiguous DWG paper-space owner fails before publication");
+    source.blockRecords.pop_back();
+    source.layouts.swap(savedLayouts);
+    source.hasNamedObjectDictionary = hadNamedObjectDictionary;
+
+    DRW_Viewport* unresolved = new DRW_Viewport();
+    unresolved->handle = 0x720u;
+    unresolved->parentHandle = 0xDEADu;
+    unresolved->space = DRW::PaperSpace;
+    source.mBlock->ent.push_back(unresolved);
+    {
+        std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+        sentinel << "unresolved viewport destination";
+    }
+    const bool rejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &source, false);
+    std::ifstream preserved(output, std::ios::binary);
+    const std::string contents((std::istreambuf_iterator<char>(preserved)),
+                               std::istreambuf_iterator<char>());
+    t.expect(rejected && contents == "unresolved viewport destination",
+             "unresolved DWG paper-space owner fails before publication");
+    source.mBlock->ent.pop_back();
+    delete unresolved;
+    t.expect(exporter.fileExport(output.string(), DRW::AC1027, binary,
+                                 &source, false),
+             "same exporter retries after correcting unresolved owner");
+}
+
 void testDwgViewportProjection(TestContext& t) {
     const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto directory = std::filesystem::temp_directory_path()
@@ -392,230 +628,10 @@ void testDwgViewportProjection(TestContext& t) {
         t.expect(subsetAccepted,
                  "DWG LAYOUT viewport list may be a subset while all owner-backed paper-space VIEWPORTs and last-active group 331 round-trip");
 
-        const auto currentPaperLayout = std::find_if(
-            source.layouts.begin(), source.layouts.end(),
-            [](const DRW_Layout& layout) { return layout.name == "Sheet A"; });
-        t.expect(currentPaperLayout != source.layouts.end(),
-                 "generated DWG control has its current paper-space LAYOUT");
-        if (currentPaperLayout == source.layouts.end()) continue;
-        // DWG ENTITIES carries current-space entities without an explicit
-        // BLOCK_RECORD owner. LAYOUT 331 must still resolve that viewport.
-        {
-            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-            sentinel << "DXF ownerless viewport destination";
-        }
-        source.sourceFormat = dx_source_format::DXF;
-        const bool dxfOwnerlessRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &source, false);
-        std::ifstream rejectedDxf(output, std::ios::binary);
-        const std::string rejectedDxfContents(
-            (std::istreambuf_iterator<char>(rejectedDxf)),
-            std::istreambuf_iterator<char>());
-        t.expect(dxfOwnerlessRejected
-                     && rejectedDxfContents
-                         == "DXF ownerless viewport destination",
-                 "ownerless current-space inference is DWG-only and atomic");
-        source.sourceFormat = dx_source_format::DWG;
-        const bool exported = exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &source, false);
-        dx_data readback;
-        dx_iface reader;
-        const bool reread = exported
-            && reader.fileImport(output.string(), &readback, false);
-        t.expect(reread,
-                 "ASCII/binary DWG-origin multi-layout projection round-trips");
-        if (!reread) continue;
-
-        const std::uint32_t ownerA = blockRecordHandle(readback, "*Paper_Space");
-        const std::uint32_t ownerB = blockRecordHandle(readback, "*Paper_Space0");
-        const std::uint32_t ownerModel = blockRecordHandle(readback, "*Model_Space");
-        const std::uint32_t ownerOrdinary =
-            blockRecordHandle(readback, "Ordinary_Block");
-        const auto projectedViewports = collectViewports(readback);
-        const auto projectedSourceA = std::find_if(
-            projectedViewports.begin(), projectedViewports.end(),
-            [](const DRW_Viewport* viewport) {
-                return viewport->centerPX == 700.0;
-            });
-        const auto projectedTargetA = std::find_if(
-            projectedViewports.begin(), projectedViewports.end(),
-            [](const DRW_Viewport* viewport) {
-                return viewport->centerPX == 0x705u;
-            });
-        const bool layerOverrideReferencesProjected =
-            projectedSourceA != projectedViewports.end()
-            && projectedTargetA != projectedViewports.end()
-            && (*projectedSourceA)->layerOverrideReferences.size() == 3u
-            && std::all_of(
-                (*projectedSourceA)->layerOverrideReferences.cbegin(),
-                (*projectedSourceA)->layerOverrideReferences.cend(),
-                [target = *projectedTargetA](
-                    const DRW_Viewport::LayerOverrideReference& reference) {
-                    return (reference.groupCode == 335
-                            || reference.groupCode == 343
-                            || reference.groupCode == 344)
-                        && reference.handle == target->handle;
-                });
-        t.expect(layerOverrideReferencesProjected,
-                 "VIEWPORT 335/343/344 targets remap to the emitted VIEWPORT identity in ASCII and Binary DXF");
-        const auto collectLayoutViewportProjection =
-            [&collectViewports, &blockRecordHandle](const dx_data& data) {
-                using Projection =
-                    std::pair<std::string, std::pair<int, int>>;
-                std::map<double, Projection> projectionByCenter;
-                const std::uint32_t sheetA =
-                    blockRecordHandle(data, "*Paper_Space");
-                const std::uint32_t sheetB =
-                    blockRecordHandle(data, "*Paper_Space0");
-                bool uniqueCenters = sheetA != 0 && sheetB != 0
-                    && sheetA != sheetB;
-                for (const DRW_Viewport* viewport : collectViewports(data)) {
-                    if (viewport->parentHandle != sheetA
-                        && viewport->parentHandle != sheetB)
-                        continue;
-                    const std::string ownerName =
-                        viewport->parentHandle == sheetA
-                            ? "Sheet A" : "Sheet B";
-                    const auto inserted = projectionByCenter.emplace(
-                        viewport->centerPX,
-                        std::make_pair(ownerName,
-                            std::make_pair(viewport->vpstatus,
-                                           viewport->vpID)));
-                    uniqueCenters = uniqueCenters && inserted.second;
-                }
-                return std::make_pair(
-                    uniqueCenters && projectionByCenter.size() == 4u,
-                    std::move(projectionByCenter));
-            };
-        const auto baselineLayoutProjection =
-            collectLayoutViewportProjection(readback);
-        const std::vector<std::uint32_t> savedSheetAViewportHandles =
-            sheetALayout->viewportHandles;
-        const std::vector<std::uint32_t> savedSheetBViewportHandles =
-            sheetBLayout->viewportHandles;
-        std::reverse(sheetALayout->viewportHandles.begin(),
-                     sheetALayout->viewportHandles.end());
-        std::reverse(sheetBLayout->viewportHandles.begin(),
-                     sheetBLayout->viewportHandles.end());
-        dx_iface reorderedListExporter;
-        const bool reorderedListExported = reorderedListExporter.fileExport(
-            reorderedListOutput.string(), DRW::AC1027, binary, &source, false);
-        dx_data reorderedListReadback;
-        dx_iface reorderedListReader;
-        const bool reorderedListRead = reorderedListExported
-            && reorderedListReader.fileImport(
-                reorderedListOutput.string(), &reorderedListReadback, false);
-        sheetALayout->viewportHandles = savedSheetAViewportHandles;
-        sheetBLayout->viewportHandles = savedSheetBViewportHandles;
-        const auto reorderedLayoutProjection = reorderedListRead
-            ? collectLayoutViewportProjection(reorderedListReadback)
-            : std::make_pair(
-                false, std::map<double,
-                    std::pair<std::string, std::pair<int, int>>>{});
-        t.expect(baselineLayoutProjection.first && reorderedListRead
-                     && reorderedLayoutProjection.first
-                     && baselineLayoutProjection.second
-                         == reorderedLayoutProjection.second,
-                 "reversing DWG LAYOUT viewport-list order does not change the identity-bound DXF 68/69 projection");
-        const auto byOwner = [&projectedViewports](std::uint32_t owner) {
-            std::vector<const DRW_Viewport*> result;
-            for (const DRW_Viewport* viewport : projectedViewports)
-                if (viewport->parentHandle == owner) result.push_back(viewport);
-            return result;
-        };
-        const auto a = byOwner(ownerA);
-        const auto b = byOwner(ownerB);
-        const auto model = byOwner(ownerModel);
-        const auto ordinary = byOwner(ownerOrdinary);
-        t.expect(ownerA != 0 && ownerB != 0 && a.size() == 2u
-                     && a[0]->vpstatus == 1 && a[0]->vpID == 1
-                     && a[1]->vpstatus == 2 && a[1]->vpID == 2
-                     && b.size() == 2u && b[0]->vpstatus == 1
-                     && b[0]->vpID == 1 && b[1]->vpstatus == 2
-                     && b[1]->vpID == 2,
-                 "explicit and ownerless current-space VIEWPORTs project per LAYOUT");
-        const auto emittedCurrentLayout = std::find_if(
-            readback.layouts.begin(), readback.layouts.end(),
-            [](const DRW_Layout& layout) { return layout.name == "Sheet A"; });
-        const DRW_Viewport* emittedLastViewport = nullptr;
-        if (emittedCurrentLayout != readback.layouts.end()) {
-            emittedLastViewport = dynamic_cast<const DRW_Viewport*>(
-                findEntity(readback,
-                    emittedCurrentLayout->lastActiveViewportHandle.ref));
-        }
-        t.expect(emittedLastViewport != nullptr
-                     && emittedLastViewport->parentHandle == ownerA
-                     && emittedLastViewport->vpstatus == 2
-                     && emittedLastViewport->vpID == 2,
-                 "LAYOUT 331 remaps to its emitted ownerless current-space VIEWPORT");
-        t.expect(model.size() == 1u && model[0]->vpstatus == -1
-                     && model[0]->vpID == 37 && ordinary.size() == 1u
-                     && ordinary[0]->vpstatus == -1 && ordinary[0]->vpID == 37,
-                 "model-space and ordinary-block VIEWPORT values are not projected");
-        const auto* afterA = findLine(readback, ownerA, 31.0);
-        const auto* afterB = findLine(readback, ownerB, 41.0);
-        const auto* afterOrdinary = findLine(readback, ownerOrdinary, 51.0);
-        t.expect(afterA != nullptr && afterA->parentHandle == ownerA
-                     && afterA->basePoint.x == 31.0
-                     && afterB != nullptr && afterB->parentHandle == ownerB
-                     && afterB->basePoint.x == 41.0
-                     && afterOrdinary != nullptr
-                     && afterOrdinary->parentHandle == ownerOrdinary
-                     && afterOrdinary->basePoint.x == 51.0,
-                 "following entities retain owner/payload alignment");
-        const auto* unchanged = dynamic_cast<const DRW_Viewport*>(findEntity(source, 0x700u));
-        t.expect(unchanged != nullptr && unchanged->vpstatus == 0
-                     && unchanged->vpID == 0,
-                 "projection does not mutate retained source VIEWPORT fields");
-
-        const bool hadNamedObjectDictionary = source.hasNamedObjectDictionary;
-        std::vector<DRW_Layout> savedLayouts;
-        savedLayouts.swap(source.layouts);
-        source.hasNamedObjectDictionary = false;
-        DRW_Block_Record duplicateOwner;
-        duplicateOwner.handle = 0x601u;
-        duplicateOwner.parentHandle = 0x1u;
-        duplicateOwner.name = "Ambiguous_Paper_Record";
-        duplicateOwner.layoutHandle = 0x200u;
-        source.blockRecords.push_back(duplicateOwner);
-        {
-            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-            sentinel << "ambiguous viewport destination";
-        }
-        const bool ambiguousRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &source, false);
-        std::ifstream ambiguousPreserved(output, std::ios::binary);
-        const std::string ambiguousContents(
-            (std::istreambuf_iterator<char>(ambiguousPreserved)),
-            std::istreambuf_iterator<char>());
-        t.expect(ambiguousRejected
-                     && ambiguousContents == "ambiguous viewport destination",
-                 "ambiguous DWG paper-space owner fails before publication");
-        source.blockRecords.pop_back();
-        source.layouts.swap(savedLayouts);
-        source.hasNamedObjectDictionary = hadNamedObjectDictionary;
-
-        DRW_Viewport* unresolved = new DRW_Viewport();
-        unresolved->handle = 0x720u;
-        unresolved->parentHandle = 0xDEADu;
-        unresolved->space = DRW::PaperSpace;
-        source.mBlock->ent.push_back(unresolved);
-        {
-            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-            sentinel << "unresolved viewport destination";
-        }
-        const bool rejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &source, false);
-        std::ifstream preserved(output, std::ios::binary);
-        const std::string contents((std::istreambuf_iterator<char>(preserved)),
-                                   std::istreambuf_iterator<char>());
-        t.expect(rejected && contents == "unresolved viewport destination",
-                 "unresolved DWG paper-space owner fails before publication");
-        source.mBlock->ent.pop_back();
-        delete unresolved;
-        t.expect(exporter.fileExport(output.string(), DRW::AC1027, binary,
-                                     &source, false),
-                 "same exporter retries after correcting unresolved owner");
+        verifyDwgViewportProjectionOutput(
+            t, source, exporter, output, reorderedListOutput, binary,
+            sheetALayout, sheetBLayout, findEntity, findLine,
+            collectViewports, blockRecordHandle);
     }
 }
 
