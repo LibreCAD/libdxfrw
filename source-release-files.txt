@@ -99,6 +99,7 @@ dwg2dxf/dx_iface.h
 dwg2dxf/dx_iface/declarations_part_00.inc
 dwg2dxf/dx_iface/declarations_part_01.inc
 dwg2dxf/dx_iface/dx_data_members.inc
+dwg2dxf/dx_iface/extension_graph_owner_roots.inc
 dwg2dxf/dx_iface/file_export_part_00.inc
 dwg2dxf/dx_iface/file_export_part_01.inc
 dwg2dxf/dx_iface/file_export_part_02.inc
@@ -258,6 +259,7 @@ metrics/p5-dwg-tablestyle-output-inspection-split-validation.md
 metrics/p5-dxf-export-preflight-phases-split-validation.md
 metrics/p5-extended-string-fixture-dedup-traceability.md
 metrics/p5-extension-frame-dedup-traceability.md
+metrics/p5-extension-graph-admission-and-roots-validation.md
 metrics/p5-function-inventory-24b7d8bc3.md
 metrics/p5-group-polyline-fixture-dedup-traceability.md
 metrics/p5-hardening-retained-text-dedup-traceability.md

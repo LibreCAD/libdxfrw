@@ -67,6 +67,7 @@ dist_noinst_HEADERS = \
     dx_iface/prepare_extension_object_graph_part_00.inc \
     dx_iface/prepare_extension_object_graph_part_01.inc \
     dx_iface/prepare_extension_object_graph_part_02.inc \
+    dx_iface/extension_graph_owner_roots.inc \
     dx_iface/prepare_extension_object_graph_part_03.inc \
     dx_iface/part_05_part_00.inc \
     dx_iface/part_05_part_01.inc \

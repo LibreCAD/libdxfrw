@@ -1003,6 +1003,24 @@
         std::unordered_set<std::uint32_t>& preservedAseHierarchyIndexEntityTargets,
         SourceContainsEntityHandle&& sourceContainsEntityHandle,
         Reject&& reject);
+    template<typename Inventory, typename Visit, typename Reject,
+             typename ExamineEdge, typename ExamineSourceRecord>
+    bool visitExtensionGraphOwnerRoots(
+        dx_data* data, std::string& inventoryFamily,
+        std::uint32_t& activeGraphHandle, const char*& activeGraphPhase,
+        Inventory& sourceInventoryState,
+        const std::unordered_set<std::uint32_t>& visiting,
+        const Visit& visit, const Reject& reject,
+        const ExamineEdge& examineEdge,
+        const ExamineSourceRecord& examineSourceRecord);
+    template<typename Inventory, typename GraphState>
+    bool extensionGraphHasAdmittedParent(
+        dx_data* data, bool includeNamedObjectRoot,
+        Inventory& sourceInventoryState, GraphState& graphState,
+        std::uint32_t parent) const;
+    template<typename Reject>
+    bool validateExtensionGraphSourceAdmission(
+        dx_data* data, std::string& inventoryFamily, const Reject& reject);
     bool prepareExtensionObjectGraph(dx_data* data,
                                      bool includeNamedObjectRoot);
     bool hasUnchangedDwgDbColorEedDependencies(const dx_data& data) const noexcept;
