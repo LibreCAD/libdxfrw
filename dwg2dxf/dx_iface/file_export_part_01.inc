@@ -1075,198 +1075,12 @@ bool dx_iface::prepareDxfExportHandleRemap(
     return true;
 }
 
-bool dx_iface::prepareDxfExportClassAndMaterialOutput(
-        DRW::Version v, bool debug, bool requireResolvedOwners,
-        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
-        bool& appendedAcdsDataSection,
+template<typename Report>
+bool dx_iface::prepareDxfExportAcdsClassOutput(
+        DRW::Version v, bool debug, std::vector<std::uint32_t>& referencedMaterials,
         std::vector<DRW_Dictionary>& materialDictionaries,
-        std::vector<std::pair<std::string, std::string>>& materialRootEntries) {
-    const auto reportPreflightFailure = [debug, requireResolvedOwners](
-            const std::string& stage) {
-        if (debug || requireResolvedOwners) {
-            std::cerr << "DXF export preflight failed: " << stage << '\n';
-        }
-    };
-    std::string associativeClassFailureDetail;
-
-
-
-    // Append only: proxy group 91 refers to an existing CLASS ordinal.
-    // Preserve a supplied LAYOUT row verbatim, including its application and
-    // proxy metadata. Only synthesize the documented default when the rooted
-    // layout graph will actually be written and no matching row exists.
-
-    std::vector<DRW_Block_Record> sourceBlockRecords;
-    sourceBlockRecords.reserve(cData->blockRecords.size());
-    for (const DRW_Block_Record& record : cData->blockRecords) {
-        const auto projection =
-            m_sortDictionaryOutputs.find(record.xDictHandle);
-        if (projection == m_sortDictionaryOutputs.end())
-            continue;
-        if (projection->second.m_entries.empty()) {
-            const bool emptyNoOpDictionary = std::any_of(
-                m_dwgOmittedSortEntsOutputSources.begin(),
-                m_dwgOmittedSortEntsOutputSources.end(),
-                [&record](const auto& item) {
-                    return item.second.ownerBlock.handle == record.handle
-                        && item.second.ownerDictionary.handle
-                            == record.xDictHandle
-                        && item.second.projectedOwnerDictionary
-                               .m_entries.empty();
-                });
-            if (emptyNoOpDictionary)
-                selectedBlockRecordXdicts[record.handle] =
-                    record.xDictHandle;
-            else
-                selectedBlockRecordXdicts.erase(record.handle);
-        } else {
-            selectedBlockRecordXdicts[record.handle] = record.xDictHandle;
-        }
-    }
-    for (const auto& selected : selectedBlockRecordXdicts) {
-        const DRW_Block_Record* sourceRecord = nullptr;
-        std::size_t matches = 0u;
-        for (const DRW_Block_Record& candidate : cData->blockRecords) {
-            if (candidate.handle != selected.first)
-                continue;
-            sourceRecord = &candidate;
-            ++matches;
-        }
-        if (matches != 1u || sourceRecord == nullptr
-            || (sourceRecord->xDictHandle != 0u
-                && sourceRecord->xDictHandle != selected.second)) {
-            reportPreflightFailure(
-                "selected BLOCK_RECORD XDICTIONARY owner identity is missing or ambiguous");
-            return false;
-        }
-    }
-    for (const DRW_Block_Record& source : cData->blockRecords) {
-        // The codec's source-identity planner reads only these four fields.
-        // Avoid deep-copying parser-only BLOCK_RECORD payloads such as the
-        // preview bitmap, DWG INSERT index, and table-entry auxiliary data.
-        DRW_Block_Record identity;
-        identity.handle = source.handle;
-        identity.name = source.name;
-        identity.layoutHandle = source.layoutHandle;
-        identity.xDictHandle = source.xDictHandle;
-        const auto selected = selectedBlockRecordXdicts.find(source.handle);
-        if (selected != selectedBlockRecordXdicts.end())
-            identity.xDictHandle = selected->second;
-        sourceBlockRecords.push_back(std::move(identity));
-    }
-    std::string blockLayoutProjectionFailure;
-    if (!projectLegacyOutputBlockLayouts(v, sourceBlockRecords,
-                                         blockLayoutProjectionFailure)) {
-        reportPreflightFailure(blockLayoutProjectionFailure);
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    for (const dx_ifaceBlock* block : cData->blocks) {
-        if (block == nullptr || block->parentHandle == DRW::NoHandle)
-            continue;
-        // DWG currently delivers the record identity on BLOCK.parentHandle.
-        // Keep that structural alias without inventing missing table metadata.
-        DRW_Block_Record identity;
-        identity.handle = block->parentHandle;
-        identity.name = block->name;
-        sourceBlockRecords.push_back(std::move(identity));
-    }
-    std::unordered_set<std::uint32_t> sortOwners(
-        m_sortOwnerHandles.begin(), m_sortOwnerHandles.end());
-    for (DRW_Block_Record& record : sourceBlockRecords) {
-        const auto selected = selectedBlockRecordXdicts.find(record.handle);
-        if (selected != selectedBlockRecordXdicts.end())
-            record.xDictHandle = selected->second;
-        else if (sortOwners.count(record.handle) == 0)
-            record.xDictHandle = 0;
-    }
-    std::unordered_set<std::uint32_t>().swap(sortOwners);
-    dxfW->setSourceBlockRecords(std::move(sourceBlockRecords),
-                                requireResolvedOwners);
-    std::vector<DRW_LType> lineTypes;
-    lineTypes.reserve(3u);
-    const auto isCanonicalLineTypeName = [](const std::string& name) {
-        const auto matches = [&name](const char* expected) {
-            std::size_t length = 0;
-            while (expected[length] != '\0')
-                ++length;
-            if (name.size() != length)
-                return false;
-            for (std::size_t index = 0; index < length; ++index) {
-                unsigned char actual = static_cast<unsigned char>(name[index]);
-                if (actual >= 'a' && actual <= 'z')
-                    actual = static_cast<unsigned char>(actual - 'a' + 'A');
-                if (actual != static_cast<unsigned char>(expected[index]))
-                    return false;
-            }
-            return true;
-        };
-        return matches("BYBLOCK") || matches("BYLAYER")
-            || matches("CONTINUOUS");
-    };
-    for (const DRW_LType& source : cData->lineTypes) {
-        if (!isCanonicalLineTypeName(source.name))
-            continue;
-        // Use the base copy contract: extData owns raw pointers and must be
-        // cloned, not assigned as a plain vector. The codec only needs the
-        // table-entry metadata and the description, not linetype pattern or
-        // parser payloads. Descriptions can then be emitted with the
-        // mandatory rows before the callback runs.
-        DRW_LType metadata;
-        static_cast<DRW_TableEntry&>(metadata) =
-            static_cast<const DRW_TableEntry&>(source);
-        metadata.desc = source.desc;
-        lineTypes.push_back(std::move(metadata));
-    }
-    dxfW->setCanonicalLineTypeMetadata(std::move(lineTypes));
-    std::vector<DRW_RawDxfSection> projectedRawDxfSections;
-    if (!appendAcdsDataSection(*cData, v, cData->rawDxfSections,
-                               projectedRawDxfSections,
-                               appendedAcdsDataSection, debug)) {
-        reportPreflightFailure("ACDS DataStorage projection");
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    std::vector<std::uint32_t> referencedMaterials;
-    if (cData->sourceFormat == dx_source_format::DXF) {
-        std::string materialGraphFailure;
-        std::map<std::uint32_t,UTF8STRING> materialNames;
-        for(const auto& source:m_dxfMaterialWriteSources)materialNames.emplace(source.raw.handle,source.outputName);
-        if (!configureDxfMaterialDictionary(
-                *cData, v, materialDictionaries, materialRootEntries,
-                m_dxfMaterialHandles, materialGraphFailure, &materialNames)) {
-            reportPreflightFailure(
-                "ACAD_MATERIAL graph closure: " + materialGraphFailure);
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    bool hasAc1021InlineSabSource = false;
-    if (cData->sourceFormat == dx_source_format::DWG
-        && cData->sourceVersion == DRW::AC1021) {
-        const auto inspectInlineSab = [&hasAc1021InlineSabSource](
-                const dx_ifaceBlock* block) {
-            if (block == nullptr)
-                return;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity != nullptr && entity->eType == DRW::E3DSOLID
-                    && !static_cast<const DRW_ModelerGeometry*>(entity)
-                            ->m_dwgAcisPayload.empty()) {
-                    hasAc1021InlineSabSource = true;
-                    return;
-                }
-            }
-        };
-        inspectInlineSab(cData->mBlock);
-        for (const dx_ifaceBlock* block : cData->blocks) {
-            if (block != cData->mBlock)
-                inspectInlineSab(block);
-        }
-    }
-    if (!cData->dataStorageSections.empty() || hasAc1021InlineSabSource) {
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries,
+        std::string& associativeClassFailureDetail, const Report& reportPreflightFailure) {
         const auto failAcdsExport = [&]() {
             delete dxfW;
             dxfW = nullptr;
@@ -1507,6 +1321,204 @@ bool dx_iface::prepareDxfExportClassAndMaterialOutput(
             return failAcdsExport();
         dxfW->setDxfClasses(std::move(classes));
         }
+    return true;
+}
+
+bool dx_iface::prepareDxfExportClassAndMaterialOutput(
+        DRW::Version v, bool debug, bool requireResolvedOwners,
+        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
+        bool& appendedAcdsDataSection,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    std::string associativeClassFailureDetail;
+
+
+
+    // Append only: proxy group 91 refers to an existing CLASS ordinal.
+    // Preserve a supplied LAYOUT row verbatim, including its application and
+    // proxy metadata. Only synthesize the documented default when the rooted
+    // layout graph will actually be written and no matching row exists.
+
+    std::vector<DRW_Block_Record> sourceBlockRecords;
+    sourceBlockRecords.reserve(cData->blockRecords.size());
+    for (const DRW_Block_Record& record : cData->blockRecords) {
+        const auto projection =
+            m_sortDictionaryOutputs.find(record.xDictHandle);
+        if (projection == m_sortDictionaryOutputs.end())
+            continue;
+        if (projection->second.m_entries.empty()) {
+            const bool emptyNoOpDictionary = std::any_of(
+                m_dwgOmittedSortEntsOutputSources.begin(),
+                m_dwgOmittedSortEntsOutputSources.end(),
+                [&record](const auto& item) {
+                    return item.second.ownerBlock.handle == record.handle
+                        && item.second.ownerDictionary.handle
+                            == record.xDictHandle
+                        && item.second.projectedOwnerDictionary
+                               .m_entries.empty();
+                });
+            if (emptyNoOpDictionary)
+                selectedBlockRecordXdicts[record.handle] =
+                    record.xDictHandle;
+            else
+                selectedBlockRecordXdicts.erase(record.handle);
+        } else {
+            selectedBlockRecordXdicts[record.handle] = record.xDictHandle;
+        }
+    }
+    for (const auto& selected : selectedBlockRecordXdicts) {
+        const DRW_Block_Record* sourceRecord = nullptr;
+        std::size_t matches = 0u;
+        for (const DRW_Block_Record& candidate : cData->blockRecords) {
+            if (candidate.handle != selected.first)
+                continue;
+            sourceRecord = &candidate;
+            ++matches;
+        }
+        if (matches != 1u || sourceRecord == nullptr
+            || (sourceRecord->xDictHandle != 0u
+                && sourceRecord->xDictHandle != selected.second)) {
+            reportPreflightFailure(
+                "selected BLOCK_RECORD XDICTIONARY owner identity is missing or ambiguous");
+            return false;
+        }
+    }
+    for (const DRW_Block_Record& source : cData->blockRecords) {
+        // The codec's source-identity planner reads only these four fields.
+        // Avoid deep-copying parser-only BLOCK_RECORD payloads such as the
+        // preview bitmap, DWG INSERT index, and table-entry auxiliary data.
+        DRW_Block_Record identity;
+        identity.handle = source.handle;
+        identity.name = source.name;
+        identity.layoutHandle = source.layoutHandle;
+        identity.xDictHandle = source.xDictHandle;
+        const auto selected = selectedBlockRecordXdicts.find(source.handle);
+        if (selected != selectedBlockRecordXdicts.end())
+            identity.xDictHandle = selected->second;
+        sourceBlockRecords.push_back(std::move(identity));
+    }
+    std::string blockLayoutProjectionFailure;
+    if (!projectLegacyOutputBlockLayouts(v, sourceBlockRecords,
+                                         blockLayoutProjectionFailure)) {
+        reportPreflightFailure(blockLayoutProjectionFailure);
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    for (const dx_ifaceBlock* block : cData->blocks) {
+        if (block == nullptr || block->parentHandle == DRW::NoHandle)
+            continue;
+        // DWG currently delivers the record identity on BLOCK.parentHandle.
+        // Keep that structural alias without inventing missing table metadata.
+        DRW_Block_Record identity;
+        identity.handle = block->parentHandle;
+        identity.name = block->name;
+        sourceBlockRecords.push_back(std::move(identity));
+    }
+    std::unordered_set<std::uint32_t> sortOwners(
+        m_sortOwnerHandles.begin(), m_sortOwnerHandles.end());
+    for (DRW_Block_Record& record : sourceBlockRecords) {
+        const auto selected = selectedBlockRecordXdicts.find(record.handle);
+        if (selected != selectedBlockRecordXdicts.end())
+            record.xDictHandle = selected->second;
+        else if (sortOwners.count(record.handle) == 0)
+            record.xDictHandle = 0;
+    }
+    std::unordered_set<std::uint32_t>().swap(sortOwners);
+    dxfW->setSourceBlockRecords(std::move(sourceBlockRecords),
+                                requireResolvedOwners);
+    std::vector<DRW_LType> lineTypes;
+    lineTypes.reserve(3u);
+    const auto isCanonicalLineTypeName = [](const std::string& name) {
+        const auto matches = [&name](const char* expected) {
+            std::size_t length = 0;
+            while (expected[length] != '\0')
+                ++length;
+            if (name.size() != length)
+                return false;
+            for (std::size_t index = 0; index < length; ++index) {
+                unsigned char actual = static_cast<unsigned char>(name[index]);
+                if (actual >= 'a' && actual <= 'z')
+                    actual = static_cast<unsigned char>(actual - 'a' + 'A');
+                if (actual != static_cast<unsigned char>(expected[index]))
+                    return false;
+            }
+            return true;
+        };
+        return matches("BYBLOCK") || matches("BYLAYER")
+            || matches("CONTINUOUS");
+    };
+    for (const DRW_LType& source : cData->lineTypes) {
+        if (!isCanonicalLineTypeName(source.name))
+            continue;
+        // Use the base copy contract: extData owns raw pointers and must be
+        // cloned, not assigned as a plain vector. The codec only needs the
+        // table-entry metadata and the description, not linetype pattern or
+        // parser payloads. Descriptions can then be emitted with the
+        // mandatory rows before the callback runs.
+        DRW_LType metadata;
+        static_cast<DRW_TableEntry&>(metadata) =
+            static_cast<const DRW_TableEntry&>(source);
+        metadata.desc = source.desc;
+        lineTypes.push_back(std::move(metadata));
+    }
+    dxfW->setCanonicalLineTypeMetadata(std::move(lineTypes));
+    std::vector<DRW_RawDxfSection> projectedRawDxfSections;
+    if (!appendAcdsDataSection(*cData, v, cData->rawDxfSections,
+                               projectedRawDxfSections,
+                               appendedAcdsDataSection, debug)) {
+        reportPreflightFailure("ACDS DataStorage projection");
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    std::vector<std::uint32_t> referencedMaterials;
+    if (cData->sourceFormat == dx_source_format::DXF) {
+        std::string materialGraphFailure;
+        std::map<std::uint32_t,UTF8STRING> materialNames;
+        for(const auto& source:m_dxfMaterialWriteSources)materialNames.emplace(source.raw.handle,source.outputName);
+        if (!configureDxfMaterialDictionary(
+                *cData, v, materialDictionaries, materialRootEntries,
+                m_dxfMaterialHandles, materialGraphFailure, &materialNames)) {
+            reportPreflightFailure(
+                "ACAD_MATERIAL graph closure: " + materialGraphFailure);
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    bool hasAc1021InlineSabSource = false;
+    if (cData->sourceFormat == dx_source_format::DWG
+        && cData->sourceVersion == DRW::AC1021) {
+        const auto inspectInlineSab = [&hasAc1021InlineSabSource](
+                const dx_ifaceBlock* block) {
+            if (block == nullptr)
+                return;
+            for (const DRW_Entity* entity : block->ent) {
+                if (entity != nullptr && entity->eType == DRW::E3DSOLID
+                    && !static_cast<const DRW_ModelerGeometry*>(entity)
+                            ->m_dwgAcisPayload.empty()) {
+                    hasAc1021InlineSabSource = true;
+                    return;
+                }
+            }
+        };
+        inspectInlineSab(cData->mBlock);
+        for (const dx_ifaceBlock* block : cData->blocks) {
+            if (block != cData->mBlock)
+                inspectInlineSab(block);
+        }
+    }
+    if (!cData->dataStorageSections.empty() || hasAc1021InlineSabSource) {
+        if (!prepareDxfExportAcdsClassOutput(
+                v, debug, referencedMaterials, materialDictionaries, materialRootEntries,
+                associativeClassFailureDetail, reportPreflightFailure)) return false;
     } else {
         std::vector<DRW_Class> classes = cData->dxfClasses;
         if (!cData->evaluationGraphs.empty()) {

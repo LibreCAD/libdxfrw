@@ -64,6 +64,9 @@
     bool prepareDxfExportHandleRemap(
         const DRW_Dictionary* sourceImageDictionary,
         const std::vector<DRW_AssociativeObject>* associativeSourceObjects);
+    template<typename Report> bool prepareDxfExportAcdsClassOutput(
+        DRW::Version,bool,std::vector<std::uint32_t>&,std::vector<DRW_Dictionary>&,
+        std::vector<std::pair<std::string,std::string>>&,std::string&,const Report&);
     bool prepareDxfExportClassAndMaterialOutput(
         DRW::Version version, bool debug, bool requireResolvedOwners,
         std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
