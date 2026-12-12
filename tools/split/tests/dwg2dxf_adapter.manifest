@@ -34,6 +34,8 @@ refactored: verifyMLeaderStyleBlockColorControls
 refactored: tableWriterRoundTrip
 refactored: verifyTableStyleGraphAndFallback
 refactored: verifyTableUnsupportedLinksAndFallback
+refactored: associativeDwgGeometryDependencyGraphExport
+refactored: verifyAssociativeGeometryDxfReplay
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
