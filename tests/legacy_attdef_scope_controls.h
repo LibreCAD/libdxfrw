@@ -1,4 +1,336 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+template<class Probe, class FindRecord, class SetAppIdTableCount>
+bool verifyLegacyBlockRecordAppIdRefusals(const std::filesystem::path& path,
+    const Tags& doc, bool binary, const FindRecord& findRecord,
+    const SetAppIdTableCount& setAppIdTableCount, unsigned& xdataRefusals,
+    unsigned& xdataRetries, unsigned& fourNameJoins, unsigned& fourNameRefusals,
+    unsigned& fourNameRetries, unsigned& appIdRefusals, unsigned& appIdRetries) {
+    using A=DxIfaceTableSourceTestAccess;
+    for(unsigned fault=0u;fault<9u;++fault) {
+        auto changed=doc;Probe invalid;
+        if(fault==0u) {
+            auto first=findRecord(changed,"APPID","A3");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            if(end==changed.end())return false;changed.erase(first,end);
+            if(!setAppIdTableCount(changed,"6"))return false;
+        } else if(fault==1u) {
+            auto first=findRecord(changed,"APPID","A3");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
+            if(end==changed.end()||tableEnd==changed.end())return false;
+            Tags duplicate(first,end);
+            auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
+            if(handle==duplicate.end())return false;handle->value="F00E";
+            changed.insert(tableEnd,duplicate.begin(),duplicate.end());
+            if(!setAppIdTableCount(changed,"8"))return false;
+        } else if(fault==2u||fault==3u) {
+            auto first=findRecord(changed,"APPID","A3");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto value=std::find_if(std::next(first),end,[&](const Tag& tag){return tag.code==(fault==2u?330:2);});
+            if(end==changed.end()||value==end)return false;value->value=fault==2u?"A8":"OTHER_APP";
+        } else if(fault>=4u&&fault<=7u) {
+            auto owner=findRecord(changed,"BLOCK_RECORD","A91");if(owner==changed.end())return false;
+            auto end=std::find_if(std::next(owner),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto handle=std::find_if(std::next(owner),end,[](const Tag& tag){return tag.code==1005;});
+            if(end==changed.end()||handle==end)return false;
+            if(fault==4u)handle->value="DEADB";
+            else if(fault==5u)handle->value="A5";
+            else if(fault==6u)handle->value="B0";
+            else changed.insert(end,*handle);
+        } else invalid.duplicateBlockTargetIdentity=true;
+        if(!write(path,changed,binary)
+            ||!invalid.enableWholeDxfSourceObservation()
+            ||!invalid.enableLegacyDxfIdentityObservation())return false;
+        dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)
+            ||!A::legacyBlockRecordAppIdXdataJoinAbsent(rejected)
+            ||(fault==8u&&!A::legacyBlockRecordAppIdRepeatedTargetJoinAbsent(rejected))
+            ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
+            std::cerr<<"BLOCK_RECORD EED group-1005 dependency fault was admitted or capture failed: "
+                <<fault<<" (binary="<<binary<<")\n";return false;
+        }
+        ++xdataRefusals;
+        if(!write(path,doc,binary))return false;
+        invalid.duplicateBlockTargetIdentity=false;
+        dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)
+            ||!A::legacyBlockRecordAppIdXdataJoinBound(retry)
+            ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
+            std::cerr<<"BLOCK_RECORD EED group-1005 same-adapter retry failed: "
+                <<fault<<" (binary="<<binary<<")\n";return false;
+        }
+        ++xdataRetries;
+    }
+    for(unsigned fault=0u;fault<4u;++fault) {
+        auto changed=doc;Probe invalid;
+        auto owner=findRecord(changed,"BLOCK_RECORD","A96");if(owner==changed.end())return false;
+        auto end=std::find_if(std::next(owner),changed.end(),[](const Tag& tag){return tag.code==0;});
+        auto target=std::find_if(std::next(owner),end,[](const Tag& tag){return tag.code==1005;});
+        if(end==changed.end()||target==end)return false;
+        if(fault==0u)target->value="A91";
+        else if(fault==1u)target->value="B0";
+        else if(fault==2u)changed.insert(end,*target);
+        else {
+            auto appId=std::find_if(std::next(owner),end,[](const Tag& tag){return tag.code==1001;});
+            if(appId==end)return false;appId->value="OTHER_APP";
+        }
+        if(!write(path,changed,binary)
+            ||!invalid.enableWholeDxfSourceObservation()
+            ||!invalid.enableLegacyDxfIdentityObservation())return false;
+        dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)
+            ||!A::legacyBlockRecordAppIdRepeatedTargetJoinAbsent(rejected)
+            ||!A::legacyBlockRecordAppIdXdataJoinBound(rejected)
+            ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
+            std::cerr<<"BLOCK_RECORD repeated-target EED role fault was admitted or capture failed: "
+                <<fault<<" (binary="<<binary<<")\n";return false;
+        }
+        if(!write(path,doc,binary))return false;
+        dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)
+            ||!A::legacyBlockRecordAppIdRepeatedTargetJoinBound(retry)
+            ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
+            std::cerr<<"BLOCK_RECORD repeated-target same-adapter retry failed: "
+                <<fault<<" (binary="<<binary<<")\n";return false;
+        }
+    }
+    const std::array<std::string,4> fourNameHandles{{"A9D","A9C","A5","A6"}};
+    for(const auto& providerHandle:fourNameHandles)for(unsigned fault=0u;fault<4u;++fault) {
+        auto changed=doc;Probe invalid;
+        auto first=findRecord(changed,"APPID",providerHandle.c_str());
+        if(first==changed.end())return false;
+        auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+        if(end==changed.end())return false;
+        if(fault==0u) {
+            changed.erase(first,end);
+            if(!setAppIdTableCount(changed,"6"))return false;
+        } else if(fault==1u) {
+            auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
+            if(tableEnd==changed.end())return false;
+            Tags duplicate(first,end);
+            auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
+            if(handle==duplicate.end())return false;handle->value="F00F";
+            changed.insert(tableEnd,duplicate.begin(),duplicate.end());
+            if(!setAppIdTableCount(changed,"8"))return false;
+        } else {
+            auto value=std::find_if(std::next(first),end,[&](const Tag& tag){return tag.code==(fault==2u?330:2);});
+            if(value==end)return false;value->value=fault==2u?"A8":"OTHER_APP";
+        }
+        if(!write(path,changed,binary)
+            ||!invalid.enableWholeDxfSourceObservation()
+            ||!invalid.enableLegacyDxfIdentityObservation())return false;
+        dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)
+            ||!A::legacyBlockRecordAppIdFourNameJoinAbsent(rejected)
+            ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
+            std::cerr<<"BLOCK_RECORD four-APPID provider fault was admitted or capture failed: "
+                <<providerHandle<<"/"<<fault<<" (binary="<<binary<<")\n";return false;
+        }
+        ++fourNameRefusals;
+        if(!write(path,doc,binary))return false;
+        dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)
+            ||!A::legacyBlockRecordAppIdFourNameJoinBound(retry)
+            ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
+            std::cerr<<"BLOCK_RECORD four-APPID same-adapter retry failed: "
+                <<providerHandle<<"/"<<fault<<" (binary="<<binary<<")\n";return false;
+        }
+        ++fourNameRetries;
+    }
+    ++fourNameJoins;
+    for(unsigned fault=0u;fault<8u;++fault) {
+        auto changed=doc;
+        if(fault==0u) {
+            auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            if(end==changed.end())return false;changed.erase(first,end);
+            if(!setAppIdTableCount(changed,"6"))return false;
+        } else if(fault==1u) {
+            auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
+            if(end==changed.end()||tableEnd==changed.end())return false;
+            Tags duplicate(first,end);
+            auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
+            if(handle==duplicate.end())return false;handle->value="F00D";
+            changed.insert(tableEnd,duplicate.begin(),duplicate.end());
+            if(!setAppIdTableCount(changed,"8"))return false;
+        } else if(fault==2u) {
+            auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto owner=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==330;});
+            if(end==changed.end()||owner==end)return false;owner->value="A8";
+        } else if(fault==3u) {
+            auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto name=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==2;});
+            if(end==changed.end()||name==end)return false;name->value="OTHER_APP";
+        } else if(fault==4u) {
+            auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            if(end==changed.end())return false;changed.erase(first,end);
+            if(!setAppIdTableCount(changed,"6"))return false;
+        } else if(fault==5u) {
+            auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
+            if(end==changed.end()||tableEnd==changed.end())return false;
+            Tags duplicate(first,end);
+            auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
+            if(handle==duplicate.end())return false;handle->value="F00D";
+            changed.insert(tableEnd,duplicate.begin(),duplicate.end());
+            if(!setAppIdTableCount(changed,"8"))return false;
+        } else if(fault==6u) {
+            auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto owner=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==330;});
+            if(end==changed.end()||owner==end)return false;owner->value="A8";
+        } else {
+            auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
+            auto name=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==2;});
+            if(end==changed.end()||name==end)return false;name->value="WRONG_DYNAMIC_GUID_APP";
+        }
+        if(!write(path,changed,binary))return false;
+        Probe invalid;
+        if(!invalid.enableWholeDxfSourceObservation()
+            ||!invalid.enableLegacyDxfIdentityObservation())return false;
+        dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)
+            ||!A::legacyBlockRecordAppIdJoinAbsent(rejected)
+            ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
+            std::cerr<<"BLOCK_RECORD APPID dependency fault was admitted or capture failed: "
+                <<fault<<" (binary="<<binary<<")\n";return false;
+        }
+        ++appIdRefusals;
+        if(!write(path,doc,binary))return false;
+        dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)
+            ||!A::legacyBlockRecordAppIdJoinBound(retry)
+            ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
+            std::cerr<<"BLOCK_RECORD APPID same-adapter retry failed: "<<fault
+                <<" (binary="<<binary<<")\n";return false;
+        }
+        ++appIdRetries;
+    }
+    return true;
+}
+
+template<class Probe>
+bool verifyLegacyXDictionaryChainRefusals(const std::filesystem::path& path,
+    const Tags& doc, bool binary, unsigned& dictionaryFaults,
+    unsigned& dependencyFaults, unsigned& sortEntsFaults,
+    unsigned& ownerChainFaults, unsigned& retries) {
+    using A=DxIfaceTableSourceTestAccess;
+    for(unsigned fault=0u;fault<3u;++fault) {
+        auto changed=doc;
+        auto begin=changed.end();
+        for(auto at=changed.begin();at!=changed.end();++at)
+            if(at->code==0&&at->value=="DICTIONARY"&&std::next(at)!=changed.end()
+                &&std::next(at)->code==5&&std::next(at)->value=="D0") {begin=at;break;}
+        if(begin==changed.end())return false;
+        if(fault==0u) {
+            auto end=std::find_if(std::next(begin),changed.end(),[](const Tag& t){return t.code==0;});
+            if(end==changed.end())return false;changed.erase(begin,end);
+        } else if(fault==1u) {
+            auto owner=std::find_if(std::next(begin),changed.end(),[](const Tag& t){return t.code==330;});
+            if(owner==changed.end())return false;owner->value="B9";
+        } else begin->value="XRECORD";
+        if(!write(path,changed,binary))return false;
+        Probe wrong;wrong.enableLegacyDxfIdentityObservation();dx_data rejected;
+        if(!wrong.fileImport(path.string(),&rejected,false)||A::legacyJoin(rejected)||!A::legacyJoinFailed(rejected))return false;
+        if(!write(path,doc,binary))return false;dx_data retry;
+        if(!wrong.fileImport(path.string(),&retry,false)||!A::legacyJoin(retry)||!A::legacyExtensionDictionaryBound(retry))return false;
+        ++dictionaryFaults;++retries;
+    }
+    for(unsigned fault=0u;fault<6u;++fault) {
+        auto changed=doc;
+        auto first=changed.end();
+        for(auto it=changed.begin();it!=changed.end();++it)
+            if(it->code==0&&it->value==(fault<=2u?"DICTIONARY":"XRECORD")
+                &&std::next(it)!=changed.end()&&std::next(it)->code==5
+                &&std::next(it)->value==(fault<=2u?"D2":"D3")) {first=it;break;}
+        if(first==changed.end())return false;
+        if(fault==0u) {auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
+            if(end==changed.end())return false;changed.erase(first,end);}
+        else if(fault==1u) {auto owner=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==330;});
+            if(owner==changed.end())return false;owner->value="C1";}
+        else if(fault==2u) {auto target=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==360;});
+            if(target==changed.end())return false;target->code=350;}
+        else if(fault==3u) {auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
+            if(end==changed.end())return false;changed.erase(first,end);}
+        else if(fault==4u) {auto owner=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==330;});
+            if(owner==changed.end())return false;owner->value="D1";}
+        else {auto payload=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==1070;});
+            if(payload==changed.end())return false;payload->value="2";}
+        if(!write(path,changed,binary))return false;
+        Probe invalid;invalid.enableLegacyDxfIdentityObservation();dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)) {std::cerr<<"nested dictionary fault control did not parse: "<<fault<<'\n';return false;}
+        if(A::legacyXDictionaryChainBound(rejected)){std::cerr<<"nested dictionary fault control was admitted: "<<fault<<'\n';return false;}
+        if(!write(path,doc,binary))return false;dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)||!A::legacyXDictionaryChainBound(retry)
+            ||A::legacyXDictionaryChainFailed(retry))return false;
+        ++dependencyFaults;++retries;
+    }
+    for(unsigned fault=0u;fault<4u;++fault) {
+        auto changed=doc;
+        if(fault==0u) {
+            auto first=std::find_if(changed.begin(),changed.end(),[](const Tag& t){return t.code==0&&t.value=="SORTENTSTABLE";});
+            if(first==changed.end())return false;
+            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
+            if(end==changed.end())return false;changed.erase(first,end);
+        } else if(fault==1u||fault==2u) {
+            auto first=std::find_if(changed.begin(),changed.end(),[](const Tag& t){return t.code==0&&t.value=="SORTENTSTABLE";});
+            if(first==changed.end())return false;
+            auto body=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==100&&t.value=="AcDbSortentsTable";});
+            if(body==changed.end())return false;
+            auto owner=fault==1u?std::find_if(std::next(body),changed.end(),[](const Tag& t){return t.code==330;})
+                :std::find_if(std::next(first),body,[](const Tag& t){return t.code==330;});
+            if(owner==changed.end())return false;owner->value="D2";
+        } else {
+            auto first=changed.end();
+            for(auto at=changed.begin();at!=changed.end();++at)
+                if(at->code==0&&at->value=="DICTIONARY"&&std::next(at)!=changed.end()
+                    &&std::next(at)->code==5&&std::next(at)->value=="D1") {first=at;break;}
+            if(first==changed.end())return false;
+            auto target=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==360;});
+            if(target==changed.end())return false;target->code=350;
+        }
+        if(!write(path,changed,binary))return false;
+        Probe invalid;invalid.enableLegacyDxfIdentityObservation();dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)) {std::cerr<<"SORTENTSTABLE fault control did not parse: "<<fault<<'\n';return false;}
+        if(A::legacyXDictionaryChainBound(rejected)){std::cerr<<"SORTENTSTABLE fault control was admitted: "<<fault<<'\n';return false;}
+        if(!write(path,doc,binary))return false;dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)||!A::legacyXDictionaryChainBound(retry)
+            ||A::legacyXDictionaryChainFailed(retry))return false;
+        ++sortEntsFaults;++retries;
+    }
+    for(unsigned fault=0u;fault<2u;++fault) {
+        auto changed=doc;auto first=changed.end();
+        for(auto at=changed.begin();at!=changed.end();++at)
+            if(at->code==0&&at->value=="BLOCK_RECORD"&&std::next(at)!=changed.end()
+                &&std::next(at)->code==5&&std::next(at)->value=="C1") {first=at;break;}
+        if(first==changed.end())return false;
+        auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
+        if(end==changed.end())return false;
+        const int targetCode=fault==0u?330:360;
+        auto target=std::find_if(std::next(first),end,[targetCode](const Tag& t){return t.code==targetCode;});
+        if(target==end)return false;
+        target->value=fault==0u?"B8":"D0";
+        if(!write(path,changed,binary))return false;
+        Probe invalid;invalid.enableLegacyDxfIdentityObservation();dx_data rejected;
+        if(!invalid.fileImport(path.string(),&rejected,false)
+            ||A::legacyXDictionaryChainBound(rejected)) {
+            std::cerr<<"BLOCK_RECORD XDICTIONARY owner fault was admitted: "<<fault<<'\n';return false;
+        }
+        if(!write(path,doc,binary))return false;dx_data retry;
+        if(!invalid.fileImport(path.string(),&retry,false)||!A::legacyXDictionaryChainBound(retry)
+            ||A::legacyXDictionaryChainFailed(retry))return false;
+        ++ownerChainFaults;++retries;
+    }
+    return true;
+}
+
 bool legacyAttdefScopeTests(const std::filesystem::path& path) {
     using A=DxIfaceTableSourceTestAccess;using S=DRW_DxfIdentitySource;
     struct Probe final:dx_iface {
@@ -208,213 +540,9 @@ bool legacyAttdefScopeTests(const std::filesystem::path& path) {
         }
         ++appIdJoins;
         ++xdataJoins;
-        for(unsigned fault=0u;fault<9u;++fault) {
-            auto changed=doc;Probe invalid;
-            if(fault==0u) {
-                auto first=findRecord(changed,"APPID","A3");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                if(end==changed.end())return false;changed.erase(first,end);
-                if(!setAppIdTableCount(changed,"6"))return false;
-            } else if(fault==1u) {
-                auto first=findRecord(changed,"APPID","A3");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
-                if(end==changed.end()||tableEnd==changed.end())return false;
-                Tags duplicate(first,end);
-                auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
-                if(handle==duplicate.end())return false;handle->value="F00E";
-                changed.insert(tableEnd,duplicate.begin(),duplicate.end());
-                if(!setAppIdTableCount(changed,"8"))return false;
-            } else if(fault==2u||fault==3u) {
-                auto first=findRecord(changed,"APPID","A3");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto value=std::find_if(std::next(first),end,[&](const Tag& tag){return tag.code==(fault==2u?330:2);});
-                if(end==changed.end()||value==end)return false;value->value=fault==2u?"A8":"OTHER_APP";
-            } else if(fault>=4u&&fault<=7u) {
-                auto owner=findRecord(changed,"BLOCK_RECORD","A91");if(owner==changed.end())return false;
-                auto end=std::find_if(std::next(owner),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto handle=std::find_if(std::next(owner),end,[](const Tag& tag){return tag.code==1005;});
-                if(end==changed.end()||handle==end)return false;
-                if(fault==4u)handle->value="DEADB";
-                else if(fault==5u)handle->value="A5";
-                else if(fault==6u)handle->value="B0";
-                else changed.insert(end,*handle);
-            } else invalid.duplicateBlockTargetIdentity=true;
-            if(!write(path,changed,binary)
-                ||!invalid.enableWholeDxfSourceObservation()
-                ||!invalid.enableLegacyDxfIdentityObservation())return false;
-            dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)
-                ||!A::legacyBlockRecordAppIdXdataJoinAbsent(rejected)
-                ||(fault==8u&&!A::legacyBlockRecordAppIdRepeatedTargetJoinAbsent(rejected))
-                ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
-                std::cerr<<"BLOCK_RECORD EED group-1005 dependency fault was admitted or capture failed: "
-                    <<fault<<" (binary="<<binary<<")\n";return false;
-            }
-            ++xdataRefusals;
-            if(!write(path,doc,binary))return false;
-            invalid.duplicateBlockTargetIdentity=false;
-            dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)
-                ||!A::legacyBlockRecordAppIdXdataJoinBound(retry)
-                ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
-                std::cerr<<"BLOCK_RECORD EED group-1005 same-adapter retry failed: "
-                    <<fault<<" (binary="<<binary<<")\n";return false;
-            }
-            ++xdataRetries;
-        }
-        for(unsigned fault=0u;fault<4u;++fault) {
-            auto changed=doc;Probe invalid;
-            auto owner=findRecord(changed,"BLOCK_RECORD","A96");if(owner==changed.end())return false;
-            auto end=std::find_if(std::next(owner),changed.end(),[](const Tag& tag){return tag.code==0;});
-            auto target=std::find_if(std::next(owner),end,[](const Tag& tag){return tag.code==1005;});
-            if(end==changed.end()||target==end)return false;
-            if(fault==0u)target->value="A91";
-            else if(fault==1u)target->value="B0";
-            else if(fault==2u)changed.insert(end,*target);
-            else {
-                auto appId=std::find_if(std::next(owner),end,[](const Tag& tag){return tag.code==1001;});
-                if(appId==end)return false;appId->value="OTHER_APP";
-            }
-            if(!write(path,changed,binary)
-                ||!invalid.enableWholeDxfSourceObservation()
-                ||!invalid.enableLegacyDxfIdentityObservation())return false;
-            dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)
-                ||!A::legacyBlockRecordAppIdRepeatedTargetJoinAbsent(rejected)
-                ||!A::legacyBlockRecordAppIdXdataJoinBound(rejected)
-                ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
-                std::cerr<<"BLOCK_RECORD repeated-target EED role fault was admitted or capture failed: "
-                    <<fault<<" (binary="<<binary<<")\n";return false;
-            }
-            if(!write(path,doc,binary))return false;
-            dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)
-                ||!A::legacyBlockRecordAppIdRepeatedTargetJoinBound(retry)
-                ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
-                std::cerr<<"BLOCK_RECORD repeated-target same-adapter retry failed: "
-                    <<fault<<" (binary="<<binary<<")\n";return false;
-            }
-        }
-        const std::array<std::string,4> fourNameHandles{{"A9D","A9C","A5","A6"}};
-        for(const auto& providerHandle:fourNameHandles)for(unsigned fault=0u;fault<4u;++fault) {
-            auto changed=doc;Probe invalid;
-            auto first=findRecord(changed,"APPID",providerHandle.c_str());
-            if(first==changed.end())return false;
-            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-            if(end==changed.end())return false;
-            if(fault==0u) {
-                changed.erase(first,end);
-                if(!setAppIdTableCount(changed,"6"))return false;
-            } else if(fault==1u) {
-                auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
-                if(tableEnd==changed.end())return false;
-                Tags duplicate(first,end);
-                auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
-                if(handle==duplicate.end())return false;handle->value="F00F";
-                changed.insert(tableEnd,duplicate.begin(),duplicate.end());
-                if(!setAppIdTableCount(changed,"8"))return false;
-            } else {
-                auto value=std::find_if(std::next(first),end,[&](const Tag& tag){return tag.code==(fault==2u?330:2);});
-                if(value==end)return false;value->value=fault==2u?"A8":"OTHER_APP";
-            }
-            if(!write(path,changed,binary)
-                ||!invalid.enableWholeDxfSourceObservation()
-                ||!invalid.enableLegacyDxfIdentityObservation())return false;
-            dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)
-                ||!A::legacyBlockRecordAppIdFourNameJoinAbsent(rejected)
-                ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
-                std::cerr<<"BLOCK_RECORD four-APPID provider fault was admitted or capture failed: "
-                    <<providerHandle<<"/"<<fault<<" (binary="<<binary<<")\n";return false;
-            }
-            ++fourNameRefusals;
-            if(!write(path,doc,binary))return false;
-            dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)
-                ||!A::legacyBlockRecordAppIdFourNameJoinBound(retry)
-                ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
-                std::cerr<<"BLOCK_RECORD four-APPID same-adapter retry failed: "
-                    <<providerHandle<<"/"<<fault<<" (binary="<<binary<<")\n";return false;
-            }
-            ++fourNameRetries;
-        }
-        ++fourNameJoins;
-        for(unsigned fault=0u;fault<8u;++fault) {
-            auto changed=doc;
-            if(fault==0u) {
-                auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                if(end==changed.end())return false;changed.erase(first,end);
-                if(!setAppIdTableCount(changed,"6"))return false;
-            } else if(fault==1u) {
-                auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
-                if(end==changed.end()||tableEnd==changed.end())return false;
-                Tags duplicate(first,end);
-                auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
-                if(handle==duplicate.end())return false;handle->value="F00D";
-                changed.insert(tableEnd,duplicate.begin(),duplicate.end());
-                if(!setAppIdTableCount(changed,"8"))return false;
-            } else if(fault==2u) {
-                auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto owner=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==330;});
-                if(end==changed.end()||owner==end)return false;owner->value="A8";
-            } else if(fault==3u) {
-                auto first=findRecord(changed,"APPID","A6");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto name=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==2;});
-                if(end==changed.end()||name==end)return false;name->value="OTHER_APP";
-            } else if(fault==4u) {
-                auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                if(end==changed.end())return false;changed.erase(first,end);
-                if(!setAppIdTableCount(changed,"6"))return false;
-            } else if(fault==5u) {
-                auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto tableEnd=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0&&tag.value=="ENDTAB";});
-                if(end==changed.end()||tableEnd==changed.end())return false;
-                Tags duplicate(first,end);
-                auto handle=std::find_if(duplicate.begin(),duplicate.end(),[](const Tag& tag){return tag.code==5;});
-                if(handle==duplicate.end())return false;handle->value="F00D";
-                changed.insert(tableEnd,duplicate.begin(),duplicate.end());
-                if(!setAppIdTableCount(changed,"8"))return false;
-            } else if(fault==6u) {
-                auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto owner=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==330;});
-                if(end==changed.end()||owner==end)return false;owner->value="A8";
-            } else {
-                auto first=findRecord(changed,"APPID","A5");if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& tag){return tag.code==0;});
-                auto name=std::find_if(std::next(first),end,[](const Tag& tag){return tag.code==2;});
-                if(end==changed.end()||name==end)return false;name->value="WRONG_DYNAMIC_GUID_APP";
-            }
-            if(!write(path,changed,binary))return false;
-            Probe invalid;
-            if(!invalid.enableWholeDxfSourceObservation()
-                ||!invalid.enableLegacyDxfIdentityObservation())return false;
-            dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)
-                ||!A::legacyBlockRecordAppIdJoinAbsent(rejected)
-                ||A::legacyBlockRecordAppIdCaptureFailed(rejected)) {
-                std::cerr<<"BLOCK_RECORD APPID dependency fault was admitted or capture failed: "
-                    <<fault<<" (binary="<<binary<<")\n";return false;
-            }
-            ++appIdRefusals;
-            if(!write(path,doc,binary))return false;
-            dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)
-                ||!A::legacyBlockRecordAppIdJoinBound(retry)
-                ||A::legacyBlockRecordAppIdCaptureFailed(retry)) {
-                std::cerr<<"BLOCK_RECORD APPID same-adapter retry failed: "<<fault
-                    <<" (binary="<<binary<<")\n";return false;
-            }
-            ++appIdRetries;
-        }
+        if(!verifyLegacyBlockRecordAppIdRefusals<Probe>(path,doc,binary,findRecord,
+            setAppIdTableCount,xdataRefusals,xdataRetries,fourNameJoins,fourNameRefusals,
+            fourNameRetries,appIdRefusals,appIdRetries))return false;
         if(!write(path,outputDoc,binary))return false;
         dx_data data;
         if(!selected.fileImport(path.string(),&data,false)||!A::legacyJoin(data)
@@ -554,112 +682,8 @@ bool legacyAttdefScopeTests(const std::filesystem::path& path) {
             if(!write(path,doc,binary))return false;dx_data retry;
             if(!wrong.fileImport(path.string(),&retry,false)||!A::legacyJoin(retry))return false;++retries;
         }
-        for(unsigned fault=0u;fault<3u;++fault) {
-            auto changed=doc;
-            auto begin=changed.end();
-            for(auto at=changed.begin();at!=changed.end();++at)
-                if(at->code==0&&at->value=="DICTIONARY"&&std::next(at)!=changed.end()
-                    &&std::next(at)->code==5&&std::next(at)->value=="D0") {begin=at;break;}
-            if(begin==changed.end())return false;
-            if(fault==0u) {
-                auto end=std::find_if(std::next(begin),changed.end(),[](const Tag& t){return t.code==0;});
-                if(end==changed.end())return false;changed.erase(begin,end);
-            } else if(fault==1u) {
-                auto owner=std::find_if(std::next(begin),changed.end(),[](const Tag& t){return t.code==330;});
-                if(owner==changed.end())return false;owner->value="B9";
-            } else begin->value="XRECORD";
-            if(!write(path,changed,binary))return false;
-            Probe wrong;wrong.enableLegacyDxfIdentityObservation();dx_data rejected;
-            if(!wrong.fileImport(path.string(),&rejected,false)||A::legacyJoin(rejected)||!A::legacyJoinFailed(rejected))return false;
-            if(!write(path,doc,binary))return false;dx_data retry;
-            if(!wrong.fileImport(path.string(),&retry,false)||!A::legacyJoin(retry)||!A::legacyExtensionDictionaryBound(retry))return false;
-            ++dictionaryFaults;++retries;
-        }
-        for(unsigned fault=0u;fault<6u;++fault) {
-            auto changed=doc;
-            auto first=changed.end();
-            for(auto it=changed.begin();it!=changed.end();++it)
-                if(it->code==0&&it->value==(fault<=2u?"DICTIONARY":"XRECORD")
-                    &&std::next(it)!=changed.end()&&std::next(it)->code==5
-                    &&std::next(it)->value==(fault<=2u?"D2":"D3")) {first=it;break;}
-            if(first==changed.end())return false;
-            if(fault==0u) {auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
-                if(end==changed.end())return false;changed.erase(first,end);}
-            else if(fault==1u) {auto owner=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==330;});
-                if(owner==changed.end())return false;owner->value="C1";}
-            else if(fault==2u) {auto target=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==360;});
-                if(target==changed.end())return false;target->code=350;}
-            else if(fault==3u) {auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
-                if(end==changed.end())return false;changed.erase(first,end);}
-            else if(fault==4u) {auto owner=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==330;});
-                if(owner==changed.end())return false;owner->value="D1";}
-            else {auto payload=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==1070;});
-                if(payload==changed.end())return false;payload->value="2";}
-            if(!write(path,changed,binary))return false;
-            Probe invalid;invalid.enableLegacyDxfIdentityObservation();dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)) {std::cerr<<"nested dictionary fault control did not parse: "<<fault<<'\n';return false;}
-            if(A::legacyXDictionaryChainBound(rejected)){std::cerr<<"nested dictionary fault control was admitted: "<<fault<<'\n';return false;}
-            if(!write(path,doc,binary))return false;dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)||!A::legacyXDictionaryChainBound(retry)
-                ||A::legacyXDictionaryChainFailed(retry))return false;
-            ++dependencyFaults;++retries;
-        }
-        for(unsigned fault=0u;fault<4u;++fault) {
-            auto changed=doc;
-            if(fault==0u) {
-                auto first=std::find_if(changed.begin(),changed.end(),[](const Tag& t){return t.code==0&&t.value=="SORTENTSTABLE";});
-                if(first==changed.end())return false;
-                auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
-                if(end==changed.end())return false;changed.erase(first,end);
-            } else if(fault==1u||fault==2u) {
-                auto first=std::find_if(changed.begin(),changed.end(),[](const Tag& t){return t.code==0&&t.value=="SORTENTSTABLE";});
-                if(first==changed.end())return false;
-                auto body=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==100&&t.value=="AcDbSortentsTable";});
-                if(body==changed.end())return false;
-                auto owner=fault==1u?std::find_if(std::next(body),changed.end(),[](const Tag& t){return t.code==330;})
-                    :std::find_if(std::next(first),body,[](const Tag& t){return t.code==330;});
-                if(owner==changed.end())return false;owner->value="D2";
-            } else {
-                auto first=changed.end();
-                for(auto at=changed.begin();at!=changed.end();++at)
-                    if(at->code==0&&at->value=="DICTIONARY"&&std::next(at)!=changed.end()
-                        &&std::next(at)->code==5&&std::next(at)->value=="D1") {first=at;break;}
-                if(first==changed.end())return false;
-                auto target=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==360;});
-                if(target==changed.end())return false;target->code=350;
-            }
-            if(!write(path,changed,binary))return false;
-            Probe invalid;invalid.enableLegacyDxfIdentityObservation();dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)) {std::cerr<<"SORTENTSTABLE fault control did not parse: "<<fault<<'\n';return false;}
-            if(A::legacyXDictionaryChainBound(rejected)){std::cerr<<"SORTENTSTABLE fault control was admitted: "<<fault<<'\n';return false;}
-            if(!write(path,doc,binary))return false;dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)||!A::legacyXDictionaryChainBound(retry)
-                ||A::legacyXDictionaryChainFailed(retry))return false;
-            ++sortEntsFaults;++retries;
-        }
-        for(unsigned fault=0u;fault<2u;++fault) {
-            auto changed=doc;auto first=changed.end();
-            for(auto at=changed.begin();at!=changed.end();++at)
-                if(at->code==0&&at->value=="BLOCK_RECORD"&&std::next(at)!=changed.end()
-                    &&std::next(at)->code==5&&std::next(at)->value=="C1") {first=at;break;}
-            if(first==changed.end())return false;
-            auto end=std::find_if(std::next(first),changed.end(),[](const Tag& t){return t.code==0;});
-            if(end==changed.end())return false;
-            const int targetCode=fault==0u?330:360;
-            auto target=std::find_if(std::next(first),end,[targetCode](const Tag& t){return t.code==targetCode;});
-            if(target==end)return false;
-            target->value=fault==0u?"B8":"D0";
-            if(!write(path,changed,binary))return false;
-            Probe invalid;invalid.enableLegacyDxfIdentityObservation();dx_data rejected;
-            if(!invalid.fileImport(path.string(),&rejected,false)
-                ||A::legacyXDictionaryChainBound(rejected)) {
-                std::cerr<<"BLOCK_RECORD XDICTIONARY owner fault was admitted: "<<fault<<'\n';return false;
-            }
-            if(!write(path,doc,binary))return false;dx_data retry;
-            if(!invalid.fileImport(path.string(),&retry,false)||!A::legacyXDictionaryChainBound(retry)
-                ||A::legacyXDictionaryChainFailed(retry))return false;
-            ++ownerChainFaults;++retries;
-        }
+        if(!verifyLegacyXDictionaryChainRefusals<Probe>(path,doc,binary,dictionaryFaults,
+            dependencyFaults,sortEntsFaults,ownerChainFaults,retries))return false;
     }
     std::cout<<"AC1018 selected origin join profiles="<<positives<<" xdictionary chains="<<dependencyChains
         <<" chain faults="<<dependencyFaults<<" SORTENTSTABLE faults="<<sortEntsFaults
