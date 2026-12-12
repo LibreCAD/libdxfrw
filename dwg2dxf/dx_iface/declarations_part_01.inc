@@ -88,6 +88,9 @@
         bool requireResolvedOwners, DRW::DxfTextWritePolicy targetTextPolicy,
         const char*& exportStage,
         const DRW_Dictionary*& sourceImageDictionary);
+    bool reserveDxfExportSourceHandles(const std::vector<DRW_AssociativeObject>*);
+    template<typename Plan,typename Report> bool prepareDxfExportObjectInspectors(
+        const DRW_Dictionary*,bool,bool,bool,bool,bool,bool,Plan&,const Report&);
     bool prepareDxfExportOutputAndWrite(
         DRW::Version version, bool binary, bool debug,
         bool requireResolvedOwners, const char*& exportStage,
