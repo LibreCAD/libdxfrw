@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "support/tracked_allocation_failure.h"
+#include "support/binary_read_fixture.h"
 
 namespace {
 
@@ -53,14 +54,7 @@ public:
     bool accepted = false;
 };
 
-bool readBytes(const std::filesystem::path& path, std::string& bytes) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>{input},
-                 std::istreambuf_iterator<char>{});
-    return !input.bad();
-}
+using binary_read_fixture::readBytes;
 
 bool readbackMatches(const std::filesystem::path& path,
                      DRW::Version version) {
