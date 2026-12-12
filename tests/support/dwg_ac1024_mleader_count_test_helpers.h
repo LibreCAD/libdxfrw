@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
 #include <utility>
 #include <vector>
 
@@ -74,5 +75,29 @@ inline bool makeFrame(DRW_MLeader& mleader, Frame& output) {
 }
 
 using dwg_count_patch_fixture::patchBitLong;
+
+inline bool countFieldChangedBits(const std::vector<std::uint8_t>& beforeBytes,
+                                  const std::vector<std::uint8_t>& afterBytes,
+                                  std::uint64_t countStartBit,
+                                  std::uint64_t countEndBit,
+                                  std::size_t& changedBits) {
+    changedBits = 0u;
+    for (std::uint64_t bit = 0u; bit < beforeBytes.size() * 8u; ++bit) {
+        const std::uint8_t mask = static_cast<std::uint8_t>(
+            1u << (7u - static_cast<unsigned>(bit & 7u)));
+        const bool before =
+            (beforeBytes[static_cast<std::size_t>(bit / 8u)] & mask) != 0u;
+        const bool after =
+            (afterBytes[static_cast<std::size_t>(bit / 8u)] & mask) != 0u;
+        if (before != after) {
+            if (bit < countStartBit || bit >= countEndBit) {
+                std::cerr << "MLEADER mutation changed a neighboring field\n";
+                return false;
+            }
+            ++changedBits;
+        }
+    }
+    return true;
+}
 
 } // namespace mleader_count_security

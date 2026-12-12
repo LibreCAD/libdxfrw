@@ -151,21 +151,9 @@ int runRootBreakCountCase() {
     }
 
     std::size_t changedBits = 0u;
-    for (std::uint64_t bit = 0u; bit < maximum.body.size() * 8u; ++bit) {
-        const std::uint8_t mask = static_cast<std::uint8_t>(
-            1u << (7u - static_cast<unsigned>(bit & 7u)));
-        const bool before =
-            (maximum.body[static_cast<std::size_t>(bit / 8u)] & mask) != 0u;
-        const bool after =
-            (overLimit[static_cast<std::size_t>(bit / 8u)] & mask) != 0u;
-        if (before != after) {
-            if (bit < countStartBit || bit >= countEndBit) {
-                std::cerr << "MLEADER mutation changed a neighboring field\n";
-                return 6;
-            }
-            ++changedBits;
-        }
-    }
+    if (!mleader_count_security::countFieldChangedBits(maximum.body, overLimit, countStartBit,
+                               countEndBit, changedBits))
+        return 6;
     if (changedBits != 1u) {
         std::cerr << "same-width MLEADER break mutation changed " << changedBits
                   << " bits instead of one\n";

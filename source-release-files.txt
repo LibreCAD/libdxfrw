@@ -256,6 +256,7 @@ metrics/p5-line-circle-encoder-dedup-traceability.md
 metrics/p5-material-node-accounting-validation.md
 metrics/p5-material-variant-comparator-dedup-traceability.md
 metrics/p5-mleader-count-security-dedup-traceability.md
+metrics/p5-mleader-neighboring-bits-fixture-traceability.md
 metrics/p5-mline-source-fixture-dedup-traceability.md
 metrics/p5-objects-tracked-export-fixture-traceability.md
 metrics/p5-one-shot-allocation-dedup-traceability.md
