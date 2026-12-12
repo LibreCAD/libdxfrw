@@ -1,4 +1,8 @@
 source: tests/dxf_fixture_tests.cpp
+refactored: testTypedProxyGraphicLossPolicy
+refactored: verifyAuthorizedProxySizes
+refactored: verifyScopedProxyPayloads
+refactored: verifyStrictProxyRefusals
 refactored: mlineStyleBodyTransactionControls::run
 refactored: mlineStyleBodyTransactionControls::verifyAciColorTransactions
 refactored: testDwgViewportProjection

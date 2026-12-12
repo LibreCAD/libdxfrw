@@ -1,4 +1,451 @@
 namespace {
+template <typename Profile>
+void verifyAuthorizedProxySizes(
+        TestContext& t, const Profile (&profiles)[2],
+        const std::size_t (&byteCounts)[5], const std::filesystem::path& directory) {
+    for (const Profile& profile : profiles) {
+        for (const bool binary : {false, true}) {
+            for (const std::size_t byteCount : byteCounts) {
+                const std::string generated =
+                    makeProxyCircleRecipeOfSize(byteCount);
+                dx_data authored;
+                auto* cachedLine = new DRW_Line();
+                cachedLine->basePoint = DRW_Coord(1.0, 2.0, 0.0);
+                cachedLine->secPoint = DRW_Coord(3.0, 4.0, 0.0);
+                cachedLine->numProxyGraph = static_cast<int>(byteCount);
+                cachedLine->proxyGraphics = generated;
+                const bool authorizationOk = byteCount == 0u
+                    || (generated.size() == byteCount
+                        && cachedLine->authorizeProxyGraphicsReplay(
+                            profile.version, "ANSI_1252"));
+                authored.mBlock->ent.push_back(cachedLine);
+                auto* sentinel = new DRW_Line();
+                sentinel->basePoint = DRW_Coord(90.0, 91.0, 0.0);
+                sentinel->secPoint = DRW_Coord(92.0, 93.0, 0.0);
+                authored.mBlock->ent.push_back(sentinel);
+
+                const std::string suffix = binary ? "binary" : "ascii";
+                const auto output = directory
+                    / (std::string("authorized-") + profile.name + "-"
+                       + suffix + "-" + std::to_string(byteCount) + ".dxf");
+                dx_iface strictWriter;
+                const bool exported = authorizationOk
+                    && strictWriter.fileExport(
+                        output.string(), profile.version, binary, &authored,
+                        false, false,
+                        dx_dxfSourceTextPolicy::Compatible,
+                        DRW::DxfTextWritePolicy::Compatible,
+                        dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
+
+                dx_data readback;
+                dx_iface reader;
+                const bool imported = exported
+                    && reader.fileImport(output.string(), &readback, false);
+                const DRW_Line* roundTripLine = nullptr;
+                const DRW_Line* roundTripSentinel = nullptr;
+                if (imported && readback.mBlock->ent.size() == 2u) {
+                    auto entity = readback.mBlock->ent.cbegin();
+                    roundTripLine = dynamic_cast<const DRW_Line*>(*entity++);
+                    roundTripSentinel =
+                        dynamic_cast<const DRW_Line*>(*entity);
+                }
+                ProxyWireSnapshot wire;
+                const bool wireRead = exported
+                    && readProxyWireSnapshot(output, binary, wire);
+
+                std::vector<std::size_t> expectedChunkBytes;
+                for (std::size_t remaining = byteCount; remaining > 0u;) {
+                    const std::size_t chunk = std::min<std::size_t>(127u,
+                                                                    remaining);
+                    expectedChunkBytes.push_back(chunk);
+                    remaining -= chunk;
+                }
+                const bool parsedBytesMatch = byteCount == 0u
+                    ? roundTripLine != nullptr
+                        && roundTripLine->numProxyGraph == 0
+                        && roundTripLine->proxyGraphics.empty()
+                    : roundTripLine != nullptr
+                        && roundTripLine->numProxyGraph
+                            == static_cast<int>(byteCount)
+                        && roundTripLine->proxyGraphics == generated
+                        && roundTripLine->proxyGraphicsProvenance().sourceVersion
+                            == profile.version
+                        && roundTripLine->proxyGraphicsProvenance().countCode
+                            == profile.countCode
+                        && !roundTripLine->proxyGraphicsProvenance()
+                                .replayAuthorized;
+                const bool wireMatches = wireRead
+                    && wire.nextEntity == "LINE"
+                    && (byteCount == 0u
+                        ? wire.countCode == 0
+                            && wire.declaredByteCount == 0u
+                            && wire.payload.empty()
+                            && wire.chunkByteCounts.empty()
+                        : wire.countCode == profile.countCode
+                            && wire.declaredByteCount == byteCount
+                            && wire.payload == generated
+                            && wire.chunkByteCounts == expectedChunkBytes);
+                const bool sentinelMatches = roundTripSentinel != nullptr
+                    && roundTripSentinel->basePoint.x == 90.0
+                    && roundTripSentinel->basePoint.y == 91.0
+                    && roundTripSentinel->secPoint.x == 92.0
+                    && roundTripSentinel->secPoint.y == 93.0;
+                const std::string label = std::string(binary ? "Binary " : "ASCII ")
+                    + profile.name + " proxy cache length "
+                    + std::to_string(byteCount)
+                    + " writes exact count/chunks and preserves next entity";
+                t.expect(authorizationOk && exported && parsedBytesMatch
+                             && wireMatches && sentinelMatches,
+                         label.c_str());
+                t.expect(cachedLine->proxyGraphics == generated
+                             && cachedLine->numProxyGraph
+                                 == static_cast<int>(byteCount),
+                         "proxy-cache emission leaves caller-owned bytes and count unchanged");
+            }
+        }
+    }
+
+}
+
+void verifyStrictProxyRefusals(TestContext& t, const std::string& proxy,
+        const std::filesystem::path& directory) {
+    const auto makeAuthorizedSource = [](DRW::Version sourceVersion,
+                                         const std::string& codePage,
+                                         const std::string& bytes) {
+        auto data = std::make_unique<dx_data>();
+        auto* entity = new DRW_Line();
+        entity->numProxyGraph = static_cast<int>(bytes.size());
+        entity->proxyGraphics = bytes;
+        if (!bytes.empty())
+            (void)entity->authorizeProxyGraphicsReplay(sourceVersion, codePage);
+        data->mBlock->ent.push_back(entity);
+        return data;
+    };
+    const auto expectStrictRefusal = [&](const std::string& name,
+                                         DRW::Version targetVersion,
+                                         const std::string& outputCodePage,
+                                         const std::string& bytes,
+                                         bool corruptDeclaredCount) {
+        auto data = makeAuthorizedSource(DRW::AC1021, "ANSI_1252", bytes);
+        if (!outputCodePage.empty())
+            data->headerC.addStr("$DWGCODEPAGE", outputCodePage, 3);
+        if (corruptDeclaredCount && !data->mBlock->ent.empty())
+            data->mBlock->ent.front()->numProxyGraph -= 1;
+        const auto output = directory / ("strict-reject-" + name + ".dxf");
+        dx_iface strictWriter;
+        const bool exported = strictWriter.fileExport(
+            output.string(), targetVersion, false, data.get(), false, false,
+            dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::Compatible,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
+        t.expect(!exported && !std::filesystem::exists(output),
+                 "strict proxy replay refusal is atomic before destination publication");
+    };
+    expectStrictRefusal("wrong-version", DRW::AC1024, {}, proxy, false);
+    expectStrictRefusal("wrong-codepage", DRW::AC1021, "ANSI_932", proxy,
+                        false);
+    expectStrictRefusal("stale-count", DRW::AC1021, {}, proxy, true);
+    expectStrictRefusal("indexed-layer", DRW::AC1021, {},
+                        makeProxyCircleRecipeWithControl(16u), false);
+    expectStrictRefusal("indexed-linetype", DRW::AC1021, {},
+                        makeProxyCircleRecipeWithControl(18u), false);
+    expectStrictRefusal("color-control", DRW::AC1021, {},
+                        makeProxyCircleRecipeWithControl(14u), false);
+
+    // Exercise the generic codec route directly: an indexed stream must
+    // refuse atomically, and correcting the same caller permits a retry.
+    for (const bool binary : {false, true}) {
+        auto data = makeAuthorizedSource(DRW::AC1021, "ANSI_1252",
+                                         makeProxyCircleRecipeWithControl(16u));
+        DRW_Entity* entity = data->mBlock->ent.front();
+        const std::string original = entity->proxyGraphics;
+        const auto output = directory / (binary ? "proxy-control-retry-binary.dxf"
+                                                : "proxy-control-retry-ascii.dxf");
+        const std::string sentinel = "prior indexed proxy destination\n";
+        { std::ofstream file(output, std::ios::binary); file << sentinel; }
+        class DirectProxyWriter final : public dx_iface {
+        public:
+            bool finalizeDxfWrite() override { return true; }
+        } adapter;
+        dxfRW codec(output.string().c_str());
+        adapter.dxfW = &codec;
+        adapter.cData = data.get();
+        adapter.currentBlock = data->mBlock;
+        const bool refused = !codec.write(&adapter, DRW::AC1021, binary);
+        std::ifstream existing(output, std::ios::binary);
+        const std::string retained{std::istreambuf_iterator<char>(existing), {}};
+        t.expect(refused && retained == sentinel && entity->proxyGraphics == original
+                     && entity->numProxyGraph == static_cast<int>(original.size()),
+                 "indexed proxy control refuses without changing destination or caller");
+        existing.close();
+        entity->proxyGraphics = proxy;
+        entity->numProxyGraph = static_cast<int>(proxy.size());
+        const bool authorized = entity->authorizeProxyGraphicsReplay(DRW::AC1021, "ANSI_1252");
+        const bool written = authorized && codec.write(&adapter, DRW::AC1021, binary);
+        dx_iface reader;
+        dx_data readback;
+        const bool imported = written && reader.fileImport(output.string(), &readback, false);
+        t.expect(imported && !readback.mBlock->ent.empty()
+                     && readback.mBlock->ent.front()->proxyGraphics == proxy,
+                 "corrected primitive-only proxy retries and reads back unchanged");
+    }
+
+    const auto expectClassScopeRefusal = [&](const std::string& typeName,
+                                             const auto& createEntity,
+                                             const auto& fieldsUnchanged) {
+        for (const bool binary : {false, true}) {
+            for (const bool destinationExists : {false, true}) {
+                dx_data authored;
+                DRW_Entity* entity = createEntity();
+                entity->numProxyGraph = static_cast<int>(proxy.size());
+                entity->proxyGraphics = proxy;
+                const bool authorized = entity->authorizeProxyGraphicsReplay(
+                    DRW::AC1021, "ANSI_1252");
+                authored.mBlock->ent.push_back(entity);
+                const std::string suffix = binary ? "binary" : "ascii";
+                const auto output = directory
+                    / ("strict-class-scope-" + typeName + "-" + suffix
+                       + (destinationExists ? "-existing.dxf" : "-absent.dxf"));
+                const std::string sentinel = "class-scope destination sentinel\n";
+                if (destinationExists) {
+                    std::ofstream outputFile(
+                        output, std::ios::binary | std::ios::trunc);
+                    outputFile << sentinel;
+                }
+                dx_iface strictWriter;
+                const bool exported = strictWriter.fileExport(
+                    output.string(), DRW::AC1021, binary, &authored, false,
+                    false, dx_dxfSourceTextPolicy::Compatible,
+                    DRW::DxfTextWritePolicy::Compatible,
+                    dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
+                const bool destinationUnchanged = destinationExists
+                    ? readWholeFile(output) == sentinel
+                    : !std::filesystem::exists(output);
+                const bool entityUnchanged = entity->numProxyGraph
+                        == static_cast<int>(proxy.size())
+                    && entity->proxyGraphics == proxy
+                    && fieldsUnchanged(entity);
+                const std::string refusalLabel =
+                    "strict generic proxy replay refuses unqualified "
+                    + typeName + " without publishing output";
+                const std::string unchangedLabel = typeName
+                    + " class fields and caller proxy cache stay unchanged on refusal";
+                t.expect(authorized && !exported && destinationUnchanged,
+                         refusalLabel.c_str());
+                t.expect(entityUnchanged, unchangedLabel.c_str());
+            }
+        }
+    };
+    expectClassScopeRefusal(
+        "MLEADER",
+        []() -> DRW_Entity* {
+            auto* entity = new DRW_MLeader();
+            entity->styleTextColor = 7;
+            return entity;
+        },
+        [](DRW_Entity* base) {
+            const auto* entity = dynamic_cast<const DRW_MLeader*>(base);
+            return entity != nullptr && entity->styleTextColor == 7;
+        });
+    expectClassScopeRefusal(
+        "OLE2FRAME",
+        [&]() -> DRW_Entity* {
+            auto* entity = new DRW_Ole2Frame();
+            entity->m_payloadBytes = {0x4f, 0x4c, 0x45};
+            entity->m_declaredPayloadLength = 3u;
+            entity->m_payloadPresent = true;
+            return entity;
+        },
+        [](DRW_Entity* base) {
+            const auto* entity = dynamic_cast<const DRW_Ole2Frame*>(base);
+            return entity != nullptr && entity->m_payloadPresent
+                && entity->m_declaredPayloadLength == 3u
+                && entity->m_payloadBytes
+                    == std::vector<std::uint8_t>{0x4f, 0x4c, 0x45};
+        });
+    expectClassScopeRefusal(
+        "OLEFRAME",
+        [&]() -> DRW_Entity* {
+            auto* entity = new DRW_OleFrame();
+            entity->m_payloadBytes = {0x4f, 0x4c, 0x45};
+            entity->m_declaredPayloadLength = 3u;
+            entity->m_payloadPresent = true;
+            return entity;
+        },
+        [](DRW_Entity* base) {
+            const auto* entity = dynamic_cast<const DRW_OleFrame*>(base);
+            return entity != nullptr && entity->m_payloadPresent
+                && entity->m_declaredPayloadLength == 3u
+                && entity->m_payloadBytes
+                    == std::vector<std::uint8_t>{0x4f, 0x4c, 0x45};
+        });
+
+    auto duplicateRawAndTyped = makeAuthorizedSource(
+        DRW::AC1021, "ANSI_1252", proxy);
+    auto* duplicateTyped = dynamic_cast<DRW_Line*>(
+        duplicateRawAndTyped->mBlock->ent.front());
+    duplicateTyped->handle = 0xA0u;
+    DRW_RawDxfObject duplicateRaw;
+    duplicateRaw.name = "LINE";
+    duplicateRaw.handle = duplicateTyped->handle;
+    duplicateRaw.parentHandle = DRW::DxfModelSpaceBlockRecordHandle;
+    duplicateRaw.m_version = DRW::AC1021;
+    duplicateRaw.groups = {
+        {5, std::string("A0")},
+        {330, std::string("1F")},
+        {100, std::string("AcDbEntity")},
+        {8, std::string("0")},
+        {100, std::string("AcDbLine")},
+        {10, 10.0}, {20, 20.0}, {30, 0.0},
+        {11, 15.0}, {21, 25.0}, {31, 0.0}};
+    duplicateRawAndTyped->mBlock->rawEntities.push_back(
+        {1u, duplicateRaw});
+    const auto duplicateOutput =
+        directory / "strict-reject-duplicate-raw-and-typed.dxf";
+    dx_iface duplicateWriter;
+    const bool duplicateExported = duplicateWriter.fileExport(
+        duplicateOutput.string(), DRW::AC1021, false,
+        duplicateRawAndTyped.get(), false, false,
+        dx_dxfSourceTextPolicy::Compatible,
+        DRW::DxfTextWritePolicy::Compatible,
+        dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
+    t.expect(!duplicateExported && !std::filesystem::exists(duplicateOutput),
+             "strict export refuses a same-handle raw-plus-typed entity before publication");
+}
+
+template <typename Profile, typename Encode, typename Next>
+void verifyScopedProxyPayloads(TestContext& t, const Profile (&profiles)[2],
+        const std::string& proxy, const Encode& encodeHex, const Next& next) {
+    const auto writeScopedProxyRecords = [&](dxfWriter& writer,
+                                               const Profile& profile,
+                                               const std::string& subclass,
+                                               const std::string& classPayload,
+                                               int classLengthCode) {
+        return writer.writeString(100, "AcDbEntity")
+            && (profile.countCode == 92
+                ? writer.writeInt32(92, static_cast<int>(proxy.size()))
+                : writer.writeInt64(160,
+                    static_cast<std::int64_t>(proxy.size())))
+            && writer.writeString(310, encodeHex(proxy))
+            && writer.writeString(100, subclass)
+            && writer.writeInt32(classLengthCode,
+                                 static_cast<int>(classPayload.size()))
+            && writer.writeString(310, encodeHex(classPayload))
+            && !writer.hasWriteError();
+    };
+    const std::string olePayload("OLE\x01\x02", 5u);
+    for (const Profile& profile : profiles) {
+        for (const bool binary : {false, true}) {
+            std::ostringstream mleaderBytes(std::ios::out | std::ios::binary);
+            std::unique_ptr<dxfWriter> mleaderWriter = binary
+                ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&mleaderBytes))
+                : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&mleaderBytes));
+            mleaderWriter->setVersion(profile.name, true);
+            mleaderWriter->setCodePage("ANSI_1252");
+            const bool mleaderWritten =
+                mleaderWriter->writeString(100, "AcDbEntity")
+                && (profile.countCode == 92
+                    ? mleaderWriter->writeInt32(
+                        92, static_cast<int>(proxy.size()))
+                    : mleaderWriter->writeInt64(
+                        160, static_cast<std::int64_t>(proxy.size())))
+                && mleaderWriter->writeString(310, encodeHex(proxy))
+                && mleaderWriter->writeString(100, "AcDbMLeader")
+                && mleaderWriter->writeInt32(92, 7)
+                && !mleaderWriter->hasWriteError();
+            std::istringstream mleaderInput(
+                mleaderBytes.str(), std::ios::in | std::ios::binary);
+            std::unique_ptr<dxfReader> mleaderReader = binary
+                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&mleaderInput))
+                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&mleaderInput));
+            mleaderReader->setVersion(profile.name, true);
+            mleaderReader->setCodePage("ANSI_1252");
+            ProxyMLeaderCapture parsedMLeader;
+            bool mleaderParsed = mleaderWritten;
+            while (mleaderParsed) {
+                int code = 0;
+                if (!mleaderReader->readRec(&code))
+                    break;
+                mleaderParsed = parsedMLeader.parseRecord(code, mleaderReader);
+            }
+            t.expect(mleaderWritten && mleaderParsed
+                         && parsedMLeader.numProxyGraph
+                             == static_cast<int>(proxy.size())
+                         && parsedMLeader.proxyGraphics == proxy
+                         && parsedMLeader.styleTextColor == 7,
+                     "MLEADER common proxy count and subclass text color stay in distinct group-92 scopes");
+
+            std::ostringstream ole2Bytes(std::ios::out | std::ios::binary);
+            std::unique_ptr<dxfWriter> ole2Writer = binary
+                ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&ole2Bytes))
+                : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&ole2Bytes));
+            ole2Writer->setVersion(profile.name, true);
+            ole2Writer->setCodePage("ANSI_1252");
+            const bool ole2Written =
+                writeScopedProxyRecords(*ole2Writer, profile,
+                    "AcDbOle2Frame", olePayload, 90);
+            std::istringstream ole2Input(ole2Bytes.str(),
+                                         std::ios::in | std::ios::binary);
+            std::unique_ptr<dxfReader> ole2Reader = binary
+                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&ole2Input))
+                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&ole2Input));
+            ole2Reader->setVersion(profile.name, true);
+            ole2Reader->setCodePage("ANSI_1252");
+            ProxyOle2FrameCapture parsedOle2;
+            bool ole2Parsed = ole2Written;
+            while (ole2Parsed) {
+                int code = 0;
+                if (!ole2Reader->readRec(&code))
+                    break;
+                ole2Parsed = parsedOle2.parseRecord(code, ole2Reader);
+            }
+            t.expect(ole2Written && ole2Parsed
+                         && parsedOle2.numProxyGraph
+                             == static_cast<int>(proxy.size())
+                         && parsedOle2.proxyGraphics == proxy
+                         && parsedOle2.m_payloadBytes
+                             == std::vector<std::uint8_t>(
+                                 olePayload.begin(), olePayload.end()),
+                     "OLE2FRAME common proxy chunks stay separate from class group-310 payload");
+
+            std::ostringstream oleBytes(std::ios::out | std::ios::binary);
+            std::unique_ptr<dxfWriter> oleWriter = binary
+                ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&oleBytes))
+                : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&oleBytes));
+            oleWriter->setVersion(profile.name, true);
+            oleWriter->setCodePage("ANSI_1252");
+            const bool oleWritten =
+                writeScopedProxyRecords(*oleWriter, profile,
+                    "AcDbOleFrame", olePayload, 90);
+            std::istringstream oleInput(oleBytes.str(),
+                                        std::ios::in | std::ios::binary);
+            std::unique_ptr<dxfReader> oleReader = binary
+                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&oleInput))
+                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&oleInput));
+            oleReader->setVersion(profile.name, true);
+            oleReader->setCodePage("ANSI_1252");
+            ProxyOleFrameCapture parsedOle;
+            bool oleParsed = oleWritten;
+            while (oleParsed) {
+                int code = 0;
+                if (!oleReader->readRec(&code))
+                    break;
+                oleParsed = parsedOle.parseRecord(code, oleReader);
+            }
+            t.expect(oleWritten && oleParsed
+                         && parsedOle.numProxyGraph
+                             == static_cast<int>(proxy.size())
+                         && parsedOle.proxyGraphics == proxy
+                         && parsedOle.m_payloadBytes
+                             == std::vector<std::uint8_t>(
+                                 olePayload.begin(), olePayload.end()),
+                     "OLEFRAME common proxy chunks stay separate from class group-310 payload");
+        }
+    }
+
+    next();
+}
+
 void testTypedProxyGraphicLossPolicy(TestContext& t) {
     const std::string proxy = makeProxyCircleRecipe();
     const DRW_ProxyGraphicDecodeResult inspected =
@@ -109,107 +556,7 @@ void testTypedProxyGraphicLossPolicy(TestContext& t) {
         {"AC1024", DRW::AC1024, 160}
     };
     const std::size_t byteCounts[] = {0u, 127u, 128u, 255u, 256u};
-    for (const Profile& profile : profiles) {
-        for (const bool binary : {false, true}) {
-            for (const std::size_t byteCount : byteCounts) {
-                const std::string generated =
-                    makeProxyCircleRecipeOfSize(byteCount);
-                dx_data authored;
-                auto* cachedLine = new DRW_Line();
-                cachedLine->basePoint = DRW_Coord(1.0, 2.0, 0.0);
-                cachedLine->secPoint = DRW_Coord(3.0, 4.0, 0.0);
-                cachedLine->numProxyGraph = static_cast<int>(byteCount);
-                cachedLine->proxyGraphics = generated;
-                const bool authorizationOk = byteCount == 0u
-                    || (generated.size() == byteCount
-                        && cachedLine->authorizeProxyGraphicsReplay(
-                            profile.version, "ANSI_1252"));
-                authored.mBlock->ent.push_back(cachedLine);
-                auto* sentinel = new DRW_Line();
-                sentinel->basePoint = DRW_Coord(90.0, 91.0, 0.0);
-                sentinel->secPoint = DRW_Coord(92.0, 93.0, 0.0);
-                authored.mBlock->ent.push_back(sentinel);
-
-                const std::string suffix = binary ? "binary" : "ascii";
-                const auto output = directory
-                    / (std::string("authorized-") + profile.name + "-"
-                       + suffix + "-" + std::to_string(byteCount) + ".dxf");
-                dx_iface strictWriter;
-                const bool exported = authorizationOk
-                    && strictWriter.fileExport(
-                        output.string(), profile.version, binary, &authored,
-                        false, false,
-                        dx_dxfSourceTextPolicy::Compatible,
-                        DRW::DxfTextWritePolicy::Compatible,
-                        dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
-
-                dx_data readback;
-                dx_iface reader;
-                const bool imported = exported
-                    && reader.fileImport(output.string(), &readback, false);
-                const DRW_Line* roundTripLine = nullptr;
-                const DRW_Line* roundTripSentinel = nullptr;
-                if (imported && readback.mBlock->ent.size() == 2u) {
-                    auto entity = readback.mBlock->ent.cbegin();
-                    roundTripLine = dynamic_cast<const DRW_Line*>(*entity++);
-                    roundTripSentinel =
-                        dynamic_cast<const DRW_Line*>(*entity);
-                }
-                ProxyWireSnapshot wire;
-                const bool wireRead = exported
-                    && readProxyWireSnapshot(output, binary, wire);
-
-                std::vector<std::size_t> expectedChunkBytes;
-                for (std::size_t remaining = byteCount; remaining > 0u;) {
-                    const std::size_t chunk = std::min<std::size_t>(127u,
-                                                                    remaining);
-                    expectedChunkBytes.push_back(chunk);
-                    remaining -= chunk;
-                }
-                const bool parsedBytesMatch = byteCount == 0u
-                    ? roundTripLine != nullptr
-                        && roundTripLine->numProxyGraph == 0
-                        && roundTripLine->proxyGraphics.empty()
-                    : roundTripLine != nullptr
-                        && roundTripLine->numProxyGraph
-                            == static_cast<int>(byteCount)
-                        && roundTripLine->proxyGraphics == generated
-                        && roundTripLine->proxyGraphicsProvenance().sourceVersion
-                            == profile.version
-                        && roundTripLine->proxyGraphicsProvenance().countCode
-                            == profile.countCode
-                        && !roundTripLine->proxyGraphicsProvenance()
-                                .replayAuthorized;
-                const bool wireMatches = wireRead
-                    && wire.nextEntity == "LINE"
-                    && (byteCount == 0u
-                        ? wire.countCode == 0
-                            && wire.declaredByteCount == 0u
-                            && wire.payload.empty()
-                            && wire.chunkByteCounts.empty()
-                        : wire.countCode == profile.countCode
-                            && wire.declaredByteCount == byteCount
-                            && wire.payload == generated
-                            && wire.chunkByteCounts == expectedChunkBytes);
-                const bool sentinelMatches = roundTripSentinel != nullptr
-                    && roundTripSentinel->basePoint.x == 90.0
-                    && roundTripSentinel->basePoint.y == 91.0
-                    && roundTripSentinel->secPoint.x == 92.0
-                    && roundTripSentinel->secPoint.y == 93.0;
-                const std::string label = std::string(binary ? "Binary " : "ASCII ")
-                    + profile.name + " proxy cache length "
-                    + std::to_string(byteCount)
-                    + " writes exact count/chunks and preserves next entity";
-                t.expect(authorizationOk && exported && parsedBytesMatch
-                             && wireMatches && sentinelMatches,
-                         label.c_str());
-                t.expect(cachedLine->proxyGraphics == generated
-                             && cachedLine->numProxyGraph
-                                 == static_cast<int>(byteCount),
-                         "proxy-cache emission leaves caller-owned bytes and count unchanged");
-            }
-        }
-    }
+    verifyAuthorizedProxySizes(t, profiles, byteCounts, directory);
 
     const auto encodeHex = [](const std::string& bytes) {
         static const char digits[] = "0123456789ABCDEF";
@@ -416,335 +763,9 @@ void testTypedProxyGraphicLossPolicy(TestContext& t) {
         }
     }
 
-    const auto writeScopedProxyRecords = [&](dxfWriter& writer,
-                                               const Profile& profile,
-                                               const std::string& subclass,
-                                               const std::string& classPayload,
-                                               int classLengthCode) {
-        return writer.writeString(100, "AcDbEntity")
-            && (profile.countCode == 92
-                ? writer.writeInt32(92, static_cast<int>(proxy.size()))
-                : writer.writeInt64(160,
-                    static_cast<std::int64_t>(proxy.size())))
-            && writer.writeString(310, encodeHex(proxy))
-            && writer.writeString(100, subclass)
-            && writer.writeInt32(classLengthCode,
-                                 static_cast<int>(classPayload.size()))
-            && writer.writeString(310, encodeHex(classPayload))
-            && !writer.hasWriteError();
-    };
-    const std::string olePayload("OLE\x01\x02", 5u);
-    for (const Profile& profile : profiles) {
-        for (const bool binary : {false, true}) {
-            std::ostringstream mleaderBytes(std::ios::out | std::ios::binary);
-            std::unique_ptr<dxfWriter> mleaderWriter = binary
-                ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&mleaderBytes))
-                : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&mleaderBytes));
-            mleaderWriter->setVersion(profile.name, true);
-            mleaderWriter->setCodePage("ANSI_1252");
-            const bool mleaderWritten =
-                mleaderWriter->writeString(100, "AcDbEntity")
-                && (profile.countCode == 92
-                    ? mleaderWriter->writeInt32(
-                        92, static_cast<int>(proxy.size()))
-                    : mleaderWriter->writeInt64(
-                        160, static_cast<std::int64_t>(proxy.size())))
-                && mleaderWriter->writeString(310, encodeHex(proxy))
-                && mleaderWriter->writeString(100, "AcDbMLeader")
-                && mleaderWriter->writeInt32(92, 7)
-                && !mleaderWriter->hasWriteError();
-            std::istringstream mleaderInput(
-                mleaderBytes.str(), std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> mleaderReader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&mleaderInput))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&mleaderInput));
-            mleaderReader->setVersion(profile.name, true);
-            mleaderReader->setCodePage("ANSI_1252");
-            ProxyMLeaderCapture parsedMLeader;
-            bool mleaderParsed = mleaderWritten;
-            while (mleaderParsed) {
-                int code = 0;
-                if (!mleaderReader->readRec(&code))
-                    break;
-                mleaderParsed = parsedMLeader.parseRecord(code, mleaderReader);
-            }
-            t.expect(mleaderWritten && mleaderParsed
-                         && parsedMLeader.numProxyGraph
-                             == static_cast<int>(proxy.size())
-                         && parsedMLeader.proxyGraphics == proxy
-                         && parsedMLeader.styleTextColor == 7,
-                     "MLEADER common proxy count and subclass text color stay in distinct group-92 scopes");
-
-            std::ostringstream ole2Bytes(std::ios::out | std::ios::binary);
-            std::unique_ptr<dxfWriter> ole2Writer = binary
-                ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&ole2Bytes))
-                : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&ole2Bytes));
-            ole2Writer->setVersion(profile.name, true);
-            ole2Writer->setCodePage("ANSI_1252");
-            const bool ole2Written =
-                writeScopedProxyRecords(*ole2Writer, profile,
-                    "AcDbOle2Frame", olePayload, 90);
-            std::istringstream ole2Input(ole2Bytes.str(),
-                                         std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> ole2Reader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&ole2Input))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&ole2Input));
-            ole2Reader->setVersion(profile.name, true);
-            ole2Reader->setCodePage("ANSI_1252");
-            ProxyOle2FrameCapture parsedOle2;
-            bool ole2Parsed = ole2Written;
-            while (ole2Parsed) {
-                int code = 0;
-                if (!ole2Reader->readRec(&code))
-                    break;
-                ole2Parsed = parsedOle2.parseRecord(code, ole2Reader);
-            }
-            t.expect(ole2Written && ole2Parsed
-                         && parsedOle2.numProxyGraph
-                             == static_cast<int>(proxy.size())
-                         && parsedOle2.proxyGraphics == proxy
-                         && parsedOle2.m_payloadBytes
-                             == std::vector<std::uint8_t>(
-                                 olePayload.begin(), olePayload.end()),
-                     "OLE2FRAME common proxy chunks stay separate from class group-310 payload");
-
-            std::ostringstream oleBytes(std::ios::out | std::ios::binary);
-            std::unique_ptr<dxfWriter> oleWriter = binary
-                ? std::unique_ptr<dxfWriter>(new dxfWriterBinary(&oleBytes))
-                : std::unique_ptr<dxfWriter>(new dxfWriterAscii(&oleBytes));
-            oleWriter->setVersion(profile.name, true);
-            oleWriter->setCodePage("ANSI_1252");
-            const bool oleWritten =
-                writeScopedProxyRecords(*oleWriter, profile,
-                    "AcDbOleFrame", olePayload, 90);
-            std::istringstream oleInput(oleBytes.str(),
-                                        std::ios::in | std::ios::binary);
-            std::unique_ptr<dxfReader> oleReader = binary
-                ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&oleInput))
-                : std::unique_ptr<dxfReader>(new dxfReaderAscii(&oleInput));
-            oleReader->setVersion(profile.name, true);
-            oleReader->setCodePage("ANSI_1252");
-            ProxyOleFrameCapture parsedOle;
-            bool oleParsed = oleWritten;
-            while (oleParsed) {
-                int code = 0;
-                if (!oleReader->readRec(&code))
-                    break;
-                oleParsed = parsedOle.parseRecord(code, oleReader);
-            }
-            t.expect(oleWritten && oleParsed
-                         && parsedOle.numProxyGraph
-                             == static_cast<int>(proxy.size())
-                         && parsedOle.proxyGraphics == proxy
-                         && parsedOle.m_payloadBytes
-                             == std::vector<std::uint8_t>(
-                                 olePayload.begin(), olePayload.end()),
-                     "OLEFRAME common proxy chunks stay separate from class group-310 payload");
-        }
-    }
-
-    const auto makeAuthorizedSource = [](DRW::Version sourceVersion,
-                                         const std::string& codePage,
-                                         const std::string& bytes) {
-        auto data = std::make_unique<dx_data>();
-        auto* entity = new DRW_Line();
-        entity->numProxyGraph = static_cast<int>(bytes.size());
-        entity->proxyGraphics = bytes;
-        if (!bytes.empty())
-            (void)entity->authorizeProxyGraphicsReplay(sourceVersion, codePage);
-        data->mBlock->ent.push_back(entity);
-        return data;
-    };
-    const auto expectStrictRefusal = [&](const std::string& name,
-                                         DRW::Version targetVersion,
-                                         const std::string& outputCodePage,
-                                         const std::string& bytes,
-                                         bool corruptDeclaredCount) {
-        auto data = makeAuthorizedSource(DRW::AC1021, "ANSI_1252", bytes);
-        if (!outputCodePage.empty())
-            data->headerC.addStr("$DWGCODEPAGE", outputCodePage, 3);
-        if (corruptDeclaredCount && !data->mBlock->ent.empty())
-            data->mBlock->ent.front()->numProxyGraph -= 1;
-        const auto output = directory / ("strict-reject-" + name + ".dxf");
-        dx_iface strictWriter;
-        const bool exported = strictWriter.fileExport(
-            output.string(), targetVersion, false, data.get(), false, false,
-            dx_dxfSourceTextPolicy::Compatible,
-            DRW::DxfTextWritePolicy::Compatible,
-            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
-        t.expect(!exported && !std::filesystem::exists(output),
-                 "strict proxy replay refusal is atomic before destination publication");
-    };
-    expectStrictRefusal("wrong-version", DRW::AC1024, {}, proxy, false);
-    expectStrictRefusal("wrong-codepage", DRW::AC1021, "ANSI_932", proxy,
-                        false);
-    expectStrictRefusal("stale-count", DRW::AC1021, {}, proxy, true);
-    expectStrictRefusal("indexed-layer", DRW::AC1021, {},
-                        makeProxyCircleRecipeWithControl(16u), false);
-    expectStrictRefusal("indexed-linetype", DRW::AC1021, {},
-                        makeProxyCircleRecipeWithControl(18u), false);
-    expectStrictRefusal("color-control", DRW::AC1021, {},
-                        makeProxyCircleRecipeWithControl(14u), false);
-
-    // Exercise the generic codec route directly: an indexed stream must
-    // refuse atomically, and correcting the same caller permits a retry.
-    for (const bool binary : {false, true}) {
-        auto data = makeAuthorizedSource(DRW::AC1021, "ANSI_1252",
-                                         makeProxyCircleRecipeWithControl(16u));
-        DRW_Entity* entity = data->mBlock->ent.front();
-        const std::string original = entity->proxyGraphics;
-        const auto output = directory / (binary ? "proxy-control-retry-binary.dxf"
-                                                : "proxy-control-retry-ascii.dxf");
-        const std::string sentinel = "prior indexed proxy destination\n";
-        { std::ofstream file(output, std::ios::binary); file << sentinel; }
-        class DirectProxyWriter final : public dx_iface {
-        public:
-            bool finalizeDxfWrite() override { return true; }
-        } adapter;
-        dxfRW codec(output.string().c_str());
-        adapter.dxfW = &codec;
-        adapter.cData = data.get();
-        adapter.currentBlock = data->mBlock;
-        const bool refused = !codec.write(&adapter, DRW::AC1021, binary);
-        std::ifstream existing(output, std::ios::binary);
-        const std::string retained{std::istreambuf_iterator<char>(existing), {}};
-        t.expect(refused && retained == sentinel && entity->proxyGraphics == original
-                     && entity->numProxyGraph == static_cast<int>(original.size()),
-                 "indexed proxy control refuses without changing destination or caller");
-        existing.close();
-        entity->proxyGraphics = proxy;
-        entity->numProxyGraph = static_cast<int>(proxy.size());
-        const bool authorized = entity->authorizeProxyGraphicsReplay(DRW::AC1021, "ANSI_1252");
-        const bool written = authorized && codec.write(&adapter, DRW::AC1021, binary);
-        dx_iface reader;
-        dx_data readback;
-        const bool imported = written && reader.fileImport(output.string(), &readback, false);
-        t.expect(imported && !readback.mBlock->ent.empty()
-                     && readback.mBlock->ent.front()->proxyGraphics == proxy,
-                 "corrected primitive-only proxy retries and reads back unchanged");
-    }
-
-    const auto expectClassScopeRefusal = [&](const std::string& typeName,
-                                             const auto& createEntity,
-                                             const auto& fieldsUnchanged) {
-        for (const bool binary : {false, true}) {
-            for (const bool destinationExists : {false, true}) {
-                dx_data authored;
-                DRW_Entity* entity = createEntity();
-                entity->numProxyGraph = static_cast<int>(proxy.size());
-                entity->proxyGraphics = proxy;
-                const bool authorized = entity->authorizeProxyGraphicsReplay(
-                    DRW::AC1021, "ANSI_1252");
-                authored.mBlock->ent.push_back(entity);
-                const std::string suffix = binary ? "binary" : "ascii";
-                const auto output = directory
-                    / ("strict-class-scope-" + typeName + "-" + suffix
-                       + (destinationExists ? "-existing.dxf" : "-absent.dxf"));
-                const std::string sentinel = "class-scope destination sentinel\n";
-                if (destinationExists) {
-                    std::ofstream outputFile(
-                        output, std::ios::binary | std::ios::trunc);
-                    outputFile << sentinel;
-                }
-                dx_iface strictWriter;
-                const bool exported = strictWriter.fileExport(
-                    output.string(), DRW::AC1021, binary, &authored, false,
-                    false, dx_dxfSourceTextPolicy::Compatible,
-                    DRW::DxfTextWritePolicy::Compatible,
-                    dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
-                const bool destinationUnchanged = destinationExists
-                    ? readWholeFile(output) == sentinel
-                    : !std::filesystem::exists(output);
-                const bool entityUnchanged = entity->numProxyGraph
-                        == static_cast<int>(proxy.size())
-                    && entity->proxyGraphics == proxy
-                    && fieldsUnchanged(entity);
-                const std::string refusalLabel =
-                    "strict generic proxy replay refuses unqualified "
-                    + typeName + " without publishing output";
-                const std::string unchangedLabel = typeName
-                    + " class fields and caller proxy cache stay unchanged on refusal";
-                t.expect(authorized && !exported && destinationUnchanged,
-                         refusalLabel.c_str());
-                t.expect(entityUnchanged, unchangedLabel.c_str());
-            }
-        }
-    };
-    expectClassScopeRefusal(
-        "MLEADER",
-        []() -> DRW_Entity* {
-            auto* entity = new DRW_MLeader();
-            entity->styleTextColor = 7;
-            return entity;
-        },
-        [](DRW_Entity* base) {
-            const auto* entity = dynamic_cast<const DRW_MLeader*>(base);
-            return entity != nullptr && entity->styleTextColor == 7;
-        });
-    expectClassScopeRefusal(
-        "OLE2FRAME",
-        [&]() -> DRW_Entity* {
-            auto* entity = new DRW_Ole2Frame();
-            entity->m_payloadBytes = {0x4f, 0x4c, 0x45};
-            entity->m_declaredPayloadLength = 3u;
-            entity->m_payloadPresent = true;
-            return entity;
-        },
-        [](DRW_Entity* base) {
-            const auto* entity = dynamic_cast<const DRW_Ole2Frame*>(base);
-            return entity != nullptr && entity->m_payloadPresent
-                && entity->m_declaredPayloadLength == 3u
-                && entity->m_payloadBytes
-                    == std::vector<std::uint8_t>{0x4f, 0x4c, 0x45};
-        });
-    expectClassScopeRefusal(
-        "OLEFRAME",
-        [&]() -> DRW_Entity* {
-            auto* entity = new DRW_OleFrame();
-            entity->m_payloadBytes = {0x4f, 0x4c, 0x45};
-            entity->m_declaredPayloadLength = 3u;
-            entity->m_payloadPresent = true;
-            return entity;
-        },
-        [](DRW_Entity* base) {
-            const auto* entity = dynamic_cast<const DRW_OleFrame*>(base);
-            return entity != nullptr && entity->m_payloadPresent
-                && entity->m_declaredPayloadLength == 3u
-                && entity->m_payloadBytes
-                    == std::vector<std::uint8_t>{0x4f, 0x4c, 0x45};
-        });
-
-    auto duplicateRawAndTyped = makeAuthorizedSource(
-        DRW::AC1021, "ANSI_1252", proxy);
-    auto* duplicateTyped = dynamic_cast<DRW_Line*>(
-        duplicateRawAndTyped->mBlock->ent.front());
-    duplicateTyped->handle = 0xA0u;
-    DRW_RawDxfObject duplicateRaw;
-    duplicateRaw.name = "LINE";
-    duplicateRaw.handle = duplicateTyped->handle;
-    duplicateRaw.parentHandle = DRW::DxfModelSpaceBlockRecordHandle;
-    duplicateRaw.m_version = DRW::AC1021;
-    duplicateRaw.groups = {
-        {5, std::string("A0")},
-        {330, std::string("1F")},
-        {100, std::string("AcDbEntity")},
-        {8, std::string("0")},
-        {100, std::string("AcDbLine")},
-        {10, 10.0}, {20, 20.0}, {30, 0.0},
-        {11, 15.0}, {21, 25.0}, {31, 0.0}};
-    duplicateRawAndTyped->mBlock->rawEntities.push_back(
-        {1u, duplicateRaw});
-    const auto duplicateOutput =
-        directory / "strict-reject-duplicate-raw-and-typed.dxf";
-    dx_iface duplicateWriter;
-    const bool duplicateExported = duplicateWriter.fileExport(
-        duplicateOutput.string(), DRW::AC1021, false,
-        duplicateRawAndTyped.get(), false, false,
-        dx_dxfSourceTextPolicy::Compatible,
-        DRW::DxfTextWritePolicy::Compatible,
-        dx_dxfProxyGraphicsPolicy::FailIfNotPreserved);
-    t.expect(!duplicateExported && !std::filesystem::exists(duplicateOutput),
-             "strict export refuses a same-handle raw-plus-typed entity before publication");
+    verifyScopedProxyPayloads(t, profiles, proxy, encodeHex, [&]() {
+        verifyStrictProxyRefusals(t, proxy, directory);
+    });
 }
 
 class ProxyProvenanceLine final : public DRW_Line {
