@@ -255,6 +255,7 @@ EXTRA_DIST = \
     metrics/p5-material-variant-comparator-dedup-traceability.md \
     metrics/p5-mleader-count-security-dedup-traceability.md \
     metrics/p5-mline-source-fixture-dedup-traceability.md \
+    metrics/p5-objects-tracked-export-fixture-traceability.md \
     metrics/p5-one-shot-allocation-dedup-traceability.md \
     metrics/p5-original-table-allocation-dedup-traceability.md \
     metrics/p5-persistent-objects-allocation-dedup-traceability.md \
@@ -1290,6 +1291,7 @@ EXTRA_DIST = \
     tests/support/dwg_source_verifiers.h \
     tests/support/dxf_mline_source_fixture.h \
     tests/support/objects_allocation_failure.h \
+    tests/support/objects_tracked_export_fixture.h \
     tests/support/one_shot_allocation_failure.h \
     tests/support/table_allocation_failure.h \
     tests/support/tracked_allocation_failure.h \

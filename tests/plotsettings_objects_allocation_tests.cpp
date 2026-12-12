@@ -11,35 +11,11 @@
 #include <new>
 #include <string>
 
-#include "support/objects_allocation_failure.h"
+#include "support/objects_tracked_export_fixture.h"
 
 namespace {
 
-class PlotSettingsExport final : public dx_iface {
-public:
-    long failAt = -1;
-    long reached = 0;
-
-    void writeObjects() override {
-        if (failAt < 0) {
-            dx_iface::writeObjects();
-            return;
-        }
-        const auto before = failedAllocations;
-        try {
-            AllocationFailure failure(failAt);
-            dx_iface::writeObjects();
-            reached = failedAllocations != before
-                ? static_cast<long>(failedAllocations - before)
-                : failAt - allocationsBeforeFailure;
-        } catch (const std::bad_alloc&) {
-            reached = failedAllocations != before
-                ? static_cast<long>(failedAllocations - before)
-                : failAt - allocationsBeforeFailure;
-            throw;
-        }
-    }
-};
+using PlotSettingsExport = ObjectsTrackedExport;
 
 bool makeData(dx_data& data) {
     const std::string source =
