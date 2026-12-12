@@ -7,6 +7,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/drw_textcodec.h"
+#include "support/dwg_count_reference_fixture.h"
 
 class TestableIdBuffer final : public DRW_IDBuffer {
 public:
@@ -45,14 +46,8 @@ struct IdBufferObject {
 };
 
 dwgHandle reference(std::uint8_t role, std::uint32_t value) {
-    dwgHandle result;
-    result.code = value == 0u ? DRW::DwgNullReference : role;
-    result.ref = value;
-    result.ref64 = value;
-    for (std::uint32_t remaining = value; remaining != 0u;
-         remaining >>= 8u)
-        ++result.size;
-    return result;
+    return dwgCountReferenceFixture::makeReference(
+        role, value, DRW::DwgNullReference);
 }
 
 void appendEmptyStringStream(dwgBufferW& object) {

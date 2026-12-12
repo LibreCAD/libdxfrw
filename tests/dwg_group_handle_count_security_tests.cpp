@@ -157,6 +157,13 @@ bool parse(DRW_Group& group, const GroupObject& source) {
 } // namespace
 
 int main() {
+    const dwgHandle zeroReference = reference(DRW::DwgHardPointer, 0u);
+    if (zeroReference.code != DRW::DwgNullReference || zeroReference.size != 0u
+        || zeroReference.ref != 0u || zeroReference.ref64 != 0u) {
+        std::cerr << "GROUP normalized zero-reference fixture control failed\n";
+        return 99;
+    }
+
     const GroupObject valid = makeGroup(0u);
     DRW_Group group;
     if (!parse(group, valid) || group.handle != kGroupHandle

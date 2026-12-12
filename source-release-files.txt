@@ -232,6 +232,7 @@ metrics/p5-coverage-baseline-failures.txt
 metrics/p5-coverage-ctest-registrations.txt.gz
 metrics/p5-ctest-registration-audit.md
 metrics/p5-dwg-count-fixture-dedup-traceability.md
+metrics/p5-dwg-count-handle-role-fixture-traceability.md
 metrics/p5-dwg-object-allocation-stream-dedup-traceability.md
 metrics/p5-extended-string-fixture-dedup-traceability.md
 metrics/p5-extension-frame-dedup-traceability.md
@@ -1256,6 +1257,7 @@ tests/support/attempt_counted_allocation_failure.h
 tests/support/dwg_ac1021_geometry_wire_test_helpers.h
 tests/support/dwg_ac1024_mleader_count_test_helpers.h
 tests/support/dwg_count_fixture_wire.h
+tests/support/dwg_count_reference_fixture.h
 tests/support/dwg_count_security_fixture.h
 tests/support/dwg_extended_string_fixture.h
 tests/support/dwg_hatch_boundary_controls.h

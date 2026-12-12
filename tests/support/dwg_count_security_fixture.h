@@ -4,18 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include "intern/dwgbufferw.h"
+#include "dwg_count_reference_fixture.h"
 
 namespace {
 dwgHandle reference(std::uint8_t role, std::uint32_t value) {
-    dwgHandle result;
-    result.code = value == 0u ? 0u : role;
-    result.size = 0u;
-    result.ref = value;
-    result.ref64 = value;
-    for (std::uint32_t remaining = value; remaining != 0u;
-         remaining >>= 8u)
-        ++result.size;
-    return result;
+    return dwgCountReferenceFixture::makeReference(role, value, 0u);
 }
 
 void appendStringStream(dwgBufferW& body, const dwgBufferW& strings) {

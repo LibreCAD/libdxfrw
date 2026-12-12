@@ -9,6 +9,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/drw_textcodec.h"
+#include "support/dwg_count_reference_fixture.h"
 
 class DwgBlockOwnershipTestAccess {
 public:
@@ -61,15 +62,7 @@ void appendBits(dwgBufferW& destination, const dwgBufferW& source) {
 }
 
 dwgHandle reference(std::uint8_t role, std::uint32_t value) {
-    dwgHandle result;
-    result.code = role;
-    result.size = 0u;
-    result.ref = value;
-    result.ref64 = value;
-    for (std::uint32_t remaining = value; remaining != 0u;
-         remaining >>= 8u)
-        ++result.size;
-    return result;
+    return dwgCountReferenceFixture::makeReference(role, value, role);
 }
 
 std::string styleName(std::uint32_t index) {

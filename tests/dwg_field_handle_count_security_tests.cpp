@@ -9,6 +9,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/drw_textcodec.h"
+#include "support/dwg_count_reference_fixture.h"
 
 class FieldCodecProbe final : public DRW_Field {
 public:
@@ -65,15 +66,7 @@ struct FieldObject {
 };
 
 dwgHandle reference(std::uint8_t role, std::uint32_t value) {
-    dwgHandle result;
-    result.code = role;
-    result.size = 0u;
-    result.ref = value;
-    result.ref64 = value;
-    for (std::uint32_t remaining = value; remaining != 0u;
-         remaining >>= 8u)
-        ++result.size;
-    return result;
+    return dwgCountReferenceFixture::makeReference(role, value, role);
 }
 
 void appendBits(dwgBufferW& destination, const dwgBufferW& source,
@@ -313,6 +306,13 @@ bool validFieldMatches(const FieldCodecProbe& field) {
 } // namespace
 
 int main() {
+    const dwgHandle zeroReference = reference(DRW::DwgHardPointer, 0u);
+    if (zeroReference.code != DRW::DwgHardPointer || zeroReference.size != 0u
+        || zeroReference.ref != 0u || zeroReference.ref64 != 0u) {
+        std::cerr << "FIELD retained zero-reference fixture control failed\n";
+        return 99;
+    }
+
     FieldObject valid;
     if (!makeFieldObject(1u, 1u, valid)) {
         std::cerr << "valid AC1021 FIELD handle-count control did not build\n";
