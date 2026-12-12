@@ -102,6 +102,558 @@
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
 namespace {
+template<typename Reject>
+bool validateLayoutSectionRecords(
+        const dx_data& data, const Reject& reject,
+        const std::unordered_set<std::uint32_t>& entityHandles,
+        const std::unordered_map<std::uint32_t, const DRW_Entity*>& entitiesByHandle,
+        const std::unordered_set<std::uint32_t>& ambiguousEntityHandles,
+        const std::unordered_map<std::uint32_t, const DRW_UCS*>& ucsByHandle,
+        const std::unordered_map<std::uint32_t, const DRW_Block_Record*>& sectionBlocksByHandle,
+        const std::unordered_set<std::uint32_t>& ambiguousSectionBlockHandles,
+        std::unordered_set<std::uint32_t>& sectionHandles,
+        std::unordered_map<std::uint32_t, const DRW_Section*>& sectionsByHandle,
+        std::unordered_map<std::uint32_t, const DRW_Section*>& settingsByHandle) {
+    for (const DRW_Section& section : data.sectionRecords) {
+        if (section.handle == 0u || section.handle == DRW::NoHandle
+            || (section.m_kind != DRW_Section::Manager
+                && section.m_kind != DRW_Section::Settings)
+            || section.hasDwgRawData()
+            || section.m_destinationFileHandle != 0u
+            || section.parentHandle == 0u
+            || section.parentHandle == DRW::NoHandle
+            || !section.reactorHandles.empty()
+            || section.xDictHandle != 0u
+            || !section.appData.empty() || !section.extData.empty()
+            || !section.pendingAppIdResolutions.empty()
+            || !section.pendingLayerRefResolutions.empty()
+            || !sectionHandles.insert(section.handle).second
+            || entityHandles.count(section.handle) != 0u
+            || sectionBlocksByHandle.count(section.handle) != 0u
+            || ucsByHandle.count(section.handle) != 0u
+            || section.handle == DRW::DwgNamedObjectsDictionaryHandle
+            || (data.hasNamedObjectDictionary
+                && section.handle == data.namedObjectDictionary.handle))
+            return reject(
+                "SECTIONMANAGER/SECTIONSETTINGS identity or unmodeled common data is invalid");
+        if (section.parentHandle != 0u
+            && section.parentHandle
+                != DRW::DwgNamedObjectsDictionaryHandle
+            && (!data.hasNamedObjectDictionary
+                || section.parentHandle
+                    != data.namedObjectDictionary.handle)) {
+            const auto owner = entitiesByHandle.find(
+                section.parentHandle);
+            const auto* ownerSection = owner == entitiesByHandle.end()
+                ? nullptr
+                : dynamic_cast<const DRW_SectionObject*>(owner->second);
+            if (section.m_kind != DRW_Section::Settings
+                || owner == entitiesByHandle.end()
+                || ambiguousEntityHandles.count(section.parentHandle) != 0u
+                || ownerSection == nullptr
+                || ownerSection->eType != DRW::SECTION
+                || ownerSection->handle != section.parentHandle
+                || ownerSection->m_sectionSettingsHandle
+                    != section.handle)
+                return reject(
+                    "SECTIONMANAGER/SECTIONSETTINGS common owner is outside the closed NOD or reciprocal SECTIONOBJECT profile");
+        }
+        if (section.m_kind == DRW_Section::Manager) {
+            if (section.m_sourceHandle != 0u
+                || section.m_destinationBlockHandle != 0u
+                || !section.m_destinationFile.empty()
+                || !section.m_types.empty()
+                || section.m_classVersion != 0
+                || section.m_sectionType != 0
+                || section.m_generationOptions != 0
+                || section.m_currentType != 0
+                || section.m_typeCount != 0
+                || section.m_sectionCount < 0
+                || section.m_sectionCount > DRW_Section::kMaxSectionCount
+                || section.m_sectionHandles.size()
+                    != static_cast<std::size_t>(section.m_sectionCount))
+                return reject(
+                    "SECTIONMANAGER count does not match its bounded section list");
+            std::unordered_set<std::uint32_t> members;
+            for (const std::uint32_t handle : section.m_sectionHandles) {
+                const auto target = entitiesByHandle.find(handle);
+                const auto* sectionEntity =
+                    target == entitiesByHandle.end() ? nullptr
+                    : dynamic_cast<const DRW_SectionObject*>(
+                          target->second);
+                if (handle == 0u || handle == DRW::NoHandle
+                    || !members.insert(handle).second
+                    || target == entitiesByHandle.end()
+                    || ambiguousEntityHandles.count(handle) != 0u
+                    || sectionEntity == nullptr
+                    || sectionEntity->eType != DRW::SECTION)
+                    return reject(
+                        "SECTIONMANAGER member does not resolve uniquely to a SECTIONOBJECT entity");
+            }
+        } else {
+            if (section.m_isLive || section.m_sectionCount != 0
+                || !section.m_sectionHandles.empty()
+                || section.m_types.size()
+                    > static_cast<std::size_t>(
+                          DRW_Section::kMaxSectionTypeCount)
+                || (!section.m_types.empty()
+                    && (section.m_typeCount < 0
+                        || section.m_typeCount
+                            != static_cast<std::int32_t>(
+                                section.m_types.size()))))
+                return reject(
+                    "SECTIONSETTINGS type count is outside its modeled profile");
+            if (section.m_types.empty()) {
+                if (section.m_sourceHandle != 0u
+                    || !section.m_destinationFile.empty()
+                    || section.m_currentType != section.m_classVersion
+                    || section.m_typeCount != section.m_sectionType)
+                    return reject(
+                        "flat SECTIONSETTINGS contains an unrepresented source field or inconsistent legacy mirrors");
+            } else {
+                const DRW_SectionTypeSettings& firstType =
+                    section.m_types.front();
+                const std::uint32_t firstSourceHandle =
+                    firstType.m_sourceHandles.empty()
+                        ? 0u : firstType.m_sourceHandles.front();
+                if (section.m_classVersion != section.m_currentType
+                    || section.m_sectionType
+                        != static_cast<std::int32_t>(
+                            section.m_types.size())
+                    || section.m_typeCount
+                        != static_cast<std::int32_t>(
+                            section.m_types.size())
+                    || section.m_generationOptions != 0
+                    || section.m_sourceHandle != firstSourceHandle
+                    || section.m_destinationBlockHandle
+                        != firstType.m_destinationBlockHandle
+                    || (!section.m_destinationFile.empty()
+                        && section.m_destinationFile
+                            != firstType.m_destinationFile))
+                    return reject(
+                        "SECTIONSETTINGS legacy mirrors disagree with the first nested type");
+            }
+            for (const DRW_SectionTypeSettings& type : section.m_types) {
+                if (type.m_numSources < 0
+                    || type.m_numSources
+                        > DRW_Section::kMaxSectionSourceCount
+                    || type.m_sourceHandles.size()
+                        != static_cast<std::size_t>(type.m_numSources)
+                    || type.m_numGeometrySettings < 0
+                    || type.m_numGeometrySettings
+                        > DRW_Section::kMaxSectionGeometryCount
+                    || type.m_geometry.size()
+                        != static_cast<std::size_t>(
+                            type.m_numGeometrySettings))
+                    return reject(
+                        "SECTIONSETTINGS nested source/geometry counts are inconsistent");
+                std::unordered_set<std::uint32_t> sources;
+                for (const std::uint32_t handle : type.m_sourceHandles) {
+                    const auto target = entitiesByHandle.find(handle);
+                    if (handle == 0u || handle == DRW::NoHandle
+                        || !sources.insert(handle).second
+                        || target == entitiesByHandle.end()
+                        || ambiguousEntityHandles.count(handle) != 0u)
+                        return reject(
+                            "SECTIONSETTINGS source handle does not resolve uniquely to an entity");
+                }
+                if (type.m_destinationBlockHandle != 0u) {
+                    const std::uint32_t handle =
+                        type.m_destinationBlockHandle;
+                    if (handle == DRW::NoHandle
+                        || sectionBlocksByHandle.count(handle) != 1u
+                        || ambiguousSectionBlockHandles.count(handle)
+                            != 0u)
+                        return reject(
+                            "SECTIONSETTINGS destination does not resolve uniquely to a BLOCK_RECORD");
+                }
+            }
+            if (section.m_types.empty()
+                && section.m_destinationBlockHandle != 0u) {
+                const std::uint32_t handle =
+                    section.m_destinationBlockHandle;
+                if (handle == DRW::NoHandle
+                    || sectionBlocksByHandle.count(handle) != 1u
+                    || ambiguousSectionBlockHandles.count(handle) != 0u)
+                    return reject(
+                        "flat SECTIONSETTINGS destination does not resolve uniquely to a BLOCK_RECORD");
+            }
+        }
+        if (!sectionsByHandle.emplace(section.handle, &section).second)
+            return reject("SECTION record identity is duplicated");
+        if (section.m_kind == DRW_Section::Settings
+            && !settingsByHandle.emplace(section.handle, &section).second)
+            return reject("SECTIONSETTINGS identity is duplicated");
+    }
+    return true;
+}
+
+template<typename Reject>
+bool validateLayoutUcsAndViewportTargets(
+        const dx_data& data, const Reject& reject, DRW::Version targetVersion,
+        const std::vector<std::uint32_t>& resolvedSunHandles,
+        std::vector<std::uint32_t>& resolvedLiveSectionHandles,
+        std::vector<std::uint32_t>& stagedLiveSectionHandles,
+        std::unordered_set<std::uint32_t>* structuralHandles) {
+    std::unordered_map<std::uint32_t, const DRW_UCS*> ucsByHandle;
+    std::unordered_set<std::string> ucsNames;
+    for (const DRW_UCS& ucs : data.ucsList) {
+        const std::string key = layoutSymbolKey(ucs.name);
+        if (ucs.handle == 0 || ucs.handle == DRW::NoHandle
+            || ucs.namedUcsHandle.ref != 0 || key.empty()
+            || !ucsNames.insert(key).second
+            || !ucsByHandle.emplace(ucs.handle, &ucs).second
+            || (structuralHandles != nullptr
+                && !structuralHandles->insert(ucs.handle).second))
+            return reject("UCS record handle/name identity is invalid");
+    }
+
+    const auto resolvesUcs = [&ucsByHandle](std::uint32_t handle) {
+        return handle == 0 || ucsByHandle.count(handle) == 1u;
+    };
+    for (const DRW_Vport& vport : data.VPorts) {
+        if (vport.ucsOrthoType < 0 || vport.ucsOrthoType > 6)
+            return reject("VPORT orthographic UCS type is outside the documented range");
+        if ((vport.namedUcsHandle != 0 || vport.baseUcsHandle != 0)
+            && targetVersion <= DRW::AC1014)
+            return reject("VPORT 345/346 UCS references require an R2000+ DXF target");
+        if (!resolvesUcs(vport.namedUcsHandle))
+            return reject("VPORT 345 named-UCS handle does not resolve uniquely to a UCS record");
+        if (vport.baseUcsHandle != 0
+            && (vport.ucsOrthoType == 0
+                || !resolvesUcs(vport.baseUcsHandle)))
+            return reject("VPORT 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
+    }
+    for (const DRW_View& view : data.views) {
+        if (view.m_sunHandle != 0
+            && std::find(resolvedSunHandles.begin(),
+                         resolvedSunHandles.end(), view.m_sunHandle)
+                == resolvedSunHandles.end())
+            return reject("VIEW 361 sun handle has no validated hard-owner closure");
+        const bool hasUcsReferences = view.namedUCS_ID != 0
+            || view.baseUCS_ID != 0;
+        if ((!view.hasUCS && hasUcsReferences)
+            || (view.hasUCS
+                && (view.ucsOrthoType < 0 || view.ucsOrthoType > 6)))
+            return reject("VIEW UCS flag and orthographic UCS fields are inconsistent");
+        if (view.hasUCS && targetVersion <= DRW::AC1009)
+            return reject("VIEW UCS state is unavailable for a pre-R13 DXF target");
+        if (!resolvesUcs(view.namedUCS_ID))
+            return reject("VIEW 345 named-UCS handle does not resolve uniquely to a UCS record");
+        if (view.baseUCS_ID != 0
+            && (view.ucsOrthoType == 0
+                || !resolvesUcs(view.baseUCS_ID)))
+            return reject("VIEW 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
+    }
+
+    std::unordered_set<std::uint32_t> entityHandles;
+    std::unordered_map<std::uint32_t, const DRW_Entity*> entitiesByHandle;
+    std::unordered_set<std::uint32_t> ambiguousEntityHandles;
+    std::unordered_set<std::uint32_t> mainContainerEntityHandles;
+    std::vector<const DRW_Viewport*> viewports;
+    const auto collectEntityHandles = [&entityHandles, &entitiesByHandle,
+            &ambiguousEntityHandles, &mainContainerEntityHandles,
+            &viewports](const std::list<DRW_Entity*>& entities,
+                        bool mainContainer) {
+        for (const DRW_Entity* entity : entities) {
+            if (entity == nullptr)
+                continue;
+            if (entity->eType == DRW::VIEWPORT) {
+                const auto* viewport =
+                    dynamic_cast<const DRW_Viewport*>(entity);
+                if (viewport == nullptr)
+                    return false;
+                viewports.push_back(viewport);
+            }
+            if (entity->handle == 0 || entity->handle == DRW::NoHandle)
+                continue;
+            entityHandles.insert(entity->handle);
+            if (mainContainer)
+                mainContainerEntityHandles.insert(entity->handle);
+            if (!entitiesByHandle.emplace(entity->handle, entity).second)
+                ambiguousEntityHandles.insert(entity->handle);
+        }
+        return true;
+    };
+    if (data.mBlock != nullptr
+        && !collectEntityHandles(data.mBlock->ent, true))
+        return reject("VIEWPORT entity type does not match its payload");
+    for (const dx_ifaceBlock* block : data.blocks) {
+        if (block != nullptr
+            && !collectEntityHandles(block->ent, false))
+            return reject("VIEWPORT entity type does not match its payload");
+    }
+
+    if (!data.sectionRecords.empty()
+        && targetVersion < DRW::AC1021)
+        return reject(
+            "SECTIONMANAGER/SECTIONSETTINGS output requires an AC1021+ target");
+    std::unordered_map<std::uint32_t, const DRW_Section*> sectionsByHandle;
+    std::unordered_map<std::uint32_t, const DRW_Section*> settingsByHandle;
+    std::unordered_set<std::uint32_t> sectionHandles;
+    std::unordered_set<std::uint32_t> settingsHandlesReferenced;
+    std::unordered_map<std::uint32_t, const DRW_Block_Record*>
+        sectionBlocksByHandle;
+    std::unordered_set<std::uint32_t> ambiguousSectionBlockHandles;
+    for (const DRW_Block_Record& blockRecord : data.blockRecords) {
+        if (blockRecord.handle == 0u
+            || blockRecord.handle == DRW::NoHandle)
+            continue;
+        if (!sectionBlocksByHandle.emplace(
+                blockRecord.handle, &blockRecord).second)
+            ambiguousSectionBlockHandles.insert(blockRecord.handle);
+    }
+    if (!validateLayoutSectionRecords(
+            data, reject, entityHandles, entitiesByHandle, ambiguousEntityHandles,
+            ucsByHandle, sectionBlocksByHandle, ambiguousSectionBlockHandles,
+            sectionHandles, sectionsByHandle, settingsByHandle))
+        return false;
+    if (!data.hasUnchangedRawSectionRecords())
+        return reject(
+            "raw SECTION source carrier changed since import");
+    if (data.rawSectionRecords.size() > data.sectionRecords.size())
+        return reject(
+            "raw SECTION record has no typed callback companion");
+    std::unordered_set<std::uint32_t> rawSectionHandles;
+    for (const DRW_RawDxfObject& raw : data.rawSectionRecords) {
+        const auto typed = sectionsByHandle.find(raw.handle);
+        if (raw.handle == 0u || raw.handle == DRW::NoHandle
+            || typed == sectionsByHandle.end()
+            || !rawSectionHandles.insert(raw.handle).second
+            || raw.parentHandle
+                != typed->second->parentHandle
+            || !sectionRawRecordHasOnlyModeledFields(
+                raw, typed->second->m_kind))
+            return reject(
+                "SECTION source record has an unmatched typed callback or unmodeled DXF fields");
+    }
+    for (const auto& entity : entitiesByHandle) {
+        const auto* section = dynamic_cast<const DRW_SectionObject*>(
+            entity.second);
+        if (section == nullptr)
+            continue;
+        if (section->eType != DRW::SECTION)
+            return reject(
+                "SECTIONOBJECT runtime type does not match its entity tag");
+        if (section->m_sectionSettingsHandle != 0u) {
+            const std::uint32_t settingsHandle =
+                section->m_sectionSettingsHandle;
+            const auto settings = settingsByHandle.find(settingsHandle);
+            if (settingsHandle == DRW::NoHandle
+                || settings == settingsByHandle.end())
+                return reject(
+                    "SECTIONOBJECT group-360 does not resolve uniquely to SECTIONSETTINGS");
+            settingsHandlesReferenced.insert(settingsHandle);
+        }
+    }
+    for (const auto& settings : settingsByHandle) {
+        if (settingsHandlesReferenced.count(settings.first) == 0u)
+            return reject(
+                "SECTIONSETTINGS record has no retained SECTIONOBJECT group-360 owner");
+    }
+    std::unordered_set<std::uint32_t> uniqueLiveSectionTargets;
+    for (const DRW_View& view : data.views) {
+        const std::uint32_t sourceHandle = view.m_liveSectionHandle;
+        if (sourceHandle == 0u)
+            continue;
+        if (targetVersion < DRW::AC1021)
+            return reject(
+                "VIEW code-334 LiveSection requires an AC1021+ target");
+        const auto target = entitiesByHandle.find(sourceHandle);
+        const auto* section = target == entitiesByHandle.end()
+            ? nullptr
+            : dynamic_cast<const DRW_SectionObject*>(target->second);
+        if (target == entitiesByHandle.end()
+            || ambiguousEntityHandles.count(sourceHandle) != 0u
+            || section == nullptr || section->eType != DRW::SECTION
+            || section->handle != sourceHandle)
+            return reject(
+                "VIEW code-334 LiveSection does not resolve uniquely to a SECTIONOBJECT entity");
+        if (uniqueLiveSectionTargets.insert(sourceHandle).second)
+            stagedLiveSectionHandles.push_back(sourceHandle);
+    }
+    std::sort(stagedLiveSectionHandles.begin(),
+              stagedLiveSectionHandles.end());
+    resolvedLiveSectionHandles = stagedLiveSectionHandles;
+
+    if (data.sourceFormat == dx_source_format::DWG) {
+        std::unordered_map<std::uint32_t, const DRW_Block_Record*>
+            recordsByHandle;
+        std::unordered_set<std::uint32_t> ambiguousRecordHandles;
+        std::unordered_map<std::string, std::uint32_t> recordsByName;
+        std::unordered_set<std::string> ambiguousRecordNames;
+        for (const DRW_Block_Record& record : data.blockRecords) {
+            if (record.handle == 0 || record.handle == DRW::NoHandle
+                || record.name.empty())
+                continue;
+            if (!recordsByHandle.emplace(record.handle, &record).second)
+                ambiguousRecordHandles.insert(record.handle);
+            const std::string key = layoutSymbolKey(record.name);
+            if (!recordsByName.emplace(key, record.handle).second)
+                ambiguousRecordNames.insert(key);
+        }
+        std::unordered_set<std::uint32_t> layoutHandles;
+        std::unordered_set<std::uint32_t> assignedViewportHandles;
+        for (const DRW_Layout& layout : data.layouts) {
+            if (layout.viewportCount < 0
+                || layout.viewportCount > DRW_Layout::kMaxViewportCount
+                || layout.viewportHandles.size()
+                    != static_cast<std::size_t>(layout.viewportCount))
+                return reject("DWG LAYOUT viewport count does not match its bounded handle list");
+            if (layout.viewportHandles.empty())
+                continue;
+            const std::uint32_t ownerHandle =
+                layout.paperSpaceBlockRecordHandle.ref;
+            const auto owner = recordsByHandle.find(ownerHandle);
+            if (layout.handle == 0 || layout.handle == DRW::NoHandle
+                || ownerHandle == 0 || owner == recordsByHandle.end()
+                || ambiguousRecordHandles.count(ownerHandle) != 0
+                || owner->second->layoutHandle != layout.handle
+                || !layoutHandles.insert(layout.handle).second)
+                return reject("DWG LAYOUT viewport list has no unique reciprocal paper-space BLOCK_RECORD owner");
+            std::unordered_set<std::uint32_t> listHandles;
+            for (const std::uint32_t handle : layout.viewportHandles) {
+                const auto target = entitiesByHandle.find(handle);
+                const auto* viewport = target == entitiesByHandle.end()
+                    ? nullptr
+                    : dynamic_cast<const DRW_Viewport*>(target->second);
+                if (handle == 0 || handle == DRW::NoHandle
+                    || !listHandles.insert(handle).second
+                    || !assignedViewportHandles.insert(handle).second
+                    || target == entitiesByHandle.end()
+                    || ambiguousEntityHandles.count(handle) != 0
+                    || viewport == nullptr
+                    || viewport->space != DRW::PaperSpace)
+                    return reject("DWG LAYOUT viewport list contains a missing, duplicate, or non-VIEWPORT target");
+                const bool explicitOwner =
+                    viewport->parentHandle == ownerHandle;
+                // The LAYOUT list and its reciprocal BLOCK_RECORD link
+                // are the owner evidence for deferred paper-space
+                // VIEWPORTs delivered through ENTITIES. There may be
+                // several *PAPER_SPACE<n> records, so the canonical name
+                // cannot identify this layout's owner.
+                const bool implicitListedOwner =
+                    viewport->parentHandle == 0
+                    && mainContainerEntityHandles.count(handle) == 1u;
+                if (!explicitOwner && !implicitListedOwner)
+                    return reject("DWG LAYOUT viewport-list target has a conflicting paper-space owner");
+            }
+        }
+    }
+    for (const auto& ucs : ucsByHandle) {
+        if (entityHandles.count(ucs.first) != 0)
+            return reject("UCS handle collides with an entity handle");
+    }
+
+    std::unordered_map<std::uint32_t, std::size_t> layerHandleCounts;
+    for (const DRW_Layer& layer : data.layers) {
+        if (layer.handle != 0 && layer.handle != DRW::NoHandle)
+            ++layerHandleCounts[layer.handle];
+    }
+    constexpr int nonRectangularClipFlag = 0x10000;
+    for (const DRW_Viewport* viewport : viewports) {
+        if (viewport->ucsOrthographicType < 0
+            || viewport->ucsOrthographicType > 6)
+            return reject("VIEWPORT orthographic UCS type is outside the documented range");
+        // Background records and consumer references are validated by
+        // the rooted graph preflight after layout identity checks. SUN
+        // ownership is still closed. Shade plot has a separate typed route:
+        // ObjectARX defines modes 4/5
+        // as VisualStyle/RenderSettings and null handles for modes 0-3.
+        if (viewport->m_sunHandle != 0
+            && std::find(resolvedSunHandles.begin(),
+                         resolvedSunHandles.end(),
+                         viewport->m_sunHandle)
+                == resolvedSunHandles.end())
+            return reject("VIEWPORT 361 sun handle has no validated hard-owner closure");
+        const bool extendedShadePlot = targetVersion > DRW::AC1018;
+        const int maximumShadePlotMode = extendedShadePlot ? 5 : 3;
+        const bool usesShadePlotTarget =
+            viewport->shadePlotMode == 4 || viewport->shadePlotMode == 5;
+        if (viewport->shadePlotMode < 0
+            || viewport->shadePlotMode > maximumShadePlotMode
+            || usesShadePlotTarget != (viewport->shadePlotHandle != 0))
+            return reject("VIEWPORT 170/333 shade mode and optional handle are inconsistent with the target version");
+        if (viewport->namedUcsHandle != 0
+            && ucsByHandle.count(viewport->namedUcsHandle) != 1u)
+            return reject("VIEWPORT 345 named-UCS handle does not resolve uniquely to a UCS record");
+        if (viewport->baseUcsHandle != 0
+            && (viewport->ucsOrthographicType == 0
+                || ucsByHandle.count(viewport->baseUcsHandle) != 1u))
+            return reject("VIEWPORT 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
+        for (const std::uint32_t frozenLayerHandle :
+             viewport->frozenLayerHandles) {
+            const auto layer = layerHandleCounts.find(frozenLayerHandle);
+            if (frozenLayerHandle == 0 || layer == layerHandleCounts.end()
+                || layer->second != 1u)
+                return reject("VIEWPORT 331 frozen-layer handle does not resolve uniquely to a LAYER record");
+        }
+        for (const DRW_Viewport::LayerOverrideReference& reference :
+                viewport->layerOverrideReferences) {
+            if ((reference.groupCode != 335
+                 && reference.groupCode != 343
+                 && reference.groupCode != 344)
+                || reference.handle == 0u
+                || reference.handle == DRW::NoHandle
+                || reference.handle
+                    > std::numeric_limits<std::uint32_t>::max())
+                return reject("VIEWPORT layer-override reference has an unsupported code or handle width");
+            const std::uint32_t handle =
+                static_cast<std::uint32_t>(reference.handle);
+            const auto target = entitiesByHandle.find(handle);
+            if (target == entitiesByHandle.end()
+                || ambiguousEntityHandles.count(handle) != 0
+                || dynamic_cast<const DRW_Viewport*>(target->second)
+                    == nullptr)
+                return reject("VIEWPORT layer-override reference does not resolve uniquely to a VIEWPORT entity");
+        }
+
+        const bool nonRectangular =
+            (viewport->statusFlags & nonRectangularClipFlag) != 0;
+        if (viewport->clipBoundaryHandle == 0) {
+            if (nonRectangular)
+                return reject("non-rectangular VIEWPORT has no 340 clipping-boundary entity");
+            continue;
+        }
+        if (!nonRectangular)
+            return reject("VIEWPORT 340 clipping-boundary entity requires the non-rectangular clipping flag");
+        const auto boundary =
+            entitiesByHandle.find(viewport->clipBoundaryHandle);
+        if (boundary == entitiesByHandle.end()
+            || ambiguousEntityHandles.count(viewport->clipBoundaryHandle) != 0
+            || boundary->second == viewport)
+            return reject("VIEWPORT 340 clipping-boundary handle does not resolve uniquely to another entity");
+    }
+
+    for (const DRW_UCS& ucs : data.ucsList) {
+        if (ucs.baseUcsHandle.ref != 0
+            && ucsByHandle.count(ucs.baseUcsHandle.ref) != 1u)
+            return reject("UCS base-UCS handle does not resolve uniquely");
+    }
+    for (const DRW_Layout& layout : data.layouts) {
+        if (layout.orthoViewType < 0 || layout.orthoViewType > 6
+            || (layout.baseUcsHandle.ref != 0
+                && layout.orthoViewType == 0))
+            return reject("LAYOUT orthographic UCS fields are inconsistent");
+        const bool extendedShadePlot = targetVersion > DRW::AC1018;
+        const int maximumShadePlotMode = extendedShadePlot ? 5 : 3;
+        const bool usesShadePlotTarget = layout.shadePlotMode == 4
+            || layout.shadePlotMode == 5;
+        if (layout.shadePlotMode < 0
+            || layout.shadePlotMode > maximumShadePlotMode
+            || usesShadePlotTarget != (layout.shadePlotHandle.ref != 0))
+            return reject("LAYOUT plot-settings shade mode and optional handle are inconsistent with the target version");
+        const std::uint32_t refs[] = {
+            layout.namedUcsHandle.ref, layout.baseUcsHandle.ref
+        };
+        for (const std::uint32_t handle : refs) {
+            if (handle != 0 && ucsByHandle.count(handle) != 1u)
+                return reject("LAYOUT UCS handle does not resolve uniquely");
+        }
+    }
+    return true;
+}
+
 bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
                          const std::vector<std::uint32_t>& resolvedSunHandles,
                          std::vector<std::uint32_t>& resolvedLiveSectionHandles,
@@ -116,532 +668,12 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
     const auto validateUcsAndViewportTargets =
         [&data, &reject, &resolvedSunHandles,
          &resolvedLiveSectionHandles, &stagedLiveSectionHandles,
-         targetVersion](
-            std::unordered_set<std::uint32_t>* structuralHandles) {
-        std::unordered_map<std::uint32_t, const DRW_UCS*> ucsByHandle;
-        std::unordered_set<std::string> ucsNames;
-        for (const DRW_UCS& ucs : data.ucsList) {
-            const std::string key = layoutSymbolKey(ucs.name);
-            if (ucs.handle == 0 || ucs.handle == DRW::NoHandle
-                || ucs.namedUcsHandle.ref != 0 || key.empty()
-                || !ucsNames.insert(key).second
-                || !ucsByHandle.emplace(ucs.handle, &ucs).second
-                || (structuralHandles != nullptr
-                    && !structuralHandles->insert(ucs.handle).second))
-                return reject("UCS record handle/name identity is invalid");
-        }
-
-        const auto resolvesUcs = [&ucsByHandle](std::uint32_t handle) {
-            return handle == 0 || ucsByHandle.count(handle) == 1u;
+         targetVersion](std::unordered_set<std::uint32_t>* structuralHandles) {
+            return validateLayoutUcsAndViewportTargets(
+                data, reject, targetVersion, resolvedSunHandles,
+                resolvedLiveSectionHandles, stagedLiveSectionHandles,
+                structuralHandles);
         };
-        for (const DRW_Vport& vport : data.VPorts) {
-            if (vport.ucsOrthoType < 0 || vport.ucsOrthoType > 6)
-                return reject("VPORT orthographic UCS type is outside the documented range");
-            if ((vport.namedUcsHandle != 0 || vport.baseUcsHandle != 0)
-                && targetVersion <= DRW::AC1014)
-                return reject("VPORT 345/346 UCS references require an R2000+ DXF target");
-            if (!resolvesUcs(vport.namedUcsHandle))
-                return reject("VPORT 345 named-UCS handle does not resolve uniquely to a UCS record");
-            if (vport.baseUcsHandle != 0
-                && (vport.ucsOrthoType == 0
-                    || !resolvesUcs(vport.baseUcsHandle)))
-                return reject("VPORT 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
-        }
-        for (const DRW_View& view : data.views) {
-            if (view.m_sunHandle != 0
-                && std::find(resolvedSunHandles.begin(),
-                             resolvedSunHandles.end(), view.m_sunHandle)
-                    == resolvedSunHandles.end())
-                return reject("VIEW 361 sun handle has no validated hard-owner closure");
-            const bool hasUcsReferences = view.namedUCS_ID != 0
-                || view.baseUCS_ID != 0;
-            if ((!view.hasUCS && hasUcsReferences)
-                || (view.hasUCS
-                    && (view.ucsOrthoType < 0 || view.ucsOrthoType > 6)))
-                return reject("VIEW UCS flag and orthographic UCS fields are inconsistent");
-            if (view.hasUCS && targetVersion <= DRW::AC1009)
-                return reject("VIEW UCS state is unavailable for a pre-R13 DXF target");
-            if (!resolvesUcs(view.namedUCS_ID))
-                return reject("VIEW 345 named-UCS handle does not resolve uniquely to a UCS record");
-            if (view.baseUCS_ID != 0
-                && (view.ucsOrthoType == 0
-                    || !resolvesUcs(view.baseUCS_ID)))
-                return reject("VIEW 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
-        }
-
-        std::unordered_set<std::uint32_t> entityHandles;
-        std::unordered_map<std::uint32_t, const DRW_Entity*> entitiesByHandle;
-        std::unordered_set<std::uint32_t> ambiguousEntityHandles;
-        std::unordered_set<std::uint32_t> mainContainerEntityHandles;
-        std::vector<const DRW_Viewport*> viewports;
-        const auto collectEntityHandles = [&entityHandles, &entitiesByHandle,
-                &ambiguousEntityHandles, &mainContainerEntityHandles,
-                &viewports](const std::list<DRW_Entity*>& entities,
-                            bool mainContainer) {
-            for (const DRW_Entity* entity : entities) {
-                if (entity == nullptr)
-                    continue;
-                if (entity->eType == DRW::VIEWPORT) {
-                    const auto* viewport =
-                        dynamic_cast<const DRW_Viewport*>(entity);
-                    if (viewport == nullptr)
-                        return false;
-                    viewports.push_back(viewport);
-                }
-                if (entity->handle == 0 || entity->handle == DRW::NoHandle)
-                    continue;
-                entityHandles.insert(entity->handle);
-                if (mainContainer)
-                    mainContainerEntityHandles.insert(entity->handle);
-                if (!entitiesByHandle.emplace(entity->handle, entity).second)
-                    ambiguousEntityHandles.insert(entity->handle);
-            }
-            return true;
-        };
-        if (data.mBlock != nullptr
-            && !collectEntityHandles(data.mBlock->ent, true))
-            return reject("VIEWPORT entity type does not match its payload");
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (block != nullptr
-                && !collectEntityHandles(block->ent, false))
-                return reject("VIEWPORT entity type does not match its payload");
-        }
-
-        if (!data.sectionRecords.empty()
-            && targetVersion < DRW::AC1021)
-            return reject(
-                "SECTIONMANAGER/SECTIONSETTINGS output requires an AC1021+ target");
-        std::unordered_map<std::uint32_t, const DRW_Section*> sectionsByHandle;
-        std::unordered_map<std::uint32_t, const DRW_Section*> settingsByHandle;
-        std::unordered_set<std::uint32_t> sectionHandles;
-        std::unordered_set<std::uint32_t> settingsHandlesReferenced;
-        std::unordered_map<std::uint32_t, const DRW_Block_Record*>
-            sectionBlocksByHandle;
-        std::unordered_set<std::uint32_t> ambiguousSectionBlockHandles;
-        for (const DRW_Block_Record& blockRecord : data.blockRecords) {
-            if (blockRecord.handle == 0u
-                || blockRecord.handle == DRW::NoHandle)
-                continue;
-            if (!sectionBlocksByHandle.emplace(
-                    blockRecord.handle, &blockRecord).second)
-                ambiguousSectionBlockHandles.insert(blockRecord.handle);
-        }
-        for (const DRW_Section& section : data.sectionRecords) {
-            if (section.handle == 0u || section.handle == DRW::NoHandle
-                || (section.m_kind != DRW_Section::Manager
-                    && section.m_kind != DRW_Section::Settings)
-                || section.hasDwgRawData()
-                || section.m_destinationFileHandle != 0u
-                || section.parentHandle == 0u
-                || section.parentHandle == DRW::NoHandle
-                || !section.reactorHandles.empty()
-                || section.xDictHandle != 0u
-                || !section.appData.empty() || !section.extData.empty()
-                || !section.pendingAppIdResolutions.empty()
-                || !section.pendingLayerRefResolutions.empty()
-                || !sectionHandles.insert(section.handle).second
-                || entityHandles.count(section.handle) != 0u
-                || sectionBlocksByHandle.count(section.handle) != 0u
-                || ucsByHandle.count(section.handle) != 0u
-                || section.handle == DRW::DwgNamedObjectsDictionaryHandle
-                || (data.hasNamedObjectDictionary
-                    && section.handle == data.namedObjectDictionary.handle))
-                return reject(
-                    "SECTIONMANAGER/SECTIONSETTINGS identity or unmodeled common data is invalid");
-            if (section.parentHandle != 0u
-                && section.parentHandle
-                    != DRW::DwgNamedObjectsDictionaryHandle
-                && (!data.hasNamedObjectDictionary
-                    || section.parentHandle
-                        != data.namedObjectDictionary.handle)) {
-                const auto owner = entitiesByHandle.find(
-                    section.parentHandle);
-                const auto* ownerSection = owner == entitiesByHandle.end()
-                    ? nullptr
-                    : dynamic_cast<const DRW_SectionObject*>(owner->second);
-                if (section.m_kind != DRW_Section::Settings
-                    || owner == entitiesByHandle.end()
-                    || ambiguousEntityHandles.count(section.parentHandle) != 0u
-                    || ownerSection == nullptr
-                    || ownerSection->eType != DRW::SECTION
-                    || ownerSection->handle != section.parentHandle
-                    || ownerSection->m_sectionSettingsHandle
-                        != section.handle)
-                    return reject(
-                        "SECTIONMANAGER/SECTIONSETTINGS common owner is outside the closed NOD or reciprocal SECTIONOBJECT profile");
-            }
-            if (section.m_kind == DRW_Section::Manager) {
-                if (section.m_sourceHandle != 0u
-                    || section.m_destinationBlockHandle != 0u
-                    || !section.m_destinationFile.empty()
-                    || !section.m_types.empty()
-                    || section.m_classVersion != 0
-                    || section.m_sectionType != 0
-                    || section.m_generationOptions != 0
-                    || section.m_currentType != 0
-                    || section.m_typeCount != 0
-                    || section.m_sectionCount < 0
-                    || section.m_sectionCount > DRW_Section::kMaxSectionCount
-                    || section.m_sectionHandles.size()
-                        != static_cast<std::size_t>(section.m_sectionCount))
-                    return reject(
-                        "SECTIONMANAGER count does not match its bounded section list");
-                std::unordered_set<std::uint32_t> members;
-                for (const std::uint32_t handle : section.m_sectionHandles) {
-                    const auto target = entitiesByHandle.find(handle);
-                    const auto* sectionEntity =
-                        target == entitiesByHandle.end() ? nullptr
-                        : dynamic_cast<const DRW_SectionObject*>(
-                              target->second);
-                    if (handle == 0u || handle == DRW::NoHandle
-                        || !members.insert(handle).second
-                        || target == entitiesByHandle.end()
-                        || ambiguousEntityHandles.count(handle) != 0u
-                        || sectionEntity == nullptr
-                        || sectionEntity->eType != DRW::SECTION)
-                        return reject(
-                            "SECTIONMANAGER member does not resolve uniquely to a SECTIONOBJECT entity");
-                }
-            } else {
-                if (section.m_isLive || section.m_sectionCount != 0
-                    || !section.m_sectionHandles.empty()
-                    || section.m_types.size()
-                        > static_cast<std::size_t>(
-                              DRW_Section::kMaxSectionTypeCount)
-                    || (!section.m_types.empty()
-                        && (section.m_typeCount < 0
-                            || section.m_typeCount
-                                != static_cast<std::int32_t>(
-                                    section.m_types.size()))))
-                    return reject(
-                        "SECTIONSETTINGS type count is outside its modeled profile");
-                if (section.m_types.empty()) {
-                    if (section.m_sourceHandle != 0u
-                        || !section.m_destinationFile.empty()
-                        || section.m_currentType != section.m_classVersion
-                        || section.m_typeCount != section.m_sectionType)
-                        return reject(
-                            "flat SECTIONSETTINGS contains an unrepresented source field or inconsistent legacy mirrors");
-                } else {
-                    const DRW_SectionTypeSettings& firstType =
-                        section.m_types.front();
-                    const std::uint32_t firstSourceHandle =
-                        firstType.m_sourceHandles.empty()
-                            ? 0u : firstType.m_sourceHandles.front();
-                    if (section.m_classVersion != section.m_currentType
-                        || section.m_sectionType
-                            != static_cast<std::int32_t>(
-                                section.m_types.size())
-                        || section.m_typeCount
-                            != static_cast<std::int32_t>(
-                                section.m_types.size())
-                        || section.m_generationOptions != 0
-                        || section.m_sourceHandle != firstSourceHandle
-                        || section.m_destinationBlockHandle
-                            != firstType.m_destinationBlockHandle
-                        || (!section.m_destinationFile.empty()
-                            && section.m_destinationFile
-                                != firstType.m_destinationFile))
-                        return reject(
-                            "SECTIONSETTINGS legacy mirrors disagree with the first nested type");
-                }
-                for (const DRW_SectionTypeSettings& type : section.m_types) {
-                    if (type.m_numSources < 0
-                        || type.m_numSources
-                            > DRW_Section::kMaxSectionSourceCount
-                        || type.m_sourceHandles.size()
-                            != static_cast<std::size_t>(type.m_numSources)
-                        || type.m_numGeometrySettings < 0
-                        || type.m_numGeometrySettings
-                            > DRW_Section::kMaxSectionGeometryCount
-                        || type.m_geometry.size()
-                            != static_cast<std::size_t>(
-                                type.m_numGeometrySettings))
-                        return reject(
-                            "SECTIONSETTINGS nested source/geometry counts are inconsistent");
-                    std::unordered_set<std::uint32_t> sources;
-                    for (const std::uint32_t handle : type.m_sourceHandles) {
-                        const auto target = entitiesByHandle.find(handle);
-                        if (handle == 0u || handle == DRW::NoHandle
-                            || !sources.insert(handle).second
-                            || target == entitiesByHandle.end()
-                            || ambiguousEntityHandles.count(handle) != 0u)
-                            return reject(
-                                "SECTIONSETTINGS source handle does not resolve uniquely to an entity");
-                    }
-                    if (type.m_destinationBlockHandle != 0u) {
-                        const std::uint32_t handle =
-                            type.m_destinationBlockHandle;
-                        if (handle == DRW::NoHandle
-                            || sectionBlocksByHandle.count(handle) != 1u
-                            || ambiguousSectionBlockHandles.count(handle)
-                                != 0u)
-                            return reject(
-                                "SECTIONSETTINGS destination does not resolve uniquely to a BLOCK_RECORD");
-                    }
-                }
-                if (section.m_types.empty()
-                    && section.m_destinationBlockHandle != 0u) {
-                    const std::uint32_t handle =
-                        section.m_destinationBlockHandle;
-                    if (handle == DRW::NoHandle
-                        || sectionBlocksByHandle.count(handle) != 1u
-                        || ambiguousSectionBlockHandles.count(handle) != 0u)
-                        return reject(
-                            "flat SECTIONSETTINGS destination does not resolve uniquely to a BLOCK_RECORD");
-                }
-            }
-            if (!sectionsByHandle.emplace(section.handle, &section).second)
-                return reject("SECTION record identity is duplicated");
-            if (section.m_kind == DRW_Section::Settings
-                && !settingsByHandle.emplace(section.handle, &section).second)
-                return reject("SECTIONSETTINGS identity is duplicated");
-        }
-        if (!data.hasUnchangedRawSectionRecords())
-            return reject(
-                "raw SECTION source carrier changed since import");
-        if (data.rawSectionRecords.size() > data.sectionRecords.size())
-            return reject(
-                "raw SECTION record has no typed callback companion");
-        std::unordered_set<std::uint32_t> rawSectionHandles;
-        for (const DRW_RawDxfObject& raw : data.rawSectionRecords) {
-            const auto typed = sectionsByHandle.find(raw.handle);
-            if (raw.handle == 0u || raw.handle == DRW::NoHandle
-                || typed == sectionsByHandle.end()
-                || !rawSectionHandles.insert(raw.handle).second
-                || raw.parentHandle
-                    != typed->second->parentHandle
-                || !sectionRawRecordHasOnlyModeledFields(
-                    raw, typed->second->m_kind))
-                return reject(
-                    "SECTION source record has an unmatched typed callback or unmodeled DXF fields");
-        }
-        for (const auto& entity : entitiesByHandle) {
-            const auto* section = dynamic_cast<const DRW_SectionObject*>(
-                entity.second);
-            if (section == nullptr)
-                continue;
-            if (section->eType != DRW::SECTION)
-                return reject(
-                    "SECTIONOBJECT runtime type does not match its entity tag");
-            if (section->m_sectionSettingsHandle != 0u) {
-                const std::uint32_t settingsHandle =
-                    section->m_sectionSettingsHandle;
-                const auto settings = settingsByHandle.find(settingsHandle);
-                if (settingsHandle == DRW::NoHandle
-                    || settings == settingsByHandle.end())
-                    return reject(
-                        "SECTIONOBJECT group-360 does not resolve uniquely to SECTIONSETTINGS");
-                settingsHandlesReferenced.insert(settingsHandle);
-            }
-        }
-        for (const auto& settings : settingsByHandle) {
-            if (settingsHandlesReferenced.count(settings.first) == 0u)
-                return reject(
-                    "SECTIONSETTINGS record has no retained SECTIONOBJECT group-360 owner");
-        }
-        std::unordered_set<std::uint32_t> uniqueLiveSectionTargets;
-        for (const DRW_View& view : data.views) {
-            const std::uint32_t sourceHandle = view.m_liveSectionHandle;
-            if (sourceHandle == 0u)
-                continue;
-            if (targetVersion < DRW::AC1021)
-                return reject(
-                    "VIEW code-334 LiveSection requires an AC1021+ target");
-            const auto target = entitiesByHandle.find(sourceHandle);
-            const auto* section = target == entitiesByHandle.end()
-                ? nullptr
-                : dynamic_cast<const DRW_SectionObject*>(target->second);
-            if (target == entitiesByHandle.end()
-                || ambiguousEntityHandles.count(sourceHandle) != 0u
-                || section == nullptr || section->eType != DRW::SECTION
-                || section->handle != sourceHandle)
-                return reject(
-                    "VIEW code-334 LiveSection does not resolve uniquely to a SECTIONOBJECT entity");
-            if (uniqueLiveSectionTargets.insert(sourceHandle).second)
-                stagedLiveSectionHandles.push_back(sourceHandle);
-        }
-        std::sort(stagedLiveSectionHandles.begin(),
-                  stagedLiveSectionHandles.end());
-        resolvedLiveSectionHandles = stagedLiveSectionHandles;
-
-        if (data.sourceFormat == dx_source_format::DWG) {
-            std::unordered_map<std::uint32_t, const DRW_Block_Record*>
-                recordsByHandle;
-            std::unordered_set<std::uint32_t> ambiguousRecordHandles;
-            std::unordered_map<std::string, std::uint32_t> recordsByName;
-            std::unordered_set<std::string> ambiguousRecordNames;
-            for (const DRW_Block_Record& record : data.blockRecords) {
-                if (record.handle == 0 || record.handle == DRW::NoHandle
-                    || record.name.empty())
-                    continue;
-                if (!recordsByHandle.emplace(record.handle, &record).second)
-                    ambiguousRecordHandles.insert(record.handle);
-                const std::string key = layoutSymbolKey(record.name);
-                if (!recordsByName.emplace(key, record.handle).second)
-                    ambiguousRecordNames.insert(key);
-            }
-            std::unordered_set<std::uint32_t> layoutHandles;
-            std::unordered_set<std::uint32_t> assignedViewportHandles;
-            for (const DRW_Layout& layout : data.layouts) {
-                if (layout.viewportCount < 0
-                    || layout.viewportCount > DRW_Layout::kMaxViewportCount
-                    || layout.viewportHandles.size()
-                        != static_cast<std::size_t>(layout.viewportCount))
-                    return reject("DWG LAYOUT viewport count does not match its bounded handle list");
-                if (layout.viewportHandles.empty())
-                    continue;
-                const std::uint32_t ownerHandle =
-                    layout.paperSpaceBlockRecordHandle.ref;
-                const auto owner = recordsByHandle.find(ownerHandle);
-                if (layout.handle == 0 || layout.handle == DRW::NoHandle
-                    || ownerHandle == 0 || owner == recordsByHandle.end()
-                    || ambiguousRecordHandles.count(ownerHandle) != 0
-                    || owner->second->layoutHandle != layout.handle
-                    || !layoutHandles.insert(layout.handle).second)
-                    return reject("DWG LAYOUT viewport list has no unique reciprocal paper-space BLOCK_RECORD owner");
-                std::unordered_set<std::uint32_t> listHandles;
-                for (const std::uint32_t handle : layout.viewportHandles) {
-                    const auto target = entitiesByHandle.find(handle);
-                    const auto* viewport = target == entitiesByHandle.end()
-                        ? nullptr
-                        : dynamic_cast<const DRW_Viewport*>(target->second);
-                    if (handle == 0 || handle == DRW::NoHandle
-                        || !listHandles.insert(handle).second
-                        || !assignedViewportHandles.insert(handle).second
-                        || target == entitiesByHandle.end()
-                        || ambiguousEntityHandles.count(handle) != 0
-                        || viewport == nullptr
-                        || viewport->space != DRW::PaperSpace)
-                        return reject("DWG LAYOUT viewport list contains a missing, duplicate, or non-VIEWPORT target");
-                    const bool explicitOwner =
-                        viewport->parentHandle == ownerHandle;
-                    // The LAYOUT list and its reciprocal BLOCK_RECORD link
-                    // are the owner evidence for deferred paper-space
-                    // VIEWPORTs delivered through ENTITIES. There may be
-                    // several *PAPER_SPACE<n> records, so the canonical name
-                    // cannot identify this layout's owner.
-                    const bool implicitListedOwner =
-                        viewport->parentHandle == 0
-                        && mainContainerEntityHandles.count(handle) == 1u;
-                    if (!explicitOwner && !implicitListedOwner)
-                        return reject("DWG LAYOUT viewport-list target has a conflicting paper-space owner");
-                }
-            }
-        }
-        for (const auto& ucs : ucsByHandle) {
-            if (entityHandles.count(ucs.first) != 0)
-                return reject("UCS handle collides with an entity handle");
-        }
-
-        std::unordered_map<std::uint32_t, std::size_t> layerHandleCounts;
-        for (const DRW_Layer& layer : data.layers) {
-            if (layer.handle != 0 && layer.handle != DRW::NoHandle)
-                ++layerHandleCounts[layer.handle];
-        }
-        constexpr int nonRectangularClipFlag = 0x10000;
-        for (const DRW_Viewport* viewport : viewports) {
-            if (viewport->ucsOrthographicType < 0
-                || viewport->ucsOrthographicType > 6)
-                return reject("VIEWPORT orthographic UCS type is outside the documented range");
-            // Background records and consumer references are validated by
-            // the rooted graph preflight after layout identity checks. SUN
-            // ownership is still closed. Shade plot has a separate typed route:
-            // ObjectARX defines modes 4/5
-            // as VisualStyle/RenderSettings and null handles for modes 0-3.
-            if (viewport->m_sunHandle != 0
-                && std::find(resolvedSunHandles.begin(),
-                             resolvedSunHandles.end(),
-                             viewport->m_sunHandle)
-                    == resolvedSunHandles.end())
-                return reject("VIEWPORT 361 sun handle has no validated hard-owner closure");
-            const bool extendedShadePlot = targetVersion > DRW::AC1018;
-            const int maximumShadePlotMode = extendedShadePlot ? 5 : 3;
-            const bool usesShadePlotTarget =
-                viewport->shadePlotMode == 4 || viewport->shadePlotMode == 5;
-            if (viewport->shadePlotMode < 0
-                || viewport->shadePlotMode > maximumShadePlotMode
-                || usesShadePlotTarget != (viewport->shadePlotHandle != 0))
-                return reject("VIEWPORT 170/333 shade mode and optional handle are inconsistent with the target version");
-            if (viewport->namedUcsHandle != 0
-                && ucsByHandle.count(viewport->namedUcsHandle) != 1u)
-                return reject("VIEWPORT 345 named-UCS handle does not resolve uniquely to a UCS record");
-            if (viewport->baseUcsHandle != 0
-                && (viewport->ucsOrthographicType == 0
-                    || ucsByHandle.count(viewport->baseUcsHandle) != 1u))
-                return reject("VIEWPORT 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
-            for (const std::uint32_t frozenLayerHandle :
-                 viewport->frozenLayerHandles) {
-                const auto layer = layerHandleCounts.find(frozenLayerHandle);
-                if (frozenLayerHandle == 0 || layer == layerHandleCounts.end()
-                    || layer->second != 1u)
-                    return reject("VIEWPORT 331 frozen-layer handle does not resolve uniquely to a LAYER record");
-            }
-            for (const DRW_Viewport::LayerOverrideReference& reference :
-                    viewport->layerOverrideReferences) {
-                if ((reference.groupCode != 335
-                     && reference.groupCode != 343
-                     && reference.groupCode != 344)
-                    || reference.handle == 0u
-                    || reference.handle == DRW::NoHandle
-                    || reference.handle
-                        > std::numeric_limits<std::uint32_t>::max())
-                    return reject("VIEWPORT layer-override reference has an unsupported code or handle width");
-                const std::uint32_t handle =
-                    static_cast<std::uint32_t>(reference.handle);
-                const auto target = entitiesByHandle.find(handle);
-                if (target == entitiesByHandle.end()
-                    || ambiguousEntityHandles.count(handle) != 0
-                    || dynamic_cast<const DRW_Viewport*>(target->second)
-                        == nullptr)
-                    return reject("VIEWPORT layer-override reference does not resolve uniquely to a VIEWPORT entity");
-            }
-
-            const bool nonRectangular =
-                (viewport->statusFlags & nonRectangularClipFlag) != 0;
-            if (viewport->clipBoundaryHandle == 0) {
-                if (nonRectangular)
-                    return reject("non-rectangular VIEWPORT has no 340 clipping-boundary entity");
-                continue;
-            }
-            if (!nonRectangular)
-                return reject("VIEWPORT 340 clipping-boundary entity requires the non-rectangular clipping flag");
-            const auto boundary =
-                entitiesByHandle.find(viewport->clipBoundaryHandle);
-            if (boundary == entitiesByHandle.end()
-                || ambiguousEntityHandles.count(viewport->clipBoundaryHandle) != 0
-                || boundary->second == viewport)
-                return reject("VIEWPORT 340 clipping-boundary handle does not resolve uniquely to another entity");
-        }
-
-        for (const DRW_UCS& ucs : data.ucsList) {
-            if (ucs.baseUcsHandle.ref != 0
-                && ucsByHandle.count(ucs.baseUcsHandle.ref) != 1u)
-                return reject("UCS base-UCS handle does not resolve uniquely");
-        }
-        for (const DRW_Layout& layout : data.layouts) {
-            if (layout.orthoViewType < 0 || layout.orthoViewType > 6
-                || (layout.baseUcsHandle.ref != 0
-                    && layout.orthoViewType == 0))
-                return reject("LAYOUT orthographic UCS fields are inconsistent");
-            const bool extendedShadePlot = targetVersion > DRW::AC1018;
-            const int maximumShadePlotMode = extendedShadePlot ? 5 : 3;
-            const bool usesShadePlotTarget = layout.shadePlotMode == 4
-                || layout.shadePlotMode == 5;
-            if (layout.shadePlotMode < 0
-                || layout.shadePlotMode > maximumShadePlotMode
-                || usesShadePlotTarget != (layout.shadePlotHandle.ref != 0))
-                return reject("LAYOUT plot-settings shade mode and optional handle are inconsistent with the target version");
-            const std::uint32_t refs[] = {
-                layout.namedUcsHandle.ref, layout.baseUcsHandle.ref
-            };
-            for (const std::uint32_t handle : refs) {
-                if (handle != 0 && ucsByHandle.count(handle) != 1u)
-                    return reject("LAYOUT UCS handle does not resolve uniquely");
-            }
-        }
-        return true;
-    };
     // DWG space ownership is encoded through DWG header/control references,
     // not the DXF NOD/ACAD_LAYOUT dictionary. Keep that route on its own
     // decoder/adapter lane unless it explicitly supplies the DXF graph.
