@@ -1,28 +1,12 @@
 namespace {
 
-bool finishSectionViewStyleGroups(
+bool updateSectionHatchAngleGroups(
         DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
         std::array<bool, SectionFieldCount>& seen, bool sawSectionSubclass,
         std::size_t hatchAngleCount,
         const std::vector<std::size_t>& hatchAngleGroupIndices,
         std::size_t hatchAngleTotalGroupIndex,
         std::int64_t sourceHatchAngleTotal, bool hasHatchAngleTotal) {
-    const auto decimalText = [](std::int64_t value) {
-        std::array<char, 32> text{};
-        const auto result = std::to_chars(text.data(), text.data() + text.size(),
-                                          value);
-        return result.ec == std::errc{}
-            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
-            : UTF8STRING();
-    };
-    const auto handleText = [](std::uint32_t value) {
-        std::array<char, 9> text{};
-        const auto result = std::to_chars(text.data(), text.data() + text.size(),
-                                          value, 16);
-        return result.ec == std::errc{}
-            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
-            : UTF8STRING();
-    };
     const std::size_t desiredHatchAngleCount = style.m_hatchAngles.size();
     if (desiredHatchAngleCount != 0u && !hasHatchAngleTotal
         && hatchAngleCount == 0u) {
@@ -169,6 +153,410 @@ bool finishSectionViewStyleGroups(
             ++insertAt;
         }
     }
+    return true;
+}
+
+bool insertSectionHatchGroups(
+        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        const std::array<bool, SectionFieldCount>& seen,
+        bool insertHatchColor, bool insertHatchBackgroundColor,
+        bool insertHatchScale, bool insertHatchTransparency,
+        bool insertUnknownB1, bool insertUnknownB2) {
+    const auto missing = [&seen](SectionField field) {
+        return !seen[static_cast<std::size_t>(field)];
+    };
+    const auto insertGroup4Color = [&raw, &style](
+            std::size_t index, int scalar) {
+        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
+        if (color < std::numeric_limits<std::int16_t>::min()
+            || color > std::numeric_limits<std::int16_t>::max())
+            return false;
+        const UTF8STRING lexeme = std::to_string(color);
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
+            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
+    };
+    if (insertHatchColor && !insertGroup4Color(5u, style.m_hatchColor))
+        return false;
+    if (insertHatchBackgroundColor) {
+        if (missing(HatchColor) && !insertHatchColor
+            && !insertGroup4Color(5u, style.m_hatchColor))
+            return false;
+        if (!insertGroup4Color(6u, style.m_hatchBackgroundColor))
+            return false;
+    }
+    if (insertHatchScale) {
+        if (!std::isfinite(style.m_hatchScale)
+            || raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs
+            || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
+            return false;
+
+        std::size_t sectionBegin = raw.groups.size();
+        std::size_t sectionEnd = raw.groups.size();
+        for (std::size_t index = 0; index < raw.groups.size(); ++index) {
+            const DRW_Variant& group = raw.groups[index];
+            if (group.code() != 100 || group.type() != DRW_Variant::STRING
+                || group.c_str() == nullptr)
+                continue;
+            if (sectionBegin != raw.groups.size()) {
+                sectionEnd = index;
+                break;
+            }
+            if (std::string_view(group.c_str()) == "AcDbSectionViewStyle")
+                sectionBegin = index + 1u;
+        }
+        if (sectionBegin == raw.groups.size())
+            return false;
+
+        std::size_t group4Marker = raw.groups.size();
+        for (std::size_t index = sectionBegin; index < sectionEnd; ++index) {
+            const DRW_Variant& group = raw.groups[index];
+            if (group.code() != 71)
+                continue;
+            if (group.type() != DRW_Variant::INTEGER)
+                return false;
+            if (group.i_val() == 4) {
+                if (group4Marker != raw.groups.size())
+                    return false;
+                group4Marker = index;
+            }
+        }
+        if (group4Marker == raw.groups.size()) {
+            std::array<char, 64> text{};
+            const auto encoded = std::to_chars(
+                text.data(), text.data() + text.size(), style.m_hatchScale,
+                std::chars_format::general,
+                std::numeric_limits<double>::max_digits10);
+            if (encoded.ec != std::errc{})
+                return false;
+            const UTF8STRING lexeme(text.data(),
+                static_cast<std::size_t>(encoded.ptr - text.data()));
+            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
+                    DRW_Variant(40, style.m_hatchScale), lexeme))
+                return false;
+        } else {
+            std::size_t insertAt = sectionEnd;
+            for (std::size_t index = group4Marker + 1u;
+                 index < sectionEnd; ++index) {
+                const int code = raw.groups[index].code();
+                if (code == 71 || code == 40 || code == 90 || code == 290) {
+                    insertAt = index;
+                    break;
+                }
+            }
+            std::array<char, 64> text{};
+            const auto encoded = std::to_chars(
+                text.data(), text.data() + text.size(), style.m_hatchScale,
+                std::chars_format::general,
+                std::numeric_limits<double>::max_digits10);
+            if (encoded.ec != std::errc{})
+                return false;
+            const UTF8STRING lexeme(text.data(),
+                static_cast<std::size_t>(encoded.ptr - text.data()));
+            raw.groups.insert(raw.groups.begin()
+                    + static_cast<std::ptrdiff_t>(insertAt),
+                DRW_Variant(40, style.m_hatchScale));
+            if (raw.hasRawValues) {
+                const bool hasAsciiLexemes = std::any_of(
+                    raw.rawValues.begin(), raw.rawValues.end(),
+                    [](const UTF8STRING& value) { return !value.empty(); });
+                raw.rawValues.insert(raw.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(insertAt),
+                    hasAsciiLexemes ? lexeme : UTF8STRING());
+                if (raw.rawValues.size() != raw.groups.size())
+                    return false;
+            }
+        }
+    }
+    if (insertHatchTransparency) {
+        if (raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs
+            || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
+            return false;
+
+        std::size_t sectionBegin = raw.groups.size();
+        std::size_t sectionEnd = raw.groups.size();
+        for (std::size_t index = 0; index < raw.groups.size(); ++index) {
+            const DRW_Variant& group = raw.groups[index];
+            if (group.code() != 100 || group.type() != DRW_Variant::STRING
+                || group.c_str() == nullptr)
+                continue;
+            if (sectionBegin != raw.groups.size()) {
+                sectionEnd = index;
+                break;
+            }
+            if (std::string_view(group.c_str()) == "AcDbSectionViewStyle")
+                sectionBegin = index + 1u;
+        }
+        if (sectionBegin == raw.groups.size())
+            return false;
+
+        std::size_t group4Marker = raw.groups.size();
+        for (std::size_t index = sectionBegin; index < sectionEnd; ++index) {
+            const DRW_Variant& group = raw.groups[index];
+            if (group.code() != 71)
+                continue;
+            if (group.type() != DRW_Variant::INTEGER)
+                return false;
+            if (group.i_val() == 4) {
+                if (group4Marker != raw.groups.size())
+                    return false;
+                group4Marker = index;
+            }
+        }
+
+        const UTF8STRING lexeme = std::to_string(style.m_hatchTransparency);
+        const DRW_Variant transparency(90, style.m_hatchTransparency);
+        if (group4Marker == raw.groups.size()) {
+            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
+                    transparency, lexeme))
+                return false;
+        } else {
+            std::size_t insertAt = sectionEnd;
+            for (std::size_t index = group4Marker + 1u;
+                 index < sectionEnd; ++index) {
+                const int code = raw.groups[index].code();
+                if (code == 71 || code == 90 || code == 290) {
+                    insertAt = index;
+                    break;
+                }
+            }
+            const bool hasAsciiLexemes = raw.hasRawValues
+                && std::any_of(raw.rawValues.begin(), raw.rawValues.end(),
+                    [](const UTF8STRING& value) { return !value.empty(); });
+            raw.groups.insert(raw.groups.begin()
+                    + static_cast<std::ptrdiff_t>(insertAt),
+                transparency);
+            if (raw.hasRawValues) {
+                raw.rawValues.insert(raw.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(insertAt),
+                    hasAsciiLexemes ? lexeme : UTF8STRING());
+                if (raw.rawValues.size() != raw.groups.size())
+                    return false;
+            }
+        }
+    }
+    const int lastMissingGroup4Boolean = insertUnknownB2 ? 1
+        : insertUnknownB1 ? 0 : -1;
+    for (int occurrence = 0; occurrence <= lastMissingGroup4Boolean;
+         ++occurrence) {
+        const SectionField field = occurrence == 0 ? UnknownB1 : UnknownB2;
+        if (missing(field)) {
+            const bool value = occurrence == 0
+                ? style.m_unknownB1 : style.m_unknownB2;
+            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
+                    DRW_Variant(290, static_cast<std::int32_t>(value)),
+                    value ? "1" : "0"))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool insertSectionPlaneAndBendGroups(
+        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        const DRW_SectionViewStyle& defaults,
+        const std::array<bool, SectionFieldCount>& seen,
+        bool insertBendLineType, bool insertPlaneLineType,
+        bool insertPlaneLineColor, bool insertBendLineColor,
+        bool insertPlaneLineWeight, bool insertBendLineWeight,
+        bool insertEndLineLength, bool insertEndLineOvershoot,
+        bool insertBendLineLength) {
+    const auto missing = [&seen](SectionField field) {
+        return !seen[static_cast<std::size_t>(field)];
+    };
+    const auto handleText = [](std::uint32_t value) {
+        std::array<char, 9> text{};
+        const auto result = std::to_chars(text.data(), text.data() + text.size(),
+                                          value, 16);
+        return result.ec == std::errc{}
+            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
+            : UTF8STRING();
+    };
+    const int lastMissingGroup2Handle = insertBendLineType ? 1
+        : insertPlaneLineType ? 0 : -1;
+    for (int occurrence = 0; occurrence <= lastMissingGroup2Handle;
+         ++occurrence) {
+        const SectionField field = occurrence == 0
+            ? PlaneLineType : BendLineType;
+        if (missing(field)) {
+            const std::uint32_t handle = occurrence == 0
+                ? style.m_planeLineTypeHandle : style.m_bendLineTypeHandle;
+            const bool defaultPlanePlaceholder = occurrence == 0
+                && !insertPlaneLineType && insertBendLineType
+                && handle == defaults.m_planeLineTypeHandle;
+            if (handle == DRW::NoHandle && !defaultPlanePlaceholder)
+                return false;
+            const UTF8STRING reference = handleText(handle);
+            if (reference.empty()
+                || !insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
+                    DRW_Variant(340, reference), reference))
+                return false;
+        }
+    }
+    const auto insertGroup2Color = [&raw, &style](
+            std::size_t index, int scalar) {
+        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
+        if (color < std::numeric_limits<std::int16_t>::min()
+            || color > std::numeric_limits<std::int16_t>::max())
+            return false;
+        const UTF8STRING lexeme = std::to_string(color);
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
+            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
+    };
+    if (insertPlaneLineColor
+        && !insertGroup2Color(2u, style.m_planeLineColor))
+        return false;
+    if (insertBendLineColor) {
+        if (missing(PlaneLineColor) && !insertPlaneLineColor
+            && !insertGroup2Color(2u, style.m_planeLineColor))
+            return false;
+        if (!insertGroup2Color(3u, style.m_bendLineColor))
+            return false;
+    }
+    const auto insertGroup2Long = [&raw](std::int32_t value) {
+        const UTF8STRING lexeme = std::to_string(value);
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
+            DRW_Variant(90, value), lexeme);
+    };
+    if (insertPlaneLineWeight
+        && !insertGroup2Long(style.m_planeLineWeight))
+        return false;
+    if (insertBendLineWeight) {
+        if (missing(PlaneLineWeight) && !insertPlaneLineWeight
+            && !insertGroup2Long(style.m_planeLineWeight))
+            return false;
+        if (!insertGroup2Long(style.m_bendLineWeight))
+            return false;
+    }
+    const int lastMissingGroup2Double = insertEndLineLength ? 2
+        : insertEndLineOvershoot ? 1 : insertBendLineLength ? 0 : -1;
+    const auto insertGroup2Double = [&raw](double value) {
+        if (!std::isfinite(value))
+            return false;
+        std::array<char, 64> text{};
+        const auto encoded = std::to_chars(
+            text.data(), text.data() + text.size(), value,
+            std::chars_format::general,
+            std::numeric_limits<double>::max_digits10);
+        if (encoded.ec != std::errc{})
+            return false;
+        const UTF8STRING lexeme(text.data(),
+            static_cast<std::size_t>(encoded.ptr - text.data()));
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
+            DRW_Variant(40, value), lexeme);
+    };
+    for (int occurrence = 0; occurrence <= lastMissingGroup2Double;
+         ++occurrence) {
+        const SectionField field = occurrence == 0 ? BendLineLength
+            : occurrence == 1 ? EndLineOvershoot : EndLineLength;
+        if (missing(field)) {
+            const double value = occurrence == 0 ? style.m_bendLineLength
+                : occurrence == 1 ? style.m_endLineOvershoot
+                                  : style.m_endLineLength;
+            if (!insertGroup2Double(value))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool insertSectionIdentifierGeometryGroups(
+        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        const std::array<bool, SectionFieldCount>& seen,
+        bool insertIdentifierHeight, bool insertArrowSize,
+        bool insertArrowExtension, bool insertIdentifierOffset,
+        bool insertArrowPosition, bool insertIdentifierPosition) {
+    const auto missing = [&seen](SectionField field) {
+        return !seen[static_cast<std::size_t>(field)];
+    };
+    int lastMissingGroup1Double = -1;
+    if (insertIdentifierHeight)
+        lastMissingGroup1Double = 0;
+    if (insertArrowSize)
+        lastMissingGroup1Double = 1;
+    if (insertArrowExtension)
+        lastMissingGroup1Double = 2;
+    if (insertIdentifierOffset)
+        lastMissingGroup1Double = 3;
+    const auto insertGroup1Double = [&raw](double value) {
+        if (!std::isfinite(value))
+            return false;
+        std::array<char, 64> text{};
+        const auto encoded = std::to_chars(
+            text.data(), text.data() + text.size(), value,
+            std::chars_format::general,
+            std::numeric_limits<double>::max_digits10);
+        if (encoded.ec != std::errc{})
+            return false;
+        const UTF8STRING lexeme(text.data(),
+            static_cast<std::size_t>(encoded.ptr - text.data()));
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
+            DRW_Variant(40, value), lexeme);
+    };
+    for (int occurrence = 0; occurrence <= lastMissingGroup1Double;
+         ++occurrence) {
+        const SectionField field = occurrence == 0 ? IdentifierHeight
+            : occurrence == 1 ? ArrowSize
+            : occurrence == 2 ? ArrowExtension : IdentifierOffset;
+        if (missing(field)) {
+            const double value = occurrence == 0
+                ? style.m_identifierHeight
+                : occurrence == 1 ? style.m_arrowSymbolSize
+                : occurrence == 2
+                    ? style.m_arrowSymbolExtensionLength
+                    : style.m_identifierOffset;
+            if (!insertGroup1Double(value))
+                return false;
+        }
+    }
+    const int lastMissingGroup1Long = insertArrowPosition ? 1
+        : insertIdentifierPosition ? 0 : -1;
+    const auto insertGroup1Long = [&raw](std::int32_t value) {
+        const UTF8STRING lexeme = std::to_string(value);
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
+            DRW_Variant(90, value), lexeme);
+    };
+    for (int occurrence = 0; occurrence <= lastMissingGroup1Long;
+         ++occurrence) {
+        const SectionField field = occurrence == 0
+            ? IdentifierPosition : ArrowPosition;
+        if (missing(field)) {
+            const std::int32_t value = occurrence == 0
+                ? style.m_identifierPosition : style.m_arrowPosition;
+            if (!insertGroup1Long(value))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool finishSectionViewStyleGroups(
+        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        std::array<bool, SectionFieldCount>& seen, bool sawSectionSubclass,
+        std::size_t hatchAngleCount,
+        const std::vector<std::size_t>& hatchAngleGroupIndices,
+        std::size_t hatchAngleTotalGroupIndex,
+        std::int64_t sourceHatchAngleTotal, bool hasHatchAngleTotal) {
+    const auto decimalText = [](std::int64_t value) {
+        std::array<char, 32> text{};
+        const auto result = std::to_chars(text.data(), text.data() + text.size(),
+                                          value);
+        return result.ec == std::errc{}
+            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
+            : UTF8STRING();
+    };
+    const auto handleText = [](std::uint32_t value) {
+        std::array<char, 9> text{};
+        const auto result = std::to_chars(text.data(), text.data() + text.size(),
+                                          value, 16);
+        return result.ec == std::errc{}
+            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
+            : UTF8STRING();
+    };
+    if (!updateSectionHatchAngleGroups(raw, style, seen,
+            sawSectionSubclass, hatchAngleCount, hatchAngleGroupIndices,
+            hatchAngleTotalGroupIndex, sourceHatchAngleTotal,
+            hasHatchAngleTotal))
+        return false;
     const DRW_SectionViewStyle defaults;
     const auto missing = [&seen](SectionField field) {
         return !seen[static_cast<std::size_t>(field)];
@@ -418,189 +806,11 @@ bool finishSectionViewStyleGroups(
             && !insertRawDxfTextGroup(raw, "AcDbSectionViewStyle", 4,
                                       style.m_hatchPattern)))
         return false;
-    const auto insertGroup4Color = [&raw, &style](
-            std::size_t index, int scalar) {
-        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
-        if (color < std::numeric_limits<std::int16_t>::min()
-            || color > std::numeric_limits<std::int16_t>::max())
-            return false;
-        const UTF8STRING lexeme = std::to_string(color);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
-            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
-    };
-    if (insertHatchColor && !insertGroup4Color(5u, style.m_hatchColor))
+    if (!insertSectionHatchGroups(raw, style, seen,
+            insertHatchColor, insertHatchBackgroundColor,
+            insertHatchScale, insertHatchTransparency,
+            insertUnknownB1, insertUnknownB2))
         return false;
-    if (insertHatchBackgroundColor) {
-        if (missing(HatchColor) && !insertHatchColor
-            && !insertGroup4Color(5u, style.m_hatchColor))
-            return false;
-        if (!insertGroup4Color(6u, style.m_hatchBackgroundColor))
-            return false;
-    }
-    if (insertHatchScale) {
-        if (!std::isfinite(style.m_hatchScale)
-            || raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs
-            || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
-            return false;
-
-        std::size_t sectionBegin = raw.groups.size();
-        std::size_t sectionEnd = raw.groups.size();
-        for (std::size_t index = 0; index < raw.groups.size(); ++index) {
-            const DRW_Variant& group = raw.groups[index];
-            if (group.code() != 100 || group.type() != DRW_Variant::STRING
-                || group.c_str() == nullptr)
-                continue;
-            if (sectionBegin != raw.groups.size()) {
-                sectionEnd = index;
-                break;
-            }
-            if (std::string_view(group.c_str()) == "AcDbSectionViewStyle")
-                sectionBegin = index + 1u;
-        }
-        if (sectionBegin == raw.groups.size())
-            return false;
-
-        std::size_t group4Marker = raw.groups.size();
-        for (std::size_t index = sectionBegin; index < sectionEnd; ++index) {
-            const DRW_Variant& group = raw.groups[index];
-            if (group.code() != 71)
-                continue;
-            if (group.type() != DRW_Variant::INTEGER)
-                return false;
-            if (group.i_val() == 4) {
-                if (group4Marker != raw.groups.size())
-                    return false;
-                group4Marker = index;
-            }
-        }
-        if (group4Marker == raw.groups.size()) {
-            std::array<char, 64> text{};
-            const auto encoded = std::to_chars(
-                text.data(), text.data() + text.size(), style.m_hatchScale,
-                std::chars_format::general,
-                std::numeric_limits<double>::max_digits10);
-            if (encoded.ec != std::errc{})
-                return false;
-            const UTF8STRING lexeme(text.data(),
-                static_cast<std::size_t>(encoded.ptr - text.data()));
-            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
-                    DRW_Variant(40, style.m_hatchScale), lexeme))
-                return false;
-        } else {
-            std::size_t insertAt = sectionEnd;
-            for (std::size_t index = group4Marker + 1u;
-                 index < sectionEnd; ++index) {
-                const int code = raw.groups[index].code();
-                if (code == 71 || code == 40 || code == 90 || code == 290) {
-                    insertAt = index;
-                    break;
-                }
-            }
-            std::array<char, 64> text{};
-            const auto encoded = std::to_chars(
-                text.data(), text.data() + text.size(), style.m_hatchScale,
-                std::chars_format::general,
-                std::numeric_limits<double>::max_digits10);
-            if (encoded.ec != std::errc{})
-                return false;
-            const UTF8STRING lexeme(text.data(),
-                static_cast<std::size_t>(encoded.ptr - text.data()));
-            raw.groups.insert(raw.groups.begin()
-                    + static_cast<std::ptrdiff_t>(insertAt),
-                DRW_Variant(40, style.m_hatchScale));
-            if (raw.hasRawValues) {
-                const bool hasAsciiLexemes = std::any_of(
-                    raw.rawValues.begin(), raw.rawValues.end(),
-                    [](const UTF8STRING& value) { return !value.empty(); });
-                raw.rawValues.insert(raw.rawValues.begin()
-                        + static_cast<std::ptrdiff_t>(insertAt),
-                    hasAsciiLexemes ? lexeme : UTF8STRING());
-                if (raw.rawValues.size() != raw.groups.size())
-                    return false;
-            }
-        }
-    }
-    if (insertHatchTransparency) {
-        if (raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs
-            || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
-            return false;
-
-        std::size_t sectionBegin = raw.groups.size();
-        std::size_t sectionEnd = raw.groups.size();
-        for (std::size_t index = 0; index < raw.groups.size(); ++index) {
-            const DRW_Variant& group = raw.groups[index];
-            if (group.code() != 100 || group.type() != DRW_Variant::STRING
-                || group.c_str() == nullptr)
-                continue;
-            if (sectionBegin != raw.groups.size()) {
-                sectionEnd = index;
-                break;
-            }
-            if (std::string_view(group.c_str()) == "AcDbSectionViewStyle")
-                sectionBegin = index + 1u;
-        }
-        if (sectionBegin == raw.groups.size())
-            return false;
-
-        std::size_t group4Marker = raw.groups.size();
-        for (std::size_t index = sectionBegin; index < sectionEnd; ++index) {
-            const DRW_Variant& group = raw.groups[index];
-            if (group.code() != 71)
-                continue;
-            if (group.type() != DRW_Variant::INTEGER)
-                return false;
-            if (group.i_val() == 4) {
-                if (group4Marker != raw.groups.size())
-                    return false;
-                group4Marker = index;
-            }
-        }
-
-        const UTF8STRING lexeme = std::to_string(style.m_hatchTransparency);
-        const DRW_Variant transparency(90, style.m_hatchTransparency);
-        if (group4Marker == raw.groups.size()) {
-            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
-                    transparency, lexeme))
-                return false;
-        } else {
-            std::size_t insertAt = sectionEnd;
-            for (std::size_t index = group4Marker + 1u;
-                 index < sectionEnd; ++index) {
-                const int code = raw.groups[index].code();
-                if (code == 71 || code == 90 || code == 290) {
-                    insertAt = index;
-                    break;
-                }
-            }
-            const bool hasAsciiLexemes = raw.hasRawValues
-                && std::any_of(raw.rawValues.begin(), raw.rawValues.end(),
-                    [](const UTF8STRING& value) { return !value.empty(); });
-            raw.groups.insert(raw.groups.begin()
-                    + static_cast<std::ptrdiff_t>(insertAt),
-                transparency);
-            if (raw.hasRawValues) {
-                raw.rawValues.insert(raw.rawValues.begin()
-                        + static_cast<std::ptrdiff_t>(insertAt),
-                    hasAsciiLexemes ? lexeme : UTF8STRING());
-                if (raw.rawValues.size() != raw.groups.size())
-                    return false;
-            }
-        }
-    }
-    const int lastMissingGroup4Boolean = insertUnknownB2 ? 1
-        : insertUnknownB1 ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup4Boolean;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? UnknownB1 : UnknownB2;
-        if (missing(field)) {
-            const bool value = occurrence == 0
-                ? style.m_unknownB1 : style.m_unknownB2;
-            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
-                    DRW_Variant(290, static_cast<std::int32_t>(value)),
-                    value ? "1" : "0"))
-                return false;
-        }
-    }
     int lastMissingGroup1Handle = insertArrowEnd ? 2
         : insertArrowStart ? 1 : insertIdentifierStyle ? 0 : -1;
     for (int occurrence = 0; occurrence <= lastMissingGroup1Handle;
@@ -639,149 +849,18 @@ bool finishSectionViewStyleGroups(
         if (!insertGroup1Color(1u, style.m_arrowSymbolColor))
             return false;
     }
-    const int lastMissingGroup2Handle = insertBendLineType ? 1
-        : insertPlaneLineType ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup2Handle;
-         ++occurrence) {
-        const SectionField field = occurrence == 0
-            ? PlaneLineType : BendLineType;
-        if (missing(field)) {
-            const std::uint32_t handle = occurrence == 0
-                ? style.m_planeLineTypeHandle : style.m_bendLineTypeHandle;
-            const bool defaultPlanePlaceholder = occurrence == 0
-                && !insertPlaneLineType && insertBendLineType
-                && handle == defaults.m_planeLineTypeHandle;
-            if (handle == DRW::NoHandle && !defaultPlanePlaceholder)
-                return false;
-            const UTF8STRING reference = handleText(handle);
-            if (reference.empty()
-                || !insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-                    DRW_Variant(340, reference), reference))
-                return false;
-        }
-    }
-    const auto insertGroup2Color = [&raw, &style](
-            std::size_t index, int scalar) {
-        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
-        if (color < std::numeric_limits<std::int16_t>::min()
-            || color > std::numeric_limits<std::int16_t>::max())
-            return false;
-        const UTF8STRING lexeme = std::to_string(color);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
-    };
-    if (insertPlaneLineColor
-        && !insertGroup2Color(2u, style.m_planeLineColor))
+    if (!insertSectionPlaneAndBendGroups(raw, style, defaults, seen,
+            insertBendLineType, insertPlaneLineType,
+            insertPlaneLineColor, insertBendLineColor,
+            insertPlaneLineWeight, insertBendLineWeight,
+            insertEndLineLength, insertEndLineOvershoot,
+            insertBendLineLength))
         return false;
-    if (insertBendLineColor) {
-        if (missing(PlaneLineColor) && !insertPlaneLineColor
-            && !insertGroup2Color(2u, style.m_planeLineColor))
-            return false;
-        if (!insertGroup2Color(3u, style.m_bendLineColor))
-            return false;
-    }
-    const auto insertGroup2Long = [&raw](std::int32_t value) {
-        const UTF8STRING lexeme = std::to_string(value);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-            DRW_Variant(90, value), lexeme);
-    };
-    if (insertPlaneLineWeight
-        && !insertGroup2Long(style.m_planeLineWeight))
+    if (!insertSectionIdentifierGeometryGroups(raw, style, seen,
+            insertIdentifierHeight, insertArrowSize, insertArrowExtension,
+            insertIdentifierOffset, insertArrowPosition,
+            insertIdentifierPosition))
         return false;
-    if (insertBendLineWeight) {
-        if (missing(PlaneLineWeight) && !insertPlaneLineWeight
-            && !insertGroup2Long(style.m_planeLineWeight))
-            return false;
-        if (!insertGroup2Long(style.m_bendLineWeight))
-            return false;
-    }
-    const int lastMissingGroup2Double = insertEndLineLength ? 2
-        : insertEndLineOvershoot ? 1 : insertBendLineLength ? 0 : -1;
-    const auto insertGroup2Double = [&raw](double value) {
-        if (!std::isfinite(value))
-            return false;
-        std::array<char, 64> text{};
-        const auto encoded = std::to_chars(
-            text.data(), text.data() + text.size(), value,
-            std::chars_format::general,
-            std::numeric_limits<double>::max_digits10);
-        if (encoded.ec != std::errc{})
-            return false;
-        const UTF8STRING lexeme(text.data(),
-            static_cast<std::size_t>(encoded.ptr - text.data()));
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-            DRW_Variant(40, value), lexeme);
-    };
-    for (int occurrence = 0; occurrence <= lastMissingGroup2Double;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? BendLineLength
-            : occurrence == 1 ? EndLineOvershoot : EndLineLength;
-        if (missing(field)) {
-            const double value = occurrence == 0 ? style.m_bendLineLength
-                : occurrence == 1 ? style.m_endLineOvershoot
-                                  : style.m_endLineLength;
-            if (!insertGroup2Double(value))
-                return false;
-        }
-    }
-    int lastMissingGroup1Double = -1;
-    if (insertIdentifierHeight)
-        lastMissingGroup1Double = 0;
-    if (insertArrowSize)
-        lastMissingGroup1Double = 1;
-    if (insertArrowExtension)
-        lastMissingGroup1Double = 2;
-    if (insertIdentifierOffset)
-        lastMissingGroup1Double = 3;
-    const auto insertGroup1Double = [&raw](double value) {
-        if (!std::isfinite(value))
-            return false;
-        std::array<char, 64> text{};
-        const auto encoded = std::to_chars(
-            text.data(), text.data() + text.size(), value,
-            std::chars_format::general,
-            std::numeric_limits<double>::max_digits10);
-        if (encoded.ec != std::errc{})
-            return false;
-        const UTF8STRING lexeme(text.data(),
-            static_cast<std::size_t>(encoded.ptr - text.data()));
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
-            DRW_Variant(40, value), lexeme);
-    };
-    for (int occurrence = 0; occurrence <= lastMissingGroup1Double;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? IdentifierHeight
-            : occurrence == 1 ? ArrowSize
-            : occurrence == 2 ? ArrowExtension : IdentifierOffset;
-        if (missing(field)) {
-            const double value = occurrence == 0
-                ? style.m_identifierHeight
-                : occurrence == 1 ? style.m_arrowSymbolSize
-                : occurrence == 2
-                    ? style.m_arrowSymbolExtensionLength
-                    : style.m_identifierOffset;
-            if (!insertGroup1Double(value))
-                return false;
-        }
-    }
-    const int lastMissingGroup1Long = insertArrowPosition ? 1
-        : insertIdentifierPosition ? 0 : -1;
-    const auto insertGroup1Long = [&raw](std::int32_t value) {
-        const UTF8STRING lexeme = std::to_string(value);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
-            DRW_Variant(90, value), lexeme);
-    };
-    for (int occurrence = 0; occurrence <= lastMissingGroup1Long;
-         ++occurrence) {
-        const SectionField field = occurrence == 0
-            ? IdentifierPosition : ArrowPosition;
-        if (missing(field)) {
-            const std::int32_t value = occurrence == 0
-                ? style.m_identifierPosition : style.m_arrowPosition;
-            if (!insertGroup1Long(value))
-                return false;
-        }
-    }
     if (insertViewLabelTextStyle) {
         const UTF8STRING reference = handleText(
             style.m_viewLabelTextStyleHandle);

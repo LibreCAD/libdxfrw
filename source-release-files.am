@@ -280,6 +280,7 @@ EXTRA_DIST = \
     metrics/p5-original-table-allocation-dedup-traceability.md \
     metrics/p5-persistent-objects-allocation-dedup-traceability.md \
     metrics/p5-polyline-membership-dedup-traceability.md \
+    metrics/p5-section-view-style-output-phases-validation.md \
     metrics/p5-solid-trace-frame-fixture-traceability.md \
     metrics/p5-standard-dwg-output-inspection-split-validation.md \
     metrics/p5-table-allocation-io-extended-traceability.md \
