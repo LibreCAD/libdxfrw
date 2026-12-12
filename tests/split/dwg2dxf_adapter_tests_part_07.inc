@@ -922,7 +922,7 @@ bool dynamicBlockVisibilityGripRecordOutputProfile() {
             while (std::getline(input, line))
                 lines.push_back(line);
             bool inGripObject = false;
-            bool changedLink = false;
+            bool changedCycling = false;
             for (std::size_t index = 0; index + 1u < lines.size();
                  index += 2u) {
                 int code = -1;
@@ -934,14 +934,14 @@ bool dynamicBlockVisibilityGripRecordOutputProfile() {
                 if (code == 0) {
                     inGripObject = lines[index + 1u]
                         == "BLOCKVISIBILITYGRIP";
-                } else if (inGripObject && code == 92) {
-                    lines[index + 1u] = "20";
-                    changedLink = true;
+                } else if (inGripObject && code == 280) {
+                    lines[index + 1u] = "2";
+                    changedCycling = true;
                     break;
                 }
             }
             bool wroteAltered = false;
-            if (changedLink) {
+            if (changedCycling) {
                 std::ofstream altered(alteredPath, std::ios::binary);
                 if (altered) {
                     for (const std::string& value : lines)
@@ -1000,11 +1000,11 @@ bool dynamicBlockVisibilityGripRecordOutputProfile() {
     populate(author, data);
     dxfRW writer(sentinelPath.string().c_str());
     author.dxfW = &writer;
-    author.object.m_gripValue92 = 20;
+    author.object.m_gripHasOrientation = true;
     if (writer.write(&author, DRW::AC1024, false) || author.wrote) {
         std::error_code ignored;
         std::filesystem::remove(sentinelPath, ignored);
-        return fail("unsupported BLOCKVISIBILITYGRIP node link was emitted");
+        return fail("unsupported BLOCKVISIBILITYGRIP orientation was emitted");
     }
     {
         std::ifstream existing(sentinelPath, std::ios::binary);
@@ -1017,12 +1017,33 @@ bool dynamicBlockVisibilityGripRecordOutputProfile() {
             return fail("invalid BLOCKVISIBILITYGRIP replaced destination");
         }
     }
-    author.object.m_gripValue92 = 19;
+    author.object.m_gripHasOrientation = false;
     if (!writer.write(&author, DRW::AC1024, false) || !author.wrote) {
         std::error_code ignored;
         std::filesystem::remove(sentinelPath, ignored);
         return fail("corrected BLOCKVISIBILITYGRIP failed same-writer retry");
     }
+    // The signed field is not a fixed link value. Verify a distinct value
+    // survives the public writer and reader in both output encodings.
+    author.object.m_gripValue92 = 20;
+    for (const bool binary : {false, true}) {
+        if (!writer.write(&author, DRW::AC1024, binary) || !author.wrote) {
+            std::error_code ignored;
+            std::filesystem::remove(sentinelPath, ignored);
+            return fail("changed BLOCKVISIBILITYGRIP signed field was not emitted");
+        }
+        dx_data changedReadback;
+        dx_iface changedReader;
+        if (!changedReader.fileImport(sentinelPath.string(), &changedReadback, false)
+            || changedReadback.dynamicBlockObjects.size() != 1u
+            || !changedReadback.dynamicBlockObjects.front().m_bodyFullyDecoded
+            || changedReadback.dynamicBlockObjects.front().m_gripValue92 != 20) {
+            std::error_code ignored;
+            std::filesystem::remove(sentinelPath, ignored);
+            return fail("changed BLOCKVISIBILITYGRIP signed field did not read back");
+        }
+    }
+    author.object.m_gripValue92 = 19;
     std::error_code ignored;
     std::filesystem::remove(sentinelPath, ignored);
 

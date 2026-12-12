@@ -1,4 +1,5 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: dynamicBlockVisibilityGripRecordOutputProfile
 refactored: verifyPhysicalMaterialReadback
 refactored: preparePhysicalMaterialProjection
 refactored: physicalMaterialOutputReadback
