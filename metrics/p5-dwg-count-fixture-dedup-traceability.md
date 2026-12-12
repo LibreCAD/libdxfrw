@@ -59,3 +59,18 @@ These test-object injections establish that the retained reset and retry checks 
 The combined scratch mutation diff SHA-256 is `48e0503aa71a2444e3e470e81f76a7ccf5a38fc8be5712e92c63281033f6711e`. The reset and retry mutant logs hash to `ee3fb7cfe14f9f1438620433162a36714d0c9133f7ec15ff691f0ae4161bcbd3` and `dca269bf98797a5ce91197e853126170b64bb3ac03b7d6960556d08f6e63a3c9`. Scratch artifacts may disappear.
 
 The retained registered SPATIAL_FILTER CTest also passed in both Release and ASan builds after the scratch controls.
+
+## Follow-up: other count-fixture reset and retry assertion controls
+
+Eight additional independent scratch-only controls cover the other four retained generated profiles: TABLEGEOMETRY cell count, DICTIONARY item count, FIELDLIST field count and SORTENTSTABLE entry count. Each copied driver retained its original independent oversized-body/handle inspection and was compiled separately at `-O0 -std=c++17` with warnings as errors against an isolated normal core. For each reset control, the oversized parse was first observed to return false with a bad input buffer; the scratch test then set the parsed object's handle nonzero immediately before the existing cleared-state assertion. Each assertion rejected that stale handle with exit 3. For each retry control, a successful same-instance valid parse was observed first; the scratch test then cleared the expected cells, entries, field handles or sort handles immediately before the existing retry assertion. Each assertion rejected the missing state with exit 4 and the intended retry diagnostic.
+
+| Profile | Reset mutant log SHA-256 | Retry mutant log SHA-256 |
+|---|---|---|
+| TABLEGEOMETRY | `e1937d78aa813f9ecb265914f47cbf416ca118e2a430265febcd96399f6b5b31` | `5b459f764ca546a8864fe6c48dc7505f98f39bc7e811e8da291e7b1a39106a9e` |
+| DICTIONARY | `b1d13bd989df3694fe76297ddd4c8accdfabafa67e81d6c04d8f33d859ca8081` | `27ed2290ff3bc6ce8ff3e381ecb59b562a38516a5e35ba604c4774c77c79c60e` |
+| FIELDLIST | `760543cfb077c227c68a207889515eb568dec11bf92a73bf5f564453bd24a5ab` | `cfbccdeb63940ddd4a89ec30b68789cac182efc56dd6b1ffd42504ffbb086497` |
+| SORTENTSTABLE | `7ccb6787695ad887831c63b05e3da1d0368b3e30efc5a10a845bf5d11b541037` | `95b9663264fe34a6f831717a964382339b3cb8b6800c2647ef113cd7e51e66a8` |
+
+Restoring all four scratch drivers byte-for-byte, rebuilding and rerunning passed every control with baseline-identical logs. The combined scratch mutation diff hashes to `3acf4f6428a5d185c945d65ec9309a002f84a4893f666f62393b2351a465afd8`. These object-state injections establish that representative retained reset/retry assertions are reached and sensitive; they do **not** mutate or qualify the production count guards, independently exercise all reset fields, or provide an external producer witness. No production parser, reader or writer was changed. Scratch artifacts may disappear.
+
+The four retained registered CTests were rebuilt and passed 4/4 in Release and 4/4 in ASan after these scratch controls.
