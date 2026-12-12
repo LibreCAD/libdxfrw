@@ -1,4 +1,6 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: physicalAc1024EmptyLayerStateRootOutputReadback
+refactored: verifyEmptyLayerStateOutputReadback
 refactored: verifySelectedAssociativeEdgeOutput
 refactored: physicalAc1024CivilSelectedAssociativeNetworks
 refactored: generatedSelectedAssociativeNetworksOutput

@@ -51,6 +51,84 @@
 #include <utility>
 #include <vector>
 namespace {
+template <typename DictionaryLookup>
+bool verifyEmptyLayerStateOutputReadback(
+        const std::filesystem::path& outputPath, const dx_data& source,
+        bool mechanical, const DictionaryLookup& uniqueDictionary) {
+    dx_iface outputReader;
+    dx_data output;
+    if (!outputReader.fileImport(outputPath.string(), &output, false)
+        || output.sourceFormat != dx_source_format::DXF
+        || output.sourceVersion != DRW::AC1024)
+        return fail("empty LayerStates output did not parse on fresh readback");
+    std::uint32_t outputControl = 0u;
+    std::uint32_t outputExtensionHandle = 0u;
+    if (!output.getLayerTableControlExtensionDictionary(
+            outputControl, outputExtensionHandle))
+        return fail("fresh output lost the LAYER_CONTROL extension edge");
+    const DRW_Dictionary* outputExtension = uniqueDictionary(
+        output, outputExtensionHandle);
+    if (outputExtension == nullptr
+        || outputExtension->m_entries.size() != 1u
+        || outputExtension->m_entries.front().m_name != "ACAD_LAYERSTATES")
+        return fail("fresh output changed the one-root LayerStates dictionary");
+    const DRW_Dictionary* outputStates = uniqueDictionary(
+        output, outputExtension->m_entries.front().m_handle);
+    if (outputStates == nullptr
+        || outputStates->parentHandle != outputExtension->handle
+        || !outputStates->m_entries.empty()
+        || outputStates->reactorHandles
+            != std::vector<std::uint32_t>{outputExtension->handle}
+        || std::any_of(output.xRecords.begin(), output.xRecords.end(),
+            [outputStates](const DRW_XRecord& record) {
+                return record.parentHandle == outputStates->handle;
+            }))
+        return fail("fresh output changed the empty child owner/reactor graph");
+    if (mechanical) {
+        const auto nodEntry = std::find_if(output.namedObjectDictionary.m_entries.begin(),
+            output.namedObjectDictionary.m_entries.end(), [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ACAD_MATERIAL";
+            });
+        const auto* materialRoot = nodEntry == output.namedObjectDictionary.m_entries.end()
+            ? nullptr : uniqueDictionary(output, nodEntry->m_handle);
+        const auto global = std::find_if(output.materials.begin(), output.materials.end(),
+            [](const DRW_Material& row) { return row.m_name == "Global"; });
+        const auto sourceGlobal = std::find_if(source.materials.begin(), source.materials.end(),
+            [](const DRW_Material& row) { return row.handle == 0x98u; });
+        if (!materialRoot || materialRoot->m_entries.size() != 3u
+            || global == output.materials.end() || sourceGlobal == source.materials.end()
+            || global->parentHandle != materialRoot->handle
+            || !dxfMaterial::sameBodyState(*sourceGlobal, *global)
+            || global->extData.size() != 7u || !global->extData[0]
+            || !global->extData[0]->stringEquals("ACAD") || !global->extData[1]
+            || global->extData[1]->code() != 1070 || global->extData[1]->i_val() != -1
+            || std::count_if(output.appIds.begin(), output.appIds.end(),
+                [](const DRW_AppId& row) { return row.name == "ACAD"; }) != 1)
+            return fail("fresh mechanical MATERIAL body or signed EED changed");
+        const auto* materialExtension = uniqueDictionary(output, global->xDictHandle);
+        if (!materialExtension || materialExtension->parentHandle != global->handle
+            || materialExtension->m_entries.size() != 4u)
+            return fail("fresh mechanical MATERIAL extension graph changed");
+        for (const auto* name : {"BUMPTILE", "DIFFUSETILE", "OPACITYTILE", "REFLECTIONTILE"}) {
+            const auto entry = std::find_if(materialExtension->m_entries.begin(),
+                materialExtension->m_entries.end(), [name](const DRW_Dictionary::Entry& value) {
+                    return value.m_name == name;
+                });
+            if (entry == materialExtension->m_entries.end())
+                return fail("fresh mechanical MATERIAL TILE entry is missing");
+            const auto record = std::find_if(output.xRecords.begin(), output.xRecords.end(),
+                [&](const DRW_XRecord& value) { return value.handle == entry->m_handle; });
+            if (record == output.xRecords.end() || record->parentHandle != materialExtension->handle
+                || record->reactorHandles != std::vector<std::uint32_t>{materialExtension->handle}
+                || record->m_dataEntries.size() != 2u
+                || record->m_dataEntries[0].code() != 270 || record->m_dataEntries[0].i_val() != 1
+                || record->m_dataEntries[1].code() != 271 || record->m_dataEntries[1].i_val() != 1)
+                return fail("fresh mechanical MATERIAL TILE payload or links changed");
+        }
+    }
+    return true;
+}
+
 bool physicalAc1024EmptyLayerStateRootOutputReadback(
         const std::filesystem::path& sourcePath) {
     dx_iface sourceReader;
@@ -439,77 +517,9 @@ bool physicalAc1024EmptyLayerStateRootOutputReadback(
                 dx_dwgReadCompletenessPolicy::RequireComplete))
             return fail("corrected empty LayerStates graph failed same-writer retry");
 
-        dx_iface outputReader;
-        dx_data output;
-        if (!outputReader.fileImport(outputPath.string(), &output, false)
-            || output.sourceFormat != dx_source_format::DXF
-            || output.sourceVersion != DRW::AC1024)
-            return fail("empty LayerStates output did not parse on fresh readback");
-        std::uint32_t outputControl = 0u;
-        std::uint32_t outputExtensionHandle = 0u;
-        if (!output.getLayerTableControlExtensionDictionary(
-                outputControl, outputExtensionHandle))
-            return fail("fresh output lost the LAYER_CONTROL extension edge");
-        const DRW_Dictionary* outputExtension = uniqueDictionary(
-            output, outputExtensionHandle);
-        if (outputExtension == nullptr
-            || outputExtension->m_entries.size() != 1u
-            || outputExtension->m_entries.front().m_name != "ACAD_LAYERSTATES")
-            return fail("fresh output changed the one-root LayerStates dictionary");
-        const DRW_Dictionary* outputStates = uniqueDictionary(
-            output, outputExtension->m_entries.front().m_handle);
-        if (outputStates == nullptr
-            || outputStates->parentHandle != outputExtension->handle
-            || !outputStates->m_entries.empty()
-            || outputStates->reactorHandles
-                != std::vector<std::uint32_t>{outputExtension->handle}
-            || std::any_of(output.xRecords.begin(), output.xRecords.end(),
-                [outputStates](const DRW_XRecord& record) {
-                    return record.parentHandle == outputStates->handle;
-                }))
-            return fail("fresh output changed the empty child owner/reactor graph");
-        if (mechanical) {
-            const auto nodEntry = std::find_if(output.namedObjectDictionary.m_entries.begin(),
-                output.namedObjectDictionary.m_entries.end(), [](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == "ACAD_MATERIAL";
-                });
-            const auto* materialRoot = nodEntry == output.namedObjectDictionary.m_entries.end()
-                ? nullptr : uniqueDictionary(output, nodEntry->m_handle);
-            const auto global = std::find_if(output.materials.begin(), output.materials.end(),
-                [](const DRW_Material& row) { return row.m_name == "Global"; });
-            const auto sourceGlobal = std::find_if(source.materials.begin(), source.materials.end(),
-                [](const DRW_Material& row) { return row.handle == 0x98u; });
-            if (!materialRoot || materialRoot->m_entries.size() != 3u
-                || global == output.materials.end() || sourceGlobal == source.materials.end()
-                || global->parentHandle != materialRoot->handle
-                || !dxfMaterial::sameBodyState(*sourceGlobal, *global)
-                || global->extData.size() != 7u || !global->extData[0]
-                || !global->extData[0]->stringEquals("ACAD") || !global->extData[1]
-                || global->extData[1]->code() != 1070 || global->extData[1]->i_val() != -1
-                || std::count_if(output.appIds.begin(), output.appIds.end(),
-                    [](const DRW_AppId& row) { return row.name == "ACAD"; }) != 1)
-                return fail("fresh mechanical MATERIAL body or signed EED changed");
-            const auto* materialExtension = uniqueDictionary(output, global->xDictHandle);
-            if (!materialExtension || materialExtension->parentHandle != global->handle
-                || materialExtension->m_entries.size() != 4u)
-                return fail("fresh mechanical MATERIAL extension graph changed");
-            for (const auto* name : {"BUMPTILE", "DIFFUSETILE", "OPACITYTILE", "REFLECTIONTILE"}) {
-                const auto entry = std::find_if(materialExtension->m_entries.begin(),
-                    materialExtension->m_entries.end(), [name](const DRW_Dictionary::Entry& value) {
-                        return value.m_name == name;
-                    });
-                if (entry == materialExtension->m_entries.end())
-                    return fail("fresh mechanical MATERIAL TILE entry is missing");
-                const auto record = std::find_if(output.xRecords.begin(), output.xRecords.end(),
-                    [&](const DRW_XRecord& value) { return value.handle == entry->m_handle; });
-                if (record == output.xRecords.end() || record->parentHandle != materialExtension->handle
-                    || record->reactorHandles != std::vector<std::uint32_t>{materialExtension->handle}
-                    || record->m_dataEntries.size() != 2u
-                    || record->m_dataEntries[0].code() != 270 || record->m_dataEntries[0].i_val() != 1
-                    || record->m_dataEntries[1].code() != 271 || record->m_dataEntries[1].i_val() != 1)
-                    return fail("fresh mechanical MATERIAL TILE payload or links changed");
-            }
-        }
+        if (!verifyEmptyLayerStateOutputReadback(
+                outputPath, source, mechanical, uniqueDictionary))
+            return false;
     }
     std::cerr << "Physical AC1024 empty LayerStates root passed: ASCII/Binary "
                  "source-frame admission, owner refusal, same-writer retry, "
