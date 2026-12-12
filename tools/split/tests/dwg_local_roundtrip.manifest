@@ -1,4 +1,7 @@
 source: tests/dwg_local_roundtrip_tests.cpp
+refactored: runDxfSurfaceRoundTrip
+refactored: verifyDxfSurfaceRoundTripReadback
+refactored: finishDxfSurfaceReadback
 baseline: 61cea68f2
 refactored: runRawModelerDataStorageReplayContract
 refactored: verifyLocalRawModelerDataStorageReplayReadback

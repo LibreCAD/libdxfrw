@@ -1,310 +1,38 @@
 namespace {
-bool runDxfSurfaceRoundTrip(bool binary,
-                            const std::filesystem::path& directory,
-                            bool keepOutput) {
-    const std::string encoding = binary ? "binary" : "ascii";
-    const std::filesystem::path output =
-        directory / ("libdxfrw-surface-roundtrip-" + encoding + ".dxf");
-    std::error_code ec;
-    std::filesystem::remove(output, ec);
+bool finishDxfSurfaceReadback(const std::filesystem::path& output,
+        const std::string& encoding, bool keepOutput, std::error_code& ec,
+        const std::array<bool, 6>& seen, bool fieldsMatch) {
+    if (!keepOutput)
+        std::filesystem::remove(output, ec);
+    const bool result =
+        std::all_of(seen.begin(), seen.end(), [](bool value) { return value; })
+        && fieldsMatch;
+    if (!result)
+        std::cerr << "DXF surface semantic mismatch (" << encoding
+                  << "), seen=" << seen[0] << seen[1] << seen[2]
+                  << seen[3] << seen[4] << seen[5]
+                  << ", fields=" << fieldsMatch << '\n';
+    return result;
+}
 
-    dx_data source;
-    auto plane = new DRW_PlaneSurface();
-    plane->handle = 0xFB00u;
-    plane->modelerFormatVersion = 1;
-    plane->uIsolines = 2;
-    plane->vIsolines = 3;
-    source.mBlock->ent.push_back(plane);
-    auto extruded = new DRW_ExtrudedSurface();
-    extruded->handle = 0xFB01u;
-    extruded->modelerFormatVersion = 1;
-    extruded->uIsolines = 4;
-    extruded->vIsolines = 5;
-    extruded->classId = 2;
-    extruded->dxfBinaryData = {0x21u, 0x43u};
-    extruded->sweepVector = DRW_Coord(0.0, 0.0, 1.0);
-    extruded->draftAngle = 0.1;
-    extruded->draftStartDistance = 0.25;
-    extruded->draftEndDistance = 0.5;
-    extruded->twistAngle = 0.75;
-    extruded->scaleFactor = 1.25;
-    extruded->alignAngle = 0.5;
-    extruded->solid = true;
-    extruded->sweepAlignmentFlags = 3;
-    extruded->pathFlags = 7;
-    extruded->alignStart = true;
-    extruded->bank = true;
-    extruded->basePointSet = true;
-    extruded->sweepEntityTransformComputed = true;
-    extruded->pathEntityTransformComputed = true;
-    extruded->referenceVector = DRW_Coord(1.0, 2.0, 3.0);
-    extruded->extrudedTransform[3] = 0.25;
-    extruded->extrudedTransform[7] = 0.5;
-    extruded->extrudedTransform[11] = 0.75;
-    extruded->sweepEntityTransform[3] = 1.25;
-    extruded->pathEntityTransform[7] = 1.5;
-    source.mBlock->ent.push_back(extruded);
-    auto revolved = new DRW_RevolvedSurface();
-    revolved->handle = 0xFB02u;
-    revolved->modelerFormatVersion = 1;
-    revolved->uIsolines = 6;
-    revolved->vIsolines = 7;
-    revolved->id = 2;
-    revolved->dxfBinaryData = {0x65u, 0x87u};
-    revolved->axisPoint = DRW_Coord(1.0, 2.0, 3.0);
-    revolved->axisVector = DRW_Coord(0.0, 1.0, 2.0);
-    revolved->revolveAngle = 1.5;
-    revolved->startAngle = 0.25;
-    revolved->draftAngle = 0.5;
-    revolved->draftStartDistance = 0.75;
-    revolved->draftEndDistance = 1.0;
-    revolved->twistAngle = 1.25;
-    revolved->solid = true;
-    revolved->closeToAxis = true;
-    revolved->transform[3] = 0.25;
-    revolved->transform[7] = 0.5;
-    revolved->transform[11] = 0.75;
-    source.mBlock->ent.push_back(revolved);
-    auto swept = new DRW_SweptSurface();
-    swept->handle = 0xFB03u;
-    swept->modelerFormatVersion = 1;
-    swept->uIsolines = 8;
-    swept->vIsolines = 9;
-    swept->sweepEntityId = 4;
-    swept->sweepData = {0x01u, 0xA5u};
-    swept->pathEntityId = 5;
-    swept->pathData = {0xFEu, 0x7Fu};
-    swept->referenceVector = DRW_Coord(1.0, 2.0, 3.0);
-    swept->sweepEntityTransform[3] = 0.25;
-    swept->pathEntityTransform[7] = 0.5;
-    swept->sweepEntityTransformed[11] = 0.75;
-    swept->pathEntityTransformed[3] = 1.0;
-    swept->draftAngle = 0.125;
-    swept->draftStartDistance = 0.25;
-    swept->draftEndDistance = 0.5;
-    swept->twistAngle = 0.75;
-    swept->scaleFactor = 1.1;
-    swept->alignAngle = 0.875;
-    swept->solid = true;
-    swept->sweepAlignmentFlags = 2;
-    swept->pathFlags = 9;
-    swept->alignStart = true;
-    swept->bank = true;
-    swept->basePointSet = true;
-    swept->sweepEntityTransformComputed = true;
-    swept->pathEntityTransformComputed = true;
-    source.mBlock->ent.push_back(swept);
-    auto lofted = new DRW_LoftedSurface();
-    lofted->handle = 0xFB04u;
-    lofted->modelerFormatVersion = 1;
-    lofted->uIsolines = 10;
-    lofted->vIsolines = 11;
-    lofted->planeNormalLoftingType = 1;
-    lofted->startDraftAngle = 0.2;
-    lofted->endDraftAngle = 0.3;
-    lofted->startDraftMagnitude = 0.4;
-    lofted->endDraftMagnitude = 0.5;
-    lofted->arcLengthParameterization = true;
-    lofted->noTwist = false;
-    lofted->alignDirection = false;
-    lofted->simpleSurfaces = false;
-    lofted->closedSurfaces = true;
-    lofted->solid = true;
-    lofted->ruledSurface = true;
-    lofted->virtualGuide = true;
-    // A DWG path handle has no qualified DXF token mapping. The valid
-    // round-trip profile carries only the explicitly supplied DXF tokens.
-    lofted->pathCurveHandle = 0u;
-    lofted->loftEntityTransform[3] = 0.25;
-    lofted->loftEntityTransform[7] = 0.5;
-    lofted->loftEntityTransform[11] = 0.75;
-    lofted->dxfReferenceData.emplace_back(90, std::int32_t{2});
-    lofted->dxfReferenceData.emplace_back(
-        310, std::vector<std::uint8_t>{0x12u, 0x34u});
-    source.mBlock->ent.push_back(lofted);
-    auto nurbs = new DRW_NurbsSurface();
-    nurbs->handle = 0xFB05u;
-    nurbs->modelerFormatVersion = 1;
-    nurbs->uIsolines = 12;
-    nurbs->vIsolines = 13;
-    nurbs->short170 = 14;
-    nurbs->cvHullDisplay = true;
-    nurbs->uvec1 = DRW_Coord(1.0, 0.0, 0.0);
-    nurbs->vvec1 = DRW_Coord(0.0, 1.0, 0.0);
-    nurbs->uvec2 = DRW_Coord(2.0, 0.0, 0.0);
-    nurbs->vvec2 = DRW_Coord(0.0, 2.0, 0.0);
-    source.mBlock->ent.push_back(nurbs);
-
-    // Exercise the BLOCK callback staging/replay path separately from the
-    // top-level ENTITIES controls above. Preserve the exact derived subtype
-    // and subtype-only sentinels across both paths.
-    constexpr std::uint32_t surfaceBlockRecordHandle = 0xFA00u;
-    DRW_Block_Record surfaceBlockRecord;
-    surfaceBlockRecord.handle = surfaceBlockRecordHandle;
-    surfaceBlockRecord.name = "SURFACE_BLOCK";
-    source.blockRecords.push_back(surfaceBlockRecord);
-    auto* surfaceBlock = new dx_ifaceBlock();
-    surfaceBlock->handle = 0xFA01u;
-    surfaceBlock->parentHandle = surfaceBlockRecordHandle;
-    surfaceBlock->name = surfaceBlockRecord.name;
-    const std::array<const DRW_Surface*, 6> sourceSurfaces {{
-        plane, extruded, revolved, swept, lofted, nurbs
-    }};
-    for (std::size_t index = 0; index < sourceSurfaces.size(); ++index) {
-        const DRW_Surface* input = sourceSurfaces[index];
-        DRW_Surface* copy = nullptr;
-        switch (input->eType) {
-        case DRW::PLANESURFACE:
-            copy = new DRW_PlaneSurface(
-                *static_cast<const DRW_PlaneSurface*>(input));
-            break;
-        case DRW::EXTRUDEDSURFACE:
-            copy = new DRW_ExtrudedSurface(
-                *static_cast<const DRW_ExtrudedSurface*>(input));
-            break;
-        case DRW::REVOLVEDSURFACE:
-            copy = new DRW_RevolvedSurface(
-                *static_cast<const DRW_RevolvedSurface*>(input));
-            break;
-        case DRW::SWEPTSURFACE:
-            copy = new DRW_SweptSurface(
-                *static_cast<const DRW_SweptSurface*>(input));
-            break;
-        case DRW::LOFTEDSURFACE:
-            copy = new DRW_LoftedSurface(
-                *static_cast<const DRW_LoftedSurface*>(input));
-            break;
-        case DRW::NURBSURFACE:
-            copy = new DRW_NurbsSurface(
-                *static_cast<const DRW_NurbsSurface*>(input));
-            break;
-        default:
-            delete surfaceBlock;
-            return false;
-        }
-        copy->handle = 0xFC00u + static_cast<std::uint32_t>(index);
-        copy->parentHandle = surfaceBlockRecordHandle;
-        surfaceBlock->ent.push_back(copy);
-    }
-    auto* camera = new DRW_Camera();
-    camera->handle = 0xFC06u;
-    camera->parentHandle = surfaceBlockRecordHandle;
-    camera->m_viewHandle = 0u;
-    surfaceBlock->ent.push_back(camera);
-    auto* geoMarker = new DRW_GeoPositionMarker();
-    geoMarker->handle = 0xFC07u;
-    geoMarker->parentHandle = surfaceBlockRecordHandle;
-    geoMarker->m_classVersion = 2u;
-    geoMarker->m_position = DRW_Coord(11.0, 12.0, 13.0);
-    geoMarker->m_radius = 1.5;
-    geoMarker->m_notes = "BLOCK marker";
-    geoMarker->m_landingGap = 0.25;
-    geoMarker->m_mtextVisible = true;
-    geoMarker->m_textAlignment = 3u;
-    geoMarker->m_enableFrameText = true;
-    geoMarker->mtext = std::make_unique<DRW_MText>();
-    geoMarker->mtext->text = "embedded BLOCK marker text";
-    geoMarker->mtext->height = 0.75;
-    surfaceBlock->ent.push_back(geoMarker);
-    auto* section = new DRW_SectionObject();
-    section->handle = 0xFC08u;
-    section->parentHandle = surfaceBlockRecordHandle;
-    section->m_state = 3u;
-    section->m_flags = 5u;
-    section->m_name = "BLOCK section";
-    section->m_vertDir = DRW_Coord(0.0, 0.0, 1.0);
-    section->m_topHeight = 4.0;
-    section->m_bottomHeight = -2.0;
-    section->m_indicatorAlpha = 17u;
-    section->m_indicatorColor = 6u;
-    section->m_verts = {DRW_Coord(1.0, 2.0, 3.0),
-                        DRW_Coord(4.0, 5.0, 6.0)};
-    section->m_blVerts = {DRW_Coord(-1.0, -2.0, -3.0)};
-    surfaceBlock->ent.push_back(section);
-    auto* ole2 = new DRW_Ole2Frame();
-    ole2->handle = 0xFC09u;
-    ole2->parentHandle = surfaceBlockRecordHandle;
-    ole2->m_oleVersion = 2u;
-    ole2->m_oleClient = "BLOCK-OLE2";
-    ole2->m_pt1 = DRW_Coord(2.0, 3.0, 0.0);
-    ole2->m_pt2 = DRW_Coord(7.0, 9.0, 0.0);
-    ole2->m_flags = 3u;
-    ole2->m_mode = 1u;
-    ole2->m_lockAspect = 1u;
-    ole2->m_payloadPresent = true;
-    ole2->m_payloadBytes = {0x00u, 0x1Fu, 0x80u, 0xFFu, 0x35u};
-    ole2->m_payloadByteCount =
-        static_cast<std::uint32_t>(ole2->m_payloadBytes.size());
-    ole2->m_declaredPayloadLength = ole2->m_payloadByteCount;
-    surfaceBlock->ent.push_back(ole2);
-    auto* ole = new DRW_OleFrame();
-    ole->handle = 0xFC0Au;
-    ole->parentHandle = surfaceBlockRecordHandle;
-    ole->m_flags = 2u;
-    ole->m_payloadPresent = true;
-    ole->m_payloadBytes = {0x80u, 0x00u, 0xFFu, 0xA5u};
-    ole->m_payloadByteCount =
-        static_cast<std::uint32_t>(ole->m_payloadBytes.size());
-    ole->m_declaredPayloadLength = ole->m_payloadByteCount;
-    surfaceBlock->ent.push_back(ole);
-    auto* shape = new DRW_Shape();
-    shape->handle = 0xFC0Bu;
-    shape->parentHandle = surfaceBlockRecordHandle;
-    shape->m_insertionPoint = DRW_Coord(8.0, 9.0, 10.0);
-    shape->m_scale = 1.75;
-    shape->m_rotation = 0.5;
-    shape->m_widthFactor = 0.8;
-    shape->m_oblique = 0.1;
-    shape->m_thickness = 0.25;
-    shape->m_extrusion = DRW_Coord(0.0, 0.0, 1.0);
-    surfaceBlock->ent.push_back(shape);
-    source.blocks.push_back(surfaceBlock);
-
-    dx_iface exporter;
-    const std::string rejectedDestination = "SHAPE_DESTINATION_SENTINEL";
-    {
-        std::ofstream prior(output, std::ios::binary);
-        prior << rejectedDestination;
-    }
-    const bool namelessShapeAccepted = exporter.fileExport(
-        output.string(), DRW::AC1027, binary, &source, false);
-    std::ifstream priorInput(output, std::ios::binary);
-    const std::string priorContents(
-        std::istreambuf_iterator<char>{priorInput},
-        std::istreambuf_iterator<char>{});
-    priorInput.close();
-    if (namelessShapeAccepted || priorContents != rejectedDestination) {
-        std::cerr << "Nameless DXF SHAPE was emitted or changed the existing "
-                     "destination ("
-                  << encoding << ")\n";
-        if (!keepOutput)
-            std::filesystem::remove(output, ec);
-        return false;
-    }
-    shape->m_styleName = "BLOCK_GLYPH";
-    lofted->pathCurveHandle = 0x1234u;
-    const bool unmappedPathAccepted = exporter.fileExport(
-        output.string(), DRW::AC1027, binary, &source, false);
-    std::ifstream pathPriorInput(output, std::ios::binary);
-    const std::string pathPriorContents(
-        std::istreambuf_iterator<char>{pathPriorInput},
-        std::istreambuf_iterator<char>{});
-    pathPriorInput.close();
-    if (unmappedPathAccepted || pathPriorContents != rejectedDestination) {
-        std::cerr << "Unmapped DWG loft path was emitted or changed the destination ("
-                  << encoding << ")\n";
-        if (!keepOutput) std::filesystem::remove(output, ec);
-        return false;
-    }
-    lofted->pathCurveHandle = 0u;
-    if (!exporter.fileExport(output.string(), DRW::AC1027, binary, &source,
-                             false)) {
-        std::cerr << "DXF surface/shape export or corrected retry failed ("
-                  << encoding << ")\n";
-        if (!keepOutput)
-            std::filesystem::remove(output, ec);
-        return false;
-    }
+template<class SourceEntities>
+bool verifyDxfSurfaceRoundTripReadback(
+        const std::filesystem::path& output, const std::string& encoding,
+        bool keepOutput, std::error_code& ec,
+        const std::array<const DRW_Surface*, 6>& sourceSurfaces,
+        const SourceEntities& sourceEntities) {
+    const auto* plane = std::get<0>(sourceEntities);
+    const auto* extruded = std::get<1>(sourceEntities);
+    const auto* revolved = std::get<2>(sourceEntities);
+    const auto* swept = std::get<3>(sourceEntities);
+    const auto* lofted = std::get<4>(sourceEntities);
+    const auto* nurbs = std::get<5>(sourceEntities);
+    const auto* camera = std::get<6>(sourceEntities);
+    const auto* geoMarker = std::get<7>(sourceEntities);
+    const auto* section = std::get<8>(sourceEntities);
+    const auto* ole2 = std::get<9>(sourceEntities);
+    const auto* ole = std::get<10>(sourceEntities);
+    const auto* shape = std::get<11>(sourceEntities);
     dx_data imported;
     dx_iface importer;
     if (!importer.fileImport(output.string(), &imported, false)) {
@@ -686,17 +414,320 @@ bool runDxfSurfaceRoundTrip(bool binary,
         default: break;
         }
     }
-    if (!keepOutput)
-        std::filesystem::remove(output, ec);
-    const bool result =
-        std::all_of(seen.begin(), seen.end(), [](bool value) { return value; })
-        && fieldsMatch;
-    if (!result)
-        std::cerr << "DXF surface semantic mismatch (" << encoding
-                  << "), seen=" << seen[0] << seen[1] << seen[2]
-                  << seen[3] << seen[4] << seen[5]
-                  << ", fields=" << fieldsMatch << '\n';
-    return result;
+    return finishDxfSurfaceReadback(output, encoding, keepOutput, ec,
+                                    seen, fieldsMatch);
+}
+
+bool runDxfSurfaceRoundTrip(bool binary,
+                            const std::filesystem::path& directory,
+                            bool keepOutput) {
+    const std::string encoding = binary ? "binary" : "ascii";
+    const std::filesystem::path output =
+        directory / ("libdxfrw-surface-roundtrip-" + encoding + ".dxf");
+    std::error_code ec;
+    std::filesystem::remove(output, ec);
+
+    dx_data source;
+    auto plane = new DRW_PlaneSurface();
+    plane->handle = 0xFB00u;
+    plane->modelerFormatVersion = 1;
+    plane->uIsolines = 2;
+    plane->vIsolines = 3;
+    source.mBlock->ent.push_back(plane);
+    auto extruded = new DRW_ExtrudedSurface();
+    extruded->handle = 0xFB01u;
+    extruded->modelerFormatVersion = 1;
+    extruded->uIsolines = 4;
+    extruded->vIsolines = 5;
+    extruded->classId = 2;
+    extruded->dxfBinaryData = {0x21u, 0x43u};
+    extruded->sweepVector = DRW_Coord(0.0, 0.0, 1.0);
+    extruded->draftAngle = 0.1;
+    extruded->draftStartDistance = 0.25;
+    extruded->draftEndDistance = 0.5;
+    extruded->twistAngle = 0.75;
+    extruded->scaleFactor = 1.25;
+    extruded->alignAngle = 0.5;
+    extruded->solid = true;
+    extruded->sweepAlignmentFlags = 3;
+    extruded->pathFlags = 7;
+    extruded->alignStart = true;
+    extruded->bank = true;
+    extruded->basePointSet = true;
+    extruded->sweepEntityTransformComputed = true;
+    extruded->pathEntityTransformComputed = true;
+    extruded->referenceVector = DRW_Coord(1.0, 2.0, 3.0);
+    extruded->extrudedTransform[3] = 0.25;
+    extruded->extrudedTransform[7] = 0.5;
+    extruded->extrudedTransform[11] = 0.75;
+    extruded->sweepEntityTransform[3] = 1.25;
+    extruded->pathEntityTransform[7] = 1.5;
+    source.mBlock->ent.push_back(extruded);
+    auto revolved = new DRW_RevolvedSurface();
+    revolved->handle = 0xFB02u;
+    revolved->modelerFormatVersion = 1;
+    revolved->uIsolines = 6;
+    revolved->vIsolines = 7;
+    revolved->id = 2;
+    revolved->dxfBinaryData = {0x65u, 0x87u};
+    revolved->axisPoint = DRW_Coord(1.0, 2.0, 3.0);
+    revolved->axisVector = DRW_Coord(0.0, 1.0, 2.0);
+    revolved->revolveAngle = 1.5;
+    revolved->startAngle = 0.25;
+    revolved->draftAngle = 0.5;
+    revolved->draftStartDistance = 0.75;
+    revolved->draftEndDistance = 1.0;
+    revolved->twistAngle = 1.25;
+    revolved->solid = true;
+    revolved->closeToAxis = true;
+    revolved->transform[3] = 0.25;
+    revolved->transform[7] = 0.5;
+    revolved->transform[11] = 0.75;
+    source.mBlock->ent.push_back(revolved);
+    auto swept = new DRW_SweptSurface();
+    swept->handle = 0xFB03u;
+    swept->modelerFormatVersion = 1;
+    swept->uIsolines = 8;
+    swept->vIsolines = 9;
+    swept->sweepEntityId = 4;
+    swept->sweepData = {0x01u, 0xA5u};
+    swept->pathEntityId = 5;
+    swept->pathData = {0xFEu, 0x7Fu};
+    swept->referenceVector = DRW_Coord(1.0, 2.0, 3.0);
+    swept->sweepEntityTransform[3] = 0.25;
+    swept->pathEntityTransform[7] = 0.5;
+    swept->sweepEntityTransformed[11] = 0.75;
+    swept->pathEntityTransformed[3] = 1.0;
+    swept->draftAngle = 0.125;
+    swept->draftStartDistance = 0.25;
+    swept->draftEndDistance = 0.5;
+    swept->twistAngle = 0.75;
+    swept->scaleFactor = 1.1;
+    swept->alignAngle = 0.875;
+    swept->solid = true;
+    swept->sweepAlignmentFlags = 2;
+    swept->pathFlags = 9;
+    swept->alignStart = true;
+    swept->bank = true;
+    swept->basePointSet = true;
+    swept->sweepEntityTransformComputed = true;
+    swept->pathEntityTransformComputed = true;
+    source.mBlock->ent.push_back(swept);
+    auto lofted = new DRW_LoftedSurface();
+    lofted->handle = 0xFB04u;
+    lofted->modelerFormatVersion = 1;
+    lofted->uIsolines = 10;
+    lofted->vIsolines = 11;
+    lofted->planeNormalLoftingType = 1;
+    lofted->startDraftAngle = 0.2;
+    lofted->endDraftAngle = 0.3;
+    lofted->startDraftMagnitude = 0.4;
+    lofted->endDraftMagnitude = 0.5;
+    lofted->arcLengthParameterization = true;
+    lofted->noTwist = false;
+    lofted->alignDirection = false;
+    lofted->simpleSurfaces = false;
+    lofted->closedSurfaces = true;
+    lofted->solid = true;
+    lofted->ruledSurface = true;
+    lofted->virtualGuide = true;
+    // A DWG path handle has no qualified DXF token mapping. The valid
+    // round-trip profile carries only the explicitly supplied DXF tokens.
+    lofted->pathCurveHandle = 0u;
+    lofted->loftEntityTransform[3] = 0.25;
+    lofted->loftEntityTransform[7] = 0.5;
+    lofted->loftEntityTransform[11] = 0.75;
+    lofted->dxfReferenceData.emplace_back(90, std::int32_t{2});
+    lofted->dxfReferenceData.emplace_back(
+        310, std::vector<std::uint8_t>{0x12u, 0x34u});
+    source.mBlock->ent.push_back(lofted);
+    auto nurbs = new DRW_NurbsSurface();
+    nurbs->handle = 0xFB05u;
+    nurbs->modelerFormatVersion = 1;
+    nurbs->uIsolines = 12;
+    nurbs->vIsolines = 13;
+    nurbs->short170 = 14;
+    nurbs->cvHullDisplay = true;
+    nurbs->uvec1 = DRW_Coord(1.0, 0.0, 0.0);
+    nurbs->vvec1 = DRW_Coord(0.0, 1.0, 0.0);
+    nurbs->uvec2 = DRW_Coord(2.0, 0.0, 0.0);
+    nurbs->vvec2 = DRW_Coord(0.0, 2.0, 0.0);
+    source.mBlock->ent.push_back(nurbs);
+
+    // Exercise the BLOCK callback staging/replay path separately from the
+    // top-level ENTITIES controls above. Preserve the exact derived subtype
+    // and subtype-only sentinels across both paths.
+    constexpr std::uint32_t surfaceBlockRecordHandle = 0xFA00u;
+    DRW_Block_Record surfaceBlockRecord;
+    surfaceBlockRecord.handle = surfaceBlockRecordHandle;
+    surfaceBlockRecord.name = "SURFACE_BLOCK";
+    source.blockRecords.push_back(surfaceBlockRecord);
+    auto* surfaceBlock = new dx_ifaceBlock();
+    surfaceBlock->handle = 0xFA01u;
+    surfaceBlock->parentHandle = surfaceBlockRecordHandle;
+    surfaceBlock->name = surfaceBlockRecord.name;
+    const std::array<const DRW_Surface*, 6> sourceSurfaces {{
+        plane, extruded, revolved, swept, lofted, nurbs
+    }};
+    for (std::size_t index = 0; index < sourceSurfaces.size(); ++index) {
+        const DRW_Surface* input = sourceSurfaces[index];
+        DRW_Surface* copy = nullptr;
+        switch (input->eType) {
+        case DRW::PLANESURFACE:
+            copy = new DRW_PlaneSurface(
+                *static_cast<const DRW_PlaneSurface*>(input));
+            break;
+        case DRW::EXTRUDEDSURFACE:
+            copy = new DRW_ExtrudedSurface(
+                *static_cast<const DRW_ExtrudedSurface*>(input));
+            break;
+        case DRW::REVOLVEDSURFACE:
+            copy = new DRW_RevolvedSurface(
+                *static_cast<const DRW_RevolvedSurface*>(input));
+            break;
+        case DRW::SWEPTSURFACE:
+            copy = new DRW_SweptSurface(
+                *static_cast<const DRW_SweptSurface*>(input));
+            break;
+        case DRW::LOFTEDSURFACE:
+            copy = new DRW_LoftedSurface(
+                *static_cast<const DRW_LoftedSurface*>(input));
+            break;
+        case DRW::NURBSURFACE:
+            copy = new DRW_NurbsSurface(
+                *static_cast<const DRW_NurbsSurface*>(input));
+            break;
+        default:
+            delete surfaceBlock;
+            return false;
+        }
+        copy->handle = 0xFC00u + static_cast<std::uint32_t>(index);
+        copy->parentHandle = surfaceBlockRecordHandle;
+        surfaceBlock->ent.push_back(copy);
+    }
+    auto* camera = new DRW_Camera();
+    camera->handle = 0xFC06u;
+    camera->parentHandle = surfaceBlockRecordHandle;
+    camera->m_viewHandle = 0u;
+    surfaceBlock->ent.push_back(camera);
+    auto* geoMarker = new DRW_GeoPositionMarker();
+    geoMarker->handle = 0xFC07u;
+    geoMarker->parentHandle = surfaceBlockRecordHandle;
+    geoMarker->m_classVersion = 2u;
+    geoMarker->m_position = DRW_Coord(11.0, 12.0, 13.0);
+    geoMarker->m_radius = 1.5;
+    geoMarker->m_notes = "BLOCK marker";
+    geoMarker->m_landingGap = 0.25;
+    geoMarker->m_mtextVisible = true;
+    geoMarker->m_textAlignment = 3u;
+    geoMarker->m_enableFrameText = true;
+    geoMarker->mtext = std::make_unique<DRW_MText>();
+    geoMarker->mtext->text = "embedded BLOCK marker text";
+    geoMarker->mtext->height = 0.75;
+    surfaceBlock->ent.push_back(geoMarker);
+    auto* section = new DRW_SectionObject();
+    section->handle = 0xFC08u;
+    section->parentHandle = surfaceBlockRecordHandle;
+    section->m_state = 3u;
+    section->m_flags = 5u;
+    section->m_name = "BLOCK section";
+    section->m_vertDir = DRW_Coord(0.0, 0.0, 1.0);
+    section->m_topHeight = 4.0;
+    section->m_bottomHeight = -2.0;
+    section->m_indicatorAlpha = 17u;
+    section->m_indicatorColor = 6u;
+    section->m_verts = {DRW_Coord(1.0, 2.0, 3.0),
+                        DRW_Coord(4.0, 5.0, 6.0)};
+    section->m_blVerts = {DRW_Coord(-1.0, -2.0, -3.0)};
+    surfaceBlock->ent.push_back(section);
+    auto* ole2 = new DRW_Ole2Frame();
+    ole2->handle = 0xFC09u;
+    ole2->parentHandle = surfaceBlockRecordHandle;
+    ole2->m_oleVersion = 2u;
+    ole2->m_oleClient = "BLOCK-OLE2";
+    ole2->m_pt1 = DRW_Coord(2.0, 3.0, 0.0);
+    ole2->m_pt2 = DRW_Coord(7.0, 9.0, 0.0);
+    ole2->m_flags = 3u;
+    ole2->m_mode = 1u;
+    ole2->m_lockAspect = 1u;
+    ole2->m_payloadPresent = true;
+    ole2->m_payloadBytes = {0x00u, 0x1Fu, 0x80u, 0xFFu, 0x35u};
+    ole2->m_payloadByteCount =
+        static_cast<std::uint32_t>(ole2->m_payloadBytes.size());
+    ole2->m_declaredPayloadLength = ole2->m_payloadByteCount;
+    surfaceBlock->ent.push_back(ole2);
+    auto* ole = new DRW_OleFrame();
+    ole->handle = 0xFC0Au;
+    ole->parentHandle = surfaceBlockRecordHandle;
+    ole->m_flags = 2u;
+    ole->m_payloadPresent = true;
+    ole->m_payloadBytes = {0x80u, 0x00u, 0xFFu, 0xA5u};
+    ole->m_payloadByteCount =
+        static_cast<std::uint32_t>(ole->m_payloadBytes.size());
+    ole->m_declaredPayloadLength = ole->m_payloadByteCount;
+    surfaceBlock->ent.push_back(ole);
+    auto* shape = new DRW_Shape();
+    shape->handle = 0xFC0Bu;
+    shape->parentHandle = surfaceBlockRecordHandle;
+    shape->m_insertionPoint = DRW_Coord(8.0, 9.0, 10.0);
+    shape->m_scale = 1.75;
+    shape->m_rotation = 0.5;
+    shape->m_widthFactor = 0.8;
+    shape->m_oblique = 0.1;
+    shape->m_thickness = 0.25;
+    shape->m_extrusion = DRW_Coord(0.0, 0.0, 1.0);
+    surfaceBlock->ent.push_back(shape);
+    source.blocks.push_back(surfaceBlock);
+
+    dx_iface exporter;
+    const std::string rejectedDestination = "SHAPE_DESTINATION_SENTINEL";
+    {
+        std::ofstream prior(output, std::ios::binary);
+        prior << rejectedDestination;
+    }
+    const bool namelessShapeAccepted = exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &source, false);
+    std::ifstream priorInput(output, std::ios::binary);
+    const std::string priorContents(
+        std::istreambuf_iterator<char>{priorInput},
+        std::istreambuf_iterator<char>{});
+    priorInput.close();
+    if (namelessShapeAccepted || priorContents != rejectedDestination) {
+        std::cerr << "Nameless DXF SHAPE was emitted or changed the existing "
+                     "destination ("
+                  << encoding << ")\n";
+        if (!keepOutput)
+            std::filesystem::remove(output, ec);
+        return false;
+    }
+    shape->m_styleName = "BLOCK_GLYPH";
+    lofted->pathCurveHandle = 0x1234u;
+    const bool unmappedPathAccepted = exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &source, false);
+    std::ifstream pathPriorInput(output, std::ios::binary);
+    const std::string pathPriorContents(
+        std::istreambuf_iterator<char>{pathPriorInput},
+        std::istreambuf_iterator<char>{});
+    pathPriorInput.close();
+    if (unmappedPathAccepted || pathPriorContents != rejectedDestination) {
+        std::cerr << "Unmapped DWG loft path was emitted or changed the destination ("
+                  << encoding << ")\n";
+        if (!keepOutput) std::filesystem::remove(output, ec);
+        return false;
+    }
+    lofted->pathCurveHandle = 0u;
+    if (!exporter.fileExport(output.string(), DRW::AC1027, binary, &source,
+                             false)) {
+        std::cerr << "DXF surface/shape export or corrected retry failed ("
+                  << encoding << ")\n";
+        if (!keepOutput)
+            std::filesystem::remove(output, ec);
+        return false;
+    }
+    const auto sourceEntities = std::tie(plane, extruded, revolved, swept,
+        lofted, nurbs, camera, geoMarker, section, ole2, ole, shape);
+    return verifyDxfSurfaceRoundTripReadback(output, encoding, keepOutput, ec,
+        sourceSurfaces, sourceEntities);
 }
 
 bool runDxfSurfaceRejectsMalformed(const std::filesystem::path& directory) {
