@@ -1030,14 +1030,7 @@ bool retainModelDocViewStyleCallbacks() {
     return true;
 }
 
-bool qualifyMLeaderAdapterSerializer() {
-    const auto nonce = std::chrono::steady_clock::now()
-                           .time_since_epoch()
-                           .count();
-    const std::filesystem::path directory =
-        std::filesystem::temp_directory_path()
-        / ("libdxfrw-mleader-guard-" + std::to_string(nonce));
-    std::filesystem::create_directories(directory);
+bool verifyUnrootedMLeaderSourceControls(const std::filesystem::path& directory) {
     const std::string drawing =
         "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
         "0\nSECTION\n2\nENTITIES\n"
@@ -1155,9 +1148,14 @@ bool qualifyMLeaderAdapterSerializer() {
         std::filesystem::remove(output, ignored);
     }
 
-    using MLeaderMutator = std::pair<const char*,
-        std::function<void(DRW_MLeader&)>>;
-    const std::vector<MLeaderMutator> invalidReferences{
+    return true;
+}
+
+using MLeaderMutator = std::pair<const char*,
+    std::function<void(DRW_MLeader&)>>;
+
+std::vector<MLeaderMutator> invalidMLeaderReferenceControls() {
+    std::vector<MLeaderMutator> invalidReferences{
         {"style", [](DRW_MLeader& entity) {
              entity.styleHandle.ref = 0x30u;
          }},
@@ -1193,6 +1191,68 @@ bool qualifyMLeaderAdapterSerializer() {
         {"wrong owner", [](DRW_MLeader& entity) {
              entity.parentHandle = 0x1Eu;
          }}};
+    return invalidReferences;
+}
+
+template<class FindMLeader>
+bool verifyInvalidMLeaderReferences(const std::filesystem::path& directory,
+        const std::filesystem::path& validGraphSource, const std::string& suffix,
+        const std::string& sentinel, bool binary,
+        const std::vector<MLeaderMutator>& invalidReferences,
+        const FindMLeader& findMLeader) {
+    for (const MLeaderMutator& invalid : invalidReferences) {
+        dx_data invalidGraph;
+        dx_iface invalidReader;
+        if (!invalidReader.fileImport(validGraphSource.string(),
+                                      &invalidGraph, false))
+            return fail(std::string("could not reload rooted MLEADER ")
+                + invalid.first + " control");
+        DRW_MLeader* invalidMLeader = findMLeader(invalidGraph);
+        if (invalidMLeader == nullptr)
+            return fail("reloaded MLEADER graph lost its typed entity");
+        invalid.second(*invalidMLeader);
+        const std::filesystem::path invalidOutput = directory
+            / (std::string("invalid-") + invalid.first + "-" + suffix
+               + ".dxf");
+        { std::ofstream previous(invalidOutput); previous << sentinel; }
+        std::ostringstream invalidDiagnostic;
+        std::streambuf* previousError = std::cerr.rdbuf(
+            invalidDiagnostic.rdbuf());
+        dx_iface invalidWriter;
+        const bool invalidExported = invalidWriter.fileExport(
+            invalidOutput.string(), DRW::AC1027, binary,
+            &invalidGraph, true);
+        std::cerr.rdbuf(previousError);
+        if (invalidExported
+            || invalidDiagnostic.str().find(
+                "MLEADER entity owner/reference graph closure")
+                == std::string::npos)
+            return fail(std::string("invalid MLEADER ") + invalid.first
+                + " edge escaped typed graph preflight");
+        std::ifstream invalidInput(invalidOutput, std::ios::binary);
+        const std::string invalidBytes(
+            (std::istreambuf_iterator<char>(invalidInput)),
+            std::istreambuf_iterator<char>());
+        if (invalidBytes != sentinel)
+            return fail(std::string("invalid MLEADER ") + invalid.first
+                + " edge replaced destination");
+        std::error_code ignored;
+        std::filesystem::remove(invalidOutput, ignored);
+    }
+    return true;
+}
+
+bool qualifyMLeaderAdapterSerializer() {
+    const auto nonce = std::chrono::steady_clock::now()
+                           .time_since_epoch()
+                           .count();
+    const std::filesystem::path directory =
+        std::filesystem::temp_directory_path()
+        / ("libdxfrw-mleader-guard-" + std::to_string(nonce));
+    std::filesystem::create_directories(directory);
+    if (!verifyUnrootedMLeaderSourceControls(directory)) return false;
+
+    const auto invalidReferences = invalidMLeaderReferenceControls();
     for (const bool binary : {false, true}) {
         const std::string suffix = binary ? "binary" : "ascii";
         const std::filesystem::path validGraphSource = directory
@@ -1550,45 +1610,8 @@ bool qualifyMLeaderAdapterSerializer() {
                 return fail("MLEADER block transform changed on readback");
         }
 
-        for (const MLeaderMutator& invalid : invalidReferences) {
-            dx_data invalidGraph;
-            dx_iface invalidReader;
-            if (!invalidReader.fileImport(validGraphSource.string(),
-                                          &invalidGraph, false))
-                return fail(std::string("could not reload rooted MLEADER ")
-                    + invalid.first + " control");
-            DRW_MLeader* invalidMLeader = findMLeader(invalidGraph);
-            if (invalidMLeader == nullptr)
-                return fail("reloaded MLEADER graph lost its typed entity");
-            invalid.second(*invalidMLeader);
-            const std::filesystem::path invalidOutput = directory
-                / (std::string("invalid-") + invalid.first + "-" + suffix
-                   + ".dxf");
-            { std::ofstream previous(invalidOutput); previous << sentinel; }
-            std::ostringstream invalidDiagnostic;
-            std::streambuf* previousError = std::cerr.rdbuf(
-                invalidDiagnostic.rdbuf());
-            dx_iface invalidWriter;
-            const bool invalidExported = invalidWriter.fileExport(
-                invalidOutput.string(), DRW::AC1027, binary,
-                &invalidGraph, true);
-            std::cerr.rdbuf(previousError);
-            if (invalidExported
-                || invalidDiagnostic.str().find(
-                    "MLEADER entity owner/reference graph closure")
-                    == std::string::npos)
-                return fail(std::string("invalid MLEADER ") + invalid.first
-                    + " edge escaped typed graph preflight");
-            std::ifstream invalidInput(invalidOutput, std::ios::binary);
-            const std::string invalidBytes(
-                (std::istreambuf_iterator<char>(invalidInput)),
-                std::istreambuf_iterator<char>());
-            if (invalidBytes != sentinel)
-                return fail(std::string("invalid MLEADER ") + invalid.first
-                    + " edge replaced destination");
-            std::error_code ignored;
-            std::filesystem::remove(invalidOutput, ignored);
-        }
+        if (!verifyInvalidMLeaderReferences(directory, validGraphSource, suffix,
+                sentinel, binary, invalidReferences, findMLeader)) return false;
         std::error_code ignored;
         std::filesystem::remove(validGraphSource, ignored);
         std::filesystem::remove(emittedOutput, ignored);

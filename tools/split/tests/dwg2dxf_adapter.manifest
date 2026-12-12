@@ -17,6 +17,10 @@ refactored: seedUnderlayDefinitionGraph
 refactored: underlayVersionGateControls
 refactored: tableStyleMalformedRawAndDivergentControls
 refactored: populateMalformedTableStyleGraph
+refactored: qualifyMLeaderAdapterSerializer
+refactored: verifyUnrootedMLeaderSourceControls
+refactored: invalidMLeaderReferenceControls
+refactored: verifyInvalidMLeaderReferences
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
