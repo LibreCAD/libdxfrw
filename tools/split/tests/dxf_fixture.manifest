@@ -1,4 +1,6 @@
 source: tests/dxf_fixture_tests.cpp
+refactored: readBinaryLwPolylineGroupWidths
+refactored: testLwPolylineBinaryGroupWidths
 refactored: testDictionaryWithDefaultWriter
 refactored: verifyXrefFooterGraphAndRetry
 refactored: verifyXrefWireProfiles

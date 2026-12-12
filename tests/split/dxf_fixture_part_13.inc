@@ -1950,6 +1950,9 @@ void testDxfBinaryGroupWidthGuard(TestContext& t) {
 struct BinaryLwPolylineGroupWidths {
     int vertexCount = -1;
     int flags = -1;
+    std::size_t vertexCountEnd = 0u;
+    std::size_t flagsEnd = 0u;
+    std::size_t dictionaryByteEnd = 0u;
     bool nextRecordIsLine = false;
     bool reachedEof = false;
 };
@@ -1998,6 +2001,17 @@ bool readBinaryLwPolylineGroupWidths(
             continue;
         }
 
+        // Dictionary and XRECORD use a byte for these groups in Binary DXF;
+        // all other group-280 fields retain their ordinary I16 width.
+        if ((recordName == "DICTIONARY" && (code == 280 || code == 281))
+            || (recordName == "XRECORD" && code >= 280 && code <= 289)) {
+            if (offset >= bytes.size()) return false;
+            ++offset;
+            if (recordName == "DICTIONARY" && result.dictionaryByteEnd == 0u)
+                result.dictionaryByteEnd = offset;
+            continue;
+        }
+
         if (recordName == "LWPOLYLINE" && (code == 70 || code == 90)) {
             const std::size_t expectedWidth = code == 70 ? 2u : 4u;
             const bool expectedKind = code == 70
@@ -2017,11 +2031,13 @@ bool readBinaryLwPolylineGroupWidths(
                 if (sawFlags)
                     return false;
                 result.flags = static_cast<int>(rawValue);
+                result.flagsEnd = offset;
                 sawFlags = true;
             } else {
                 if (sawVertexCount)
                     return false;
                 result.vertexCount = static_cast<int>(rawValue);
+                result.vertexCountEnd = offset;
                 sawVertexCount = true;
             }
             continue;
@@ -2078,8 +2094,37 @@ void testLwPolylineBinaryGroupWidths(TestContext& t) {
         const bool scanned = readBinaryLwPolylineGroupWidths(output, widths);
         t.expect(scanned && widths.vertexCount == 3 && widths.flags == 1,
                  "Binary-DXF LWPOLYLINE group 90 is I32 and group 70 is I16");
-        t.expect(scanned && widths.nextRecordIsLine && widths.reachedEof,
+        t.expect(scanned && widths.nextRecordIsLine && widths.reachedEof
+                     && widths.dictionaryByteEnd != 0u,
                  "Binary-DXF LWPOLYLINE widths preserve following LINE and exact EOF framing");
+        if (!scanned || widths.flagsEnd == 0u || widths.vertexCountEnd == 0u
+            || widths.dictionaryByteEnd == 0u)
+            continue;
+        std::ifstream input(output, std::ios::binary);
+        const std::string original{std::istreambuf_iterator<char>(input),
+                                   std::istreambuf_iterator<char>()};
+        input.close();
+        const auto corrupted = output.string() + ".corrupted";
+        OutputCleanup corruptedCleanup{corrupted};
+        const auto rejectsWidthFault = [&](std::size_t end, bool removeByte) {
+            if (end == 0u || end > original.size()) return false;
+            std::string changed = original;
+            if (removeByte) changed.erase(end - 1u, 1u);
+            else changed.insert(end, 1u, '\0');
+            {
+                std::ofstream stream(corrupted, std::ios::binary | std::ios::trunc);
+                stream.write(changed.data(), static_cast<std::streamsize>(changed.size()));
+                if (!stream) return false;
+            }
+            BinaryLwPolylineGroupWidths rejected;
+            return !readBinaryLwPolylineGroupWidths(corrupted, rejected);
+        };
+        t.expect(rejectsWidthFault(widths.flagsEnd, false),
+                 "binary observer rejects an extra LWPOLYLINE group-70 byte");
+        t.expect(rejectsWidthFault(widths.vertexCountEnd, true),
+                 "binary observer rejects a missing LWPOLYLINE group-90 byte");
+        t.expect(rejectsWidthFault(widths.dictionaryByteEnd, false),
+                 "binary observer rejects an extra DICTIONARY byte");
     }
 }
 }

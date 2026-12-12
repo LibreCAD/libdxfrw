@@ -257,6 +257,7 @@ metrics/p5-dwg-layout-output-inspection-split-validation.md
 metrics/p5-dwg-layout-source-staging-split-validation.md
 metrics/p5-dwg-object-allocation-stream-dedup-traceability.md
 metrics/p5-dwg-tablestyle-output-inspection-split-validation.md
+metrics/p5-dxf-binary-width-guard-baseline-validation.md
 metrics/p5-dxf-export-preflight-phases-split-validation.md
 metrics/p5-dxf-hex-cxx17-baseline-validation.md
 metrics/p5-extended-string-fixture-dedup-traceability.md
