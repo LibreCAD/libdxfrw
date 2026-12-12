@@ -26,3 +26,19 @@ These mutation logs are temporary local artifacts and may not persist. The first
 With unrelated worktree content held constant and the new header included in the after scan, the ten-line normalized duplicate-window count across tests changed from 18,517 out of 473,872 normalized lines to 18,503 out of 473,857. These are local comparative figures, not immutable baseline totals.
 
 The five registered controls passed 5/5 in both normal and ASan/UBSan worktree builds. In ASan/UBSan the full set took 26.46 s; the BLOCK_RECORD INSERT-chain case took 23.64 s against its unchanged 60 s timeout. Tests ran sequentially and use in-memory fixtures.
+
+## Follow-up: per-profile reset and retry assertion controls
+
+Ten independent scratch-only controls cover all five retained generated profiles: BLOCK_RECORD owned count, INSERT-chain count, preview size and reactor count, plus GROUP member count. The scratch copies retain their original valid/oversized fixtures and independent prefix/span/handle checks, and were compiled at `-O0 -std=c++17` with warnings as errors against an isolated normal core. For each reset control, the oversized parse was first observed to return false with a bad buffer; the test copy then set the parsed object's handle nonzero immediately before its cleared-state assertion. Each retained reset assertion rejected that stale state. For each retry control, the corrected same-instance parse was first observed to succeed; the test copy then changed the parsed handle immediately before the retained retry assertion. Each retry assertion rejected the wrong handle.
+
+| Profile | Reset exit / log SHA-256 | Retry exit / log SHA-256 |
+|---|---|---|
+| BLOCK_RECORD owned | 4 / `24716ceae656d0a6494418ed19dd461243c1d13d34ebe0497d6f48a4b2942e3f` | 5 / `757e436814aa0909d645e346fe9b68d29ef4dc15e951cc55ca23c6654b24c0d9` |
+| BLOCK_RECORD INSERT | 12 / `e6388d6725fad1011827ec4b4c86dd80e180d0f10b7260e5e20571326c6e5673` | 13 / `f0fd5eb650b1ca328743d9146832db26f6bfdddc882e589a3bfe1490deb50eee` |
+| BLOCK_RECORD preview | 22 / `30398d733c6a71fa07af17ac33bcf1468dcdc853837219837e1aef32e152edbd` | 23 / `ed3bf3aacbffe920cd16201998d0f4ba153b07e1aae4024d4fdc3ce416fdb06e` |
+| BLOCK_RECORD reactors | 32 / `2d9fd43cebab74e90dd49092bc202b5ebad77b3ae263a670253401bfa8a46507` | 33 / `56558de4290336b51b042747ead4f96f5f65cba02c9870661722fb3de72423b9` |
+| GROUP members | 3 / `657a77721c9b69cbfedd3e46838b6ac64988b6cb564203812d85c86fcb3168e7` | 4 / `2368d29d141b7ffef21197cc5e27591b96e16ad638187da23692f46f49118279` |
+
+Restoring both scratch drivers byte-for-byte, rebuilding and rerunning passed all five profiles with baseline-identical output. The combined scratch mutation diff hashes to `13cc93b116e805ffef1ec77207757e351d7615c931a3caad632c3b13ea98be34`. These object-state injections establish that representative retained reset/retry assertions are reached and sensitive; they do **not** mutate or qualify production guards, independently exercise every reset field, or provide an external producer witness. No production parser, reader or writer was changed. Scratch artifacts may disappear.
+
+Both registered targets were rebuilt and the five CTests passed 5/5 in Release and 5/5 in ASan after the scratch controls.
