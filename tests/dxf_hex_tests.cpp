@@ -102,14 +102,18 @@ bool checkSelectedRecordIndex(bool binary) {
         bytes.push_back(static_cast<char>(code & 0xff));
         bytes.push_back(static_cast<char>((code >> 8) & 0xff));
         if (code == 280 || code == 281) {
+            // Only the modeled DICTIONARY below uses these fields.
+            // Binary DICTIONARY 280/281 values occupy one byte.
             bytes.push_back(value == "1" ? '\1' : '\0');
-            bytes.push_back('\0');
             return bytes;
         }
         bytes.append(value.data(), value.size());
         bytes.push_back('\0');
         return bytes;
     };
+    if (binary && (token(280, "1") != std::string("\x18\x01\x01", 3)
+        || token(281, "1") != std::string("\x19\x01\x01", 3)))
+        return false;
     auto record = [&](std::string_view name, std::string_view handle,
                       std::string_view value, bool reorder) {
         std::string bytes = token(0, name);
