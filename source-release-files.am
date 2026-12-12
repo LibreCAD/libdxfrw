@@ -229,6 +229,7 @@ EXTRA_DIST = \
     metrics/ctest-names-live-pr-head.txt.gz \
     metrics/ctest-names-p0.txt.gz \
     metrics/p5-acis-loop-dedup-traceability.md \
+    metrics/p5-block-group-count-fixture-traceability.md \
     metrics/p5-coverage-baseline-failures.txt \
     metrics/p5-coverage-ctest-registrations.txt.gz \
     metrics/p5-ctest-registration-audit.md \
@@ -1257,6 +1258,7 @@ EXTRA_DIST = \
     tests/support/dwg_ac1021_geometry_wire_test_helpers.h \
     tests/support/dwg_ac1024_mleader_count_test_helpers.h \
     tests/support/dwg_count_fixture_wire.h \
+    tests/support/dwg_count_security_fixture.h \
     tests/support/dwg_extended_string_fixture.h \
     tests/support/dwg_hatch_boundary_controls.h \
     tests/support/dwg_polyline_eed_test_access.h \
