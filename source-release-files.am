@@ -249,6 +249,7 @@ EXTRA_DIST = \
     metrics/p5-coverage-ctest-registrations.txt.gz \
     metrics/p5-ctest-registration-audit.md \
     metrics/p5-datatable-lightlist-one-shot-fixture-traceability.md \
+    metrics/p5-dedup-mutation-ledger-601a62bfe.md \
     metrics/p5-detail-view-style-output-phases-validation.md \
     metrics/p5-dictionary-default-writer-baseline-validation.md \
     metrics/p5-dictionary-late-hardowner-baseline-validation.md \
