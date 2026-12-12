@@ -1,0 +1,21 @@
+# DWG dynamic output projector split validation
+
+## Scope and source correspondence
+
+Commit `20b1fc1db` separates the grip and action/visibility branches of `makeDwgDynamicOutputGroups` in `dwg2dxf/dx_iface/part_20_part_00.inc`. The coordinator falls from 781 to 341 scanned lines; the helpers are 122 and 329. `gripHandled` distinguishes a matched rejection from an unmatched branch, so the latter still reaches the original later checks. Group order, existing return values and failure text remain in their original order.
+
+The extraction script `/private/tmp/pr106-dynamic-grip-actions-split.py` reconstructs the complete parent fragment byte-for-byte by replacing the two calls with the moved source. The parent fragment at `20b1fc1db^` is byte-identical to the comparison baseline `f7e31df4b`. The context-limited split verifier preserved four other function bodies. Its name-based exclusion covers both overloaded `makeDwgDynamicOutputGroups` functions, so the full-fragment reconstruction, rather than that exclusion, is the evidence for the unchanged evaluation-graph overload.
+
+## Direct projector controls
+
+The scratch sources `/private/tmp/pr106-dynamic-projector/wrapper-parent.cpp` and `wrapper-current.cpp` contain the actual respective parent and current projector bodies, the current grip/action helpers where applicable, and the original header/variant append helpers. They link to the same normal core library. A test-only stub replaces the unrelated two-point-parameter projector; no two-point profile is exercised. A separate check confirmed the copied projector bodies match the committed current and parent sources.
+
+Both programs pass four generated grip profiles (visibility, alignment, linear and flip), three action profiles (move, scale and stretch), visibility-parameter fallback, invalid-field refusal followed by corrected retry, and unmatched grip fallthrough. Their logs compare the result and every emitted group's code, type and value, and match byte-for-byte. The current wrapper also passes in Debug ASan/UBSan with the same output. Each 25-line log at `/private/tmp/pr106-dynamic-projector/wrapper-{parent,current,current-asan}.log` has SHA-256 `14161130da424c8aef0f0b1268db61d91ac18042fdadcdc72d750658860d8f2a`. These are generated projector controls, not independent DWG producer or complete output/readback qualification.
+
+Separate helper-only scratch mutations changed the visibility-grip subclass marker and the MOVE action's first connection group code. `/private/tmp/pr106-dynamic-projector/mutant.cpp` and `mutant-action.cpp` each produced the corresponding `FAIL` and exit 1; the unmodified helper control reran successfully. No tracked parser, reader, writer or adapter source was changed for these mutations. The mutant logs have SHA-256 `1fbdc8abcb2615a49f4e9c860e9c5d60afc056b6949f53f0aea5d0ea77021e94` and `7c25e4a413225c01131da210d46bbbc2323ccf0225e739fb408efa3ef432865a`; the restored log is `28136dca064c897ffbf26afd6e737f88ec6e75cca28bdc6b3d7cfeec37a6846e`. The controls demonstrate detection of those two specific output defects, not all possible changes.
+
+## Registered and golden checks
+
+In both the local Release and Debug ASan/UBSan builds, oriented grips, visibility parameter, flip action, action writer and lookup-action writer CTests pass. `dwg2dxf_dynamic_block_visibility_grip` fails in both at its combined exact-ASCII/output/readback assertion and is in the preserved 119-name baseline. An isolated adapter with the parent fragment, linked to the same test object and libraries, reproduces the current failure byte-for-byte; `/private/tmp/pr106-dynamic-grip-parent/{control,current}.log` each has SHA-256 `002398a49a86376f8c93c96e3722adb5347ed6c85a1dd2ec34a68af82b3ef790`. That registered visibility test calls the public writer directly, so its failure does not by itself show a defect in, or exercise, the moved adapter projector.
+
+The separate normal golden check reported zero changed cells across 28 committed and 29 local inputs (`/private/tmp/pr106-dynamic-grip-actions-golden.log`). The scratch files and logs are not committed and may disappear. Final-head full-suite, independent physical DWG, and other plan gates remain separate.
