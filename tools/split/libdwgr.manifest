@@ -1,0 +1,18 @@
+# Keep the DWG reader and writer entry points and object methods separately.
+source: src/libdwgr.cpp
+baseline: pr106/p1-done
+prelude: 57
+include: src/dwg/libdwgr_detail.h
+src/dwg/libdwgr_read.cpp: 58-177
+src/dwg/libdwgr_write.cpp: 178-185
+src/dwg/libdwgr_detail.h: 186-226
+src/dwg/libdwgr_write.cpp: 227-248
+src/dwg/libdwgr_read.cpp: 249-687
+src/dwg/libdwgr_detail.h: 688-770
+src/dwg/libdwgr_read.cpp: 771-792
+src/dwg/libdwgr_detail.h: 793-815
+src/dwg/libdwgr_write.cpp: 816-1067
+src/dwg/libdwgr_read.cpp: 1068-1524
+src/dwg/libdwgr_write.cpp: 1525-3821
+src/dwg/libdwgr_objects.cpp: 3822-5637
+src/dwg/libdwgr_read.cpp: 5638-6035

@@ -1,0 +1,11 @@
+source: tests/table_content_dxf_tests.cpp
+baseline: 25d37e3e752fc0d010e0adc6006a52ce6912e9f6
+refactored: tableContentTableStyleFormatWriteTests
+refactored: tableContentTableStyleFormatTextStyleWriteTests
+refactored: tableContentCellBorderVisibilityEdgesWriteTests
+refactored: tableContentCellBorderRefusalTests
+prelude: 0
+limit: 2500
+tests/split/table_content_dxf_part_00.inc: 1-2200
+tests/split/table_content_dxf_part_01.inc: 2201-4337
+tests/split/table_content_dxf_part_02.inc: 4338-6288

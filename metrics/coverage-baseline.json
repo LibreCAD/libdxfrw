@@ -1,0 +1,663 @@
+{
+ "summary": {
+  "rows": 81,
+  "dwg_decode": 77,
+  "dwg_decode_missing": 0,
+  "dwg_encode": 75,
+  "dwg_encode_missing": 2,
+  "dxf_read": 79,
+  "dxf_read_missing": 1,
+  "dxf_write": 70,
+  "dxf_write_missing": 7
+ },
+ "rows": [
+  {
+   "ref": "3",
+   "name": "TEXT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "4",
+   "name": "ATTRIB",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "5",
+   "name": "ATTDEF",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "6",
+   "name": "BLOCK",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "7",
+   "name": "ENDBLK",
+   "dwg_decode": null,
+   "dwg_encode": null,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "8",
+   "name": "SEQEND",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "9",
+   "name": "INSERT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "10",
+   "name": "MINSERT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "11-15",
+   "name": "VERTEX",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "16-17",
+   "name": "POLYLINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "18",
+   "name": "ARC",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "19",
+   "name": "ARC_DIMENSION",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "20",
+   "name": "CIRCLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "21",
+   "name": "LINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "23",
+   "name": "DIMENSION_ORDINATE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "24",
+   "name": "DIMENSION_LINEAR",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "25",
+   "name": "DIMENSION_ALIGNED",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "26",
+   "name": "DIMENSION_ANGULAR_3PT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "27",
+   "name": "DIMENSION_ANGULAR_2LINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "28",
+   "name": "DIMENSION_RADIUS",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "29",
+   "name": "DIMENSION_DIAMETER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "30",
+   "name": "LARGE_RADIAL_DIMENSION",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "31",
+   "name": "POINT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "33-34",
+   "name": "POLYLINE_PFACE_MESH",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "35",
+   "name": "SOLID",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "36",
+   "name": "TRACE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "37",
+   "name": "SHAPE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "38",
+   "name": "VIEWPORT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "39",
+   "name": "ELLIPSE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "40",
+   "name": "SPLINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "41",
+   "name": "REGION/3DSOLID/BODY",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "42",
+   "name": "RAY",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "43",
+   "name": "XLINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "44",
+   "name": "DICTIONARY",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "45",
+   "name": "DICTIONARYWDFLT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "46",
+   "name": "MTEXT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "47",
+   "name": "LEADER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "48",
+   "name": "MLEADER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "49",
+   "name": "TOLERANCE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "50",
+   "name": "MLINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "52",
+   "name": "BLOCK_HEADER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "54",
+   "name": "LAYER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "56",
+   "name": "STYLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "58",
+   "name": "LTYPE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "60",
+   "name": "VIEW",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "62",
+   "name": "UCS",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "64",
+   "name": "VPORT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "66",
+   "name": "APPID",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "68",
+   "name": "DIMSTYLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "70",
+   "name": "VIEWPORT_ENTITY_HEADER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": null,
+   "dxf_write": null
+  },
+  {
+   "ref": "71",
+   "name": "AcDbAnnotScaleObjectContextData",
+   "dwg_decode": null,
+   "dwg_encode": null,
+   "dxf_read": true,
+   "dxf_write": null
+  },
+  {
+   "ref": "72",
+   "name": "GROUP",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "73",
+   "name": "MLINESTYLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "74",
+   "name": "DICTIONARYVAR",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "75",
+   "name": "HATCH",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "76",
+   "name": "FIELD",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "77",
+   "name": "FIELDLIST",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "78",
+   "name": "GEODATA",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "79",
+   "name": "IDBUFFER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "80",
+   "name": "IMAGE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "81",
+   "name": "IMAGEDEF",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "82",
+   "name": "IMAGEDEF_REACTOR",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "83",
+   "name": "LAYER_INDEX",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "84",
+   "name": "LAYOUT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "85",
+   "name": "LWPOLYLINE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "86",
+   "name": "MLeaderAnnotContext",
+   "dwg_decode": null,
+   "dwg_encode": null,
+   "dxf_read": true,
+   "dxf_write": null
+  },
+  {
+   "ref": "87",
+   "name": "MLEADERSTYLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "88",
+   "name": "OLE2FRAME",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "89",
+   "name": "AcDbObjectContextData",
+   "dwg_decode": null,
+   "dwg_encode": null,
+   "dxf_read": false,
+   "dxf_write": null
+  },
+  {
+   "ref": "90",
+   "name": "PROXY",
+   "dwg_decode": true,
+   "dwg_encode": false,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "91",
+   "name": "RASTERVARIABLES",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "92",
+   "name": "SCALE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "93",
+   "name": "SORTENTSTABLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "94",
+   "name": "SPATIAL_FILTER",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "95",
+   "name": "SPATIAL_INDEX",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": false
+  },
+  {
+   "ref": "96",
+   "name": "TABLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "97",
+   "name": "TABLECONTENT",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "101",
+   "name": "TABLESTYLE",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "102",
+   "name": "CELLSTYLEMAP",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "103",
+   "name": "TABLEGEOMETRY",
+   "dwg_decode": true,
+   "dwg_encode": false,
+   "dxf_read": true,
+   "dxf_write": true
+  },
+  {
+   "ref": "104",
+   "name": "XRECORD",
+   "dwg_decode": true,
+   "dwg_encode": true,
+   "dxf_read": true,
+   "dxf_write": true
+  }
+ ]
+}

@@ -1,0 +1,2192 @@
+/******************************************************************************
+**  libDXFrw - Library to read/write DXF files (ascii & binary)              **
+**                                                                           **
+**  Copyright (C) 2011-2015 José F. Soriano, rallazz@gmail.com               **
+**  Copyright (C) 2026 LibreCAD (librecad.org)                                **
+**                                                                           **
+**  This library is free software, licensed under the terms of the GNU       **
+**  General Public License as published by the Free Software Foundation,     **
+**  either version 2 of the License, or (at your option) any later version.  **
+**  You should have received a copy of the GNU General Public License        **
+**  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
+******************************************************************************/
+
+#include "dwgreader.h"
+#include "dwg_fixed_handles.h"
+#include "dwgtemplate.h"
+#include "drw_dbg.h"
+#include "drw_reserve.h"
+#include "drw_textcodec.h"
+#include "dwgobjectframe.h"
+#include "dwg_ac1024_ltype_control_wire.h"
+#include "dwg_xrecord_verified_source.h"
+#include "dwg_verified_line_layer_source.h"
+#include "intern/dwg_table_model.h"
+#include "dwgsafety.h"
+#include "proxygraphicdecoder.h"
+#include "dwgheadersection.h"
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "dwgreader_detail.h"
+
+using drw_detail::isExpectedAttribute;
+using drw_detail::makeTypedEntityFramePublication;
+
+namespace drw_detail {
+
+DRW_DwgFramePublication
+makeTypedEntityFramePublication(DRW::Version version, const objHandle &object,
+                                int type, const DRW_Entity &entity) {
+  DRW_DwgFramePublication publication;
+  publication.m_version = version;
+  publication.m_handle = object.handle;
+  publication.m_sourceOffset = object.loc;
+  publication.m_sourceMapOrdinal = object.sourceOrdinal;
+  publication.m_sourceOffsetSpace = object.sourceOffsetSpace;
+  publication.m_hasSourceLocation = true;
+  publication.m_encodedType = type;
+  publication.m_resolvedType = type;
+  publication.m_isEntity = true;
+  publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
+      entity.hasDwgCommonLinkTail(), entity.parentHandle, entity.reactorHandles,
+      entity.dwgReactorCount(), entity.xDictHandle));
+  publication.m_parentHandle = entity.parentHandle;
+  publication.m_reactorHandles = entity.reactorHandles;
+  publication.m_xDictHandle = entity.xDictHandle;
+  publication.m_numReactors = entity.dwgReactorCount();
+  publication.m_xDictFlag = entity.dwgXDictionaryFlag();
+  publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
+  return publication;
+}
+
+bool isExpectedAttribute(const DRW_Insert &insert,
+                         const std::vector<std::uint32_t> &sortedExpected,
+                         std::uint32_t handle, DRW::Version version) {
+  if (version < DRW::AC1018 && insert.attribHandles.size() == 2) {
+    // R13-R2000 carries only the first and last ATTRIB handles. The
+    // owner handle remains the authoritative membership check for any
+    // attributes between those two boundaries.
+    const std::uint32_t first = insert.attribHandles.front().ref;
+    const std::uint32_t last = insert.attribHandles.back().ref;
+    if (first == DRW::NoHandle || last == DRW::NoHandle)
+      return false;
+    if (first == last)
+      return handle == first;
+    return handle != DRW::NoHandle;
+  }
+  return std::binary_search(sortedExpected.cbegin(), sortedExpected.cend(),
+                            handle);
+}
+
+bool isExpectedAttribute(
+    const DRW_Insert &insert,
+    const std::vector<std::uint32_t> &sortedExpected,
+    const DRW_Attrib &attribute, DRW::Version version) {
+  return attribute.parentHandle == insert.handle &&
+         isExpectedAttribute(insert, sortedExpected, attribute.handle, version);
+}
+
+} // namespace drw_detail
+
+bool dwgReader::stageActiveEntityFrame(
+    DwgStagedFrame &frame, const DRW_DwgFramePublication &publication) {
+  if (frame.lease.has_value() || frame.publication.has_value() ||
+      m_activeEntityFrameLease == nullptr) {
+    return reportDwgFrameTransitionFailure(
+        DwgSourceFrameId{publication.m_handle});
+  }
+
+  DwgFrameMapLease &activeLease = *m_activeEntityFrameLease;
+  if (!activeLease.isDetached() ||
+      activeLease.origin != DwgFrameMapLease::Origin::ObjectMap ||
+      activeLease.object.handle != activeLease.source.handle ||
+      publication.m_handle != activeLease.object.handle) {
+    return reportDwgFrameTransitionFailure(activeLease.source,
+                                           activeLease.object.loc, true);
+  }
+  if (activeLease.hasCoverage) {
+    const DwgSourceFrameId publicationSource{
+        publication.m_handle, publication.m_sourceOffset,
+        publication.m_sourceMapOrdinal, publication.m_sourceOffsetSpace};
+    if (!publication.m_hasSourceLocation ||
+        !(activeLease.source == publicationSource)) {
+      return reportDwgFrameTransitionFailure(activeLease.source,
+                                             activeLease.object.loc, true);
+    }
+  }
+  if (!stageDetachedDwgSourceFrame(activeLease))
+    return false;
+
+  frame.lease.emplace(std::move(activeLease));
+  if (!frame.lease->hasCoverage)
+    return true;
+  if (stageCurrentEntityFrame(frame, publication))
+    return true;
+
+  // Attaching the receipt is the only allocation after the source node has
+  // been staged. Preserve recoverability when it fails.
+  if (!restoreStagedFrame(frame))
+    (void)abandonStagedFrame(frame);
+  return false;
+}
+
+bool dwgReader::claimInvalidSeqEndTerminalizerMarker(std::uint32_t handle,
+                                                     bool &inserted) noexcept {
+  inserted = false;
+  if (handle == DRW::NoHandle ||
+      consumeTerminalizerFailurePointForTest(
+          DwgTerminalizerFailurePoint::BeforeSeqEndMarker)) {
+    return false;
+  }
+  try {
+    inserted = m_invalidSeqEndHandles.insert(handle).second;
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+bool dwgReader::claimInvalidInsertOwnerTerminalizerMarker(
+    std::uint32_t owner, DwgTerminalizerFailurePoint failurePoint,
+    bool &inserted) noexcept {
+  inserted = false;
+  if (owner == DRW::NoHandle ||
+      consumeTerminalizerFailurePointForTest(failurePoint)) {
+    return false;
+  }
+  try {
+    inserted = m_invalidInsertOwners.insert(owner).second;
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+void dwgReader::terminalizeInsertGroup(std::uint32_t handle,
+                                       DwgInsertTerminalReason reason) {
+  const auto pendingIt = m_pendingInsertStates.find(handle);
+  if (pendingIt == m_pendingInsertStates.end())
+    return;
+
+  const auto coverageReason = [reason]() {
+    switch (reason) {
+    case DwgInsertTerminalReason::CallbackException:
+      return DRW_DwgFrameCoverageReason::CallbackException;
+    case DwgInsertTerminalReason::ReceiptFailure:
+      return DRW_DwgFrameCoverageReason::ReceiptFailure;
+    case DwgInsertTerminalReason::MalformedGroup:
+    default:
+      return DRW_DwgFrameCoverageReason::None;
+    }
+  }();
+  const auto terminalizeFrame = [this, coverageReason](DwgStagedFrame &frame) {
+    if (coverageReason != DRW_DwgFrameCoverageReason::None &&
+        frame.lease.has_value() && frame.hasDetachedLease() &&
+        frame.lease->hasCoverage) {
+      const auto sourceIt =
+          m_dwgSourceFrameIndexes.find(frame.lease->source.handle);
+      if (sourceIt != m_dwgSourceFrameIndexes.end() &&
+          sourceIt->second < m_dwgSourceFrameLedger.size() &&
+          m_dwgSourceFrameLedger[sourceIt->second].m_disposition ==
+              DRW_DwgFrameDisposition::Staged) {
+        (void)markDwgFrameOutcome(frame.lease->source,
+                                  DRW_DwgFrameDisposition::Failed,
+                                  coverageReason);
+      }
+    }
+    return abandonStagedFrame(frame);
+  };
+
+  PendingInsertState &pending = pendingIt->second;
+  const std::uint32_t sequenceHandle = pending.entity.seqendH.ref;
+  auto sequenceIt = m_stagedSeqEnds.find(sequenceHandle);
+  const bool hasOwnedSequence =
+      sequenceIt != m_stagedSeqEnds.end() && sequenceIt->second.owner == handle;
+  bool insertedSequenceMarker = false;
+  if (hasOwnedSequence && !claimInvalidSeqEndTerminalizerMarker(
+                              sequenceHandle, insertedSequenceMarker)) {
+    return;
+  }
+  bool insertedOwnerMarker = false;
+  if (!claimInvalidInsertOwnerTerminalizerMarker(
+          handle, DwgTerminalizerFailurePoint::BeforeInsertOwnerMarker,
+          insertedOwnerMarker)) {
+    if (insertedSequenceMarker)
+      m_invalidSeqEndHandles.erase(sequenceHandle);
+    return;
+  }
+
+  bool complete = true;
+  for (StagedAttribState &attribute : pending.attributes)
+    complete = terminalizeFrame(attribute.frame) && complete;
+
+  if (hasOwnedSequence) {
+    const bool sequenceComplete = terminalizeFrame(sequenceIt->second.frame);
+    complete = sequenceComplete && complete;
+    if (sequenceComplete)
+      m_stagedSeqEnds.erase(sequenceIt);
+  }
+
+  complete = terminalizeFrame(pending.frame) && complete;
+  if (!complete)
+    return;
+  eraseStagedAttributeIndex(handle, pending.attributes);
+  releaseInsertExpectedAttributeCount(pending);
+  ++m_entityParseFailures;
+  m_pendingInsertStates.erase(pendingIt);
+}
+
+void dwgReader::abandonPendingInsertState(std::uint32_t handle) {
+  terminalizeInsertGroup(handle, DwgInsertTerminalReason::MalformedGroup);
+}
+
+void dwgReader::terminalizeOrphanAttribOwner(std::uint32_t owner) {
+  if (owner == DRW::NoHandle)
+    return;
+
+  const auto orphanIt = m_orphanAttribStates.find(owner);
+  bool insertedOwnerMarker = false;
+  if (!claimInvalidInsertOwnerTerminalizerMarker(
+          owner, DwgTerminalizerFailurePoint::BeforeOrphanOwnerMarker,
+          insertedOwnerMarker)) {
+    return;
+  }
+  bool complete = true;
+  if (orphanIt != m_orphanAttribStates.end()) {
+    for (StagedAttribState &attribute : orphanIt->second.attributes)
+      complete = abandonStagedFrame(attribute.frame) && complete;
+  }
+  if (!complete)
+    return;
+  if (orphanIt != m_orphanAttribStates.end()) {
+    ++m_entityParseFailures;
+    eraseStagedAttributeIndex(owner, orphanIt->second.attributes);
+    m_orphanAttribStates.erase(orphanIt);
+  }
+}
+
+void dwgReader::eraseStagedAttributeIndex(
+    std::uint32_t owner,
+    const std::vector<StagedAttribState> &attributes) noexcept {
+  for (const StagedAttribState &attribute : attributes) {
+    if (attribute.entity == nullptr)
+      continue;
+    const auto indexed =
+        m_stagedAttributeIndex.find(attribute.entity->handle);
+    if (indexed != m_stagedAttributeIndex.end() &&
+        indexed->second.owner == owner) {
+      m_stagedAttributeIndex.erase(indexed);
+    }
+  }
+}
+
+void dwgReader::releaseInsertExpectedAttributeCount(
+    const PendingInsertState &pending) noexcept {
+  const std::size_t count = pending.expectedAttributeHandles.size();
+  if (count <= m_stagedInsertExpectedAttributeCount)
+    m_stagedInsertExpectedAttributeCount -= count;
+  else
+    m_stagedInsertExpectedAttributeCount = 0u;
+}
+
+bool dwgReader::polylineOwnerMapBucketBytes(
+    std::size_t &bytes) const noexcept {
+  bytes = 0u;
+  const auto addBucketArray = [&bytes](std::size_t bucketCount) {
+    if (bucketCount > (std::numeric_limits<std::size_t>::max)() /
+                          sizeof(void *)) {
+      return false;
+    }
+    const std::size_t charge = bucketCount * sizeof(void *);
+    if (charge > (std::numeric_limits<std::size_t>::max)() - bytes)
+      return false;
+    bytes += charge;
+    return true;
+  };
+  // Model the full bucket-pointer arrays, including the implementation's
+  // initial empty-map buckets. Allocator metadata and node allocations remain
+  // outside this portable estimate.
+  return addBucketArray(m_pendingPolylineStates.bucket_count()) &&
+         addBucketArray(m_orphanPolylineVertexStates.bucket_count());
+}
+
+bool dwgReader::reservePendingPolylineOwnerMapForOneMore(
+    std::size_t stagedAdditionalBytes) noexcept {
+  std::size_t bucketBytesBefore = 0u;
+  if (!polylineOwnerMapBucketBytes(bucketBytesBefore) ||
+      bucketBytesBefore > m_polylineStagingBytes ||
+      !dwgReaderDetail::fitsByteBudget(
+          m_polylineStagingBytes, stagedAdditionalBytes,
+          dwgSafety::MaxPolylineStagingBytes)) {
+    return false;
+  }
+  const std::size_t availableBucketBytes =
+      dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
+      stagedAdditionalBytes;
+  std::size_t addedBucketBytes = 0u;
+  const bool reserved =
+      dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
+          m_pendingPolylineStates,
+          static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount),
+          availableBucketBytes, availableBucketBytes, addedBucketBytes);
+  if (addedBucketBytes <=
+      (std::numeric_limits<std::size_t>::max)() - m_polylineStagingBytes) {
+    m_polylineStagingBytes += addedBucketBytes;
+  } else {
+    m_polylineStagingBytes = (std::numeric_limits<std::size_t>::max)();
+    m_dwgFrameCoverageIntegrityViolation = true;
+  }
+  std::size_t bucketBytesAfter = 0u;
+  if (!polylineOwnerMapBucketBytes(bucketBytesAfter) ||
+      bucketBytesAfter < bucketBytesBefore ||
+      bucketBytesAfter - bucketBytesBefore != addedBucketBytes) {
+    m_dwgFrameCoverageIntegrityViolation = true;
+    return false;
+  }
+  if (!reserved || !dwgReaderDetail::fitsByteBudget(
+                       m_polylineStagingBytes, stagedAdditionalBytes,
+                       dwgSafety::MaxPolylineStagingBytes)) {
+    if (m_polylineStagingBytes > dwgSafety::MaxPolylineStagingBytes)
+      m_dwgFrameCoverageIntegrityViolation = true;
+    return false;
+  }
+  return true;
+}
+
+bool dwgReader::reserveOrphanPolylineOwnerMapForOneMore(
+    std::size_t stagedAdditionalBytes) noexcept {
+  std::size_t bucketBytesBefore = 0u;
+  if (!polylineOwnerMapBucketBytes(bucketBytesBefore) ||
+      bucketBytesBefore > m_polylineStagingBytes ||
+      !dwgReaderDetail::fitsByteBudget(
+          m_polylineStagingBytes, stagedAdditionalBytes,
+          dwgSafety::MaxPolylineStagingBytes)) {
+    return false;
+  }
+  const std::size_t availableBucketBytes =
+      dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
+      stagedAdditionalBytes;
+  std::size_t addedBucketBytes = 0u;
+  const bool reserved =
+      dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
+          m_orphanPolylineVertexStates,
+          static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount),
+          availableBucketBytes, availableBucketBytes, addedBucketBytes);
+  if (addedBucketBytes <=
+      (std::numeric_limits<std::size_t>::max)() - m_polylineStagingBytes) {
+    m_polylineStagingBytes += addedBucketBytes;
+  } else {
+    m_polylineStagingBytes = (std::numeric_limits<std::size_t>::max)();
+    m_dwgFrameCoverageIntegrityViolation = true;
+  }
+  std::size_t bucketBytesAfter = 0u;
+  if (!polylineOwnerMapBucketBytes(bucketBytesAfter) ||
+      bucketBytesAfter < bucketBytesBefore ||
+      bucketBytesAfter - bucketBytesBefore != addedBucketBytes) {
+    m_dwgFrameCoverageIntegrityViolation = true;
+    return false;
+  }
+  if (!reserved || !dwgReaderDetail::fitsByteBudget(
+                       m_polylineStagingBytes, stagedAdditionalBytes,
+                       dwgSafety::MaxPolylineStagingBytes)) {
+    if (m_polylineStagingBytes > dwgSafety::MaxPolylineStagingBytes)
+      m_dwgFrameCoverageIntegrityViolation = true;
+    return false;
+  }
+  return true;
+}
+
+void dwgReader::releasePolylineStagingBytes(std::size_t &bytes) noexcept {
+  if (bytes > m_polylineStagingBytes) {
+    m_dwgFrameCoverageIntegrityViolation = true;
+    bytes = 0u;
+    return;
+  }
+  m_polylineStagingBytes -= bytes;
+  bytes = 0u;
+}
+
+bool dwgReader::addPolylineDeclaredClaims(
+    std::uint32_t owner,
+    const std::vector<std::pair<std::uint32_t, std::size_t>> &declaredIndex)
+    noexcept {
+  std::size_t addedBytes = 0u;
+  if (m_polylineDeclaredClaims.bytes() > m_polylineStagingBytes)
+    return false;
+  const std::size_t otherRetainedBytes =
+      m_polylineStagingBytes - m_polylineDeclaredClaims.bytes();
+  if (!m_polylineDeclaredClaims.addParent(
+          owner, declaredIndex, otherRetainedBytes,
+          dwgSafety::MaxPolylineStagingBytes, addedBytes)) {
+    return false;
+  }
+  if (!dwgReaderDetail::fitsByteBudget(
+          m_polylineStagingBytes, addedBytes,
+          dwgSafety::MaxPolylineStagingBytes)) {
+    std::size_t ignored = 0u;
+    (void)m_polylineDeclaredClaims.removeParent(owner, declaredIndex, ignored);
+    return false;
+  }
+  m_polylineStagingBytes += addedBytes;
+  return true;
+}
+
+void dwgReader::removePolylineDeclaredClaims(
+    std::uint32_t owner,
+    const std::vector<std::pair<std::uint32_t, std::size_t>> &declaredIndex)
+    noexcept {
+  std::size_t releasedBytes = 0u;
+  if (!m_polylineDeclaredClaims.removeParent(owner, declaredIndex,
+                                              releasedBytes)) {
+    return;
+  }
+  if (releasedBytes <= m_polylineStagingBytes)
+    m_polylineStagingBytes -= releasedBytes;
+}
+
+bool dwgReader::addPolylineOrphanClaim(std::uint32_t owner,
+                                      std::uint32_t child) noexcept {
+  if (m_polylineOrphanClaims.bytes() > m_polylineStagingBytes)
+    return false;
+  const std::size_t otherRetainedBytes =
+      m_polylineStagingBytes - m_polylineOrphanClaims.bytes();
+  std::size_t addedBytes = 0u;
+  if (!m_polylineOrphanClaims.addOwner(
+          owner, child, otherRetainedBytes,
+          dwgSafety::MaxPolylineStagingBytes, addedBytes)) {
+    return false;
+  }
+  if (!dwgReaderDetail::fitsByteBudget(
+          m_polylineStagingBytes, addedBytes,
+          dwgSafety::MaxPolylineStagingBytes)) {
+    std::size_t ignored = 0u;
+    (void)m_polylineOrphanClaims.removeOwner(owner, child, ignored);
+    return false;
+  }
+  m_polylineStagingBytes += addedBytes;
+  return true;
+}
+
+void dwgReader::removePolylineOrphanClaims(
+    std::uint32_t owner,
+    const std::set<std::uint32_t> &children) noexcept {
+  for (const std::uint32_t child : children) {
+    std::size_t releasedBytes = 0u;
+    if (!m_polylineOrphanClaims.removeOwner(owner, child, releasedBytes)) {
+      m_dwgFrameCoverageIntegrityViolation = true;
+      continue;
+    }
+    if (releasedBytes > m_polylineStagingBytes) {
+      m_dwgFrameCoverageIntegrityViolation = true;
+      m_polylineStagingBytes = 0u;
+    } else {
+      m_polylineStagingBytes -= releasedBytes;
+    }
+  }
+}
+
+void dwgReader::terminalizePendingPolylineState(
+    std::uint32_t handle, DwgInsertTerminalReason reason) {
+  const auto pendingIt = m_pendingPolylineStates.find(handle);
+  if (pendingIt == m_pendingPolylineStates.end())
+    return;
+
+  bool markedInvalid = false;
+  try {
+    markedInvalid = m_invalidPolylineOwners.insert(handle).second;
+  } catch (...) {
+    return;
+  }
+  if (!markedInvalid)
+    return;
+
+  const auto coverageReason = [reason]() {
+    switch (reason) {
+    case DwgInsertTerminalReason::CallbackException:
+      return DRW_DwgFrameCoverageReason::CallbackException;
+    case DwgInsertTerminalReason::ReceiptFailure:
+      return DRW_DwgFrameCoverageReason::ReceiptFailure;
+    case DwgInsertTerminalReason::MalformedGroup:
+    default:
+      return DRW_DwgFrameCoverageReason::None;
+    }
+  }();
+  const auto terminalizeFrame = [this, coverageReason](DwgStagedFrame &frame) {
+    if (frame.lease.has_value() && frame.lease->hasCoverage &&
+        coverageReason != DRW_DwgFrameCoverageReason::None) {
+      (void)markDwgFrameOutcome(
+          frame.lease->source, DRW_DwgFrameDisposition::Failed, coverageReason);
+    }
+    return abandonStagedFrame(frame);
+  };
+
+  const auto orphanIt = m_orphanPolylineVertexStates.find(handle);
+  bool complete = true;
+  for (StagedVertexState &vertex : pendingIt->second.vertices)
+    complete = terminalizeFrame(vertex.frame) && complete;
+  if (orphanIt != m_orphanPolylineVertexStates.end()) {
+    for (StagedVertexState &vertex : orphanIt->second.vertices)
+      complete = terminalizeFrame(vertex.frame) && complete;
+  }
+  const auto sequenceIt = std::find_if(
+      m_stagedSeqEnds.begin(), m_stagedSeqEnds.end(),
+      [handle](const auto &item) { return item.second.owner == handle; });
+  if (sequenceIt != m_stagedSeqEnds.end()) {
+    const bool sequenceComplete = terminalizeFrame(sequenceIt->second.frame);
+    complete = sequenceComplete && complete;
+    if (sequenceComplete)
+      m_stagedSeqEnds.erase(sequenceIt);
+  }
+  complete = terminalizeFrame(pendingIt->second.frame) && complete;
+  if (!complete)
+    return;
+  ++m_entityParseFailures;
+  removePolylineDeclaredClaims(handle, pendingIt->second.declaredChildIndex);
+  releasePolylineStagingBytes(pendingIt->second.retainedBytes);
+  m_pendingPolylineStates.erase(pendingIt);
+  if (orphanIt != m_orphanPolylineVertexStates.end()) {
+    removePolylineOrphanClaims(handle, orphanIt->second.childHandles);
+    releasePolylineStagingBytes(orphanIt->second.retainedBytes);
+    m_orphanPolylineVertexStates.erase(orphanIt);
+  }
+}
+
+void dwgReader::terminalizeOrphanPolylineVertexOwner(std::uint32_t owner) {
+  const auto orphanIt = m_orphanPolylineVertexStates.find(owner);
+  if (orphanIt == m_orphanPolylineVertexStates.end())
+    return;
+  try {
+    if (!m_invalidPolylineOwners.insert(owner).second)
+      return;
+  } catch (...) {
+    return;
+  }
+  bool complete = true;
+  for (StagedVertexState &vertex : orphanIt->second.vertices)
+    complete = abandonStagedFrame(vertex.frame) && complete;
+  if (!complete)
+    return;
+  ++m_entityParseFailures;
+  removePolylineOrphanClaims(owner, orphanIt->second.childHandles);
+  releasePolylineStagingBytes(orphanIt->second.retainedBytes);
+  m_orphanPolylineVertexStates.erase(orphanIt);
+}
+
+dwgReader::DwgMappedEntityOutcome
+dwgReader::stagePendingInsert(DRW_Insert &&insert,
+                              const DRW_DwgFramePublication &publication,
+                              DRW_Interface &intfa,
+                              std::shared_ptr<LegacyTableDelivery> table,
+                              bool deferCommit) {
+  if (insert.handle == DRW::NoHandle || !insert.attlist.empty() ||
+      m_invalidInsertOwners.find(insert.handle) !=
+          m_invalidInsertOwners.end() ||
+      m_pendingInsertStates.find(insert.handle) !=
+          m_pendingInsertStates.end()) {
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{insert.handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  const auto rejectParent = [this, &insert]() {
+    if (m_orphanAttribStates.find(insert.handle) != m_orphanAttribStates.end())
+      terminalizeOrphanAttribOwner(insert.handle);
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{insert.handle});
+    return DwgMappedEntityOutcome::Rejected;
+  };
+
+  if (insert.attribHandles.size() > dwgSafety::MaxOwnedObjectCount) {
+    return rejectParent();
+  }
+
+  std::vector<std::uint32_t> expectedAttributeHandles;
+  const bool legacyEndpointList =
+      version < DRW::AC1018 && insert.attribHandles.size() == 2u;
+  const std::size_t expectedAttributeCount =
+      legacyEndpointList ? 0u : insert.attribHandles.size();
+  if (m_stagedInsertExpectedAttributeCount >
+          dwgSafety::MaxDwgReadObjectCount ||
+      expectedAttributeCount >
+          dwgSafety::MaxDwgReadObjectCount -
+              m_stagedInsertExpectedAttributeCount) {
+    return rejectParent();
+  }
+  if (!legacyEndpointList) {
+    try {
+      expectedAttributeHandles.reserve(insert.attribHandles.size());
+      for (const dwgHandle &expected : insert.attribHandles) {
+        if (expected.ref == DRW::NoHandle) {
+          return rejectParent();
+        }
+        expectedAttributeHandles.push_back(expected.ref);
+      }
+      std::sort(expectedAttributeHandles.begin(),
+                expectedAttributeHandles.end());
+    } catch (...) {
+      return rejectParent();
+    }
+    if (std::adjacent_find(expectedAttributeHandles.cbegin(),
+                           expectedAttributeHandles.cend()) !=
+            expectedAttributeHandles.cend() ||
+        expectedAttributeHandles.capacity() >
+            dwgSafety::MaxDwgReadObjectCount) {
+      return rejectParent();
+    }
+  }
+
+  const auto orphanIt = m_orphanAttribStates.find(insert.handle);
+  if (orphanIt != m_orphanAttribStates.end()) {
+    if (orphanIt->second.attributes.size() >
+        dwgSafety::MaxDwgReadObjectCount) {
+      terminalizeOrphanAttribOwner(insert.handle);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    for (std::size_t index = 0u;
+         index < orphanIt->second.attributes.size(); ++index) {
+      const StagedAttribState &attribute =
+          orphanIt->second.attributes[index];
+      const auto indexed = attribute.entity == nullptr
+                               ? m_stagedAttributeIndex.end()
+                               : m_stagedAttributeIndex.find(
+                                     attribute.entity->handle);
+      if (attribute.entity == nullptr ||
+          !isExpectedAttribute(insert, expectedAttributeHandles,
+                               *attribute.entity, version) ||
+          indexed == m_stagedAttributeIndex.end() ||
+          indexed->second.owner != insert.handle ||
+          indexed->second.index != index) {
+        terminalizeOrphanAttribOwner(insert.handle);
+        (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{insert.handle});
+        return DwgMappedEntityOutcome::Rejected;
+      }
+    }
+  }
+
+  PendingInsertState pending;
+  pending.entity = std::move(insert);
+  pending.table = std::move(table);
+  pending.deferCommit = deferCommit;
+  pending.expectedAttributeHandles = std::move(expectedAttributeHandles);
+  const std::uint32_t insertHandle = pending.entity.handle;
+  const std::size_t adoptedAttributeCount =
+      orphanIt == m_orphanAttribStates.end()
+          ? 0u
+          : orphanIt->second.attributes.size();
+  try {
+    if (!dwgReaderDetail::reserveUnorderedMapForOneMore(
+            m_pendingInsertStates, dwgSafety::MaxDwgReadObjectCount)) {
+      terminalizeOrphanAttribOwner(insertHandle);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    pending.entity.attlist.reserve(adoptedAttributeCount);
+    pending.attributes.reserve(adoptedAttributeCount);
+  } catch (...) {
+    terminalizeOrphanAttribOwner(insertHandle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (!stageActiveEntityFrame(pending.frame, publication)) {
+    terminalizeOrphanAttribOwner(insertHandle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  auto inserted = m_pendingInsertStates.end();
+  try {
+    const auto result = m_pendingInsertStates.emplace(pending.entity.handle,
+                                                      std::move(pending));
+    if (!result.second) {
+      (void)restoreStagedFrame(pending.frame);
+      terminalizeOrphanAttribOwner(insertHandle);
+      (void)reportDwgFrameTransitionFailure(
+          DwgSourceFrameId{publication.m_handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    inserted = result.first;
+  } catch (...) {
+    (void)restoreStagedFrame(pending.frame);
+    terminalizeOrphanAttribOwner(insertHandle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  m_stagedInsertExpectedAttributeCount +=
+      inserted->second.expectedAttributeHandles.size();
+
+  if (orphanIt != m_orphanAttribStates.end()) {
+    auto adoptedIt = m_orphanAttribStates.find(inserted->first);
+    if (adoptedIt == m_orphanAttribStates.end()) {
+      abandonPendingInsertState(inserted->first);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    PendingInsertState &staged = inserted->second;
+    for (StagedAttribState &attribute : adoptedIt->second.attributes) {
+      staged.entity.attlist.push_back(attribute.entity);
+      staged.attributes.push_back(std::move(attribute));
+    }
+    m_orphanAttribStates.erase(adoptedIt);
+  }
+  return tryCommitPendingInsert(inserted->first, intfa);
+}
+
+dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
+    DRW_Insert &&insert, const DRW_DwgFramePublication &publication,
+    dwgBuffer *dbuf, DRW_Interface &intfa,
+    DwgIntegrityAddressSpace offsetSpace) {
+  if (version < DRW::AC1018 || dbuf == nullptr ||
+      m_activeEntityFrameLease == nullptr ||
+      !m_activeEntityFrameLease->isDetached() ||
+      m_activeEntityFrameLease->object.handle != insert.handle) {
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  const std::uint32_t insertHandle = insert.handle;
+  std::vector<std::uint32_t> discoveredHandles;
+  const auto reject = [this, insertHandle, &discoveredHandles]() {
+    terminalizeInsertGroup(insertHandle,
+                           DwgInsertTerminalReason::MalformedGroup);
+    for (const std::uint32_t handle : discoveredHandles)
+      (void)quarantineMappedDwgSourceFrame(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  };
+
+  try {
+    discoveredHandles.reserve(insert.attribHandles.size() + 1u);
+    std::vector<std::uint32_t> declaredAttributeHandles;
+    declaredAttributeHandles.reserve(insert.attribHandles.size());
+    std::unordered_set<std::uint32_t> declaredAttributes;
+    declaredAttributes.reserve(insert.attribHandles.size());
+    for (const dwgHandle &declared : insert.attribHandles) {
+      const std::uint32_t handle = declared.ref;
+      if (handle == DRW::NoHandle ||
+          !declaredAttributes.insert(handle).second) {
+        return reject();
+      }
+      declaredAttributeHandles.push_back(handle);
+
+      const auto sourceIt = ObjectMap.find(handle);
+      if (sourceIt == ObjectMap.end())
+        continue;
+      discoveredHandles.push_back(handle);
+      DwgFrameClassification classification;
+      if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
+          classification.route != DwgFrameClassification::Route::Entity ||
+          classification.resolvedType != dwgType::ATTRIB) {
+        return reject();
+      }
+    }
+
+    const std::uint32_t sequenceHandle = insert.seqendH.ref;
+    if (sequenceHandle != DRW::NoHandle) {
+      if (declaredAttributes.find(sequenceHandle) != declaredAttributes.end()) {
+        return reject();
+      }
+      const auto sourceIt = ObjectMap.find(sequenceHandle);
+      if (sourceIt != ObjectMap.end()) {
+        discoveredHandles.push_back(sequenceHandle);
+        DwgFrameClassification classification;
+        if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
+            classification.route != DwgFrameClassification::Route::Entity ||
+            classification.resolvedType != dwgType::SEQEND) {
+          return reject();
+        }
+      }
+    }
+
+    const DwgMappedEntityOutcome parentOutcome =
+        stagePendingInsert(std::move(insert), publication, intfa);
+    if (parentOutcome == DwgMappedEntityOutcome::Rejected)
+      return reject();
+    if (parentOutcome == DwgMappedEntityOutcome::CommittedCompound) {
+      // A declared child frame still in ObjectMap would duplicate an
+      // already committed child-first sequence.
+      return discoveredHandles.empty() ? parentOutcome : reject();
+    }
+
+    const auto stageMappedChild = [this, dbuf, &intfa,
+                                   offsetSpace](DwgFrameMapLease &lease) {
+      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
+      m_activeEntityFrameLease = nullptr;
+      bool frameFailure = false;
+      bool read = false;
+      try {
+        read =
+            readMappedDwgEntity(dbuf, lease, intfa, &frameFailure, offsetSpace);
+      } catch (...) {
+        read = false;
+        frameFailure = true;
+      }
+      m_activeEntityFrameLease = previousLease;
+      return read && !frameFailure;
+    };
+    const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
+      if (lease.isDetached())
+        (void)restoreDwgSourceFrame(lease);
+    };
+    const auto stageDeclaredChild =
+        [this, dbuf, &stageMappedChild,
+         &restoreUnstagedLease](std::uint32_t handle) {
+          const auto sourceIt = ObjectMap.find(handle);
+          if (sourceIt == ObjectMap.end())
+            return true;
+          DwgFrameClassification classification;
+          if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification)) {
+            return false;
+          }
+          DwgFrameMapLease lease;
+          if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
+            return false;
+          lease.classification.emplace(std::move(classification));
+          if (stageMappedChild(lease))
+            return true;
+          restoreUnstagedLease(lease);
+          return false;
+        };
+
+    // The INSERT handle list defines ATTRIB order. The set above is only
+    // for duplicate detection; iterating it would reorder the callback.
+    for (const std::uint32_t declared : declaredAttributeHandles) {
+      if (!stageDeclaredChild(declared))
+        return reject();
+    }
+    if (sequenceHandle != DRW::NoHandle &&
+        !stageDeclaredChild(sequenceHandle)) {
+      return reject();
+    }
+
+    // Staging the declared SEQEND may commit and remove the complete
+    // group. A second commit probe would report it as merely unstaged.
+    if (m_pendingInsertStates.find(insertHandle) ==
+        m_pendingInsertStates.end()) {
+      return DwgMappedEntityOutcome::CommittedCompound;
+    }
+    const DwgMappedEntityOutcome outcome =
+        tryCommitPendingInsert(insertHandle, intfa);
+    return outcome == DwgMappedEntityOutcome::StagedCompound ? reject()
+                                                             : outcome;
+  } catch (...) {
+    return reject();
+  }
+}
+
+dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
+    DRW_Insert &&insert, const DRW_DwgFramePublication &publication,
+    dwgBuffer *dbuf, DRW_Interface &intfa,
+    DwgIntegrityAddressSpace offsetSpace,
+    std::shared_ptr<LegacyTableDelivery> table) {
+  if (version >= DRW::AC1018 || dbuf == nullptr ||
+      m_activeEntityFrameLease == nullptr ||
+      !m_activeEntityFrameLease->isDetached() ||
+      m_activeEntityFrameLease->object.handle != insert.handle) {
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  // R13-R2000 stores only the first and last ATTRIB handles. Those children
+  // are outside the BLOCK_RECORD's normal next-entity chain, so follow their
+  // own explicit (or implicit +1) chain before staging the parent.
+  if (insert.attribHandles.empty())
+    return stagePendingInsert(std::move(insert), publication, intfa, table);
+  if (insert.attribHandles.size() != 2u ||
+      insert.seqendH.ref == DRW::NoHandle) {
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  struct ParsedAttrib {
+    objHandle object;
+    std::shared_ptr<DRW_Attrib> entity;
+    DRW_DwgFramePublication publication;
+  };
+
+  const std::uint32_t insertHandle = insert.handle;
+  const std::uint32_t firstHandle = insert.attribHandles.front().ref;
+  const std::uint32_t lastHandle = insert.attribHandles.back().ref;
+  const std::uint32_t sequenceHandle = insert.seqendH.ref;
+  const bool emptyAttributeRange = firstHandle == DRW::NoHandle &&
+                                   lastHandle == DRW::NoHandle;
+  if ((firstHandle == DRW::NoHandle) != (lastHandle == DRW::NoHandle))
+    return DwgMappedEntityOutcome::Rejected;
+  std::vector<ParsedAttrib> attributes;
+  std::vector<std::uint32_t> discoveredHandles;
+  std::unordered_set<std::uint32_t> visitedHandles;
+  const auto quarantineDiscovered = [this, &discoveredHandles]() {
+    for (const std::uint32_t handle : discoveredHandles)
+      (void)quarantineMappedDwgSourceFrame(handle);
+  };
+  const auto reject = [this, insertHandle, &quarantineDiscovered]() {
+    terminalizeInsertGroup(insertHandle, DwgInsertTerminalReason::MalformedGroup);
+    terminalizeOrphanAttribOwner(insertHandle);
+    quarantineDiscovered();
+    return DwgMappedEntityOutcome::Rejected;
+  };
+
+  try {
+    std::uint32_t nextHandle = firstHandle;
+    bool reachedLast = emptyAttributeRange;
+    while (nextHandle != DRW::NoHandle) {
+      if (!visitedHandles.insert(nextHandle).second)
+        return reject();
+      const auto indexed = m_stagedAttributeIndex.find(nextHandle);
+      if (indexed != m_stagedAttributeIndex.end()) {
+        const auto orphans = m_orphanAttribStates.find(insertHandle);
+        if (indexed->second.owner != insertHandle ||
+            orphans == m_orphanAttribStates.end() ||
+            indexed->second.index >= orphans->second.attributes.size())
+          return reject();
+        const auto &attribute = orphans->second.attributes[indexed->second.index];
+        if (!attribute.entity || attribute.entity->handle != nextHandle ||
+            attribute.entity->parentHandle != insertHandle ||
+            !validateStagedFrame(attribute.frame))
+          return reject();
+        if (nextHandle == lastHandle) {
+          reachedLast = true;
+          break;
+        }
+        nextHandle = attribute.entity->nextEntLink;
+        continue;
+      }
+      discoveredHandles.push_back(nextHandle);
+
+      const auto sourceIt = ObjectMap.find(nextHandle);
+      if (sourceIt == ObjectMap.end())
+        return reject();
+      DwgSourceFrameLease borrowed;
+      if (!borrowDwgSourceFrame(ObjectMap, sourceIt, borrowed) ||
+          borrowed.object.handle != nextHandle) {
+        return reject();
+      }
+
+      DwgObjectFrame frame;
+      if (!frame.readAt(*dbuf, version, borrowed.object.loc)) {
+        recordObjectFrameFailure(borrowed.object, offsetSpace);
+        return reject();
+      }
+      std::vector<std::uint8_t> &body = frame.body();
+      dwgBuffer buffer(body.data(), body.size(), &decoder);
+      if (buffer.getObjType(version) != dwgType::ATTRIB || !buffer.isGood())
+        return reject();
+      buffer.resetPosition();
+
+      auto attribute = std::make_shared<DRW_Attrib>();
+      if (!attribute->parseDwg(version, &buffer, frame.bodyBitSize()) ||
+          !buffer.isGood() || attribute->handle != nextHandle) {
+        if (attribute->handle != nextHandle)
+          parsedEntityHandleMismatch = true;
+        return reject();
+      }
+      if (attribute->parentHandle != insertHandle) {
+        parsedEntityOwnerMismatch = true;
+        return reject();
+      }
+      parseAttribs(attribute.get());
+
+      ParsedAttrib parsed;
+      parsed.object = borrowed.object;
+      parsed.entity = std::move(attribute);
+      parsed.publication = makeTypedEntityFramePublication(
+          version, borrowed.object, dwgType::ATTRIB, *parsed.entity);
+      attributes.push_back(std::move(parsed));
+
+      if (nextHandle == lastHandle) {
+        reachedLast = true;
+        break;
+      }
+      nextHandle = attributes.back().entity->nextEntLink;
+    }
+    if (!reachedLast)
+      return reject();
+    const auto orphans = m_orphanAttribStates.find(insertHandle);
+    if (orphans != m_orphanAttribStates.end()) {
+      for (const StagedAttribState &attribute : orphans->second.attributes) {
+        if (!attribute.entity ||
+            visitedHandles.find(attribute.entity->handle) == visitedHandles.end())
+          return reject();
+      }
+    }
+
+    // A SEQEND can be staged before its owner. Hold the commit until every
+    // discovered ATTRIB has been staged, including children later in the map.
+    const auto preStagedSequenceIt = m_stagedSeqEnds.find(sequenceHandle);
+    const bool preStagedSequence = preStagedSequenceIt != m_stagedSeqEnds.end();
+    DwgSourceFrameLease borrowedSequence;
+    DRW_DwgFramePublication sequencePublication;
+    if (preStagedSequence) {
+      if (preStagedSequenceIt->second.owner != insertHandle ||
+          !validateStagedFrame(preStagedSequenceIt->second.frame))
+        return reject();
+    } else {
+      discoveredHandles.push_back(sequenceHandle);
+      const auto sequenceIt = ObjectMap.find(sequenceHandle);
+      if (sequenceIt == ObjectMap.end())
+        return reject();
+      if (!borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowedSequence) ||
+          borrowedSequence.object.handle != sequenceHandle)
+        return reject();
+      DwgObjectFrame sequenceFrame;
+      if (!sequenceFrame.readAt(*dbuf, version, borrowedSequence.object.loc)) {
+        recordObjectFrameFailure(borrowedSequence.object, offsetSpace);
+        return reject();
+      }
+      std::vector<std::uint8_t> &sequenceBody = sequenceFrame.body();
+      dwgBuffer sequenceBuffer(sequenceBody.data(), sequenceBody.size(), &decoder);
+      if (sequenceBuffer.getObjType(version) != dwgType::SEQEND ||
+          !sequenceBuffer.isGood())
+        return reject();
+      sequenceBuffer.resetPosition();
+      DRW_SeqEnd sequenceEnd;
+      if (!sequenceEnd.parseDwg(version, &sequenceBuffer,
+                                sequenceFrame.bodyBitSize()) ||
+          !sequenceBuffer.isGood() || sequenceEnd.handle != sequenceHandle) {
+        if (sequenceEnd.handle != sequenceHandle)
+          parsedEntityHandleMismatch = true;
+        return reject();
+      }
+      if (sequenceEnd.parentHandle != insertHandle) {
+        parsedEntityOwnerMismatch = true;
+        return reject();
+      }
+      sequencePublication = makeTypedEntityFramePublication(
+          version, borrowedSequence.object, dwgType::SEQEND, sequenceEnd);
+    }
+
+    const DwgMappedEntityOutcome parentOutcome =
+        stagePendingInsert(std::move(insert), publication, intfa, table,
+                           preStagedSequence);
+    if (parentOutcome != DwgMappedEntityOutcome::StagedCompound)
+      return reject();
+
+    const auto stageWithLease = [this](DwgFrameMapLease &lease,
+                                       const auto &operation) {
+      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
+      m_activeEntityFrameLease = &lease;
+      DwgMappedEntityOutcome outcome = DwgMappedEntityOutcome::Rejected;
+      try {
+        outcome = operation();
+      } catch (...) {
+        outcome = DwgMappedEntityOutcome::Rejected;
+      }
+      m_activeEntityFrameLease = previousLease;
+      return outcome;
+    };
+    const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
+      if (lease.isDetached())
+        (void)restoreDwgSourceFrame(lease);
+    };
+
+    for (ParsedAttrib &attribute : attributes) {
+      const auto sourceIt = ObjectMap.find(attribute.object.handle);
+      if (sourceIt == ObjectMap.end() ||
+          !(sourceFrameId(sourceIt->second) == sourceFrameId(attribute.object))) {
+        return reject();
+      }
+      DwgFrameMapLease lease;
+      if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
+        return reject();
+      const DwgMappedEntityOutcome outcome =
+          stageWithLease(lease, [this, &attribute, &intfa]() {
+            return stagePendingAttribute(std::move(attribute.entity),
+                                         attribute.publication, intfa);
+          });
+      if (outcome == DwgMappedEntityOutcome::Rejected) {
+        restoreUnstagedLease(lease);
+        return reject();
+      }
+    }
+
+    if (preStagedSequence) {
+      const auto pending = m_pendingInsertStates.find(insertHandle);
+      if (pending == m_pendingInsertStates.end())
+        return reject();
+      pending->second.deferCommit = false;
+      const DwgMappedEntityOutcome outcome = tryCommitPendingInsert(insertHandle, intfa);
+      return outcome == DwgMappedEntityOutcome::CommittedCompound ? outcome : reject();
+    }
+
+    const auto stagedSequenceIt = ObjectMap.find(sequenceHandle);
+    if (stagedSequenceIt == ObjectMap.end() ||
+        !(sourceFrameId(stagedSequenceIt->second) ==
+          sourceFrameId(borrowedSequence.object))) {
+      return reject();
+    }
+    DwgFrameMapLease sequenceLease;
+    if (!detachDwgSourceFrame(ObjectMap, stagedSequenceIt, sequenceLease))
+      return reject();
+    const DwgMappedEntityOutcome outcome =
+        stageWithLease(sequenceLease,
+                       [this, sequenceHandle, insertHandle,
+                        &sequencePublication, &intfa]() {
+                         return stagePendingSeqEnd(
+                             sequenceHandle, insertHandle,
+                             sequencePublication, intfa);
+                       });
+    if (outcome != DwgMappedEntityOutcome::CommittedCompound) {
+      restoreUnstagedLease(sequenceLease);
+      return reject();
+    }
+    return outcome;
+  } catch (...) {
+    return reject();
+  }
+}
+
+dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedPolylineAggregate(
+    DRW_Polyline &&polyline, const DRW_DwgFramePublication &publication,
+    dwgBuffer *dbuf, DRW_Interface &intfa,
+    DwgIntegrityAddressSpace offsetSpace) {
+  if (version < DRW::AC1018 || dbuf == nullptr ||
+      m_activeEntityFrameLease == nullptr ||
+      !m_activeEntityFrameLease->isDetached() ||
+      m_activeEntityFrameLease->object.handle != polyline.handle) {
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  const std::uint32_t polylineHandle = polyline.handle;
+  std::vector<std::uint32_t> discoveredHandles;
+  std::vector<std::uint32_t> declaredChildHandles;
+  const auto reject = [this, polylineHandle, &discoveredHandles,
+                       &declaredChildHandles]() {
+    const auto discardChild = [this](std::uint32_t handle) {
+      const auto objectIt = ObjectMap.find(handle);
+      if (objectIt != ObjectMap.end())
+        return discardDwgSourceFrame(ObjectMap, objectIt);
+      const auto deferredIt = objObjectMap.find(handle);
+      return deferredIt == objObjectMap.end() ||
+             discardDwgSourceFrame(objObjectMap, deferredIt);
+    };
+    terminalizePendingPolylineState(polylineHandle,
+                                    DwgInsertTerminalReason::MalformedGroup);
+    try {
+      m_invalidPolylineOwners.insert(polylineHandle);
+    } catch (...) {
+      // The source frames below still cannot be republished.
+    }
+    for (const std::uint32_t handle : discoveredHandles)
+      (void)discardChild(handle);
+    for (const std::uint32_t handle : declaredChildHandles)
+      (void)discardChild(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  };
+  const auto isVertexType = [](std::int16_t type) {
+    return type == dwgType::VERTEX_2D || type == dwgType::VERTEX_3D ||
+           type == dwgType::VERTEX_MESH || type == dwgType::VERTEX_PFACE ||
+           type == dwgType::VERTEX_PFACE_FACE;
+  };
+
+  try {
+    const std::uint32_t sequenceHandle = polyline.seqEndH.ref;
+    declaredChildHandles.reserve(polyline.hadlesList.size() + 1u);
+    for (const std::uint32_t handle : polyline.hadlesList) {
+      if (handle != DRW::NoHandle)
+        declaredChildHandles.push_back(handle);
+    }
+    if (sequenceHandle != DRW::NoHandle)
+      declaredChildHandles.push_back(sequenceHandle);
+
+    discoveredHandles.reserve(polyline.hadlesList.size() + 1u);
+    std::vector<std::uint32_t> declaredVertexHandles;
+    declaredVertexHandles.reserve(polyline.hadlesList.size());
+    std::unordered_set<std::uint32_t> declaredVertices;
+    declaredVertices.reserve(polyline.hadlesList.size());
+    for (const std::uint32_t handle : polyline.hadlesList) {
+      if (handle == DRW::NoHandle || !declaredVertices.insert(handle).second) {
+        return reject();
+      }
+      declaredVertexHandles.push_back(handle);
+
+      const auto sourceIt = ObjectMap.find(handle);
+      if (sourceIt == ObjectMap.end())
+        continue;
+      discoveredHandles.push_back(handle);
+      DwgFrameClassification classification;
+      if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
+          classification.route != DwgFrameClassification::Route::Entity ||
+          !isVertexType(classification.resolvedType)) {
+        return reject();
+      }
+    }
+
+    if (sequenceHandle == DRW::NoHandle ||
+        declaredVertices.find(sequenceHandle) != declaredVertices.end()) {
+      return reject();
+    }
+    const auto sequenceIt = ObjectMap.find(sequenceHandle);
+    if (sequenceIt != ObjectMap.end()) {
+      discoveredHandles.push_back(sequenceHandle);
+      DwgFrameClassification classification;
+      if (!classifyDwgSourceFrame(dbuf, sequenceIt->second, classification) ||
+          classification.route != DwgFrameClassification::Route::Entity ||
+          classification.resolvedType != dwgType::SEQEND) {
+        return reject();
+      }
+    }
+
+    const DwgMappedEntityOutcome parentOutcome =
+        stagePendingPolyline(std::move(polyline), publication, intfa);
+    if (parentOutcome == DwgMappedEntityOutcome::Rejected)
+      return reject();
+    if (parentOutcome == DwgMappedEntityOutcome::CommittedCompound) {
+      return discoveredHandles.empty() ? parentOutcome : reject();
+    }
+
+    const auto stageMappedChild = [this, dbuf, &intfa,
+                                   offsetSpace](DwgFrameMapLease &lease) {
+      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
+      m_activeEntityFrameLease = nullptr;
+      bool frameFailure = false;
+      bool read = false;
+      try {
+        read =
+            readMappedDwgEntity(dbuf, lease, intfa, &frameFailure, offsetSpace);
+      } catch (...) {
+        read = false;
+        frameFailure = true;
+      }
+      m_activeEntityFrameLease = previousLease;
+      return read && !frameFailure;
+    };
+    const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
+      if (lease.isDetached())
+        (void)restoreDwgSourceFrame(lease);
+    };
+    const auto stageDeclaredChild =
+        [this, dbuf, &stageMappedChild,
+         &restoreUnstagedLease](std::uint32_t handle) {
+          const auto sourceIt = ObjectMap.find(handle);
+          if (sourceIt == ObjectMap.end())
+            return true;
+          DwgFrameClassification classification;
+          if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification)) {
+            return false;
+          }
+          DwgFrameMapLease lease;
+          if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
+            return false;
+          lease.classification.emplace(std::move(classification));
+          if (stageMappedChild(lease))
+            return true;
+          restoreUnstagedLease(lease);
+          return false;
+        };
+
+    for (const std::uint32_t declared : declaredVertexHandles) {
+      if (!stageDeclaredChild(declared))
+        return reject();
+    }
+    if (!stageDeclaredChild(sequenceHandle))
+      return reject();
+
+    if (m_pendingPolylineStates.find(polylineHandle) ==
+        m_pendingPolylineStates.end()) {
+      return DwgMappedEntityOutcome::CommittedCompound;
+    }
+    const DwgMappedEntityOutcome outcome =
+        tryCommitPendingPolyline(polylineHandle, intfa);
+    return outcome == DwgMappedEntityOutcome::StagedCompound ? reject()
+                                                             : outcome;
+  } catch (...) {
+    return reject();
+  }
+}
+
+dwgReader::DwgMappedEntityOutcome
+dwgReader::stagePendingAttribute(std::shared_ptr<DRW_Attrib> attribute,
+                                 const DRW_DwgFramePublication &publication,
+                                 DRW_Interface &intfa) {
+  if (attribute == nullptr || attribute->handle == DRW::NoHandle ||
+      attribute->parentHandle == DRW::NoHandle ||
+      m_invalidInsertOwners.find(attribute->parentHandle) !=
+          m_invalidInsertOwners.end()) {
+    (void)reportDwgFrameTransitionFailure(
+        DwgSourceFrameId{attribute ? attribute->handle
+                                   : static_cast<std::uint32_t>(DRW::NoHandle)});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  const std::uint32_t owner = attribute->parentHandle;
+  const auto pendingIt = m_pendingInsertStates.find(owner);
+  if (pendingIt != m_pendingInsertStates.end()) {
+    PendingInsertState &pending = pendingIt->second;
+    if (!isExpectedAttribute(pending.entity,
+                             pending.expectedAttributeHandles, *attribute,
+                             version) ||
+        m_stagedAttributeIndex.find(attribute->handle) !=
+            m_stagedAttributeIndex.end()) {
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+      (void)reportDwgFrameTransitionFailure(
+          DwgSourceFrameId{attribute->handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    if (m_stagedAttributeIndex.size() >=
+            dwgSafety::MaxDwgReadObjectCount ||
+        !dwgReaderDetail::reserveVectorForOneMore(
+            pending.entity.attlist, dwgSafety::MaxDwgReadObjectCount) ||
+        !dwgReaderDetail::reserveVectorForOneMore(
+            pending.attributes, dwgSafety::MaxDwgReadObjectCount)) {
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+
+    StagedAttribState staged;
+    staged.entity = std::move(attribute);
+    if (!stageActiveEntityFrame(staged.frame, publication)) {
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    try {
+      const auto indexed = m_stagedAttributeIndex.emplace(
+          staged.entity->handle,
+          StagedAttributeLocation{owner, pending.attributes.size()});
+      if (!indexed.second) {
+        (void)abandonStagedFrame(staged.frame);
+        terminalizeInsertGroup(owner,
+                               DwgInsertTerminalReason::MalformedGroup);
+        (void)reportDwgFrameTransitionFailure(
+            DwgSourceFrameId{staged.entity->handle});
+        return DwgMappedEntityOutcome::Rejected;
+      }
+    } catch (...) {
+      (void)abandonStagedFrame(staged.frame);
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    pending.entity.attlist.push_back(staged.entity);
+    pending.attributes.push_back(std::move(staged));
+    return tryCommitPendingInsert(owner, intfa);
+  }
+
+  auto orphanIt = m_orphanAttribStates.find(owner);
+  if (m_stagedAttributeIndex.find(attribute->handle) !=
+      m_stagedAttributeIndex.end()) {
+    if (orphanIt != m_orphanAttribStates.end())
+      terminalizeOrphanAttribOwner(owner);
+    (void)reportDwgFrameTransitionFailure(
+        DwgSourceFrameId{attribute->handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (orphanIt == m_orphanAttribStates.end()) {
+    if (!dwgReaderDetail::reserveUnorderedMapForOneMore(
+            m_orphanAttribStates, dwgSafety::MaxDwgReadObjectCount)) {
+      terminalizeOrphanAttribOwner(owner);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    try {
+      orphanIt = m_orphanAttribStates.try_emplace(owner).first;
+    } catch (...) {
+      terminalizeOrphanAttribOwner(owner);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  }
+  if (m_stagedAttributeIndex.size() >= dwgSafety::MaxDwgReadObjectCount ||
+      !dwgReaderDetail::reserveVectorForOneMore(
+          orphanIt->second.attributes, dwgSafety::MaxDwgReadObjectCount)) {
+    terminalizeOrphanAttribOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  StagedAttribState staged;
+  staged.entity = std::move(attribute);
+  if (!stageActiveEntityFrame(staged.frame, publication)) {
+    terminalizeOrphanAttribOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  try {
+    const auto indexed = m_stagedAttributeIndex.emplace(
+        staged.entity->handle,
+        StagedAttributeLocation{owner, orphanIt->second.attributes.size()});
+    if (!indexed.second) {
+      (void)abandonStagedFrame(staged.frame);
+      terminalizeOrphanAttribOwner(owner);
+      (void)reportDwgFrameTransitionFailure(
+          DwgSourceFrameId{staged.entity->handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  } catch (...) {
+    (void)abandonStagedFrame(staged.frame);
+    terminalizeOrphanAttribOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  orphanIt->second.attributes.push_back(std::move(staged));
+  return DwgMappedEntityOutcome::StagedCompound;
+}
+
+dwgReader::DwgMappedEntityOutcome
+dwgReader::stagePendingSeqEnd(std::uint32_t handle, std::uint32_t owner,
+                              const DRW_DwgFramePublication &publication,
+                              DRW_Interface &intfa) {
+  if (handle == DRW::NoHandle || owner == DRW::NoHandle ||
+      publication.m_handle != handle ||
+      m_invalidSeqEndHandles.find(handle) != m_invalidSeqEndHandles.end() ||
+      m_invalidPolylineOwners.find(owner) != m_invalidPolylineOwners.end() ||
+      m_consumedSeqEndHandles.find(handle) != m_consumedSeqEndHandles.end() ||
+      m_stagedSeqEnds.find(handle) != m_stagedSeqEnds.end()) {
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  const auto pendingIt = m_pendingInsertStates.find(owner);
+  if (pendingIt != m_pendingInsertStates.end() &&
+      pendingIt->second.entity.seqendH.ref != handle) {
+    terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  const auto polylineIt = m_pendingPolylineStates.find(owner);
+  if (polylineIt != m_pendingPolylineStates.end() &&
+      polylineIt->second.entity.seqEndH.ref != handle) {
+    terminalizePendingPolylineState(owner,
+                                    DwgInsertTerminalReason::MalformedGroup);
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  try {
+    m_stagedSeqEnds.reserve(m_stagedSeqEnds.size() + 1u);
+  } catch (...) {
+    if (pendingIt != m_pendingInsertStates.end()) {
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+    }
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  StagedSeqEndState staged;
+  staged.owner = owner;
+  if (!stageActiveEntityFrame(staged.frame, publication)) {
+    if (pendingIt != m_pendingInsertStates.end()) {
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+    }
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  try {
+    const auto inserted = m_stagedSeqEnds.emplace(handle, std::move(staged));
+    if (!inserted.second) {
+      (void)restoreStagedFrame(staged.frame);
+      if (pendingIt != m_pendingInsertStates.end()) {
+        terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+      }
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  } catch (...) {
+    (void)restoreStagedFrame(staged.frame);
+    if (pendingIt != m_pendingInsertStates.end()) {
+      terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
+    }
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  const DwgMappedEntityOutcome insertOutcome =
+      tryCommitPendingInsert(owner, intfa);
+  if (insertOutcome == DwgMappedEntityOutcome::Rejected)
+    return insertOutcome;
+  const DwgMappedEntityOutcome polylineOutcome =
+      tryCommitPendingPolyline(owner, intfa);
+  if (polylineOutcome == DwgMappedEntityOutcome::Rejected ||
+      polylineOutcome == DwgMappedEntityOutcome::CommittedCompound) {
+    return polylineOutcome;
+  }
+  return insertOutcome;
+}
+
+dwgReader::DwgMappedEntityOutcome
+dwgReader::stagePendingPolyline(DRW_Polyline &&polyline,
+                                const DRW_DwgFramePublication &publication,
+                                DRW_Interface &intfa) {
+  const std::uint32_t handle = polyline.handle;
+  if (handle == DRW::NoHandle || !polyline.vertlist.empty() ||
+      m_invalidPolylineOwners.find(handle) != m_invalidPolylineOwners.end() ||
+      m_pendingPolylineStates.find(handle) != m_pendingPolylineStates.end()) {
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  const auto orphanIt = m_orphanPolylineVertexStates.find(handle);
+  if (consumePolylineStageFailurePointForTest(
+          DwgPolylineStageFailurePoint::BeforeParentStateReserve)) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  PendingPolylineState stagedPending;
+  try {
+    stagedPending.entity = std::move(polyline);
+  } catch (...) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  const std::size_t expectedVertexCount =
+      stagedPending.entity.hadlesList.size();
+  const std::size_t adoptedVertexCount =
+      orphanIt == m_orphanPolylineVertexStates.end()
+          ? 0u
+          : orphanIt->second.vertices.size();
+  constexpr std::size_t pendingOwnerNodeChargeBytes =
+      sizeof(std::pair<const std::uint32_t, PendingPolylineState>) +
+      3u * sizeof(void *);
+  if (expectedVertexCount > dwgSafety::MaxOwnedObjectCount ||
+      adoptedVertexCount > expectedVertexCount ||
+      m_polylineStagingBytes > dwgSafety::MaxPolylineStagingBytes) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  constexpr std::size_t declaredHandleChargeBytes =
+      sizeof(std::uint32_t) + 3u * sizeof(void *);
+  if (!dwgReaderDetail::fitsByteBudget(
+          m_polylineStagingBytes, pendingOwnerNodeChargeBytes,
+          dwgSafety::MaxPolylineStagingBytes) ||
+      stagedPending.entity.hadlesList.size() >
+          (dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
+           pendingOwnerNodeChargeBytes) /
+              declaredHandleChargeBytes) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  const std::size_t declaredStorageBytes =
+      stagedPending.entity.hadlesList.size() * declaredHandleChargeBytes;
+  const std::size_t availableIndexBytes =
+      dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
+      declaredStorageBytes - pendingOwnerNodeChargeBytes;
+  if (!dwgReaderDetail::buildPolylineDeclaredIndex(
+          stagedPending.entity.hadlesList, stagedPending.declaredChildIndex,
+          stagedPending.stagedChildSlots, availableIndexBytes)) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (dwgReaderDetail::hasForeignPolylineOrphanOwner(
+          handle, stagedPending.declaredChildIndex, m_polylineOrphanClaims)) {
+    // An orphan that arrived first already names its actual parent. Match the
+    // existing child-first conflict policy: reject only the late conflicting
+    // parent, leaving that orphan available for its true owner.
+    parsedEntityOwnerMismatch = true;
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (orphanIt != m_orphanPolylineVertexStates.end()) {
+    bool invalidOrphan = false;
+    for (const StagedVertexState &vertex : orphanIt->second.vertices) {
+      std::size_t slot = 0u;
+      if (!dwgReaderDetail::findPolylineDeclaredChildSlot(
+              stagedPending.declaredChildIndex, vertex.entity.handle, slot,
+              true, [](std::uint32_t lhs, std::uint32_t rhs) {
+                return lhs < rhs;
+              }) ||
+          slot >= stagedPending.stagedChildSlots.size() ||
+          stagedPending.stagedChildSlots[slot] != 0u ||
+          !stagedPending.entity.isDwgVertexCompatible(vertex.entity)) {
+        invalidOrphan = true;
+        break;
+      }
+      stagedPending.stagedChildSlots[slot] = 1u;
+    }
+    if (invalidOrphan) {
+      terminalizeOrphanPolylineVertexOwner(handle);
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  }
+
+  std::size_t retainedBytes = 0u;
+  const auto chargeCapacity = [&retainedBytes](std::size_t capacity,
+                                                std::size_t elementBytes) {
+    if (elementBytes != 0u &&
+        capacity > (dwgSafety::MaxPolylineStagingBytes - retainedBytes) /
+                       elementBytes) {
+      return false;
+    }
+    retainedBytes += capacity * elementBytes;
+    return true;
+  };
+  if (!chargeCapacity(stagedPending.declaredChildIndex.capacity(),
+                      sizeof(std::pair<std::uint32_t, std::size_t>)) ||
+      !chargeCapacity(stagedPending.stagedChildSlots.capacity(),
+                      sizeof(std::uint8_t)) ||
+      !dwgReaderDetail::fitsByteBudget(
+          retainedBytes, declaredStorageBytes,
+          dwgSafety::MaxPolylineStagingBytes) ||
+      !chargeCapacity(1u, pendingOwnerNodeChargeBytes)) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  retainedBytes += declaredStorageBytes;
+  if (expectedVertexCount != 0u) {
+    if (!dwgReaderDetail::fitsByteBudget(
+            m_polylineStagingBytes, retainedBytes,
+            dwgSafety::MaxPolylineStagingBytes) ||
+        expectedVertexCount >
+            (dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
+             retainedBytes) /
+                sizeof(StagedVertexState)) {
+      terminalizeOrphanPolylineVertexOwner(handle);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    try {
+      stagedPending.vertices.reserve(expectedVertexCount);
+    } catch (...) {
+      terminalizeOrphanPolylineVertexOwner(handle);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  }
+  if (!chargeCapacity(stagedPending.vertices.capacity(),
+                      sizeof(StagedVertexState)) ||
+      !dwgReaderDetail::fitsByteBudget(m_polylineStagingBytes, retainedBytes,
+                                       dwgSafety::MaxPolylineStagingBytes)) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  stagedPending.retainedBytes = retainedBytes;
+
+  if (!reservePendingPolylineOwnerMapForOneMore(retainedBytes)) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  if (consumePolylineStageFailurePointForTest(
+          DwgPolylineStageFailurePoint::BeforeParentStateInsert)) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  auto inserted = m_pendingPolylineStates.end();
+  try {
+    const auto result =
+        m_pendingPolylineStates.try_emplace(handle, std::move(stagedPending));
+    if (!result.second) {
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    inserted = result.first;
+  } catch (...) {
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  PendingPolylineState &pending = inserted->second;
+  m_polylineStagingBytes += pending.retainedBytes;
+  if (!addPolylineDeclaredClaims(handle, pending.declaredChildIndex)) {
+    releasePolylineStagingBytes(pending.retainedBytes);
+    m_pendingPolylineStates.erase(inserted);
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (consumePolylineStageFailurePointForTest(
+          DwgPolylineStageFailurePoint::BeforeFrameStaging)) {
+    removePolylineDeclaredClaims(handle, pending.declaredChildIndex);
+    releasePolylineStagingBytes(pending.retainedBytes);
+    m_pendingPolylineStates.erase(inserted);
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (!stageActiveEntityFrame(pending.frame, publication)) {
+    removePolylineDeclaredClaims(handle, pending.declaredChildIndex);
+    releasePolylineStagingBytes(pending.retainedBytes);
+    m_pendingPolylineStates.erase(inserted);
+    terminalizeOrphanPolylineVertexOwner(handle);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (orphanIt != m_orphanPolylineVertexStates.end()) {
+    if (consumePolylineStageFailurePointForTest(
+            DwgPolylineStageFailurePoint::BeforeOrphanAdoption)) {
+      terminalizePendingPolylineState(handle,
+                                      DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    try {
+      for (StagedVertexState &vertex : orphanIt->second.vertices) {
+        if (vertex.entity.dwgSubtype() == DRW_Vertex::DwgSubtype::Vertex2D) {
+          vertex.entity.basePoint.z = pending.entity.basePoint.z;
+        }
+        pending.vertices.push_back(std::move(vertex));
+      }
+    } catch (...) {
+      terminalizePendingPolylineState(handle,
+                                      DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    removePolylineOrphanClaims(handle, orphanIt->second.childHandles);
+    releasePolylineStagingBytes(orphanIt->second.retainedBytes);
+    m_orphanPolylineVertexStates.erase(orphanIt);
+  }
+  return tryCommitPendingPolyline(handle, intfa);
+}
+
+dwgReader::DwgMappedEntityOutcome
+dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
+                                    const DRW_DwgFramePublication &publication,
+                                    dwgBuffer *dbuf, DRW_Interface &intfa,
+                                    DwgIntegrityAddressSpace offsetSpace) {
+  if (dbuf == nullptr || version >= DRW::AC1018 ||
+      m_activeEntityFrameLease == nullptr ||
+      !m_activeEntityFrameLease->isDetached() ||
+      m_activeEntityFrameLease->object.handle != polyline.handle) {
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  struct ParsedVertex {
+    objHandle object;
+    DRW_Vertex entity;
+    DRW_DwgFramePublication publication;
+  };
+
+  const std::uint32_t parentHandle = polyline.handle;
+  const std::uint32_t sequenceHandle = polyline.seqEndH.ref;
+  const bool haveNextLinks = polyline.haveNextLinks != 0;
+  const std::uint32_t savedNext = nextEntLink;
+  const std::uint32_t savedPrev = prevEntLink;
+  const bool savedNextImplicit = nextEntLinkImplicit;
+  const auto restoreLinks = [this, savedNext, savedPrev, savedNextImplicit]() {
+    nextEntLink = savedNext;
+    prevEntLink = savedPrev;
+    nextEntLinkImplicit = savedNextImplicit;
+  };
+
+  std::vector<ParsedVertex> vertices;
+  std::vector<std::uint32_t> discoveredHandles;
+  std::unordered_set<std::uint32_t> visitedHandles;
+  const auto quarantineDiscovered = [this, &discoveredHandles]() {
+    for (const std::uint32_t handle : discoveredHandles)
+      (void)quarantineMappedDwgSourceFrame(handle);
+  };
+  const auto reject = [this, parentHandle, &restoreLinks,
+                       &quarantineDiscovered]() {
+    restoreLinks();
+    terminalizePendingPolylineState(parentHandle,
+                                    DwgInsertTerminalReason::MalformedGroup);
+    quarantineDiscovered();
+    return DwgMappedEntityOutcome::Rejected;
+  };
+
+  try {
+    if (parentHandle == DRW::NoHandle || sequenceHandle == DRW::NoHandle)
+      return reject();
+    discoveredHandles.push_back(sequenceHandle);
+    if (polyline.lastEH != DRW::NoHandle &&
+        polyline.lastEH != polyline.firstEH) {
+      discoveredHandles.push_back(polyline.lastEH);
+    }
+
+    std::uint32_t nextHandle = polyline.firstEH;
+    bool reachedLast =
+        nextHandle == DRW::NoHandle && polyline.lastEH == DRW::NoHandle;
+    while (nextHandle != DRW::NoHandle) {
+      if (!visitedHandles.insert(nextHandle).second)
+        return reject();
+      discoveredHandles.push_back(nextHandle);
+
+      const auto sourceIt = ObjectMap.find(nextHandle);
+      if (sourceIt == ObjectMap.end())
+        return reject();
+      DwgSourceFrameLease borrowed;
+      if (!borrowDwgSourceFrame(ObjectMap, sourceIt, borrowed) ||
+          borrowed.object.handle != nextHandle) {
+        return reject();
+      }
+
+      DwgObjectFrame frame;
+      if (!frame.readAt(*dbuf, version, borrowed.object.loc)) {
+        recordObjectFrameFailure(borrowed.object, offsetSpace);
+        return reject();
+      }
+      std::vector<std::uint8_t> &body = frame.body();
+      dwgBuffer buffer(body.data(), body.size(), &decoder);
+      const std::int16_t objectType = buffer.getObjType(version);
+      buffer.resetPosition();
+      if (!buffer.isGood() || (objectType != dwgType::VERTEX_2D &&
+                               objectType != dwgType::VERTEX_3D &&
+                               objectType != dwgType::VERTEX_MESH &&
+                               objectType != dwgType::VERTEX_PFACE &&
+                               objectType != dwgType::VERTEX_PFACE_FACE)) {
+        return reject();
+      }
+
+      DRW_Vertex vertex;
+      if (!vertex.parseDwg(version, &buffer, frame.bodyBitSize(),
+                           polyline.basePoint.z) ||
+          !buffer.isGood() || vertex.handle != nextHandle) {
+        if (vertex.handle != nextHandle)
+          parsedEntityHandleMismatch = true;
+        return reject();
+      }
+      if (vertex.parentHandle != DRW::NoHandle &&
+          vertex.parentHandle != parentHandle) {
+        parsedEntityOwnerMismatch = true;
+        return reject();
+      }
+      // The chain walker bypasses entryParse() so it can preserve the
+      // parent walk's next-link state. Keep its EED reference
+      // resolution equivalent to the mapped VERTEX path before staging.
+      parseAttribs(&vertex);
+
+      ParsedVertex parsed;
+      parsed.object = borrowed.object;
+      parsed.entity = std::move(vertex);
+      parsed.publication = makeTypedEntityFramePublication(
+          version, borrowed.object, objectType, parsed.entity);
+      vertices.push_back(std::move(parsed));
+      polyline.hadlesList.push_back(nextHandle);
+
+      if (nextHandle == polyline.lastEH) {
+        reachedLast = true;
+        break;
+      }
+      nextHandle = vertices.back().entity.nextEntLink;
+    }
+    if (!reachedLast)
+      return reject();
+
+    const auto sequenceIt = ObjectMap.find(sequenceHandle);
+    if (sequenceIt == ObjectMap.end())
+      return reject();
+    DwgSourceFrameLease borrowedSequence;
+    if (!borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowedSequence) ||
+        borrowedSequence.object.handle != sequenceHandle) {
+      return reject();
+    }
+    DwgObjectFrame sequenceFrame;
+    if (!sequenceFrame.readAt(*dbuf, version, borrowedSequence.object.loc)) {
+      recordObjectFrameFailure(borrowedSequence.object, offsetSpace);
+      return reject();
+    }
+    std::vector<std::uint8_t> &sequenceBody = sequenceFrame.body();
+    dwgBuffer sequenceBuffer(sequenceBody.data(), sequenceBody.size(),
+                             &decoder);
+    if (sequenceBuffer.getObjType(version) != dwgType::SEQEND ||
+        !sequenceBuffer.isGood()) {
+      return reject();
+    }
+    sequenceBuffer.resetPosition();
+    DRW_SeqEnd sequenceEnd;
+    if (!sequenceEnd.parseDwg(version, &sequenceBuffer,
+                              sequenceFrame.bodyBitSize()) ||
+        !sequenceBuffer.isGood() || sequenceEnd.handle != sequenceHandle) {
+      if (sequenceEnd.handle != sequenceHandle)
+        parsedEntityHandleMismatch = true;
+      return reject();
+    }
+    if (sequenceEnd.parentHandle != parentHandle) {
+      parsedEntityOwnerMismatch = true;
+      return reject();
+    }
+    const DRW_DwgFramePublication sequencePublication =
+        makeTypedEntityFramePublication(version, borrowedSequence.object,
+                                        dwgType::SEQEND, sequenceEnd);
+
+    if (stagePendingPolyline(std::move(polyline), publication, intfa) ==
+        DwgMappedEntityOutcome::Rejected) {
+      return reject();
+    }
+
+    const auto stageWithLease = [this](DwgFrameMapLease &lease,
+                                       const auto &operation) {
+      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
+      m_activeEntityFrameLease = &lease;
+      DwgMappedEntityOutcome outcome = DwgMappedEntityOutcome::Rejected;
+      try {
+        outcome = operation();
+      } catch (...) {
+        outcome = DwgMappedEntityOutcome::Rejected;
+      }
+      m_activeEntityFrameLease = previousLease;
+      return outcome;
+    };
+    const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
+      if (lease.isDetached())
+        (void)restoreDwgSourceFrame(lease);
+    };
+
+    for (ParsedVertex &vertex : vertices) {
+      const auto sourceIt = ObjectMap.find(vertex.object.handle);
+      if (sourceIt == ObjectMap.end() ||
+          !(sourceFrameId(sourceIt->second) == sourceFrameId(vertex.object))) {
+        return reject();
+      }
+      DwgFrameMapLease lease;
+      if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
+        return reject();
+      const DwgMappedEntityOutcome outcome =
+          stageWithLease(lease, [this, &vertex, &intfa]() {
+            return stagePendingPolylineVertex(std::move(vertex.entity),
+                                              vertex.publication, intfa);
+          });
+      if (outcome == DwgMappedEntityOutcome::Rejected) {
+        restoreUnstagedLease(lease);
+        return reject();
+      }
+    }
+
+    const auto stagedSequenceIt = ObjectMap.find(sequenceHandle);
+    if (stagedSequenceIt == ObjectMap.end() ||
+        !(sourceFrameId(stagedSequenceIt->second) ==
+          sourceFrameId(borrowedSequence.object))) {
+      return reject();
+    }
+    DwgFrameMapLease sequenceLease;
+    if (!detachDwgSourceFrame(ObjectMap, stagedSequenceIt, sequenceLease)) {
+      return reject();
+    }
+    const DwgMappedEntityOutcome outcome =
+        stageWithLease(sequenceLease, [this, sequenceHandle, parentHandle,
+                                       &sequencePublication, &intfa]() {
+          return stagePendingSeqEnd(sequenceHandle, parentHandle,
+                                    sequencePublication, intfa);
+        });
+    if (outcome != DwgMappedEntityOutcome::CommittedCompound) {
+      restoreUnstagedLease(sequenceLease);
+      return reject();
+    }
+
+    restoreLinks();
+    if (haveNextLinks &&
+        sequenceHandle != std::numeric_limits<std::uint32_t>::max()) {
+      nextEntLink = sequenceHandle + 1u;
+    }
+    return outcome;
+  } catch (...) {
+    return reject();
+  }
+}
+
+dwgReader::DwgMappedEntityOutcome dwgReader::stagePendingPolylineVertex(
+    DRW_Vertex &&vertex, const DRW_DwgFramePublication &publication,
+    DRW_Interface &intfa) {
+  const std::uint32_t handle = vertex.handle;
+  const std::uint32_t owner = vertex.parentHandle;
+  if (handle == DRW::NoHandle || owner == DRW::NoHandle ||
+      m_invalidPolylineOwners.find(owner) != m_invalidPolylineOwners.end()) {
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  const auto pendingIt = m_pendingPolylineStates.find(owner);
+  if (pendingIt != m_pendingPolylineStates.end()) {
+    const auto *claimOwners = m_polylineDeclaredClaims.ownersFor(handle);
+    std::vector<std::uint32_t> conflictingOwners;
+    try {
+      if (claimOwners != nullptr) {
+        conflictingOwners.reserve(claimOwners->size());
+        for (const std::uint32_t claimedOwner : *claimOwners) {
+          if (claimedOwner != owner &&
+              m_pendingPolylineStates.find(claimedOwner) !=
+                  m_pendingPolylineStates.end()) {
+            conflictingOwners.push_back(claimedOwner);
+          }
+        }
+      }
+    } catch (...) {
+      terminalizePendingPolylineState(owner,
+                                      DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    if (!conflictingOwners.empty()) {
+      terminalizePendingPolylineState(owner,
+                                      DwgInsertTerminalReason::MalformedGroup);
+      for (const std::uint32_t conflictingOwner : conflictingOwners) {
+        terminalizePendingPolylineState(
+            conflictingOwner, DwgInsertTerminalReason::MalformedGroup);
+      }
+      parsedEntityOwnerMismatch = true;
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+
+    PendingPolylineState &pending = pendingIt->second;
+    std::size_t expectedSlot = 0u;
+    const bool expected = dwgReaderDetail::findPolylineDeclaredChildSlot(
+        pending.declaredChildIndex, handle, expectedSlot, false,
+        [](std::uint32_t lhs, std::uint32_t rhs) { return lhs < rhs; });
+    const bool duplicate =
+        expected && expectedSlot < pending.stagedChildSlots.size() &&
+        pending.stagedChildSlots[expectedSlot] != 0u;
+    if (!expected || duplicate ||
+        expectedSlot >= pending.stagedChildSlots.size() ||
+        !pending.entity.isDwgVertexCompatible(vertex)) {
+      terminalizePendingPolylineState(owner,
+                                      DwgInsertTerminalReason::MalformedGroup);
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    StagedVertexState staged;
+    staged.entity = std::move(vertex);
+    if (staged.entity.dwgSubtype() == DRW_Vertex::DwgSubtype::Vertex2D) {
+      staged.entity.basePoint.z = pending.entity.basePoint.z;
+    }
+    if (!stageActiveEntityFrame(staged.frame, publication)) {
+      terminalizePendingPolylineState(owner,
+                                      DwgInsertTerminalReason::MalformedGroup);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    pending.vertices.push_back(std::move(staged));
+    pending.stagedChildSlots[expectedSlot] = 1u;
+    return tryCommitPendingPolyline(owner, intfa);
+  }
+
+  const auto *claimOwners = m_polylineDeclaredClaims.ownersFor(handle);
+  if (claimOwners != nullptr && !claimOwners->empty()) {
+    std::vector<std::uint32_t> conflictingOwners;
+    try {
+      conflictingOwners.reserve(claimOwners->size());
+      for (const std::uint32_t claimedOwner : *claimOwners) {
+        if (claimedOwner != owner &&
+            m_pendingPolylineStates.find(claimedOwner) !=
+                m_pendingPolylineStates.end()) {
+          conflictingOwners.push_back(claimedOwner);
+        }
+      }
+    } catch (...) {
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    for (const std::uint32_t conflictingOwner : conflictingOwners) {
+      terminalizePendingPolylineState(
+          conflictingOwner, DwgInsertTerminalReason::MalformedGroup);
+    }
+    if (!conflictingOwners.empty()) {
+      parsedEntityOwnerMismatch = true;
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  }
+
+  if (dwgReaderDetail::hasForeignPolylineOrphanHandleOwner(
+          owner, handle, m_polylineOrphanClaims)) {
+    parsedEntityOwnerMismatch = true;
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+
+  constexpr std::size_t orphanOwnerNodeChargeBytes =
+      sizeof(std::pair<const std::uint32_t, OrphanPolylineVertexState>) +
+      3u * sizeof(void *);
+  auto orphanIt = m_orphanPolylineVertexStates.find(owner);
+  if (orphanIt == m_orphanPolylineVertexStates.end()) {
+    if (!dwgReaderDetail::fitsByteBudget(
+            m_polylineStagingBytes, orphanOwnerNodeChargeBytes,
+            dwgSafety::MaxPolylineStagingBytes)) {
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    try {
+      if (!reserveOrphanPolylineOwnerMapForOneMore(
+              orphanOwnerNodeChargeBytes)) {
+        return DwgMappedEntityOutcome::Rejected;
+      }
+      const auto inserted = m_orphanPolylineVertexStates.try_emplace(owner);
+      if (!inserted.second)
+        return DwgMappedEntityOutcome::Rejected;
+      orphanIt = inserted.first;
+      orphanIt->second.retainedBytes = orphanOwnerNodeChargeBytes;
+      m_polylineStagingBytes += orphanOwnerNodeChargeBytes;
+    } catch (...) {
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  }
+  const bool duplicate =
+      orphanIt->second.childHandles.find(handle) !=
+      orphanIt->second.childHandles.end();
+  if (duplicate) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  std::size_t plannedCapacity = 0u;
+  const std::size_t oldCapacity = orphanIt->second.vertices.capacity();
+  if (!dwgReaderDetail::vectorCapacityForOneMore(
+          orphanIt->second.vertices,
+          static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount),
+          plannedCapacity)) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  const bool grows = plannedCapacity > oldCapacity;
+  constexpr std::size_t orphanHandleBytes =
+      dwgReaderDetail::PolylineClaimOwnerNodeChargeBytes;
+  std::size_t peakAdditionalBytes = orphanHandleBytes;
+  constexpr std::size_t orphanClaimBytes =
+      dwgReaderDetail::PolylineClaimOwnerNodeChargeBytes +
+      dwgReaderDetail::PolylineClaimHandleNodeChargeBytes;
+  if (!dwgReaderDetail::fitsByteBudget(
+          peakAdditionalBytes, orphanClaimBytes,
+          dwgSafety::MaxPolylineStagingBytes)) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  peakAdditionalBytes += orphanClaimBytes;
+  if (grows) {
+    if (plannedCapacity > dwgSafety::MaxPolylineStagingBytes /
+                              sizeof(StagedVertexState)) {
+      terminalizeOrphanPolylineVertexOwner(owner);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    const std::size_t requestedGrowthBytes =
+        plannedCapacity * sizeof(StagedVertexState);
+    if (!dwgReaderDetail::fitsByteBudget(
+            peakAdditionalBytes, requestedGrowthBytes,
+            dwgSafety::MaxPolylineStagingBytes)) {
+      terminalizeOrphanPolylineVertexOwner(owner);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    peakAdditionalBytes += requestedGrowthBytes;
+  }
+  if (!dwgReaderDetail::fitsByteBudget(
+          m_polylineStagingBytes, peakAdditionalBytes,
+          dwgSafety::MaxPolylineStagingBytes)) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (!dwgReaderDetail::reserveVectorForOneMore(
+          orphanIt->second.vertices,
+          static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount),
+          &plannedCapacity)) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  if (grows) {
+    const std::size_t oldBytes = orphanIt->second.retainedBytes;
+    const std::size_t newCapacity = orphanIt->second.vertices.capacity();
+    if (newCapacity > dwgSafety::MaxPolylineStagingBytes /
+                          sizeof(StagedVertexState)) {
+      terminalizeOrphanPolylineVertexOwner(owner);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+    const std::size_t newBytes =
+        newCapacity * sizeof(StagedVertexState) +
+        orphanIt->second.childHandles.size() * orphanHandleBytes +
+        orphanOwnerNodeChargeBytes;
+    m_polylineStagingBytes -= oldBytes;
+    m_polylineStagingBytes += newBytes;
+    orphanIt->second.retainedBytes = newBytes;
+    if (m_polylineStagingBytes > dwgSafety::MaxPolylineStagingBytes) {
+      terminalizeOrphanPolylineVertexOwner(owner);
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  }
+  try {
+    if (!orphanIt->second.childHandles.insert(handle).second) {
+      terminalizeOrphanPolylineVertexOwner(owner);
+      (void)reportDwgFrameTransitionFailure(DwgSourceFrameId{handle});
+      return DwgMappedEntityOutcome::Rejected;
+    }
+  } catch (...) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  orphanIt->second.retainedBytes += orphanHandleBytes;
+  m_polylineStagingBytes += orphanHandleBytes;
+  if (!addPolylineOrphanClaim(owner, handle)) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  StagedVertexState staged;
+  staged.entity = std::move(vertex);
+  if (!stageActiveEntityFrame(staged.frame, publication)) {
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  try {
+    orphanIt->second.vertices.push_back(std::move(staged));
+  } catch (...) {
+    (void)abandonStagedFrame(staged.frame);
+    terminalizeOrphanPolylineVertexOwner(owner);
+    return DwgMappedEntityOutcome::Rejected;
+  }
+  return DwgMappedEntityOutcome::StagedCompound;
+}

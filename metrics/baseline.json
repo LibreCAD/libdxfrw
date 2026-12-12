@@ -1,0 +1,1548 @@
+{
+ "areas": {
+  "dwg2dxf": {
+   "data_lines": 0,
+   "files": 101,
+   "files_over_limit": 3,
+   "lines": 124602,
+   "logic_lines": 124602,
+   "max_file": {
+    "lines": 100346,
+    "path": "dwg2dxf/dx_iface.cpp"
+   }
+  },
+  "src": {
+   "data_lines": 67340,
+   "files": 242,
+   "files_over_limit": 22,
+   "lines": 315797,
+   "logic_lines": 248457,
+   "max_file": {
+    "lines": 3180,
+    "path": "src/objects/drw_objects_constraint.cpp"
+   }
+  },
+  "tests": {
+   "data_lines": 0,
+   "files": 397,
+   "files_over_limit": 17,
+   "lines": 530708,
+   "logic_lines": 530708,
+   "max_file": {
+    "lines": 96695,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   }
+  },
+  "tools_py": {
+   "data_lines": 0,
+   "files": 21,
+   "files_over_limit": 0,
+   "lines": 7449,
+   "logic_lines": 7449,
+   "max_file": {
+    "lines": 1896,
+    "path": "tools/check_staged_package.py"
+   }
+  }
+ },
+ "build": {
+  "ctest_registered": 1490,
+  "library_bytes": {
+   "libdxfrw.a": 16435384
+  }
+ },
+ "duplication_src_dwg2dxf": {
+  "duplicated": 16673,
+  "lines": 323194,
+  "percent": 5.16
+ },
+ "duplication_tests": {
+  "duplicated": 19274,
+  "lines": 470292,
+  "percent": 4.1
+ },
+ "files_total": 1020,
+ "function_size_histogram": {
+  "areas": {
+   "dwg2dxf": {
+    "functions": 1862,
+    "ge_1000": 6,
+    "ge_150": 154,
+    "ge_400": 41
+   },
+   "src": {
+    "functions": 5820,
+    "ge_1000": 14,
+    "ge_150": 269,
+    "ge_400": 52
+   },
+   "tests": {
+    "functions": 12158,
+    "ge_1000": 34,
+    "ge_150": 716,
+    "ge_400": 141
+   }
+  },
+  "files": {
+   "dwg2dxf/dx_attdef_source_profile.h": {
+    "functions": 7,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_block_source_profile.h": {
+    "functions": 1,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_compound_source_profile.h": {
+    "functions": 3,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_data.h": {
+    "functions": 37,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_dependency_audit.h": {
+    "functions": 16,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_iface.cpp": {
+    "functions": 1195,
+    "ge_1000": 5,
+    "ge_150": 141,
+    "ge_400": 40
+   },
+   "dwg2dxf/dx_iface.h": {
+    "functions": 119,
+    "ge_1000": 1,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "dwg2dxf/dx_material_body.h": {
+    "functions": 22,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_plotstyle_source.h": {
+    "functions": 7,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_rendering_sources.h": {
+    "functions": 5,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_table_source_profile.h": {
+    "functions": 1,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/dx_wide_dictionary_source.h": {
+    "functions": 9,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "dwg2dxf/main.cpp": {
+    "functions": 11,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/acis/drw_acis_curves.cpp": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/acis/drw_acis_graph.cpp": {
+    "functions": 63,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/acis/drw_acis_sab.cpp": {
+    "functions": 39,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/acis/drw_acis_surfaces.cpp": {
+    "functions": 44,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/drw_acis.h": {
+    "functions": 2,
+    "ge_1000": 1,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/drw_datastorage.cpp": {
+    "functions": 36,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 1
+   },
+   "src/drw_objects_part_2.h": {
+    "functions": 132,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/dwg/libdwgr_objects.cpp": {
+    "functions": 126,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/dwg/libdwgr_read.cpp": {
+    "functions": 54,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/dwg/libdwgr_write.cpp": {
+    "functions": 90,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 3
+   },
+   "src/dxf/libdxfrw_associative_write.cpp": {
+    "functions": 5,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 2
+   },
+   "src/dxf/libdxfrw_block_write.cpp": {
+    "functions": 32,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_detail.h": {
+    "functions": 43,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_dimension.cpp": {
+    "functions": 18,
+    "ge_1000": 1,
+    "ge_150": 4,
+    "ge_400": 2
+   },
+   "src/dxf/libdxfrw_dimension_write.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_dynamic_block.cpp": {
+    "functions": 1,
+    "ge_1000": 1,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_entity_write.cpp": {
+    "functions": 109,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_handle_write.cpp": {
+    "functions": 26,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_inspection.cpp": {
+    "functions": 62,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_object_write.cpp": {
+    "functions": 28,
+    "ge_1000": 0,
+    "ge_150": 8,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_preflight.cpp": {
+    "functions": 13,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_raw_delivery.cpp": {
+    "functions": 40,
+    "ge_1000": 0,
+    "ge_150": 5,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_raw_objects.cpp": {
+    "functions": 62,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_read.cpp": {
+    "functions": 36,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_sections.cpp": {
+    "functions": 25,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/dxf/libdxfrw_surface.cpp": {
+    "functions": 38,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_table_content.cpp": {
+    "functions": 6,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 2
+   },
+   "src/dxf/libdxfrw_table_write.cpp": {
+    "functions": 15,
+    "ge_1000": 0,
+    "ge_150": 5,
+    "ge_400": 1
+   },
+   "src/dxf/libdxfrw_text.cpp": {
+    "functions": 45,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_annotation.cpp": {
+    "functions": 19,
+    "ge_1000": 1,
+    "ge_150": 3,
+    "ge_400": 1
+   },
+   "src/entities/drw_entities_basic.cpp": {
+    "functions": 46,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_common_writer.cpp": {
+    "functions": 27,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_detail.cpp": {
+    "functions": 59,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_dimensions.cpp": {
+    "functions": 38,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_embedded_text.cpp": {
+    "functions": 20,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_geometry.cpp": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_images_surfaces.cpp": {
+    "functions": 33,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_leaders.cpp": {
+    "functions": 34,
+    "ge_1000": 0,
+    "ge_150": 5,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_mline.cpp": {
+    "functions": 40,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_modeler.cpp": {
+    "functions": 32,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_mpolygon.cpp": {
+    "functions": 30,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_mtext_hatch.cpp": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 1
+   },
+   "src/entities/drw_entities_surfaces.cpp": {
+    "functions": 21,
+    "ge_1000": 0,
+    "ge_150": 7,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_surfaces_detail.h": {
+    "functions": 28,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_table.cpp": {
+    "functions": 16,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 2
+   },
+   "src/entities/drw_entities_table_detail_a.h": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/entities/drw_entities_table_detail_b.h": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/header/drw_header_codec.cpp": {
+    "functions": 48,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 2
+   },
+   "src/header/drw_header_write.cpp": {
+    "functions": 43,
+    "ge_1000": 1,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/intern/dwgreader15.cpp": {
+    "functions": 8,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/intern/dwgreader18.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 2
+   },
+   "src/intern/dwgreader21.cpp": {
+    "functions": 12,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 2
+   },
+   "src/intern/dwgreaderR11.cpp": {
+    "functions": 20,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/intern/dwgreader_blocks.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 1
+   },
+   "src/intern/dwgreader_compound.cpp": {
+    "functions": 42,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/intern/dwgreader_entities.cpp": {
+    "functions": 10,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/intern/dwgreader_objects.cpp": {
+    "functions": 18,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/intern/dwgreader_output.cpp": {
+    "functions": 62,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/intern/dwgreader_record.cpp": {
+    "functions": 47,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/intern/dwgreader_stage.cpp": {
+    "functions": 30,
+    "ge_1000": 0,
+    "ge_150": 5,
+    "ge_400": 0
+   },
+   "src/intern/dwgreader_tables.cpp": {
+    "functions": 11,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 2
+   },
+   "src/intern/dwgutil.cpp": {
+    "functions": 41,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/intern/dwgwriter15_entities.cpp": {
+    "functions": 69,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/intern/dwgwriter15_frames.cpp": {
+    "functions": 43,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 1
+   },
+   "src/intern/dwgwriter15_header.cpp": {
+    "functions": 34,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/intern/dwgwriter15_tables.cpp": {
+    "functions": 50,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/intern/dwgwriter18.cpp": {
+    "functions": 28,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/intern/dwgwriter21.cpp": {
+    "functions": 33,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/intern/dwgwriter24.cpp": {
+    "functions": 12,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/intern/dwgwriterlayoutvalidation.cpp": {
+    "functions": 30,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/intern/dxfmaterial.h": {
+    "functions": 15,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/intern/dxfwriter.cpp": {
+    "functions": 61,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/intern/proxygraphicdecoder.cpp": {
+    "functions": 49,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/intern/rscodec.cpp": {
+    "functions": 6,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_associative.cpp": {
+    "functions": 16,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_block.cpp": {
+    "functions": 19,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 2
+   },
+   "src/objects/drw_objects_constraint.cpp": {
+    "functions": 1,
+    "ge_1000": 1,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_context.cpp": {
+    "functions": 24,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_dictionary.cpp": {
+    "functions": 42,
+    "ge_1000": 0,
+    "ge_150": 7,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_dynamic.cpp": {
+    "functions": 6,
+    "ge_1000": 1,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_history.cpp": {
+    "functions": 7,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_layer.cpp": {
+    "functions": 37,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_layout.cpp": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_material.cpp": {
+    "functions": 26,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 2
+   },
+   "src/objects/drw_objects_object_output.cpp": {
+    "functions": 40,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_pointcloud.cpp": {
+    "functions": 19,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_records.cpp": {
+    "functions": 27,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_render.cpp": {
+    "functions": 16,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_sortents.cpp": {
+    "functions": 25,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_style.cpp": {
+    "functions": 18,
+    "ge_1000": 0,
+    "ge_150": 6,
+    "ge_400": 0
+   },
+   "src/objects/drw_objects_table_style.cpp": {
+    "functions": 30,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 1
+   },
+   "src/objects/drw_objects_view.cpp": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "tests/ac1027_acds_source_probe.cpp": {
+    "functions": 8,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/acds_delivery_tests.cpp": {
+    "functions": 4,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/acis_sat_allocation_tests.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "tests/associative_constraint_group_test_helpers.h": {
+    "functions": 4,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/associative_geometry_graph_allocation_tests.cpp": {
+    "functions": 15,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/attdef_source_tests.cpp": {
+    "functions": 118,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/attdef_xrecord_controls.h": {
+    "functions": 2,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/block_delivery_controls.h": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/block_legacy_capture_controls.h": {
+    "functions": 1,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/block_membership_controls.h": {
+    "functions": 7,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/block_owner_tests.cpp": {
+    "functions": 35,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "tests/block_source_controls.h": {
+    "functions": 19,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/block_source_rich_controls.h": {
+    "functions": 5,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/constraint_group_candidate_api_tests.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dimassoc_dwg_encoder_allocation_tests.cpp": {
+    "functions": 103,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "tests/dimassoc_physical_transport_tests.cpp": {
+    "functions": 36,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/dimstyle_optional_handle_tests.cpp": {
+    "functions": 6,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg2dxf_adapter_tests.cpp": {
+    "functions": 659,
+    "ge_1000": 9,
+    "ge_150": 159,
+    "ge_400": 55
+   },
+   "tests/dwg2dxf_version_tests.cpp": {
+    "functions": 3,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_ac1014_dictionaryvar_tests.cpp": {
+    "functions": 38,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/dwg_ac1014_output_external_tests.cpp": {
+    "functions": 92,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "tests/dwg_ac1024_layer_binding_tests.cpp": {
+    "functions": 109,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "tests/dwg_ac1027_default_graph_strict_tests.cpp": {
+    "functions": 32,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_ac1027_material_dictionary_wire_tests.cpp": {
+    "functions": 20,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_block_record_count_security_tests.cpp": {
+    "functions": 13,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_class_source_tests.cpp": {
+    "functions": 48,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_default_material_optin_tests.cpp": {
+    "functions": 71,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_entity_table_ref_diagnostic_tests.cpp": {
+    "functions": 255,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/dwg_fixture_tests.cpp": {
+    "functions": 22,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/dwg_hatch_encoder_allocation_tests.cpp": {
+    "functions": 25,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_local_roundtrip_tests.cpp": {
+    "functions": 1540,
+    "ge_1000": 2,
+    "ge_150": 61,
+    "ge_400": 12
+   },
+   "tests/dwg_ltype_multiversion_count_tests.cpp": {
+    "functions": 11,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dwg_object_vectors_tests.cpp": {
+    "functions": 440,
+    "ge_1000": 3,
+    "ge_150": 45,
+    "ge_400": 8
+   },
+   "tests/dwg_reader_matrix_tests.cpp": {
+    "functions": 565,
+    "ge_1000": 2,
+    "ge_150": 40,
+    "ge_400": 8
+   },
+   "tests/dwg_table_candidate_binding_tests.cpp": {
+    "functions": 68,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/dwg_tilted_mline_callback_tests.cpp": {
+    "functions": 90,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_3d_entity_version_allocation_tests.cpp": {
+    "functions": 58,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/dxf_default_plotstyle_graph_tests.cpp": {
+    "functions": 22,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_field_mtext_tests.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_fixture_tests.cpp": {
+    "functions": 1150,
+    "ge_1000": 8,
+    "ge_150": 101,
+    "ge_400": 20
+   },
+   "tests/dxf_hex_tests.cpp": {
+    "functions": 11,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_legacy_extrusion_conversion_tests.cpp": {
+    "functions": 48,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_lightlist_resolver_snapshot_tests.cpp": {
+    "functions": 21,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_mline_source_dependency_tests.cpp": {
+    "functions": 47,
+    "ge_1000": 0,
+    "ge_150": 7,
+    "ge_400": 0
+   },
+   "tests/dxf_mtext_caret_tests.cpp": {
+    "functions": 20,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_mtext_legacy_columns_tests.cpp": {
+    "functions": 25,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_no_raw_sections_tests.cpp": {
+    "functions": 58,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_primitive_subtype_dispatch_tests.cpp": {
+    "functions": 40,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_r12_ellipse_boundary_tests.cpp": {
+    "functions": 18,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_sparse_material_raw_tests.cpp": {
+    "functions": 38,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "tests/dxf_staged_hatch_graph_tests.cpp": {
+    "functions": 12,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_staged_image_reference_tests.cpp": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 4,
+    "ge_400": 0
+   },
+   "tests/dxf_staged_underlay_link_tests.cpp": {
+    "functions": 7,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_symbol_output_tests.cpp": {
+    "functions": 16,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "tests/dxf_whole_source_tests.cpp": {
+    "functions": 192,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/dxf_write_allocation_transaction_tests.cpp": {
+    "functions": 165,
+    "ge_1000": 3,
+    "ge_150": 30,
+    "ge_400": 5
+   },
+   "tests/entities_compound_controls.h": {
+    "functions": 6,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/entities_ledger_codec_tests.cpp": {
+    "functions": 25,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/entities_origin_controls.h": {
+    "functions": 10,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/entities_primary_controls.h": {
+    "functions": 5,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/entities_source_controls.h": {
+    "functions": 14,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/gbk_codepage_tests.cpp": {
+    "functions": 117,
+    "ge_1000": 0,
+    "ge_150": 18,
+    "ge_400": 3
+   },
+   "tests/graph_preservation_tests.cpp": {
+    "functions": 87,
+    "ge_1000": 3,
+    "ge_150": 11,
+    "ge_400": 7
+   },
+   "tests/hardening_tests.cpp": {
+    "functions": 373,
+    "ge_1000": 2,
+    "ge_150": 47,
+    "ge_400": 4
+   },
+   "tests/hatch_reference_tests.cpp": {
+    "functions": 23,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/layout_source_controls.h": {
+    "functions": 9,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/legacy_attdef_scope_controls.h": {
+    "functions": 1,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "tests/legacy_blockref_relation_tests.cpp": {
+    "functions": 43,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/legacy_entities_compound_join_tests.cpp": {
+    "functions": 21,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/light_dxf_proxy_replay_tests.cpp": {
+    "functions": 8,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/material_normal_role_tests.cpp": {
+    "functions": 19,
+    "ge_1000": 1,
+    "ge_150": 1,
+    "ge_400": 1
+   },
+   "tests/modeler_block_census_tests.cpp": {
+    "functions": 19,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/modeler_dxf_writer_matrix_tests.cpp": {
+    "functions": 11,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/numeric_locale_tests.cpp": {
+    "functions": 19,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/p4_advmaterial_writer_controls.h": {
+    "functions": 7,
+    "ge_1000": 0,
+    "ge_150": 7,
+    "ge_400": 1
+   },
+   "tests/p4_layerstates_real_writer_controls.h": {
+    "functions": 21,
+    "ge_1000": 0,
+    "ge_150": 11,
+    "ge_400": 0
+   },
+   "tests/p4_layout_output_controls.h": {
+    "functions": 1,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/p5_ac1018_ltype_pair_candidate_live_probe.cpp": {
+    "functions": 39,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/partial_viewing_index_objects_allocation_tests.cpp": {
+    "functions": 19,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/plotstyle_source_controls.h": {
+    "functions": 9,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/raster_dwg_wire_tests.cpp": {
+    "functions": 16,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/render_preset_output_controls.h": {
+    "functions": 27,
+    "ge_1000": 0,
+    "ge_150": 2,
+    "ge_400": 0
+   },
+   "tests/rendering_source_controls.h": {
+    "functions": 4,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/semantic_differential_adapter.cpp": {
+    "functions": 214,
+    "ge_1000": 1,
+    "ge_150": 5,
+    "ge_400": 3
+   },
+   "tests/table_content_dxf_tests.cpp": {
+    "functions": 259,
+    "ge_1000": 0,
+    "ge_150": 17,
+    "ge_400": 2
+   },
+   "tests/table_extension_facade_allocation_tests.cpp": {
+    "functions": 9,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/table_geometry_dxf_tests.cpp": {
+    "functions": 13,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/table_legacy_height_controls.h": {
+    "functions": 10,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   },
+   "tests/table_legacy_merge_controls.h": {
+    "functions": 15,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/table_legacy_prefix_tests.cpp": {
+    "functions": 3,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/table_profile_controls.h": {
+    "functions": 3,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/table_value_profile_controls.h": {
+    "functions": 2,
+    "ge_1000": 0,
+    "ge_150": 1,
+    "ge_400": 0
+   },
+   "tests/wave1_tests.cpp": {
+    "functions": 213,
+    "ge_1000": 0,
+    "ge_150": 50,
+    "ge_400": 8
+   },
+   "tests/writer_primitives_tests.cpp": {
+    "functions": 20,
+    "ge_1000": 0,
+    "ge_150": 3,
+    "ge_400": 0
+   }
+  }
+ },
+ "functions": {
+  "ge_1000": 20,
+  "ge_150": 423,
+  "ge_400": 93,
+  "lines_in_ge_1000": 43424,
+  "top": [
+   {
+    "head": "bool dx_iface::prepareExtensionObjectGraph(dx_data* data, bool includeNamedObjectRoot)",
+    "line": 9969,
+    "lines": 7882,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary, dx_data *fData, bool debug, bool require",
+    "line": 91428,
+    "lines": 6021,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool DRW_AssociativeObject::parseDwgConstraintCandidate( DRW::Version version, dwgBuffer *buf, std::uint32_t bs, DRW_Con",
+    "line": 63,
+    "lines": 3118,
+    "path": "src/objects/drw_objects_constraint.cpp"
+   },
+   {
+    "head": "bool dxfRW::processDynamicBlockObject()",
+    "line": 90,
+    "lines": 3047,
+    "path": "src/dxf/libdxfrw_dynamic_block.cpp"
+   },
+   {
+    "head": "bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa, bool *frameFailure, DwgIntegrityAdd",
+    "line": 1009,
+    "lines": 1981,
+    "path": "src/intern/dwgreader_objects.cpp"
+   },
+   {
+    "head": "void completeAssociativeDwgImportReceipt(dx_data& data, bool success) noexcept",
+    "line": 25314,
+    "lines": 1893,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa, DwgEntityOutput &output, ",
+    "line": 423,
+    "lines": 1776,
+    "path": "src/intern/dwgreader_entities.cpp"
+   },
+   {
+    "head": "bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf, DwgIntegrityAddressSpace offsetSpace)",
+    "line": 202,
+    "lines": 1751,
+    "path": "src/intern/dwgreader_tables.cpp"
+   },
+   {
+    "head": "void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ver)",
+    "line": 396,
+    "lines": 1734,
+    "path": "src/header/drw_header_write.cpp"
+   },
+   {
+    "head": "virtual void writeObjects() override",
+    "line": 2173,
+    "lines": 1567,
+    "path": "dwg2dxf/dx_iface.h"
+   },
+   {
+    "head": "bool DRW_DynamicBlockObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)",
+    "line": 372,
+    "lines": 1521,
+    "path": "src/objects/drw_objects_dynamic.cpp"
+   },
+   {
+    "head": "bool DRW_AssociativeObject::parseCode( int code, const std::unique_ptr<dxfReader>& reader)",
+    "line": 877,
+    "lines": 1496,
+    "path": "src/objects/drw_objects_associative.cpp"
+   },
+   {
+    "head": "bool dxfRW::writeTableContent(DRW_TableContentObject *ent)",
+    "line": 90,
+    "lines": 1430,
+    "path": "src/dxf/libdxfrw_table_content.cpp"
+   },
+   {
+    "head": "bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent)",
+    "line": 696,
+    "lines": 1368,
+    "path": "src/dxf/libdxfrw_associative_write.cpp"
+   },
+   {
+    "head": "bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style)",
+    "line": 3666,
+    "lines": 1215,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "inline DRW_AcisProjectionCoverage drw_acisProjectionCoverage( const DRW_AcisBodyProjection& projection) noexcept",
+    "line": 594,
+    "lines": 1187,
+    "path": "src/drw_acis.h"
+   },
+   {
+    "head": "bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader)",
+    "line": 1232,
+    "lines": 1165,
+    "path": "src/entities/drw_entities_annotation.cpp"
+   },
+   {
+    "head": "bool dx_iface::validateSortEntsGraph(const dx_data& data, bool debug)",
+    "line": 80449,
+    "lines": 1151,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector<std::uint8_t>& legacyPresence)",
+    "line": 866,
+    "lines": 1069,
+    "path": "src/dxf/libdxfrw_dimension.cpp"
+   },
+   {
+    "head": "bool extractAcisWireframeImpl(const DRW_AcisModel& model, DRW_AcisBrep& out, SabParseBudget& budget, const std::vector<i",
+    "line": 1716,
+    "lines": 1052,
+    "path": "src/acis/drw_acis_graph.cpp"
+   }
+  ]
+ },
+ "functions_tests": {
+  "ge_1000": 34,
+  "ge_150": 716,
+  "ge_400": 141,
+  "lines_in_ge_1000": 71025,
+  "top": [
+   {
+    "head": "void testAcisRootedBodyProjection(TestContext& t)",
+    "line": 2010,
+    "lines": 9351,
+    "path": "tests/graph_preservation_tests.cpp"
+   },
+   {
+    "head": "bool retainModelDocViewStyleCallbacks()",
+    "line": 34060,
+    "lines": 5447,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testR2007TableCellTypeReaderVectors(TestContext& t)",
+    "line": 11623,
+    "lines": 4917,
+    "path": "tests/dwg_object_vectors_tests.cpp"
+   },
+   {
+    "head": "int main(int argc, char** argv)",
+    "line": 45152,
+    "lines": 4080,
+    "path": "tests/dwg_local_roundtrip_tests.cpp"
+   },
+   {
+    "head": "bool runTemporary()",
+    "line": 43267,
+    "lines": 3711,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "bool rootMLeaderStyleWriterClosure(const std::filesystem::path& directory, bool binary)",
+    "line": 83696,
+    "lines": 3257,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testMaterialRawCapture(TestContext& t)",
+    "line": 55034,
+    "lines": 2570,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "void testAssociativeConstraintGroupGenerated(TestContext& t)",
+    "line": 16266,
+    "lines": 2144,
+    "path": "tests/dwg_reader_matrix_tests.cpp"
+   },
+   {
+    "head": "int main(int argc, char** argv)",
+    "line": 68456,
+    "lines": 1726,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "bool matchesReadback(const std::filesystem::path& path)",
+    "line": 4135,
+    "lines": 1694,
+    "path": "tests/dxf_write_allocation_transaction_tests.cpp"
+   },
+   {
+    "head": "int main(int argc, char** argv)",
+    "line": 26372,
+    "lines": 1671,
+    "path": "tests/hardening_tests.cpp"
+   },
+   {
+    "head": "void testDataLinkAdapterExport(TestContext& t)",
+    "line": 60723,
+    "lines": 1668,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "void testPersistentManagerPrefixDispatch(TestContext& t)",
+    "line": 18505,
+    "lines": 1662,
+    "path": "tests/dwg_reader_matrix_tests.cpp"
+   },
+   {
+    "head": "void writeObjects() override",
+    "line": 4662,
+    "lines": 1621,
+    "path": "tests/dwg_local_roundtrip_tests.cpp"
+   },
+   {
+    "head": "void testLayoutGraphReadContract(TestContext& t)",
+    "line": 1845,
+    "lines": 1583,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "bool physicalViewportOutputReadback( const std::filesystem::path& sourcePath)",
+    "line": 58938,
+    "lines": 1581,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "bool pointCloudAndNavisworksAdapterTransport()",
+    "line": 30994,
+    "lines": 1575,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testPublicOwnershipContracts(TestContext& t)",
+    "line": 2954,
+    "lines": 1558,
+    "path": "tests/hardening_tests.cpp"
+   },
+   {
+    "head": "bool tableStyleNestedRawNetRoundTrip(bool binary, std::uint64_t nonce)",
+    "line": 43679,
+    "lines": 1509,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testDataStorageBlobPages(TestContext& t)",
+    "line": 11793,
+    "lines": 1482,
+    "path": "tests/graph_preservation_tests.cpp"
+   }
+  ]
+ },
+ "pr": {
+  "base": "d68fb1ed9",
+  "changed_files": 1071,
+  "shortstat": "1071 files changed, 897005 insertions(+), 661756 deletions(-)"
+ },
+ "research": {
+  "bytes": 4644258,
+  "files": 3
+ }
+}

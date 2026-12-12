@@ -1,0 +1,19 @@
+# Split DXF writing and header validation from the parsing and DWG codecs.
+source: src/drw_header.cpp
+baseline: pr106/p1-done
+prelude: 36
+include: src/header/drw_header_detail.h
+src/header/drw_header_codec.cpp: 37-38
+src/header/drw_header_detail.h: 39-42
+src/header/drw_header_write.cpp: 43-43
+src/header/drw_header_codec.cpp: 44-47
+src/header/drw_header_write.cpp: 48-64
+src/header/drw_header_codec.cpp: 65-73
+src/header/drw_header_write.cpp: 74-183
+src/header/drw_header_codec.cpp: 184-201
+src/header/drw_header_write.cpp: 202-344
+src/header/drw_header_codec.cpp: 345-904
+src/header/drw_header_write.cpp: 905-2717
+src/header/drw_header_codec.cpp: 2718-2737
+src/header/drw_header_write.cpp: 2738-3245
+src/header/drw_header_codec.cpp: 3246-4969

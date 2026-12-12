@@ -1,0 +1,301 @@
+name: Parser security qualification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generated-vectors-asan-ubsan:
+    name: generated parser vectors / linux-gcc-13-asan-ubsan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Record source, toolchain, corpus, and resource contract
+        run: |
+          mkdir -p security-evidence
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          def first_line(command):
+              result = subprocess.run(command, check=True, text=True,
+                                      stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT)
+              return result.stdout.splitlines()[0]
+
+          source_files = [
+              ".github/workflows/parser-security.yml",
+              "CMakeLists.txt",
+              "tests/hardening_tests.cpp",
+              "tests/wave1_tests.cpp",
+              "tests/dwg_object_vectors_tests.cpp",
+              "tests/diagnostic_tests.cpp",
+          ]
+          hashes = {}
+          for name in source_files:
+              hashes[name] = hashlib.sha256(Path(name).read_bytes()).hexdigest()
+
+          manifest = {
+              "schema": "libdxfrw-parser-security-run-v1",
+              "github": {
+                  "runId": os.environ.get("GITHUB_RUN_ID"),
+                  "runAttempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+                  "event": os.environ.get("GITHUB_EVENT_NAME"),
+                  "ref": os.environ.get("GITHUB_REF"),
+                  "sha": subprocess.check_output(
+                      ["git", "rev-parse", "HEAD"], text=True).strip(),
+                  "tree": subprocess.check_output(
+                      ["git", "rev-parse", "HEAD^{tree}"], text=True).strip(),
+              },
+              "runner": {
+                  "label": "ubuntu-24.04",
+                  "os": os.environ.get("RUNNER_OS"),
+                  "arch": os.environ.get("RUNNER_ARCH"),
+                  "imageOS": os.environ.get("ImageOS"),
+                  "imageVersion": os.environ.get("ImageVersion"),
+              },
+              "toolchain": {
+                  "compiler": first_line(["g++-13", "--version"]),
+                  "cmake": first_line(["cmake", "--version"]),
+                  "ninja": first_line(["ninja", "--version"]),
+                  "ctest": first_line(["ctest", "--version"]),
+              },
+              "sourceSha256": hashes,
+              "corpus": {
+                  "kind": "deterministic runtime-generated parser vectors",
+                  "serializedInputs": False,
+                  "inputDigestMethod": (
+                      "Generator and test source SHA-256 values are recorded; "
+                      "individual generated vectors are not serialized or "
+                      "hashed by this workflow."
+                  ),
+              },
+              "build": {
+                  "generator": "Ninja",
+                  "buildType": "Debug",
+                  "compilerFlags": (
+                      "-O1 -g -fsanitize=address,undefined "
+                      "-fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+                  ),
+                  "linkerFlags": (
+                      "-fsanitize=address,undefined "
+                      "-fno-sanitize-recover=undefined"
+                  ),
+                  "sanitizers": ["AddressSanitizer", "UndefinedBehaviorSanitizer"],
+                  "targets": [
+                      "libdxfrw_hardening_tests",
+                      "libdxfrw_wave1_tests",
+                      "libdxfrw_dwg_object_vectors_tests",
+                      "libdxfrw_diagnostic_tests",
+                      "libdxfrw_long_fuzz_tests",
+                  ],
+              },
+              "tests": {
+                  "ctestRegex": (
+                      "^(libdxfrw_hardening|libdxfrw_security_dxf_budget_corpus|"
+                      "libdxfrw_security_dwg_object_budget_corpus|"
+                      "libdxfrw_dwg_decompressor_size_bounds|"
+                      "libdxfrw_ac1024_table_content_spec_vectors|"
+                      "libdxfrw_diagnostic|libdxfrw_long_fuzz)$"
+                  ),
+                  "ctestTimeoutSeconds": 300,
+                  "jobTimeoutMinutes": 35,
+              },
+              "memoryLimit": (
+                  "Hosted ubuntu-24.04 runner; no per-process RSS cap is "
+                  "configured by this job."
+              ),
+          }
+          Path("security-evidence/run-manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8")
+          PY
+
+      - name: Configure ASan and UBSan build
+        run: |
+          set +e
+          cmake -S . -B build-security -G Ninja \
+            -DCMAKE_C_COMPILER=gcc-13 \
+            -DCMAKE_CXX_COMPILER=g++-13 \
+            -DCMAKE_BUILD_TYPE=Debug \
+            '-DCMAKE_C_FLAGS=-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined' \
+            '-DCMAKE_CXX_FLAGS=-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined' \
+            '-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=undefined' \
+            '-DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=undefined' \
+            -DLIBDXFRW_BUILD_DOC=OFF \
+            -DLIBDXFRW_BUILD_DWG2DXF=OFF \
+            -DLIBDXFRW_BUILD_TESTS=ON \
+            -DLIBDXFRW_BUILD_LONG_FUZZ=ON \
+            -DLIBDXFRW_INSTALL_DEV=OFF \
+            > security-evidence/configure.log 2>&1
+          result=$?
+          cat security-evidence/configure.log
+          exit "$result"
+
+      - name: Record configured cache
+        if: always()
+        run: |
+          if [ -f build-security/CMakeCache.txt ]; then
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest_path = Path("security-evidence/run-manifest.json")
+          if manifest_path.exists():
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+              keys = {
+                  "CMAKE_BUILD_TYPE", "CMAKE_C_COMPILER", "CMAKE_C_FLAGS",
+                  "CMAKE_CXX_COMPILER", "CMAKE_CXX_FLAGS",
+                  "CMAKE_EXE_LINKER_FLAGS", "CMAKE_GENERATOR",
+                  "LIBDXFRW_BUILD_TESTS", "LIBDXFRW_BUILD_LONG_FUZZ",
+              }
+              cache = {}
+              for line in Path("build-security/CMakeCache.txt").read_text(
+                      encoding="utf-8", errors="replace").splitlines():
+                  if line.startswith("//") or not line or line.startswith("#"):
+                      continue
+                  name, separator, value = line.partition("=")
+                  if separator and name.split(":", 1)[0] in keys:
+                      cache[name.split(":", 1)[0]] = value
+              manifest["cmakeCache"] = cache
+              manifest_path.write_text(
+                  json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                  encoding="utf-8")
+          PY
+          fi
+
+      - name: Build security targets
+        run: |
+          set +e
+          cmake --build build-security --config Debug --parallel 2 \
+            --target libdxfrw_hardening_tests libdxfrw_wave1_tests \
+            libdxfrw_dwg_object_vectors_tests libdxfrw_diagnostic_tests \
+            libdxfrw_long_fuzz_tests > security-evidence/build.log 2>&1
+          result=$?
+          cat security-evidence/build.log
+          exit "$result"
+
+      - name: Run sanitizer and hostile-input regressions
+        run: |
+          set +e
+          ctest --test-dir build-security --build-config Debug \
+            --no-tests=error --output-on-failure --timeout 300 \
+            -R '^(libdxfrw_hardening|libdxfrw_security_dxf_budget_corpus|libdxfrw_security_dwg_object_budget_corpus|libdxfrw_dwg_decompressor_size_bounds|libdxfrw_ac1024_table_content_spec_vectors|libdxfrw_diagnostic|libdxfrw_long_fuzz)$' \
+            > security-evidence/ctest.log 2>&1
+          result=$?
+          python3 - "$result" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path("security-evidence/run-manifest.json")
+          if path.exists():
+              manifest = json.loads(path.read_text(encoding="utf-8"))
+              manifest["ctestExitCode"] = int(sys.argv[1])
+              path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                               encoding="utf-8")
+          PY
+          cat security-evidence/ctest.log
+          exit "$result"
+
+      - name: Upload parser security run evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: parser-security-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            security-evidence/run-manifest.json
+            security-evidence/configure.log
+            security-evidence/build.log
+            security-evidence/ctest.log
+            build-security/CMakeCache.txt
+            build-security/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          include-hidden-files: false
+          overwrite: false
+          retention-days: 90
+
+  coverage-guided-libfuzzer:
+    name: coverage-guided parser fuzz / linux-clang-18
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pin and record the supported libFuzzer toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p security-fuzz
+          clang++-18 --version | tee security-fuzz/clang-version.txt
+          grep -Fq '18.1.3' security-fuzz/clang-version.txt
+          clang-18 --version | tee security-fuzz/clang-c-version.txt
+          grep -Fq '18.1.3' security-fuzz/clang-c-version.txt
+
+      - name: Configure instrumented libFuzzer build
+        run: |
+          set +e
+          cmake -S . -B build-libfuzzer -G Ninja \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DLIBDXFRW_BUILD_DOC=OFF \
+            -DLIBDXFRW_BUILD_DWG2DXF=OFF \
+            -DLIBDXFRW_BUILD_TESTS=OFF \
+            -DLIBDXFRW_BUILD_LONG_FUZZ=OFF \
+            -DLIBDXFRW_BUILD_LIBFUZZER=ON \
+            -DLIBDXFRW_INSTALL_DEV=OFF \
+            > security-fuzz/configure.log 2>&1
+          result=$?
+          cat security-fuzz/configure.log
+          exit "$result"
+
+      - name: Build all public API fuzzers and the binary seed generator
+        run: |
+          set +e
+          cmake --build build-libfuzzer --config RelWithDebInfo --parallel 2 \
+            --target libdxfrw_fuzz_dxf_ascii libdxfrw_fuzz_dxf_binary \
+            libdxfrw_fuzz_dwg libdxfrw_fuzz_seed_generator \
+            > security-fuzz/build.log 2>&1
+          result=$?
+          cat security-fuzz/build.log
+          exit "$result"
+
+      - name: Run bounded fuzz campaigns and seal corpus hashes
+        run: >-
+          python3 -B tools/run_parser_security_libfuzzer.py
+          --root .
+          --build-dir build-libfuzzer
+          --output-dir security-fuzz
+
+      - name: Upload coverage-guided parser fuzz evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: parser-security-libfuzzer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            security-fuzz/**
+            build-libfuzzer/CMakeCache.txt
+            build-libfuzzer/compile_commands.json
+          if-no-files-found: warn
+          include-hidden-files: false
+          overwrite: false
+          retention-days: 90

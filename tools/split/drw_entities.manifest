@@ -1,0 +1,29 @@
+# Verification-only inventory for the AST-reclassified P2.7 entity split.
+# The original helper definitions are redistributed by caller reachability,
+# so source ranges cannot be replayed with --plan/--apply. --verify scans each
+# unique output path and compares the full function-body multiset to baseline.
+source: src/drw_entities.cpp
+baseline: pr106/p1-done
+prelude: 50
+limit: 3000
+src/entities/drw_entities_detail.h: 51-35311
+src/entities/drw_entities_detail.cpp: 51-35311
+src/entities/drw_entities_table_detail_decl.h: 51-35311
+src/entities/drw_entities_table_detail_a.h: 51-35311
+src/entities/drw_entities_table_detail_b.h: 51-35311
+src/entities/drw_entities_table_detail.h: 51-35311
+src/entities/drw_entities_surfaces_detail.h: 51-35311
+src/entities/drw_entities_annotation.cpp: 51-35311
+src/entities/drw_entities_basic.cpp: 51-35311
+src/entities/drw_entities_common_writer.cpp: 51-35311
+src/entities/drw_entities_dimensions.cpp: 51-35311
+src/entities/drw_entities_embedded_text.cpp: 51-35311
+src/entities/drw_entities_geometry.cpp: 51-35311
+src/entities/drw_entities_images_surfaces.cpp: 51-35311
+src/entities/drw_entities_leaders.cpp: 51-35311
+src/entities/drw_entities_mline.cpp: 51-35311
+src/entities/drw_entities_modeler.cpp: 51-35311
+src/entities/drw_entities_mpolygon.cpp: 51-35311
+src/entities/drw_entities_mtext_hatch.cpp: 51-35311
+src/entities/drw_entities_surfaces.cpp: 51-35311
+src/entities/drw_entities_table.cpp: 51-35311

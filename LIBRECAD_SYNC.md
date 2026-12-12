@@ -29,6 +29,15 @@ done implicitly while implementing a slice.
 6. Compile the LibreCAD filter in system-package mode and verify that the
    command contains no `libraries/libdxfrw` include path.
 
+The hash-bound standalone-only source review checks require a Git checkout
+with the reviewed ancestor commits available (the current DXF transport
+entries require `9f39359ac07ea707204d365c77e5743bab8d9bd1`). In a source
+archive without that history, `check_import_scope.py` and route regeneration fail explicitly rather
+than treating the receipt as authenticated. Ordinary archive configure, build,
+and install do not run those provenance checks; they remain available after a
+checkout supplies the required history. Optional provenance tests create their
+own temporary Git repositories and require the `git` executable.
+
 ## Integration evidence
 
 - Standalone C++17/2.0.0 build, install, public-header smoke, and package

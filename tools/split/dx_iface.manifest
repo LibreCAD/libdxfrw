@@ -1,0 +1,15 @@
+# Incremental verification for the finalizer decomposition.
+source: dwg2dxf/dx_iface/part_32_part_00.inc
+baseline: bcdf6f58f4f9a958ccb7a4ce676d0114690665e2
+prelude: 0
+verify_only: true
+limit: 3000
+verify_header: dwg2dxf/dx_iface.h
+verify: dwg2dxf/dx_iface/part_32_part_00.inc
+refactored: dx_iface::finalizeDxfWrite
+refactored: dx_iface::isDxfWriteInsertTargetBlockOutputBound
+refactored: dx_iface::finalizeDxfWriteScaleDictionaryOutput
+refactored: dx_iface::finalizeDxfWriteRendererAndTableSnapshots
+refactored: dx_iface::finalizeDxfWriteMaterialAndExtensionBindings
+refactored: dx_iface::finalizeDxfWriteAcdsHistoryBindings
+refactored: dx_iface::finalizeDxfWriteGeoDataAndHatchBindings

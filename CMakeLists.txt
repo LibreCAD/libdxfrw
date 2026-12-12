@@ -1,34 +1,43 @@
 CMAKE_MINIMUM_REQUIRED(VERSION 3.28)
 
 cmake_policy(SET CMP0048 NEW)
-project(DXFRW VERSION 2.0.0)
+project(DXFRW VERSION 3.0.0)
 
 # set preferred cache variables
 option(LIBDXFRW_BUILD_LIBRARY "Build the libdxfrw library" ON)
 option(LIBDXFRW_BUILD_DOC "Build the documentation" ON)
 option(LIBDXFRW_BUILD_DWG2DXF "Build the dwg2dxf application" ON)
 option(LIBDXFRW_BUILD_TESTS "Build dependency-free Wave 1 tests" OFF)
+option(LIBDXFRW_DEDUP_TEST_ADAPTER
+    "Share explicitly audited, identical uninstalled test adapter objects" ON)
 # CMake 3.28 sets CMP0077 to NEW, so a parent project's normal variable is
 # preserved when this project is added as a subdirectory.
 option(LIBDXFRW_INSTALL_DEV
     "Install headers, the pkg-config file and the CMake package" ON)
-option(LIBDXFRW_BUILD_QUALIFICATION
-    "Build the pinned target/standalone semantic qualification adapters" OFF)
 option(LIBDXFRW_BUILD_LONG_FUZZ
     "Build the opt-in extended deterministic parser fuzz target" OFF)
-set(LIBDXFRW_TARGET_GIT_DIR "" CACHE PATH
-    "Git directory for the pinned LibreCAD target qualification build")
-set(LIBDXFRW_LIBREDWG_DWGREAD "" CACHE FILEPATH
-    "Pinned LibreDWG dwgread executable for semantic field qualification")
+option(LIBDXFRW_BUILD_LIBFUZZER
+    "Build opt-in coverage-guided DXF and DWG parser fuzzers" OFF)
+option(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE
+    "Enable advisory generated DXF comparisons with an explicitly pinned ezdxf runtime" OFF)
+set(LIBDXFRW_EZDXF_PYTHON_EXECUTABLE "" CACHE FILEPATH
+    "Existing Python interpreter with ezdxf exactly 1.4.4 (never auto-installed)")
 
 if(LIBDXFRW_BUILD_DWG2DXF AND NOT LIBDXFRW_BUILD_LIBRARY)
     message(FATAL_ERROR "LIBDXFRW_BUILD_DWG2DXF requires LIBDXFRW_BUILD_LIBRARY")
 endif()
+if(LIBDXFRW_BUILD_TESTS AND NOT LIBDXFRW_BUILD_LIBRARY)
+    message(FATAL_ERROR "LIBDXFRW_BUILD_TESTS requires LIBDXFRW_BUILD_LIBRARY")
+endif()
+if(LIBDXFRW_BUILD_LIBFUZZER AND NOT LIBDXFRW_BUILD_LIBRARY)
+    message(FATAL_ERROR "LIBDXFRW_BUILD_LIBFUZZER requires LIBDXFRW_BUILD_LIBRARY")
+endif()
 if(LIBDXFRW_BUILD_LONG_FUZZ AND NOT LIBDXFRW_BUILD_TESTS)
     message(FATAL_ERROR "LIBDXFRW_BUILD_LONG_FUZZ requires LIBDXFRW_BUILD_TESTS")
 endif()
-if(LIBDXFRW_BUILD_QUALIFICATION AND NOT LIBDXFRW_BUILD_TESTS)
-    message(FATAL_ERROR "LIBDXFRW_BUILD_QUALIFICATION requires LIBDXFRW_BUILD_TESTS")
+if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE AND
+        (NOT LIBDXFRW_BUILD_TESTS OR NOT LIBDXFRW_BUILD_DWG2DXF))
+    message(FATAL_ERROR "Independent DXF oracle requires tests and dwg2dxf")
 endif()
 
 # Keep warnings target-local so consumers are not forced to inherit the
@@ -36,11 +45,20 @@ endif()
 if (MSVC)
     set(LIBDXFRW_WARNING_FLAGS /W3)
     set(LIBDXFRW_ADAPTER_WARNING_FLAGS /W3 /WX /bigobj)
+    # Several production and test translation units exceed COFF's default
+    # section limit. Keep this local to the project directory and do not
+    # propagate it through the library's public usage requirements.
+    add_compile_options(/bigobj)
+    # The adapter is compiled into several test targets and also as a shared
+    # object-library source. Keep the large-object option attached to the
+    # source so every MSVC compilation path gets it.
+    set_source_files_properties(
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf/dx_iface.cpp
+        PROPERTIES COMPILE_OPTIONS /bigobj)
 else()
     set(LIBDXFRW_WARNING_FLAGS -Wall -Wextra -pedantic -Werror)
     set(LIBDXFRW_ADAPTER_WARNING_FLAGS ${LIBDXFRW_WARNING_FLAGS})
 endif()
-
 
 include(GNUInstallDirs)
 
@@ -53,25 +71,72 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # The pinned source list is the completeness oracle once the target snapshot
 # is present.  It is activated atomically with the imported source tree.
 include(${CMAKE_CURRENT_SOURCE_DIR}/libdxfrw_sources.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf/source-files.cmake)
+set(LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES)
+set(LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES)
+foreach(_libdxfrw_cli_source IN LISTS LIBDXFRW_CLI_SOURCES)
+    if(_libdxfrw_cli_source MATCHES "_ac1018_candidate\\.cpp$")
+        list(APPEND LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES
+            "${_libdxfrw_cli_source}")
+    elseif(_libdxfrw_cli_source MATCHES "dx_dwg_source_verifiers\\.cpp$")
+        list(APPEND LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES
+            "${_libdxfrw_cli_source}")
+    endif()
+endforeach()
+list(LENGTH LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES
+    _libdxfrw_dwg2dxf_candidate_source_count)
+if(NOT _libdxfrw_dwg2dxf_candidate_source_count EQUAL 11)
+    message(FATAL_ERROR "Expected 11 DWG adapter candidate sources")
+endif()
+list(LENGTH LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES
+    _libdxfrw_dwg2dxf_adapter_support_source_count)
+if(NOT _libdxfrw_dwg2dxf_adapter_support_source_count EQUAL 1)
+    message(FATAL_ERROR "Expected one DWG adapter source verifier")
+endif()
 set(libdxfrw_srcs ${LIBDXFRW_SOURCES})
 set(libdxfrw_hdrs ${LIBDXFRW_PRIVATE_HEADERS} ${LIBDXFRW_PUBLIC_HEADERS})
 set(installdxfrw_hdrs ${LIBDXFRW_PUBLIC_HEADERS})
 set(libdxfrw_transitive_hdrs
     src/intern/dwg_fixed_handles.h
     src/intern/dwgutil.h
+    src/intern/dwgbufferw.h
+    src/intern/dwgsafety.h
 )
 
 set(LIBDXFRW_INSTALL_INCLUDEDIR ${CMAKE_INSTALL_INCLUDEDIR}/libdxfrw)
 
 if(LIBDXFRW_BUILD_LIBRARY)
+    set(THREADS_PREFER_PTHREAD_FLAG TRUE)
+    find_package(Threads REQUIRED)
     add_library(dxfrw ${libdxfrw_srcs} ${libdxfrw_hdrs})
     set_target_properties(dxfrw PROPERTIES
         VERSION "${PROJECT_VERSION}"
         SOVERSION "${PROJECT_VERSION_MAJOR}"
         EXPORT_NAME libdxfrw
     )
+    if(WIN32 AND BUILD_SHARED_LIBS)
+        # Windows does not use SONAME when loading a DLL. Give each ABI major
+        # a distinct runtime name so an old executable cannot load it by name.
+        set_target_properties(dxfrw PROPERTIES
+            RUNTIME_OUTPUT_NAME "dxfrw-${PROJECT_VERSION_MAJOR}")
+        target_compile_definitions(dxfrw PRIVATE LIBDXFRW_DRW_DBG_EXPORTS=1)
+    endif()
     target_compile_features(dxfrw PUBLIC cxx_std_17)
     target_compile_options(dxfrw PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_link_libraries(dxfrw PUBLIC Threads::Threads)
+    if(LIBDXFRW_BUILD_LIBFUZZER)
+        if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            message(FATAL_ERROR
+                "LIBDXFRW_BUILD_LIBFUZZER requires Clang with libFuzzer support")
+        endif()
+        target_compile_options(dxfrw PRIVATE
+            -fsanitize=fuzzer-no-link,address,undefined
+            -fno-omit-frame-pointer
+            -fno-sanitize-recover=undefined)
+        if(BUILD_SHARED_LIBS)
+            target_link_options(dxfrw PRIVATE -fsanitize=address,undefined)
+        endif()
+    endif()
     if(MSVC)
         # The broad Wave 1 seam reaches five private dxfRW methods directly
         # through its test-only private->public header view.  Keep their
@@ -83,8 +148,7 @@ if(LIBDXFRW_BUILD_LIBRARY)
         if(LIBDXFRW_BUILD_TESTS)
             target_compile_definitions(dxfrw PRIVATE LIBDXFRW_FORCE_TEST_SEAMS=1)
         endif()
-        # libdxfrw.cpp exceeds MSVC's default section limit on its own, so
-        # /bigobj is needed whatever else is being built.
+        # Keep /bigobj for MSVC builds of large DWG/DXF implementation units.
         target_compile_options(dxfrw PRIVATE /bigobj)
 
         # The two flags below exist for the Wave 1 test link, and are gated with
@@ -93,15 +157,17 @@ if(LIBDXFRW_BUILD_LIBRARY)
         # Visual Studio Release enables whole-program optimization for static
         # libraries, which discards the explicitly exported seam declarations
         # before the broad Wave 1 executable can reference them; /Zc:inline may
-        # discard otherwise unreferenced COMDAT methods from libdxfrw.cpp for
+        # discard otherwise unreferenced COMDAT methods from the DXF writer units for
         # the same reason.  With LIBDXFRW_FORCE_TEST_SEAMS undefined there are
         # no such references, and leaving whole-program optimization off would
         # be a pessimisation charged to every consumer who never builds the
         # tests.
         if(LIBDXFRW_BUILD_TESTS)
             target_compile_options(dxfrw PRIVATE /GL-)
-            set_source_files_properties(
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/libdxfrw.cpp
+            set(_libdxfrw_dxf_sources ${LIBDXFRW_SOURCES})
+            list(FILTER _libdxfrw_dxf_sources INCLUDE REGEX
+                "/src/(libdxfrw[.]cpp$|dxf/)")
+            set_source_files_properties(${_libdxfrw_dxf_sources}
                 PROPERTIES COMPILE_OPTIONS /Zc:inline-)
         endif()
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -110,8 +176,10 @@ if(LIBDXFRW_BUILD_LIBRARY)
         # conditional expressions in that frozen TU under -Wextra; contain
         # only that warning family for this source while retaining -Werror
         # for every other library translation unit.
-        set_source_files_properties(
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/drw_entities.cpp
+        set(_libdxfrw_entity_sources ${LIBDXFRW_SOURCES})
+        list(FILTER _libdxfrw_entity_sources INCLUDE REGEX
+            "/src/(drw_entities[.]cpp$|entities/)")
+        set_source_files_properties(${_libdxfrw_entity_sources}
             PROPERTIES COMPILE_OPTIONS -Wno-extra)
     endif()
     target_include_directories(dxfrw
@@ -121,6 +189,57 @@ if(LIBDXFRW_BUILD_LIBRARY)
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
     )
+endif()
+
+if(LIBDXFRW_BUILD_DWG2DXF OR LIBDXFRW_BUILD_TESTS)
+    add_library(libdxfrw_dwg2dxf_candidate_support STATIC
+        ${LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES}
+        ${LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES})
+    target_compile_features(libdxfrw_dwg2dxf_candidate_support
+        PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg2dxf_candidate_support
+        PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_link_libraries(libdxfrw_dwg2dxf_candidate_support PRIVATE dxfrw)
+    target_include_directories(libdxfrw_dwg2dxf_candidate_support
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
+endif()
+
+if(LIBDXFRW_BUILD_LIBFUZZER)
+    set(LIBDXFRW_FUZZ_COMPILE_FLAGS
+        -fsanitize=fuzzer-no-link,address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=undefined)
+
+    foreach(kind IN ITEMS dxf_ascii dxf_binary dwg)
+        add_executable(libdxfrw_fuzz_${kind}
+            tests/fuzz/fuzz_${kind}.cpp)
+        target_compile_features(libdxfrw_fuzz_${kind} PRIVATE cxx_std_17)
+        target_compile_options(libdxfrw_fuzz_${kind} PRIVATE
+            ${LIBDXFRW_FUZZ_COMPILE_FLAGS}
+            ${LIBDXFRW_WARNING_FLAGS})
+        target_include_directories(libdxfrw_fuzz_${kind} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz)
+        target_link_libraries(libdxfrw_fuzz_${kind} PRIVATE dxfrw)
+        target_link_options(libdxfrw_fuzz_${kind} PRIVATE
+            -fsanitize=fuzzer,address,undefined)
+    endforeach()
+
+    add_executable(libdxfrw_fuzz_seed_generator
+        tests/fuzz/generate_binary_seed.cpp)
+    target_compile_features(libdxfrw_fuzz_seed_generator PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_fuzz_seed_generator PRIVATE
+        -fsanitize=address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=undefined
+        ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_fuzz_seed_generator PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz)
+    target_link_libraries(libdxfrw_fuzz_seed_generator PRIVATE dxfrw)
+    target_link_options(libdxfrw_fuzz_seed_generator PRIVATE
+        -fsanitize=address,undefined)
 endif()
 
 if(LIBDXFRW_BUILD_DOC)
@@ -138,452 +257,310 @@ if(LIBDXFRW_BUILD_DWG2DXF)
 endif()
 
 if(LIBDXFRW_BUILD_TESTS)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/libdxfrwTestRegistration.cmake)
     enable_testing()
     # Keep the standalone compatibility and sample-driven harness in the
-    # dedicated tests/ directory.  It is added here (after dwg2dxf) so the
-    # compile-only LibreCAD_3 ABI gate can resolve the CLI target when sample
-    # tests are enabled, while remaining absent from normal library builds.
-    add_subdirectory(tests)
+    # dedicated tests/ directory. Add it after the optional converter so CLI
+    # integration registrations can check actual target availability. Adapter,
+    # parser and LibreCAD_3 compile-only gates also work with the CLI disabled,
+    # while all tests remain absent from normal library builds.
+    # Resolve and validate Python before tests/ captures it in command vectors.
     find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python3)
     if(NOT LIBDXFRW_PYTHON_EXECUTABLE)
         message(FATAL_ERROR "LIBDXFRW_BUILD_TESTS requires a Python 3 interpreter")
     endif()
+    set(_libdxfrw_python_probe_timeout_seconds 5)
     execute_process(
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -c
             "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
         RESULT_VARIABLE LIBDXFRW_PYTHON_VERSION_OK
+        TIMEOUT ${_libdxfrw_python_probe_timeout_seconds}
     )
-    if(NOT "${LIBDXFRW_PYTHON_VERSION_OK}" STREQUAL "0")
+    if("${LIBDXFRW_PYTHON_VERSION_OK}" STREQUAL "1")
         message(FATAL_ERROR "LIBDXFRW_BUILD_TESTS requires Python 3.10 or newer")
-    endif()
-    set(LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST
-        ${CMAKE_CURRENT_SOURCE_DIR}/metadata/qualified-differential-v2.json)
-    set(LIBDXFRW_QUALIFIED_SEMANTIC_FIELDS_CONTRACT
-        ${CMAKE_CURRENT_SOURCE_DIR}/metadata/admitted-candidate-fields-v1.json)
-    set(LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT
-        ${CMAKE_CURRENT_SOURCE_DIR}/metadata/ac1024-candidate-fields-v1.json)
-    set(LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT
-        ${CMAKE_CURRENT_SOURCE_DIR}/metadata/ac1024-candidate-fields-v2.json)
-
-    if(LIBDXFRW_BUILD_QUALIFICATION)
-        if(NOT LIBDXFRW_BUILD_LIBRARY)
-            message(FATAL_ERROR
-                "LIBDXFRW_BUILD_QUALIFICATION requires LIBDXFRW_BUILD_LIBRARY")
-        endif()
-        if(BUILD_SHARED_LIBS)
-            message(FATAL_ERROR
-                "LIBDXFRW_BUILD_QUALIFICATION requires a static libdxfrw build")
-        endif()
-        if(NOT LIBDXFRW_TARGET_GIT_DIR)
-            message(FATAL_ERROR
-                "LIBDXFRW_BUILD_QUALIFICATION requires LIBDXFRW_TARGET_GIT_DIR")
-        endif()
-        if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
-            message(FATAL_ERROR
-                "LIBDXFRW_BUILD_QUALIFICATION requires an explicit "
-                "CMAKE_BUILD_TYPE for a single-config generator")
-        endif()
-        if(NOT EXISTS "${LIBDXFRW_TARGET_GIT_DIR}")
-            message(FATAL_ERROR
-                "LIBDXFRW_TARGET_GIT_DIR does not exist: ${LIBDXFRW_TARGET_GIT_DIR}")
-        endif()
-        if(NOT LIBDXFRW_LIBREDWG_DWGREAD)
-            message(FATAL_ERROR
-                "LIBDXFRW_BUILD_QUALIFICATION requires "
-                "LIBDXFRW_LIBREDWG_DWGREAD")
-        endif()
-        if(NOT EXISTS "${LIBDXFRW_LIBREDWG_DWGREAD}")
-            message(FATAL_ERROR
-                "LIBDXFRW_LIBREDWG_DWGREAD does not exist: "
-                "${LIBDXFRW_LIBREDWG_DWGREAD}")
-        endif()
-
-        add_executable(libdxfrw_semantic_adapter_standalone
-            tests/semantic_differential_adapter.cpp)
-        target_compile_features(libdxfrw_semantic_adapter_standalone
-            PRIVATE cxx_std_17)
-        target_compile_options(libdxfrw_semantic_adapter_standalone
-            PRIVATE ${LIBDXFRW_ADAPTER_WARNING_FLAGS})
-        target_compile_definitions(libdxfrw_semantic_adapter_standalone PRIVATE
-            LIBDXFRW_SEMANTIC_SIDE_STANDALONE=1
-            LIBDXFRW_SEMANTIC_ADAPTER_NAME="libdxfrw_semantic_adapter_standalone")
-        target_include_directories(libdxfrw_semantic_adapter_standalone PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/src
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
-        target_link_libraries(libdxfrw_semantic_adapter_standalone PRIVATE dxfrw)
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/semantic_differential_adapter.cpp
-            ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_admitted_candidate_fields.py
-            ${LIBDXFRW_QUALIFIED_SEMANTIC_FIELDS_CONTRACT}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ac1024_candidate_fields.py
-            ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_fields_v2_live.py
-            ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT})
-
-        add_test(NAME libdxfrw_qualified_differential_v2_schema
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                --self-test
-                --manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST})
-        add_test(NAME libdxfrw_semantic_adapter_build_helper
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_semantic_adapter.py
-                --self-test)
-        set_tests_properties(libdxfrw_semantic_adapter_build_helper PROPERTIES
-            LABELS qualification)
-        set_tests_properties(libdxfrw_qualified_differential_v2_schema PROPERTIES
-            LABELS qualification)
-
-        set(LIBDXFRW_SEMANTIC_QUALIFICATION_DIR
-            ${CMAKE_CURRENT_BINARY_DIR}/semantic-qualification/$<CONFIG>)
-        set(LIBDXFRW_SEMANTIC_TARGET_BUILD_DIR
-            ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/target)
-        set(LIBDXFRW_SEMANTIC_TARGET_RECEIPT
-            ${LIBDXFRW_SEMANTIC_TARGET_BUILD_DIR}/semantic-adapter-target-receipt.json)
-        set(LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT
-            ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/semantic-adapter-standalone-receipt.json)
-
-        add_custom_target(libdxfrw_semantic_adapter_target
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_semantic_adapter.py
-                build-target
-                --target-git-dir ${LIBDXFRW_TARGET_GIT_DIR}
-                --build-dir ${LIBDXFRW_SEMANTIC_TARGET_BUILD_DIR}
-                --parent-cmake-build-dir ${CMAKE_CURRENT_BINARY_DIR}
-                --lock ${CMAKE_CURRENT_SOURCE_DIR}/metadata/libdxfrw-target-lock.json
-                --manifest ${CMAKE_CURRENT_SOURCE_DIR}/metadata/libdxfrw-target-source-manifest.txt
-                --semantic-manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-                --adapter-source ${CMAKE_CURRENT_SOURCE_DIR}/tests/semantic_differential_adapter.cpp
-                --wrapper-source ${CMAKE_CURRENT_SOURCE_DIR}/cmake/semantic_adapter_target
-                --configuration $<CONFIG>
-                --parallel 2
-                --receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --cmake ${CMAKE_COMMAND}
-            DEPENDS
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_semantic_adapter.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tests/semantic_differential_adapter.cpp
-                ${CMAKE_CURRENT_SOURCE_DIR}/cmake/semantic_adapter_target/CMakeLists.txt
-                ${CMAKE_CURRENT_SOURCE_DIR}/metadata/libdxfrw-target-lock.json
-                ${CMAKE_CURRENT_SOURCE_DIR}/metadata/libdxfrw-target-source-manifest.txt
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-            COMMENT "Building receipt-bound pinned-target semantic adapter"
-            VERBATIM)
-
-        add_custom_target(libdxfrw_semantic_adapter_standalone_receipt
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_semantic_adapter.py
-                receipt-standalone
-                --executable $<TARGET_FILE:libdxfrw_semantic_adapter_standalone>
-                --static-library $<TARGET_FILE:dxfrw>
-                --cmake-build-dir ${CMAKE_CURRENT_BINARY_DIR}
-                --adapter-source ${CMAKE_CURRENT_SOURCE_DIR}/tests/semantic_differential_adapter.cpp
-                --semantic-manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-                --config-source ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt
-                --config-source ${CMAKE_CURRENT_SOURCE_DIR}/libdxfrw_sources.cmake
-                --configuration $<CONFIG>
-                --receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT}
-                --cmake ${CMAKE_COMMAND}
-            DEPENDS
-                libdxfrw_semantic_adapter_standalone
-                dxfrw
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_semantic_adapter.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tests/semantic_differential_adapter.cpp
-                ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt
-                ${CMAKE_CURRENT_SOURCE_DIR}/libdxfrw_sources.cmake
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-            COMMENT "Attesting standalone semantic adapter build"
-            VERBATIM)
-        add_custom_target(libdxfrw_semantic_adapters ALL
-            DEPENDS
-                libdxfrw_semantic_adapter_target
-                libdxfrw_semantic_adapter_standalone_receipt)
-
-        file(SHA256
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/semantic_differential_adapter.cpp
-            LIBDXFRW_SEMANTIC_RECIPE_GENERATOR_DIGEST)
-        set(LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON
-            --manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-            --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-            --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT}
-            --input-git-dir ${LIBDXFRW_TARGET_GIT_DIR})
-
-        add_test(NAME libdxfrw_semantic_adapters_setup
-            COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-                --target libdxfrw_semantic_adapters
-                --config $<CONFIG>
-                --parallel 1)
-        set_tests_properties(libdxfrw_semantic_adapters_setup PROPERTIES
-            DEPENDS "libdxfrw_qualified_differential_v2_schema;libdxfrw_semantic_adapter_build_helper"
-            FIXTURES_SETUP libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
-
-        add_test(NAME libdxfrw_qualified_differential_v2
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON}
-                --input ${CMAKE_CURRENT_SOURCE_DIR}/metadata/semantic-minimal-line-v1.json
-                --input-id recipe:minimal-line-v1
-                --input-path-hint metadata/semantic-minimal-line-v1.json
-                --origin-kind localFromScratch
-                --generator-digest ${LIBDXFRW_SEMANTIC_RECIPE_GENERATOR_DIGEST}
-                --facade dwgRW
-                --direction write
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dwg-write.json)
-        add_test(NAME libdxfrw_qualified_differential_v2_dxf_write
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON}
-                --input ${CMAKE_CURRENT_SOURCE_DIR}/metadata/semantic-minimal-line-v1.json
-                --input-id recipe:minimal-line-v1
-                --input-path-hint metadata/semantic-minimal-line-v1.json
-                --origin-kind localFromScratch
-                --generator-digest ${LIBDXFRW_SEMANTIC_RECIPE_GENERATOR_DIGEST}
-                --facade dxfRW
-                --direction write
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dxf-write.json)
-        add_test(NAME libdxfrw_qualified_differential_v2_dxf_write_failure
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON}
-                --input ${CMAKE_CURRENT_SOURCE_DIR}/metadata/semantic-minimal-line-v1.json
-                --input-id recipe:minimal-line-v1
-                --input-path-hint metadata/semantic-minimal-line-v1.json
-                --origin-kind localFromScratch
-                --generator-digest ${LIBDXFRW_SEMANTIC_RECIPE_GENERATOR_DIGEST}
-                --facade dxfRW
-                --direction write
-                --expect-operation-failure
-                --expected-failure-id failure:dxf-write-existing-directory
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dxf-write-failure.json)
-        add_test(NAME libdxfrw_qualified_differential_v2_dxf_read
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON}
-                --input ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dxf/classes_raw_entity_r2007.dxf
-                --input-id fixture:dxf:classes-raw-entity-r2007
-                --input-path-hint tests/fixtures/dxf/classes_raw_entity_r2007.dxf
-                --origin-kind lockedRepositoryBlob
-                --input-repository LibreCAD/LibreCAD
-                --input-commit 3c7785ebbcbfc8f3c8f79dbba093aff09cdec753
-                --facade dxfRW
-                --direction read
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dxf-read.json)
-        add_test(NAME libdxfrw_qualified_differential_v2_dwg_read
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON}
-                --input ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dwg/rtext_arctext.dwg
-                --input-id fixture:rtext_arctext
-                --input-path-hint tests/fixtures/dwg/rtext_arctext.dwg
-                --origin-kind lockedRepositoryBlob
-                --input-repository LibreCAD/LibreCAD
-                --input-commit 3c7785ebbcbfc8f3c8f79dbba093aff09cdec753
-                --facade dwgRW
-                --direction read
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dwg-read.json)
-        add_test(NAME libdxfrw_qualified_semantic_fields
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_admitted_candidate_fields.py
-                --root ${CMAKE_CURRENT_SOURCE_DIR}
-                --contract ${LIBDXFRW_QUALIFIED_SEMANTIC_FIELDS_CONTRACT}
-                --manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-                --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT}
-                --input-git-dir ${LIBDXFRW_TARGET_GIT_DIR}
-                --dwgread ${LIBDXFRW_LIBREDWG_DWGREAD}
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-semantic-fields.json)
-        add_test(NAME libdxfrw_ac1024_candidate_fields
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ac1024_candidate_fields.py
-                --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT}
-                --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
-                --oracle ${LIBDXFRW_LIBREDWG_DWGREAD}
-                --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT}
-                --expect-excluded-claims
-                    rtext-insertion-x
-                    rtext-insertion-y
-                    rtext-insertion-z
-                    rtext-rotation)
-        add_test(NAME libdxfrw_ac1024_candidate_fields_v2
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_fields_v2_live.py
-                --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT}
-                --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
-                --oracle ${LIBDXFRW_LIBREDWG_DWGREAD}
-                --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT})
-        set_tests_properties(
-            libdxfrw_qualified_differential_v2
-            libdxfrw_qualified_differential_v2_dxf_write
-            libdxfrw_qualified_differential_v2_dxf_write_failure
-            libdxfrw_qualified_differential_v2_dxf_read
-            libdxfrw_qualified_differential_v2_dwg_read
-            PROPERTIES
-                DEPENDS libdxfrw_qualified_differential_v2_schema
-                FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-                LABELS qualification)
-        set_tests_properties(libdxfrw_qualified_semantic_fields PROPERTIES
-            DEPENDS libdxfrw_qualified_differential_v2_schema
-            FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
-        set_tests_properties(libdxfrw_ac1024_candidate_fields PROPERTIES
-            DEPENDS libdxfrw_qualified_differential_v2_schema
-            FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
-        set_tests_properties(libdxfrw_ac1024_candidate_fields_v2 PROPERTIES
-            DEPENDS libdxfrw_qualified_differential_v2_schema
-            FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
-    else()
-        add_test(NAME libdxfrw_qualified_differential_v2
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                --self-test
-                --manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST})
-        add_test(NAME libdxfrw_qualified_semantic_fields
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_admitted_candidate_fields.py
-                --self-test)
-        if(WIN32)
-            # The frozen v1 checker self-test probes /usr/bin/env.  Keep that
-            # checker byte-identical and use a tiny host adapter only for the
-            # Windows self-test path; live candidate qualification is unchanged.
-            add_test(NAME libdxfrw_ac1024_candidate_fields
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_self_test.py
-                    --checker v1
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT})
-            add_test(NAME libdxfrw_ac1024_candidate_fields_v2
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_self_test.py
-                    --checker v2
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT})
-        else()
-            add_test(NAME libdxfrw_ac1024_candidate_fields
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ac1024_candidate_fields.py
-                    --self-test
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT})
-            add_test(NAME libdxfrw_ac1024_candidate_fields_v2
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_fields_v2_live.py
-                    --self-test
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT})
-        endif()
+    elseif(NOT "${LIBDXFRW_PYTHON_VERSION_OK}" STREQUAL "0")
+        message(FATAL_ERROR
+            "LIBDXFRW_BUILD_TESTS Python version probe failed (${LIBDXFRW_PYTHON_VERSION_OK})")
     endif()
 
-    add_test(NAME libdxfrw_parity_inventory_inputs
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_parity_inventory_inputs.py
-            --self-test)
-    add_test(NAME libdxfrw_parity_source_routes
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/extract_parity_source_routes.py
-            --self-test)
-    add_test(NAME libdxfrw_parity_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_parity_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_parity_differential_manifest
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_parity_differential.py
-            --manifest
-            ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-differential-runners-v1.json)
-    add_test(NAME libdxfrw_json_target_package_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_json_target_package_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_differential_debt
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_differential_debt.py
-            --self-test)
-    add_test(NAME libdxfrw_dxf_parity_lane
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_dxf_lane.py
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --target ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/target-dxfRW.json
-            --standalone ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/standalone-dxfRW.json)
-    add_test(NAME libdxfrw_dwg_reader_parity_lane
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_dwg_lane.py
-            --mode reader
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --target ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/target-dwgRW.json
-            --standalone ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/standalone-dwgRW.json)
-    add_test(NAME libdxfrw_dwg_writer_parity_lane
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_dwg_lane.py
-            --mode writer
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --target ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/target-dwgRW.json
-            --standalone ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/standalone-dwgRW.json)
-    add_test(NAME libdxfrw_release_readiness
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_release_readiness.py
-            --plan ${CMAKE_CURRENT_SOURCE_DIR}/LIBRECAD_DXFRW_UPGRADE_PLAN.md
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --registry ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-test-oracles-v1.json
-            --manifest ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-differential-runners-v1.json
-            --support-matrix ${CMAKE_CURRENT_SOURCE_DIR}/metadata/support-matrix-v1.json)
-    add_test(NAME libdxfrw_support_matrix
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_support_matrix.py
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --registry ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-test-oracles-v1.json
-            --matrix ${CMAKE_CURRENT_SOURCE_DIR}/metadata/support-matrix-v1.json)
-    add_test(NAME libdxfrw_runtime_evidence_queue
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_runtime_evidence_queue.py
-            --registry ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-test-oracles-v1.json
-            --advisory ${CMAKE_CURRENT_SOURCE_DIR}/metadata/external-advisory-report.json)
-    add_test(NAME libdxfrw_target_differential_advisory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_target_differential_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_target_advisory_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_target_advisory_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_libredwg_advisory_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_libredwg_advisory_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_libredwg_ac1024_advisory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_libredwg_ac1024_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_external_evidence_resolution
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_external_evidence_resolution.py
-            --self-test)
-    add_test(NAME libdxfrw_external_advisory_runner
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_external_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_local_dwg_oracle_advisory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_local_dwg_oracle_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_local_dwg_oracle_matrix
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_local_dwg_oracle_matrix.py
-            --self-test)
-    add_test(NAME libdxfrw_local_dwg_object_oracle
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_local_dwg_object_oracle.py
-            --self-test)
-    add_test(NAME libdxfrw_qualified_support_metadata
+    add_subdirectory(tests)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/libdxfrwRootTestAdapters.cmake)
+    # This compiler-only contract needs no library build or X11 dependency.
+    # An explicit include root adds an actual X11 header control when available.
+    set(LIBDXFRW_HEADER_X11_INCLUDE_DIR "" CACHE PATH
+        "Optional X11 include root for public-header macro coexistence tests")
+    set(_libdxfrw_header_x11_args "")
+    if(LIBDXFRW_HEADER_X11_INCLUDE_DIR)
+        list(APPEND _libdxfrw_header_x11_args --x11-include
+            "${LIBDXFRW_HEADER_X11_INCLUDE_DIR}")
+    endif()
+    add_test(NAME libdxfrw_public_header_hygiene
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_qualified_format_support.py
-            --self-test)
-    add_test(NAME libdxfrw_fast_focus
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_fast_focus.py
-            --build-dir ${CMAKE_BINARY_DIR})
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/public_header_hygiene_tests.py
+            --compiler "${CMAKE_CXX_COMPILER}"
+            --compiler-id "${CMAKE_CXX_COMPILER_ID}"
+            --frontend-variant "${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}"
+            --compiler-target "${CMAKE_CXX_COMPILER_TARGET}"
+            --sysroot "${CMAKE_SYSROOT}"
+            --cmake "${CMAKE_COMMAND}"
+            --generator "${CMAKE_GENERATOR}"
+            --generator-platform "${CMAKE_GENERATOR_PLATFORM}"
+            --generator-toolset "${CMAKE_GENERATOR_TOOLSET}"
+            --generator-instance "${CMAKE_GENERATOR_INSTANCE}"
+            --toolchain "${CMAKE_TOOLCHAIN_FILE}"
+            --make-program "${CMAKE_MAKE_PROGRAM}"
+            --system-name "${CMAKE_SYSTEM_NAME}"
+            --system-version "${CMAKE_SYSTEM_VERSION}"
+            --system-processor "${CMAKE_SYSTEM_PROCESSOR}"
+            --configuration "$<CONFIG>"
+            --include-root "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            ${_libdxfrw_header_x11_args})
+    set_tests_properties(libdxfrw_public_header_hygiene PROPERTIES
+        LABELS "fast;headers;consumer" TIMEOUT 90)
+libdxfrw_add_test(NAME libdxfrw_bounded_process
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/bounded_process_tests.py
+    LABELS "fast;tools;process"
+    TIMEOUT 15)
 
-    add_executable(libdxfrw_wave1_tests tests/wave1_tests.cpp)
+    if(LIBDXFRW_BUILD_DWG2DXF)
+libdxfrw_add_test(NAME dwg2dxf_cli_contract
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --fast-only
+    LABELS "fast;cli;process"
+    TIMEOUT 25)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_partial_read_disposition
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --partial-read-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 90)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_section_settings_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --section-settings-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_motionpath_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --motionpath-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_navisworks_modeldef_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --navisworks-modeldef-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_section_manager_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --section-manager-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_pointcloud_colormap_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --pointcloud-colormap-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_pointcloud_definition_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --pointcloud-definition-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_pointcloud_reactor_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --pointcloud-reactor-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_sun_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --sun-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_sunstudy_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --sunstudy-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_wipeoutvariables_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --wipeoutvariables-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_rastervariables_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --rastervariables-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_mleaderstyle_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --mleaderstyle-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_spatial_filter_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --spatial-filter-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_idbuffer_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --idbuffer-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_layer_index_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --layer-index-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_spatial_index_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --spatial-index-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_lightlist_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --lightlist-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_geodata_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --geodata-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_tablestyle_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --tablestyle-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_field_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --field-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_fieldlist_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --fieldlist-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_evaluationgraph_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --evaluationgraph-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_dimassoc_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --dimassoc-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_layout_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --layout-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_csac_document_options_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --csac-document-options-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_dictionary_default_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --dictionary-default-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_layerfilter_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --layerfilter-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_geomapimage_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --geomapimage-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_proxy_object_recovery
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --proxy-object-recovery-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_cli_extended_contract
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
+    LABELS "extended;cli;process"
+    TIMEOUT 180)
+
+libdxfrw_add_test(NAME dwg2dxf_modern_cli_versions
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --modern-versions-only
+    LABELS "fast;cli;process;dxf;geometry;consumer"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_unsupported_source_codepage
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --unsupported-dwg-codepage-only
+    LABELS "fast;cli;dwg;codepage"
+    TIMEOUT 25)
+
+libdxfrw_add_test(NAME dwg2dxf_skipped_record_disposition
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip> --skipped-record-only
+    LABELS "fast;cli;dwg;disposition"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_historical_ac1021_role_refusal
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg2dxf_cli_contract_tests.py --converter $<TARGET_FILE:dwg2dxf> --historical-ac1021-only
+    LABELS "fast;cli;dwg;compatibility;disposition"
+    TIMEOUT 15)
+
+    endif()
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_selftest
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_independent_dxf.py --self-test
+    LABELS "fast;tools;dxf"
+    TIMEOUT 15)
+
+    if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+        if(NOT EXISTS "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}")
+            message(FATAL_ERROR "Set an existing LIBDXFRW_EZDXF_PYTHON_EXECUTABLE explicitly")
+        endif()
+        execute_process(COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_independent_dxf.py --check-runtime
+            RESULT_VARIABLE _dxfrw_ezdxf_runtime_ok TIMEOUT 15)
+        if(NOT "${_dxfrw_ezdxf_runtime_ok}" STREQUAL "0")
+            message(FATAL_ERROR "Independent DXF oracle requires an isolated Python>=3.10 with ezdxf exactly1.4.4")
+        endif()
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_runtime
+    COMMAND "${LIBDXFRW_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/independent_dxf_runtime_tests.py --oracle-python "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" --runner ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_independent_dxf.py
+    LABELS "advisory;independent;dxf;tools"
+    TIMEOUT 60)
+
+        foreach(_dxfrw_family IN ITEMS core spline-unit mtext-height header90)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_${_dxfrw_family}
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_independent_dxf.py --converter $<TARGET_FILE:dwg2dxf> --family ${_dxfrw_family} --timeout 5 --output "${CMAKE_CURRENT_BINARY_DIR}/independent-dxf-${_dxfrw_family}.json"
+    LABELS "advisory;independent;dxf"
+    TIMEOUT 60)
+
+        endforeach()
+    endif()
+libdxfrw_add_test(NAME libdxfrw_fast_focus
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_fast_focus.py --build-dir ${CMAKE_BINARY_DIR})
+
+    # Opt-in source-span research tool. It accepts a user-supplied AC1021
+    # drawing and is intentionally not registered as a fixture-based test.
+    add_executable(libdxfrw_ac1021_field_source_raw_probe EXCLUDE_FROM_ALL
+        tests/ac1021_field_source_raw_probe.cpp
+        ${_libdxfrw_reader_test_adapter_source})
+    target_compile_features(libdxfrw_ac1021_field_source_raw_probe PRIVATE cxx_std_17)
+    target_include_directories(libdxfrw_ac1021_field_source_raw_probe PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_link_libraries(libdxfrw_ac1021_field_source_raw_probe PRIVATE dxfrw)
+
+    # Optional physical modeler/AcDs probe; no drawing is bundled as a test.
+    add_executable(libdxfrw_ac1027_acds_source_probe EXCLUDE_FROM_ALL
+        tests/ac1027_acds_source_probe.cpp
+        ${_libdxfrw_reader_test_adapter_source})
+    target_compile_features(libdxfrw_ac1027_acds_source_probe PRIVATE cxx_std_17)
+    target_include_directories(libdxfrw_ac1027_acds_source_probe PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_link_libraries(libdxfrw_ac1027_acds_source_probe PRIVATE dxfrw)
+
+    add_executable(libdxfrw_wave1_tests
+        tests/wave1_tests.cpp
+        ${_libdxfrw_wave1_adapter_source})
     target_compile_features(libdxfrw_wave1_tests PRIVATE cxx_std_17)
     if(MSVC)
         target_compile_definitions(libdxfrw_wave1_tests PRIVATE
@@ -594,7 +571,414 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
         ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
     target_link_libraries(libdxfrw_wave1_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_wave1 COMMAND libdxfrw_wave1_tests)
+libdxfrw_add_test(NAME libdxfrw_wave1
+    COMMAND libdxfrw_wave1_tests)
+libdxfrw_add_test(NAME libdxfrw_pointcloud_definition_source_spans
+    COMMAND libdxfrw_wave1_tests --pointcloud-definition-source-spans
+    LABELS "fast;dxf;objects;pointcloud;generated;source-spans"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_wipeoutvariables_display_mode_domain
+    COMMAND libdxfrw_wave1_tests --wipeoutvariables-display-mode-domain
+    LABELS "fast;dxf;writer;objects;wipeout;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_writer_emitted_handle_inventory
+    COMMAND libdxfrw_wave1_tests --dxf-writer-emitted-handle-inventory
+    LABELS "fast;dxf;writer;inventory;generated;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_pointcloud_reference_remapping
+    COMMAND libdxfrw_wave1_tests --pointcloud-reference-remapping
+    LABELS "fast;dxf;writer;pointcloud;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_pointcloud_definition_identity_remapping
+    COMMAND libdxfrw_wave1_tests --pointcloud-definition-identity-remapping
+    LABELS "fast;dxf;writer;pointcloud;identity;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_external_definition_identity_remapping
+    COMMAND libdxfrw_wave1_tests --external-definition-identity-remapping
+    LABELS "fast;dxf;writer;objects;identity;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_raster_wipeout_variables_identity_remapping
+    COMMAND libdxfrw_wave1_tests --raster-wipeout-variables-identity-remapping
+    LABELS "fast;dxf;writer;objects;identity;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_identity_remapping
+    COMMAND libdxfrw_wave1_tests --geodata-identity-remapping
+    LABELS "fast;dxf;writer;geodata;identity;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_versioned_writer
+    COMMAND libdxfrw_wave1_tests --geodata-versioned-writer
+    LABELS "fast;dxf;writer;geodata;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dbcolor_identity_remapping
+    COMMAND libdxfrw_wave1_tests --dbcolor-identity-remapping
+    LABELS "fast;dxf;writer;objects;identity;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_render_settings_identity_remapping
+    COMMAND libdxfrw_wave1_tests --render-settings-identity-remapping
+    LABELS "fast;dxf;writer;render-settings;identity;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_equivalent_length
+    COMMAND libdxfrw_wave1_tests --ltype-equivalent-length
+    LABELS "fast;dxf;writer;ltype;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_blockrecord_insert_reference_remapping
+    COMMAND libdxfrw_wave1_tests --blockrecord-insert-reference-remapping
+    LABELS "fast;dxf;writer;block-record;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_section_manager_reference_remapping
+    COMMAND libdxfrw_wave1_tests --section-manager-reference-remapping
+    LABELS "fast;dxf;writer;objects;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_section_settings_reference_remapping
+    COMMAND libdxfrw_wave1_tests --section-settings-reference-remapping
+    LABELS "fast;dxf;writer;objects;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_lofted_surface_path_reference_dxf_refusal
+    COMMAND libdxfrw_wave1_tests --lofted-surface-path-reference-dxf-refusal
+    LABELS "fast;dxf;writer;3d;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_direct_surface_subtype_admission
+    COMMAND libdxfrw_wave1_tests --direct-surface-subtype-admission
+    LABELS "fast;dxf;writer;3d;runtime-type;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_layer_material_reference_remapping
+    COMMAND libdxfrw_wave1_tests --layer-material-reference-remapping
+    LABELS "fast;dxf;writer;layer;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_solid_history_reference_remapping
+    COMMAND libdxfrw_wave1_tests --solid-history-reference-remapping
+    LABELS "fast;dxf;writer;3d;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_table_reference_remapping
+    COMMAND libdxfrw_wave1_tests --table-reference-remapping
+    LABELS "fast;dxf;writer;table;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_object_owner_reference_remapping
+    COMMAND libdxfrw_wave1_tests --object-owner-reference-remapping
+    LABELS "fast;dxf;writer;objects;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_block_reference_remapping
+    COMMAND libdxfrw_wave1_tests --block-reference-remapping
+    LABELS "fast;dxf;writer;blocks;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_leader_annotation_reference_remapping
+    COMMAND libdxfrw_wave1_tests --leader-annotation-reference-remapping
+    LABELS "fast;dxf;writer;entities;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_entity_reference_remapping
+    COMMAND libdxfrw_wave1_tests --entity-reference-remapping
+    LABELS "fast;dxf;writer;entities;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_view_reference_remapping
+    COMMAND libdxfrw_wave1_tests --view-reference-remapping
+    LABELS "fast;dxf;writer;view;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_viewport_reference_remapping
+    COMMAND libdxfrw_wave1_tests --viewport-reference-remapping
+    LABELS "fast;dxf;writer;viewport;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_vport_reference_remapping
+    COMMAND libdxfrw_wave1_tests --vport-reference-remapping
+    LABELS "fast;dxf;writer;vport;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_scene_object_reference_remapping
+    COMMAND libdxfrw_wave1_tests --scene-object-reference-remapping
+    LABELS "fast;dxf;writer;scene;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_sunstudy_dxf_hour_count
+    COMMAND libdxfrw_wave1_tests --sunstudy-dxf-hour-count
+    LABELS "fast;dxf;writer;objects;sunstudy;generated;readback"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_lightlist_reference_remapping
+    COMMAND libdxfrw_wave1_tests --lightlist-reference-remapping
+    LABELS "fast;dxf;writer;objects;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_partialviewingindex_reference_closure
+    COMMAND libdxfrw_wave1_tests --partialviewingindex-reference-closure
+    LABELS "fast;dxf;writer;objects;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_layout_plotsettings_reference_remapping
+    COMMAND libdxfrw_wave1_tests --layout-plotsettings-reference-remapping
+    LABELS "fast;dxf;writer;layout;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_navisworks_definition_reference_remapping
+    COMMAND libdxfrw_wave1_tests --navisworks-definition-reference-remapping
+    LABELS "fast;dxf;writer;navisworks;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_underlay_definition_reference_remapping
+    COMMAND libdxfrw_wave1_tests --underlay-definition-reference-remapping
+    LABELS "fast;dxf;writer;underlay;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_wipeout_reference_remapping
+    COMMAND libdxfrw_wave1_tests --wipeout-reference-remapping
+    LABELS "fast;dxf;writer;wipeout;references;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_standard_object_identities
+    COMMAND libdxfrw_wave1_tests --dxf-standard-object-identities
+    LABELS "fast;dxf;writer;objects;identity;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_generated_dictionary_source_metadata
+    COMMAND libdxfrw_wave1_tests --generated-dictionary-source-metadata
+    LABELS "fast;dxf;writer;objects;dictionary;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_objects_write_inspection
+    COMMAND libdxfrw_wave1_tests --dxf-objects-write-inspection
+    LABELS "fast;dxf;writer;objects;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_associative_dependency_writer
+    COMMAND libdxfrw_wave1_tests --associative-dependency-writer
+    LABELS "fast;dxf;writer;associative;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_associative_network_writer
+    COMMAND libdxfrw_wave1_tests --associative-network-writer
+    LABELS "fast;dxf;writer;associative;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_associative_variable_writer
+    COMMAND libdxfrw_wave1_tests --associative-variable-writer
+    LABELS "fast;dxf;writer;associative;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_associative_dependency_body_writer
+    COMMAND libdxfrw_wave1_tests --associative-dependency-body-writer
+    LABELS "fast;dxf;writer;associative;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_associative_constraint_group_writer
+    COMMAND libdxfrw_wave1_tests --associative-constraint-group-writer
+    LABELS "fast;dxf;writer;associative;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_common_reference_output_id_guard
+    COMMAND libdxfrw_wave1_tests --common-reference-output-id-guard
+    LABELS "fast;dxf;writer;objects;references;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_common_reactor_count_bound
+    COMMAND libdxfrw_wave1_tests --common-reactor-count-bound
+    LABELS "fast;dxf;writer;objects;references;resources;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_image_definition_reactor_count_bound
+    COMMAND libdxfrw_wave1_tests --image-definition-reactor-count-bound
+    LABELS "fast;dxf;writer;objects;references;resources;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_image_definition_count_bound
+    COMMAND libdxfrw_wave1_tests --image-definition-count-bound
+    LABELS "fast;dxf;writer;objects;references;resources;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_tables_write_inspection
+    COMMAND libdxfrw_symbol_output_tests --dxf-tables-write-inspection
+    LABELS "fast;dxf;writer;tables;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_objects_callback_bad_alloc
+    COMMAND libdxfrw_symbol_output_tests --dxf-objects-callback-bad-alloc
+    LABELS "fast;dxf;writer;objects;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_symbol_name_wire_inspection
+    COMMAND libdxfrw_symbol_output_tests --symbol-name-wire-inspection
+    LABELS "fast;dxf;tables;identity;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_source_table_identities
+    COMMAND libdxfrw_symbol_output_tests --source-table-identities
+    LABELS "fast;dxf;writer;tables;identity;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_symbol_unicode_keys
+    COMMAND libdxfrw_symbol_output_tests --symbol-unicode-keys
+    LABELS "fast;dxf;tables;unicode;generated"
+    TIMEOUT 15)
+
+    add_executable(libdxfrw_symbol_output_tests
+        tests/dxf_symbol_output_tests.cpp ${_libdxfrw_reader_test_adapter_source})
+    target_compile_features(libdxfrw_symbol_output_tests PRIVATE cxx_std_17)
+    target_include_directories(libdxfrw_symbol_output_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_link_libraries(libdxfrw_symbol_output_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_standard_object_wire_comparison
+    COMMAND libdxfrw_wave1_tests --standard-object-wire-comparison
+    LABELS "fast;dxf;objects;preservation;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_xrecord_xdata_channels
+    COMMAND libdxfrw_dxf_fixture_tests --xrecord-xdata-channels
+    LABELS "fast;dxf;objects;xrecord;xdata;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_xrecord_normal_string_codes
+    COMMAND libdxfrw_dxf_fixture_tests --xrecord-normal-string-codes
+    LABELS "fast;dxf;objects;xrecord;compatibility;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_xrecord_legacy_double_codes
+    COMMAND libdxfrw_dxf_fixture_tests --xrecord-legacy-double-codes
+    LABELS "fast;dxf;objects;xrecord;compatibility;generated"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_xrecord_legacy_boolean_codes
+    COMMAND libdxfrw_dxf_fixture_tests --xrecord-legacy-boolean-codes
+    LABELS "fast;dxf;objects;xrecord;compatibility;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_xrecord_writer_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --xrecord-writer-codepage
+    LABELS "fast;dwg;writer;objects;codepage;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_text_decode_issue_accumulation
+    COMMAND libdxfrw_gbk_codepage_tests --text-decode-issue-accumulation
+    LABELS "fast;codepage;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_eed_text_provenance
+    COMMAND libdxfrw_gbk_codepage_tests --dwg-eed-text-provenance
+    LABELS "fast;dwg;codepage;xdata;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_xrecord_per_value_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --xrecord-per-value-codepage
+    LABELS "fast;dwg;codepage;xrecord;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_appid_name_source
+    COMMAND libdxfrw_gbk_codepage_tests --appid-name-source
+    LABELS "fast;dwg;codepage;appid;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_layer_name_source
+    COMMAND libdxfrw_gbk_codepage_tests --layer-name-source
+    LABELS "fast;dwg;codepage;layer;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_standard_dwg_output_allocation
+    COMMAND libdxfrw_gbk_codepage_tests --standard-dwg-output-allocation
+    LABELS "fast;dwg;dxf;objects;allocation;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_unclaimed_header_output
+    COMMAND libdxfrw_gbk_codepage_tests --dwg-unclaimed-header-output
+    LABELS "fast;dwg;dxf;header;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_sectionobject_indicator_color_wire
+    COMMAND libdxfrw_wave1_tests --sectionobject-indicator-color-wire
+    LABELS "fast;dxf;writer;sectionobject"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_mleader_writer_version
+    COMMAND libdxfrw_wave1_tests --mleader-writer-validation
+    LABELS "fast;dxf;writer;mleader"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_mline_style_dxf_defaults
+    COMMAND libdxfrw_wave1_tests --mline-style-dxf-defaults
+    LABELS "fast;dxf;reader;mline;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_mline_style_validation
+    COMMAND libdxfrw_wave1_tests --mline-style-validation
+    LABELS "fast;dxf;writer;mlinestyle;cmc"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_sun_cmc_dxf_projection
+    COMMAND libdxfrw_wave1_tests --sun-cmc-dxf-projection
+    LABELS "fast;dxf;writer;sun;cmc"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_section_settings_cmc_dxf_projection
+    COMMAND libdxfrw_wave1_tests --section-settings-cmc-dxf-projection
+    LABELS "fast;dxf;writer;section-settings;cmc"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_acad_field_writer_candidate
+    COMMAND libdxfrw_wave1_tests --acad-field-writer-candidate
+    LABELS "fast;dxf;writer;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_dxf_versioned_wire_profiles
+    COMMAND libdxfrw_wave1_tests --field-dxf-versioned-wire-profiles
+    LABELS "fast;dxf;writer;field;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_reference_output_id_guard
+    COMMAND libdxfrw_wave1_tests --field-reference-output-id-guard
+    LABELS "fast;dxf;writer;field;references;generated;transaction"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_solid_nondefault_ocs
+    COMMAND libdxfrw_wave1_tests --solid-nondefault-ocs
+    LABELS "fast;dxf;reader;3d"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_decompressor_size_bounds
+    COMMAND libdxfrw_wave1_tests --dwg-decompressor-size-bounds
+    LABELS "security;fast;dwg;hardening;compression;generated;retry"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_code_type_boundaries
+    COMMAND libdxfrw_wave1_tests --dxf-code-type-boundaries
+    LABELS "fast;dxf;hardening"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_inactive_gradient_guard
+    COMMAND libdxfrw_wave1_tests --hatch-gradient-dxf-grammar
+    LABELS "fast;dxf;hatch;gradient;generated"
+    TIMEOUT 15)
+
+
+    add_executable(libdxfrw_legacy_codepage_consumer_tests
+        tests/legacy_codepage_consumer_tests.cpp)
+    target_compile_features(libdxfrw_legacy_codepage_consumer_tests PRIVATE cxx_std_17)
+    target_link_libraries(libdxfrw_legacy_codepage_consumer_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_legacy_codepage_consumer
+    COMMAND libdxfrw_legacy_codepage_consumer_tests
+    LABELS "fast;consumer;codepage"
+    TIMEOUT 15)
+
 
     add_executable(libdxfrw_gbk_codepage_tests
         tests/gbk_codepage_tests.cpp
@@ -607,31 +991,709 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
         ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(libdxfrw_gbk_codepage_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_gbk_codepage
-        COMMAND libdxfrw_gbk_codepage_tests)
+libdxfrw_add_test(NAME libdxfrw_gbk_codepage
+    COMMAND libdxfrw_gbk_codepage_tests)
+libdxfrw_add_test(NAME libdxfrw_declared_utf8_policy
+    COMMAND libdxfrw_gbk_codepage_tests --declared-utf8-policy
+    LABELS "fast;dxf;codepage"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_codepage_snapshot
+    COMMAND libdxfrw_gbk_codepage_tests --dwg-codepage-snapshot
+    LABELS "fast;dwg;codepage")
+
+libdxfrw_add_test(NAME libdxfrw_standard_dwg_payload_profile_and_allocation
+    COMMAND libdxfrw_gbk_codepage_tests --standard-dwg-payload-profile-and-allocation
+    LABELS "fast;dwg;codepage;adapter;allocation;generated"
+    TIMEOUT 10)
+libdxfrw_add_test(NAME libdxfrw_generated_dictionary_metadata_allocation
+    COMMAND libdxfrw_gbk_codepage_tests --generated-dictionary-metadata-allocation
+    LABELS "fast;dxf;dictionary;allocation;generated"
+    TIMEOUT 15)
+
+
+libdxfrw_add_test(NAME libdxfrw_mac_roman_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --mac-roman-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_2_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-2-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_3_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-3-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_5_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-5-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_6_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-6-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_7_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-7-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_8_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-8-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_9_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-9-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_10_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-10-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_11_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-11-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_13_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-13-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_14_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-14-codepage
+    LABELS "fast;dxf")
+
+libdxfrw_add_test(NAME libdxfrw_iso8859_15_codepage
+    COMMAND libdxfrw_gbk_codepage_tests --iso8859-15-codepage
+    LABELS "fast;dxf")
+
 
     add_executable(libdxfrw_dwg_local_roundtrip
         tests/dwg_local_roundtrip_tests.cpp
-        dwg2dxf/dx_iface.cpp)
+        tests/modeler_dxf_writer_matrix_tests.cpp
+        tests/modeler_block_census_tests.cpp
+        tests/hatch_reference_tests.cpp
+        ${_libdxfrw_root_test_adapter_source})
+    # This test driver's many generated controls share a large main frame.
+    # The MSVC default stack overflows before even the small generator modes
+    # execute. Keep the larger reserve confined to this test executable.
+    if(MSVC)
+        target_link_options(libdxfrw_dwg_local_roundtrip PRIVATE /STACK:16777216)
+    endif()
     target_compile_features(libdxfrw_dwg_local_roundtrip PRIVATE cxx_std_17)
     target_include_directories(libdxfrw_dwg_local_roundtrip PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(libdxfrw_dwg_local_roundtrip PRIVATE dxfrw)
-    add_test(NAME libdxfrw_dwg_local_roundtrip
-        COMMAND libdxfrw_dwg_local_roundtrip)
+libdxfrw_add_test(NAME libdxfrw_dwg_local_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip)
+libdxfrw_add_test(NAME libdxfrw_dwg_ltype_text_area_contract
+    COMMAND libdxfrw_dwg_local_roundtrip --dwg-ltype-text-area-contract
+    LABELS "fast;dwg;ltype;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_surface_viewport_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --surface-viewport-roundtrip
+    LABELS "fast;dxf;geometry;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_spline_helix_source_identities
+    COMMAND libdxfrw_dwg_local_roundtrip --dxf-spline-helix-source-identities
+    LABELS "fast;dxf;geometry;identity;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_spline_fit_only_dxf
+    COMMAND libdxfrw_dwg_local_roundtrip --spline-fit-only-dxf
+    LABELS "fast;dxf;geometry;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_table_content_dwg_object_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --table-content-dwg-object-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;writer"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_nod_whole_file_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --tablestyle-nod-whole-file-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;writer;readback"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_table_ac1018_whole_file_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --table-ac1018-whole-file-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;geometry;writer;readback"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_table_ac1018_empty_extension_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --table-ac1018-empty-extension-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;transaction;readback"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_table_ac1018_zero_mask_extension_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --table-ac1018-zero-mask-extension-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;transaction;readback"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_table_ac1018_zero_mask_scalar_extension_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --table-ac1018-zero-mask-scalars-extension-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;transaction;readback"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_table_extension_facade_allocation_tests
+        tests/table_extension_facade_allocation_tests.cpp
+        tests/modeler_dxf_writer_matrix_tests.cpp
+        tests/modeler_block_census_tests.cpp
+        tests/hatch_reference_tests.cpp
+        ${_libdxfrw_root_test_adapter_source})
+    target_compile_features(libdxfrw_table_extension_facade_allocation_tests
+        PRIVATE cxx_std_17)
+    target_include_directories(libdxfrw_table_extension_facade_allocation_tests
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(libdxfrw_table_extension_facade_allocation_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_table_extension_facade_allocation_retry
+    COMMAND libdxfrw_table_extension_facade_allocation_tests
+    LABELS "fast;dwg;generated;tables;allocation;retry"
+    TIMEOUT 120)
+
+libdxfrw_add_test(NAME libdxfrw_table_ac1018_dbcolor_whole_file_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --table-ac1018-dbcolor-whole-file-roundtrip
+    LABELS "fast;dwg;generated;tables;graph;dbcolor;writer;readback"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_builtin_block_owner_modes
+    COMMAND libdxfrw_dwg_local_roundtrip --built-in-block-owner-modes
+    LABELS "fast;dwg;blocks;ownership;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_block_control_handle_boundary
+    COMMAND libdxfrw_dwg_local_roundtrip --block-control-handle-boundary
+    LABELS "fast;dwg;blocks;framing;generated"
+    TIMEOUT 15)
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_generic_control_boundaries
+    COMMAND libdxfrw_dwg_local_roundtrip --r2007-generic-control-boundaries
+    LABELS "fast;dwg;AC1021;generated;transaction")
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_layer_string_boundaries
+    COMMAND libdxfrw_dwg_local_roundtrip --r2007-layer-string-boundaries
+    LABELS "fast;dwg;AC1021;generated;transaction")
+libdxfrw_add_test(NAME libdxfrw_dwg_table_entry_appdata_guards
+    COMMAND libdxfrw_dwg_local_roundtrip --table-entry-appdata-guards
+    LABELS "fast;dwg;generated;transaction;metadata")
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_primitive_footers
+    COMMAND libdxfrw_dwg_local_roundtrip --r2007-primitive-footers
+    LABELS "fast;dwg;AC1021;generated;transaction")
+
+libdxfrw_add_test(NAME libdxfrw_dwg_mline_style_handle_wire
+    COMMAND libdxfrw_dwg_local_roundtrip --mline-style-handle-wire
+    LABELS "fast;dwg;dxf;mline;generated;transaction;AC1018;AC1024"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_mline_style_preview
+    COMMAND libdxfrw_dwg_local_roundtrip --mline-style-preview
+    LABELS "fast;dwg;mline;generated;transaction;AC1018;AC1021;AC1024"
+    TIMEOUT 60)
+
+    if(TARGET dwg2dxf)
+        # An executable's replacement operator new does not reliably
+        # interpose allocations inside a separately linked Windows DLL.
+        # Keep the CLI regression active; omit only this fault-injection lane.
+        if(WIN32 AND BUILD_SHARED_LIBS)
+            set(_mline_preview_interposition OFF)
+            set(_mline_preview_allocator "")
+        else()
+            set(_mline_preview_interposition ON)
+            add_executable(libdxfrw_mline_preview_cache_allocation_tests
+                tests/dwg_mline_preview_cache_allocation_tests.cpp)
+            target_compile_features(libdxfrw_mline_preview_cache_allocation_tests PRIVATE cxx_std_17)
+            target_include_directories(libdxfrw_mline_preview_cache_allocation_tests PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+            target_link_libraries(libdxfrw_mline_preview_cache_allocation_tests PRIVATE dxfrw)
+            set(_mline_preview_allocator "$<TARGET_FILE:libdxfrw_mline_preview_cache_allocation_tests>")
+        endif()
+libdxfrw_add_test(NAME dwg2dxf_mline_style_preview_cli
+    COMMAND ${CMAKE_COMMAND} "-DAUTHOR=$<TARGET_FILE:libdxfrw_dwg_local_roundtrip>" "-DALLOCATOR=${_mline_preview_allocator}" "-DALLOCATION_INTERPOSITION_SUPPORTED=${_mline_preview_interposition}" "-DCLI=$<TARGET_FILE:dwg2dxf>" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/mline-preview-cli" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_mline_style_preview_cli.cmake"
+    LABELS "fast;dwg;mline;cli;transaction"
+    TIMEOUT 60)
+
+    endif()
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_lwpolyline_footer
+    COMMAND libdxfrw_dwg_local_roundtrip --r2007-lwpolyline-footer
+    LABELS "fast;dwg;AC1021;generated;transaction")
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_polyline3d_footer
+    COMMAND libdxfrw_dwg_local_roundtrip --r2007-polyline3d-footer
+    LABELS "fast;dwg;AC1021;generated;transaction")
+
+
+
+
+libdxfrw_add_test(NAME libdxfrw_dwg_group_dictionary_controls
+    COMMAND libdxfrw_dwg_local_roundtrip --dwg-group-dictionary-controls
+    LABELS "fast;dwg;generated;group;graph"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_standard_dwg_source_baseline
+    COMMAND libdxfrw_dwg_local_roundtrip --standard-dwg-source-baseline
+    LABELS "fast;dwg;generated;objects;retention;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_rooted_standard_dwg_output_proof
+    COMMAND libdxfrw_dwg_local_roundtrip --rooted-standard-dwg-output-proof
+    LABELS "fast;dwg;dxf;generated;objects;preservation;graph"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_fixed_metadata_pointer
+    COMMAND libdxfrw_dwg_local_roundtrip --dwg-fixed-metadata-pointer
+    LABELS "fast;dwg;metadata;generated")
+
+libdxfrw_add_test(NAME libdxfrw_standard_dwg_group_metadata
+    COMMAND libdxfrw_dwg_local_roundtrip --standard-dwg-group-metadata
+    LABELS "fast;dwg;dxf;objects;group;graph;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_rooted_standard_dwg_xrecord_eed
+    COMMAND libdxfrw_dwg_local_roundtrip --rooted-standard-dwg-xrecord-eed
+    LABELS "fast;dwg;dxf;objects;xrecord;xdata;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_rooted_standard_dwg_layer_reference
+    COMMAND libdxfrw_dwg_local_roundtrip --rooted-standard-dwg-layer-reference
+    LABELS "fast;dwg;dxf;objects;layer;xdata;generated"
+    TIMEOUT 30)
+
+
+libdxfrw_add_test(NAME libdxfrw_dwg_header_cmc_metadata
+    COMMAND libdxfrw_dwg_local_roundtrip --header-cmc-metadata
+    LABELS "fast;dwg;generated;header;cmc"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_section_settings_cmc
+    COMMAND libdxfrw_dwg_local_roundtrip --section-settings-cmc
+    LABELS "fast;dwg;generated;section-settings;cmc"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mpolygon_fill_cmc
+    COMMAND libdxfrw_dwg_local_roundtrip --mpolygon-fill-cmc
+    LABELS "fast;dwg;generated;mpolygon;cmc"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dxf_ellipse_extrusion_policy
+    COMMAND libdxfrw_dwg_local_roundtrip --dxf-ellipse-extrusion
+    LABELS "fast;dxf;generated;geometry;ocs"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg2dxf_modeler_dxf_writer_matrix
+    COMMAND libdxfrw_dwg_local_roundtrip --modeler-dxf-matrix
+    LABELS "fast;dxf;writer;modeler"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_modeler_dxf_allocation_tests
+        tests/modeler_dxf_allocation_tests.cpp
+        tests/modeler_dxf_test_deallocation.cpp
+        ${_libdxfrw_root_test_adapter_source})
+    target_compile_features(libdxfrw_modeler_dxf_allocation_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_modeler_dxf_allocation_tests
+        PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_modeler_dxf_allocation_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_modeler_dxf_allocation_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME dwg2dxf_modeler_dxf_allocation_transaction
+    COMMAND libdxfrw_modeler_dxf_allocation_tests ${CMAKE_CURRENT_BINARY_DIR}/modeler-dxf-allocation
+    LABELS "fast;dxf;3d;modeler;transaction;allocation"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg2dxf_modeler_sat_token_transaction
+    COMMAND libdxfrw_modeler_dxf_allocation_tests ${CMAKE_CURRENT_BINARY_DIR}/modeler-sat-token --sat-token
+    LABELS "fast;dxf;3d;modeler;transaction"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME dwg2dxf_modeler_acds_blob_projection
+    COMMAND libdxfrw_dwg_local_roundtrip --modeler-acds-blob-projection
+    LABELS "fast;dwg;dxf;modeler;acds;blob;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg2dxf_native_paged_datastorage
+    COMMAND libdxfrw_dwg_local_roundtrip --native-paged-datastorage
+    LABELS "fast;dwg;dxf;modeler;acds;blob;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg2dxf_native_paged_datastorage_faults
+    COMMAND libdxfrw_dwg_local_roundtrip --native-paged-datastorage-faults
+    LABELS "fast;dwg;dxf;modeler;acds;blob;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_acds_schema_shell_guards
+    COMMAND libdxfrw_dwg_local_roundtrip --acds-schema-shell-guards
+    LABELS "fast;dwg;dxf;modeler;acds;generated;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_acds_exact_record_wire_controls
+    COMMAND libdxfrw_dwg_local_roundtrip --acds-record-wire-controls
+    LABELS "fast;dxf;modeler;acds;wire;generated"
+    TIMEOUT 10)
+
+    foreach(_solid_mode IN ITEMS paged inline)
+        if(_solid_mode STREQUAL "inline")
+            set(_solid_selector "--native-historyless-solid-inline")
+        else()
+            set(_solid_selector "--native-historyless-solid")
+        endif()
+libdxfrw_add_test(NAME dwg2dxf_native_historyless_solid_${_solid_mode}
+    COMMAND libdxfrw_dwg_local_roundtrip ${_solid_selector}
+    LABELS "fast;dwg;dxf;modeler;acds;history;generated"
+    TIMEOUT 60)
+libdxfrw_add_test(NAME dwg2dxf_native_historyless_solid_${_solid_mode}_faults
+    COMMAND libdxfrw_dwg_local_roundtrip ${_solid_selector}-faults
+    LABELS "fast;dwg;dxf;modeler;acds;history;generated"
+    TIMEOUT 60)
+
+    endforeach()
+    unset(_solid_selector)
+    unset(_solid_mode)
+libdxfrw_add_test(NAME dwg2dxf_acds_typed_historyless_companion
+    COMMAND libdxfrw_dwg_local_roundtrip --acds-typed-historyless-companion
+    LABELS "fast;dwg;dxf;modeler;acds;history;transaction;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_acds_history_reexport_faults
+    COMMAND libdxfrw_dwg_local_roundtrip --acds-history-reexport-faults
+    LABELS "fast;dxf;modeler;acds;history;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_acds_raw_scalar_wire_controls
+    COMMAND libdxfrw_dwg_local_roundtrip --acds-raw-scalar-wire-controls
+    LABELS "fast;dxf;modeler;acds;wire;generated"
+    TIMEOUT 10)
+libdxfrw_add_test(NAME dwg2dxf_acds_strict_material_closure
+    COMMAND libdxfrw_dwg_local_roundtrip --acds-strict-material-closure
+    LABELS "fast;dxf;adapter;material;history;transaction;generated"
+    TIMEOUT 30)
+
+
+libdxfrw_add_test(NAME libdxfrw_material_raw_scalar_wire_controls
+    COMMAND libdxfrw_dwg_local_roundtrip --material-raw-scalar-wire-controls
+    LABELS "fast;dxf;material;wire;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME dwg2dxf_modeler_acds_blob_faults
+    COMMAND libdxfrw_dwg_local_roundtrip --modeler-acds-blob-faults
+    LABELS "fast;dwg;dxf;modeler;acds;blob;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_datastorage_page_boundaries
+    COMMAND libdxfrw_dwg_local_roundtrip --datastorage-page-boundaries
+    LABELS "fast;dwg;modeler;acds;blob;generated"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_raw_modeler_acds_replay
+    COMMAND libdxfrw_dwg_local_roundtrip --raw-modeler-acds-replay
+    LABELS "fast;dwg;modeler;acds;blob;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME dwg2dxf_modeler_acds_r2013plus_projection
+    COMMAND libdxfrw_dwg_local_roundtrip --modeler-acds-r2013plus-projection
+    LABELS "fast;dxf;writer;modeler;acds"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg2dxf_acds_multi_record_projection
+    COMMAND libdxfrw_dwg_local_roundtrip --dxf-acds-multiple-data-storage
+    LABELS "fast;dxf;writer;modeler;acds;generated;multi-record"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg2dxf_modeler_acds_block_projection
+    COMMAND libdxfrw_dwg_local_roundtrip --modeler-acds-block-projection
+    LABELS "fast;dxf;dwg;modeler;acds;graph"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg_dxf_issue_1410_cross_codec
+    COMMAND libdxfrw_dwg_local_roundtrip --issue-1410-cross-codec
+    LABELS "fast;dxf;dwg;roundtrip"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg_hatch_rational_spline_weight_handoff
+    COMMAND libdxfrw_dwg_local_roundtrip --hatch-dwg-spline-weights
+    LABELS "fast;dxf;dwg;hatch;semantic"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg_hatch_dwg_boundary_references
+    COMMAND libdxfrw_dwg_local_roundtrip --hatch-dwg-boundary-references
+    LABELS "fast;dxf;dwg;hatch;semantic"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dwg_hatch_reference_graph
+    COMMAND libdxfrw_dwg_local_roundtrip --hatch-references
+    LABELS "fast;dxf;hatch;graph"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME dxf_hatch_derived_pixel_size_presence
+    COMMAND libdxfrw_dwg_local_roundtrip --hatch-pixel-presence
+    LABELS "fast;dxf;hatch;generated;group47"
+    TIMEOUT 60)
+
 
     add_executable(libdxfrw_dwg_reader_matrix_tests
         tests/dwg_reader_matrix_tests.cpp
-        dwg2dxf/dx_iface.cpp)
+        ${_libdxfrw_reader_test_adapter_source})
+    # This matrix contains many large scoped HEADER test objects. Allow MSVC's
+    # generated test frame the same reserve as the local-roundtrip driver.
+    if(MSVC)
+        target_link_options(libdxfrw_dwg_reader_matrix_tests PRIVATE /STACK:16777216)
+    endif()
     target_compile_features(libdxfrw_dwg_reader_matrix_tests PRIVATE cxx_std_17)
+    # Fixture paths belong to test drivers, never the reusable adapter TU.
+    set_property(SOURCE tests/dwg_reader_matrix_tests.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+        LIBDXFRW_READER_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dwg")
     target_include_directories(libdxfrw_dwg_reader_matrix_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
         ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
     target_link_libraries(libdxfrw_dwg_reader_matrix_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_dwg_reader_matrix
-        COMMAND libdxfrw_dwg_reader_matrix_tests)
+    # Opt-in source-bound DIMASSOC transport probe. This executable accepts a
+    # caller-supplied DWG path and deliberately has no committed sample or
+    # default CTest registration.
+    add_executable(libdxfrw_dimassoc_physical_transport_tests
+        tests/dimassoc_physical_transport_tests.cpp
+        ${_libdxfrw_reader_test_adapter_source})
+    target_compile_features(libdxfrw_dimassoc_physical_transport_tests
+        PRIVATE cxx_std_17)
+    target_include_directories(libdxfrw_dimassoc_physical_transport_tests
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_link_libraries(libdxfrw_dimassoc_physical_transport_tests
+        PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_reader_matrix
+    COMMAND libdxfrw_dwg_reader_matrix_tests)
+libdxfrw_add_test(NAME libdxfrw_dwg_erased_block_record_table_recovery
+    COMMAND libdxfrw_dwg_reader_matrix_tests --erased-block-record-table-recovery
+    LABELS "fast;dwg;tables;generated;AC1015"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_orphan_entity_sweep_recovery
+    COMMAND libdxfrw_dwg_reader_matrix_tests --orphan-entity-sweep-recovery
+    LABELS "fast;dwg;entities;generated;AC1027"
+    TIMEOUT 30)
+
+    # These DWG test executables share generated fixed temp paths. Serialize
+    # the CTest entries within a build until each harness owns unique paths.
+    set_property(TEST libdxfrw_dwg_local_roundtrip
+        libdxfrw_dwg_reader_matrix
+        libdxfrw_raw_modeler_acds_replay
+        APPEND PROPERTY RESOURCE_LOCK libdxfrw_generated_dwg_tmpfiles)
+libdxfrw_add_test(NAME libdxfrw_dwg_r2018_auxheader_trailer
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r2018-auxheader-trailer
+    LABELS "fast;dwg;header;generated;AC1027;AC1032"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_header_version_envelopes
+    COMMAND libdxfrw_dwg_reader_matrix_tests --header-version-envelopes
+    LABELS "fast;dwg;header;generated;AC1027"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_template_fields
+    COMMAND libdxfrw_dwg_reader_matrix_tests --template-fields
+    LABELS "fast;dwg;header;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_tablestyle_malformed_count_dispatch
+    COMMAND libdxfrw_dwg_reader_matrix_tests --tablestyle-malformed-count-dispatch
+    LABELS "fast;dwg;tablestyle;generated;AC1032"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_group_member_role_dispatch
+    COMMAND libdxfrw_dwg_reader_matrix_tests --group-member-role-dispatch
+    LABELS "fast;dwg;group;generated;reader"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_idbuffer_reference_dispatch
+    COMMAND libdxfrw_dwg_reader_matrix_tests --idbuffer-reference-dispatch
+    LABELS "fast;dwg;idbuffer;generated;reader"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_layer_index_reference_dispatch
+    COMMAND libdxfrw_dwg_reader_matrix_tests --layer-index-reference-dispatch
+    LABELS "fast;dwg;layer-index;generated;reader"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_acds_dataindex_order
+    COMMAND libdxfrw_dwg_reader_matrix_tests --acds-dataindex-order
+    LABELS "fast;dwg;acds;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_proxy_subentity_marker_journal
+    COMMAND libdxfrw_dwg_reader_matrix_tests --proxy-subentity-marker-journal
+    LABELS "fast;dwg;generated;proxy-graphics"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_class_string_footer
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r2007-class-string-footer
+    LABELS "fast;dwg;framing;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_acdb_placeholder_class_dispatch
+    COMMAND libdxfrw_dwg_reader_matrix_tests --acdb-placeholder-class-dispatch
+    LABELS "fast;dwg;objects;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_crc_spec_vectors
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r2007-crc-literal-vectors
+    LABELS "fast;dwg;crc;generated;AC1021"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_data_page_crc_profiles
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r2007-data-page-profiles
+    LABELS "fast;security;dwg;data-page;profile;crc;generated;AC1021;geometry;compression;retry;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2007_section_map_page_extent
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r2007-section-map-page-extent
+    LABELS "fast;security;dwg;section-map;geometry;generated;AC1021;truncation;retry"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_header_reference_roles
+    COMMAND libdxfrw_dwg_reader_matrix_tests --header-reference-roles
+    LABELS "fast;dwg;header;generated;handles"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_header_packed_flags
+    COMMAND libdxfrw_dwg_reader_matrix_tests --header-packed-flags
+    LABELS "fast;dwg;header;generated;roundtrip"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_header_current_references
+    COMMAND libdxfrw_dwg_reader_matrix_tests --header-current-references
+    LABELS "fast;dwg;header;generated;handles;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_header_writer_sealing
+    COMMAND libdxfrw_dwg_reader_matrix_tests --header-writer-sealing
+    LABELS "fast;dwg;header;generated;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r2004_system_terminators
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r2004-system-terminators
+    LABELS "fast;dwg;system-pages;generated;framing"
+    TIMEOUT 30)
+
+
+libdxfrw_add_test(NAME libdxfrw_dwg_polyline_staging_growth
+    COMMAND libdxfrw_dwg_reader_matrix_tests --polyline-staging-growth
+    LABELS "fast;security;dwg;AC1015;polyline;vertex-chain;generated;graph;cycle;no-publication;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_insert_staging_index
+    COMMAND libdxfrw_dwg_reader_matrix_tests --insert-staging-index
+    LABELS "fast;security;dwg;AC1015;insert;attrib-chain;generated;graph;cycle;transaction;no-publication"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_block_record_xref_index
+    COMMAND libdxfrw_dwg_reader_matrix_tests --block-record-xref-index
+    LABELS "fast;dwg;xref;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_block_record_xref_roundtrip
+    COMMAND libdxfrw_dwg_local_roundtrip --block-record-xref-roundtrip
+    LABELS "fast;dwg;xref;generated;roundtrip"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_plotsettings_nod_graph
+    COMMAND libdxfrw_dwg_local_roundtrip --plotsettings-nod-graph
+    LABELS "fast;dwg;plotsettings;generated;roundtrip"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_block_owner_membership_index
+    COMMAND libdxfrw_dwg_local_roundtrip --block-owner-membership-index
+    LABELS "fast;dwg;ownership;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_image_compound_transaction
+    COMMAND libdxfrw_dwg_local_roundtrip --image-compound-transaction
+    LABELS "fast;dwg;image;transaction;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_wipeoutvariables_dwg_scalar_domain
+    COMMAND libdxfrw_dwg_local_roundtrip --wipeoutvariables-dwg-scalar-domain
+    LABELS "fast;dwg;wipeout;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_rastervariables_dwg_scalar_domain
+    COMMAND libdxfrw_dwg_local_roundtrip --rastervariables-dwg-scalar-domain
+    LABELS "fast;dwg;raster;generated"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_raster_dwg_wire_tests tests/raster_dwg_wire_tests.cpp)
+    target_include_directories(libdxfrw_raster_dwg_wire_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_compile_features(libdxfrw_raster_dwg_wire_tests PRIVATE cxx_std_14)
+libdxfrw_add_test(NAME libdxfrw_raster_dwg_independent_wire
+    COMMAND libdxfrw_raster_dwg_wire_tests
+    LABELS "fast;dwg;image;wire;generated;independent"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_class_dwg_wire_tests tests/dwg_class_wire_tests.cpp)
+    target_include_directories(libdxfrw_class_dwg_wire_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_compile_options(libdxfrw_class_dwg_wire_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    set_target_properties(libdxfrw_class_dwg_wire_tests PROPERTIES
+        CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+libdxfrw_add_test(NAME libdxfrw_class_dwg_independent_wire
+    COMMAND libdxfrw_class_dwg_wire_tests
+    LABELS "fast;dwg;classes;wire;generated;independent"
+    TIMEOUT 15)
+
+    add_executable(libdxfrw_class_section_wire_tests tests/dwg_class_section_wire_tests.cpp)
+    target_include_directories(libdxfrw_class_section_wire_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_compile_options(libdxfrw_class_section_wire_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    set_target_properties(libdxfrw_class_section_wire_tests PROPERTIES
+        CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+libdxfrw_add_test(NAME libdxfrw_class_section_independent_wire
+    COMMAND libdxfrw_class_section_wire_tests
+    LABELS "fast;dwg;classes;framing;generated;independent"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_class_evidence_tests tests/dwg_class_evidence_tests.cpp)
+    target_include_directories(libdxfrw_class_evidence_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_features(libdxfrw_class_evidence_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_class_evidence_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+libdxfrw_add_test(NAME libdxfrw_class_source_join
+    COMMAND libdxfrw_class_evidence_tests
+    LABELS "fast;dwg;classes;source;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_residual_entity_sweep
+    COMMAND libdxfrw_dwg_reader_matrix_tests --residual-entity-sweep
+    LABELS "fast;dwg;ordering;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_mixed_missing_block_ownership
+    COMMAND libdxfrw_dwg_reader_matrix_tests --mixed-missing-block-ownership
+    LABELS "fast;dwg;ownership;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_control_handle_slots
+    COMMAND libdxfrw_dwg_reader_matrix_tests --control-handle-slots
+    LABELS "fast;dwg;tables;proxy;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_ltype_count
+    COMMAND libdxfrw_dwg_reader_matrix_tests --ac1015-ltype-count
+    LABELS "fast;dwg;tables;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_ucs_control_count
+    COMMAND libdxfrw_dwg_reader_matrix_tests --ucs-control-count
+    LABELS "fast;dwg;tables;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_space_block_delimiter_owner
+    COMMAND libdxfrw_dwg_reader_matrix_tests --space-block-delimiter-owner
+    LABELS "fast;dwg;ownership;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_r11_paper_space_projection
+    COMMAND libdxfrw_dwg_reader_matrix_tests --r11-paper-space-projection
+    LABELS "fast;dwg;space;generated"
+    TIMEOUT 30)
+
+    if(LIBDXFRW_BUILD_DWG2DXF)
+libdxfrw_add_test(NAME libdxfrw_dwg_r11_paper_space_cli_refusal
+    COMMAND ${CMAKE_COMMAND} "-DREADER_TEST=$<TARGET_FILE:libdxfrw_dwg_reader_matrix_tests>" "-DDWG2DXF=$<TARGET_FILE:dwg2dxf>" "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r11_paper_space_cli_test.cmake.in
+    LABELS "fast;dwg;space;generated;cli"
+    TIMEOUT 30)
+
+    endif()
 
     add_executable(libdxfrw_graph_preservation_tests
         tests/graph_preservation_tests.cpp)
@@ -640,8 +1702,33 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
     target_link_libraries(libdxfrw_graph_preservation_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_graph_preservation
-        COMMAND libdxfrw_graph_preservation_tests)
+libdxfrw_add_test(NAME libdxfrw_graph_preservation
+    COMMAND libdxfrw_graph_preservation_tests)
+libdxfrw_add_test(NAME libdxfrw_datastorage_bounds
+    COMMAND libdxfrw_graph_preservation_tests --datastorage-bounds
+    LABELS "fast;dwg;generated;datastorage"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_datastorage_schema_profiles
+    COMMAND libdxfrw_graph_preservation_tests --datastorage-schema-profiles
+    LABELS "fast;dwg;generated;datastorage"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_proxy_subentity_markers
+    COMMAND libdxfrw_graph_preservation_tests --proxy-subentity-markers
+    LABELS "fast;dwg;generated;proxy-graphics"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_security_acis_sab21800_face_loop_cycle
+    COMMAND libdxfrw_graph_preservation_tests --security-acis-face-loop-cycle
+    LABELS "security;acis;generated;graph;cycle;retry"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_security_ac1015_legacy_entity_chain_cycle
+    COMMAND libdxfrw_dwg_reader_matrix_tests --legacy-layout-block-chains
+    LABELS "security;dwg;AC1015;generated;graph;cycle;diagnostic;bounded"
+    TIMEOUT 30)
+
 
     add_executable(libdxfrw_writer_primitives_tests
         tests/writer_primitives_tests.cpp)
@@ -650,18 +1737,763 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
     target_link_libraries(libdxfrw_writer_primitives_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_writer_primitives
-        COMMAND libdxfrw_writer_primitives_tests)
+libdxfrw_add_test(NAME libdxfrw_writer_primitives
+    COMMAND libdxfrw_writer_primitives_tests)
+
+    add_executable(libdxfrw_dwg_appinfo_profile_tests
+        tests/dwg_appinfo_profile_tests.cpp)
+    target_compile_features(libdxfrw_dwg_appinfo_profile_tests
+        PRIVATE cxx_std_14)
+libdxfrw_add_test(NAME libdxfrw_dwg_appinfo_profile
+    COMMAND libdxfrw_dwg_appinfo_profile_tests
+    LABELS "fast;dwg;generated;metadata"
+    TIMEOUT 10)
+
 
     add_executable(libdxfrw_dwg_object_vectors_tests
         tests/dwg_object_vectors_tests.cpp)
     target_compile_features(libdxfrw_dwg_object_vectors_tests PRIVATE cxx_std_17)
     target_include_directories(libdxfrw_dwg_object_vectors_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_link_libraries(libdxfrw_dwg_object_vectors_tests PRIVATE
+        dxfrw libdxfrw_test_support)
+libdxfrw_add_test(NAME libdxfrw_dwg_object_vectors
+    COMMAND libdxfrw_dwg_object_vectors_tests)
+libdxfrw_add_test(NAME libdxfrw_dwg_proxy_object_bitlong_selectors
+    COMMAND libdxfrw_dwg_object_vectors_tests --proxy-object-bitlong-selectors
+    LABELS "fast;dwg;proxy;generated;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_compatibility_handle_codes
+    COMMAND libdxfrw_dwg_object_vectors_tests --xrecord-compatibility-handle-codes
+    LABELS "fast;dwg;xrecord;transaction;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_dxf_transparency_boundaries
+    COMMAND libdxfrw_dwg_object_vectors_tests --transparency-format-boundaries
+    LABELS "fast;dwg;dxf;transparency;generated"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_dwg_object_encoder_allocation_tests
+        tests/dimassoc_dwg_encoder_allocation_tests.cpp)
+    target_compile_features(libdxfrw_dwg_object_encoder_allocation_tests
+        PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_object_encoder_allocation_tests
+        PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_object_encoder_allocation_tests
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
+    target_link_libraries(libdxfrw_dwg_object_encoder_allocation_tests
+        PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_object_encoder_allocation_retry
+    COMMAND libdxfrw_dwg_object_encoder_allocation_tests
+    LABELS "fast;dwg;object;allocation;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_ac1027_object_common_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1027-object-common-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_ac1018plus_layer_body_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1018plus-layer-body-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_ac1015plus_dimstyle_body_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1015plus-dimstyle-body-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_ac1012plus_vport_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1012plus-vport-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_ac1012plus_ucs_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1012plus-ucs-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_ac1012plus_view_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1012plus-view-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_ac1032_mlinestyle_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --ac1032-mlinestyle-handle-roles
+    LABELS "fast;dwg;object-vectors;handles;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_table_cell_overrides
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cell-overrides
+    LABELS "fast;dwg;object-vectors;table;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_ac1021_table_content_reference_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-content-ac1021-reference-roles
+    LABELS "fast;dwg;object-vectors;table;handles;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_ac1024_table_content_spec_vectors
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-content-reference-roles
+    LABELS "fast;dwg;AC1024;object-vectors;table;handles;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_classes_high_size_writer_boundary
+    COMMAND libdxfrw_dwg_object_vectors_tests --dwg-classes-high-size-writer-boundary
+    LABELS "fast;dwg;classes;writer;generated;independent"
+    TIMEOUT 30)
+
+    add_executable(libdxfrw_table_dwg_codec_allocation_tests
+        tests/table_dwg_codec_allocation_tests.cpp)
+    target_compile_features(libdxfrw_table_dwg_codec_allocation_tests
+        PRIVATE cxx_std_17)
+    target_include_directories(libdxfrw_table_dwg_codec_allocation_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
-    target_link_libraries(libdxfrw_dwg_object_vectors_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_dwg_object_vectors
-        COMMAND libdxfrw_dwg_object_vectors_tests)
+    target_link_libraries(libdxfrw_table_dwg_codec_allocation_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_table_dwg_codec_allocation_retry
+    COMMAND libdxfrw_table_dwg_codec_allocation_tests
+    LABELS "fast;dwg;table;generated;allocation;retry"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_mesh_dwg_crease_count_guard
+    COMMAND libdxfrw_dwg_object_vectors_tests --mesh-dwg-crease-count-guard
+    LABELS "fast;dwg;object-vectors;mesh;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_legacy_dictionary_group_links
+    COMMAND libdxfrw_dwg_object_vectors_tests --legacy-dictionary-group-links
+    LABELS "fast;dwg;object-vectors;dictionary;group;generated;AC1012;AC1014"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dictionary_item_wire_role
+    COMMAND libdxfrw_dwg_object_vectors_tests --dictionary-item-wire-role
+    LABELS "fast;dwg;object-vectors;dictionary;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_plotsettings_dwg_decode_roundtrip
+    COMMAND libdxfrw_dwg_object_vectors_tests --plotsettings-dwg-decode-roundtrip
+    LABELS "fast;dwg;object-vectors;plotsettings;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_scale_dwg_unit_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --scale-dwg-unit-domains
+    LABELS "fast;dwg;object-vectors;scale;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dictionary_default_handle_role
+    COMMAND libdxfrw_dwg_object_vectors_tests --dictionary-default-handle-role
+    LABELS "fast;dwg;object-vectors;graph;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dictionary_default_dwg_encode_allocation_retry
+    COMMAND libdxfrw_dwg_object_vectors_tests --dictionary-default-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;allocation;transaction;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dimassoc_dwg_detail_readback
+    COMMAND libdxfrw_dwg_object_vectors_tests --dimassoc-dwg-detail-readback
+    LABELS "fast;dwg;object-vectors;dimassoc;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_persistent_manager_exact_footer
+    COMMAND libdxfrw_dwg_object_vectors_tests --persistent-manager-exact-footer
+    LABELS "fast;dwg;object-vectors;associative;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_civil_tail_target_matrix
+    COMMAND libdxfrw_dwg_object_vectors_tests --geodata-civil-tail-target-matrix
+    LABELS "fast;dwg;object-vectors;geodata"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_dwg_scale_method_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --geodata-dwg-scale-method-domain
+    LABELS "fast;dwg;object-vectors;geodata;writer;domain;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_dwg_unit_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --geodata-dwg-unit-domain
+    LABELS "fast;dwg;object-vectors;geodata;writer;domain;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_dwg_coordinate_type_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --geodata-dwg-coordinate-type-domain
+    LABELS "fast;dwg;object-vectors;geodata;writer;domain;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_associative_action_value_kinds
+    COMMAND libdxfrw_dwg_object_vectors_tests --associative-action-value-kinds
+    LABELS "fast;dwg;object-vectors"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_associative_dimension_dependency_body
+    COMMAND libdxfrw_dwg_object_vectors_tests --associative-dimension-dependency-body
+    LABELS "fast;dwg;object-vectors;associative;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_associative_dependency_fields
+    COMMAND libdxfrw_dwg_object_vectors_tests --associative-dependency-fields
+    LABELS "fast;dwg;object-vectors;associative;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_break_data_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-break-data-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_break_option_direction_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-break-option-direction-domains
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_row_range_count_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-row-range-count-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_manual_position_count_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-manual-position-count-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cell_state_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cell-state-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cell_content_type_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cell-content-type-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_content_style_id_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-content-style-id-domains
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_content_dwg_payload_encoder
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-content-dwg-payload-encoder
+    LABELS "fast;dwg;object-vectors;tables;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_content_cell_style_border_alignment
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-content-cell-style-border-alignment
+    LABELS "fast;dwg;object-vectors;tables;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablegeometry_dwg_bd_tail
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablegeometry-dwg-bd-tail
+    LABELS "fast;dwg;object-vectors;tables;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_content_override_style_types
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-content-override-style-types
+    LABELS "fast;dwg;object-vectors;tables;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cell_unit_type_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cell-unit-type-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_legacy_unit_type_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-legacy-unit-type-domains
+    LABELS "fast;dwg;object-vectors;tablestyle;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_legacy_row_handle_role
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-legacy-row-handle-role
+    LABELS "fast;dwg;object-vectors;tablestyle;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cell_general_value_format_flag
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cell-general-value-format-flag
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_cadvalue_payload_presence
+    COMMAND libdxfrw_dwg_object_vectors_tests --cadvalue-payload-presence
+    LABELS "fast;dwg;object-vectors;tables;field;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_long
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-long
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_string
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-string
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_date_payload
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-date-payload
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_points
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-points
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_object_id
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-object-id
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_unknown_type
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-unknown-type
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_cadvalue_unsupported_buffers
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-cadvalue-unsupported-buffers
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_table_ac1024_observed_body_string_raw_only
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-ac1024-observed-body-string-raw-only
+    LABELS "fast;dwg;object-vectors;table;generated;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_table_r2010_unknown_prefix_defaults
+    COMMAND libdxfrw_dwg_object_vectors_tests --table-r2010-unknown-prefix
+    LABELS "fast;dwg;object-vectors;tables;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_data_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-data-flag
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_type_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-type-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_cellstylemap_dwg_encode_roundtrip
+    COMMAND libdxfrw_dwg_object_vectors_tests --cellstylemap-dwg-encode-roundtrip
+    LABELS "fast;dwg;object-vectors;tablestyle;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;tablestyle;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_merge_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-merge-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_margin_override_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-margin-override-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_content_property_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-content-property-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_property_override_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-property-override-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_content_layout_flag_domain
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-content-layout-flag-domain
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_border_flag_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-border-flag-domains
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_identity_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-identity-domains
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_cellstylemap_identity_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --cellstylemap-identity-domains
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_content_format_enum_domains
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-content-format-enum-domains
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_tablestyle_handle_roles
+    COMMAND libdxfrw_dwg_object_vectors_tests --tablestyle-handle-roles
+    LABELS "fast;dwg;object-vectors;tables"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dbcolor_unsupported_method_refusal
+    COMMAND libdxfrw_dwg_object_vectors_tests --dbcolor-unsupported-method-refusal
+    LABELS "fast;dwg;object-vectors;cmc"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_cmcolor_foreground_projection
+    COMMAND libdxfrw_dwg_object_vectors_tests --cmcolor-foreground-projection
+    LABELS "fast;dwg;object-vectors;cmc"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_enc_reserved_flags_refusal
+    COMMAND libdxfrw_dwg_object_vectors_tests --enc-reserved-flags-refusal
+    LABELS "fast;dwg;object-vectors;color"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_visualstyle_cmc_source_replay
+    COMMAND libdxfrw_dwg_object_vectors_tests --visualstyle-cmc-source-replay
+    LABELS "fast;dwg;object-vectors;cmc;visualstyle"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_material_ac1024_typed_profile
+    COMMAND libdxfrw_dwg_object_vectors_tests --material-ac1024-typed-profile
+    LABELS "fast;dwg;object-vectors;material;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_viewport_ambient_color_method
+    COMMAND libdxfrw_dwg_object_vectors_tests --viewport-ambient-color-method
+    LABELS "fast;dwg;object-vectors;cmc;viewport"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_sun_cmc_retention
+    COMMAND libdxfrw_dwg_object_vectors_tests --sun-cmc-retention
+    LABELS "fast;dwg;object-vectors;cmc;sun"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_modeldoc_view_style_cmc
+    COMMAND libdxfrw_dwg_object_vectors_tests --modeldoc-view-style-cmc
+    LABELS "fast;dwg;object-vectors;cmc;view-style"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_mlinestyle_cmc_retention
+    COMMAND libdxfrw_dwg_object_vectors_tests --mlinestyle-cmc-retention
+    LABELS "fast;dwg;object-vectors;cmc;mlinestyle"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_light_cmc_rgb
+    COMMAND libdxfrw_dwg_object_vectors_tests --light-cmc-rgb
+    LABELS "fast;dwg;object-vectors;cmc;light"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_sectionobject_cmc_rgb
+    COMMAND libdxfrw_dwg_object_vectors_tests --sectionobject-cmc-rgb
+    LABELS "fast;dwg;object-vectors;cmc;sectionobject"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_mleaderstyle_cmc_rgb
+    COMMAND libdxfrw_dwg_object_vectors_tests --mleaderstyle-cmc-rgb
+    LABELS "fast;dwg;object-vectors;cmc;mleaderstyle"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_mleader_line_cmc_rgb
+    COMMAND libdxfrw_dwg_object_vectors_tests --mleader-line-cmc-rgb
+    LABELS "fast;dwg;object-vectors;cmc;mleader"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dimstyle_dimclr_cmc
+    COMMAND libdxfrw_dwg_object_vectors_tests --dimstyle-dimclr-cmc
+    LABELS "fast;dwg;object-vectors;cmc;dimstyle"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dimstyle_dimtfill_cmc
+    COMMAND libdxfrw_dwg_object_vectors_tests --dimstyle-dimtfill-cmc
+    LABELS "fast;dwg;object-vectors;cmc;dimstyle"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_mtext_background_cmc
+    COMMAND libdxfrw_dwg_object_vectors_tests --mtext-background-cmc
+    LABELS "fast;dwg;object-vectors;cmc;mtext"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_background_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --background-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;background;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_mtext_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --mtext-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;mtext;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_text_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --text-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;text;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_line_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --line-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;line;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_circle_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --circle-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;circle;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_arc_ellipse_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --arc-ellipse-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;arc;ellipse;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_point_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --point-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;point;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_ray_xline_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --ray-xline-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;ray;xline;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_trace_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --trace-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;trace;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_solid_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --solid-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;solid;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_3dface_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --3dface-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;3dface;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_3dline_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --3dline-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;3dline;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_lwpolyline_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --lwpolyline-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;lwpolyline;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_spline_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --spline-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;spline;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_helix_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --helix-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;helix;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_block_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --block-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;block;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_insert_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --insert-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;insert;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_attrib_attdef_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --attrib-attdef-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;attrib;attdef;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_vertex_polyline_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --vertex-polyline-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;vertex;polyline;seqend;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_leader_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --leader-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;leader;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_mline_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --mline-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;mline;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_security_ac1024_mline_vertex_count
+    COMMAND libdxfrw_dwg_object_vectors_tests --mline-dwg-vertex-count-security
+    LABELS "security;fast;dwg;AC1024;mline;generated;count;retry;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_shape_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --shape-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;shape;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_ole2frame_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --ole2frame-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;ole2frame;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_oleframe_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --oleframe-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;oleframe;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_mesh_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --mesh-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;mesh;3d;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_tolerance_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --tolerance-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;tolerance;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_rtext_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --rtext-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;rtext;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_aligned_linear_dim_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --aligned-linear-dim-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;dimension;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_radial_dim_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --radial-dim-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;dimension;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_diametric_angular_dim_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --diametric-angular-dim-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;dimension;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_arc_ordinate_dim_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --arc-ordinate-dim-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;dimension;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_image_wipeout_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --image-wipeout-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;image;wipeout;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_navisworks_model_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --navisworks-model-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;navisworks;3d;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_pointcloudex_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --pointcloudex-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;pointcloud;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_pointcloud_dwg_representability
+    COMMAND libdxfrw_dwg_object_vectors_tests --pointcloud-dwg-representability
+    LABELS "fast;dwg;object-vectors;pointcloud;generated;representability"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_pointcloud_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --pointcloud-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;pointcloud;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_underlay_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --underlay-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;underlay;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_viewport_dwg_encode_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --viewport-dwg-encode-allocation-rollback
+    LABELS "fast;dwg;object-vectors;viewport;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_r2018_attribute_outer_annotative
+    COMMAND libdxfrw_dwg_object_vectors_tests --r2018-attribute-outer
+    LABELS "fast;dwg;object-vectors;attrib"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_field_oversized_child_value_count
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-oversized-child-value-count
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_unit12_dwg_strings
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-unit12-dwg-strings
+    LABELS "fast;dwg;field;generated")
+
+libdxfrw_add_test(NAME libdxfrw_field_object_encoder_allocation_rollback
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-object-encoder-allocation-rollback
+    LABELS "fast;dwg;object-vectors;field;generated;transaction"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_general_format_flag
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-general-format-flag
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_unqualified_format_flags
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-unqualified-format-flags
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_unknown_type
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-unknown-type
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_long
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-long
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_double
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-double
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_string
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-string
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_date_payload
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-date-payload
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_points
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-points
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_cadvalue_object_id
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-cadvalue-object-id
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_child_cadvalue_types
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-child-cadvalue-types
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_unsupported_child_cadvalue_buffers
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-unsupported-child-cadvalue-buffers
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_unknown_child_cadvalue_versions
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-unknown-child-cadvalue-versions
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_field_child_object_id_invalid_handle_role
+    COMMAND libdxfrw_dwg_object_vectors_tests --field-child-object-id-invalid-handle-role
+    LABELS "fast;dwg;object-vectors;field"
+    TIMEOUT 10)
+
 
     add_executable(libdxfrw_hardening_tests
         tests/hardening_tests.cpp)
@@ -670,8 +2502,338 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
     target_link_libraries(libdxfrw_hardening_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_hardening
-        COMMAND libdxfrw_hardening_tests)
+libdxfrw_add_test(NAME libdxfrw_hardening
+    COMMAND libdxfrw_hardening_tests)
+libdxfrw_add_test(NAME libdxfrw_security_dxf_budget_corpus
+    COMMAND libdxfrw_hardening_tests --dxf-security-budget-corpus
+    LABELS "fast;security;dxf;generated;resource-budget;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_security_dwg_object_budget_corpus
+    COMMAND libdxfrw_hardening_tests --dwg-security-object-budget-corpus
+    LABELS "fast;security;dwg;generated;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dimassoc_unsupported_detail
+    COMMAND libdxfrw_hardening_tests --dimassoc-unsupported-detail
+    LABELS "fast;dxf;dimassoc;reader;writer;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dimassoc_documented_scalar_fields
+    COMMAND libdxfrw_hardening_tests --dimassoc-documented-scalar-fields
+    LABELS "fast;dxf;dimassoc;reader;writer;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_acsh_action_body_exact_span
+    COMMAND libdxfrw_hardening_tests --acsh-action-body-exact-span
+    LABELS "fast;dwg;acds;parser;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_operation_admission
+    COMMAND libdxfrw_hardening_tests --dxf-operation-admission
+    LABELS "fast;dxf;reader;writer;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_section_settings_color_code
+    COMMAND libdxfrw_hardening_tests --section-settings-color-code
+    LABELS "fast;dxf;reader;section-settings"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_spatial_filter_simple_boundary
+    COMMAND libdxfrw_hardening_tests --spatial-filter-dxf-validation
+    LABELS "fast;dxf;reader;writer;spatial-filter;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_boolean_dxf_domain
+    COMMAND libdxfrw_hardening_tests --hatch-boolean-dxf-domain
+    LABELS "fast;dxf;reader;hatch;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_pattern_dxf_domains
+    COMMAND libdxfrw_hardening_tests --hatch-pattern-dxf-domains
+    LABELS "fast;dxf;reader;writer;hatch;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_alignment_dxf_domain
+    COMMAND libdxfrw_hardening_tests --ltype-alignment-dxf-domain
+    LABELS "fast;dxf;reader;writer;ltype;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_shape_number_dxf_width
+    COMMAND libdxfrw_hardening_tests --ltype-shape-number-dxf-width
+    LABELS "fast;dxf;reader;writer;ltype;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_standard_flag_dxf_domain
+    COMMAND libdxfrw_hardening_tests --ltype-standard-flag-dxf-domain
+    LABELS "fast;dxf;reader;writer;ltype;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_element_flag_read_tolerance
+    COMMAND libdxfrw_hardening_tests --ltype-element-flag-read-tolerance
+    LABELS "fast;dxf;reader;writer;ltype;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_group9_encoded_length
+    COMMAND libdxfrw_hardening_tests --ltype-group9-encoded-length
+    LABELS "fast;dxf;reader;writer;ltype;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_scale_header_domain
+    COMMAND libdxfrw_hardening_tests --ltype-scale-header-domain
+    LABELS "fast;dxf;reader;writer;ltype;header;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_linetype_display_scale_domains
+    COMMAND libdxfrw_hardening_tests --linetype-display-scale-domains
+    LABELS "fast;dxf;reader;writer;ltype;header;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_measurement_header_domain
+    COMMAND libdxfrw_hardening_tests --dxf-measurement-header-domain
+    LABELS "fast;dxf;reader;writer;header;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_ucs_base_header_fields
+    COMMAND libdxfrw_hardening_tests --dxf-ucs-base-header-fields
+    LABELS "fast;dxf;reader;writer;header;ucs;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_insunits_header_domain
+    COMMAND libdxfrw_hardening_tests --dxf-insunits-header-domain
+    LABELS "fast;dxf;dwg;reader;writer;header;transaction;generated"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_lineweight_header_domains
+    COMMAND libdxfrw_hardening_tests --dxf-lineweight-header-domains
+    LABELS "fast;dxf;reader;writer;header;transaction;generated"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_orientation_attribute_header_domains
+    COMMAND libdxfrw_hardening_tests --dxf-orientation-attribute-header-domains
+    LABELS "fast;dxf;reader;writer;header;transaction;generated"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_attribute_prompt_header_domains
+    COMMAND libdxfrw_hardening_tests --dxf-attribute-prompt-header-domains
+    LABELS "fast;dxf;reader;writer;header;transaction;generated"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_mesh_crease_value_domains
+    COMMAND libdxfrw_hardening_tests --dxf-mesh-crease-value-domains
+    LABELS "fast;dxf;dwg;reader;writer;mesh;transaction;generated"
+    TIMEOUT 20)
+
+libdxfrw_add_test(NAME libdxfrw_scale_units_dxf_domain
+    COMMAND libdxfrw_hardening_tests --dxf-scale-units-domain
+    LABELS "fast;dxf;reader;writer;scale;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_scale_flag_output_guard
+    COMMAND libdxfrw_hardening_tests --dxf-scale-flag-output-guard
+    LABELS "fast;dxf;reader;writer;scale;generated"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dbcolor_book_name_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-dbcolor-book-name-owner-budget
+    LABELS "fast;dxf;reader;dbcolor;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_color_book_name_token_transfer
+    COMMAND libdxfrw_hardening_tests --dxf-color-book-name-token-transfer
+    LABELS "fast;dxf;reader;color-book;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_dimassoc_xref_token_transfer
+    COMMAND libdxfrw_hardening_tests --dxf-dimassoc-xref-text-owner-budget
+    LABELS "fast;dxf;reader;dimassoc;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_entity_boundary_token_transfer
+    COMMAND libdxfrw_hardening_tests --dxf-entity-boundary-token-transfer
+    LABELS "fast;dxf;reader;record-boundary"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_dimension_block_name_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-dimension-block-name-owner-budget
+    LABELS "fast;dxf;reader;dimension;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_layer_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-layer-text-owner-budget
+    LABELS "fast;dxf;reader;layer;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_mline_style_name_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-mline-style-name-owner-budget
+    LABELS "fast;dxf;reader;mline;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_appdata_retained_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-appdata-retained-owner-budget
+    LABELS "fast;dxf;reader;appdata;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_appdata_handle_token_transfer
+    COMMAND libdxfrw_hardening_tests --dxf-appdata-handle-token-transfer
+    LABELS "fast;dxf;reader;appdata;handle"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_xdata_string_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-xdata-string-owner-budget
+    LABELS "fast;dxf;reader;xdata;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_class_parser_retained_text_budget
+    COMMAND libdxfrw_hardening_tests --dxf-class-parser-retained-text-budget
+    LABELS "fast;dxf;reader;classes;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_ltype_retained_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-ltype-retained-owner-budget
+    LABELS "fast;dxf;reader;ltype;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_block_record_parser_retained_budget
+    COMMAND libdxfrw_hardening_tests --dxf-block-record-parser-retained-budget
+    LABELS "fast;dxf;reader;block-record;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_modeler_sat_token_chunks
+    COMMAND libdxfrw_hardening_tests --dxf-modeler-text-chunk-borrow
+    LABELS "fast;dxf;writer;modeler"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_modeler_text_direct_append
+    COMMAND libdxfrw_hardening_tests --dxf-modeler-text-direct-append
+    LABELS "fast;dxf;reader;modeler;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_modeler_uid_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-modeler-uid-owner-budget
+    LABELS "fast;dxf;reader;modeler;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_group_310_direct_decode
+    COMMAND libdxfrw_hardening_tests --dxf-group-310-direct-decode
+    LABELS "fast;dxf;reader;binary-payload;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_mtext_borrowed_chunk_view
+    COMMAND libdxfrw_hardening_tests --dxf-mtext-borrowed-chunk-view
+    LABELS "fast;dxf;reader;mtext;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_borrowed_subclass_markers
+    COMMAND libdxfrw_hardening_tests --dxf-borrowed-subclass-markers
+    LABELS "fast;dxf;reader;subclass-marker;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_shape_style_name_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-shape-style-name-owner-budget
+    LABELS "fast;dxf;reader;shape;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_raw_carrier_retention_budget
+    COMMAND libdxfrw_hardening_tests --dxf-raw-carrier-retention-budget
+    LABELS "fast;dxf;reader;raw-carrier;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_unknown_table_name_view
+    COMMAND libdxfrw_hardening_tests --dxf-unknown-table-name-view
+    LABELS "fast;dxf;reader;tables;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_viewstyle_subclass_marker_budget
+    COMMAND libdxfrw_hardening_tests --dxf-viewstyle-subclass-marker-budget
+    LABELS "fast;dxf;reader;viewstyle;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_geodata_civil_marker_views
+    COMMAND libdxfrw_hardening_tests --dxf-geodata-civil-marker-views
+    LABELS "fast;dxf;reader;geodata;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_section_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-section-text-owner-budget
+    LABELS "fast;dxf;reader;section;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_material_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-material-text-owner-budget
+    LABELS "fast;dxf;reader;material;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_table_cell_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-table-cell-text-owner-budget
+    LABELS "fast;dxf;reader;table;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_xrecord_string_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-xrecord-string-owner-budget
+    LABELS "fast;dxf;reader;xrecord;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_datalink_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-data-link-text-owner-budget
+    LABELS "fast;dxf;reader;datalink;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_render_settings_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-render-settings-text-owner-budget
+    LABELS "fast;dxf;reader;render-settings;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_viewport_text_owner_budget
+    COMMAND libdxfrw_hardening_tests --dxf-viewport-text-owner-budget
+    LABELS "fast;dxf;reader;viewport;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_persubentmgr_raw_only
+    COMMAND libdxfrw_hardening_tests --dxf-persubentmgr-raw-only
+    LABELS "fast;dxf;reader;associative;raw-only"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_sectionobject_indicator_color_groups
+    COMMAND libdxfrw_hardening_tests --sectionobject-indicator-color-groups
+    LABELS "fast;dxf;reader;sectionobject"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_proxy_subclass_marker_view
+    COMMAND libdxfrw_hardening_tests --dxf-proxy-subclass-marker-view
+    LABELS "fast;dxf;reader;proxy;allocation"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_proxy_retained_budget
+    COMMAND libdxfrw_hardening_tests --dxf-proxy-retained-budget
+    LABELS "fast;dxf;reader;proxy;resource-budget"
+    TIMEOUT 10)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_proxy_object_id_terminator
+    COMMAND libdxfrw_hardening_tests --dxf-proxy-object-id-terminator
+    LABELS "fast;dxf;reader;proxy;handles"
+    TIMEOUT 10)
+
+
+    add_executable(libdxfrw_debug_state_tests
+        tests/debug_state_tests.cpp dwg2dxf/dx_iface.cpp)
+    target_compile_features(libdxfrw_debug_state_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_debug_state_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_compile_definitions(libdxfrw_debug_state_tests PRIVATE
+        LIBDXFRW_DWG_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dwg")
+    target_include_directories(libdxfrw_debug_state_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(libdxfrw_debug_state_tests PRIVATE dxfrw Threads::Threads)
+libdxfrw_add_test(NAME libdxfrw_debug_state
+    COMMAND libdxfrw_debug_state_tests
+    LABELS "fast;hardening;debug"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_scoped_codec_concurrency
+    COMMAND libdxfrw_debug_state_tests --scoped-codecs-only
+    LABELS "fast;dxf;reader;writer;concurrency"
+    TIMEOUT 30)
+
 
     if(LIBDXFRW_BUILD_LONG_FUZZ)
         add_executable(libdxfrw_long_fuzz_tests
@@ -683,8 +2845,8 @@ if(LIBDXFRW_BUILD_TESTS)
             ${CMAKE_CURRENT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
         target_link_libraries(libdxfrw_long_fuzz_tests PRIVATE dxfrw)
-        add_test(NAME libdxfrw_long_fuzz
-            COMMAND libdxfrw_long_fuzz_tests)
+libdxfrw_add_test(NAME libdxfrw_long_fuzz
+    COMMAND libdxfrw_long_fuzz_tests)
     endif()
 
     add_executable(libdxfrw_writer_version_matrix_tests
@@ -692,10 +2854,12 @@ if(LIBDXFRW_BUILD_TESTS)
     target_compile_features(libdxfrw_writer_version_matrix_tests PRIVATE cxx_std_17)
     target_include_directories(libdxfrw_writer_version_matrix_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
+    target_compile_options(libdxfrw_writer_version_matrix_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
     target_link_libraries(libdxfrw_writer_version_matrix_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_writer_version_matrix
-        COMMAND libdxfrw_writer_version_matrix_tests)
+libdxfrw_add_test(NAME libdxfrw_writer_version_matrix
+    COMMAND libdxfrw_writer_version_matrix_tests)
 
     add_executable(libdxfrw_diagnostic_tests
         tests/diagnostic_tests.cpp)
@@ -704,55 +2868,518 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
     target_link_libraries(libdxfrw_diagnostic_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_diagnostic
-        COMMAND libdxfrw_diagnostic_tests)
+libdxfrw_add_test(NAME libdxfrw_diagnostic
+    COMMAND libdxfrw_diagnostic_tests)
 
     add_executable(libdxfrw_dxf_fixture_tests
         tests/dxf_fixture_tests.cpp
-        dwg2dxf/dx_iface.cpp)
+        ${_libdxfrw_root_test_adapter_source})
     target_compile_features(libdxfrw_dxf_fixture_tests PRIVATE cxx_std_17)
-    target_compile_definitions(libdxfrw_dxf_fixture_tests PRIVATE
+    set_property(SOURCE tests/dxf_fixture_tests.cpp APPEND PROPERTY COMPILE_DEFINITIONS
         LIBDXFRW_DXF_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dxf")
     target_include_directories(libdxfrw_dxf_fixture_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(libdxfrw_dxf_fixture_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_dxf_fixtures
-        COMMAND libdxfrw_dxf_fixture_tests)
+libdxfrw_add_test(NAME libdxfrw_dxf_fixtures
+    COMMAND libdxfrw_dxf_fixture_tests)
+libdxfrw_add_test(NAME libdxfrw_dxf_transparency_xref_roundtrip
+    COMMAND libdxfrw_dxf_fixture_tests --block-xref-path-roundtrip
+    LABELS "fast;dxf;transparency;xref;roundtrip"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_consumer_write_facade
+    COMMAND libdxfrw_dxf_fixture_tests --consumer-write-facade
+    LABELS "fast;dxf;consumer;generated;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_text_ocs_extrusion
+    COMMAND libdxfrw_dxf_fixture_tests --text-ocs-extrusion
+    LABELS "fast;dxf;reader;generated;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_write_attempt_failure
+    COMMAND libdxfrw_dxf_fixture_tests --dxf-write-attempt-failure
+    LABELS "fast;dxf;writer;rollback;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_hatch_ocs_wcs_coordinate
+    COMMAND libdxfrw_dxf_fixture_tests --hatch-ocs-wcs-coordinate
+    LABELS "fast;dxf;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_polyline_ocs_extrusion
+    COMMAND libdxfrw_dxf_fixture_tests --polyline-ocs-extrusion
+    LABELS "fast;dxf;reader;generated;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_underlay_ocs_extrusion
+    COMMAND libdxfrw_dxf_fixture_tests --underlay-ocs-extrusion
+    LABELS "fast;dxf;reader;generated;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_underlay_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --underlay-dxf-allocation-failure
+    LABELS "fast;dxf;reader;underlay;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_mesh_parser_allocation_retry
+    COMMAND libdxfrw_dxf_fixture_tests --mesh-dxf-allocation-failure
+    LABELS "fast;dxf;reader;mesh;allocation;retry;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_hatch_parser_allocation_retry
+    COMMAND libdxfrw_dxf_fixture_tests --hatch-dxf-allocation-failure
+    LABELS "fast;dxf;reader;hatch;allocation;retry;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_mline_parser_allocation_retry
+    COMMAND libdxfrw_dxf_fixture_tests --mline-dxf-allocation-failure
+    LABELS "fast;dxf;reader;mline;allocation;retry;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_dimension_ocs_extrusion
+    COMMAND libdxfrw_dxf_fixture_tests --dimension-ocs-extrusion
+    LABELS "fast;dxf;reader;generated;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dynamic_constraint_dimension_dxf_profile
+    COMMAND libdxfrw_wave1_tests --dynamic-constraint-dimension-dxf-profile
+    LABELS "fast;dxf;writer;dimension;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mtext_legacy_truecolor_compatibility
+    COMMAND libdxfrw_dxf_fixture_tests --mtext-legacy-truecolor-compatibility
+    LABELS "fast;dxf;generated;compatibility"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_proxy_graphic_loss_policy
+    COMMAND libdxfrw_dxf_fixture_tests --proxy-graphic-loss-policy
+    LABELS "fast;dxf;reader;writer;proxy;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_material_body_transactions
+    COMMAND libdxfrw_dxf_fixture_tests --material-body-transactions
+    LABELS "fast;dxf;adapter;material;transaction;generated"
+    TIMEOUT 120)
+
+libdxfrw_add_test(NAME libdxfrw_material_normal_boundaries
+    COMMAND libdxfrw_dxf_fixture_tests --material-normal-boundaries
+    LABELS "fast;dxf;adapter;material;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_material_source_order
+    COMMAND libdxfrw_dxf_fixture_tests --material-source-order
+    LABELS "fast;dxf;reader;adapter;material;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_style_body_transactions
+    COMMAND libdxfrw_dxf_fixture_tests --mline-style-body-transactions
+    LABELS "fast;dxf;adapter;mline;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_referenced_flags
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-referenced-flags
+    LABELS "fast;dxf;adapter;mline;linetype;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_provider_profiles
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-provider-profiles
+    LABELS "fast;dxf;adapter;mline;linetype;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_appid_xdata
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-appid-xdata
+    LABELS "fast;dxf;adapter;mline;linetype;xdata;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_appid_flag64
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-appid-flag64
+    LABELS "fast;dxf;adapter;mline;linetype;appid;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_appid_budget
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-appid-budget
+    LABELS "dxf;adapter;mline;linetype;xdata;transaction;generated;budget"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_style_xdata
+    COMMAND libdxfrw_dxf_fixture_tests --mline-style-xdata
+    LABELS "fast;dxf;adapter;mline;xdata;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_text_style_provider
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-text-style-provider
+    LABELS "fast;dxf;adapter;mline;linetype;style;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_shape_style_provider
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-shape-style-provider
+    LABELS "fast;dxf;adapter;mline;linetype;shape;style;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_mixed_segments
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-mixed-segments
+    LABELS "fast;dxf;adapter;mline;linetype;style;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_ltype_reverse_shape_text
+    COMMAND libdxfrw_dxf_fixture_tests --mline-ltype-reverse-shape-text
+    LABELS "fast;dxf;adapter;mline;linetype;style;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_mline_style_authority
+    COMMAND libdxfrw_dxf_fixture_tests --mline-style-authority
+    LABELS "fast;dxf;adapter;mline;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_scale_body_transactions
+    COMMAND libdxfrw_dxf_fixture_tests --scale-body-transactions
+    LABELS "fast;dxf;adapter;scale;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_dictionaryvar_legacy
+    COMMAND libdxfrw_dxf_fixture_tests --dictionaryvar-legacy
+    LABELS "fast;dxf;adapter;dictionary;text;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_dictionaryvar_transactions
+    COMMAND libdxfrw_dxf_fixture_tests --dictionaryvar-transactions
+    LABELS "fast;dxf;adapter;dictionary;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_dictionaryvar_custom_owners
+    COMMAND libdxfrw_dxf_fixture_tests --dictionaryvar-custom-owners
+    LABELS "fast;dxf;adapter;dictionary;transaction;generated"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_header_material_bindings
+    COMMAND libdxfrw_dxf_fixture_tests --header-material-bindings
+    LABELS "fast;dxf;adapter;material;header;writer;graph"
+    TIMEOUT 120)
+
+libdxfrw_add_test(NAME libdxfrw_layer_material_bindings
+    COMMAND libdxfrw_dxf_fixture_tests --layer-material-bindings
+    LABELS "fast;dxf;adapter;material;layer;writer;graph"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_material_consumer_bindings
+    COMMAND libdxfrw_dxf_fixture_tests --material-consumer-bindings
+    LABELS "fast;dxf;adapter;material;writer;graph"
+    TIMEOUT 120)
+
+libdxfrw_add_test(NAME libdxfrw_material_root_output_compatibility
+    COMMAND libdxfrw_dxf_fixture_tests --material-object-order
+    LABELS "fast;dxf;adapter;material;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_material_color_lexemes
+    COMMAND libdxfrw_dxf_fixture_tests --material-color-lexemes
+    LABELS "fast;dxf;reader;writer;material;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_material_strict_color_closure
+    COMMAND libdxfrw_dxf_fixture_tests --material-strict-color-closure
+    LABELS "fast;dxf;adapter;material;transaction;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_consumer_finalization
+    COMMAND libdxfrw_dxf_fixture_tests --dxf-consumer-finalization
+    LABELS "fast;dxf;writer;transaction;generated"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_plot_custom_dpi_admission
+    COMMAND libdxfrw_dxf_fixture_tests --plot-custom-dpi-admission
+    LABELS "fast;dxf;plotsettings;writer;generated"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_sparse_material_control_groups
+    COMMAND libdxfrw_dxf_fixture_tests --raw-control-groups
+    LABELS "fast;dxf;material;reader;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_classic_vertex_xdata
+    COMMAND libdxfrw_dxf_fixture_tests --classic-vertex-xdata
+    LABELS "fast;dxf;identity;polyline;xdata"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_insert_child_handle_rollback
+    COMMAND libdxfrw_dxf_fixture_tests --insert-child-handle-rollback
+    LABELS "fast;dxf;insert;transaction;retry;readback"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_insert_attribute_count_bound
+    COMMAND libdxfrw_dxf_fixture_tests --insert-attribute-count-bound
+    LABELS "fast;dxf;insert;resources;generated;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_dictionary_key_admission
+    COMMAND libdxfrw_dxf_fixture_tests --dictionary-key-admission
+    LABELS "fast;dxf;writer;dictionary;graph"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_mtext_column_object_scope
+    COMMAND libdxfrw_dxf_fixture_tests --mtext-column-object-scope
+    LABELS "fast;dxf;mtext;columns"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_legacy_mtext_xdata_identity
+    COMMAND libdxfrw_dxf_fixture_tests --legacy-mtext-xdata-identity
+    LABELS "fast;dxf;mtext;columns;xdata;identity;transaction"
+    TIMEOUT 15)
+
+libdxfrw_add_test(NAME libdxfrw_header_custom_property_roundtrip
+    COMMAND libdxfrw_dxf_fixture_tests --header-custom-property-roundtrip
+    LABELS "fast;dxf;header"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_header_required_versions
+    COMMAND libdxfrw_dxf_fixture_tests --header-required-versions
+    LABELS "fast;dxf;header"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_header_cepsnid
+    COMMAND libdxfrw_dxf_fixture_tests --header-cepsnid
+    LABELS "fast;dxf;header;handles"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_header_repeated_groups
+    COMMAND libdxfrw_dxf_fixture_tests --header-repeated-groups
+    LABELS "fast;dxf;header"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_header_unknown_variable_roundtrip
+    COMMAND libdxfrw_dxf_fixture_tests --header-unknown-variable-roundtrip
+    LABELS "fast;dxf;header"
+    TIMEOUT 60)
+
+libdxfrw_add_test(NAME libdxfrw_ltype_mirror_authority
+    COMMAND libdxfrw_dxf_fixture_tests --ltype-mirror-authority
+    LABELS "fast;dxf;linetype"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_complex_ltype_r12_refusal_retry
+    COMMAND libdxfrw_dxf_fixture_tests --complex-ltype-r12-refusal-retry
+    LABELS "fast;dxf;linetype;versions;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_linetype_extension_graph
+    COMMAND libdxfrw_dxf_fixture_tests --linetype-extension-graph
+    LABELS "fast;dxf;graph;linetype"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_layer_dwg_cmc_roundtrip
+    COMMAND libdxfrw_dxf_fixture_tests --layer-dxf-color-policy
+    LABELS "fast;dxf;dwg;color"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_layer_truecolor_version_loss_retry
+    COMMAND libdxfrw_dxf_fixture_tests --layer-truecolor-version-loss-retry
+    LABELS "fast;dxf;layer;color;versions;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_view_vport_ambient_cmc
+    COMMAND libdxfrw_dxf_fixture_tests --view-vport-ambient-cmc
+    LABELS "fast;dxf;dwg;color"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_vport_version_loss_refusal_retry
+    COMMAND libdxfrw_dxf_fixture_tests --vport-version-loss-refusal-retry
+    LABELS "fast;dxf;vport;versions;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dictionary_with_default_writer
+    COMMAND libdxfrw_dxf_fixture_tests --dictionary-with-default-writer
+    LABELS "fast;dxf;objects"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dxf_binary_group_width_guard
+    COMMAND libdxfrw_dxf_fixture_tests --dxf-binary-group-width-guard
+    LABELS "fast;dxf;binary"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_block_xref_path_roundtrip
+    COMMAND libdxfrw_dxf_fixture_tests --block-xref-path-roundtrip
+    LABELS "fast;dxf;xref"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mline_vector_component_order
+    COMMAND libdxfrw_dxf_fixture_tests --mline-vector-component-order
+    LABELS "fast;dxf;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_lwpolyline_point_component_order
+    COMMAND libdxfrw_dxf_fixture_tests --lwpolyline-point-component-order
+    LABELS "fast;dxf;reader;lwpolyline;geometry;allocation"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_leader_point_component_order
+    COMMAND libdxfrw_dxf_fixture_tests --leader-point-component-order
+    LABELS "fast;dxf;reader;leader;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_leader_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --leader-dxf-allocation-failure
+    LABELS "fast;dxf;reader;leader;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_spline_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --spline-dxf-allocation-failure
+    LABELS "fast;dxf;reader;spline;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mleader_column_size_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --mleader-column-size-allocation-failure
+    LABELS "fast;dxf;reader;mleader;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mleader_arrowhead_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --mleader-arrowhead-allocation-failure
+    LABELS "fast;dxf;reader;mleader;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mleader_block_label_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --mleader-block-label-allocation-failure
+    LABELS "fast;dxf;reader;mleader;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mleader_nested_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --mleader-nested-allocation-failure
+    LABELS "fast;dxf;reader;mleader;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_spline_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --hatch-spline-dxf-allocation-failure
+    LABELS "fast;dxf;reader;hatch;spline;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --hatch-dxf-allocation-failure
+    LABELS "fast;dxf;reader;hatch;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mesh_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --mesh-dxf-allocation-failure
+    LABELS "fast;dxf;reader;mesh;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mpolygon_degenerate_count_domain
+    COMMAND libdxfrw_dxf_fixture_tests --mpolygon-degenerate-count-domain
+    LABELS "fast;dxf;reader;mpolygon;validation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mpolygon_aci_domain
+    COMMAND libdxfrw_dxf_fixture_tests --mpolygon-aci-domain
+    LABELS "fast;dxf;reader;writer;mpolygon;validation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_gradient_stop_color_domain
+    COMMAND libdxfrw_dxf_fixture_tests --hatch-gradient-stop-color-domain
+    LABELS "fast;dxf;reader;hatch;gradient;validation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_spline_point_component_order
+    COMMAND libdxfrw_dxf_fixture_tests --hatch-spline-point-component-order
+    LABELS "fast;dxf;reader;hatch;spline;geometry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_mline_dxf_allocation_failure
+    COMMAND libdxfrw_dxf_fixture_tests --mline-dxf-allocation-failure
+    LABELS "fast;dxf;reader;mline;allocation;retry"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_classes_wire_census
+    COMMAND libdxfrw_dxf_fixture_tests --classes-wire-census
+    LABELS "fast;dxf;classes;wire"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dimstyle_subclass_wire_census
+    COMMAND libdxfrw_dxf_fixture_tests --dimstyle-subclass-wire-census
+    LABELS "fast;dxf;dimstyle;wire"
+    TIMEOUT 30)
+
 
     add_executable(libdxfrw_dwg_fixture_tests
         tests/dwg_fixture_tests.cpp
-        dwg2dxf/dx_iface.cpp)
+        ${_libdxfrw_root_test_adapter_source})
     target_compile_features(libdxfrw_dwg_fixture_tests PRIVATE cxx_std_17)
-    target_compile_definitions(libdxfrw_dwg_fixture_tests PRIVATE
+    set_property(SOURCE tests/dwg_fixture_tests.cpp APPEND PROPERTY COMPILE_DEFINITIONS
         LIBDXFRW_DWG_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dwg")
     target_include_directories(libdxfrw_dwg_fixture_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(libdxfrw_dwg_fixture_tests PRIVATE dxfrw)
-    add_test(NAME libdxfrw_dwg_fixtures
-        COMMAND libdxfrw_dwg_fixture_tests)
+libdxfrw_add_test(NAME libdxfrw_dwg_fixtures
+    COMMAND libdxfrw_dwg_fixture_tests)
+libdxfrw_add_test(NAME libdxfrw_ac1021_historical_enc_role_profile
+    COMMAND libdxfrw_dwg_fixture_tests --ordinary-enc-ac1021-only
+    LABELS "fast;dwg;AC1021;compatibility;handles"
+    TIMEOUT 15)
 
-    add_test(NAME libdxfrw_implementation_speed
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_implementation_speed.py
-            --metadata
-            ${CMAKE_CURRENT_SOURCE_DIR}/metadata/implementation-speed-baseline-v1.json)
+
+libdxfrw_add_test(NAME libdxfrw_hatch_mpolygon_inactive_gradient_guard
+    COMMAND libdxfrw_dwg_fixture_tests --hatch-mpolygon-inactive-gradient-guard
+    LABELS "fast;dxf;hatch;mpolygon;loss-guard;transaction"
+    TIMEOUT 30)
+
 
     set_property(TEST
         libdxfrw_dwg_local_roundtrip
         libdxfrw_dwg_reader_matrix
         libdxfrw_diagnostic
         libdxfrw_dwg_fixtures
-        libdxfrw_qualified_differential_v2
-        libdxfrw_qualified_semantic_fields
-        libdxfrw_qualified_support_metadata
-        APPEND PROPERTY LABELS native-qualification-focused)
+        APPEND APPEND PROPERTY LABELS native-focused
+    )
+    libdxfrw_check_root_test_adapter_context()
 endif()
 
 # INSTALLATION
 set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/libdxfrw)
 
+# Package license material is required for runtime-only installs too. Conan's
+# package() calls cmake.install(), so it follows this same delivery policy.
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/COPYING"
+    "${CMAKE_CURRENT_SOURCE_DIR}/LICENSES/Unicode-3.0.txt"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libdxfrw")
+
+# A .pc file must resolve the install it lives in, including --install --prefix
+# and later relocation. GNUInstallDirs may use lib64 or a multiarch libdir, so
+# derive the path back to the prefix instead of assuming ../.. . Absolute
+# destinations deliberately remain absolute and are not relocation promises.
+if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+    set(LIBDXFRW_PC_PREFIX "${CMAKE_INSTALL_PREFIX}")
+    set(LIBDXFRW_PC_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
+else()
+    file(RELATIVE_PATH LIBDXFRW_PC_PREFIX_RELATIVE
+        "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/pkgconfig"
+        "${CMAKE_INSTALL_PREFIX}")
+    set(LIBDXFRW_PC_PREFIX "\${pcfiledir}/${LIBDXFRW_PC_PREFIX_RELATIVE}")
+    # --define-prefix implementations may guess the wrong prefix for a nested
+    # libdir. Keep flags independent of that optional override's heuristic.
+    set(LIBDXFRW_PC_LIBDIR "\${pcfiledir}/..")
+endif()
+if(IS_ABSOLUTE "${CMAKE_INSTALL_INCLUDEDIR}")
+    set(LIBDXFRW_PC_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}")
+else()
+    if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+        set(_dxfrw_pc_directory "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+    else()
+        set(_dxfrw_pc_directory "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+    endif()
+    file(RELATIVE_PATH LIBDXFRW_PC_INCLUDE_RELATIVE
+        "${_dxfrw_pc_directory}"
+        "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}")
+    set(LIBDXFRW_PC_INCLUDEDIR "\${pcfiledir}/${LIBDXFRW_PC_INCLUDE_RELATIVE}")
+endif()
+foreach(_dxfrw_pc_path IN ITEMS LIBDXFRW_PC_PREFIX LIBDXFRW_PC_LIBDIR LIBDXFRW_PC_INCLUDEDIR)
+    string(REPLACE " " "\\ " ${_dxfrw_pc_path} "${${_dxfrw_pc_path}}")
+endforeach()
+# FindThreads' flag branch requires -pthread during compilation too. Do not
+# copy a link-only library (such as -lpthread), or invent flags for libc threads.
+set(LIBDXFRW_PC_THREAD_CFLAGS "")
+if(LIBDXFRW_BUILD_LIBRARY AND THREADS_HAVE_PTHREAD_ARG)
+    set(LIBDXFRW_PC_THREAD_CFLAGS "-pthread")
+endif()
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/libdxfrw.pc.in libdxfrw.pc @ONLY)
 
 if(LIBDXFRW_BUILD_LIBRARY)
@@ -762,6 +3389,29 @@ if(LIBDXFRW_BUILD_LIBRARY)
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     )
+
+    # CMake runs ranlib on installed macOS static archives without -D. That
+    # updates the archive index timestamp on every install, so normalize the
+    # installed index after CMake has finished it. Keep --prefix and DESTDIR
+    # evaluation at install time, and do not run ranlib on shared libraries.
+    get_target_property(_dxfrw_library_type dxfrw TYPE)
+    if(APPLE AND _dxfrw_library_type STREQUAL "STATIC_LIBRARY" AND CMAKE_RANLIB)
+        if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+            set(_dxfrw_install_archive_dir "${CMAKE_INSTALL_LIBDIR}")
+        else()
+            set(_dxfrw_install_archive_dir "\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
+        endif()
+        install(CODE "
+            set(_dxfrw_archive \"\$ENV{DESTDIR}${_dxfrw_install_archive_dir}/$<TARGET_FILE_NAME:dxfrw>\")
+            if(EXISTS \"\${_dxfrw_archive}\" AND NOT IS_SYMLINK \"\${_dxfrw_archive}\")
+                execute_process(COMMAND \"${CMAKE_RANLIB}\" -D \"\${_dxfrw_archive}\"
+                                RESULT_VARIABLE _dxfrw_ranlib_result)
+                if(NOT _dxfrw_ranlib_result STREQUAL \"0\")
+                    message(FATAL_ERROR \"Deterministic libdxfrw archive indexing failed: \${_dxfrw_ranlib_result}\")
+                endif()
+            endif()
+        ")
+    endif()
 
     if(LIBDXFRW_INSTALL_DEV)
         install(EXPORT libdxfrw-targets
@@ -790,8 +3440,7 @@ if(LIBDXFRW_BUILD_LIBRARY)
         # The imported public façades still expose these declarations.  Install
         # only the narrow transitive closure; HandleAllocator is now internal and the
         # DataStorage writer enum is declared by the installed foundational header.
-        install(FILES src/intern/dwgutil.h src/intern/dwg_fixed_handles.h
-                      src/intern/dwgbufferw.h src/intern/dwgsafety.h
+        install(FILES ${libdxfrw_transitive_hdrs}
                 DESTINATION ${LIBDXFRW_INSTALL_INCLUDEDIR}/intern)
         install(FILES
                 ${CMAKE_CURRENT_BINARY_DIR}/libdxfrw.pc
@@ -801,6 +3450,7 @@ if(LIBDXFRW_BUILD_LIBRARY)
                 ${CMAKE_CURRENT_BINARY_DIR}/libdxfrwConfig.cmake
                 ${CMAKE_CURRENT_BINARY_DIR}/libdxfrwConfigVersion.cmake
                 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/FindLibdxfrw.cmake
+                ${CMAKE_CURRENT_SOURCE_DIR}/cmake/libdxfrwConanThreads.cmake
                 DESTINATION ${INSTALL_CONFIGDIR}
         )
     endif()
