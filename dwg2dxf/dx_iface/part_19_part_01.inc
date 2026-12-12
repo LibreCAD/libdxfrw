@@ -1,3 +1,443 @@
+dx_iface::BlockRecordMapping dx_iface::mapStandardDwgBlockRecord(
+        const DRW_WritingContext* context, std::uint32_t source,
+        std::uint32_t& output) {
+    output = 0u;
+    if (source == 0u) return BlockRecordMapping::NotBlockRecord;
+    if (cData == nullptr
+        || context->ambiguousSourceHandles.count(source) != 0u)
+        return BlockRecordMapping::Invalid;
+    const DRW_Block_Record* selected = nullptr;
+    for (const DRW_Block_Record& candidate : cData->blockRecords) {
+        if (candidate.handle != source)
+            continue;
+        if (selected != nullptr)
+            return BlockRecordMapping::Invalid;
+        selected = &candidate;
+    }
+    if (selected == nullptr)
+        return BlockRecordMapping::NotBlockRecord;
+    if (selected->name.empty()) return BlockRecordMapping::Invalid;
+    if (asciiIdentifierEquals(selected->name, "*MODEL_SPACE"))
+        output = DRW::DxfModelSpaceBlockRecordHandle;
+    else if (asciiIdentifierEquals(selected->name, "*PAPER_SPACE"))
+        output = DRW::DxfPaperSpaceBlockRecordHandle;
+    else
+        output = dxfW->getBlockRecordHandleToWrite(selected->name);
+    if (output == 0u || output == DRW::NoHandle)
+        return BlockRecordMapping::Invalid;
+    for (const auto* aliases : {
+            &context->sourceHandleToWrittenTableMap,
+            &context->sourceHandleToWrittenObjectMap,
+            &context->sourceHandleToMintedMap}) {
+        const auto alias = aliases->find(source);
+        if (alias != aliases->end() && alias->second != output)
+            return BlockRecordMapping::Invalid;
+    }
+    return BlockRecordMapping::Mapped;
+}
+
+bool dx_iface::mapStandardDwgOutputHandle(
+        const DRW_WritingContext* context, std::uint32_t source,
+        std::uint32_t& output) {
+    const auto mapBlockRecord = [this, context](std::uint32_t source,
+                                                 std::uint32_t& output) {
+        return mapStandardDwgBlockRecord(context, source, output);
+    };
+    const auto mapCapturedCellStyleMap = [this, context](
+            std::uint32_t source, std::uint32_t& output) {
+        output = 0u;
+        if (cData == nullptr || dxfW == nullptr
+            || cData->sourceFormat != dx_source_format::DWG
+            || (cData->sourceVersion != DRW::AC1021
+                && cData->sourceVersion != DRW::AC1024)
+            || source == 0u || source == DRW::NoHandle
+            || cData->importGeneration == 0u)
+            return false;
+        const dx_data::StandardDwgFrameKey key{
+            cData->importGeneration, source};
+        const auto rawFrame = cData->m_opaqueDwgSourceFrames.find(key);
+        if (rawFrame == cData->m_opaqueDwgSourceFrames.end()
+            || rawFrame->second.m_handle != source
+            || !asciiIdentifierEquals(
+                rawFrame->second.m_recordName, "CELLSTYLEMAP")
+            || rawFrame->second.m_className != "AcDbCellStyleMap"
+            || !rawFrame->second.m_isCustomClass
+            || rawFrame->second.m_version != cData->sourceVersion
+            || !rawFrame->second.m_typedPayloadValidated)
+            return false;
+        const DRW_CellStyleMap* cellStyleMap = nullptr;
+        std::size_t cellStyleMapMatches = 0u;
+        for (const DRW_CellStyleMap& candidate : cData->cellStyleMaps) {
+            if (candidate.handle != source)
+                continue;
+            cellStyleMap = &candidate;
+            ++cellStyleMapMatches;
+        }
+        const DRW_Dictionary* ownerDictionary = nullptr;
+        std::size_t ownerDictionaryMatches = 0u;
+        if (cellStyleMap != nullptr) {
+            for (const DRW_Dictionary& candidate : cData->dictionaries) {
+                if (candidate.handle != cellStyleMap->parentHandle)
+                    continue;
+                ownerDictionary = &candidate;
+                ++ownerDictionaryMatches;
+            }
+        }
+        const DRW_TableStyle* ownerStyle = nullptr;
+        std::size_t ownerStyleMatches = 0u;
+        if (ownerDictionary != nullptr) {
+            for (const DRW_TableStyle& candidate : cData->tableStyles) {
+                if (candidate.handle != ownerDictionary->parentHandle)
+                    continue;
+                ownerStyle = &candidate;
+                ++ownerStyleMatches;
+            }
+        }
+        if (cellStyleMapMatches != 1u || ownerDictionaryMatches != 1u
+            || ownerStyleMatches != 1u || cellStyleMap == nullptr
+            || ownerDictionary == nullptr || ownerStyle == nullptr)
+            return false;
+        const auto ownerRaw = cData->m_opaqueDwgSourceFrames.find(
+            {key.first, ownerStyle->handle});
+        const auto styleMinted = context->sourceHandleToMintedMap.find(
+            ownerStyle->handle);
+        const auto mapMinted = context->sourceHandleToMintedMap.find(source);
+        if (ownerRaw == cData->m_opaqueDwgSourceFrames.end()
+            || !asciiIdentifierEquals(ownerRaw->second.m_recordName,
+                "TABLESTYLE")
+            || ownerRaw->second.m_className != "AcDbTableStyle"
+            || !ownerRaw->second.m_typedPayloadValidated
+            || styleMinted == context->sourceHandleToMintedMap.end()
+            || mapMinted == context->sourceHandleToMintedMap.end()
+            || styleMinted->second == 0u
+            || styleMinted->second == DRW::NoHandle
+            || mapMinted->second == 0u
+            || mapMinted->second == DRW::NoHandle)
+            return false;
+        for (const auto* aliases : {
+                &context->sourceHandleToWrittenTableMap,
+                &context->sourceHandleToWrittenObjectMap}) {
+            const auto alias = aliases->find(source);
+            if (alias != aliases->end()
+                && alias->second != mapMinted->second)
+                return false;
+        }
+        const bool exactMembership = ownerStyle->xDictHandle != 0u
+            && ownerStyle->xDictHandle == ownerDictionary->handle
+            && ownerDictionary->hasCompleteDwgEntries()
+            && std::count_if(ownerDictionary->m_entries.begin(),
+                ownerDictionary->m_entries.end(), [source](
+                    const DRW_Dictionary::Entry& entry) {
+                        return asciiIdentifierEquals(entry.m_name,
+                            "ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP")
+                            && entry.m_handle == source;
+                    }) == 1;
+        const std::uint32_t emittedOwner = dxfW->remapHandle(
+            ownerDictionary->handle);
+        if (!exactMembership || emittedOwner == 0u
+            || emittedOwner == DRW::NoHandle
+            || dxfW->dxfWriteRecordHandleCount(emittedOwner) != 1u
+            || !dxfW->dxfWriteRecordHasIdentity(
+                emittedOwner, "DICTIONARY", "OBJECTS")
+            || dxfW->dxfWriteRecordHandleCount(styleMinted->second) != 1u
+            || !dxfW->dxfWriteRecordHasIdentity(
+                styleMinted->second, "TABLESTYLE", "OBJECTS")
+            || dxfW->dxfWriteRecordHandleCount(mapMinted->second) != 1u
+            || !dxfW->dxfWriteRecordHasIdentity(
+                mapMinted->second, "CELLSTYLEMAP", "OBJECTS")
+            || !dxfW->dxfWriteRecordHasOwner(
+                mapMinted->second, emittedOwner))
+            return false;
+        output = mapMinted->second;
+        return true;
+    };
+    const auto map = [this, context, &mapBlockRecord,
+                      &mapCapturedCellStyleMap](
+            std::uint32_t source, std::uint32_t& output) {
+        output = 0u;
+        if (source == 0u) return true;
+        if (context->ambiguousSourceHandles.count(source) != 0u)
+            return false;
+        // BLOCK_RECORD table entries are mapped by their source names,
+        // not by the generic object/table handle aliases. In particular,
+        // model/paper space use canonical DXF handles.
+        const auto blockRecord = mapBlockRecord(source, output);
+        if (blockRecord == BlockRecordMapping::Mapped) return true;
+        if (blockRecord == BlockRecordMapping::Invalid) return false;
+        if (mapCapturedCellStyleMap(source, output)) return true;
+        const auto& layerControl = m_standardDwgLayerControlOutputProof;
+        if (layerControl.inspected
+            && source == layerControl.sourceControl) {
+            if (!layerControl.matched || layerControl.generation == 0u
+                || layerControl.emittedTable != 2u) return false;
+            output = layerControl.emittedTable;
+            return true;
+        }
+        output = dxfW->dxfWriteEmittedSourceTableHandle(source);
+        if (output != 0u) return true;
+        unsigned bindings = 0u;
+        const auto find = [&](const auto& table) {
+            const auto found = table.find(source);
+            if (found != table.end()) { output = found->second; ++bindings; }
+        };
+        find(context->sourceHandleToWrittenObjectMap);
+        find(context->sourceHandleToWrittenTableMap);
+        if (context->writtenSourceEntityHandles.count(source) != 0u)
+            find(context->sourceHandleToMintedMap);
+        if (bindings == 1u && output != 0u)
+            return true;
+
+        // A physical standard TABLESTYLE frame may be emitted through a
+        // typed OBJECTS writer with a minted handle that is not published
+        // in the generic object map. Admit that one edge only when the
+        // captured raw frame, typed source model and
+        // staged TABLESTYLE record all identify the same source object.
+        const dx_data::StandardDwgFrameKey key{
+            cData != nullptr ? cData->importGeneration : 0u, source};
+        const auto rawFrame = cData != nullptr
+            ? cData->m_opaqueDwgSourceFrames.find(key)
+            : decltype(cData->m_opaqueDwgSourceFrames.find(key)){};
+        if (bindings == 0u && cData != nullptr && dxfW != nullptr
+            && cData->sourceFormat == dx_source_format::DWG
+            && (cData->sourceVersion == DRW::AC1021
+                || cData->sourceVersion == DRW::AC1024)
+            && key.first != 0u
+            && rawFrame != cData->m_opaqueDwgSourceFrames.end()
+            && rawFrame->second.m_handle == source
+            && rawFrame->second.m_recordName == "TABLESTYLE"
+            && rawFrame->second.m_className == "AcDbTableStyle"
+            && rawFrame->second.m_isCustomClass
+            && rawFrame->second.m_version == cData->sourceVersion
+            && rawFrame->second.m_typedPayloadValidated) {
+            const DRW_TableStyle* current = nullptr;
+            std::size_t currentMatches = 0u;
+            for (const DRW_TableStyle& candidate : cData->tableStyles) {
+                if (candidate.handle != source)
+                    continue;
+                current = &candidate;
+                ++currentMatches;
+            }
+            const auto minted = context->sourceHandleToMintedMap.find(source);
+            std::uint32_t emittedOwner = 0u;
+            const std::uint32_t candidateHandle =
+                minted != context->sourceHandleToMintedMap.end()
+                    ? minted->second : 0u;
+            bool aliasesAgree = candidateHandle != 0u
+                && candidateHandle != DRW::NoHandle;
+            for (const auto* aliases : {
+                    &context->sourceHandleToWrittenTableMap,
+                    &context->sourceHandleToWrittenObjectMap}) {
+                const auto alias = aliases->find(source);
+                if (alias != aliases->end()
+                    && alias->second != candidateHandle)
+                    aliasesAgree = false;
+            }
+            const DRW_Dictionary* owner = nullptr;
+            std::size_t ownerMatches = 0u;
+            if (current != nullptr) {
+                for (const DRW_Dictionary& dictionary : cData->dictionaries) {
+                    if (dictionary.handle != current->parentHandle)
+                        continue;
+                    owner = &dictionary;
+                    ++ownerMatches;
+                }
+            }
+            const bool uniqueSourceMembership = current != nullptr
+                && ownerMatches == 1u && owner != nullptr
+                && owner->hasCompleteDwgEntries()
+                && std::count_if(owner->m_entries.begin(), owner->m_entries.end(),
+                    [source](const DRW_Dictionary::Entry& entry) {
+                        return entry.m_name == "Standard"
+                            && entry.m_handle == source;
+                    }) == 1
+                && cData->hasNamedObjectDictionary
+                && cData->namedObjectDictionary.hasCompleteDwgEntries()
+                && std::count_if(
+                    cData->namedObjectDictionary.m_entries.begin(),
+                    cData->namedObjectDictionary.m_entries.end(),
+                    [owner](const DRW_Dictionary::Entry& entry) {
+                        return asciiIdentifierEquals(
+                                   entry.m_name, "ACAD_TABLESTYLE")
+                            && entry.m_handle == owner->handle;
+                    }) == 1;
+            if (currentMatches == 1u && current != nullptr
+                && uniqueSourceMembership && aliasesAgree) {
+                emittedOwner = dxfW->remapHandle(
+                    static_cast<std::uint32_t>(current->parentHandle));
+                if (emittedOwner != 0u
+                    && emittedOwner != DRW::NoHandle
+                    && dxfW->dxfWriteRecordHandleCount(emittedOwner) == 1u
+                    && dxfW->dxfWriteRecordHasIdentity(
+                        emittedOwner, "DICTIONARY", "OBJECTS")
+                    && dxfW->dxfWriteRecordHandleCount(candidateHandle) == 1u
+                    && dxfW->dxfWriteRecordHasIdentity(
+                        candidateHandle, "TABLESTYLE", "OBJECTS")
+                    && dxfW->dxfWriteRecordHasOwner(
+                        candidateHandle, emittedOwner)) {
+                    output = candidateHandle;
+                    return true;
+                }
+            }
+        }
+
+        // A validated DWG SCALE snapshot is emitted as a custom OBJECTS
+        // record; its identity is not always present in the generic table
+        // aliases. Reuse that completed SCALE source/output proof when
+        // translating a typed XRECORD handle value.
+        const auto scale = m_dwgScaleOutputSources.find(source);
+        if (scale != m_dwgScaleOutputSources.end()
+            && m_dwgScalesInspected && hasUnchangedDwgScales()) {
+            const std::uint32_t emitted = dxfW->remapHandle(source);
+            const std::uint32_t emittedOwner = dxfW->remapHandle(
+                scale->second.model.parentHandle);
+            if (emitted != 0u && emitted != DRW::NoHandle
+                && emittedOwner != 0u && emittedOwner != DRW::NoHandle
+                && dxfW->dxfWriteRecordHandleCount(emitted) == 1u
+                && dxfW->dxfWriteRecordHasIdentity(
+                    emitted, "SCALE", "OBJECTS")
+                && dxfW->dxfWriteRecordHasOwner(emitted, emittedOwner)) {
+                output = emitted;
+                return true;
+            }
+        }
+
+        // The bounded DWG TABLESTYLE writer deliberately does not publish
+        // a generic source-object binding. It can still own a source
+        // DICTIONARY. Admit that dependency only after the TABLESTYLE
+        // inspector authenticated the family and staged identity.
+        const auto tableStyle = m_dwgTableStyleOutputSources.find(source);
+        if (bindings == 0u
+            && tableStyle != m_dwgTableStyleOutputSources.end()
+            && m_dwgTableStylesInspected
+            && hasUnchangedDwgTableStyleOutputSources()) {
+            output = dxfW->remapHandle(source);
+            bool bound = output != source;
+            for (const auto* aliases : {
+                    &context->sourceHandleToWrittenTableMap,
+                    &context->sourceHandleToWrittenObjectMap,
+                    &context->sourceHandleToMintedMap}) {
+                const auto alias = aliases->find(source);
+                if (alias == aliases->end())
+                    continue;
+                if (bound && output != alias->second)
+                    return false;
+                output = alias->second;
+                bound = true;
+            }
+            if (bound && output != 0u && output != DRW::NoHandle
+                && dxfW->dxfWriteRecordHandleCount(output) == 1u
+                && dxfW->dxfWriteRecordHasIdentity(
+                    output, "TABLESTYLE", "OBJECTS"))
+                return true;
+        }
+        return false;
+    };
+    return map(source, output);
+}
+
+bool dx_iface::isStandardDwgAseHierarchyIndexCache(
+        const DRW_XRecord& source) {
+    if (cData == nullptr
+        || cData->sourceFormat != dx_source_format::DWG
+        || cData->sourceVersion != DRW::AC1024
+        || !cData->hasNamedObjectDictionary
+        || source.handle == 0u || source.handle == DRW::NoHandle
+        || source.tType != DRW::XRECORD
+        || source.m_cloning != 1
+        || !source.m_values.empty()
+        || source.m_dataEntries.size() != 36u
+        || source.m_handleValues.size() != 36u
+        || source.m_rawDataValid
+        || source.hasDwgRawDataSourceRecord()
+        || !source.hasExactDxfCoordinateTuples()
+        || !source.name.empty() || source.flags != 0
+        || source.xDictHandle != 0u || !source.appData.empty()
+        || !source.extData.empty()
+        || source.reactorHandles.size() != 1u
+        || source.parentHandle == 0u
+        || source.parentHandle == DRW::NoHandle
+        || source.reactorHandles.front() != source.parentHandle
+        || std::find(m_extensionXRecordHandles.begin(),
+                     m_extensionXRecordHandles.end(), source.handle)
+            == m_extensionXRecordHandles.end())
+        return false;
+
+    const DRW_Dictionary* owner = nullptr;
+    std::size_t ownerCount = 0u;
+    for (const DRW_Dictionary& candidate : cData->dictionaries) {
+        if (candidate.handle != source.parentHandle)
+            continue;
+        owner = &candidate;
+        ++ownerCount;
+    }
+    if (ownerCount != 1u || owner == nullptr
+        || owner->parentHandle
+            != cData->namedObjectDictionary.handle
+        || !owner->hasCompleteDwgEntries()
+        || !owner->hasCompleteDxfEntries()
+        || owner->m_entries.size() != 1u
+        || std::find(m_extensionDictionaryHandles.begin(),
+                     m_extensionDictionaryHandles.end(), owner->handle)
+            == m_extensionDictionaryHandles.end())
+        return false;
+
+    const auto cacheEntry = std::find_if(
+        owner->m_entries.begin(), owner->m_entries.end(),
+        [&source](const DRW_Dictionary::Entry& entry) {
+            return asciiIdentifierEquals(
+                       entry.m_name,
+                       "ASEBLOCKHIERARCHYINDEXRECORD")
+                && entry.m_handle == source.handle;
+        });
+    const auto rootEntry = std::find_if(
+        cData->namedObjectDictionary.m_entries.begin(),
+        cData->namedObjectDictionary.m_entries.end(),
+        [owner](const DRW_Dictionary::Entry& entry) {
+            return asciiIdentifierEquals(
+                       entry.m_name, "ASE_INDEX_DICTIONARY")
+                && entry.m_handle == owner->handle;
+        });
+    if (cacheEntry == owner->m_entries.end()
+        || std::count_if(owner->m_entries.begin(),
+            owner->m_entries.end(), [&source](
+                    const DRW_Dictionary::Entry& entry) {
+                return entry.m_handle == source.handle;
+            }) != 1
+        || rootEntry
+            == cData->namedObjectDictionary.m_entries.end()
+        || std::count_if(
+            cData->namedObjectDictionary.m_entries.begin(),
+            cData->namedObjectDictionary.m_entries.end(),
+            [owner](const DRW_Dictionary::Entry& entry) {
+                return entry.m_handle == owner->handle;
+            }) != 1)
+        return false;
+
+    std::unordered_set<std::uint32_t> danglingTargets;
+    danglingTargets.reserve(source.m_dataEntries.size());
+    for (std::size_t index = 0u;
+         index < source.m_dataEntries.size(); ++index) {
+        const DRW_Variant& payload = source.m_dataEntries[index];
+        std::uint64_t target = 0u;
+        const bool payloadCode = payload.code() == 330;
+        const bool payloadHandle =
+            dx_standard_output::handleValue(payload, target);
+        const bool payloadTarget = target != 0u
+            && target != DRW::NoHandle
+            && target <= (std::numeric_limits<std::uint32_t>::max)();
+        const bool compatibilityMatches =
+            source.m_handleValues[index].first == 330
+            && source.m_handleValues[index].second == target;
+        const bool uniqueTarget = payloadTarget
+            && danglingTargets.insert(
+                static_cast<std::uint32_t>(target)).second;
+        if (!payloadCode || !payloadHandle || !payloadTarget
+            || !compatibilityMatches || !uniqueTarget)
+            return false;
+    }
+    return true;
+}
+
 
 bool dx_iface::inspectStandardDwgOutput(const dxfRW::DxfObjectsWriteView& view) noexcept {
     if (cData == nullptr || dxfW == nullptr || m_standardDwgOutputInspected) return false;
@@ -15,434 +455,17 @@ bool dx_iface::inspectStandardDwgOutput(const dxfRW::DxfObjectsWriteView& view) 
                     return row.second.ownerDictionary.handle == handle;
                 });
         };
-        enum class BlockRecordMapping { NotBlockRecord, Mapped, Invalid };
         const auto mapBlockRecord = [this, context](std::uint32_t source,
-                                                     std::uint32_t& output)
-                -> BlockRecordMapping {
-            output = 0u;
-            if (source == 0u) return BlockRecordMapping::NotBlockRecord;
-            if (cData == nullptr
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return BlockRecordMapping::Invalid;
-            const DRW_Block_Record* selected = nullptr;
-            for (const DRW_Block_Record& candidate : cData->blockRecords) {
-                if (candidate.handle != source)
-                    continue;
-                if (selected != nullptr)
-                    return BlockRecordMapping::Invalid;
-                selected = &candidate;
-            }
-            if (selected == nullptr)
-                return BlockRecordMapping::NotBlockRecord;
-            if (selected->name.empty()) return BlockRecordMapping::Invalid;
-            if (asciiIdentifierEquals(selected->name, "*MODEL_SPACE"))
-                output = DRW::DxfModelSpaceBlockRecordHandle;
-            else if (asciiIdentifierEquals(selected->name, "*PAPER_SPACE"))
-                output = DRW::DxfPaperSpaceBlockRecordHandle;
-            else
-                output = dxfW->getBlockRecordHandleToWrite(selected->name);
-            if (output == 0u || output == DRW::NoHandle)
-                return BlockRecordMapping::Invalid;
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap,
-                    &context->sourceHandleToMintedMap}) {
-                const auto alias = aliases->find(source);
-                if (alias != aliases->end() && alias->second != output)
-                    return BlockRecordMapping::Invalid;
-            }
-            return BlockRecordMapping::Mapped;
+                                                     std::uint32_t& output) {
+            return mapStandardDwgBlockRecord(context, source, output);
         };
-        const auto mapCapturedCellStyleMap = [this, context](
-                std::uint32_t source, std::uint32_t& output) {
-            output = 0u;
-            if (cData == nullptr || dxfW == nullptr
-                || cData->sourceFormat != dx_source_format::DWG
-                || (cData->sourceVersion != DRW::AC1021
-                    && cData->sourceVersion != DRW::AC1024)
-                || source == 0u || source == DRW::NoHandle
-                || cData->importGeneration == 0u)
-                return false;
-            const dx_data::StandardDwgFrameKey key{
-                cData->importGeneration, source};
-            const auto rawFrame = cData->m_opaqueDwgSourceFrames.find(key);
-            if (rawFrame == cData->m_opaqueDwgSourceFrames.end()
-                || rawFrame->second.m_handle != source
-                || !asciiIdentifierEquals(
-                    rawFrame->second.m_recordName, "CELLSTYLEMAP")
-                || rawFrame->second.m_className != "AcDbCellStyleMap"
-                || !rawFrame->second.m_isCustomClass
-                || rawFrame->second.m_version != cData->sourceVersion
-                || !rawFrame->second.m_typedPayloadValidated)
-                return false;
-            const DRW_CellStyleMap* cellStyleMap = nullptr;
-            std::size_t cellStyleMapMatches = 0u;
-            for (const DRW_CellStyleMap& candidate : cData->cellStyleMaps) {
-                if (candidate.handle != source)
-                    continue;
-                cellStyleMap = &candidate;
-                ++cellStyleMapMatches;
-            }
-            const DRW_Dictionary* ownerDictionary = nullptr;
-            std::size_t ownerDictionaryMatches = 0u;
-            if (cellStyleMap != nullptr) {
-                for (const DRW_Dictionary& candidate : cData->dictionaries) {
-                    if (candidate.handle != cellStyleMap->parentHandle)
-                        continue;
-                    ownerDictionary = &candidate;
-                    ++ownerDictionaryMatches;
-                }
-            }
-            const DRW_TableStyle* ownerStyle = nullptr;
-            std::size_t ownerStyleMatches = 0u;
-            if (ownerDictionary != nullptr) {
-                for (const DRW_TableStyle& candidate : cData->tableStyles) {
-                    if (candidate.handle != ownerDictionary->parentHandle)
-                        continue;
-                    ownerStyle = &candidate;
-                    ++ownerStyleMatches;
-                }
-            }
-            if (cellStyleMapMatches != 1u || ownerDictionaryMatches != 1u
-                || ownerStyleMatches != 1u || cellStyleMap == nullptr
-                || ownerDictionary == nullptr || ownerStyle == nullptr)
-                return false;
-            const auto ownerRaw = cData->m_opaqueDwgSourceFrames.find(
-                {key.first, ownerStyle->handle});
-            const auto styleMinted = context->sourceHandleToMintedMap.find(
-                ownerStyle->handle);
-            const auto mapMinted = context->sourceHandleToMintedMap.find(source);
-            if (ownerRaw == cData->m_opaqueDwgSourceFrames.end()
-                || !asciiIdentifierEquals(ownerRaw->second.m_recordName,
-                    "TABLESTYLE")
-                || ownerRaw->second.m_className != "AcDbTableStyle"
-                || !ownerRaw->second.m_typedPayloadValidated
-                || styleMinted == context->sourceHandleToMintedMap.end()
-                || mapMinted == context->sourceHandleToMintedMap.end()
-                || styleMinted->second == 0u
-                || styleMinted->second == DRW::NoHandle
-                || mapMinted->second == 0u
-                || mapMinted->second == DRW::NoHandle)
-                return false;
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap}) {
-                const auto alias = aliases->find(source);
-                if (alias != aliases->end()
-                    && alias->second != mapMinted->second)
-                    return false;
-            }
-            const bool exactMembership = ownerStyle->xDictHandle != 0u
-                && ownerStyle->xDictHandle == ownerDictionary->handle
-                && ownerDictionary->hasCompleteDwgEntries()
-                && std::count_if(ownerDictionary->m_entries.begin(),
-                    ownerDictionary->m_entries.end(), [source](
-                        const DRW_Dictionary::Entry& entry) {
-                            return asciiIdentifierEquals(entry.m_name,
-                                "ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP")
-                                && entry.m_handle == source;
-                        }) == 1;
-            const std::uint32_t emittedOwner = dxfW->remapHandle(
-                ownerDictionary->handle);
-            if (!exactMembership || emittedOwner == 0u
-                || emittedOwner == DRW::NoHandle
-                || dxfW->dxfWriteRecordHandleCount(emittedOwner) != 1u
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    emittedOwner, "DICTIONARY", "OBJECTS")
-                || dxfW->dxfWriteRecordHandleCount(styleMinted->second) != 1u
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    styleMinted->second, "TABLESTYLE", "OBJECTS")
-                || dxfW->dxfWriteRecordHandleCount(mapMinted->second) != 1u
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    mapMinted->second, "CELLSTYLEMAP", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(
-                    mapMinted->second, emittedOwner))
-                return false;
-            output = mapMinted->second;
-            return true;
-        };
-        const auto map = [this, context, &mapBlockRecord,
-                          &mapCapturedCellStyleMap](
-                std::uint32_t source, std::uint32_t& output) {
-            output = 0u;
-            if (source == 0u) return true;
-            if (context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            // BLOCK_RECORD table entries are mapped by their source names,
-            // not by the generic object/table handle aliases. In particular,
-            // model/paper space use canonical DXF handles.
-            const auto blockRecord = mapBlockRecord(source, output);
-            if (blockRecord == BlockRecordMapping::Mapped) return true;
-            if (blockRecord == BlockRecordMapping::Invalid) return false;
-            if (mapCapturedCellStyleMap(source, output)) return true;
-            const auto& layerControl = m_standardDwgLayerControlOutputProof;
-            if (layerControl.inspected
-                && source == layerControl.sourceControl) {
-                if (!layerControl.matched || layerControl.generation == 0u
-                    || layerControl.emittedTable != 2u) return false;
-                output = layerControl.emittedTable;
-                return true;
-            }
-            output = dxfW->dxfWriteEmittedSourceTableHandle(source);
-            if (output != 0u) return true;
-            unsigned bindings = 0u;
-            const auto find = [&](const auto& table) {
-                const auto found = table.find(source);
-                if (found != table.end()) { output = found->second; ++bindings; }
-            };
-            find(context->sourceHandleToWrittenObjectMap);
-            find(context->sourceHandleToWrittenTableMap);
-            if (context->writtenSourceEntityHandles.count(source) != 0u)
-                find(context->sourceHandleToMintedMap);
-            if (bindings == 1u && output != 0u)
-                return true;
-
-            // A physical standard TABLESTYLE frame may be emitted through a
-            // typed OBJECTS writer with a minted handle that is not published
-            // in the generic object map. Admit that one edge only when the
-            // captured raw frame, typed source model and
-            // staged TABLESTYLE record all identify the same source object.
-            const dx_data::StandardDwgFrameKey key{
-                cData != nullptr ? cData->importGeneration : 0u, source};
-            const auto rawFrame = cData != nullptr
-                ? cData->m_opaqueDwgSourceFrames.find(key)
-                : decltype(cData->m_opaqueDwgSourceFrames.find(key)){};
-            if (bindings == 0u && cData != nullptr && dxfW != nullptr
-                && cData->sourceFormat == dx_source_format::DWG
-                && (cData->sourceVersion == DRW::AC1021
-                    || cData->sourceVersion == DRW::AC1024)
-                && key.first != 0u
-                && rawFrame != cData->m_opaqueDwgSourceFrames.end()
-                && rawFrame->second.m_handle == source
-                && rawFrame->second.m_recordName == "TABLESTYLE"
-                && rawFrame->second.m_className == "AcDbTableStyle"
-                && rawFrame->second.m_isCustomClass
-                && rawFrame->second.m_version == cData->sourceVersion
-                && rawFrame->second.m_typedPayloadValidated) {
-                const DRW_TableStyle* current = nullptr;
-                std::size_t currentMatches = 0u;
-                for (const DRW_TableStyle& candidate : cData->tableStyles) {
-                    if (candidate.handle != source)
-                        continue;
-                    current = &candidate;
-                    ++currentMatches;
-                }
-                const auto minted = context->sourceHandleToMintedMap.find(source);
-                std::uint32_t emittedOwner = 0u;
-                const std::uint32_t candidateHandle =
-                    minted != context->sourceHandleToMintedMap.end()
-                        ? minted->second : 0u;
-                bool aliasesAgree = candidateHandle != 0u
-                    && candidateHandle != DRW::NoHandle;
-                for (const auto* aliases : {
-                        &context->sourceHandleToWrittenTableMap,
-                        &context->sourceHandleToWrittenObjectMap}) {
-                    const auto alias = aliases->find(source);
-                    if (alias != aliases->end()
-                        && alias->second != candidateHandle)
-                        aliasesAgree = false;
-                }
-                const DRW_Dictionary* owner = nullptr;
-                std::size_t ownerMatches = 0u;
-                if (current != nullptr) {
-                    for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                        if (dictionary.handle != current->parentHandle)
-                            continue;
-                        owner = &dictionary;
-                        ++ownerMatches;
-                    }
-                }
-                const bool uniqueSourceMembership = current != nullptr
-                    && ownerMatches == 1u && owner != nullptr
-                    && owner->hasCompleteDwgEntries()
-                    && std::count_if(owner->m_entries.begin(), owner->m_entries.end(),
-                        [source](const DRW_Dictionary::Entry& entry) {
-                            return entry.m_name == "Standard"
-                                && entry.m_handle == source;
-                        }) == 1
-                    && cData->hasNamedObjectDictionary
-                    && cData->namedObjectDictionary.hasCompleteDwgEntries()
-                    && std::count_if(
-                        cData->namedObjectDictionary.m_entries.begin(),
-                        cData->namedObjectDictionary.m_entries.end(),
-                        [owner](const DRW_Dictionary::Entry& entry) {
-                            return asciiIdentifierEquals(
-                                       entry.m_name, "ACAD_TABLESTYLE")
-                                && entry.m_handle == owner->handle;
-                        }) == 1;
-                if (currentMatches == 1u && current != nullptr
-                    && uniqueSourceMembership && aliasesAgree) {
-                    emittedOwner = dxfW->remapHandle(
-                        static_cast<std::uint32_t>(current->parentHandle));
-                    if (emittedOwner != 0u
-                        && emittedOwner != DRW::NoHandle
-                        && dxfW->dxfWriteRecordHandleCount(emittedOwner) == 1u
-                        && dxfW->dxfWriteRecordHasIdentity(
-                            emittedOwner, "DICTIONARY", "OBJECTS")
-                        && dxfW->dxfWriteRecordHandleCount(candidateHandle) == 1u
-                        && dxfW->dxfWriteRecordHasIdentity(
-                            candidateHandle, "TABLESTYLE", "OBJECTS")
-                        && dxfW->dxfWriteRecordHasOwner(
-                            candidateHandle, emittedOwner)) {
-                        output = candidateHandle;
-                        return true;
-                    }
-                }
-            }
-
-            // A validated DWG SCALE snapshot is emitted as a custom OBJECTS
-            // record; its identity is not always present in the generic table
-            // aliases. Reuse that completed SCALE source/output proof when
-            // translating a typed XRECORD handle value.
-            const auto scale = m_dwgScaleOutputSources.find(source);
-            if (scale != m_dwgScaleOutputSources.end()
-                && m_dwgScalesInspected && hasUnchangedDwgScales()) {
-                const std::uint32_t emitted = dxfW->remapHandle(source);
-                const std::uint32_t emittedOwner = dxfW->remapHandle(
-                    scale->second.model.parentHandle);
-                if (emitted != 0u && emitted != DRW::NoHandle
-                    && emittedOwner != 0u && emittedOwner != DRW::NoHandle
-                    && dxfW->dxfWriteRecordHandleCount(emitted) == 1u
-                    && dxfW->dxfWriteRecordHasIdentity(
-                        emitted, "SCALE", "OBJECTS")
-                    && dxfW->dxfWriteRecordHasOwner(emitted, emittedOwner)) {
-                    output = emitted;
-                    return true;
-                }
-            }
-
-            // The bounded DWG TABLESTYLE writer deliberately does not publish
-            // a generic source-object binding. It can still own a source
-            // DICTIONARY. Admit that dependency only after the TABLESTYLE
-            // inspector authenticated the family and staged identity.
-            const auto tableStyle = m_dwgTableStyleOutputSources.find(source);
-            if (bindings == 0u
-                && tableStyle != m_dwgTableStyleOutputSources.end()
-                && m_dwgTableStylesInspected
-                && hasUnchangedDwgTableStyleOutputSources()) {
-                output = dxfW->remapHandle(source);
-                bool bound = output != source;
-                for (const auto* aliases : {
-                        &context->sourceHandleToWrittenTableMap,
-                        &context->sourceHandleToWrittenObjectMap,
-                        &context->sourceHandleToMintedMap}) {
-                    const auto alias = aliases->find(source);
-                    if (alias == aliases->end())
-                        continue;
-                    if (bound && output != alias->second)
-                        return false;
-                    output = alias->second;
-                    bound = true;
-                }
-                if (bound && output != 0u && output != DRW::NoHandle
-                    && dxfW->dxfWriteRecordHandleCount(output) == 1u
-                    && dxfW->dxfWriteRecordHasIdentity(
-                        output, "TABLESTYLE", "OBJECTS"))
-                    return true;
-            }
-            return false;
+        const auto map = [this, context](std::uint32_t source,
+                                          std::uint32_t& output) {
+            return mapStandardDwgOutputHandle(context, source, output);
         };
         const auto isAseHierarchyIndexCache = [this](
                 const DRW_XRecord& source) {
-            if (cData == nullptr
-                || cData->sourceFormat != dx_source_format::DWG
-                || cData->sourceVersion != DRW::AC1024
-                || !cData->hasNamedObjectDictionary
-                || source.handle == 0u || source.handle == DRW::NoHandle
-                || source.tType != DRW::XRECORD
-                || source.m_cloning != 1
-                || !source.m_values.empty()
-                || source.m_dataEntries.size() != 36u
-                || source.m_handleValues.size() != 36u
-                || source.m_rawDataValid
-                || source.hasDwgRawDataSourceRecord()
-                || !source.hasExactDxfCoordinateTuples()
-                || !source.name.empty() || source.flags != 0
-                || source.xDictHandle != 0u || !source.appData.empty()
-                || !source.extData.empty()
-                || source.reactorHandles.size() != 1u
-                || source.parentHandle == 0u
-                || source.parentHandle == DRW::NoHandle
-                || source.reactorHandles.front() != source.parentHandle
-                || std::find(m_extensionXRecordHandles.begin(),
-                             m_extensionXRecordHandles.end(), source.handle)
-                    == m_extensionXRecordHandles.end())
-                return false;
-
-            const DRW_Dictionary* owner = nullptr;
-            std::size_t ownerCount = 0u;
-            for (const DRW_Dictionary& candidate : cData->dictionaries) {
-                if (candidate.handle != source.parentHandle)
-                    continue;
-                owner = &candidate;
-                ++ownerCount;
-            }
-            if (ownerCount != 1u || owner == nullptr
-                || owner->parentHandle
-                    != cData->namedObjectDictionary.handle
-                || !owner->hasCompleteDwgEntries()
-                || !owner->hasCompleteDxfEntries()
-                || owner->m_entries.size() != 1u
-                || std::find(m_extensionDictionaryHandles.begin(),
-                             m_extensionDictionaryHandles.end(), owner->handle)
-                    == m_extensionDictionaryHandles.end())
-                return false;
-
-            const auto cacheEntry = std::find_if(
-                owner->m_entries.begin(), owner->m_entries.end(),
-                [&source](const DRW_Dictionary::Entry& entry) {
-                    return asciiIdentifierEquals(
-                               entry.m_name,
-                               "ASEBLOCKHIERARCHYINDEXRECORD")
-                        && entry.m_handle == source.handle;
-                });
-            const auto rootEntry = std::find_if(
-                cData->namedObjectDictionary.m_entries.begin(),
-                cData->namedObjectDictionary.m_entries.end(),
-                [owner](const DRW_Dictionary::Entry& entry) {
-                    return asciiIdentifierEquals(
-                               entry.m_name, "ASE_INDEX_DICTIONARY")
-                        && entry.m_handle == owner->handle;
-                });
-            if (cacheEntry == owner->m_entries.end()
-                || std::count_if(owner->m_entries.begin(),
-                    owner->m_entries.end(), [&source](
-                            const DRW_Dictionary::Entry& entry) {
-                        return entry.m_handle == source.handle;
-                    }) != 1
-                || rootEntry
-                    == cData->namedObjectDictionary.m_entries.end()
-                || std::count_if(
-                    cData->namedObjectDictionary.m_entries.begin(),
-                    cData->namedObjectDictionary.m_entries.end(),
-                    [owner](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_handle == owner->handle;
-                    }) != 1)
-                return false;
-
-            std::unordered_set<std::uint32_t> danglingTargets;
-            danglingTargets.reserve(source.m_dataEntries.size());
-            for (std::size_t index = 0u;
-                 index < source.m_dataEntries.size(); ++index) {
-                const DRW_Variant& payload = source.m_dataEntries[index];
-                std::uint64_t target = 0u;
-                const bool payloadCode = payload.code() == 330;
-                const bool payloadHandle =
-                    dx_standard_output::handleValue(payload, target);
-                const bool payloadTarget = target != 0u
-                    && target != DRW::NoHandle
-                    && target <= (std::numeric_limits<std::uint32_t>::max)();
-                const bool compatibilityMatches =
-                    source.m_handleValues[index].first == 330
-                    && source.m_handleValues[index].second == target;
-                const bool uniqueTarget = payloadTarget
-                    && danglingTargets.insert(
-                        static_cast<std::uint32_t>(target)).second;
-                if (!payloadCode || !payloadHandle || !payloadTarget
-                    || !compatibilityMatches || !uniqueTarget)
-                    return false;
-            }
-            return true;
+            return isStandardDwgAseHierarchyIndexCache(source);
         };
         std::map<std::uint32_t, const dx_data::StandardDwgObjectFrame*> expected;
         for (const auto& source : cData->m_standardDwgObjectFrames) {

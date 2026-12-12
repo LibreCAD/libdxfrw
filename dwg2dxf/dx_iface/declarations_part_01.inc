@@ -654,6 +654,13 @@
         std::string_view section) noexcept;
     bool finalizeRasterOutputProofs() noexcept;
     void resetStandardDwgOutputProofs() noexcept;
+    enum class BlockRecordMapping { NotBlockRecord, Mapped, Invalid };
+    BlockRecordMapping mapStandardDwgBlockRecord(
+        const DRW_WritingContext* context, std::uint32_t source,
+        std::uint32_t& output);
+    bool mapStandardDwgOutputHandle(const DRW_WritingContext* context,
+                                    std::uint32_t source, std::uint32_t& output);
+    bool isStandardDwgAseHierarchyIndexCache(const DRW_XRecord& source);
     bool inspectStandardDwgOutput(const dxfRW::DxfObjectsWriteView& view) noexcept;
     bool inspectDxfSunStudyOutput(const dxfRW::DxfObjectsWriteView& view) noexcept;
     bool hasUnchangedSunStudyOutputGraph() const noexcept;
