@@ -1532,6 +1532,223 @@ bool dx_iface::prepareDxfExportOutputRootProfile(
     return true;
 }
 
+template<typename Report>
+bool dx_iface::stageDxfExportGeoData(
+        DRW::Version v, bool debug, bool requireResolvedOwners,
+        std::map<std::uint32_t,std::uint32_t>& selectedBlockRecordXdicts,
+        const Report& reportPreflightFailure) {
+    if (!prepareDwgGeoDataOutput(debug || requireResolvedOwners)) {
+        reportPreflightFailure(
+            "GEODATA source CLASS, owner, host-block, or body profile");
+        return false;
+    }
+    // The witnessed model-space extension dictionary contains exactly one
+    // ACAD_GEOGRAPHICDATA object; this does not admit arbitrary block graphs.
+    try {
+    for (const DwgGeoDataGraphBinding& graph : m_dwgGeoDataGraphs) {
+        if (v != DRW::AC1027 || !hasUnchangedDwgGeoDataGraphs()) {
+            reportPreflightFailure("GEODATA extension graph target version or source changed");
+            return false;
+        }
+        const auto inserted = selectedBlockRecordXdicts.emplace(
+            graph.host, graph.dictionary);
+        if ((!inserted.second && inserted.first->second != graph.dictionary)
+            || std::find(m_extensionDictionaryHandles.begin(),
+                         m_extensionDictionaryHandles.end(), graph.dictionary)
+                != m_extensionDictionaryHandles.end()) {
+            reportPreflightFailure("GEODATA extension dictionary is already claimed or ambiguous");
+            return false;
+        }
+        m_extensionDictionaryHandles.push_back(graph.dictionary);
+    }
+    } catch (...) {
+        reportPreflightFailure("GEODATA extension graph staging allocation");
+        return false;
+    }
+    return true;
+}
+
+template<typename Report>
+bool dx_iface::stageDxfExportSpatialViewAndBackground(
+        dx_data* cData, DRW::Version v, DxfExportPreflightState& preflightState,
+        std::vector<std::pair<std::string,std::uint32_t>>& backgroundRootEntries,
+        const Report& reportPreflightFailure) {
+    std::vector<std::uint32_t> backgroundDictionaryHandles;
+    std::vector<std::uint32_t> backgroundHandles;
+    if (preflightState.hasAdmittedSpatialFilters) {
+        const auto appendUnique = [](std::vector<std::uint32_t>& target,
+                                    const std::vector<std::uint32_t>& source) {
+            for (const std::uint32_t handle : source) {
+                if (std::find(target.begin(), target.end(), handle)
+                    == target.end())
+                    target.push_back(handle);
+            }
+        };
+        appendUnique(m_extensionDictionaryHandles,
+                     preflightState.spatialFilterDictionaryHandles);
+        appendUnique(m_extensionXRecordHandles,
+                     preflightState.spatialFilterXRecordHandles);
+        m_spatialFilterHandlesToWrite = std::move(preflightState.spatialFilterHandles);
+    }
+    // The validated dictionary and XRECORD closures now live in the adapter's
+    // retained handle lists; these graph-collection buffers are staging only.
+    std::vector<std::uint32_t>().swap(preflightState.spatialFilterDictionaryHandles);
+    std::vector<std::uint32_t>().swap(preflightState.spatialFilterXRecordHandles);
+    if (!captureXrecordWriteSources()) {
+        reportPreflightFailure("selected XRECORD immutable write-source capture failed or exceeded budget");
+        return false;
+    }
+    if (preflightState.validateModelDocViewStyles) {
+        if (m_extensionDetailViewStyleHandles.size()
+                != cData->detailViewStyles.size()
+            || m_extensionSectionViewStyleHandles.size()
+                != cData->sectionViewStyles.size()) {
+            reportPreflightFailure(
+                "ModelDocViewStyle records are not fully reachable from the NOD");
+            return false;
+        }
+        const auto validateStyleDictionary = [this, cData,
+                                               &reportPreflightFailure](
+                const char* rootName, const auto& styles,
+                const auto& otherStyles, const auto& stagedHandles) {
+            if (!validateNamedObjectRootForExport(*cData, rootName, true)) {
+                reportPreflightFailure(
+                    std::string(rootName)
+                    + " root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
+                return false;
+            }
+            const std::string rootKey = layoutSymbolKey(rootName);
+            const DRW_Dictionary::Entry* rootEntry = nullptr;
+            std::size_t rootMatches = 0;
+            for (const DRW_Dictionary::Entry& entry :
+                 cData->namedObjectDictionary.m_entries) {
+                if (layoutSymbolKey(entry.m_name) != rootKey)
+                    continue;
+                rootEntry = &entry;
+                ++rootMatches;
+            }
+            if (rootMatches != 1u || rootEntry == nullptr
+                || rootEntry->m_handle == 0
+                || rootEntry->m_handle == DRW::NoHandle) {
+                reportPreflightFailure(
+                    std::string(rootName)
+                    + " NOD entry is missing, duplicated, or invalid");
+                return false;
+            }
+
+            const DRW_Dictionary* styleDictionary = nullptr;
+            std::size_t dictionaryMatches = 0;
+            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
+                if (dictionary.handle != rootEntry->m_handle)
+                    continue;
+                styleDictionary = &dictionary;
+                ++dictionaryMatches;
+            }
+            const bool completeDictionary = styleDictionary != nullptr
+                && (cData->sourceFormat == dx_source_format::DWG
+                    ? styleDictionary->hasCompleteDwgEntries()
+                    : styleDictionary->hasCompleteDxfEntries());
+            if (dictionaryMatches != 1u || styleDictionary == nullptr
+                || !completeDictionary
+                || styleDictionary->parentHandle
+                    != cData->namedObjectDictionary.handle
+                || std::count(m_extensionDictionaryHandles.begin(),
+                              m_extensionDictionaryHandles.end(),
+                              rootEntry->m_handle) != 1) {
+                reportPreflightFailure(
+                    std::string(rootName)
+                    + " NOD entry does not identify one rooted DICTIONARY");
+                return false;
+            }
+
+            std::unordered_map<std::uint32_t, std::size_t> childOccurrences;
+            childOccurrences.reserve(styles.size());
+            for (const auto& style : styles) {
+                if (style.handle == 0 || style.handle == DRW::NoHandle
+                    || style.parentHandle != styleDictionary->handle
+                    || std::count(stagedHandles.begin(), stagedHandles.end(),
+                                  style.handle) != 1
+                    || !childOccurrences.emplace(style.handle, 0u).second) {
+                    reportPreflightFailure(
+                        std::string(rootName)
+                        + " DICTIONARY has a missing, duplicate, or wrong-owner style");
+                    return false;
+                }
+            }
+            for (const DRW_Dictionary::Entry& child :
+                 styleDictionary->m_entries) {
+                const auto expected = childOccurrences.find(child.m_handle);
+                if (expected != childOccurrences.end()) {
+                    if (++expected->second != 1u) {
+                        reportPreflightFailure(
+                            std::string(rootName)
+                            + " DICTIONARY contains a duplicate style target");
+                        return false;
+                    }
+                    continue;
+                }
+                const bool wrongStyleFamily = std::any_of(
+                    otherStyles.begin(), otherStyles.end(),
+                    [&child](const auto& style) {
+                        return style.handle == child.m_handle;
+                    });
+                if (wrongStyleFamily) {
+                    reportPreflightFailure(
+                        std::string(rootName)
+                        + " DICTIONARY contains a style of the wrong family");
+                    return false;
+                }
+            }
+            if (std::any_of(childOccurrences.begin(), childOccurrences.end(),
+                    [](const auto& child) {
+                        return child.second != 1u;
+                    })) {
+                reportPreflightFailure(
+                    std::string(rootName)
+                    + " DICTIONARY does not cover every typed style exactly once");
+                return false;
+            }
+            return true;
+        };
+        if (!validateStyleDictionary("ACAD_DETAILVIEWSTYLE",
+                cData->detailViewStyles, cData->sectionViewStyles,
+                m_extensionDetailViewStyleHandles)
+            || !validateStyleDictionary("ACAD_SECTIONVIEWSTYLE",
+                cData->sectionViewStyles, cData->detailViewStyles,
+                m_extensionSectionViewStyleHandles))
+            return false;
+    }
+    std::string backgroundGraphFailure;
+    if (!collectBackgroundDictionaryGraph(
+            *cData, v, m_extensionDictionaryHandles,
+            backgroundDictionaryHandles, backgroundHandles,
+            backgroundRootEntries, backgroundGraphFailure)) {
+        reportPreflightFailure(
+            "ACAD_BACKGROUND graph closure: " + backgroundGraphFailure);
+        return false;
+    }
+    for (const std::uint32_t handle : backgroundDictionaryHandles) {
+        if (std::find(m_extensionDictionaryHandles.begin(),
+                      m_extensionDictionaryHandles.end(), handle)
+            == m_extensionDictionaryHandles.end())
+            m_extensionDictionaryHandles.push_back(handle);
+    }
+    // The validated graph is now retained by the adapter's extension-handle
+    // list; release this staging vector before later writer setup and output.
+    std::vector<std::uint32_t>().swap(backgroundDictionaryHandles);
+    std::string backgroundConsumerFailure;
+    if (!validateBackgroundConsumerReferences(
+            *cData, v, backgroundHandles, backgroundConsumerFailure)) {
+        reportPreflightFailure(
+            "Background consumer-reference closure: "
+            + backgroundConsumerFailure);
+        return false;
+    }
+    // Keep a list for dx_iface::writeObjects() after validating its references.
+    m_backgroundHandlesToWrite = std::move(backgroundHandles);
+    return true;
+}
+
 bool dx_iface::prepareDxfExportNamedObjectGraph(
         dx_data* cData, DRW::Version v, bool binary, bool debug,
         bool requireResolvedOwners,
@@ -1546,8 +1763,6 @@ bool dx_iface::prepareDxfExportNamedObjectGraph(
             std::cerr << "DXF export preflight failed: " << stage << '\n';
         }
     };
-    std::vector<std::uint32_t> backgroundDictionaryHandles;
-    std::vector<std::uint32_t> backgroundHandles;
     const auto dwgRoot = cData->headerC.dwgNamedObjectDictionaryReference();
     if (preflightState.includeNamedObjectRoot && dwgRoot
         && (!DRW_Header::isUsableDwgNamedObjectDictionaryReference(*dwgRoot)
@@ -1648,34 +1863,9 @@ bool dx_iface::prepareDxfExportNamedObjectGraph(
             return false;
         }
     }
-    if (!prepareDwgGeoDataOutput(debug || requireResolvedOwners)) {
-        reportPreflightFailure(
-            "GEODATA source CLASS, owner, host-block, or body profile");
-        return false;
-    }
-    // The witnessed model-space extension dictionary contains exactly one
-    // ACAD_GEOGRAPHICDATA object; this does not admit arbitrary block graphs.
-    try {
-    for (const DwgGeoDataGraphBinding& graph : m_dwgGeoDataGraphs) {
-        if (v != DRW::AC1027 || !hasUnchangedDwgGeoDataGraphs()) {
-            reportPreflightFailure("GEODATA extension graph target version or source changed");
-            return false;
-        }
-        const auto inserted = selectedBlockRecordXdicts.emplace(
-            graph.host, graph.dictionary);
-        if ((!inserted.second && inserted.first->second != graph.dictionary)
-            || std::find(m_extensionDictionaryHandles.begin(),
-                         m_extensionDictionaryHandles.end(), graph.dictionary)
-                != m_extensionDictionaryHandles.end()) {
-            reportPreflightFailure("GEODATA extension dictionary is already claimed or ambiguous");
-            return false;
-        }
-        m_extensionDictionaryHandles.push_back(graph.dictionary);
-    }
-    } catch (...) {
-        reportPreflightFailure("GEODATA extension graph staging allocation");
-        return false;
-    }
+    if (!stageDxfExportGeoData(
+            v, debug, requireResolvedOwners, selectedBlockRecordXdicts,
+            reportPreflightFailure)) return false;
     if (!prepareDwgRasterVariablesOutput(v,
                                          debug || requireResolvedOwners)) {
         reportPreflightFailure(
@@ -1954,176 +2144,6 @@ bool dx_iface::prepareDxfExportNamedObjectGraph(
             "VISUALSTYLE physical source/body/output snapshot");
         return false;
     }
-    if (preflightState.hasAdmittedSpatialFilters) {
-        const auto appendUnique = [](std::vector<std::uint32_t>& target,
-                                    const std::vector<std::uint32_t>& source) {
-            for (const std::uint32_t handle : source) {
-                if (std::find(target.begin(), target.end(), handle)
-                    == target.end())
-                    target.push_back(handle);
-            }
-        };
-        appendUnique(m_extensionDictionaryHandles,
-                     preflightState.spatialFilterDictionaryHandles);
-        appendUnique(m_extensionXRecordHandles,
-                     preflightState.spatialFilterXRecordHandles);
-        m_spatialFilterHandlesToWrite = std::move(preflightState.spatialFilterHandles);
-    }
-    // The validated dictionary and XRECORD closures now live in the adapter's
-    // retained handle lists; these graph-collection buffers are staging only.
-    std::vector<std::uint32_t>().swap(preflightState.spatialFilterDictionaryHandles);
-    std::vector<std::uint32_t>().swap(preflightState.spatialFilterXRecordHandles);
-    if (!captureXrecordWriteSources()) {
-        reportPreflightFailure("selected XRECORD immutable write-source capture failed or exceeded budget");
-        return false;
-    }
-    if (preflightState.validateModelDocViewStyles) {
-        if (m_extensionDetailViewStyleHandles.size()
-                != cData->detailViewStyles.size()
-            || m_extensionSectionViewStyleHandles.size()
-                != cData->sectionViewStyles.size()) {
-            reportPreflightFailure(
-                "ModelDocViewStyle records are not fully reachable from the NOD");
-            return false;
-        }
-        const auto validateStyleDictionary = [this, cData,
-                                               &reportPreflightFailure](
-                const char* rootName, const auto& styles,
-                const auto& otherStyles, const auto& stagedHandles) {
-            if (!validateNamedObjectRootForExport(*cData, rootName, true)) {
-                reportPreflightFailure(
-                    std::string(rootName)
-                    + " root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
-                return false;
-            }
-            const std::string rootKey = layoutSymbolKey(rootName);
-            const DRW_Dictionary::Entry* rootEntry = nullptr;
-            std::size_t rootMatches = 0;
-            for (const DRW_Dictionary::Entry& entry :
-                 cData->namedObjectDictionary.m_entries) {
-                if (layoutSymbolKey(entry.m_name) != rootKey)
-                    continue;
-                rootEntry = &entry;
-                ++rootMatches;
-            }
-            if (rootMatches != 1u || rootEntry == nullptr
-                || rootEntry->m_handle == 0
-                || rootEntry->m_handle == DRW::NoHandle) {
-                reportPreflightFailure(
-                    std::string(rootName)
-                    + " NOD entry is missing, duplicated, or invalid");
-                return false;
-            }
-
-            const DRW_Dictionary* styleDictionary = nullptr;
-            std::size_t dictionaryMatches = 0;
-            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                if (dictionary.handle != rootEntry->m_handle)
-                    continue;
-                styleDictionary = &dictionary;
-                ++dictionaryMatches;
-            }
-            const bool completeDictionary = styleDictionary != nullptr
-                && (cData->sourceFormat == dx_source_format::DWG
-                    ? styleDictionary->hasCompleteDwgEntries()
-                    : styleDictionary->hasCompleteDxfEntries());
-            if (dictionaryMatches != 1u || styleDictionary == nullptr
-                || !completeDictionary
-                || styleDictionary->parentHandle
-                    != cData->namedObjectDictionary.handle
-                || std::count(m_extensionDictionaryHandles.begin(),
-                              m_extensionDictionaryHandles.end(),
-                              rootEntry->m_handle) != 1) {
-                reportPreflightFailure(
-                    std::string(rootName)
-                    + " NOD entry does not identify one rooted DICTIONARY");
-                return false;
-            }
-
-            std::unordered_map<std::uint32_t, std::size_t> childOccurrences;
-            childOccurrences.reserve(styles.size());
-            for (const auto& style : styles) {
-                if (style.handle == 0 || style.handle == DRW::NoHandle
-                    || style.parentHandle != styleDictionary->handle
-                    || std::count(stagedHandles.begin(), stagedHandles.end(),
-                                  style.handle) != 1
-                    || !childOccurrences.emplace(style.handle, 0u).second) {
-                    reportPreflightFailure(
-                        std::string(rootName)
-                        + " DICTIONARY has a missing, duplicate, or wrong-owner style");
-                    return false;
-                }
-            }
-            for (const DRW_Dictionary::Entry& child :
-                 styleDictionary->m_entries) {
-                const auto expected = childOccurrences.find(child.m_handle);
-                if (expected != childOccurrences.end()) {
-                    if (++expected->second != 1u) {
-                        reportPreflightFailure(
-                            std::string(rootName)
-                            + " DICTIONARY contains a duplicate style target");
-                        return false;
-                    }
-                    continue;
-                }
-                const bool wrongStyleFamily = std::any_of(
-                    otherStyles.begin(), otherStyles.end(),
-                    [&child](const auto& style) {
-                        return style.handle == child.m_handle;
-                    });
-                if (wrongStyleFamily) {
-                    reportPreflightFailure(
-                        std::string(rootName)
-                        + " DICTIONARY contains a style of the wrong family");
-                    return false;
-                }
-            }
-            if (std::any_of(childOccurrences.begin(), childOccurrences.end(),
-                    [](const auto& child) {
-                        return child.second != 1u;
-                    })) {
-                reportPreflightFailure(
-                    std::string(rootName)
-                    + " DICTIONARY does not cover every typed style exactly once");
-                return false;
-            }
-            return true;
-        };
-        if (!validateStyleDictionary("ACAD_DETAILVIEWSTYLE",
-                cData->detailViewStyles, cData->sectionViewStyles,
-                m_extensionDetailViewStyleHandles)
-            || !validateStyleDictionary("ACAD_SECTIONVIEWSTYLE",
-                cData->sectionViewStyles, cData->detailViewStyles,
-                m_extensionSectionViewStyleHandles))
-            return false;
-    }
-    std::string backgroundGraphFailure;
-    if (!collectBackgroundDictionaryGraph(
-            *cData, v, m_extensionDictionaryHandles,
-            backgroundDictionaryHandles, backgroundHandles,
-            backgroundRootEntries, backgroundGraphFailure)) {
-        reportPreflightFailure(
-            "ACAD_BACKGROUND graph closure: " + backgroundGraphFailure);
-        return false;
-    }
-    for (const std::uint32_t handle : backgroundDictionaryHandles) {
-        if (std::find(m_extensionDictionaryHandles.begin(),
-                      m_extensionDictionaryHandles.end(), handle)
-            == m_extensionDictionaryHandles.end())
-            m_extensionDictionaryHandles.push_back(handle);
-    }
-    // The validated graph is now retained by the adapter's extension-handle
-    // list; release this staging vector before later writer setup and output.
-    std::vector<std::uint32_t>().swap(backgroundDictionaryHandles);
-    std::string backgroundConsumerFailure;
-    if (!validateBackgroundConsumerReferences(
-            *cData, v, backgroundHandles, backgroundConsumerFailure)) {
-        reportPreflightFailure(
-            "Background consumer-reference closure: "
-            + backgroundConsumerFailure);
-        return false;
-    }
-    // Keep a list for dx_iface::writeObjects() after validating its references.
-    m_backgroundHandlesToWrite = std::move(backgroundHandles);
-    return true;
+    return stageDxfExportSpatialViewAndBackground(
+        cData, v, preflightState, backgroundRootEntries, reportPreflightFailure);
 }

@@ -32,6 +32,11 @@
     bool prepareDxfExportOutputRootProfile(
         dx_data* data, DRW::Version version, bool debug,
         bool requireResolvedOwners, DxfExportPreflightState& state);
+    template<typename Report> bool stageDxfExportGeoData(
+        DRW::Version,bool,bool,std::map<std::uint32_t,std::uint32_t>&,const Report&);
+    template<typename Report> bool stageDxfExportSpatialViewAndBackground(
+        dx_data*,DRW::Version,DxfExportPreflightState&,
+        std::vector<std::pair<std::string,std::uint32_t>>&,const Report&);
     bool prepareDxfExportNamedObjectGraph(
         dx_data* data, DRW::Version version, bool binary, bool debug,
         bool requireResolvedOwners,
