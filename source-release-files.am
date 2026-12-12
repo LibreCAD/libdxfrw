@@ -271,6 +271,7 @@ EXTRA_DIST = \
     metrics/p5-extension-graph-traversal-phases-validation.md \
     metrics/p5-function-inventory-24b7d8bc3.md \
     metrics/p5-function-inventory-eceb87ed4.md \
+    metrics/p5-g2-header-install-audit-eceb87ed4.md \
     metrics/p5-group-polyline-fixture-dedup-traceability.md \
     metrics/p5-hardening-retained-text-dedup-traceability.md \
     metrics/p5-hatch-boundary-dedup-traceability.md \
