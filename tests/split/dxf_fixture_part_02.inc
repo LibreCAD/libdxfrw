@@ -1120,6 +1120,507 @@ void testBackgroundSunDirectWriterControls(
     }
 }
 
+void verifyBackgroundSunExtensionRetry(
+        TestContext& t, dx_data& data, dx_iface& exporter,
+        const std::filesystem::path& output,
+        const std::filesystem::path& directory, bool binary) {
+    const auto extensionInput = directory
+        / (binary ? "background-xdict-input-binary.dxf"
+                  : "background-xdict-input-ascii.dxf");
+    const auto extensionOutput = directory
+        / (binary ? "background-xdict-output-binary.dxf"
+                  : "background-xdict-output-ascii.dxf");
+    dx_data extensionSource;
+    dx_iface extensionReader;
+    const bool extensionImported = writeBackgroundSunCaptureControl(
+            extensionInput, binary, true)
+        && extensionReader.fileImport(extensionInput.string(),
+                                       &extensionSource, false);
+    extensionSource.suns.clear();
+    extensionSource.rawSunObjects.clear();
+    auto extensionSolid = std::find_if(
+        extensionSource.backgrounds.begin(),
+        extensionSource.backgrounds.end(),
+        [](const DRW_Background& background) {
+            return background.m_kind == DRW_Background::Solid;
+        });
+    auto extensionSolidRaw = std::find_if(
+        extensionSource.rawBackgroundObjects.begin(),
+        extensionSource.rawBackgroundObjects.end(),
+        [&extensionSolid, &extensionSource](
+                const DRW_RawDxfObject& raw) {
+            return extensionSolid != extensionSource.backgrounds.end()
+                && raw.handle == extensionSolid->handle;
+        });
+    const bool extensionCaptured = extensionImported
+        && extensionSolid != extensionSource.backgrounds.end()
+        && extensionSolid->xDictHandle == 0x720u
+        && extensionSolidRaw != extensionSource.rawBackgroundObjects.end()
+        && std::any_of(
+            extensionSolidRaw->groups.begin(),
+            extensionSolidRaw->groups.end(),
+            [](const DRW_Variant& group) {
+                return group.code() == 360
+                    && group.type() == DRW_Variant::STRING
+                    && std::string(group.c_str()) == "720";
+            })
+        && extensionSource.xRecords.size() == 1u;
+    t.expect(extensionCaptured,
+             binary
+                 ? "binary Background captures its typed/raw extension-dictionary edge and XRECORD child"
+                 : "ASCII Background captures its typed/raw extension-dictionary edge and XRECORD child");
+    const bool extensionExported = extensionCaptured
+        && exporter.fileExport(extensionOutput.string(), DRW::AC1027,
+                               binary, &extensionSource, false);
+    dx_data extensionReadback;
+    dx_iface extensionVerifier;
+    const bool extensionReimported = extensionExported
+        && extensionVerifier.fileImport(extensionOutput.string(),
+                                        &extensionReadback, false);
+    auto extensionReadbackSolid = std::find_if(
+        extensionReadback.backgrounds.begin(),
+        extensionReadback.backgrounds.end(),
+        [](const DRW_Background& background) {
+            return background.m_kind == DRW_Background::Solid;
+        });
+    auto extensionDictionary = std::find_if(
+        extensionReadback.dictionaries.begin(),
+        extensionReadback.dictionaries.end(),
+        [&extensionReadbackSolid, &extensionReadback](
+                const DRW_Dictionary& dictionary) {
+            return extensionReadbackSolid
+                       != extensionReadback.backgrounds.end()
+                && dictionary.handle
+                    == extensionReadbackSolid->xDictHandle;
+        });
+    const std::uint32_t extensionXRecordHandle =
+        extensionDictionary != extensionReadback.dictionaries.end()
+            && extensionDictionary->m_entries.size() == 1u
+        ? extensionDictionary->m_entries.front().m_handle : 0u;
+    auto extensionXRecord = std::find_if(
+        extensionReadback.xRecords.begin(),
+        extensionReadback.xRecords.end(),
+        [extensionXRecordHandle](const DRW_XRecord& record) {
+            return extensionXRecordHandle != 0
+                && record.handle == extensionXRecordHandle;
+        });
+    const bool extensionRoundtrip = extensionReimported
+        && extensionReadbackSolid
+            != extensionReadback.backgrounds.end()
+        && extensionDictionary != extensionReadback.dictionaries.end()
+        && extensionDictionary->parentHandle
+            == extensionReadbackSolid->handle
+        && extensionDictionary->m_entries.size() == 1u
+        && extensionXRecord != extensionReadback.xRecords.end()
+        && extensionXRecord->parentHandle == extensionDictionary->handle
+        && !extensionXRecord->m_values.empty()
+        && extensionXRecord->m_values.front().type()
+            == DRW_Variant::STRING
+        && extensionXRecord->m_values.front().c_str() != nullptr
+        && std::string(extensionXRecord->m_values.front().c_str())
+            == "background-extension-payload";
+    t.expect(extensionRoundtrip,
+             binary
+                 ? "binary Background extension dictionary and typed XRECORD child remap and round-trip"
+                 : "ASCII Background extension dictionary and typed XRECORD child remap and round-trip");
+
+    const std::string extensionSentinel =
+        "background extension graph refusal sentinel";
+    const auto extensionOutputContents = [&extensionOutput]() {
+        std::ifstream stream(extensionOutput, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(stream)),
+                           std::istreambuf_iterator<char>());
+    };
+    {
+        std::ofstream existing(extensionOutput,
+            std::ios::binary | std::ios::trunc);
+        existing << extensionSentinel;
+    }
+    const std::uint32_t capturedExtensionHandle =
+        extensionSolid != extensionSource.backgrounds.end()
+            ? extensionSolid->xDictHandle : 0u;
+    bool extensionRawMismatchRejected = false;
+    if (extensionSolid != extensionSource.backgrounds.end()) {
+        extensionSolid->xDictHandle = 0;
+        extensionRawMismatchRejected =
+            !exporter.fileExport(extensionOutput.string(), DRW::AC1027,
+                                 binary, &extensionSource, false)
+            && extensionOutputContents() == extensionSentinel;
+        extensionSolid->xDictHandle = capturedExtensionHandle;
+    }
+    auto sourceExtensionDictionary = std::find_if(
+        extensionSource.dictionaries.begin(),
+        extensionSource.dictionaries.end(),
+        [capturedExtensionHandle](const DRW_Dictionary& dictionary) {
+            return dictionary.handle == capturedExtensionHandle;
+        });
+    bool extensionWrongOwnerRejected = false;
+    if (sourceExtensionDictionary != extensionSource.dictionaries.end()) {
+        const std::uint32_t capturedExtensionOwner =
+            sourceExtensionDictionary->parentHandle;
+        sourceExtensionDictionary->parentHandle = 0x710u;
+        extensionWrongOwnerRejected =
+            !exporter.fileExport(extensionOutput.string(), DRW::AC1027,
+                                 binary, &extensionSource, false)
+            && extensionOutputContents() == extensionSentinel;
+        sourceExtensionDictionary->parentHandle = capturedExtensionOwner;
+    }
+    t.expect(extensionRawMismatchRejected && extensionWrongOwnerRejected,
+             binary
+                 ? "binary Background extension edge mismatch and wrong-owner closure reject atomically"
+                 : "ASCII Background extension edge mismatch and wrong-owner closure reject atomically");
+
+    data.backgrounds.clear();
+    data.suns.clear();
+    data.rawBackgroundObjects.clear();
+    data.rawSunObjects.clear();
+    const bool retried = exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &data, false);
+    t.expect(retried,
+             binary
+                 ? "binary same-adapter export retries after unsupported object carriers are removed"
+                 : "ASCII same-adapter export retries after unsupported object carriers are removed");
+}
+
+template <typename ExportDiagnostic>
+void verifyBackgroundSunOwnerRefusals(
+        TestContext& t, dx_data& data, dx_data& backgroundOnly,
+        DRW_Viewport*& backgroundViewport, dx_iface& exporter,
+        const std::filesystem::path& output,
+        const std::filesystem::path& directory, bool binary,
+        const ExportDiagnostic& exportDiagnostic) {
+    const auto readOutput = [&output]() {
+        std::ifstream stream(output, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(stream)),
+                           std::istreambuf_iterator<char>());
+    };
+    const std::string validOutput = readOutput();
+    backgroundViewport->backgroundHandle = 0x777u;
+    const bool missingViewportTargetRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    backgroundViewport->backgroundHandle = 0x703u;
+    t.expect(missingViewportTargetRejected,
+             binary
+                 ? "binary VIEWPORT Background target outside the root is rejected atomically"
+                 : "ASCII VIEWPORT Background target outside the root is rejected atomically");
+
+    backgroundViewport->backgroundHandle = 0x701u;
+    const bool crossOwnerSharingRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    backgroundViewport->backgroundHandle = 0x703u;
+    t.expect(crossOwnerSharingRejected,
+             binary
+                 ? "binary Background shared across VPORT and VIEWPORT owners is rejected atomically"
+                 : "ASCII Background shared across VPORT and VIEWPORT owners is rejected atomically");
+
+    DRW_Vport sharedVport = backgroundOnly.VPorts.front();
+    sharedVport.handle = 0x731u;
+    sharedVport.name = "SECONDARY";
+    backgroundOnly.VPorts.push_back(sharedVport);
+    const bool sharedBackgroundRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    backgroundOnly.VPorts.pop_back();
+    t.expect(sharedBackgroundRejected,
+             binary
+                 ? "binary Background sharing across VPORT owners is rejected atomically"
+                 : "ASCII Background sharing across VPORT owners is rejected atomically");
+
+    const auto setIblSecondary = [&backgroundOnly](std::uint32_t handle) {
+        auto typed = std::find_if(
+            backgroundOnly.backgrounds.begin(),
+            backgroundOnly.backgrounds.end(),
+            [](const DRW_Background& background) {
+                return background.m_kind == DRW_Background::Ibl;
+            });
+        if (typed == backgroundOnly.backgrounds.end())
+            return false;
+        auto raw = std::find_if(
+            backgroundOnly.rawBackgroundObjects.begin(),
+            backgroundOnly.rawBackgroundObjects.end(),
+            [&typed](const DRW_RawDxfObject& object) {
+                return object.handle == typed->handle;
+            });
+        if (raw == backgroundOnly.rawBackgroundObjects.end())
+            return false;
+        std::ostringstream encodedHandle;
+        encodedHandle << std::uppercase << std::hex << handle;
+        std::size_t matches = 0;
+        for (std::size_t index = 0; index < raw->groups.size(); ++index) {
+            if (raw->groups[index].code() != 340)
+                continue;
+            raw->groups[index] = DRW_Variant(
+                340, encodedHandle.str());
+            if (raw->hasRawValues && index < raw->rawValues.size())
+                raw->rawValues[index] = encodedHandle.str();
+            ++matches;
+        }
+        typed->m_secondaryBackgroundHandle = handle;
+        return matches == 1u;
+    };
+    const auto roundtripIblSecondary = [
+            &backgroundOnly, &backgroundViewport, &directory, &exporter,
+            &setIblSecondary, binary](std::uint32_t targetHandle,
+                                       DRW_Background::Kind targetKind,
+                                       const char* suffix) {
+        const std::uint32_t previousVportTarget =
+            backgroundOnly.VPorts.front().backgroundHandle;
+        const std::uint32_t previousViewportTarget =
+            backgroundViewport->backgroundHandle;
+        const bool linked = setIblSecondary(targetHandle);
+        if (targetKind == DRW_Background::Gradient) {
+            backgroundOnly.VPorts.front().backgroundHandle = 0x704u;
+            backgroundViewport->backgroundHandle = 0x703u;
+        } else if (targetKind == DRW_Background::Image) {
+            backgroundOnly.VPorts.front().backgroundHandle = 0x704u;
+            backgroundViewport->backgroundHandle = 0x701u;
+        }
+        const auto secondaryOutput = directory
+            / (std::string("ibl-secondary-") + suffix
+               + (binary ? "-binary.dxf" : "-ascii.dxf"));
+        const bool exported = linked && exporter.fileExport(
+            secondaryOutput.string(), DRW::AC1027, binary,
+            &backgroundOnly, false);
+        dx_data reread;
+        dx_iface importer;
+        const bool imported = exported
+            && importer.fileImport(secondaryOutput.string(), &reread,
+                                   false);
+        const auto target = std::find_if(
+            reread.backgrounds.begin(), reread.backgrounds.end(),
+            [targetKind](const DRW_Background& background) {
+                return background.m_kind == targetKind;
+            });
+        const auto ibl = std::find_if(
+            reread.backgrounds.begin(), reread.backgrounds.end(),
+            [](const DRW_Background& background) {
+                return background.m_kind == DRW_Background::Ibl;
+            });
+        const bool roundtrip = imported
+            && target != reread.backgrounds.end()
+            && ibl != reread.backgrounds.end()
+            && ibl->m_secondaryBackgroundHandle == target->handle;
+        backgroundOnly.VPorts.front().backgroundHandle =
+            previousVportTarget;
+        backgroundViewport->backgroundHandle = previousViewportTarget;
+        const bool restored = setIblSecondary(0x700u);
+        return roundtrip && restored;
+    };
+    const bool gradientIblTargetRoundtrip = roundtripIblSecondary(
+        0x701u, DRW_Background::Gradient, "gradient");
+    t.expect(gradientIblTargetRoundtrip,
+             binary
+                 ? "binary IBL group-340 Gradient secondary target remaps and round-trips"
+                 : "ASCII IBL group-340 Gradient secondary target remaps and round-trips");
+    const bool imageIblTargetRoundtrip = roundtripIblSecondary(
+        0x703u, DRW_Background::Image, "image");
+    t.expect(imageIblTargetRoundtrip,
+             binary
+                 ? "binary IBL group-340 Image secondary target remaps and round-trips"
+                 : "ASCII IBL group-340 Image secondary target remaps and round-trips");
+
+    const bool unsupportedIblTargetSet = setIblSecondary(0x702u);
+    const bool unsupportedIblTargetRejected = unsupportedIblTargetSet
+        && !exporter.fileExport(
+            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    const bool restoredValidIblTarget = setIblSecondary(0x700u);
+    t.expect(unsupportedIblTargetRejected && restoredValidIblTarget,
+             binary
+                 ? "binary IBL secondary edge to GroundPlane is rejected atomically"
+                 : "ASCII IBL secondary edge to GroundPlane is rejected atomically");
+
+    const bool unrootedIblTargetSet = setIblSecondary(0x777u);
+    const bool unrootedIblTargetRejected = unrootedIblTargetSet
+        && !exporter.fileExport(
+            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    const bool restoredAfterUnrooted = setIblSecondary(0x700u);
+    t.expect(unrootedIblTargetRejected && restoredAfterUnrooted,
+             binary
+                 ? "binary IBL secondary edge outside ACAD_BACKGROUND is rejected atomically"
+                 : "ASCII IBL secondary edge outside ACAD_BACKGROUND is rejected atomically");
+
+    auto linkedIbl = std::find_if(
+        backgroundOnly.backgrounds.begin(),
+        backgroundOnly.backgrounds.end(),
+        [](const DRW_Background& background) {
+            return background.m_kind == DRW_Background::Ibl;
+        });
+    auto linkedIblRaw = std::find_if(
+        backgroundOnly.rawBackgroundObjects.begin(),
+        backgroundOnly.rawBackgroundObjects.end(),
+        [&backgroundOnly, &linkedIbl](
+                const DRW_RawDxfObject& object) {
+            return linkedIbl != backgroundOnly.backgrounds.end()
+                && object.handle == linkedIbl->handle;
+        });
+    auto sourceBackgroundDictionary = std::find_if(
+        backgroundOnly.dictionaries.begin(),
+        backgroundOnly.dictionaries.end(),
+        [](const DRW_Dictionary& dictionary) {
+            return dictionary.handle == 0x710u;
+        });
+    bool duplicateIblReady = linkedIbl
+            != backgroundOnly.backgrounds.end()
+        && linkedIblRaw != backgroundOnly.rawBackgroundObjects.end()
+        && sourceBackgroundDictionary != backgroundOnly.dictionaries.end();
+    if (duplicateIblReady) {
+        DRW_Background duplicate = *linkedIbl;
+        duplicate.handle = 0x707u;
+        DRW_RawDxfObject rawDuplicate = *linkedIblRaw;
+        rawDuplicate.handle = duplicate.handle;
+        std::size_t selfHandleUpdated = 0;
+        for (std::size_t index = 0;
+             index < rawDuplicate.groups.size(); ++index) {
+            if (rawDuplicate.groups[index].code() != 5)
+                continue;
+            rawDuplicate.groups[index] =
+                DRW_Variant(5, std::string("707"));
+            if (rawDuplicate.hasRawValues
+                && index < rawDuplicate.rawValues.size())
+                rawDuplicate.rawValues[index] = "707";
+            ++selfHandleUpdated;
+        }
+        duplicateIblReady = selfHandleUpdated == 1u
+            && sourceBackgroundDictionary->m_entries.size()
+                < DRW_Dictionary::kMaxEntries;
+        if (duplicateIblReady) {
+            backgroundOnly.backgrounds.push_back(std::move(duplicate));
+            backgroundOnly.rawBackgroundObjects.push_back(
+                std::move(rawDuplicate));
+            sourceBackgroundDictionary->m_entries.push_back(
+                {"GeneratedIblDuplicate", 0x707u});
+        }
+    }
+    const bool duplicateIblOwnerRejected = duplicateIblReady
+        && !exporter.fileExport(
+            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    if (duplicateIblReady) {
+        sourceBackgroundDictionary->m_entries.pop_back();
+        backgroundOnly.rawBackgroundObjects.pop_back();
+        backgroundOnly.backgrounds.pop_back();
+    }
+    t.expect(duplicateIblOwnerRejected,
+             binary
+                 ? "binary IBL secondary target cannot have multiple IBL owners"
+                 : "ASCII IBL secondary target cannot have multiple IBL owners");
+
+    const std::uint32_t savedViewTarget =
+        backgroundOnly.views.front().m_backgroundHandle;
+    backgroundOnly.views.front().m_backgroundHandle = 0x700u;
+    const bool secondaryDirectConsumerRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    backgroundOnly.views.front().m_backgroundHandle = savedViewTarget;
+    const bool typedRawMismatchRejected =
+        linkedIbl != backgroundOnly.backgrounds.end();
+    if (typedRawMismatchRejected)
+        linkedIbl->m_secondaryBackgroundHandle = 0x702u;
+    const bool typedRawMismatchRefused = typedRawMismatchRejected
+        && !exporter.fileExport(
+            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+        && readOutput() == validOutput;
+    if (linkedIbl != backgroundOnly.backgrounds.end())
+        linkedIbl->m_secondaryBackgroundHandle = 0x700u;
+    t.expect(secondaryDirectConsumerRejected && typedRawMismatchRefused,
+             binary
+                 ? "binary IBL secondary ownership and typed/raw edge identity reject unsafe consumers atomically"
+                 : "ASCII IBL secondary ownership and typed/raw edge identity reject unsafe consumers atomically");
+
+    dx_data missingRoot;
+    missingRoot.sourceFormat = backgroundOnly.sourceFormat;
+    missingRoot.sourceVersion = backgroundOnly.sourceVersion;
+    missingRoot.hasNamedObjectDictionary = true;
+    missingRoot.namedObjectDictionary = backgroundOnly.namedObjectDictionary;
+    missingRoot.namedObjectDictionary.m_entries.clear();
+    missingRoot.dictionaries = backgroundOnly.dictionaries;
+    missingRoot.backgrounds = backgroundOnly.backgrounds;
+    missingRoot.rawBackgroundObjects = backgroundOnly.rawBackgroundObjects;
+    const bool missingRootRejected = !exporter.fileExport(
+        output.string(), DRW::AC1027, binary, &missingRoot, false)
+        && readOutput() == validOutput;
+    t.expect(missingRootRejected,
+             binary
+                 ? "binary Background without ACAD_BACKGROUND root is rejected atomically"
+                 : "ASCII Background without ACAD_BACKGROUND root is rejected atomically");
+
+    const auto rootEntry = std::find_if(
+        backgroundOnly.namedObjectDictionary.m_entries.begin(),
+        backgroundOnly.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_BACKGROUND";
+        });
+    const bool rootEntryAvailable = rootEntry
+        != backgroundOnly.namedObjectDictionary.m_entries.end();
+    if (rootEntryAvailable) {
+        const std::uint32_t backgroundDictionaryHandle =
+            rootEntry->m_handle;
+        backgroundOnly.namedObjectDictionary.m_entries.push_back(
+            {"ACAD_BACKGROUND", backgroundDictionaryHandle});
+        const bool duplicateRootRejected = !exporter.fileExport(
+            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+            && readOutput() == validOutput;
+        backgroundOnly.namedObjectDictionary.m_entries.pop_back();
+        t.expect(duplicateRootRejected,
+                 binary
+                     ? "binary duplicate ACAD_BACKGROUND root is rejected atomically"
+                     : "ASCII duplicate ACAD_BACKGROUND root is rejected atomically");
+
+        backgroundOnly.namedObjectDictionary.m_entries.push_back(
+            {"GENERATED_BACKGROUND_ALIAS", backgroundDictionaryHandle});
+        const bool aliasedRootRejected = !exporter.fileExport(
+            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
+            && readOutput() == validOutput;
+        backgroundOnly.namedObjectDictionary.m_entries.pop_back();
+        t.expect(aliasedRootRejected,
+                 binary
+                     ? "binary ACAD_BACKGROUND dictionary alias is rejected atomically"
+                     : "ASCII ACAD_BACKGROUND dictionary alias is rejected atomically");
+    } else {
+        t.expect(false, "Background root mutation controls have a source edge");
+    }
+
+    dx_data wrongTargetVersion;
+    wrongTargetVersion.sourceFormat = backgroundOnly.sourceFormat;
+    wrongTargetVersion.sourceVersion = backgroundOnly.sourceVersion;
+    wrongTargetVersion.hasNamedObjectDictionary = true;
+    wrongTargetVersion.namedObjectDictionary =
+        backgroundOnly.namedObjectDictionary;
+    wrongTargetVersion.dictionaries = backgroundOnly.dictionaries;
+    wrongTargetVersion.backgrounds = backgroundOnly.backgrounds;
+    wrongTargetVersion.rawBackgroundObjects =
+        backgroundOnly.rawBackgroundObjects;
+    const bool wrongTargetRejected = !exporter.fileExport(
+        output.string(), DRW::AC1024, binary, &wrongTargetVersion, false)
+        && readOutput() == validOutput;
+    t.expect(wrongTargetRejected,
+             binary
+                 ? "binary Background raw carrier is not replayed across DXF revisions"
+                 : "ASCII Background raw carrier is not replayed across DXF revisions");
+
+    dx_data unpaired;
+    unpaired.sourceFormat = data.sourceFormat;
+    unpaired.sourceVersion = data.sourceVersion;
+    unpaired.backgrounds = data.backgrounds;
+    unpaired.suns = data.suns;
+    unpaired.rawSunObjects = data.rawSunObjects;
+    unpaired.rawBackgroundObjects.clear();
+    const auto unpairedAttempt = exportDiagnostic(unpaired);
+    t.expect(!unpairedAttempt.first
+                 && unpairedAttempt.second.find(
+                     "Background/SUN typed/raw carrier pairing")
+                     != std::string::npos,
+             binary
+                 ? "binary Background without its raw DXF carrier is rejected by pairing preflight"
+                 : "ASCII Background without its raw DXF carrier is rejected by pairing preflight");
+
+    verifyBackgroundSunExtensionRetry(t, data, exporter, output, directory, binary);
+}
+
 void testBackgroundSunCallbackRetention(TestContext& t) {
     const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto directory = std::filesystem::temp_directory_path()
@@ -1467,491 +1968,8 @@ void testBackgroundSunCallbackRetention(TestContext& t) {
                      ? "binary ACAD_BACKGROUND OBJECTS order is NOD, dictionary, then all owned children"
                      : "ASCII ACAD_BACKGROUND OBJECTS order is NOD, dictionary, then all owned children");
 
-        const auto readOutput = [&output]() {
-            std::ifstream stream(output, std::ios::binary);
-            return std::string((std::istreambuf_iterator<char>(stream)),
-                               std::istreambuf_iterator<char>());
-        };
-        const std::string validOutput = readOutput();
-        backgroundViewport->backgroundHandle = 0x777u;
-        const bool missingViewportTargetRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        backgroundViewport->backgroundHandle = 0x703u;
-        t.expect(missingViewportTargetRejected,
-                 binary
-                     ? "binary VIEWPORT Background target outside the root is rejected atomically"
-                     : "ASCII VIEWPORT Background target outside the root is rejected atomically");
-
-        backgroundViewport->backgroundHandle = 0x701u;
-        const bool crossOwnerSharingRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        backgroundViewport->backgroundHandle = 0x703u;
-        t.expect(crossOwnerSharingRejected,
-                 binary
-                     ? "binary Background shared across VPORT and VIEWPORT owners is rejected atomically"
-                     : "ASCII Background shared across VPORT and VIEWPORT owners is rejected atomically");
-
-        DRW_Vport sharedVport = backgroundOnly.VPorts.front();
-        sharedVport.handle = 0x731u;
-        sharedVport.name = "SECONDARY";
-        backgroundOnly.VPorts.push_back(sharedVport);
-        const bool sharedBackgroundRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        backgroundOnly.VPorts.pop_back();
-        t.expect(sharedBackgroundRejected,
-                 binary
-                     ? "binary Background sharing across VPORT owners is rejected atomically"
-                     : "ASCII Background sharing across VPORT owners is rejected atomically");
-
-        const auto setIblSecondary = [&backgroundOnly](std::uint32_t handle) {
-            auto typed = std::find_if(
-                backgroundOnly.backgrounds.begin(),
-                backgroundOnly.backgrounds.end(),
-                [](const DRW_Background& background) {
-                    return background.m_kind == DRW_Background::Ibl;
-                });
-            if (typed == backgroundOnly.backgrounds.end())
-                return false;
-            auto raw = std::find_if(
-                backgroundOnly.rawBackgroundObjects.begin(),
-                backgroundOnly.rawBackgroundObjects.end(),
-                [&typed](const DRW_RawDxfObject& object) {
-                    return object.handle == typed->handle;
-                });
-            if (raw == backgroundOnly.rawBackgroundObjects.end())
-                return false;
-            std::ostringstream encodedHandle;
-            encodedHandle << std::uppercase << std::hex << handle;
-            std::size_t matches = 0;
-            for (std::size_t index = 0; index < raw->groups.size(); ++index) {
-                if (raw->groups[index].code() != 340)
-                    continue;
-                raw->groups[index] = DRW_Variant(
-                    340, encodedHandle.str());
-                if (raw->hasRawValues && index < raw->rawValues.size())
-                    raw->rawValues[index] = encodedHandle.str();
-                ++matches;
-            }
-            typed->m_secondaryBackgroundHandle = handle;
-            return matches == 1u;
-        };
-        const auto roundtripIblSecondary = [
-                &backgroundOnly, &backgroundViewport, &directory, &exporter,
-                &setIblSecondary, binary](std::uint32_t targetHandle,
-                                           DRW_Background::Kind targetKind,
-                                           const char* suffix) {
-            const std::uint32_t previousVportTarget =
-                backgroundOnly.VPorts.front().backgroundHandle;
-            const std::uint32_t previousViewportTarget =
-                backgroundViewport->backgroundHandle;
-            const bool linked = setIblSecondary(targetHandle);
-            if (targetKind == DRW_Background::Gradient) {
-                backgroundOnly.VPorts.front().backgroundHandle = 0x704u;
-                backgroundViewport->backgroundHandle = 0x703u;
-            } else if (targetKind == DRW_Background::Image) {
-                backgroundOnly.VPorts.front().backgroundHandle = 0x704u;
-                backgroundViewport->backgroundHandle = 0x701u;
-            }
-            const auto secondaryOutput = directory
-                / (std::string("ibl-secondary-") + suffix
-                   + (binary ? "-binary.dxf" : "-ascii.dxf"));
-            const bool exported = linked && exporter.fileExport(
-                secondaryOutput.string(), DRW::AC1027, binary,
-                &backgroundOnly, false);
-            dx_data reread;
-            dx_iface importer;
-            const bool imported = exported
-                && importer.fileImport(secondaryOutput.string(), &reread,
-                                       false);
-            const auto target = std::find_if(
-                reread.backgrounds.begin(), reread.backgrounds.end(),
-                [targetKind](const DRW_Background& background) {
-                    return background.m_kind == targetKind;
-                });
-            const auto ibl = std::find_if(
-                reread.backgrounds.begin(), reread.backgrounds.end(),
-                [](const DRW_Background& background) {
-                    return background.m_kind == DRW_Background::Ibl;
-                });
-            const bool roundtrip = imported
-                && target != reread.backgrounds.end()
-                && ibl != reread.backgrounds.end()
-                && ibl->m_secondaryBackgroundHandle == target->handle;
-            backgroundOnly.VPorts.front().backgroundHandle =
-                previousVportTarget;
-            backgroundViewport->backgroundHandle = previousViewportTarget;
-            const bool restored = setIblSecondary(0x700u);
-            return roundtrip && restored;
-        };
-        const bool gradientIblTargetRoundtrip = roundtripIblSecondary(
-            0x701u, DRW_Background::Gradient, "gradient");
-        t.expect(gradientIblTargetRoundtrip,
-                 binary
-                     ? "binary IBL group-340 Gradient secondary target remaps and round-trips"
-                     : "ASCII IBL group-340 Gradient secondary target remaps and round-trips");
-        const bool imageIblTargetRoundtrip = roundtripIblSecondary(
-            0x703u, DRW_Background::Image, "image");
-        t.expect(imageIblTargetRoundtrip,
-                 binary
-                     ? "binary IBL group-340 Image secondary target remaps and round-trips"
-                     : "ASCII IBL group-340 Image secondary target remaps and round-trips");
-
-        const bool unsupportedIblTargetSet = setIblSecondary(0x702u);
-        const bool unsupportedIblTargetRejected = unsupportedIblTargetSet
-            && !exporter.fileExport(
-                output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        const bool restoredValidIblTarget = setIblSecondary(0x700u);
-        t.expect(unsupportedIblTargetRejected && restoredValidIblTarget,
-                 binary
-                     ? "binary IBL secondary edge to GroundPlane is rejected atomically"
-                     : "ASCII IBL secondary edge to GroundPlane is rejected atomically");
-
-        const bool unrootedIblTargetSet = setIblSecondary(0x777u);
-        const bool unrootedIblTargetRejected = unrootedIblTargetSet
-            && !exporter.fileExport(
-                output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        const bool restoredAfterUnrooted = setIblSecondary(0x700u);
-        t.expect(unrootedIblTargetRejected && restoredAfterUnrooted,
-                 binary
-                     ? "binary IBL secondary edge outside ACAD_BACKGROUND is rejected atomically"
-                     : "ASCII IBL secondary edge outside ACAD_BACKGROUND is rejected atomically");
-
-        auto linkedIbl = std::find_if(
-            backgroundOnly.backgrounds.begin(),
-            backgroundOnly.backgrounds.end(),
-            [](const DRW_Background& background) {
-                return background.m_kind == DRW_Background::Ibl;
-            });
-        auto linkedIblRaw = std::find_if(
-            backgroundOnly.rawBackgroundObjects.begin(),
-            backgroundOnly.rawBackgroundObjects.end(),
-            [&backgroundOnly, &linkedIbl](
-                    const DRW_RawDxfObject& object) {
-                return linkedIbl != backgroundOnly.backgrounds.end()
-                    && object.handle == linkedIbl->handle;
-            });
-        auto sourceBackgroundDictionary = std::find_if(
-            backgroundOnly.dictionaries.begin(),
-            backgroundOnly.dictionaries.end(),
-            [](const DRW_Dictionary& dictionary) {
-                return dictionary.handle == 0x710u;
-            });
-        bool duplicateIblReady = linkedIbl
-                != backgroundOnly.backgrounds.end()
-            && linkedIblRaw != backgroundOnly.rawBackgroundObjects.end()
-            && sourceBackgroundDictionary != backgroundOnly.dictionaries.end();
-        if (duplicateIblReady) {
-            DRW_Background duplicate = *linkedIbl;
-            duplicate.handle = 0x707u;
-            DRW_RawDxfObject rawDuplicate = *linkedIblRaw;
-            rawDuplicate.handle = duplicate.handle;
-            std::size_t selfHandleUpdated = 0;
-            for (std::size_t index = 0;
-                 index < rawDuplicate.groups.size(); ++index) {
-                if (rawDuplicate.groups[index].code() != 5)
-                    continue;
-                rawDuplicate.groups[index] =
-                    DRW_Variant(5, std::string("707"));
-                if (rawDuplicate.hasRawValues
-                    && index < rawDuplicate.rawValues.size())
-                    rawDuplicate.rawValues[index] = "707";
-                ++selfHandleUpdated;
-            }
-            duplicateIblReady = selfHandleUpdated == 1u
-                && sourceBackgroundDictionary->m_entries.size()
-                    < DRW_Dictionary::kMaxEntries;
-            if (duplicateIblReady) {
-                backgroundOnly.backgrounds.push_back(std::move(duplicate));
-                backgroundOnly.rawBackgroundObjects.push_back(
-                    std::move(rawDuplicate));
-                sourceBackgroundDictionary->m_entries.push_back(
-                    {"GeneratedIblDuplicate", 0x707u});
-            }
-        }
-        const bool duplicateIblOwnerRejected = duplicateIblReady
-            && !exporter.fileExport(
-                output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        if (duplicateIblReady) {
-            sourceBackgroundDictionary->m_entries.pop_back();
-            backgroundOnly.rawBackgroundObjects.pop_back();
-            backgroundOnly.backgrounds.pop_back();
-        }
-        t.expect(duplicateIblOwnerRejected,
-                 binary
-                     ? "binary IBL secondary target cannot have multiple IBL owners"
-                     : "ASCII IBL secondary target cannot have multiple IBL owners");
-
-        const std::uint32_t savedViewTarget =
-            backgroundOnly.views.front().m_backgroundHandle;
-        backgroundOnly.views.front().m_backgroundHandle = 0x700u;
-        const bool secondaryDirectConsumerRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        backgroundOnly.views.front().m_backgroundHandle = savedViewTarget;
-        const bool typedRawMismatchRejected =
-            linkedIbl != backgroundOnly.backgrounds.end();
-        if (typedRawMismatchRejected)
-            linkedIbl->m_secondaryBackgroundHandle = 0x702u;
-        const bool typedRawMismatchRefused = typedRawMismatchRejected
-            && !exporter.fileExport(
-                output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-            && readOutput() == validOutput;
-        if (linkedIbl != backgroundOnly.backgrounds.end())
-            linkedIbl->m_secondaryBackgroundHandle = 0x700u;
-        t.expect(secondaryDirectConsumerRejected && typedRawMismatchRefused,
-                 binary
-                     ? "binary IBL secondary ownership and typed/raw edge identity reject unsafe consumers atomically"
-                     : "ASCII IBL secondary ownership and typed/raw edge identity reject unsafe consumers atomically");
-
-        dx_data missingRoot;
-        missingRoot.sourceFormat = backgroundOnly.sourceFormat;
-        missingRoot.sourceVersion = backgroundOnly.sourceVersion;
-        missingRoot.hasNamedObjectDictionary = true;
-        missingRoot.namedObjectDictionary = backgroundOnly.namedObjectDictionary;
-        missingRoot.namedObjectDictionary.m_entries.clear();
-        missingRoot.dictionaries = backgroundOnly.dictionaries;
-        missingRoot.backgrounds = backgroundOnly.backgrounds;
-        missingRoot.rawBackgroundObjects = backgroundOnly.rawBackgroundObjects;
-        const bool missingRootRejected = !exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &missingRoot, false)
-            && readOutput() == validOutput;
-        t.expect(missingRootRejected,
-                 binary
-                     ? "binary Background without ACAD_BACKGROUND root is rejected atomically"
-                     : "ASCII Background without ACAD_BACKGROUND root is rejected atomically");
-
-        const auto rootEntry = std::find_if(
-            backgroundOnly.namedObjectDictionary.m_entries.begin(),
-            backgroundOnly.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_BACKGROUND";
-            });
-        const bool rootEntryAvailable = rootEntry
-            != backgroundOnly.namedObjectDictionary.m_entries.end();
-        if (rootEntryAvailable) {
-            const std::uint32_t backgroundDictionaryHandle =
-                rootEntry->m_handle;
-            backgroundOnly.namedObjectDictionary.m_entries.push_back(
-                {"ACAD_BACKGROUND", backgroundDictionaryHandle});
-            const bool duplicateRootRejected = !exporter.fileExport(
-                output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-                && readOutput() == validOutput;
-            backgroundOnly.namedObjectDictionary.m_entries.pop_back();
-            t.expect(duplicateRootRejected,
-                     binary
-                         ? "binary duplicate ACAD_BACKGROUND root is rejected atomically"
-                         : "ASCII duplicate ACAD_BACKGROUND root is rejected atomically");
-
-            backgroundOnly.namedObjectDictionary.m_entries.push_back(
-                {"GENERATED_BACKGROUND_ALIAS", backgroundDictionaryHandle});
-            const bool aliasedRootRejected = !exporter.fileExport(
-                output.string(), DRW::AC1027, binary, &backgroundOnly, false)
-                && readOutput() == validOutput;
-            backgroundOnly.namedObjectDictionary.m_entries.pop_back();
-            t.expect(aliasedRootRejected,
-                     binary
-                         ? "binary ACAD_BACKGROUND dictionary alias is rejected atomically"
-                         : "ASCII ACAD_BACKGROUND dictionary alias is rejected atomically");
-        } else {
-            t.expect(false, "Background root mutation controls have a source edge");
-        }
-
-        dx_data wrongTargetVersion;
-        wrongTargetVersion.sourceFormat = backgroundOnly.sourceFormat;
-        wrongTargetVersion.sourceVersion = backgroundOnly.sourceVersion;
-        wrongTargetVersion.hasNamedObjectDictionary = true;
-        wrongTargetVersion.namedObjectDictionary =
-            backgroundOnly.namedObjectDictionary;
-        wrongTargetVersion.dictionaries = backgroundOnly.dictionaries;
-        wrongTargetVersion.backgrounds = backgroundOnly.backgrounds;
-        wrongTargetVersion.rawBackgroundObjects =
-            backgroundOnly.rawBackgroundObjects;
-        const bool wrongTargetRejected = !exporter.fileExport(
-            output.string(), DRW::AC1024, binary, &wrongTargetVersion, false)
-            && readOutput() == validOutput;
-        t.expect(wrongTargetRejected,
-                 binary
-                     ? "binary Background raw carrier is not replayed across DXF revisions"
-                     : "ASCII Background raw carrier is not replayed across DXF revisions");
-
-        dx_data unpaired;
-        unpaired.sourceFormat = data.sourceFormat;
-        unpaired.sourceVersion = data.sourceVersion;
-        unpaired.backgrounds = data.backgrounds;
-        unpaired.suns = data.suns;
-        unpaired.rawSunObjects = data.rawSunObjects;
-        unpaired.rawBackgroundObjects.clear();
-        const auto unpairedAttempt = exportDiagnostic(unpaired);
-        t.expect(!unpairedAttempt.first
-                     && unpairedAttempt.second.find(
-                         "Background/SUN typed/raw carrier pairing")
-                         != std::string::npos,
-                 binary
-                     ? "binary Background without its raw DXF carrier is rejected by pairing preflight"
-                     : "ASCII Background without its raw DXF carrier is rejected by pairing preflight");
-
-        const auto extensionInput = directory
-            / (binary ? "background-xdict-input-binary.dxf"
-                      : "background-xdict-input-ascii.dxf");
-        const auto extensionOutput = directory
-            / (binary ? "background-xdict-output-binary.dxf"
-                      : "background-xdict-output-ascii.dxf");
-        dx_data extensionSource;
-        dx_iface extensionReader;
-        const bool extensionImported = writeBackgroundSunCaptureControl(
-                extensionInput, binary, true)
-            && extensionReader.fileImport(extensionInput.string(),
-                                           &extensionSource, false);
-        extensionSource.suns.clear();
-        extensionSource.rawSunObjects.clear();
-        auto extensionSolid = std::find_if(
-            extensionSource.backgrounds.begin(),
-            extensionSource.backgrounds.end(),
-            [](const DRW_Background& background) {
-                return background.m_kind == DRW_Background::Solid;
-            });
-        auto extensionSolidRaw = std::find_if(
-            extensionSource.rawBackgroundObjects.begin(),
-            extensionSource.rawBackgroundObjects.end(),
-            [&extensionSolid, &extensionSource](
-                    const DRW_RawDxfObject& raw) {
-                return extensionSolid != extensionSource.backgrounds.end()
-                    && raw.handle == extensionSolid->handle;
-            });
-        const bool extensionCaptured = extensionImported
-            && extensionSolid != extensionSource.backgrounds.end()
-            && extensionSolid->xDictHandle == 0x720u
-            && extensionSolidRaw != extensionSource.rawBackgroundObjects.end()
-            && std::any_of(
-                extensionSolidRaw->groups.begin(),
-                extensionSolidRaw->groups.end(),
-                [](const DRW_Variant& group) {
-                    return group.code() == 360
-                        && group.type() == DRW_Variant::STRING
-                        && std::string(group.c_str()) == "720";
-                })
-            && extensionSource.xRecords.size() == 1u;
-        t.expect(extensionCaptured,
-                 binary
-                     ? "binary Background captures its typed/raw extension-dictionary edge and XRECORD child"
-                     : "ASCII Background captures its typed/raw extension-dictionary edge and XRECORD child");
-        const bool extensionExported = extensionCaptured
-            && exporter.fileExport(extensionOutput.string(), DRW::AC1027,
-                                   binary, &extensionSource, false);
-        dx_data extensionReadback;
-        dx_iface extensionVerifier;
-        const bool extensionReimported = extensionExported
-            && extensionVerifier.fileImport(extensionOutput.string(),
-                                            &extensionReadback, false);
-        auto extensionReadbackSolid = std::find_if(
-            extensionReadback.backgrounds.begin(),
-            extensionReadback.backgrounds.end(),
-            [](const DRW_Background& background) {
-                return background.m_kind == DRW_Background::Solid;
-            });
-        auto extensionDictionary = std::find_if(
-            extensionReadback.dictionaries.begin(),
-            extensionReadback.dictionaries.end(),
-            [&extensionReadbackSolid, &extensionReadback](
-                    const DRW_Dictionary& dictionary) {
-                return extensionReadbackSolid
-                           != extensionReadback.backgrounds.end()
-                    && dictionary.handle
-                        == extensionReadbackSolid->xDictHandle;
-            });
-        const std::uint32_t extensionXRecordHandle =
-            extensionDictionary != extensionReadback.dictionaries.end()
-                && extensionDictionary->m_entries.size() == 1u
-            ? extensionDictionary->m_entries.front().m_handle : 0u;
-        auto extensionXRecord = std::find_if(
-            extensionReadback.xRecords.begin(),
-            extensionReadback.xRecords.end(),
-            [extensionXRecordHandle](const DRW_XRecord& record) {
-                return extensionXRecordHandle != 0
-                    && record.handle == extensionXRecordHandle;
-            });
-        const bool extensionRoundtrip = extensionReimported
-            && extensionReadbackSolid
-                != extensionReadback.backgrounds.end()
-            && extensionDictionary != extensionReadback.dictionaries.end()
-            && extensionDictionary->parentHandle
-                == extensionReadbackSolid->handle
-            && extensionDictionary->m_entries.size() == 1u
-            && extensionXRecord != extensionReadback.xRecords.end()
-            && extensionXRecord->parentHandle == extensionDictionary->handle
-            && !extensionXRecord->m_values.empty()
-            && extensionXRecord->m_values.front().type()
-                == DRW_Variant::STRING
-            && extensionXRecord->m_values.front().c_str() != nullptr
-            && std::string(extensionXRecord->m_values.front().c_str())
-                == "background-extension-payload";
-        t.expect(extensionRoundtrip,
-                 binary
-                     ? "binary Background extension dictionary and typed XRECORD child remap and round-trip"
-                     : "ASCII Background extension dictionary and typed XRECORD child remap and round-trip");
-
-        const std::string extensionSentinel =
-            "background extension graph refusal sentinel";
-        const auto extensionOutputContents = [&extensionOutput]() {
-            std::ifstream stream(extensionOutput, std::ios::binary);
-            return std::string((std::istreambuf_iterator<char>(stream)),
-                               std::istreambuf_iterator<char>());
-        };
-        {
-            std::ofstream existing(extensionOutput,
-                std::ios::binary | std::ios::trunc);
-            existing << extensionSentinel;
-        }
-        const std::uint32_t capturedExtensionHandle =
-            extensionSolid != extensionSource.backgrounds.end()
-                ? extensionSolid->xDictHandle : 0u;
-        bool extensionRawMismatchRejected = false;
-        if (extensionSolid != extensionSource.backgrounds.end()) {
-            extensionSolid->xDictHandle = 0;
-            extensionRawMismatchRejected =
-                !exporter.fileExport(extensionOutput.string(), DRW::AC1027,
-                                     binary, &extensionSource, false)
-                && extensionOutputContents() == extensionSentinel;
-            extensionSolid->xDictHandle = capturedExtensionHandle;
-        }
-        auto sourceExtensionDictionary = std::find_if(
-            extensionSource.dictionaries.begin(),
-            extensionSource.dictionaries.end(),
-            [capturedExtensionHandle](const DRW_Dictionary& dictionary) {
-                return dictionary.handle == capturedExtensionHandle;
-            });
-        bool extensionWrongOwnerRejected = false;
-        if (sourceExtensionDictionary != extensionSource.dictionaries.end()) {
-            const std::uint32_t capturedExtensionOwner =
-                sourceExtensionDictionary->parentHandle;
-            sourceExtensionDictionary->parentHandle = 0x710u;
-            extensionWrongOwnerRejected =
-                !exporter.fileExport(extensionOutput.string(), DRW::AC1027,
-                                     binary, &extensionSource, false)
-                && extensionOutputContents() == extensionSentinel;
-            sourceExtensionDictionary->parentHandle = capturedExtensionOwner;
-        }
-        t.expect(extensionRawMismatchRejected && extensionWrongOwnerRejected,
-                 binary
-                     ? "binary Background extension edge mismatch and wrong-owner closure reject atomically"
-                     : "ASCII Background extension edge mismatch and wrong-owner closure reject atomically");
-
-        data.backgrounds.clear();
-        data.suns.clear();
-        data.rawBackgroundObjects.clear();
-        data.rawSunObjects.clear();
-        const bool retried = exporter.fileExport(
-            output.string(), DRW::AC1027, binary, &data, false);
-        t.expect(retried,
-                 binary
-                     ? "binary same-adapter export retries after unsupported object carriers are removed"
-                     : "ASCII same-adapter export retries after unsupported object carriers are removed");
+        verifyBackgroundSunOwnerRefusals(t, data, backgroundOnly, backgroundViewport,
+            exporter, output, directory, binary, exportDiagnostic);
     }
 }
 }
