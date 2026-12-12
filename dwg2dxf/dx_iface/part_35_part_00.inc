@@ -853,86 +853,7 @@ bool dx_iface::finalizeDwgProxyEntityObjectIds() {
     return true;
 }
 
-void dx_iface::writeEntity(DRW_Entity* e){
-    if(!checkDxfCommonEntity(e)){dxfW->writeRawDxfEntity(nullptr);return;}
-    if (e == nullptr) {
-        failHatchPublication();
-        return;
-    }
-    if (!hasClosedDwgEntityLayerReferenceTree(e)
-        || !hasClosedDwgEntityLinetypeReferenceTree(e)) {
-        (void)dxfW->writeRawDxfEntity(nullptr);
-        return;
-    }
-    const auto selected = m_hatchTargets.find(e->handle);
-    const std::uint32_t sourceHandle = e->handle;
-    if (selected != m_hatchTargets.end()) {
-        std::string owner;
-        if (e->parentHandle != DRW::NoHandle) {
-            const auto alias = m_hatchOwnerAliases.find(e->parentHandle);
-            if (alias != m_hatchOwnerAliases.end()) owner = alias->second;
-        } else if (!m_hatchOwnerContext.empty()) {
-            owner = layoutSymbolKey(m_hatchOwnerContext);
-        } else {
-            owner = e->space == DRW::PaperSpace ? "*PAPER_SPACE" : "*MODEL_SPACE";
-        }
-        const HatchPublication& target = selected->second;
-        if (target.published || target.emitted == 0 || target.type != e->eType
-            || target.owner != owner
-            || dxfW->getWritingContext()->writtenSourceEntityHandles.count(sourceHandle) != 0) {
-            failHatchPublication();
-            return;
-        }
-    }
-    // Scope restoration to this one borrowed-record call. Child shared_ptrs
-    // keep their objects alive; no pointer journal survives a callback.
-    struct EntityIdentityScope {
-        DRW_Entity& entity;
-        std::uint32_t source;
-        bool active;
-        std::vector<std::pair<std::shared_ptr<DRW_Vertex>, std::uint32_t>> vertices;
-        std::vector<std::pair<std::shared_ptr<DRW_Attrib>, std::uint32_t>> attributes;
-        ~EntityIdentityScope() {
-            if (!active) return;
-            for (const auto& vertex : vertices) vertex.first->handle = vertex.second;
-            for (const auto& attribute : attributes) attribute.first->handle = attribute.second;
-            entity.handle = source;
-        }
-    } identities{*e, sourceHandle, m_preserveGraphSourceIdentities, {}, {}};
-    if (identities.active) {
-        std::size_t snapshots = 1;
-        const std::size_t snapshotLimit = m_hatchTargets.empty()
-            ? ExtensionGraphLimits{}.maxSourceRecords
-            : m_hatchGraphLimits.maxSourceRecords;
-        const auto admit = [this, &snapshots, snapshotLimit](std::size_t children) {
-            if (snapshots > snapshotLimit
-                || children > snapshotLimit - snapshots) {
-                failHatchPublication();
-                m_hatchGraphFailure = ExtensionGraphFailure::SourceRecordLimit;
-                return false;
-            }
-            snapshots += children;
-            return true;
-        };
-        if (!admit(0)) return;
-        if (const auto* polyline = dynamic_cast<const DRW_Polyline*>(e)) {
-            if (!admit(polyline->vertlist.size())) return;
-            identities.vertices.reserve(polyline->vertlist.size());
-            for (const auto& vertex : polyline->vertlist) {
-                if (!vertex) { failHatchPublication(); return; }
-                identities.vertices.emplace_back(vertex, vertex->handle);
-            }
-        }
-        if (const auto* insert = dynamic_cast<const DRW_Insert*>(e)) {
-            if (!admit(insert->attlist.size())) return;
-            identities.attributes.reserve(insert->attlist.size());
-            for (const auto& attribute : insert->attlist) {
-                if (!attribute) { failHatchPublication(); return; }
-                identities.attributes.emplace_back(attribute, attribute->handle);
-            }
-        }
-    }
-    bool written = false;
+bool dx_iface::dispatchCoreDxfEntity(DRW_Entity* e, bool& written) {
     switch (e->eType) {
     case DRW::POINT: {
         auto* entity = exactEntityForDxfWrite<DRW_Point>(e, DRW::POINT);
@@ -1195,6 +1116,14 @@ void dx_iface::writeEntity(DRW_Entity* e){
         else
             written = dxfW->writeSectionObject(nullptr);
         break;
+    default:
+        return false;
+    }
+    return true;
+}
+
+bool dx_iface::dispatchAnnotationDxfEntity(DRW_Entity* e, bool& written) {
+    switch (e->eType) {
     case DRW::TEXT:
         if (auto* rtext = exactEntityForDxfWrite<DRW_RText>(e, DRW::TEXT))
             written = dxfW->writeRText(rtext);
@@ -1350,6 +1279,14 @@ void dx_iface::writeEntity(DRW_Entity* e){
             dxfW->writeRawDxfEntity(nullptr);
         }
         break;
+    default:
+        return false;
+    }
+    return true;
+}
+
+bool dx_iface::dispatchGraphicalDxfEntity(DRW_Entity* e, bool& written) {
+    switch (e->eType) {
     case DRW::HATCH:
         if (auto* hatch = dynamic_cast<DRW_Hatch*>(e)) {
             // MPOLYGON inherits the common boundary model, but writing it as a
@@ -1598,8 +1535,94 @@ void dx_iface::writeEntity(DRW_Entity* e){
         }
         break;
     default:
-        break;
+        return false;
     }
+    return true;
+}
+
+void dx_iface::writeEntity(DRW_Entity* e){
+    if(!checkDxfCommonEntity(e)){dxfW->writeRawDxfEntity(nullptr);return;}
+    if (e == nullptr) {
+        failHatchPublication();
+        return;
+    }
+    if (!hasClosedDwgEntityLayerReferenceTree(e)
+        || !hasClosedDwgEntityLinetypeReferenceTree(e)) {
+        (void)dxfW->writeRawDxfEntity(nullptr);
+        return;
+    }
+    const auto selected = m_hatchTargets.find(e->handle);
+    const std::uint32_t sourceHandle = e->handle;
+    if (selected != m_hatchTargets.end()) {
+        std::string owner;
+        if (e->parentHandle != DRW::NoHandle) {
+            const auto alias = m_hatchOwnerAliases.find(e->parentHandle);
+            if (alias != m_hatchOwnerAliases.end()) owner = alias->second;
+        } else if (!m_hatchOwnerContext.empty()) {
+            owner = layoutSymbolKey(m_hatchOwnerContext);
+        } else {
+            owner = e->space == DRW::PaperSpace ? "*PAPER_SPACE" : "*MODEL_SPACE";
+        }
+        const HatchPublication& target = selected->second;
+        if (target.published || target.emitted == 0 || target.type != e->eType
+            || target.owner != owner
+            || dxfW->getWritingContext()->writtenSourceEntityHandles.count(sourceHandle) != 0) {
+            failHatchPublication();
+            return;
+        }
+    }
+    // Scope restoration to this one borrowed-record call. Child shared_ptrs
+    // keep their objects alive; no pointer journal survives a callback.
+    struct EntityIdentityScope {
+        DRW_Entity& entity;
+        std::uint32_t source;
+        bool active;
+        std::vector<std::pair<std::shared_ptr<DRW_Vertex>, std::uint32_t>> vertices;
+        std::vector<std::pair<std::shared_ptr<DRW_Attrib>, std::uint32_t>> attributes;
+        ~EntityIdentityScope() {
+            if (!active) return;
+            for (const auto& vertex : vertices) vertex.first->handle = vertex.second;
+            for (const auto& attribute : attributes) attribute.first->handle = attribute.second;
+            entity.handle = source;
+        }
+    } identities{*e, sourceHandle, m_preserveGraphSourceIdentities, {}, {}};
+    if (identities.active) {
+        std::size_t snapshots = 1;
+        const std::size_t snapshotLimit = m_hatchTargets.empty()
+            ? ExtensionGraphLimits{}.maxSourceRecords
+            : m_hatchGraphLimits.maxSourceRecords;
+        const auto admit = [this, &snapshots, snapshotLimit](std::size_t children) {
+            if (snapshots > snapshotLimit
+                || children > snapshotLimit - snapshots) {
+                failHatchPublication();
+                m_hatchGraphFailure = ExtensionGraphFailure::SourceRecordLimit;
+                return false;
+            }
+            snapshots += children;
+            return true;
+        };
+        if (!admit(0)) return;
+        if (const auto* polyline = dynamic_cast<const DRW_Polyline*>(e)) {
+            if (!admit(polyline->vertlist.size())) return;
+            identities.vertices.reserve(polyline->vertlist.size());
+            for (const auto& vertex : polyline->vertlist) {
+                if (!vertex) { failHatchPublication(); return; }
+                identities.vertices.emplace_back(vertex, vertex->handle);
+            }
+        }
+        if (const auto* insert = dynamic_cast<const DRW_Insert*>(e)) {
+            if (!admit(insert->attlist.size())) return;
+            identities.attributes.reserve(insert->attlist.size());
+            for (const auto& attribute : insert->attlist) {
+                if (!attribute) { failHatchPublication(); return; }
+                identities.attributes.emplace_back(attribute, attribute->handle);
+            }
+        }
+    }
+    bool written = false;
+    (void)(dispatchCoreDxfEntity(e, written)
+        || dispatchAnnotationDxfEntity(e, written)
+        || dispatchGraphicalDxfEntity(e, written));
     if (selected != m_hatchTargets.end()) {
         // Entity writers restore caller-owned handles before returning; prove
         // publication through the source map and write ledger, not e->handle.

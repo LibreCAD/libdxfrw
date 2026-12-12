@@ -1398,6 +1398,9 @@
     template<typename Visit> const DRW_MLineStyle* dxfMLineGeometrySourceStyle(
         std::uint32_t,std::unordered_map<std::uint32_t,DxfMLineGeometrySourceStyle>&,
         std::size_t&,const Visit&);
+    bool dispatchCoreDxfEntity(DRW_Entity*,bool& written);
+    bool dispatchAnnotationDxfEntity(DRW_Entity*,bool& written);
+    bool dispatchGraphicalDxfEntity(DRW_Entity*,bool& written);
     bool prepareDxfMLineConsumers(DRW::Version,bool) noexcept;
     bool hasUnchangedDxfMLineConsumers() const noexcept;
     std::uint32_t dxfMLineConsumerOwnerToWrite(const DxfMLineConsumerSource&) const;
