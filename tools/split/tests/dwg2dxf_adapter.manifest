@@ -1,4 +1,6 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: verifyPhysicalViewportOutputReadback
+refactored: verifyPhysicalViewportAncillaryGraphs
 refactored: rootedImageDictionaryUnselectedControls
 refactored: RootedImageDictionaryAuthor::RootedImageDictionaryAuthor
 refactored: RootedImageDictionaryAuthor::writeHeader

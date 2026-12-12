@@ -311,6 +311,208 @@ struct PhysicalViewportReadbackHelpers {
         uniqueCircleByHandle;
 };
 
+bool verifyPhysicalViewportAncillaryGraphs(
+        const dx_data& source, const dx_data& output,
+        bool ac1021PlotScreeningSource, bool ac1021TabletSource,
+        const DRW_XRecord* sourceAseHierarchyCache,
+        const DRW_Ole2Frame* sourceOle2Frame,
+        const PhysicalViewportReadbackHelpers& helpers) {
+    const auto& uniqueDictionary = helpers.uniqueDictionary;
+    const auto& uniqueXRecord = helpers.uniqueXRecord;
+    if (ac1021PlotScreeningSource) {
+        const auto sameSymbol = [](const std::string& lhs,
+                                   const std::string& rhs) {
+            if (lhs.size() != rhs.size())
+                return false;
+            for (std::size_t index = 0u; index < lhs.size(); ++index)
+                if (std::toupper(static_cast<unsigned char>(lhs[index]))
+                    != std::toupper(static_cast<unsigned char>(rhs[index])))
+                    return false;
+            return true;
+        };
+        const auto outputAseRoot = std::find_if(
+            output.namedObjectDictionary.m_entries.begin(),
+            output.namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ASE_INDEX_DICTIONARY";
+            });
+        const DRW_Dictionary* outputAseDictionary =
+            outputAseRoot == output.namedObjectDictionary.m_entries.end()
+                ? nullptr : uniqueDictionary(output, outputAseRoot->m_handle);
+        const DRW_XRecord* outputAseCache =
+            outputAseDictionary == nullptr
+                || outputAseDictionary->m_entries.size() != 1u
+                || outputAseDictionary->m_entries.front().m_name
+                    != "ASEBlockHierarchyIndexRecord"
+                ? nullptr
+                : uniqueXRecord(output,
+                    outputAseDictionary->m_entries.front().m_handle);
+        const DRW_Block_Record* outputColorSwatch = nullptr;
+        std::size_t outputColorSwatchCount = 0u;
+        for (const DRW_Block_Record& record : output.blockRecords)
+            if (sameSymbol(record.name, "Color Swatch")) {
+                outputColorSwatch = &record;
+                ++outputColorSwatchCount;
+            }
+        if (outputAseRoot == output.namedObjectDictionary.m_entries.end()
+            || std::count_if(
+                output.namedObjectDictionary.m_entries.begin(),
+                output.namedObjectDictionary.m_entries.end(),
+                [](const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == "ASE_INDEX_DICTIONARY";
+                }) != 1u
+            || outputAseDictionary == nullptr
+            || outputAseDictionary->parentHandle
+                != output.namedObjectDictionary.handle
+            || outputAseDictionary->reactorHandles
+                != std::vector<std::uint32_t>{
+                    output.namedObjectDictionary.handle}
+            || outputAseCache == nullptr
+            || outputAseCache->parentHandle != outputAseDictionary->handle
+            || outputAseCache->reactorHandles
+                != std::vector<std::uint32_t>{outputAseDictionary->handle}
+            || outputAseCache->m_cloning != 1
+            || !outputAseCache->m_values.empty()
+            || outputAseCache->m_handleValues.size() != 240u
+            || outputAseCache->m_dataEntries.size() != 240u
+            || outputColorSwatchCount != 1u
+            || outputColorSwatch == nullptr)
+            return fail("AC1021 plot-screening ASE NOD/dictionary/XRECORD graph changed on typed readback");
+        const auto outputColorLayer = std::find_if(
+            output.layers.begin(), output.layers.end(),
+            [](const DRW_Layer& layer) {
+                return layer.name == "Color Table";
+            });
+        if (outputColorLayer == output.layers.end()
+            || std::count_if(output.layers.begin(), output.layers.end(),
+                [](const DRW_Layer& layer) {
+                    return layer.name == "Color Table";
+                }) != 1u)
+            return fail("AC1021 plot-screening ASE target LAYER is missing or ambiguous on readback");
+        std::set<std::uint32_t> outputAseTargetHandles;
+        std::set<std::tuple<double, double, double>> outputAseTargetPoints;
+        for (std::size_t targetIndex = 0u; targetIndex < 240u;
+             ++targetIndex) {
+            const auto& sourceReference =
+                sourceAseHierarchyCache->m_handleValues[targetIndex];
+            const auto& outputReference =
+                outputAseCache->m_handleValues[targetIndex];
+            const DRW_Variant& outputPayload =
+                outputAseCache->m_dataEntries[targetIndex];
+            const DRW_Insert* sourceTarget = nullptr;
+            std::size_t sourceTargetMatches = 0u;
+            for (const DRW_Entity* entity : source.mBlock->ent) {
+                if (entity == nullptr
+                    || entity->handle != sourceReference.second)
+                    continue;
+                sourceTarget = dynamic_cast<const DRW_Insert*>(entity);
+                ++sourceTargetMatches;
+            }
+            const DRW_Insert* outputTarget = nullptr;
+            std::size_t outputTargetMatches = 0u;
+            for (const DRW_Entity* entity : output.mBlock->ent) {
+                if (entity == nullptr
+                    || entity->handle != outputReference.second)
+                    continue;
+                outputTarget = dynamic_cast<const DRW_Insert*>(entity);
+                ++outputTargetMatches;
+            }
+            if (sourceReference.first != 330
+                || outputReference.first != 330
+                || outputPayload.code() != 330
+                || !((outputPayload.type() == DRW_Variant::INTEGER
+                        && outputPayload.i_val() >= 0
+                        && static_cast<std::uint32_t>(
+                            outputPayload.i_val())
+                            == outputReference.second)
+                    || (outputPayload.type() == DRW_Variant::INTEGER64
+                        && outputPayload.i64_val() >= 0
+                        && static_cast<std::uint64_t>(
+                            outputPayload.i64_val())
+                            == outputReference.second))
+                || !outputAseTargetHandles.insert(
+                    outputReference.second).second
+                || sourceTargetMatches != 1u || sourceTarget == nullptr
+                || outputTargetMatches != 1u || outputTarget == nullptr
+                || sourceTarget->basePoint.x != outputTarget->basePoint.x
+                || sourceTarget->basePoint.y != outputTarget->basePoint.y
+                || sourceTarget->basePoint.z != outputTarget->basePoint.z
+                || !sameSymbol(sourceTarget->name, outputTarget->name)
+                || !sameSymbol(outputTarget->name,
+                               outputColorSwatch->name)
+                || outputTarget->layer != outputColorLayer->name
+                || outputTarget->space != DRW::ModelSpace
+                || !outputAseTargetPoints.emplace(
+                    outputTarget->basePoint.x, outputTarget->basePoint.y,
+                    outputTarget->basePoint.z).second)
+            {
+                std::cerr << "ASE target readback mismatch at ordered slot "
+                          << targetIndex << ": source=0x" << std::hex
+                          << sourceReference.second << " output=0x"
+                          << outputReference.second << std::dec << '\n';
+                return fail("AC1021 plot-screening ASE XRECORD ordered reference did not resolve to its exact remapped Color Swatch INSERT on readback");
+            }
+        }
+    }
+    if (ac1021TabletSource) {
+        const DRW_Ole2Frame* outputOle2Frame = nullptr;
+        std::size_t outputOle2FrameCount = 0u;
+        for (const DRW_Entity* entity : output.mBlock->ent) {
+            const auto* frame =
+                dynamic_cast<const DRW_Ole2Frame*>(entity);
+            if (frame == nullptr)
+                continue;
+            outputOle2Frame = frame;
+            ++outputOle2FrameCount;
+        }
+        for (const dx_ifaceBlock* block : output.blocks) {
+            if (block == nullptr)
+                return fail("physical OLE2FRAME output has a null block container");
+            for (const DRW_Entity* entity : block->ent)
+                if (entity != nullptr
+                    && entity->eType == DRW::OLE2FRAME)
+                    return fail("physical OLE2FRAME output moved out of model space");
+        }
+        if (outputOle2FrameCount != 1u || outputOle2Frame == nullptr
+            || outputOle2Frame->handle == 0u
+            || outputOle2Frame->handle == DRW::NoHandle
+            || outputOle2Frame->parentHandle
+                != DRW::DxfModelSpaceBlockRecordHandle
+            || outputOle2Frame->m_oleVersion
+                != sourceOle2Frame->m_oleVersion
+            || outputOle2Frame->m_oleClient
+                != sourceOle2Frame->m_oleClient
+            || outputOle2Frame->m_pt1.x != sourceOle2Frame->m_pt1.x
+            || outputOle2Frame->m_pt1.y != sourceOle2Frame->m_pt1.y
+            || outputOle2Frame->m_pt1.z != sourceOle2Frame->m_pt1.z
+            || outputOle2Frame->m_pt2.x != sourceOle2Frame->m_pt2.x
+            || outputOle2Frame->m_pt2.y != sourceOle2Frame->m_pt2.y
+            || outputOle2Frame->m_pt2.z != sourceOle2Frame->m_pt2.z
+            || outputOle2Frame->m_flags != sourceOle2Frame->m_flags
+            || outputOle2Frame->m_mode != sourceOle2Frame->m_mode
+            || outputOle2Frame->m_lockAspect
+                != sourceOle2Frame->m_lockAspect
+            || outputOle2Frame->m_declaredPayloadLength
+                != sourceOle2Frame->m_payloadBytes.size()
+            || outputOle2Frame->m_payloadBytes
+                != sourceOle2Frame->m_payloadBytes) {
+            if (outputOle2Frame != nullptr)
+                std::cerr << "OLE2FRAME readback detail: count="
+                    << outputOle2FrameCount << " handle=0x" << std::hex
+                    << outputOle2Frame->handle << " owner=0x"
+                    << outputOle2Frame->parentHandle << std::dec
+                    << " payload-length="
+                    << outputOle2Frame->m_declaredPayloadLength
+                    << " expected-length="
+                    << sourceOle2Frame->m_payloadBytes.size()
+                    << " payload=" << outputOle2Frame->m_payloadBytes.size()
+                    << '/' << sourceOle2Frame->m_payloadBytes.size() << '\n';
+            return fail("physical OLE2FRAME DXF readback changed source fields, payload, identity or model-space ownership");
+        }
+    }
+    return true;
+}
+
 bool verifyPhysicalViewportOutputReadback(
         const dx_data& source, const std::filesystem::path& outputPath,
         bool binary, const PhysicalViewportSourceProfile& profile,
@@ -343,197 +545,10 @@ bool verifyPhysicalViewportOutputReadback(
             || output.sourceFormat != dx_source_format::DXF
             || output.sourceVersion != outputVersion)
             return fail("physical VIEWPORT output did not freshly reimport at its selected DXF version");
-        if (ac1021PlotScreeningSource) {
-            const auto sameSymbol = [](const std::string& lhs,
-                                       const std::string& rhs) {
-                if (lhs.size() != rhs.size())
-                    return false;
-                for (std::size_t index = 0u; index < lhs.size(); ++index)
-                    if (std::toupper(static_cast<unsigned char>(lhs[index]))
-                        != std::toupper(static_cast<unsigned char>(rhs[index])))
-                        return false;
-                return true;
-            };
-            const auto outputAseRoot = std::find_if(
-                output.namedObjectDictionary.m_entries.begin(),
-                output.namedObjectDictionary.m_entries.end(),
-                [](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == "ASE_INDEX_DICTIONARY";
-                });
-            const DRW_Dictionary* outputAseDictionary =
-                outputAseRoot == output.namedObjectDictionary.m_entries.end()
-                    ? nullptr : uniqueDictionary(output, outputAseRoot->m_handle);
-            const DRW_XRecord* outputAseCache =
-                outputAseDictionary == nullptr
-                    || outputAseDictionary->m_entries.size() != 1u
-                    || outputAseDictionary->m_entries.front().m_name
-                        != "ASEBlockHierarchyIndexRecord"
-                    ? nullptr
-                    : uniqueXRecord(output,
-                        outputAseDictionary->m_entries.front().m_handle);
-            const DRW_Block_Record* outputColorSwatch = nullptr;
-            std::size_t outputColorSwatchCount = 0u;
-            for (const DRW_Block_Record& record : output.blockRecords)
-                if (sameSymbol(record.name, "Color Swatch")) {
-                    outputColorSwatch = &record;
-                    ++outputColorSwatchCount;
-                }
-            if (outputAseRoot == output.namedObjectDictionary.m_entries.end()
-                || std::count_if(
-                    output.namedObjectDictionary.m_entries.begin(),
-                    output.namedObjectDictionary.m_entries.end(),
-                    [](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_name == "ASE_INDEX_DICTIONARY";
-                    }) != 1u
-                || outputAseDictionary == nullptr
-                || outputAseDictionary->parentHandle
-                    != output.namedObjectDictionary.handle
-                || outputAseDictionary->reactorHandles
-                    != std::vector<std::uint32_t>{
-                        output.namedObjectDictionary.handle}
-                || outputAseCache == nullptr
-                || outputAseCache->parentHandle != outputAseDictionary->handle
-                || outputAseCache->reactorHandles
-                    != std::vector<std::uint32_t>{outputAseDictionary->handle}
-                || outputAseCache->m_cloning != 1
-                || !outputAseCache->m_values.empty()
-                || outputAseCache->m_handleValues.size() != 240u
-                || outputAseCache->m_dataEntries.size() != 240u
-                || outputColorSwatchCount != 1u
-                || outputColorSwatch == nullptr)
-                return fail("AC1021 plot-screening ASE NOD/dictionary/XRECORD graph changed on typed readback");
-            const auto outputColorLayer = std::find_if(
-                output.layers.begin(), output.layers.end(),
-                [](const DRW_Layer& layer) {
-                    return layer.name == "Color Table";
-                });
-            if (outputColorLayer == output.layers.end()
-                || std::count_if(output.layers.begin(), output.layers.end(),
-                    [](const DRW_Layer& layer) {
-                        return layer.name == "Color Table";
-                    }) != 1u)
-                return fail("AC1021 plot-screening ASE target LAYER is missing or ambiguous on readback");
-            std::set<std::uint32_t> outputAseTargetHandles;
-            std::set<std::tuple<double, double, double>> outputAseTargetPoints;
-            for (std::size_t targetIndex = 0u; targetIndex < 240u;
-                 ++targetIndex) {
-                const auto& sourceReference =
-                    sourceAseHierarchyCache->m_handleValues[targetIndex];
-                const auto& outputReference =
-                    outputAseCache->m_handleValues[targetIndex];
-                const DRW_Variant& outputPayload =
-                    outputAseCache->m_dataEntries[targetIndex];
-                const DRW_Insert* sourceTarget = nullptr;
-                std::size_t sourceTargetMatches = 0u;
-                for (const DRW_Entity* entity : source.mBlock->ent) {
-                    if (entity == nullptr
-                        || entity->handle != sourceReference.second)
-                        continue;
-                    sourceTarget = dynamic_cast<const DRW_Insert*>(entity);
-                    ++sourceTargetMatches;
-                }
-                const DRW_Insert* outputTarget = nullptr;
-                std::size_t outputTargetMatches = 0u;
-                for (const DRW_Entity* entity : output.mBlock->ent) {
-                    if (entity == nullptr
-                        || entity->handle != outputReference.second)
-                        continue;
-                    outputTarget = dynamic_cast<const DRW_Insert*>(entity);
-                    ++outputTargetMatches;
-                }
-                if (sourceReference.first != 330
-                    || outputReference.first != 330
-                    || outputPayload.code() != 330
-                    || !((outputPayload.type() == DRW_Variant::INTEGER
-                            && outputPayload.i_val() >= 0
-                            && static_cast<std::uint32_t>(
-                                outputPayload.i_val())
-                                == outputReference.second)
-                        || (outputPayload.type() == DRW_Variant::INTEGER64
-                            && outputPayload.i64_val() >= 0
-                            && static_cast<std::uint64_t>(
-                                outputPayload.i64_val())
-                                == outputReference.second))
-                    || !outputAseTargetHandles.insert(
-                        outputReference.second).second
-                    || sourceTargetMatches != 1u || sourceTarget == nullptr
-                    || outputTargetMatches != 1u || outputTarget == nullptr
-                    || sourceTarget->basePoint.x != outputTarget->basePoint.x
-                    || sourceTarget->basePoint.y != outputTarget->basePoint.y
-                    || sourceTarget->basePoint.z != outputTarget->basePoint.z
-                    || !sameSymbol(sourceTarget->name, outputTarget->name)
-                    || !sameSymbol(outputTarget->name,
-                                   outputColorSwatch->name)
-                    || outputTarget->layer != outputColorLayer->name
-                    || outputTarget->space != DRW::ModelSpace
-                    || !outputAseTargetPoints.emplace(
-                        outputTarget->basePoint.x, outputTarget->basePoint.y,
-                        outputTarget->basePoint.z).second)
-                {
-                    std::cerr << "ASE target readback mismatch at ordered slot "
-                              << targetIndex << ": source=0x" << std::hex
-                              << sourceReference.second << " output=0x"
-                              << outputReference.second << std::dec << '\n';
-                    return fail("AC1021 plot-screening ASE XRECORD ordered reference did not resolve to its exact remapped Color Swatch INSERT on readback");
-                }
-            }
-        }
-        if (ac1021TabletSource) {
-            const DRW_Ole2Frame* outputOle2Frame = nullptr;
-            std::size_t outputOle2FrameCount = 0u;
-            for (const DRW_Entity* entity : output.mBlock->ent) {
-                const auto* frame =
-                    dynamic_cast<const DRW_Ole2Frame*>(entity);
-                if (frame == nullptr)
-                    continue;
-                outputOle2Frame = frame;
-                ++outputOle2FrameCount;
-            }
-            for (const dx_ifaceBlock* block : output.blocks) {
-                if (block == nullptr)
-                    return fail("physical OLE2FRAME output has a null block container");
-                for (const DRW_Entity* entity : block->ent)
-                    if (entity != nullptr
-                        && entity->eType == DRW::OLE2FRAME)
-                        return fail("physical OLE2FRAME output moved out of model space");
-            }
-            if (outputOle2FrameCount != 1u || outputOle2Frame == nullptr
-                || outputOle2Frame->handle == 0u
-                || outputOle2Frame->handle == DRW::NoHandle
-                || outputOle2Frame->parentHandle
-                    != DRW::DxfModelSpaceBlockRecordHandle
-                || outputOle2Frame->m_oleVersion
-                    != sourceOle2Frame->m_oleVersion
-                || outputOle2Frame->m_oleClient
-                    != sourceOle2Frame->m_oleClient
-                || outputOle2Frame->m_pt1.x != sourceOle2Frame->m_pt1.x
-                || outputOle2Frame->m_pt1.y != sourceOle2Frame->m_pt1.y
-                || outputOle2Frame->m_pt1.z != sourceOle2Frame->m_pt1.z
-                || outputOle2Frame->m_pt2.x != sourceOle2Frame->m_pt2.x
-                || outputOle2Frame->m_pt2.y != sourceOle2Frame->m_pt2.y
-                || outputOle2Frame->m_pt2.z != sourceOle2Frame->m_pt2.z
-                || outputOle2Frame->m_flags != sourceOle2Frame->m_flags
-                || outputOle2Frame->m_mode != sourceOle2Frame->m_mode
-                || outputOle2Frame->m_lockAspect
-                    != sourceOle2Frame->m_lockAspect
-                || outputOle2Frame->m_declaredPayloadLength
-                    != sourceOle2Frame->m_payloadBytes.size()
-                || outputOle2Frame->m_payloadBytes
-                    != sourceOle2Frame->m_payloadBytes) {
-                if (outputOle2Frame != nullptr)
-                    std::cerr << "OLE2FRAME readback detail: count="
-                        << outputOle2FrameCount << " handle=0x" << std::hex
-                        << outputOle2Frame->handle << " owner=0x"
-                        << outputOle2Frame->parentHandle << std::dec
-                        << " payload-length="
-                        << outputOle2Frame->m_declaredPayloadLength
-                        << " expected-length="
-                        << sourceOle2Frame->m_payloadBytes.size()
-                        << " payload=" << outputOle2Frame->m_payloadBytes.size()
-                        << '/' << sourceOle2Frame->m_payloadBytes.size() << '\n';
-                return fail("physical OLE2FRAME DXF readback changed source fields, payload, identity or model-space ownership");
-            }
-        }
+        if (!verifyPhysicalViewportAncillaryGraphs(
+                source, output, ac1021PlotScreeningSource, ac1021TabletSource,
+                sourceAseHierarchyCache, sourceOle2Frame, helpers))
+            return false;
         std::vector<PhysicalViewportLocatedViewport> outputViewports;
         const auto appendOutputViewports = [&outputViewports](
                 const dx_ifaceBlock* block, bool mainContainer) {
