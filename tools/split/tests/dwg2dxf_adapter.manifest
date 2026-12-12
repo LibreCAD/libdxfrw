@@ -46,6 +46,9 @@ refactored: verifyModelDocGraphRefusals
 refactored: rootDictionaryVarWriterClosure
 refactored: verifyRootDictionaryVarCompatibilityControls
 refactored: verifyRootDictionaryVarTypedAndOwnerControls
+refactored: dimensionPictureBlockFullConversion
+refactored: verifyDimensionPictureGraphProfiles
+refactored: verifyDimensionPictureHandleReexport
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath

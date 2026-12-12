@@ -768,19 +768,65 @@ bool imageDefinitionOutputIdentityControl(const std::string& path) {
         && expectRefusal(".duplicate-image-definition.dxf", true);
 }
 
-bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
-    constexpr const char* pictureName = "*D_PICTURE_BODY_CONTROL";
-    constexpr const char* nestedName = "D_PICTURE_NESTED_TARGET";
-    constexpr const char* resourceStyleName = "D_PICTURE_RESOURCE_STYLE";
-    constexpr const char* resourceTextStyleName = "D_PICTURE_RESOURCE_TEXT";
-    const std::uint32_t linetypeSourceHandles[] = {
-        0xD870u, 0xD880u, 0xD890u};
-    const char* linetypeNames[] = {
-        "D_DIMSTYLE_DIM_LTYPE", "D_DIMSTYLE_EXT1_LTYPE",
-        "D_DIMSTYLE_EXT2_LTYPE"};
-    const char* arrowNames[] = {
-        "D_DIMSTYLE_LEADER_ARROW", "D_DIMSTYLE_MAIN_ARROW",
-        "D_DIMSTYLE_FIRST_ARROW", "D_DIMSTYLE_SECOND_ARROW"};
+template<class StyleIterator, class ArrowNames, class HandleEquals, class ArrowRecord>
+bool verifyDimensionPictureHandleReexport(std::uint64_t nonce, bool binary,
+        dx_data& readback, const StyleIterator& readResourceStyle,
+        const ArrowNames& arrowNames, const HandleEquals& handleEquals,
+        const ArrowRecord& arrowRecord) {
+    const std::string* arrowHandleFields[] = {
+        &readResourceStyle->dimldrblk,
+        &readResourceStyle->dimblk,
+        &readResourceStyle->dimblk1,
+        &readResourceStyle->dimblk2};
+    for (std::size_t index = 0; index < 4; ++index) {
+        const auto targetRecord = arrowRecord(arrowNames[index]);
+        const auto targetBlock = std::find_if(
+            readback.blocks.begin(), readback.blocks.end(),
+            [name = arrowNames[index]](const dx_ifaceBlock* item) {
+                return item != nullptr && item->name == name;
+            });
+        if (targetRecord == readback.blockRecords.end()
+            || targetBlock == readback.blocks.end()
+            || !handleEquals(*arrowHandleFields[index],
+                             targetRecord->handle)
+            || (*targetBlock)->parentHandle != targetRecord->handle
+            || (*targetBlock)->ent.size() != 1u) {
+            return fail("DIMSTYLE arrow resource handle/body did not resolve on readback");
+        }
+        const auto* targetLine = dynamic_cast<const DRW_Line*>(
+            (*targetBlock)->ent.front());
+        if (targetLine == nullptr
+            || targetLine->parentHandle != targetRecord->handle)
+            return fail("DIMSTYLE arrow resource child lost its BLOCK_RECORD owner");
+    }
+
+    const std::filesystem::path handleRoundtripPath =
+        std::filesystem::temp_directory_path()
+        / ("libdxfrw-dimension-picture-" + std::to_string(nonce)
+           + (binary ? "-handle-reexport-binary.dxf"
+                     : "-handle-reexport-ascii.dxf"));
+    dx_iface handleRoundtripWriter;
+    handleRoundtripWriter.cData = &readback;
+    handleRoundtripWriter.currentBlock = readback.mBlock;
+    const bool handleRoundtripExported =
+        !std::filesystem::exists(handleRoundtripPath)
+        && handleRoundtripWriter.fileExport(
+            handleRoundtripPath.string(), DRW::AC1032, binary,
+            &readback, false, true);
+    std::error_code handleRoundtripIgnored;
+    std::filesystem::remove(handleRoundtripPath,
+                            handleRoundtripIgnored);
+    if (!handleRoundtripExported)
+        return fail("strict DXF re-export did not remap DIMSTYLE handle references");
+    return true;
+}
+
+template<class LinetypeHandles, class LinetypeNames, class ArrowNames>
+bool verifyDimensionPictureGraphProfiles(std::uint64_t nonce,
+        const char* pictureName, const char* nestedName,
+        const char* resourceStyleName, const char* resourceTextStyleName,
+        const LinetypeHandles& linetypeSourceHandles,
+        const LinetypeNames& linetypeNames, const ArrowNames& arrowNames) {
     for (const bool binary : {false, true}) {
         const std::filesystem::path output =
             std::filesystem::temp_directory_path()
@@ -987,12 +1033,12 @@ bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
             });
         const auto readResourceStyle = std::find_if(
             readback.dimStyles.begin(), readback.dimStyles.end(),
-            [](const DRW_Dimstyle& item) {
+            [resourceStyleName](const DRW_Dimstyle& item) {
                 return item.name == resourceStyleName;
             });
         const auto readResourceTextStyle = std::find_if(
             readback.textStyles.begin(), readback.textStyles.end(),
-            [](const DRW_Textstyle& item) {
+            [resourceTextStyleName](const DRW_Textstyle& item) {
                 return item.name == resourceTextStyleName;
             });
         const auto readLinetype = [&readback](const char* name) {
@@ -1033,12 +1079,12 @@ bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
         };
         const auto readRecord = std::find_if(
             readback.blockRecords.begin(), readback.blockRecords.end(),
-            [](const DRW_Block_Record& item) {
+            [pictureName](const DRW_Block_Record& item) {
                 return item.name == pictureName;
             });
         const auto readBlock = std::find_if(
             readback.blocks.begin(), readback.blocks.end(),
-            [](const dx_ifaceBlock* item) {
+            [pictureName](const dx_ifaceBlock* item) {
                 return item != nullptr && item->name == pictureName;
             });
         if (readDimension == nullptr
@@ -1125,7 +1171,7 @@ bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
             (*readBlock)->ent.back());
         const auto nestedReadBlock = std::find_if(
             readback.blocks.begin(), readback.blocks.end(),
-            [](const dx_ifaceBlock* item) {
+            [nestedName](const dx_ifaceBlock* item) {
                 return item != nullptr && item->name == nestedName;
             });
         if (readNestedInsert == nullptr
@@ -1138,7 +1184,7 @@ bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
             (*nestedReadBlock)->ent.front());
         const auto nestedRecordRead = std::find_if(
             readback.blockRecords.begin(), readback.blockRecords.end(),
-            [](const DRW_Block_Record& item) {
+            [nestedName](const DRW_Block_Record& item) {
                 return item.name == nestedName;
             });
         if (readNestedLine == nullptr
@@ -1147,52 +1193,29 @@ bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
             || readNestedLine->parentHandle != nestedRecordRead->handle) {
             return fail("nested INSERT target body lost its BLOCK_RECORD owner");
         }
-        const std::string* arrowHandleFields[] = {
-            &readResourceStyle->dimldrblk,
-            &readResourceStyle->dimblk,
-            &readResourceStyle->dimblk1,
-            &readResourceStyle->dimblk2};
-        for (std::size_t index = 0; index < 4; ++index) {
-            const auto targetRecord = arrowRecord(arrowNames[index]);
-            const auto targetBlock = std::find_if(
-                readback.blocks.begin(), readback.blocks.end(),
-                [name = arrowNames[index]](const dx_ifaceBlock* item) {
-                    return item != nullptr && item->name == name;
-                });
-            if (targetRecord == readback.blockRecords.end()
-                || targetBlock == readback.blocks.end()
-                || !handleEquals(*arrowHandleFields[index],
-                                 targetRecord->handle)
-                || (*targetBlock)->parentHandle != targetRecord->handle
-                || (*targetBlock)->ent.size() != 1u) {
-                return fail("DIMSTYLE arrow resource handle/body did not resolve on readback");
-            }
-            const auto* targetLine = dynamic_cast<const DRW_Line*>(
-                (*targetBlock)->ent.front());
-            if (targetLine == nullptr
-                || targetLine->parentHandle != targetRecord->handle)
-                return fail("DIMSTYLE arrow resource child lost its BLOCK_RECORD owner");
-        }
-
-        const std::filesystem::path handleRoundtripPath =
-            std::filesystem::temp_directory_path()
-            / ("libdxfrw-dimension-picture-" + std::to_string(nonce)
-               + (binary ? "-handle-reexport-binary.dxf"
-                         : "-handle-reexport-ascii.dxf"));
-        dx_iface handleRoundtripWriter;
-        handleRoundtripWriter.cData = &readback;
-        handleRoundtripWriter.currentBlock = readback.mBlock;
-        const bool handleRoundtripExported =
-            !std::filesystem::exists(handleRoundtripPath)
-            && handleRoundtripWriter.fileExport(
-                handleRoundtripPath.string(), DRW::AC1032, binary,
-                &readback, false, true);
-        std::error_code handleRoundtripIgnored;
-        std::filesystem::remove(handleRoundtripPath,
-                                handleRoundtripIgnored);
-        if (!handleRoundtripExported)
-            return fail("strict DXF re-export did not remap DIMSTYLE handle references");
+        if (!verifyDimensionPictureHandleReexport(nonce, binary, readback,
+                readResourceStyle, arrowNames, handleEquals, arrowRecord)) return false;
     }
+
+    return true;
+}
+
+bool dimensionPictureBlockFullConversion(std::uint64_t nonce) {
+    constexpr const char* pictureName = "*D_PICTURE_BODY_CONTROL";
+    constexpr const char* nestedName = "D_PICTURE_NESTED_TARGET";
+    constexpr const char* resourceStyleName = "D_PICTURE_RESOURCE_STYLE";
+    constexpr const char* resourceTextStyleName = "D_PICTURE_RESOURCE_TEXT";
+    const std::uint32_t linetypeSourceHandles[] = {
+        0xD870u, 0xD880u, 0xD890u};
+    const char* linetypeNames[] = {
+        "D_DIMSTYLE_DIM_LTYPE", "D_DIMSTYLE_EXT1_LTYPE",
+        "D_DIMSTYLE_EXT2_LTYPE"};
+    const char* arrowNames[] = {
+        "D_DIMSTYLE_LEADER_ARROW", "D_DIMSTYLE_MAIN_ARROW",
+        "D_DIMSTYLE_FIRST_ARROW", "D_DIMSTYLE_SECOND_ARROW"};
+    if (!verifyDimensionPictureGraphProfiles(nonce, pictureName, nestedName,
+            resourceStyleName, resourceTextStyleName, linetypeSourceHandles,
+            linetypeNames, arrowNames)) return false;
 
     dx_data downlevelSource;
     DRW_LType downlevelLinetype;
