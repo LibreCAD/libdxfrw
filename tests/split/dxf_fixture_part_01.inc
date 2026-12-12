@@ -854,6 +854,410 @@ struct LayoutGraphReadProfile {
         }
     }
 
+    void verifyLayoutClassOutput(const std::pair<DRW::Version, const char*>& target,
+                                 dx_data& exportSource, dx_iface& exporter) {
+        if (target.first == DRW::AC1024) {
+            DRW_Class otherClass;
+            otherClass.recName = "EXAMPLE_CLASS";
+            otherClass.className = "ExampleClass";
+            otherClass.appName = "Example application";
+            DRW_Class suppliedLayout;
+            suppliedLayout.recName = "LAYOUT";
+            suppliedLayout.className = "AcDbLayout";
+            suppliedLayout.appName = "Example layout application";
+            suppliedLayout.proxyFlag = 8;
+            suppliedLayout.instanceCount = 3;
+            exportSource.dxfClasses.push_back(otherClass);
+            const auto suppliedOutput = directory / (binary
+                ? "layout-supplied-class-binary.dxf"
+                : "layout-supplied-class-ascii.dxf");
+            const bool appendedWritten = exporter.fileExport(
+                suppliedOutput.string(), target.first, binary, &exportSource, false, true);
+            dx_data appendedReadback;
+            dx_iface appendedReader;
+            const bool appendedRead = appendedWritten && appendedReader.fileImport(
+                suppliedOutput.string(), &appendedReadback, false);
+            const auto original = std::find_if(appendedReadback.dxfClasses.begin(),
+                appendedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
+                    return cls.recName == "EXAMPLE_CLASS";
+                });
+            const auto appended = std::find_if(appendedReadback.dxfClasses.begin(),
+                appendedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
+                    return cls.recName == "LAYOUT";
+                });
+            t.expect(appendedRead && original == appendedReadback.dxfClasses.begin()
+                         && appended != appendedReadback.dxfClasses.end()
+                         && appended > original && appended->instanceCount == 3,
+                     "synthesized LAYOUT CLASS does not shift an existing class ordinal");
+            exportSource.dxfClasses.push_back(suppliedLayout);
+            const bool suppliedWritten = exporter.fileExport(
+                suppliedOutput.string(), target.first, binary, &exportSource, false, true);
+            dx_data suppliedReadback;
+            dx_iface suppliedReader;
+            const bool suppliedRead = suppliedWritten && suppliedReader.fileImport(
+                suppliedOutput.string(), &suppliedReadback, false);
+            const auto other = std::find_if(suppliedReadback.dxfClasses.begin(),
+                suppliedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
+                    return cls.recName == "EXAMPLE_CLASS";
+                });
+            const auto supplied = std::find_if(suppliedReadback.dxfClasses.begin(),
+                suppliedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
+                    return cls.recName == "LAYOUT";
+                });
+            t.expect(suppliedRead && other != suppliedReadback.dxfClasses.end()
+                         && supplied != suppliedReadback.dxfClasses.end()
+                         && std::distance(other, supplied) == 1
+                         && supplied->className == suppliedLayout.className
+                         && supplied->appName == suppliedLayout.appName
+                         && supplied->proxyFlag == suppliedLayout.proxyFlag
+                         && supplied->instanceCount == suppliedLayout.instanceCount,
+                     "supplied LAYOUT CLASS metadata and ordinal remain unchanged");
+            for (unsigned fault = 0u; fault < 3u; ++fault) {
+                exportSource.dxfClasses.back() = suppliedLayout;
+                if (fault == 0u) exportSource.dxfClasses.back().className = "ConflictingLayout";
+                if (fault == 1u) exportSource.dxfClasses.back().recName = "CONFLICTING_LAYOUT";
+                if (fault == 2u) exportSource.dxfClasses.back().entityFlag = 1;
+                {
+                    std::ofstream sentinel(suppliedOutput, std::ios::binary | std::ios::trunc);
+                    sentinel << "class-conflict-sentinel";
+                }
+                const bool conflictRejected = !exporter.fileExport(
+                    suppliedOutput.string(), target.first, binary, &exportSource, false, true);
+                std::ifstream preserved(suppliedOutput, std::ios::binary);
+                const std::string preservedText((std::istreambuf_iterator<char>(preserved)),
+                                                std::istreambuf_iterator<char>());
+                exportSource.dxfClasses.back() = suppliedLayout;
+                const bool corrected = exporter.fileExport(
+                    suppliedOutput.string(), target.first, binary, &exportSource, false, true);
+                t.expect(conflictRejected && preservedText == "class-conflict-sentinel" && corrected,
+                         "conflicting LAYOUT CLASS refuses atomically and corrected retry succeeds");
+            }
+            exportSource.dxfClasses.pop_back();
+            exportSource.dxfClasses.pop_back();
+        }
+    }
+
+    template <typename EntryIterator>
+    void verifyLayoutGraphReadback(
+            const std::pair<DRW::Version, const char*>& target,
+            const std::filesystem::path& exportedPath, const dx_data& exportedData,
+            const EntryIterator& rootLayout, const EntryIterator& rootCustomDictionary,
+            const DRW_Dictionary* exportedDictionary,
+            const DRW_Dictionary* exportedCustomDictionary) {
+        // The adapter's OBJECTS callback emits the NOD first, followed by
+        // the ACAD_LAYOUT dictionary and its typed LAYOUT records. Check
+        // this local serialization contract once per encoding; graph
+        // identity/owner closure is asserted independently above and
+        // below, so record order is not standing in for semantic validity.
+        if (target.first == DRW::AC1027) {
+            std::vector<DxfObjectsRecordOrderEntry> objectOrder;
+            bool layoutObjectOrder = readDxfObjectsRecordOrder(
+                exportedPath, binary, objectOrder)
+                && exportedData.hasNamedObjectDictionary
+                && !objectOrder.empty()
+                && objectOrder.front().type == "DICTIONARY"
+                && objectOrder.front().hasHandle
+                && objectOrder.front().handle
+                    == exportedData.namedObjectDictionary.handle
+                && objectOrder.front().hasOwner
+                && objectOrder.front().owner == 0u;
+            std::unordered_set<std::uint32_t> emittedObjectHandles;
+            std::size_t layoutDictionaryIndex = objectOrder.size();
+            std::size_t layoutDictionaryMatches = 0;
+            for (std::size_t index = 0; index < objectOrder.size(); ++index) {
+                const DxfObjectsRecordOrderEntry& record = objectOrder[index];
+                layoutObjectOrder = layoutObjectOrder
+                    && record.hasHandle
+                    && emittedObjectHandles.insert(record.handle).second;
+                if (exportedDictionary != nullptr
+                    && record.handle == exportedDictionary->handle) {
+                    ++layoutDictionaryMatches;
+                    layoutDictionaryIndex = index;
+                    layoutObjectOrder = layoutObjectOrder
+                        && record.type == "DICTIONARY"
+                        && record.hasOwner
+                        && record.owner
+                            == exportedData.namedObjectDictionary.handle;
+                }
+            }
+            layoutObjectOrder = layoutObjectOrder
+                && layoutDictionaryMatches == 1u
+                && layoutDictionaryIndex > 0u;
+            for (const DRW_Layout& layout : exportedData.layouts) {
+                std::size_t layoutRecordIndex = objectOrder.size();
+                std::size_t layoutRecordMatches = 0;
+                for (std::size_t index = 0; index < objectOrder.size(); ++index) {
+                    const DxfObjectsRecordOrderEntry& record = objectOrder[index];
+                    if (record.handle != layout.handle)
+                        continue;
+                    ++layoutRecordMatches;
+                    layoutRecordIndex = index;
+                    layoutObjectOrder = layoutObjectOrder
+                        && exportedDictionary != nullptr
+                        && record.type == "LAYOUT"
+                        && record.hasOwner
+                        && record.owner == exportedDictionary->handle;
+                }
+                layoutObjectOrder = layoutObjectOrder
+                    && layoutRecordMatches == 1u
+                    && layoutRecordIndex > layoutDictionaryIndex;
+            }
+            const std::string orderLabel = std::string("AC1027 ")
+                + (binary ? "binary" : "ASCII")
+                + " LAYOUT serialization keeps NOD first and emits its exact owner dictionary before uniquely handled LAYOUT children";
+            if (!layoutObjectOrder) {
+                std::cerr << "LAYOUT OBJECTS order diagnostic: binary="
+                          << binary << " records=";
+                for (const DxfObjectsRecordOrderEntry& record : objectOrder) {
+                    std::cerr << ' ' << record.type << ':'
+                              << (record.hasHandle
+                                  ? std::to_string(record.handle) : "-")
+                              << '/' << (record.hasOwner
+                                  ? std::to_string(record.owner) : "-");
+                }
+                std::cerr << " nod="
+                          << exportedData.namedObjectDictionary.handle
+                          << " layout-target="
+                          << (rootLayout
+                              == exportedData.namedObjectDictionary.m_entries.end()
+                              ? 0u : rootLayout->m_handle)
+                          << " layout-dictionaries=";
+                for (const DRW_Dictionary& dictionary : exportedData.dictionaries)
+                    std::cerr << ' ' << dictionary.handle << '/'
+                              << dictionary.parentHandle;
+                std::cerr << '\n';
+            }
+            t.expect(layoutObjectOrder, orderLabel.c_str());
+        }
+        const auto exportedCustomRecord = std::find_if(
+            exportedData.xRecords.begin(), exportedData.xRecords.end(),
+            [](const DRW_XRecord& record) {
+                return record.handle == 0x721u;
+            });
+        const bool unrelatedRootEntryClosed =
+            rootCustomDictionary
+                != exportedData.namedObjectDictionary.m_entries.end()
+            && exportedCustomDictionary != nullptr
+            && exportedCustomDictionary->parentHandle
+                == exportedData.namedObjectDictionary.handle
+            && exportedCustomDictionary->m_entries.size() == 1u
+            && exportedCustomDictionary->m_entries.front().m_name
+                == "CUSTOM_RECORD"
+            && exportedCustomRecord != exportedData.xRecords.end()
+            && exportedCustomRecord->parentHandle
+                == exportedCustomDictionary->handle
+            && exportedCustomRecord->m_dataEntries.size() == 1u
+            && exportedCustomRecord->m_dataEntries.front().type()
+                == DRW_Variant::STRING
+            && exportedCustomRecord->m_dataEntries.front().content.s
+                != nullptr
+            && *exportedCustomRecord->m_dataEntries.front().content.s
+                == "typed-nod-root-payload";
+        const std::string rootEntryLabel = std::string("exported ")
+            + target.second
+            + " retains the populated NOD dictionary-to-XRECORD closure";
+        t.expect(unrelatedRootEntryClosed, rootEntryLabel.c_str());
+
+        const auto exportedInactivePaper = std::find_if(
+            exportedData.blocks.begin(), exportedData.blocks.end(),
+            [](const dx_ifaceBlock* block) {
+                return block != nullptr
+                    && block->name == "*Paper_Space0";
+            });
+        bool exportedEntitySpacesClosed =
+            exportedData.mBlock != nullptr
+            && exportedData.mBlock->ent.size() == 4u
+            && exportedInactivePaper != exportedData.blocks.end()
+            && (*exportedInactivePaper)->ent.size() == 2u;
+        bool exportedModelVportClosed = false;
+        for (const DRW_Layout& layout : exportedData.layouts) {
+            if (layout.name == "Model") {
+                const std::uint32_t targetHandle =
+                    layout.lastActiveViewportHandle.ref;
+                const std::size_t vportMatches = static_cast<std::size_t>(
+                    std::count_if(exportedData.VPorts.begin(),
+                        exportedData.VPorts.end(),
+                        [targetHandle](const DRW_Vport& vport) {
+                            return targetHandle != 0
+                                && vport.handle == targetHandle;
+                        }));
+                exportedModelVportClosed = targetHandle != 0
+                    && vportMatches == 1u
+                    && findEntity(exportedData, targetHandle) == nullptr;
+                exportedEntitySpacesClosed = exportedEntitySpacesClosed
+                    && exportedModelVportClosed;
+                continue;
+            }
+            if (layout.lastActiveViewportHandle.ref == 0)
+                continue;
+            const DRW_Entity* entity = findEntity(
+                exportedData, layout.lastActiveViewportHandle.ref);
+            const auto* viewport =
+                dynamic_cast<const DRW_Viewport*>(entity);
+            exportedEntitySpacesClosed = exportedEntitySpacesClosed
+                && viewport != nullptr
+                && viewport->space == DRW::PaperSpace
+                && viewport->parentHandle
+                    == layout.paperSpaceBlockRecordHandle.ref;
+        }
+        const std::string entitySpaceLabel = std::string("exported ")
+            + target.second
+            + " keeps active ENTITIES and inactive BLOCKS ownership with closed LAYOUT 331 targets";
+        t.expect(exportedEntitySpacesClosed, entitySpaceLabel.c_str());
+
+        const auto findExportedUcs = [&exportedData](const char* name) {
+            return std::find_if(
+                exportedData.ucsList.begin(), exportedData.ucsList.end(),
+                [name](const DRW_UCS& ucs) {
+                    return ucs.name == name;
+                });
+        };
+        const auto exportedSheetUcs = findExportedUcs("Sheet_UCS");
+        const auto exportedBaseUcs = findExportedUcs("Base_UCS");
+        const auto exportedSheetA = std::find_if(
+            exportedData.layouts.begin(), exportedData.layouts.end(),
+            [](const DRW_Layout& layout) {
+                return layout.name == "Sheet A";
+            });
+        const auto exportedSheetB = std::find_if(
+            exportedData.layouts.begin(), exportedData.layouts.end(),
+            [](const DRW_Layout& layout) {
+                return layout.name == "Sheet B";
+            });
+        const bool exportedUcsGraphClosed =
+            exportedData.ucsList.size() == 2u
+            && exportedSheetUcs != exportedData.ucsList.end()
+            && exportedSheetUcs->handle != 0x8u
+            && exportedBaseUcs != exportedData.ucsList.end()
+            && exportedBaseUcs->name == "Base_UCS"
+            && exportedSheetA != exportedData.layouts.end()
+            && exportedSheetA->namedUcsHandle.ref
+                == exportedSheetUcs->handle
+            && exportedSheetA->baseUcsHandle.ref == 0x702u
+            && exportedSheetA->orthoViewType == 1
+            && exportedSheetB != exportedData.layouts.end()
+            && exportedSheetB->orthoViewType == 2
+            && exportedSheetB->baseUcsHandle.ref == 0;
+        const std::string ucsGraphLabel = std::string("exported ")
+            + target.second
+            + " retains named/base UCS links and the implicit WORLD base";
+        t.expect(exportedUcsGraphClosed, ucsGraphLabel.c_str());
+        const auto exportedUcsVport = std::find_if(
+            exportedData.VPorts.begin(), exportedData.VPorts.end(),
+            [](const DRW_Vport& vport) {
+                return vport.namedUcsHandle != 0;
+            });
+        const auto exportedUcsView = std::find_if(
+            exportedData.views.begin(), exportedData.views.end(),
+            [](const DRW_View& view) {
+                return view.name == "UCS_REF_VIEW";
+            });
+        const bool exportedTableUcsEdgesClosed =
+            exportedSheetUcs != exportedData.ucsList.end()
+            && exportedBaseUcs != exportedData.ucsList.end()
+            && exportedUcsVport != exportedData.VPorts.end()
+            && exportedUcsVport->namedUcsHandle
+                == exportedSheetUcs->handle
+            && exportedUcsVport->namedUcsHandle != 0x8u
+            && exportedUcsVport->baseUcsHandle
+                == exportedBaseUcs->handle
+            && exportedUcsVport->ucsOrthoType == 1
+            && exportedUcsView != exportedData.views.end()
+            && exportedUcsView->hasUCS
+            && exportedUcsView->namedUCS_ID == exportedSheetUcs->handle
+            && exportedUcsView->namedUCS_ID != 0x8u
+            && exportedUcsView->baseUCS_ID == exportedBaseUcs->handle
+            && exportedUcsView->ucsOrthoType == 1;
+        if (!exportedTableUcsEdgesClosed) {
+            std::cerr << "VPORT/VIEW UCS remap diagnostic "
+                      << target.second << " binary=" << binary
+                      << " UCS="
+                      << (exportedSheetUcs == exportedData.ucsList.end()
+                              ? 0u : exportedSheetUcs->handle)
+                      << "/"
+                      << (exportedBaseUcs == exportedData.ucsList.end()
+                              ? 0u : exportedBaseUcs->handle)
+                      << " VPORT="
+                      << (exportedUcsVport == exportedData.VPorts.end()
+                              ? std::string("missing")
+                              : std::to_string(exportedUcsVport->namedUcsHandle)
+                                    + "/" + std::to_string(exportedUcsVport->baseUcsHandle)
+                                    + "/" + std::to_string(exportedUcsVport->ucsOrthoType))
+                      << " VIEW="
+                      << (exportedUcsView == exportedData.views.end()
+                              ? std::string("missing")
+                              : std::to_string(exportedUcsView->namedUCS_ID)
+                                    + "/" + std::to_string(exportedUcsView->baseUCS_ID)
+                                    + "/" + std::to_string(exportedUcsView->ucsOrthoType)
+                                    + "/" + std::to_string(exportedUcsView->hasUCS))
+                      << '\n';
+        }
+        const std::string tableUcsEdgeLabel = std::string("exported ")
+            + target.second
+            + " remaps VPORT/VIEW UCS links with their UCS records";
+        t.expect(exportedTableUcsEdgesClosed,
+                 tableUcsEdgeLabel.c_str());
+        const auto* exportedSheetViewport =
+            exportedSheetA == exportedData.layouts.end() ? nullptr
+                : dynamic_cast<const DRW_Viewport*>(findEntity(
+                    exportedData,
+                    exportedSheetA->lastActiveViewportHandle.ref));
+        const auto* exportedClipBoundary =
+            exportedSheetViewport == nullptr ? nullptr
+                : dynamic_cast<const DRW_Circle*>(findEntity(
+                    exportedData,
+                    exportedSheetViewport->clipBoundaryHandle));
+        const bool frozenLayerTargetClosed =
+            exportedSheetViewport != nullptr
+            && exportedSheetViewport->frozenLayerHandles.size() == 1u
+            && std::any_of(exportedData.layers.begin(),
+                exportedData.layers.end(),
+                [exportedSheetViewport](const DRW_Layer& layer) {
+                    return layer.name == "FROZEN_TARGET"
+                        && layer.handle
+                            == exportedSheetViewport->frozenLayerHandles.front();
+                });
+        const bool viewportUcsTargetsClosed =
+            exportedSheetViewport != nullptr
+            && exportedSheetUcs != exportedData.ucsList.end()
+            && exportedBaseUcs != exportedData.ucsList.end()
+            && exportedSheetViewport->namedUcsHandle
+                == exportedSheetUcs->handle
+            && exportedSheetViewport->baseUcsHandle
+                == exportedBaseUcs->handle
+            && exportedSheetViewport->ucsOrthographicType == 1;
+        const auto* exportedSheetBViewport =
+            exportedSheetB == exportedData.layouts.end() ? nullptr
+                : dynamic_cast<const DRW_Viewport*>(findEntity(
+                    exportedData,
+                    exportedSheetB->lastActiveViewportHandle.ref));
+        const bool implicitWorldBaseClosed =
+            exportedSheetBViewport != nullptr
+            && exportedSheetBViewport->ucsOrthographicType == 2
+            && exportedSheetBViewport->baseUcsHandle == 0;
+        const bool clipBoundaryTargetClosed =
+            exportedSheetViewport != nullptr
+            && exportedClipBoundary != nullptr
+            && exportedClipBoundary->handle
+                == exportedSheetViewport->clipBoundaryHandle
+            && exportedSheetA != exportedData.layouts.end()
+            && exportedClipBoundary->parentHandle
+                == exportedSheetA->paperSpaceBlockRecordHandle.ref
+            && (exportedSheetViewport->statusFlags & 0x10000) != 0;
+        const std::string viewportEdgesLabel =
+            std::string("exported ") + target.second
+            + " VIEWPORT target closure";
+        t.expect(frozenLayerTargetClosed,
+                 (viewportEdgesLabel + ": frozen layer").c_str());
+        t.expect(viewportUcsTargetsClosed && implicitWorldBaseClosed,
+                 (viewportEdgesLabel
+                  + ": named/base UCS and implicit WORLD base").c_str());
+        t.expect(clipBoundaryTargetClosed,
+                 (viewportEdgesLabel + ": clipping entity").c_str());
+        t.expect(ucsTableRecordsOmitGroup345(exportedPath, binary, 2u),
+                 "UCS table writer omits the undocumented group 345");
+    }
+
     void collisionAndOutputControls() {
         // Force source identities through fixed DXF structural handles: the
         // layout dictionary collides with BLOCK (*Paper_Space), one LAYOUT
@@ -1060,85 +1464,7 @@ struct LayoutGraphReadProfile {
                          && (target.first == DRW::AC1015
                              || layoutClass->instanceCount == 3),
                      "emitted layout graph has one default LAYOUT CLASS with the target instance count");
-            if (target.first == DRW::AC1024) {
-                DRW_Class otherClass;
-                otherClass.recName = "EXAMPLE_CLASS";
-                otherClass.className = "ExampleClass";
-                otherClass.appName = "Example application";
-                DRW_Class suppliedLayout;
-                suppliedLayout.recName = "LAYOUT";
-                suppliedLayout.className = "AcDbLayout";
-                suppliedLayout.appName = "Example layout application";
-                suppliedLayout.proxyFlag = 8;
-                suppliedLayout.instanceCount = 3;
-                exportSource.dxfClasses.push_back(otherClass);
-                const auto suppliedOutput = directory / (binary
-                    ? "layout-supplied-class-binary.dxf"
-                    : "layout-supplied-class-ascii.dxf");
-                const bool appendedWritten = exporter.fileExport(
-                    suppliedOutput.string(), target.first, binary, &exportSource, false, true);
-                dx_data appendedReadback;
-                dx_iface appendedReader;
-                const bool appendedRead = appendedWritten && appendedReader.fileImport(
-                    suppliedOutput.string(), &appendedReadback, false);
-                const auto original = std::find_if(appendedReadback.dxfClasses.begin(),
-                    appendedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
-                        return cls.recName == "EXAMPLE_CLASS";
-                    });
-                const auto appended = std::find_if(appendedReadback.dxfClasses.begin(),
-                    appendedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
-                        return cls.recName == "LAYOUT";
-                    });
-                t.expect(appendedRead && original == appendedReadback.dxfClasses.begin()
-                             && appended != appendedReadback.dxfClasses.end()
-                             && appended > original && appended->instanceCount == 3,
-                         "synthesized LAYOUT CLASS does not shift an existing class ordinal");
-                exportSource.dxfClasses.push_back(suppliedLayout);
-                const bool suppliedWritten = exporter.fileExport(
-                    suppliedOutput.string(), target.first, binary, &exportSource, false, true);
-                dx_data suppliedReadback;
-                dx_iface suppliedReader;
-                const bool suppliedRead = suppliedWritten && suppliedReader.fileImport(
-                    suppliedOutput.string(), &suppliedReadback, false);
-                const auto other = std::find_if(suppliedReadback.dxfClasses.begin(),
-                    suppliedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
-                        return cls.recName == "EXAMPLE_CLASS";
-                    });
-                const auto supplied = std::find_if(suppliedReadback.dxfClasses.begin(),
-                    suppliedReadback.dxfClasses.end(), [](const DRW_Class& cls) {
-                        return cls.recName == "LAYOUT";
-                    });
-                t.expect(suppliedRead && other != suppliedReadback.dxfClasses.end()
-                             && supplied != suppliedReadback.dxfClasses.end()
-                             && std::distance(other, supplied) == 1
-                             && supplied->className == suppliedLayout.className
-                             && supplied->appName == suppliedLayout.appName
-                             && supplied->proxyFlag == suppliedLayout.proxyFlag
-                             && supplied->instanceCount == suppliedLayout.instanceCount,
-                         "supplied LAYOUT CLASS metadata and ordinal remain unchanged");
-                for (unsigned fault = 0u; fault < 3u; ++fault) {
-                    exportSource.dxfClasses.back() = suppliedLayout;
-                    if (fault == 0u) exportSource.dxfClasses.back().className = "ConflictingLayout";
-                    if (fault == 1u) exportSource.dxfClasses.back().recName = "CONFLICTING_LAYOUT";
-                    if (fault == 2u) exportSource.dxfClasses.back().entityFlag = 1;
-                    {
-                        std::ofstream sentinel(suppliedOutput, std::ios::binary | std::ios::trunc);
-                        sentinel << "class-conflict-sentinel";
-                    }
-                    const bool conflictRejected = !exporter.fileExport(
-                        suppliedOutput.string(), target.first, binary, &exportSource, false, true);
-                    std::ifstream preserved(suppliedOutput, std::ios::binary);
-                    const std::string preservedText((std::istreambuf_iterator<char>(preserved)),
-                                                    std::istreambuf_iterator<char>());
-                    exportSource.dxfClasses.back() = suppliedLayout;
-                    const bool corrected = exporter.fileExport(
-                        suppliedOutput.string(), target.first, binary, &exportSource, false, true);
-                    t.expect(conflictRejected && preservedText == "class-conflict-sentinel" && corrected,
-                             "conflicting LAYOUT CLASS refuses atomically and corrected retry succeeds");
-                }
-                exportSource.dxfClasses.pop_back();
-                exportSource.dxfClasses.pop_back();
-            }
+            verifyLayoutClassOutput(target, exportSource, exporter);
             const auto rootLayout = std::find_if(
                 exportedData.namedObjectDictionary.m_entries.begin(),
                 exportedData.namedObjectDictionary.m_entries.end(),
@@ -1220,318 +1546,9 @@ struct LayoutGraphReadProfile {
                 + " layout dictionary and reciprocal block links close after remapping";
             t.expect(exportedGraphClosed, closureLabel.c_str());
 
-            // The adapter's OBJECTS callback emits the NOD first, followed by
-            // the ACAD_LAYOUT dictionary and its typed LAYOUT records. Check
-            // this local serialization contract once per encoding; graph
-            // identity/owner closure is asserted independently above and
-            // below, so record order is not standing in for semantic validity.
-            if (target.first == DRW::AC1027) {
-                std::vector<DxfObjectsRecordOrderEntry> objectOrder;
-                bool layoutObjectOrder = readDxfObjectsRecordOrder(
-                    exportedPath, binary, objectOrder)
-                    && exportedData.hasNamedObjectDictionary
-                    && !objectOrder.empty()
-                    && objectOrder.front().type == "DICTIONARY"
-                    && objectOrder.front().hasHandle
-                    && objectOrder.front().handle
-                        == exportedData.namedObjectDictionary.handle
-                    && objectOrder.front().hasOwner
-                    && objectOrder.front().owner == 0u;
-                std::unordered_set<std::uint32_t> emittedObjectHandles;
-                std::size_t layoutDictionaryIndex = objectOrder.size();
-                std::size_t layoutDictionaryMatches = 0;
-                for (std::size_t index = 0; index < objectOrder.size(); ++index) {
-                    const DxfObjectsRecordOrderEntry& record = objectOrder[index];
-                    layoutObjectOrder = layoutObjectOrder
-                        && record.hasHandle
-                        && emittedObjectHandles.insert(record.handle).second;
-                    if (exportedDictionary != nullptr
-                        && record.handle == exportedDictionary->handle) {
-                        ++layoutDictionaryMatches;
-                        layoutDictionaryIndex = index;
-                        layoutObjectOrder = layoutObjectOrder
-                            && record.type == "DICTIONARY"
-                            && record.hasOwner
-                            && record.owner
-                                == exportedData.namedObjectDictionary.handle;
-                    }
-                }
-                layoutObjectOrder = layoutObjectOrder
-                    && layoutDictionaryMatches == 1u
-                    && layoutDictionaryIndex > 0u;
-                for (const DRW_Layout& layout : exportedData.layouts) {
-                    std::size_t layoutRecordIndex = objectOrder.size();
-                    std::size_t layoutRecordMatches = 0;
-                    for (std::size_t index = 0; index < objectOrder.size(); ++index) {
-                        const DxfObjectsRecordOrderEntry& record = objectOrder[index];
-                        if (record.handle != layout.handle)
-                            continue;
-                        ++layoutRecordMatches;
-                        layoutRecordIndex = index;
-                        layoutObjectOrder = layoutObjectOrder
-                            && exportedDictionary != nullptr
-                            && record.type == "LAYOUT"
-                            && record.hasOwner
-                            && record.owner == exportedDictionary->handle;
-                    }
-                    layoutObjectOrder = layoutObjectOrder
-                        && layoutRecordMatches == 1u
-                        && layoutRecordIndex > layoutDictionaryIndex;
-                }
-                const std::string orderLabel = std::string("AC1027 ")
-                    + (binary ? "binary" : "ASCII")
-                    + " LAYOUT serialization keeps NOD first and emits its exact owner dictionary before uniquely handled LAYOUT children";
-                if (!layoutObjectOrder) {
-                    std::cerr << "LAYOUT OBJECTS order diagnostic: binary="
-                              << binary << " records=";
-                    for (const DxfObjectsRecordOrderEntry& record : objectOrder) {
-                        std::cerr << ' ' << record.type << ':'
-                                  << (record.hasHandle
-                                      ? std::to_string(record.handle) : "-")
-                                  << '/' << (record.hasOwner
-                                      ? std::to_string(record.owner) : "-");
-                    }
-                    std::cerr << " nod="
-                              << exportedData.namedObjectDictionary.handle
-                              << " layout-target="
-                              << (rootLayout
-                                  == exportedData.namedObjectDictionary.m_entries.end()
-                                  ? 0u : rootLayout->m_handle)
-                              << " layout-dictionaries=";
-                    for (const DRW_Dictionary& dictionary : exportedData.dictionaries)
-                        std::cerr << ' ' << dictionary.handle << '/'
-                                  << dictionary.parentHandle;
-                    std::cerr << '\n';
-                }
-                t.expect(layoutObjectOrder, orderLabel.c_str());
-            }
-            const auto exportedCustomRecord = std::find_if(
-                exportedData.xRecords.begin(), exportedData.xRecords.end(),
-                [](const DRW_XRecord& record) {
-                    return record.handle == 0x721u;
-                });
-            const bool unrelatedRootEntryClosed =
-                rootCustomDictionary
-                    != exportedData.namedObjectDictionary.m_entries.end()
-                && exportedCustomDictionary != nullptr
-                && exportedCustomDictionary->parentHandle
-                    == exportedData.namedObjectDictionary.handle
-                && exportedCustomDictionary->m_entries.size() == 1u
-                && exportedCustomDictionary->m_entries.front().m_name
-                    == "CUSTOM_RECORD"
-                && exportedCustomRecord != exportedData.xRecords.end()
-                && exportedCustomRecord->parentHandle
-                    == exportedCustomDictionary->handle
-                && exportedCustomRecord->m_dataEntries.size() == 1u
-                && exportedCustomRecord->m_dataEntries.front().type()
-                    == DRW_Variant::STRING
-                && exportedCustomRecord->m_dataEntries.front().content.s
-                    != nullptr
-                && *exportedCustomRecord->m_dataEntries.front().content.s
-                    == "typed-nod-root-payload";
-            const std::string rootEntryLabel = std::string("exported ")
-                + target.second
-                + " retains the populated NOD dictionary-to-XRECORD closure";
-            t.expect(unrelatedRootEntryClosed, rootEntryLabel.c_str());
-
-            const auto exportedInactivePaper = std::find_if(
-                exportedData.blocks.begin(), exportedData.blocks.end(),
-                [](const dx_ifaceBlock* block) {
-                    return block != nullptr
-                        && block->name == "*Paper_Space0";
-                });
-            bool exportedEntitySpacesClosed =
-                exportedData.mBlock != nullptr
-                && exportedData.mBlock->ent.size() == 4u
-                && exportedInactivePaper != exportedData.blocks.end()
-                && (*exportedInactivePaper)->ent.size() == 2u;
-            bool exportedModelVportClosed = false;
-            for (const DRW_Layout& layout : exportedData.layouts) {
-                if (layout.name == "Model") {
-                    const std::uint32_t targetHandle =
-                        layout.lastActiveViewportHandle.ref;
-                    const std::size_t vportMatches = static_cast<std::size_t>(
-                        std::count_if(exportedData.VPorts.begin(),
-                            exportedData.VPorts.end(),
-                            [targetHandle](const DRW_Vport& vport) {
-                                return targetHandle != 0
-                                    && vport.handle == targetHandle;
-                            }));
-                    exportedModelVportClosed = targetHandle != 0
-                        && vportMatches == 1u
-                        && findEntity(exportedData, targetHandle) == nullptr;
-                    exportedEntitySpacesClosed = exportedEntitySpacesClosed
-                        && exportedModelVportClosed;
-                    continue;
-                }
-                if (layout.lastActiveViewportHandle.ref == 0)
-                    continue;
-                const DRW_Entity* entity = findEntity(
-                    exportedData, layout.lastActiveViewportHandle.ref);
-                const auto* viewport =
-                    dynamic_cast<const DRW_Viewport*>(entity);
-                exportedEntitySpacesClosed = exportedEntitySpacesClosed
-                    && viewport != nullptr
-                    && viewport->space == DRW::PaperSpace
-                    && viewport->parentHandle
-                        == layout.paperSpaceBlockRecordHandle.ref;
-            }
-            const std::string entitySpaceLabel = std::string("exported ")
-                + target.second
-                + " keeps active ENTITIES and inactive BLOCKS ownership with closed LAYOUT 331 targets";
-            t.expect(exportedEntitySpacesClosed, entitySpaceLabel.c_str());
-
-            const auto findExportedUcs = [&exportedData](const char* name) {
-                return std::find_if(
-                    exportedData.ucsList.begin(), exportedData.ucsList.end(),
-                    [name](const DRW_UCS& ucs) {
-                        return ucs.name == name;
-                    });
-            };
-            const auto exportedSheetUcs = findExportedUcs("Sheet_UCS");
-            const auto exportedBaseUcs = findExportedUcs("Base_UCS");
-            const auto exportedSheetA = std::find_if(
-                exportedData.layouts.begin(), exportedData.layouts.end(),
-                [](const DRW_Layout& layout) {
-                    return layout.name == "Sheet A";
-                });
-            const auto exportedSheetB = std::find_if(
-                exportedData.layouts.begin(), exportedData.layouts.end(),
-                [](const DRW_Layout& layout) {
-                    return layout.name == "Sheet B";
-                });
-            const bool exportedUcsGraphClosed =
-                exportedData.ucsList.size() == 2u
-                && exportedSheetUcs != exportedData.ucsList.end()
-                && exportedSheetUcs->handle != 0x8u
-                && exportedBaseUcs != exportedData.ucsList.end()
-                && exportedBaseUcs->name == "Base_UCS"
-                && exportedSheetA != exportedData.layouts.end()
-                && exportedSheetA->namedUcsHandle.ref
-                    == exportedSheetUcs->handle
-                && exportedSheetA->baseUcsHandle.ref == 0x702u
-                && exportedSheetA->orthoViewType == 1
-                && exportedSheetB != exportedData.layouts.end()
-                && exportedSheetB->orthoViewType == 2
-                && exportedSheetB->baseUcsHandle.ref == 0;
-            const std::string ucsGraphLabel = std::string("exported ")
-                + target.second
-                + " retains named/base UCS links and the implicit WORLD base";
-            t.expect(exportedUcsGraphClosed, ucsGraphLabel.c_str());
-            const auto exportedUcsVport = std::find_if(
-                exportedData.VPorts.begin(), exportedData.VPorts.end(),
-                [](const DRW_Vport& vport) {
-                    return vport.namedUcsHandle != 0;
-                });
-            const auto exportedUcsView = std::find_if(
-                exportedData.views.begin(), exportedData.views.end(),
-                [](const DRW_View& view) {
-                    return view.name == "UCS_REF_VIEW";
-                });
-            const bool exportedTableUcsEdgesClosed =
-                exportedSheetUcs != exportedData.ucsList.end()
-                && exportedBaseUcs != exportedData.ucsList.end()
-                && exportedUcsVport != exportedData.VPorts.end()
-                && exportedUcsVport->namedUcsHandle
-                    == exportedSheetUcs->handle
-                && exportedUcsVport->namedUcsHandle != 0x8u
-                && exportedUcsVport->baseUcsHandle
-                    == exportedBaseUcs->handle
-                && exportedUcsVport->ucsOrthoType == 1
-                && exportedUcsView != exportedData.views.end()
-                && exportedUcsView->hasUCS
-                && exportedUcsView->namedUCS_ID == exportedSheetUcs->handle
-                && exportedUcsView->namedUCS_ID != 0x8u
-                && exportedUcsView->baseUCS_ID == exportedBaseUcs->handle
-                && exportedUcsView->ucsOrthoType == 1;
-            if (!exportedTableUcsEdgesClosed) {
-                std::cerr << "VPORT/VIEW UCS remap diagnostic "
-                          << target.second << " binary=" << binary
-                          << " UCS="
-                          << (exportedSheetUcs == exportedData.ucsList.end()
-                                  ? 0u : exportedSheetUcs->handle)
-                          << "/"
-                          << (exportedBaseUcs == exportedData.ucsList.end()
-                                  ? 0u : exportedBaseUcs->handle)
-                          << " VPORT="
-                          << (exportedUcsVport == exportedData.VPorts.end()
-                                  ? std::string("missing")
-                                  : std::to_string(exportedUcsVport->namedUcsHandle)
-                                        + "/" + std::to_string(exportedUcsVport->baseUcsHandle)
-                                        + "/" + std::to_string(exportedUcsVport->ucsOrthoType))
-                          << " VIEW="
-                          << (exportedUcsView == exportedData.views.end()
-                                  ? std::string("missing")
-                                  : std::to_string(exportedUcsView->namedUCS_ID)
-                                        + "/" + std::to_string(exportedUcsView->baseUCS_ID)
-                                        + "/" + std::to_string(exportedUcsView->ucsOrthoType)
-                                        + "/" + std::to_string(exportedUcsView->hasUCS))
-                          << '\n';
-            }
-            const std::string tableUcsEdgeLabel = std::string("exported ")
-                + target.second
-                + " remaps VPORT/VIEW UCS links with their UCS records";
-            t.expect(exportedTableUcsEdgesClosed,
-                     tableUcsEdgeLabel.c_str());
-            const auto* exportedSheetViewport =
-                exportedSheetA == exportedData.layouts.end() ? nullptr
-                    : dynamic_cast<const DRW_Viewport*>(findEntity(
-                        exportedData,
-                        exportedSheetA->lastActiveViewportHandle.ref));
-            const auto* exportedClipBoundary =
-                exportedSheetViewport == nullptr ? nullptr
-                    : dynamic_cast<const DRW_Circle*>(findEntity(
-                        exportedData,
-                        exportedSheetViewport->clipBoundaryHandle));
-            const bool frozenLayerTargetClosed =
-                exportedSheetViewport != nullptr
-                && exportedSheetViewport->frozenLayerHandles.size() == 1u
-                && std::any_of(exportedData.layers.begin(),
-                    exportedData.layers.end(),
-                    [exportedSheetViewport](const DRW_Layer& layer) {
-                        return layer.name == "FROZEN_TARGET"
-                            && layer.handle
-                                == exportedSheetViewport->frozenLayerHandles.front();
-                    });
-            const bool viewportUcsTargetsClosed =
-                exportedSheetViewport != nullptr
-                && exportedSheetUcs != exportedData.ucsList.end()
-                && exportedBaseUcs != exportedData.ucsList.end()
-                && exportedSheetViewport->namedUcsHandle
-                    == exportedSheetUcs->handle
-                && exportedSheetViewport->baseUcsHandle
-                    == exportedBaseUcs->handle
-                && exportedSheetViewport->ucsOrthographicType == 1;
-            const auto* exportedSheetBViewport =
-                exportedSheetB == exportedData.layouts.end() ? nullptr
-                    : dynamic_cast<const DRW_Viewport*>(findEntity(
-                        exportedData,
-                        exportedSheetB->lastActiveViewportHandle.ref));
-            const bool implicitWorldBaseClosed =
-                exportedSheetBViewport != nullptr
-                && exportedSheetBViewport->ucsOrthographicType == 2
-                && exportedSheetBViewport->baseUcsHandle == 0;
-            const bool clipBoundaryTargetClosed =
-                exportedSheetViewport != nullptr
-                && exportedClipBoundary != nullptr
-                && exportedClipBoundary->handle
-                    == exportedSheetViewport->clipBoundaryHandle
-                && exportedSheetA != exportedData.layouts.end()
-                && exportedClipBoundary->parentHandle
-                    == exportedSheetA->paperSpaceBlockRecordHandle.ref
-                && (exportedSheetViewport->statusFlags & 0x10000) != 0;
-            const std::string viewportEdgesLabel =
-                std::string("exported ") + target.second
-                + " VIEWPORT target closure";
-            t.expect(frozenLayerTargetClosed,
-                     (viewportEdgesLabel + ": frozen layer").c_str());
-            t.expect(viewportUcsTargetsClosed && implicitWorldBaseClosed,
-                     (viewportEdgesLabel
-                      + ": named/base UCS and implicit WORLD base").c_str());
-            t.expect(clipBoundaryTargetClosed,
-                     (viewportEdgesLabel + ": clipping entity").c_str());
-            t.expect(ucsTableRecordsOmitGroup345(exportedPath, binary, 2u),
-                     "UCS table writer omits the undocumented group 345");
+            verifyLayoutGraphReadback(target, exportedPath, exportedData,
+                rootLayout, rootCustomDictionary, exportedDictionary,
+                exportedCustomDictionary);
         }
     }
 

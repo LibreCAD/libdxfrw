@@ -1,4 +1,7 @@
 source: tests/dxf_fixture_tests.cpp
+refactored: LayoutGraphReadProfile::collisionAndOutputControls
+refactored: LayoutGraphReadProfile::verifyLayoutClassOutput
+refactored: LayoutGraphReadProfile::verifyLayoutGraphReadback
 refactored: testTypedProxyGraphicLossPolicy
 refactored: verifyAuthorizedProxySizes
 refactored: verifyScopedProxyPayloads
@@ -97,7 +100,6 @@ refactored: measurePointCloudObjectsAllocations
 refactored: testPointCloudObjectsAllocationRetry
 refactored: LayoutGraphReadProfile::readInterfaceSourceControls
 refactored: LayoutGraphReadProfile::writerClosureControls
-refactored: LayoutGraphReadProfile::collisionAndOutputControls
 refactored: LayoutGraphReadProfile::addTypedRootDictionary
 refactored: LayoutGraphReadProfile::expectRejectedWithoutPublication
 refactored: LayoutGraphReadProfile::findEntity
