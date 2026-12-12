@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "support/table_allocation_failure.h"
+#include "support/table_allocation_io_fixture.h"
 
 namespace {
 DRW_Layer makeLayer(DRW::Version version) {
@@ -94,27 +95,8 @@ public:
     std::vector<DRW_Layer> layers;
 };
 
-const char* versionCode(DRW::Version version) {
-    switch (version) {
-    case DRW::AC1014: return "AC1014";
-    case DRW::AC1015: return "AC1015";
-    case DRW::AC1018: return "AC1018";
-    case DRW::AC1021: return "AC1021";
-    case DRW::AC1024: return "AC1024";
-    case DRW::AC1027: return "AC1027";
-    case DRW::AC1032: return "AC1032";
-    default: return "unknown";
-    }
-}
-
-bool readBytes(const std::filesystem::path& path, std::string& bytes) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>{input},
-                 std::istreambuf_iterator<char>{});
-    return !input.bad();
-}
+using table_allocation_fixture::versionCode;
+using table_allocation_fixture::readBytes;
 
 bool readbackMatches(const std::filesystem::path& path,
                      DRW::Version version) {

@@ -267,6 +267,7 @@ EXTRA_DIST = \
     metrics/p5-persistent-objects-allocation-dedup-traceability.md \
     metrics/p5-polyline-membership-dedup-traceability.md \
     metrics/p5-standard-dwg-output-inspection-split-validation.md \
+    metrics/p5-table-allocation-io-fixture-traceability.md \
     metrics/p5-tracked-objects-emission-fixture-traceability.md \
     metrics/p5-tracked1-allocation-dedup-traceability.md \
     metrics/p5-tracked2-allocation-dedup-traceability.md \
@@ -1307,6 +1308,7 @@ EXTRA_DIST = \
     tests/support/objects_tracked_export_fixture.h \
     tests/support/one_shot_allocation_failure.h \
     tests/support/table_allocation_failure.h \
+    tests/support/table_allocation_io_fixture.h \
     tests/support/tracked_allocation_failure.h \
     tests/symbol_origin_controls.h \
     tests/table_block_binding_controls.h \
