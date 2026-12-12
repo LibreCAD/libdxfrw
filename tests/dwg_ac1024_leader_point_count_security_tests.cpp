@@ -13,6 +13,7 @@
 #include "drw_header.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "support/dwg_unsigned_count_bitlong_patch_fixture.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwgwriter24.h"
@@ -107,28 +108,7 @@ bool scanPoints(const Frame& frame, std::int32_t expectedCount,
     return body.isGood();
 }
 
-bool patchBitLong(std::vector<std::uint8_t>& bytes,
-                  std::uint64_t startBit, std::uint32_t value,
-                  std::uint64_t expectedEndBit) {
-    dwgBufferW encoded;
-    encoded.putBitLong(static_cast<std::int32_t>(value));
-    if (!encoded.isGood() || encoded.bitCount() != expectedEndBit - startBit)
-        return false;
-    dwgBuffer bits(encoded.data().data(), encoded.data().size());
-    for (std::uint64_t i = 0u; i < encoded.bitCount(); ++i) {
-        const std::uint64_t targetBit = startBit + i;
-        const std::size_t byteIndex = static_cast<std::size_t>(targetBit / 8u);
-        if (byteIndex >= bytes.size())
-            return false;
-        const std::uint8_t mask = static_cast<std::uint8_t>(
-            1u << (7u - static_cast<unsigned>(targetBit & 7u)));
-        if (bits.getBit() != 0u)
-            bytes[byteIndex] = static_cast<std::uint8_t>(bytes[byteIndex] | mask);
-        else
-            bytes[byteIndex] = static_cast<std::uint8_t>(bytes[byteIndex] & ~mask);
-    }
-    return bits.isGood();
-}
+using dwg_unsigned_count_patch_fixture::patchBitLong;
 
 int runPointCountCase() {
     DRW_Leader source = makeLeader(kPointCount);
