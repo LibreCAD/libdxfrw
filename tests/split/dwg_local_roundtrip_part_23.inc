@@ -935,6 +935,263 @@ bool DwgBlockRecordXrefWireTestAccess::facadeEntityRollbackIsBounded() {
                                 observed24->fullCheckpointCalls);
     }
 
+template <typename Writer24, typename Next>
+bool DwgBlockRecordXrefWireTestAccess::verifyFixedObjectClassLedger(
+        const Next& next) {
+    // Registered custom-class instances use the compact frame checkpoint
+    // plus one-handle ledger snapshot. The injected missing receipt occurs
+    // after finishObject() has consumed the pending registration.
+    DRW_Header colorHeader;
+    dwgRW colorFacade(nullptr);
+    auto colorWriter =
+        std::make_unique<Writer24>(nullptr, &colorHeader);
+    Writer24* const observedColor = colorWriter.get();
+    colorFacade.writer = std::move(colorWriter);
+    colorFacade.version = DRW::AC1024;
+    DRW_DbColor dbColor;
+    dbColor.handle = 0xFA60u;
+    dbColor.rgb = 0x123456;
+    dbColor.colorMethod = dwgColor::RGB;
+    dbColor.name = "LOCAL_COLOR_FRAME";
+    if (!colorFacade.registerDbColorObjectClass(&dbColor))
+        return false;
+    const auto colorOwnersBefore =
+        observedColor->m_dwgClassInstanceHandleOwners;
+    const auto colorPendingBefore = observedColor->m_rawClassInstanceHandles;
+    const auto colorEmittedBefore =
+        observedColor->m_dwgClassInstanceEmittedHandles;
+    const auto colorCountsBefore =
+        observedColor->m_dwgClassInstanceEmissionCounts;
+    const auto colorCountBefore = colorCountsBefore.find(
+        DRW_DbColor::kDwgClassNum);
+    const std::uint32_t colorEmittedCountBefore =
+        colorCountBefore == colorCountsBefore.end()
+            ? 0u : colorCountBefore->second;
+    const std::size_t colorBufferBefore = observedColor->m_buf.size();
+    observedColor->failNextFrameReceipt = true;
+    if (colorFacade.writeDbColor(&dbColor)
+        || observedColor->fullCheckpointCalls != 0u
+        || observedColor->m_buf.size() != colorBufferBefore
+        || !observedColor->m_objectMap.empty()
+        || !observedColor->m_emittedDwgObjectHandles.empty()
+        || observedColor->m_dwgClassInstanceHandleOwners != colorOwnersBefore
+        || observedColor->m_rawClassInstanceHandles != colorPendingBefore
+        || observedColor->m_dwgClassInstanceEmittedHandles != colorEmittedBefore
+        || observedColor->m_dwgClassInstanceEmissionCounts != colorCountsBefore
+        || dbColor.handle != 0xFA60u) {
+        std::cerr << "fixed-object frame: DBCOLOR class-ledger rollback failed; checkpoints="
+                  << observedColor->fullCheckpointCalls
+                  << " buffer=" << observedColor->m_buf.size()
+                  << "/" << colorBufferBefore
+                  << " map=" << observedColor->m_objectMap.size()
+                  << " emitted-objects="
+                  << observedColor->m_emittedDwgObjectHandles.size()
+                  << " owners="
+                  << (observedColor->m_dwgClassInstanceHandleOwners
+                      == colorOwnersBefore)
+                  << " pending="
+                  << (observedColor->m_rawClassInstanceHandles
+                      == colorPendingBefore)
+                  << " emitted-classes="
+                  << (observedColor->m_dwgClassInstanceEmittedHandles
+                      == colorEmittedBefore)
+                  << " counts="
+                  << (observedColor->m_dwgClassInstanceEmissionCounts
+                      == colorCountsBefore)
+                  << " handle=" << dbColor.handle << '\n';
+        return false;
+    }
+    const bool colorRetrySucceeded = colorFacade.writeDbColor(&dbColor);
+    const auto colorCountAfter =
+        observedColor->m_dwgClassInstanceEmissionCounts.find(
+            DRW_DbColor::kDwgClassNum);
+    if (!colorRetrySucceeded
+        || observedColor->fullCheckpointCalls != 0u
+        || observedColor->m_objectMap.size() != 1u
+        || observedColor->m_rawClassInstanceHandles.count(
+               {DRW_DbColor::kDwgClassNum, dbColor.handle}) != 0u
+        || observedColor->m_dwgClassInstanceEmittedHandles.count(
+               dbColor.handle) != 1u
+        || colorCountAfter
+               == observedColor->m_dwgClassInstanceEmissionCounts.end()
+        || colorCountAfter->second
+               != colorEmittedCountBefore + 1u) {
+        const auto colorOwnerAfter =
+            observedColor->m_dwgClassInstanceHandleOwners.find(
+                dbColor.handle);
+        std::cerr << "fixed-object frame: DBCOLOR class-ledger retry failed; wrote="
+                  << colorRetrySucceeded
+                  << " checkpoints=" << observedColor->fullCheckpointCalls
+                  << " objects=" << observedColor->m_objectMap.size()
+                  << " pending=" << observedColor->m_rawClassInstanceHandles.size()
+                  << " emitted="
+                  << observedColor->m_dwgClassInstanceEmittedHandles.count(
+                         dbColor.handle)
+                  << " owner-class="
+                  << (colorOwnerAfter
+                      == observedColor->m_dwgClassInstanceHandleOwners.end()
+                          ? 0u : colorOwnerAfter->second)
+                  << " expected-class=" << DRW_DbColor::kDwgClassNum
+                  << " count-present="
+                  << (colorCountAfter
+                      != observedColor->m_dwgClassInstanceEmissionCounts.end())
+                  << " expected-count=" << colorEmittedCountBefore + 1u
+                  << " actual-count="
+                  << (colorCountAfter
+                      == observedColor->m_dwgClassInstanceEmissionCounts.end()
+                          ? 0u : colorCountAfter->second)
+                  << '\n';
+        return false;
+    }
+
+    DRW_PlotSettings plotSettings;
+    plotSettings.handle = 0xFA70u;
+    plotSettings.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+    plotSettings.pageSetupName = "LOCAL_PLOT_SETTINGS_FRAME";
+    if (!colorFacade.registerPlotSettingsObjectClass(plotSettings.handle))
+        return false;
+    const auto plotOwnerRegistered =
+        observedColor->m_dwgClassInstanceHandleOwners.find(
+            plotSettings.handle);
+    if (plotOwnerRegistered
+        == observedColor->m_dwgClassInstanceHandleOwners.end())
+        return false;
+    const std::uint16_t plotSettingsClass = plotOwnerRegistered->second;
+    const auto plotOwnersBefore =
+        observedColor->m_dwgClassInstanceHandleOwners;
+    const auto plotPendingBefore =
+        observedColor->m_rawClassInstanceHandles;
+    const auto plotEmittedBefore =
+        observedColor->m_dwgClassInstanceEmittedHandles;
+    const auto plotCountsBefore =
+        observedColor->m_dwgClassInstanceEmissionCounts;
+    const std::size_t plotCheckpointsBefore =
+        observedColor->fullCheckpointCalls;
+    const std::size_t plotDictionaryEntriesBefore =
+        observedColor->m_deferredPlotSettingsEntries.size();
+    const std::size_t plotBufferBefore = observedColor->m_buf.size();
+    const std::size_t plotObjectMapBefore = observedColor->m_objectMap.size();
+    observedColor->failNextFrameReceipt = true;
+    if (colorFacade.writePlotSettings(&plotSettings)
+        || observedColor->fullCheckpointCalls != plotCheckpointsBefore
+        || observedColor->m_buf.size() != plotBufferBefore
+        || observedColor->m_objectMap.size() != plotObjectMapBefore
+        || observedColor->m_deferredPlotSettingsEntries.size()
+            != plotDictionaryEntriesBefore
+        || observedColor->m_dwgClassInstanceHandleOwners != plotOwnersBefore
+        || observedColor->m_rawClassInstanceHandles != plotPendingBefore
+        || observedColor->m_dwgClassInstanceEmittedHandles != plotEmittedBefore
+        || observedColor->m_dwgClassInstanceEmissionCounts != plotCountsBefore) {
+        std::cerr << "fixed-object frame: PLOTSETTINGS class-ledger rollback failed\n";
+        return false;
+    }
+    const bool plotRetrySucceeded =
+        colorFacade.writePlotSettings(&plotSettings);
+    const auto plotCountAfter =
+        observedColor->m_dwgClassInstanceEmissionCounts.find(
+            plotSettingsClass);
+    const auto plotOwnerAfter =
+        observedColor->m_dwgClassInstanceHandleOwners.find(
+            plotSettings.handle);
+    const auto plotCountBeforeIt = plotCountsBefore.find(plotSettingsClass);
+    const std::uint32_t plotCountBefore =
+        plotCountBeforeIt == plotCountsBefore.end()
+            ? 0u : plotCountBeforeIt->second;
+    if (!plotRetrySucceeded
+        || observedColor->fullCheckpointCalls != plotCheckpointsBefore
+        || observedColor->m_objectMap.size() != plotObjectMapBefore + 1u
+        || observedColor->m_deferredPlotSettingsEntries.size()
+            != plotDictionaryEntriesBefore + 1u
+        || observedColor->m_deferredPlotSettingsEntries.back().m_name
+            != "LOCAL_PLOT_SETTINGS_FRAME"
+        || observedColor->m_deferredPlotSettingsEntries.back().m_handle
+            != plotSettings.handle
+        || observedColor->m_rawClassInstanceHandles.count(
+               {plotSettingsClass, plotSettings.handle}) != 0u
+        || observedColor->m_dwgClassInstanceEmittedHandles.count(
+               plotSettings.handle) != 1u
+        || plotOwnerAfter
+               == observedColor->m_dwgClassInstanceHandleOwners.end()
+        || plotOwnerAfter->second != plotSettingsClass
+        || plotCountAfter
+               == observedColor->m_dwgClassInstanceEmissionCounts.end()
+        || plotCountAfter->second != plotCountBefore + 1u) {
+        std::cerr << "fixed-object frame: PLOTSETTINGS class-ledger retry failed\n";
+        return false;
+    }
+
+    // Handle-less PlotSettings registration updates a class-wide count
+    // after the frame, so the facade deliberately retains the full
+    // transaction for this route.
+    if (!colorFacade.registerPlotSettingsObjectClass(0u))
+        return false;
+    DRW_PlotSettings handlelessPlotSettings;
+    handlelessPlotSettings.pageSetupName = "LOCAL_HANDLELESS_PLOT";
+    const auto handlelessClassDefinition = std::find_if(
+        observedColor->m_dwgClassDefinitions.begin(),
+        observedColor->m_dwgClassDefinitions.end(),
+        [plotSettingsClass](const DwgClassDefinition& definition) {
+            return definition.m_classNum == plotSettingsClass;
+        });
+    if (handlelessClassDefinition
+        == observedColor->m_dwgClassDefinitions.end())
+        return false;
+    const std::int32_t handlelessDeclaredCountBefore =
+        handlelessClassDefinition->m_instanceCount;
+    const auto handlelessClassCounts =
+        observedColor->m_dwgClassInstanceEmissionCounts;
+    const std::size_t handlelessBufferBefore = observedColor->m_buf.size();
+    const std::size_t handlelessObjectMapBefore =
+        observedColor->m_objectMap.size();
+    const std::size_t handlelessDictionaryEntriesBefore =
+        observedColor->m_deferredPlotSettingsEntries.size();
+    const std::size_t handlelessCheckpointsBefore =
+        observedColor->fullCheckpointCalls;
+    observedColor->failNextFrameReceipt = true;
+    const bool handlelessReceiptFailureRejected =
+        !colorFacade.writePlotSettings(&handlelessPlotSettings);
+    const auto handlelessClassDefinitionAfterFailure = std::find_if(
+        observedColor->m_dwgClassDefinitions.begin(),
+        observedColor->m_dwgClassDefinitions.end(),
+        [plotSettingsClass](const DwgClassDefinition& definition) {
+            return definition.m_classNum == plotSettingsClass;
+        });
+    if (!handlelessReceiptFailureRejected
+        || observedColor->fullCheckpointCalls
+               != handlelessCheckpointsBefore + 1u
+        || observedColor->m_buf.size() != handlelessBufferBefore
+        || observedColor->m_objectMap.size() != handlelessObjectMapBefore
+        || observedColor->m_deferredPlotSettingsEntries.size()
+               != handlelessDictionaryEntriesBefore
+        || handlelessClassDefinitionAfterFailure
+               == observedColor->m_dwgClassDefinitions.end()
+        || handlelessClassDefinitionAfterFailure->m_instanceCount
+               != handlelessDeclaredCountBefore
+        || observedColor->m_dwgClassInstanceEmissionCounts
+               != handlelessClassCounts
+        || handlelessPlotSettings.handle != 0u) {
+        std::cerr << "fixed-object frame: handleless PLOTSETTINGS fallback rollback failed\n";
+        return false;
+    }
+    if (!colorFacade.writePlotSettings(&handlelessPlotSettings)
+        || observedColor->fullCheckpointCalls
+               != handlelessCheckpointsBefore + 2u
+        || observedColor->m_objectMap.size()
+               != handlelessObjectMapBefore + 1u
+        || observedColor->m_deferredPlotSettingsEntries.size()
+               != handlelessDictionaryEntriesBefore + 1u
+        || observedColor->m_deferredPlotSettingsEntries.back().m_name
+               != "LOCAL_HANDLELESS_PLOT"
+        || observedColor->m_deferredPlotSettingsEntries.back().m_handle
+               != observedColor->m_objectMap.back().first
+        || handlelessPlotSettings.handle != 0u) {
+        std::cerr << "fixed-object frame: handleless PLOTSETTINGS retry failed\n";
+        return false;
+    }
+
+    return next();
+}
+
 bool DwgBlockRecordXrefWireTestAccess::fixedObjectFrameAvoidsFullCheckpoint() {
         class CountingWriter final : public dwgWriter15 {
         public:
@@ -1063,257 +1320,7 @@ bool DwgBlockRecordXrefWireTestAccess::fixedObjectFrameAvoidsFullCheckpoint() {
             return false;
         }
 
-        // Registered custom-class instances use the compact frame checkpoint
-        // plus one-handle ledger snapshot. The injected missing receipt occurs
-        // after finishObject() has consumed the pending registration.
-        DRW_Header colorHeader;
-        dwgRW colorFacade(nullptr);
-        auto colorWriter =
-            std::make_unique<CountingWriter24>(nullptr, &colorHeader);
-        CountingWriter24* const observedColor = colorWriter.get();
-        colorFacade.writer = std::move(colorWriter);
-        colorFacade.version = DRW::AC1024;
-        DRW_DbColor dbColor;
-        dbColor.handle = 0xFA60u;
-        dbColor.rgb = 0x123456;
-        dbColor.colorMethod = dwgColor::RGB;
-        dbColor.name = "LOCAL_COLOR_FRAME";
-        if (!colorFacade.registerDbColorObjectClass(&dbColor))
-            return false;
-        const auto colorOwnersBefore =
-            observedColor->m_dwgClassInstanceHandleOwners;
-        const auto colorPendingBefore = observedColor->m_rawClassInstanceHandles;
-        const auto colorEmittedBefore =
-            observedColor->m_dwgClassInstanceEmittedHandles;
-        const auto colorCountsBefore =
-            observedColor->m_dwgClassInstanceEmissionCounts;
-        const auto colorCountBefore = colorCountsBefore.find(
-            DRW_DbColor::kDwgClassNum);
-        const std::uint32_t colorEmittedCountBefore =
-            colorCountBefore == colorCountsBefore.end()
-                ? 0u : colorCountBefore->second;
-        const std::size_t colorBufferBefore = observedColor->m_buf.size();
-        observedColor->failNextFrameReceipt = true;
-        if (colorFacade.writeDbColor(&dbColor)
-            || observedColor->fullCheckpointCalls != 0u
-            || observedColor->m_buf.size() != colorBufferBefore
-            || !observedColor->m_objectMap.empty()
-            || !observedColor->m_emittedDwgObjectHandles.empty()
-            || observedColor->m_dwgClassInstanceHandleOwners != colorOwnersBefore
-            || observedColor->m_rawClassInstanceHandles != colorPendingBefore
-            || observedColor->m_dwgClassInstanceEmittedHandles != colorEmittedBefore
-            || observedColor->m_dwgClassInstanceEmissionCounts != colorCountsBefore
-            || dbColor.handle != 0xFA60u) {
-            std::cerr << "fixed-object frame: DBCOLOR class-ledger rollback failed; checkpoints="
-                      << observedColor->fullCheckpointCalls
-                      << " buffer=" << observedColor->m_buf.size()
-                      << "/" << colorBufferBefore
-                      << " map=" << observedColor->m_objectMap.size()
-                      << " emitted-objects="
-                      << observedColor->m_emittedDwgObjectHandles.size()
-                      << " owners="
-                      << (observedColor->m_dwgClassInstanceHandleOwners
-                          == colorOwnersBefore)
-                      << " pending="
-                      << (observedColor->m_rawClassInstanceHandles
-                          == colorPendingBefore)
-                      << " emitted-classes="
-                      << (observedColor->m_dwgClassInstanceEmittedHandles
-                          == colorEmittedBefore)
-                      << " counts="
-                      << (observedColor->m_dwgClassInstanceEmissionCounts
-                          == colorCountsBefore)
-                      << " handle=" << dbColor.handle << '\n';
-            return false;
-        }
-        const bool colorRetrySucceeded = colorFacade.writeDbColor(&dbColor);
-        const auto colorCountAfter =
-            observedColor->m_dwgClassInstanceEmissionCounts.find(
-                DRW_DbColor::kDwgClassNum);
-        if (!colorRetrySucceeded
-            || observedColor->fullCheckpointCalls != 0u
-            || observedColor->m_objectMap.size() != 1u
-            || observedColor->m_rawClassInstanceHandles.count(
-                   {DRW_DbColor::kDwgClassNum, dbColor.handle}) != 0u
-            || observedColor->m_dwgClassInstanceEmittedHandles.count(
-                   dbColor.handle) != 1u
-            || colorCountAfter
-                   == observedColor->m_dwgClassInstanceEmissionCounts.end()
-            || colorCountAfter->second
-                   != colorEmittedCountBefore + 1u) {
-            const auto colorOwnerAfter =
-                observedColor->m_dwgClassInstanceHandleOwners.find(
-                    dbColor.handle);
-            std::cerr << "fixed-object frame: DBCOLOR class-ledger retry failed; wrote="
-                      << colorRetrySucceeded
-                      << " checkpoints=" << observedColor->fullCheckpointCalls
-                      << " objects=" << observedColor->m_objectMap.size()
-                      << " pending=" << observedColor->m_rawClassInstanceHandles.size()
-                      << " emitted="
-                      << observedColor->m_dwgClassInstanceEmittedHandles.count(
-                             dbColor.handle)
-                      << " owner-class="
-                      << (colorOwnerAfter
-                          == observedColor->m_dwgClassInstanceHandleOwners.end()
-                              ? 0u : colorOwnerAfter->second)
-                      << " expected-class=" << DRW_DbColor::kDwgClassNum
-                      << " count-present="
-                      << (colorCountAfter
-                          != observedColor->m_dwgClassInstanceEmissionCounts.end())
-                      << " expected-count=" << colorEmittedCountBefore + 1u
-                      << " actual-count="
-                      << (colorCountAfter
-                          == observedColor->m_dwgClassInstanceEmissionCounts.end()
-                              ? 0u : colorCountAfter->second)
-                      << '\n';
-            return false;
-        }
-
-        DRW_PlotSettings plotSettings;
-        plotSettings.handle = 0xFA70u;
-        plotSettings.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
-        plotSettings.pageSetupName = "LOCAL_PLOT_SETTINGS_FRAME";
-        if (!colorFacade.registerPlotSettingsObjectClass(plotSettings.handle))
-            return false;
-        const auto plotOwnerRegistered =
-            observedColor->m_dwgClassInstanceHandleOwners.find(
-                plotSettings.handle);
-        if (plotOwnerRegistered
-            == observedColor->m_dwgClassInstanceHandleOwners.end())
-            return false;
-        const std::uint16_t plotSettingsClass = plotOwnerRegistered->second;
-        const auto plotOwnersBefore =
-            observedColor->m_dwgClassInstanceHandleOwners;
-        const auto plotPendingBefore =
-            observedColor->m_rawClassInstanceHandles;
-        const auto plotEmittedBefore =
-            observedColor->m_dwgClassInstanceEmittedHandles;
-        const auto plotCountsBefore =
-            observedColor->m_dwgClassInstanceEmissionCounts;
-        const std::size_t plotCheckpointsBefore =
-            observedColor->fullCheckpointCalls;
-        const std::size_t plotDictionaryEntriesBefore =
-            observedColor->m_deferredPlotSettingsEntries.size();
-        const std::size_t plotBufferBefore = observedColor->m_buf.size();
-        const std::size_t plotObjectMapBefore = observedColor->m_objectMap.size();
-        observedColor->failNextFrameReceipt = true;
-        if (colorFacade.writePlotSettings(&plotSettings)
-            || observedColor->fullCheckpointCalls != plotCheckpointsBefore
-            || observedColor->m_buf.size() != plotBufferBefore
-            || observedColor->m_objectMap.size() != plotObjectMapBefore
-            || observedColor->m_deferredPlotSettingsEntries.size()
-                != plotDictionaryEntriesBefore
-            || observedColor->m_dwgClassInstanceHandleOwners != plotOwnersBefore
-            || observedColor->m_rawClassInstanceHandles != plotPendingBefore
-            || observedColor->m_dwgClassInstanceEmittedHandles != plotEmittedBefore
-            || observedColor->m_dwgClassInstanceEmissionCounts != plotCountsBefore) {
-            std::cerr << "fixed-object frame: PLOTSETTINGS class-ledger rollback failed\n";
-            return false;
-        }
-        const bool plotRetrySucceeded =
-            colorFacade.writePlotSettings(&plotSettings);
-        const auto plotCountAfter =
-            observedColor->m_dwgClassInstanceEmissionCounts.find(
-                plotSettingsClass);
-        const auto plotOwnerAfter =
-            observedColor->m_dwgClassInstanceHandleOwners.find(
-                plotSettings.handle);
-        const auto plotCountBeforeIt = plotCountsBefore.find(plotSettingsClass);
-        const std::uint32_t plotCountBefore =
-            plotCountBeforeIt == plotCountsBefore.end()
-                ? 0u : plotCountBeforeIt->second;
-        if (!plotRetrySucceeded
-            || observedColor->fullCheckpointCalls != plotCheckpointsBefore
-            || observedColor->m_objectMap.size() != plotObjectMapBefore + 1u
-            || observedColor->m_deferredPlotSettingsEntries.size()
-                != plotDictionaryEntriesBefore + 1u
-            || observedColor->m_deferredPlotSettingsEntries.back().m_name
-                != "LOCAL_PLOT_SETTINGS_FRAME"
-            || observedColor->m_deferredPlotSettingsEntries.back().m_handle
-                != plotSettings.handle
-            || observedColor->m_rawClassInstanceHandles.count(
-                   {plotSettingsClass, plotSettings.handle}) != 0u
-            || observedColor->m_dwgClassInstanceEmittedHandles.count(
-                   plotSettings.handle) != 1u
-            || plotOwnerAfter
-                   == observedColor->m_dwgClassInstanceHandleOwners.end()
-            || plotOwnerAfter->second != plotSettingsClass
-            || plotCountAfter
-                   == observedColor->m_dwgClassInstanceEmissionCounts.end()
-            || plotCountAfter->second != plotCountBefore + 1u) {
-            std::cerr << "fixed-object frame: PLOTSETTINGS class-ledger retry failed\n";
-            return false;
-        }
-
-        // Handle-less PlotSettings registration updates a class-wide count
-        // after the frame, so the facade deliberately retains the full
-        // transaction for this route.
-        if (!colorFacade.registerPlotSettingsObjectClass(0u))
-            return false;
-        DRW_PlotSettings handlelessPlotSettings;
-        handlelessPlotSettings.pageSetupName = "LOCAL_HANDLELESS_PLOT";
-        const auto handlelessClassDefinition = std::find_if(
-            observedColor->m_dwgClassDefinitions.begin(),
-            observedColor->m_dwgClassDefinitions.end(),
-            [plotSettingsClass](const DwgClassDefinition& definition) {
-                return definition.m_classNum == plotSettingsClass;
-            });
-        if (handlelessClassDefinition
-            == observedColor->m_dwgClassDefinitions.end())
-            return false;
-        const std::int32_t handlelessDeclaredCountBefore =
-            handlelessClassDefinition->m_instanceCount;
-        const auto handlelessClassCounts =
-            observedColor->m_dwgClassInstanceEmissionCounts;
-        const std::size_t handlelessBufferBefore = observedColor->m_buf.size();
-        const std::size_t handlelessObjectMapBefore =
-            observedColor->m_objectMap.size();
-        const std::size_t handlelessDictionaryEntriesBefore =
-            observedColor->m_deferredPlotSettingsEntries.size();
-        const std::size_t handlelessCheckpointsBefore =
-            observedColor->fullCheckpointCalls;
-        observedColor->failNextFrameReceipt = true;
-        const bool handlelessReceiptFailureRejected =
-            !colorFacade.writePlotSettings(&handlelessPlotSettings);
-        const auto handlelessClassDefinitionAfterFailure = std::find_if(
-            observedColor->m_dwgClassDefinitions.begin(),
-            observedColor->m_dwgClassDefinitions.end(),
-            [plotSettingsClass](const DwgClassDefinition& definition) {
-                return definition.m_classNum == plotSettingsClass;
-            });
-        if (!handlelessReceiptFailureRejected
-            || observedColor->fullCheckpointCalls
-                   != handlelessCheckpointsBefore + 1u
-            || observedColor->m_buf.size() != handlelessBufferBefore
-            || observedColor->m_objectMap.size() != handlelessObjectMapBefore
-            || observedColor->m_deferredPlotSettingsEntries.size()
-                   != handlelessDictionaryEntriesBefore
-            || handlelessClassDefinitionAfterFailure
-                   == observedColor->m_dwgClassDefinitions.end()
-            || handlelessClassDefinitionAfterFailure->m_instanceCount
-                   != handlelessDeclaredCountBefore
-            || observedColor->m_dwgClassInstanceEmissionCounts
-                   != handlelessClassCounts
-            || handlelessPlotSettings.handle != 0u) {
-            std::cerr << "fixed-object frame: handleless PLOTSETTINGS fallback rollback failed\n";
-            return false;
-        }
-        if (!colorFacade.writePlotSettings(&handlelessPlotSettings)
-            || observedColor->fullCheckpointCalls
-                   != handlelessCheckpointsBefore + 2u
-            || observedColor->m_objectMap.size()
-                   != handlelessObjectMapBefore + 1u
-            || observedColor->m_deferredPlotSettingsEntries.size()
-                   != handlelessDictionaryEntriesBefore + 1u
-            || observedColor->m_deferredPlotSettingsEntries.back().m_name
-                   != "LOCAL_HANDLELESS_PLOT"
-            || observedColor->m_deferredPlotSettingsEntries.back().m_handle
-                   != observedColor->m_objectMap.back().first
-            || handlelessPlotSettings.handle != 0u) {
-            std::cerr << "fixed-object frame: handleless PLOTSETTINGS retry failed\n";
-            return false;
-        }
-
+        return verifyFixedObjectClassLedger<CountingWriter24>([&]() {
         DRW_Header insertHeader;
         dwgRW insertFacade(nullptr);
         auto insertWriter = std::make_unique<CountingWriter>(nullptr, &insertHeader);
@@ -1553,6 +1560,7 @@ bool DwgBlockRecordXrefWireTestAccess::fixedObjectFrameAvoidsFullCheckpoint() {
         }
         observed->m_dwgClassInstanceHandleOwners.erase(associatedHandle);
         return true;
+        });
     }
 
 bool DwgBlockRecordXrefWireTestAccess::objectTransactionRejectsStaleFrameReceipt() {

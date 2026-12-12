@@ -1,4 +1,6 @@
 source: tests/dwg_local_roundtrip_tests.cpp
+refactored: DwgBlockRecordXrefWireTestAccess::verifyFixedObjectClassLedger
+refactored: DwgBlockRecordXrefWireTestAccess::fixedObjectFrameAvoidsFullCheckpoint
 refactored: runDxfSurfaceRoundTrip
 refactored: verifyDxfSurfaceRoundTripReadback
 refactored: finishDxfSurfaceReadback

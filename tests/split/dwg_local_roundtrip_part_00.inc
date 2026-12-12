@@ -496,6 +496,9 @@ public:
 
     static bool fixedObjectFrameAvoidsFullCheckpoint();
 
+    template <typename Writer24, typename Next>
+    static bool verifyFixedObjectClassLedger(const Next& next);
+
     static bool objectTransactionRejectsStaleFrameReceipt();
 
     static bool imageCompoundWriteVerifiesReactorReceipt();
