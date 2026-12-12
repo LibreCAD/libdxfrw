@@ -263,6 +263,7 @@ EXTRA_DIST = \
     metrics/p5-tracked1-allocation-dedup-traceability.md \
     metrics/p5-tracked2-allocation-dedup-traceability.md \
     metrics/p5-tv-tu-integration-split-validation.md \
+    metrics/p5-variables-tracked-export-fixture-traceability.md \
     metrics/p5-view-vport-ucs-allocation-dedup-traceability.md \
     metrics/p5-xrecord-callback-dedup-traceability.md \
     source-release-files.am \

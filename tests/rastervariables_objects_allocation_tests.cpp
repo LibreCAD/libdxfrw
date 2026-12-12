@@ -12,35 +12,11 @@
 #include <string>
 #include <vector>
 
-#include "support/objects_allocation_failure.h"
+#include "support/objects_tracked_export_fixture.h"
 
 namespace {
 
-class RasterExport final : public dx_iface {
-public:
-    long failAt = -1;
-    long reached = 0;
-
-    void writeObjects() override {
-        if (failAt < 0) {
-            dx_iface::writeObjects();
-            return;
-        }
-        const auto failuresBefore = failedAllocations;
-        try {
-            AllocationFailure failure(failAt);
-            dx_iface::writeObjects();
-            reached = failedAllocations != failuresBefore
-                ? static_cast<long>(failedAllocations - failuresBefore)
-                : failAt - allocationsBeforeFailure;
-        } catch (const std::bad_alloc&) {
-            reached = failedAllocations != failuresBefore
-                ? static_cast<long>(failedAllocations - failuresBefore)
-                : failAt - allocationsBeforeFailure;
-            throw;
-        }
-    }
-};
+using RasterExport = ObjectsTrackedExport;
 
 class RasterAuthor final : public dx_iface {
 public:
