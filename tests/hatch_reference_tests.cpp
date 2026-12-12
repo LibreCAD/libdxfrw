@@ -512,7 +512,7 @@ bool runHatchPixelPresenceTestsImpl(const std::filesystem::path& parent) {
                         entity->hpattern = 2;
                         entity->angle = 17;
                         entity->scale = 2.5;
-                        entity->patternLines = {{30, 2, 3, 4, 7, {1, -2, 0}}};
+                        entity->patternLines = {{30.0 / ARAD, 2, 3, 4, 7, {1, -2, 0}}};
                     }
                 };
                 auto source = drawing(true, true);
