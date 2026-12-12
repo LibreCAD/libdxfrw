@@ -25,6 +25,8 @@ refactored: collectPlaceholderLinks
 refactored: verifyDictionaryPlaceholderReceipts
 refactored: verifyTypedDwgDictionaryDefault
 refactored: dictionaryWithDefaultAdapterRoundTrip
+refactored: rootMLeaderStyleAttachmentControls
+refactored: verifyMLeaderStyleTextAngleAndAlignment
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
