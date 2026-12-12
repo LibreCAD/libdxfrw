@@ -216,6 +216,339 @@ void testDwgTvTuModernDxfCharacterization(TestContext& t) {
               << cases << " rows; observational only, not an escape-policy ruling\n";
 }
 
+template<typename Row, typename Cleanup>
+bool verifyTvTuXRecordTarget(TestContext& t, const Row& row,
+                             const std::filesystem::path& targetPath,
+                             Cleanup& cleanup, dx_data& xrecordProjection,
+                             const char* xrecordDictionaryName,
+                             const char* xrecordRootName,
+                             const char* xrecordFollowingValue, bool binary) {
+    const std::string suffix = binary ? "-xrecord-binary.dxf"
+                                      : "-xrecord-ascii.dxf";
+    const auto outputPath = targetPath.parent_path()
+        / (targetPath.stem().string() + suffix);
+    cleanup.paths.push_back(outputPath);
+    dx_iface xrecordExporter;
+    const bool written = xrecordExporter.fileExport(
+        outputPath.string(), DRW::AC1027, binary, &xrecordProjection,
+        false, true, dx_dxfSourceTextPolicy::Compatible,
+        DRW::DxfTextWritePolicy::RequireLossless);
+
+    std::string rawValue, rawFollowing;
+    bool terminalEof = false;
+    bool targetVersion = false;
+    bool binaryHeaderValid = !binary;
+    if (written) {
+        std::ifstream file(outputPath, std::ios::binary);
+        const std::string bytes(
+            (std::istreambuf_iterator<char>(file)),
+            std::istreambuf_iterator<char>());
+        std::istringstream input(bytes, std::ios::binary);
+        if (binary) {
+            const std::string binaryMagic(
+                "AutoCAD Binary DXF\r\n\x1a\0", 22u);
+            binaryHeaderValid = bytes.size() >= binaryMagic.size()
+                && bytes.compare(0, binaryMagic.size(), binaryMagic) == 0;
+            if (binaryHeaderValid)
+                input.seekg(static_cast<std::streamoff>(binaryMagic.size()),
+                            std::ios::beg);
+        }
+        std::unique_ptr<dxfReader> reader = binary
+            ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
+            : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
+        reader->setVersion("AC1027", true);
+        int code = 0;
+        std::string objectName;
+        bool expectVersion = false;
+        while (reader->readRec(&code)) {
+            if (expectVersion) {
+                targetVersion = code == 1
+                    && reader->getRawValue() == "AC1027";
+                expectVersion = false;
+            }
+            if (code == 9 && reader->getRawValue() == "$ACADVER")
+                expectVersion = true;
+            if (code == 0) {
+                objectName = reader->getString();
+                if (objectName == "EOF") {
+                    const std::streampos eofPosition = input.tellg();
+                    terminalEof = eofPosition != std::streampos(-1)
+                        && static_cast<std::streamoff>(eofPosition)
+                            == static_cast<std::streamoff>(bytes.size());
+                    break;
+                }
+            } else if (objectName == "XRECORD" && code == 1) {
+                rawValue = reader->getRawValue();
+            } else if (objectName == "XRECORD" && code == 2) {
+                rawFollowing = reader->getRawValue();
+            }
+        }
+        terminalEof = terminalEof && binaryHeaderValid;
+        if (!binary)
+            targetVersion = targetVersion
+                && validateAsciiDxfStructure(bytes);
+    }
+
+    dx_data reopened;
+    dx_iface xrecordImporter;
+    const bool readBack = written && xrecordImporter.fileImport(
+        outputPath.string(), &reopened, false);
+    std::string typedValue;
+    std::uint32_t emittedDictionaryHandle = 0;
+    if (reopened.hasNamedObjectDictionary) {
+        for (const DRW_Dictionary::Entry& entry :
+             reopened.namedObjectDictionary.m_entries) {
+            if (entry.m_name == xrecordDictionaryName)
+                emittedDictionaryHandle = entry.m_handle;
+        }
+    }
+    std::uint32_t emittedRecordHandle = 0;
+    for (const DRW_Dictionary& dictionary : reopened.dictionaries) {
+        if (dictionary.handle != emittedDictionaryHandle
+            || dictionary.parentHandle
+                != reopened.namedObjectDictionary.handle)
+            continue;
+        for (const DRW_Dictionary::Entry& entry : dictionary.m_entries) {
+            if (entry.m_name == xrecordRootName)
+                emittedRecordHandle = entry.m_handle;
+        }
+    }
+    bool graphClosed = false;
+    if (reopened.xRecords.size() == 1u
+        && reopened.xRecords.front().handle == emittedRecordHandle
+        && emittedRecordHandle != 0
+        && reopened.xRecords.front().parentHandle
+            == emittedDictionaryHandle
+        && reopened.xRecords.front().m_dataEntries.size() == 2u
+        && reopened.xRecords.front().m_dataEntries[0].code() == 1
+        && reopened.xRecords.front().m_dataEntries[0].type()
+            == DRW_Variant::STRING
+        && reopened.xRecords.front().m_dataEntries[0].content.s != nullptr
+        && reopened.xRecords.front().m_dataEntries[1].code() == 2
+        && reopened.xRecords.front().m_dataEntries[1].type()
+            == DRW_Variant::STRING
+        && reopened.xRecords.front().m_dataEntries[1].content.s != nullptr
+        && *reopened.xRecords.front().m_dataEntries[1].content.s
+            == xrecordFollowingValue) {
+        typedValue =
+            *reopened.xRecords.front().m_dataEntries[0].content.s;
+        graphClosed = true;
+    }
+    const bool complete = readBack && terminalEof && targetVersion
+        && rawValue == row.expectedXRecordRaw
+        && rawFollowing == xrecordFollowingValue
+        && typedValue == row.expectedXRecord && graphClosed;
+    t.expect(complete,
+             binary
+                 ? "generated TV/TU XRECORD retains exact AC1027 Binary DXF bytes, semantic value, owner graph, and following value"
+                 : "generated TV/TU XRECORD retains exact AC1027 ASCII DXF bytes, semantic value, owner graph, and following value");
+    if (!complete) {
+        std::cerr << "TV/TU XRECORD target detail " << row.label
+                  << (binary ? " Binary" : " ASCII")
+                  << ": written=" << written << " read=" << readBack
+                  << " eof=" << terminalEof << " version=" << targetVersion
+                  << " raw=[" << rawValue << "] typed=[" << typedValue
+                  << "] graph=" << graphClosed
+                  << " following=[" << rawFollowing << "]\n";
+    }
+    return complete;
+}
+
+template<typename Row, typename Cleanup>
+void verifyTvTuEntityTarget(TestContext& t, const Row& row,
+                            const std::filesystem::path& targetPath,
+                            Cleanup& cleanup, dx_data& xrecordProjection,
+                            const char* xrecordDictionaryName,
+                            const char* xrecordRootName,
+                            const char* xrecordFollowingValue,
+                            bool readExpected, bool exported) {
+    std::ifstream targetInput(targetPath, std::ios::binary);
+    const std::string targetBytes(
+        (std::istreambuf_iterator<char>(targetInput)),
+        std::istreambuf_iterator<char>());
+    std::istringstream physicalInput(targetBytes);
+    std::string currentEntity;
+    std::string targetTextRaw, targetMTextRaw;
+    std::string targetXRecordRaw;
+    std::string targetXRecordFollowingRaw;
+    std::vector<std::string> entityOrder;
+    bool targetEof = false;
+    bool sawAcadver = false;
+    bool expectAcadverValue = false;
+    double lineX = 0.0, lineY = 0.0, lineZ = 0.0;
+    double endX = 0.0, endY = 0.0, endZ = 0.0;
+    std::string codeLine, valueLine;
+    while (std::getline(physicalInput, codeLine)
+           && std::getline(physicalInput, valueLine)) {
+        if (!codeLine.empty() && codeLine.back() == '\r')
+            codeLine.pop_back();
+        if (!valueLine.empty() && valueLine.back() == '\r')
+            valueLine.pop_back();
+        const auto first = codeLine.find_first_not_of(" \t");
+        const auto last = codeLine.find_last_not_of(" \t");
+        if (first == std::string::npos)
+            break;
+        const std::string_view codeText(codeLine.data() + first,
+                                         last - first + 1u);
+        int code = 0;
+        const auto parsed = std::from_chars(codeText.data(),
+            codeText.data() + codeText.size(), code);
+        if (parsed.ec != std::errc{}
+            || parsed.ptr != codeText.data() + codeText.size())
+            break;
+
+        if (expectAcadverValue) {
+            sawAcadver = code == 1 && valueLine == "AC1027";
+            expectAcadverValue = false;
+        }
+        if (code == 9 && valueLine == "$ACADVER")
+            expectAcadverValue = true;
+        if (code == 0) {
+            currentEntity = valueLine;
+            if (currentEntity == "EOF") {
+                targetEof = true;
+                break;
+            }
+            if (currentEntity == "TEXT" || currentEntity == "MTEXT"
+                || currentEntity == "LINE")
+                entityOrder.push_back(currentEntity);
+        } else if (currentEntity == "TEXT" && code == 1) {
+            targetTextRaw = valueLine;
+        } else if (currentEntity == "MTEXT" && (code == 3 || code == 1)) {
+            targetMTextRaw += valueLine;
+        } else if (currentEntity == "XRECORD" && code == 1) {
+            targetXRecordRaw = valueLine;
+        } else if (currentEntity == "XRECORD" && code == 2) {
+            targetXRecordFollowingRaw = valueLine;
+        } else if (currentEntity == "LINE") {
+            const auto numeric = [&valueLine]() {
+                try {
+                    return std::stod(valueLine);
+                } catch (...) {
+                    return std::numeric_limits<double>::quiet_NaN();
+                }
+            };
+            if (code == 10) lineX = numeric();
+            if (code == 20) lineY = numeric();
+            if (code == 30) lineZ = numeric();
+            if (code == 11) endX = numeric();
+            if (code == 21) endY = numeric();
+            if (code == 31) endZ = numeric();
+        }
+    }
+    dx_data targetData;
+    dx_iface targetImporter;
+    const bool targetRead = targetImporter.fileImport(
+        targetPath.string(), &targetData, false);
+    std::string targetText, targetMText;
+    std::string targetXRecord;
+    bool targetXRecordGraph = false;
+    std::uint32_t targetXRecordDictionaryHandle = 0;
+    if (targetData.hasNamedObjectDictionary) {
+        for (const DRW_Dictionary::Entry& entry :
+             targetData.namedObjectDictionary.m_entries) {
+            if (entry.m_name == xrecordDictionaryName)
+                targetXRecordDictionaryHandle = entry.m_handle;
+        }
+    }
+    std::uint32_t targetXRecordHandle = 0;
+    for (const DRW_Dictionary& dictionary : targetData.dictionaries) {
+        if (dictionary.handle != targetXRecordDictionaryHandle
+            || dictionary.parentHandle
+                != targetData.namedObjectDictionary.handle)
+            continue;
+        for (const DRW_Dictionary::Entry& entry : dictionary.m_entries) {
+            if (entry.m_name == xrecordRootName)
+                targetXRecordHandle = entry.m_handle;
+        }
+    }
+    if (targetData.xRecords.size() == 1u
+        && targetData.xRecords.front().handle == targetXRecordHandle
+        && targetData.xRecords.front().handle != 0
+        && targetData.xRecords.front().parentHandle
+            == targetXRecordDictionaryHandle
+        && targetData.xRecords.front().m_dataEntries.size() == 2u
+        && targetData.xRecords.front().m_dataEntries[0].code() == 1
+        && targetData.xRecords.front().m_dataEntries[0].type()
+            == DRW_Variant::STRING
+        && targetData.xRecords.front().m_dataEntries[0].content.s != nullptr
+        && targetData.xRecords.front().m_dataEntries[1].code() == 2
+        && targetData.xRecords.front().m_dataEntries[1].type()
+            == DRW_Variant::STRING
+        && targetData.xRecords.front().m_dataEntries[1].content.s != nullptr
+        && *targetData.xRecords.front().m_dataEntries[1].content.s
+            == xrecordFollowingValue) {
+        targetXRecord = *targetData.xRecords.front().m_dataEntries[0].content.s;
+        targetXRecordGraph = true;
+    }
+    bool targetLine = false;
+    if (targetData.mBlock != nullptr) {
+        for (const DRW_Entity* entity : targetData.mBlock->ent) {
+            if (entity->eType == DRW::MTEXT) {
+                const auto* value = dynamic_cast<const DRW_MText*>(entity);
+                if (value != nullptr)
+                    targetMText = value->text;
+            } else if (entity->eType == DRW::TEXT) {
+                const auto* value = dynamic_cast<const DRW_Text*>(entity);
+                if (value != nullptr)
+                    targetText = value->text;
+            }
+            if (const auto* value = dynamic_cast<const DRW_Line*>(entity))
+                targetLine = value->basePoint.x == 34.0
+                    && value->basePoint.y == 35.0
+                    && value->basePoint.z == 36.0
+                    && value->secPoint.x == 37.0
+                    && value->secPoint.y == 38.0
+                    && value->secPoint.z == 39.0;
+        }
+    }
+    const bool expectedOrder = entityOrder.size() >= 3
+        && entityOrder[0] == "TEXT" && entityOrder[1] == "MTEXT"
+        && entityOrder[2] == "LINE";
+    const bool expectedRawAndSemantic = targetTextRaw == row.expectedTextRaw
+        && targetMTextRaw == row.expectedMTextRaw
+        && targetRead && targetData.mBlock != nullptr
+        && targetText == row.expectedText && targetMText == row.expectedMText
+        && targetLine && targetData.mBlock->ent.size() == 3;
+    const bool targetComplete = targetEof
+        && sawAcadver && validateAsciiDxfStructure(targetBytes)
+        && expectedOrder && expectedRawAndSemantic
+        && lineX == 34.0 && lineY == 35.0 && lineZ == 36.0
+        && endX == 37.0 && endY == 38.0 && endZ == 39.0;
+    t.expect(targetComplete,
+             "target DXF contains exact physical text, typed values, AC1027 header, EOF, and following LINE geometry");
+    if (!targetComplete) {
+        std::cerr << "TV/TU entity target detail " << row.label
+                  << ": eof=" << targetEof
+                  << " version=" << sawAcadver << " targetRead=" << targetRead
+                  << " order=" << expectedOrder
+                  << " textRaw=[" << targetTextRaw << "] text=[" << targetText
+                  << "] mtextRaw=[" << targetMTextRaw << "] mtext=[" << targetMText
+                  << "] line=" << lineX << ',' << lineY << ',' << lineZ
+                  << " -> " << endX << ',' << endY << ',' << endZ
+                  << " lineRead=" << targetLine
+                  << " xrecordRaw=[" << targetXRecordRaw << "] xrecord=["
+                  << targetXRecord << "] xrecordGraph=" << targetXRecordGraph
+                  << " expectedTextRaw=[" << row.expectedTextRaw
+                  << "] expectedMtextRaw=[" << row.expectedMTextRaw
+                  << "] expectedXRecordRaw=[" << row.expectedXRecordRaw
+                  << "] bytes=" << targetBytes.size() << '\n';
+    }
+    std::cout << "Generated DWG entity TV/TU integration " << row.label
+              << ": read=" << readExpected << " export=" << exported
+              << " output=" << (targetComplete ? "PASS" : "FAIL") << '\n';
+
+    const bool xrecordAsciiComplete = verifyTvTuXRecordTarget(
+        t, row, targetPath, cleanup, xrecordProjection, xrecordDictionaryName,
+        xrecordRootName, xrecordFollowingValue, false);
+    const bool xrecordBinaryComplete = verifyTvTuXRecordTarget(
+        t, row, targetPath, cleanup, xrecordProjection, xrecordDictionaryName,
+        xrecordRootName, xrecordFollowingValue, true);
+    std::cout << "Generated DWG XRECORD TV/TU integration " << row.label
+              << ": ASCII=" << xrecordAsciiComplete
+              << " Binary=" << xrecordBinaryComplete << '\n';
+}
+
 void testDwgTvTuEntityIntegration(TestContext& t) {
     const auto nonce = std::chrono::steady_clock::now()
                            .time_since_epoch().count();
@@ -487,318 +820,9 @@ void testDwgTvTuEntityIntegration(TestContext& t) {
         if (!exported)
             continue;
 
-        std::ifstream targetInput(targetPath, std::ios::binary);
-        const std::string targetBytes(
-            (std::istreambuf_iterator<char>(targetInput)),
-            std::istreambuf_iterator<char>());
-        std::istringstream physicalInput(targetBytes);
-        std::string currentEntity;
-        std::string targetTextRaw, targetMTextRaw;
-        std::string targetXRecordRaw;
-        std::string targetXRecordFollowingRaw;
-        std::vector<std::string> entityOrder;
-        bool targetEof = false;
-        bool sawAcadver = false;
-        bool expectAcadverValue = false;
-        double lineX = 0.0, lineY = 0.0, lineZ = 0.0;
-        double endX = 0.0, endY = 0.0, endZ = 0.0;
-        std::string codeLine, valueLine;
-        while (std::getline(physicalInput, codeLine)
-               && std::getline(physicalInput, valueLine)) {
-            if (!codeLine.empty() && codeLine.back() == '\r')
-                codeLine.pop_back();
-            if (!valueLine.empty() && valueLine.back() == '\r')
-                valueLine.pop_back();
-            const auto first = codeLine.find_first_not_of(" \t");
-            const auto last = codeLine.find_last_not_of(" \t");
-            if (first == std::string::npos)
-                break;
-            const std::string_view codeText(codeLine.data() + first,
-                                             last - first + 1u);
-            int code = 0;
-            const auto parsed = std::from_chars(codeText.data(),
-                codeText.data() + codeText.size(), code);
-            if (parsed.ec != std::errc{}
-                || parsed.ptr != codeText.data() + codeText.size())
-                break;
-
-            if (expectAcadverValue) {
-                sawAcadver = code == 1 && valueLine == "AC1027";
-                expectAcadverValue = false;
-            }
-            if (code == 9 && valueLine == "$ACADVER")
-                expectAcadverValue = true;
-            if (code == 0) {
-                currentEntity = valueLine;
-                if (currentEntity == "EOF") {
-                    targetEof = true;
-                    break;
-                }
-                if (currentEntity == "TEXT" || currentEntity == "MTEXT"
-                    || currentEntity == "LINE")
-                    entityOrder.push_back(currentEntity);
-            } else if (currentEntity == "TEXT" && code == 1) {
-                targetTextRaw = valueLine;
-            } else if (currentEntity == "MTEXT" && (code == 3 || code == 1)) {
-                targetMTextRaw += valueLine;
-            } else if (currentEntity == "XRECORD" && code == 1) {
-                targetXRecordRaw = valueLine;
-            } else if (currentEntity == "XRECORD" && code == 2) {
-                targetXRecordFollowingRaw = valueLine;
-            } else if (currentEntity == "LINE") {
-                const auto numeric = [&valueLine]() {
-                    try {
-                        return std::stod(valueLine);
-                    } catch (...) {
-                        return std::numeric_limits<double>::quiet_NaN();
-                    }
-                };
-                if (code == 10) lineX = numeric();
-                if (code == 20) lineY = numeric();
-                if (code == 30) lineZ = numeric();
-                if (code == 11) endX = numeric();
-                if (code == 21) endY = numeric();
-                if (code == 31) endZ = numeric();
-            }
-        }
-        dx_data targetData;
-        dx_iface targetImporter;
-        const bool targetRead = targetImporter.fileImport(
-            targetPath.string(), &targetData, false);
-        std::string targetText, targetMText;
-        std::string targetXRecord;
-        bool targetXRecordGraph = false;
-        std::uint32_t targetXRecordDictionaryHandle = 0;
-        if (targetData.hasNamedObjectDictionary) {
-            for (const DRW_Dictionary::Entry& entry :
-                 targetData.namedObjectDictionary.m_entries) {
-                if (entry.m_name == xrecordDictionaryName)
-                    targetXRecordDictionaryHandle = entry.m_handle;
-            }
-        }
-        std::uint32_t targetXRecordHandle = 0;
-        for (const DRW_Dictionary& dictionary : targetData.dictionaries) {
-            if (dictionary.handle != targetXRecordDictionaryHandle
-                || dictionary.parentHandle
-                    != targetData.namedObjectDictionary.handle)
-                continue;
-            for (const DRW_Dictionary::Entry& entry : dictionary.m_entries) {
-                if (entry.m_name == xrecordRootName)
-                    targetXRecordHandle = entry.m_handle;
-            }
-        }
-        if (targetData.xRecords.size() == 1u
-            && targetData.xRecords.front().handle == targetXRecordHandle
-            && targetData.xRecords.front().handle != 0
-            && targetData.xRecords.front().parentHandle
-                == targetXRecordDictionaryHandle
-            && targetData.xRecords.front().m_dataEntries.size() == 2u
-            && targetData.xRecords.front().m_dataEntries[0].code() == 1
-            && targetData.xRecords.front().m_dataEntries[0].type()
-                == DRW_Variant::STRING
-            && targetData.xRecords.front().m_dataEntries[0].content.s != nullptr
-            && targetData.xRecords.front().m_dataEntries[1].code() == 2
-            && targetData.xRecords.front().m_dataEntries[1].type()
-                == DRW_Variant::STRING
-            && targetData.xRecords.front().m_dataEntries[1].content.s != nullptr
-            && *targetData.xRecords.front().m_dataEntries[1].content.s
-                == xrecordFollowingValue) {
-            targetXRecord = *targetData.xRecords.front().m_dataEntries[0].content.s;
-            targetXRecordGraph = true;
-        }
-        bool targetLine = false;
-        if (targetData.mBlock != nullptr) {
-            for (const DRW_Entity* entity : targetData.mBlock->ent) {
-                if (entity->eType == DRW::MTEXT) {
-                    const auto* value = dynamic_cast<const DRW_MText*>(entity);
-                    if (value != nullptr)
-                        targetMText = value->text;
-                } else if (entity->eType == DRW::TEXT) {
-                    const auto* value = dynamic_cast<const DRW_Text*>(entity);
-                    if (value != nullptr)
-                        targetText = value->text;
-                }
-                if (const auto* value = dynamic_cast<const DRW_Line*>(entity))
-                    targetLine = value->basePoint.x == 34.0
-                        && value->basePoint.y == 35.0
-                        && value->basePoint.z == 36.0
-                        && value->secPoint.x == 37.0
-                        && value->secPoint.y == 38.0
-                        && value->secPoint.z == 39.0;
-            }
-        }
-        const bool expectedOrder = entityOrder.size() >= 3
-            && entityOrder[0] == "TEXT" && entityOrder[1] == "MTEXT"
-            && entityOrder[2] == "LINE";
-        const bool expectedRawAndSemantic = targetTextRaw == row.expectedTextRaw
-            && targetMTextRaw == row.expectedMTextRaw
-            && targetRead && targetData.mBlock != nullptr
-            && targetText == row.expectedText && targetMText == row.expectedMText
-            && targetLine && targetData.mBlock->ent.size() == 3;
-        const bool targetComplete = targetEof
-            && sawAcadver && validateAsciiDxfStructure(targetBytes)
-            && expectedOrder && expectedRawAndSemantic
-            && lineX == 34.0 && lineY == 35.0 && lineZ == 36.0
-            && endX == 37.0 && endY == 38.0 && endZ == 39.0;
-        t.expect(targetComplete,
-                 "target DXF contains exact physical text, typed values, AC1027 header, EOF, and following LINE geometry");
-        if (!targetComplete) {
-            std::cerr << "TV/TU entity target detail " << row.label
-                      << ": eof=" << targetEof
-                      << " version=" << sawAcadver << " targetRead=" << targetRead
-                      << " order=" << expectedOrder
-                      << " textRaw=[" << targetTextRaw << "] text=[" << targetText
-                      << "] mtextRaw=[" << targetMTextRaw << "] mtext=[" << targetMText
-                      << "] line=" << lineX << ',' << lineY << ',' << lineZ
-                      << " -> " << endX << ',' << endY << ',' << endZ
-                      << " lineRead=" << targetLine
-                      << " xrecordRaw=[" << targetXRecordRaw << "] xrecord=["
-                      << targetXRecord << "] xrecordGraph=" << targetXRecordGraph
-                      << " expectedTextRaw=[" << row.expectedTextRaw
-                      << "] expectedMtextRaw=[" << row.expectedMTextRaw
-                      << "] expectedXRecordRaw=[" << row.expectedXRecordRaw
-                      << "] bytes=" << targetBytes.size() << '\n';
-        }
-        std::cout << "Generated DWG entity TV/TU integration " << row.label
-                  << ": read=" << readExpected << " export=" << exported
-                  << " output=" << (targetComplete ? "PASS" : "FAIL") << '\n';
-
-        const auto verifyXRecordTarget = [&](bool binary) {
-            const std::string suffix = binary ? "-xrecord-binary.dxf"
-                                              : "-xrecord-ascii.dxf";
-            const auto outputPath = targetPath.parent_path()
-                / (targetPath.stem().string() + suffix);
-            cleanup.paths.push_back(outputPath);
-            dx_iface xrecordExporter;
-            const bool written = xrecordExporter.fileExport(
-                outputPath.string(), DRW::AC1027, binary, &xrecordProjection,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless);
-
-            std::string rawValue, rawFollowing;
-            bool terminalEof = false;
-            bool targetVersion = false;
-            bool binaryHeaderValid = !binary;
-            if (written) {
-                std::ifstream file(outputPath, std::ios::binary);
-                const std::string bytes(
-                    (std::istreambuf_iterator<char>(file)),
-                    std::istreambuf_iterator<char>());
-                std::istringstream input(bytes, std::ios::binary);
-                if (binary) {
-                    const std::string binaryMagic(
-                        "AutoCAD Binary DXF\r\n\x1a\0", 22u);
-                    binaryHeaderValid = bytes.size() >= binaryMagic.size()
-                        && bytes.compare(0, binaryMagic.size(), binaryMagic) == 0;
-                    if (binaryHeaderValid)
-                        input.seekg(static_cast<std::streamoff>(binaryMagic.size()),
-                                    std::ios::beg);
-                }
-                std::unique_ptr<dxfReader> reader = binary
-                    ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&input))
-                    : std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));
-                reader->setVersion("AC1027", true);
-                int code = 0;
-                std::string objectName;
-                bool expectVersion = false;
-                while (reader->readRec(&code)) {
-                    if (expectVersion) {
-                        targetVersion = code == 1
-                            && reader->getRawValue() == "AC1027";
-                        expectVersion = false;
-                    }
-                    if (code == 9 && reader->getRawValue() == "$ACADVER")
-                        expectVersion = true;
-                    if (code == 0) {
-                        objectName = reader->getString();
-                        if (objectName == "EOF") {
-                            const std::streampos eofPosition = input.tellg();
-                            terminalEof = eofPosition != std::streampos(-1)
-                                && static_cast<std::streamoff>(eofPosition)
-                                    == static_cast<std::streamoff>(bytes.size());
-                            break;
-                        }
-                    } else if (objectName == "XRECORD" && code == 1) {
-                        rawValue = reader->getRawValue();
-                    } else if (objectName == "XRECORD" && code == 2) {
-                        rawFollowing = reader->getRawValue();
-                    }
-                }
-                terminalEof = terminalEof && binaryHeaderValid;
-                if (!binary)
-                    targetVersion = targetVersion
-                        && validateAsciiDxfStructure(bytes);
-            }
-
-            dx_data reopened;
-            dx_iface xrecordImporter;
-            const bool readBack = written && xrecordImporter.fileImport(
-                outputPath.string(), &reopened, false);
-            std::string typedValue;
-            std::uint32_t emittedDictionaryHandle = 0;
-            if (reopened.hasNamedObjectDictionary) {
-                for (const DRW_Dictionary::Entry& entry :
-                     reopened.namedObjectDictionary.m_entries) {
-                    if (entry.m_name == xrecordDictionaryName)
-                        emittedDictionaryHandle = entry.m_handle;
-                }
-            }
-            std::uint32_t emittedRecordHandle = 0;
-            for (const DRW_Dictionary& dictionary : reopened.dictionaries) {
-                if (dictionary.handle != emittedDictionaryHandle
-                    || dictionary.parentHandle
-                        != reopened.namedObjectDictionary.handle)
-                    continue;
-                for (const DRW_Dictionary::Entry& entry : dictionary.m_entries) {
-                    if (entry.m_name == xrecordRootName)
-                        emittedRecordHandle = entry.m_handle;
-                }
-            }
-            bool graphClosed = false;
-            if (reopened.xRecords.size() == 1u
-                && reopened.xRecords.front().handle == emittedRecordHandle
-                && emittedRecordHandle != 0
-                && reopened.xRecords.front().parentHandle
-                    == emittedDictionaryHandle
-                && reopened.xRecords.front().m_dataEntries.size() == 2u
-                && reopened.xRecords.front().m_dataEntries[0].code() == 1
-                && reopened.xRecords.front().m_dataEntries[0].type()
-                    == DRW_Variant::STRING
-                && reopened.xRecords.front().m_dataEntries[0].content.s != nullptr
-                && reopened.xRecords.front().m_dataEntries[1].code() == 2
-                && reopened.xRecords.front().m_dataEntries[1].type()
-                    == DRW_Variant::STRING
-                && reopened.xRecords.front().m_dataEntries[1].content.s != nullptr
-                && *reopened.xRecords.front().m_dataEntries[1].content.s
-                    == xrecordFollowingValue) {
-                typedValue =
-                    *reopened.xRecords.front().m_dataEntries[0].content.s;
-                graphClosed = true;
-            }
-            const bool complete = readBack && terminalEof && targetVersion
-                && rawValue == row.expectedXRecordRaw
-                && rawFollowing == xrecordFollowingValue
-                && typedValue == row.expectedXRecord && graphClosed;
-            t.expect(complete,
-                     binary
-                         ? "generated TV/TU XRECORD retains exact AC1027 Binary DXF bytes, semantic value, owner graph, and following value"
-                         : "generated TV/TU XRECORD retains exact AC1027 ASCII DXF bytes, semantic value, owner graph, and following value");
-            if (!complete) {
-                std::cerr << "TV/TU XRECORD target detail " << row.label
-                          << (binary ? " Binary" : " ASCII")
-                          << ": written=" << written << " read=" << readBack
-                          << " eof=" << terminalEof << " version=" << targetVersion
-                          << " raw=[" << rawValue << "] typed=[" << typedValue
-                          << "] graph=" << graphClosed
-                          << " following=[" << rawFollowing << "]\n";
-            }
-            return complete;
-        };
-        const bool xrecordAsciiComplete = verifyXRecordTarget(false);
-        const bool xrecordBinaryComplete = verifyXRecordTarget(true);
-        std::cout << "Generated DWG XRECORD TV/TU integration " << row.label
-                  << ": ASCII=" << xrecordAsciiComplete
-                  << " Binary=" << xrecordBinaryComplete << '\n';
+        verifyTvTuEntityTarget(t, row, targetPath, cleanup, xrecordProjection,
+                               xrecordDictionaryName, xrecordRootName,
+                               xrecordFollowingValue, readExpected, exported);
     }
 }
 

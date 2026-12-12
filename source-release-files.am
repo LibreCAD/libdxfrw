@@ -246,6 +246,7 @@ EXTRA_DIST = \
     metrics/p5-line-circle-encoder-dedup-traceability.md \
     metrics/p5-mline-source-fixture-dedup-traceability.md \
     metrics/p5-polyline-membership-dedup-traceability.md \
+    metrics/p5-tv-tu-integration-split-validation.md \
     metrics/p5-view-vport-ucs-allocation-dedup-traceability.md \
     metrics/p5-xrecord-callback-dedup-traceability.md \
     source-release-files.am \
