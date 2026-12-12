@@ -1,3 +1,7 @@
+refactored: verifyAssociativeOwnerGraphControls
+refactored: verifyAssociativeGeometryAndLimits
+refactored: verifyAssociativeDispatchControls
+refactored: associativeDxfCallbackContract
 refactored: reportOpaqueSourceIdentity
 refactored: reportOpaqueTypedObjects
 refactored: reportOpaqueStyleObjects

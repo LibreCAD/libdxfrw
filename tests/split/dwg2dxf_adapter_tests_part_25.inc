@@ -1206,62 +1206,583 @@ bool retainNamedObjectCallbacks() {
     return true;
 }
 
-bool associativeDxfCallbackContract() {
-    class CallbackProbe final : public dx_iface {
-    public:
-        std::vector<DRW_AssociativeObject> associative;
-        std::vector<DRW_RawDxfObject> rawObjects;
-        std::size_t dictionaryVarCallbacks{0};
-
-        void addAssociativeObject(
-                const DRW_AssociativeObject& data) override {
-            associative.push_back(data);
-            dx_iface::addAssociativeObject(data);
-        }
-
-        void addRawDxfObject(const DRW_RawDxfObject& data) override {
-            rawObjects.push_back(data);
-            dx_iface::addRawDxfObject(data);
-        }
-
-        void addDictionaryVar(const DRW_DictionaryVar& data) override {
-            ++dictionaryVarCallbacks;
-            dx_iface::addDictionaryVar(data);
-        }
-    };
-
-    const auto makeDrawing = [](bool includeFollowing) {
+bool verifyAssociativeOwnerGraphControls(
+        const std::filesystem::path& directory, std::error_code& filesystemError) {
+    const auto ownerGraphDrawing = [](const std::string& dictionaryOwner,
+                                      const std::string& dictionaryEntries,
+                                      const std::string& actionOwner) {
         std::string drawing =
             "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
             "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
             "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
             "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
-            "0\nDICTIONARY\n5\n20\n330\nC\n100\nAcDbDictionary\n"
-            "280\n1\n281\n1\n3\nACDBASSOCACTION\n360\n50\n"
-            "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
-            "100\nAcDbAssocAction\n90\n7\n301\nASSOC_RAW_FIRST\n"
-            "90\n9\n301\nASSOC_RAW_SECOND\n";
-        if (includeFollowing) {
-            drawing +=
-                "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
-                "100\nAcDbDictionaryVar\n280\n0\n"
-                "1\nFOLLOWING_OBJECT_SENTINEL\n";
-        }
+            "0\nDICTIONARY\n5\n20\n330\n" + dictionaryOwner
+            + "\n100\nAcDbDictionary\n280\n1\n281\n1\n"
+            + dictionaryEntries
+            + "0\nACDBASSOCACTION\n5\n50\n330\n" + actionOwner
+            + "\n100\nAcDbAssocAction\n90\n7\n";
+        drawing +=
+            "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
+            "100\nAcDbDictionaryVar\n280\n0\n"
+            "1\nOWNER_CHAIN_SENTINEL\n";
         drawing += "0\nENDSEC\n0\nEOF\n";
         return drawing;
     };
+    const auto verifyUnrootedOwnerGraph = [&](const std::string& stem,
+                                               const std::string& drawing,
+                                               bool binary) {
+        const std::filesystem::path path = directory
+            / (stem + (binary ? "-binary.dxf" : "-ascii.dxf"));
+        if (binary) {
+            if (!writeBinaryDxfControl(path.string(), drawing))
+                return false;
+        } else {
+            std::ofstream output(path, std::ios::binary);
+            if (!output)
+                return fail("could not create generated associative owner-graph control");
+            output.write(drawing.data(),
+                         static_cast<std::streamsize>(drawing.size()));
+            if (!output)
+                return fail("could not write generated associative owner-graph control");
+        }
+        dx_data graphData;
+        dx_iface graphImporter;
+        if (!graphImporter.fileImport(path.string(), &graphData, false))
+            return fail("generated associative negative owner-graph control was rejected");
+        const dx_associativeDxfImportReceipt& graphReceipt =
+            graphData.associativeDxfImport;
+        if (!graphReceipt.captureComplete
+            || !graphReceipt.handleCodeScanComplete
+            || !graphReceipt.ownerChainScanComplete
+            || graphReceipt.retainedRecords != 1u
+            || graphReceipt.rootedOwnerChains != 0u
+            || graphReceipt.qualifiedRecords != 0u
+            || graphData.associativeObjects.size() != 1u
+            || graphData.dictionaryVars.size() != 1u
+            || graphData.dictionaryVars.front().m_value
+                != "OWNER_CHAIN_SENTINEL")
+            return fail("associative graph with an incomplete owner chain was rooted or lost its following object");
+        return true;
+    };
+    const std::string completeActionDictionaryEntry =
+        "3\nACDBASSOCACTION\n360\n50\n";
+    const std::string unrelatedDictionaryEntry =
+        "3\nACAD_UNUSED_ENTRY\n360\n51\n";
+    const std::array<std::pair<const char*, std::string>, 3> unrootedGraphs{{
+        {"missing-dictionary-membership", ownerGraphDrawing(
+            "C", unrelatedDictionaryEntry, "20")},
+        {"unknown-intermediate-owner", ownerGraphDrawing(
+            "C", completeActionDictionaryEntry, "51")},
+        {"owner-cycle", ownerGraphDrawing(
+            "50", completeActionDictionaryEntry, "20")}
+    }};
+    class AmbiguousDictionaryProbe final : public dx_iface {
+    public:
+        void addDictionary(const DRW_Dictionary& data) override {
+            dx_iface::addDictionary(data);
+            if (data.handle == 0x20u)
+                dx_iface::addDictionary(data);
+        }
+    };
+    const auto verifyAmbiguousDictionary = [&](bool binary) {
+        const std::string stem = "ambiguous-dictionary-owner"
+            + std::string(binary ? "-binary.dxf" : "-ascii.dxf");
+        const std::filesystem::path path = directory / stem;
+        const std::string drawing = ownerGraphDrawing(
+            "C", completeActionDictionaryEntry, "20");
+        if (binary) {
+            if (!writeBinaryDxfControl(path.string(), drawing))
+                return false;
+        } else {
+            std::ofstream output(path, std::ios::binary);
+            if (!output)
+                return fail("could not create generated ambiguous dictionary control");
+            output.write(drawing.data(),
+                         static_cast<std::streamsize>(drawing.size()));
+            if (!output)
+                return fail("could not write generated ambiguous dictionary control");
+        }
+        dx_data graphData;
+        AmbiguousDictionaryProbe graphImporter;
+        if (!graphImporter.fileImport(path.string(), &graphData, false))
+            return fail("generated ambiguous dictionary control was rejected before owner scan");
+        const dx_associativeDxfImportReceipt& receipt =
+            graphData.associativeDxfImport;
+        if (!receipt.captureComplete || !receipt.handleCodeScanComplete
+            || !receipt.ownerChainScanComplete
+            || receipt.retainedRecords != 1u
+            || receipt.rootedOwnerChains != 0u
+            || receipt.qualifiedRecords != 0u
+            || graphData.dictionaries.size() != 2u
+            || graphData.associativeObjects.size() != 1u
+            || graphData.dictionaryVars.size() != 1u
+            || graphData.dictionaryVars.front().m_value
+                != "OWNER_CHAIN_SENTINEL")
+            return fail("ambiguous dictionary callback identity rooted an associative owner chain or lost its sentinel");
+        return true;
+    };
+    for (const auto& graph : unrootedGraphs) {
+        if (!verifyUnrootedOwnerGraph(graph.first, graph.second, false)
+            || !verifyUnrootedOwnerGraph(graph.first, graph.second, true))
+            return false;
+    }
+    if (!verifyAmbiguousDictionary(false)
+        || !verifyAmbiguousDictionary(true))
+        return false;
 
-    const auto nonce = std::chrono::steady_clock::now()
-                           .time_since_epoch()
-                           .count();
-    const std::filesystem::path directory =
-        std::filesystem::temp_directory_path()
-        / ("libdxfrw-associative-callback-" + std::to_string(nonce));
-    std::error_code filesystemError;
-    if (!std::filesystem::create_directories(directory, filesystemError)
-        || filesystemError)
-        return fail("could not create scratch directory for associative callback controls");
+    const std::string priorGenerationDictionary =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+        "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
+        "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
+        "0\nDICTIONARY\n5\n20\n330\nC\n100\nAcDbDictionary\n"
+        "280\n1\n281\n1\n3\nACDBASSOCACTION\n360\n50\n"
+        "0\nENDSEC\n0\nEOF\n";
+    const std::string currentGenerationWithoutDictionary =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+        "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
+        "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
+        "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
+        "100\nAcDbAssocAction\n90\n7\n"
+        "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
+        "100\nAcDbDictionaryVar\n280\n0\n1\nGENERATION_SENTINEL\n"
+        "0\nENDSEC\n0\nEOF\n";
+    const std::string currentGenerationWithoutRoot =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+        "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
+        "100\nAcDbAssocAction\n90\n7\n"
+        "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
+        "100\nAcDbDictionaryVar\n280\n0\n1\nGENERATION_SENTINEL\n"
+        "0\nENDSEC\n0\nEOF\n";
+    const auto writeGenerationControl = [&](const std::filesystem::path& path,
+                                             const std::string& drawing,
+                                             bool binary) {
+        if (binary)
+            return writeBinaryDxfControl(path.string(), drawing);
+        std::ofstream output(path, std::ios::binary);
+        if (!output)
+            return false;
+        output.write(drawing.data(),
+                     static_cast<std::streamsize>(drawing.size()));
+        return static_cast<bool>(output);
+    };
+    const std::array<bool, 2> ownerGraphEncodings{{false, true}};
+    for (const bool binary : ownerGraphEncodings) {
+        const std::string suffix = binary ? "-binary.dxf" : "-ascii.dxf";
+        const std::filesystem::path priorPath = directory
+            / ("prior-generation-dictionary" + suffix);
+        const std::filesystem::path currentPath = directory
+            / ("current-generation-dictionary-omission" + suffix);
+        if (!writeGenerationControl(priorPath, priorGenerationDictionary,
+                                   binary)
+            || !writeGenerationControl(
+                currentPath, currentGenerationWithoutDictionary, binary))
+            return fail("could not create associative generation-boundary controls");
+        dx_data reusedData;
+        dx_iface reusedImporter;
+        if (!reusedImporter.fileImport(priorPath.string(), &reusedData, false)
+            || reusedData.dictionaries.size() != 1u
+            || !reusedData.associativeDxfImport
+                    .namedObjectDictionaryCallbackSeen
+            || reusedData.associativeDxfImport.dictionaryRange.begin != 0u
+            || reusedData.associativeDxfImport.dictionaryRange.end != 1u)
+            return fail("prior-generation dictionary control was not retained");
+        if (!reusedImporter.fileImport(currentPath.string(), &reusedData,
+                                       false))
+            return fail("current-generation associative control was rejected");
+        const dx_associativeDxfImportReceipt& generationReceipt =
+            reusedData.associativeDxfImport;
+        if (!generationReceipt.captureComplete
+            || !generationReceipt.handleCodeScanComplete
+            || !generationReceipt.ownerChainScanComplete
+            || generationReceipt.dictionaryRange.begin != 1u
+            || generationReceipt.dictionaryRange.end != 1u
+            || generationReceipt.retainedRecords != 1u
+            || generationReceipt.rootedOwnerChains != 0u
+            || generationReceipt.qualifiedRecords != 0u
+            || reusedData.dictionaries.size() != 1u
+            || reusedData.associativeObjects.size() != 1u
+            || reusedData.dictionaryVars.empty()
+            || reusedData.dictionaryVars.back().m_value
+                != "GENERATION_SENTINEL")
+            return fail("stale dictionary from an earlier import generation rooted an unowned associative record");
 
+        const std::filesystem::path missingRootPath = directory
+            / ("current-generation-nod-omission" + suffix);
+        if (!writeGenerationControl(missingRootPath,
+                                   currentGenerationWithoutRoot, binary))
+            return fail("could not create current-generation missing-NOD control");
+        dx_data staleRootData;
+        dx_iface staleRootImporter;
+        if (!staleRootImporter.fileImport(priorPath.string(), &staleRootData,
+                                          false)
+            || !staleRootImporter.fileImport(missingRootPath.string(),
+                                             &staleRootData, false))
+            return fail("current-generation missing-NOD control was rejected");
+        const dx_associativeDxfImportReceipt& missingRootReceipt =
+            staleRootData.associativeDxfImport;
+        if (!missingRootReceipt.captureComplete
+            || !missingRootReceipt.handleCodeScanComplete
+            || missingRootReceipt.ownerChainScanComplete
+            || missingRootReceipt.namedObjectDictionaryCallbackSeen
+            || missingRootReceipt.rootedOwnerChains != 0u
+            || missingRootReceipt.qualifiedRecords != 0u
+            || staleRootData.hasNamedObjectDictionary != true
+            || staleRootData.associativeObjects.size() != 1u
+            || staleRootData.dictionaryVars.empty()
+            || staleRootData.dictionaryVars.back().m_value
+                != "GENERATION_SENTINEL")
+            return fail("stale NOD from an earlier import generation was accepted as current owner evidence");
+    }
+
+    class AmbiguousNodProbe final : public dx_iface {
+    public:
+        void addNamedObjectDictionary(const DRW_Dictionary& data) override {
+            dx_iface::addNamedObjectDictionary(data);
+            dx_iface::addNamedObjectDictionary(data);
+        }
+    };
+    for (const bool binary : ownerGraphEncodings) {
+        const std::string suffix = binary ? "-binary.dxf" : "-ascii.dxf";
+        const std::filesystem::path path = directory
+            / ("ambiguous-current-generation-nod" + suffix);
+        if (!writeGenerationControl(
+                path, ownerGraphDrawing("C", completeActionDictionaryEntry,
+                                        "20"),
+                binary))
+            return fail("could not create ambiguous current-generation NOD control");
+        dx_data ambiguousNodData;
+        AmbiguousNodProbe ambiguousNodImporter;
+        if (!ambiguousNodImporter.fileImport(path.string(),
+                                             &ambiguousNodData, false))
+            return fail("ambiguous current-generation NOD control was rejected");
+        const dx_associativeDxfImportReceipt& ambiguousNodReceipt =
+            ambiguousNodData.associativeDxfImport;
+        if (!ambiguousNodReceipt.captureComplete
+            || !ambiguousNodReceipt.handleCodeScanComplete
+            || ambiguousNodReceipt.ownerChainScanComplete
+            || !ambiguousNodReceipt.namedObjectDictionaryCallbackSeen
+            || !ambiguousNodReceipt.namedObjectDictionaryCallbackAmbiguous
+            || ambiguousNodReceipt.rootedOwnerChains != 0u
+            || ambiguousNodReceipt.qualifiedRecords != 0u
+            || ambiguousNodData.associativeObjects.size() != 1u
+            || ambiguousNodData.dictionaryVars.size() != 1u
+            || ambiguousNodData.dictionaryVars.front().m_value
+                != "OWNER_CHAIN_SENTINEL")
+            return fail("ambiguous current-generation NOD callback identity was accepted as owner evidence");
+    }
+
+    std::filesystem::remove_all(directory, filesystemError);
+    if (filesystemError)
+        return fail("could not remove scratch associative callback controls");
+    return true;
+}
+
+template <typename CallbackProbe, typename MakeDrawing, typename Next>
+bool verifyAssociativeGeometryAndLimits(
+        const std::filesystem::path& directory, const MakeDrawing& makeDrawing,
+        const Next& next) {
+    const std::string geomDependencyDrawing =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+        "0\nACDBASSOCGEOMDEPENDENCY\n5\n70\n330\n20\n"
+        "100\nAcDbAssocDependency\n90\n1\n90\n0\n"
+        "290\n1\n290\n1\n290\n1\n290\n1\n90\n-10000\n"
+        "330\n21\n290\n0\n330\n22\n330\n23\n360\n24\n90\n7\n"
+        "100\nAcDbAssocGeomDependency\n90\n0\n290\n1\n"
+        "100\nAcDbAssocPersSubentId\n"
+        "1\nAcDbAssocSingleEdgePersSubentId\n290\n0\n"
+        "0\nENDSEC\n0\nEOF\n";
+    for (const bool binary : {false, true}) {
+        const std::filesystem::path path = directory
+            / (binary ? "geom-dependency-binary.dxf"
+                      : "geom-dependency-ascii.dxf");
+        if (binary) {
+            if (!writeBinaryDxfControl(path.string(),
+                                       geomDependencyDrawing))
+                return fail("could not create generated binary geometry-dependency control");
+        } else {
+            std::ofstream output(path, std::ios::binary);
+            if (!output)
+                return fail("could not create generated ASCII geometry-dependency control");
+            output.write(geomDependencyDrawing.data(),
+                         static_cast<std::streamsize>(
+                             geomDependencyDrawing.size()));
+            if (!output)
+                return fail("could not write generated ASCII geometry-dependency control");
+        }
+        dx_data geomDependencyData;
+        CallbackProbe geomDependencyProbe;
+        if (!geomDependencyProbe.fileImport(path.string(),
+                                            &geomDependencyData, false)
+            || geomDependencyProbe.associative.size() != 1u
+            || geomDependencyData.associativeObjects.size() != 1u) {
+            return fail(binary
+                ? "generated binary geometry-dependency subclass control was rejected"
+                : "generated ASCII geometry-dependency subclass control was rejected");
+        }
+        const DRW_AssociativeObject& geomDependency =
+            geomDependencyData.associativeObjects.front();
+        if (!geomDependency.m_geomDependencyFieldsParsed
+            || geomDependency.m_geomClassVersion != 0
+            || !geomDependency.m_geomEnabled
+            || geomDependency.m_geomPersistentSubentityClassName
+                != "AcDbAssocSingleEdgePersSubentId"
+            || geomDependency.m_geomDependentOnCompoundObject) {
+            return fail(binary
+                ? "binary geometry-dependency subclass fields were not retained"
+                : "ASCII geometry-dependency subclass fields were not retained");
+        }
+    }
+
+    const std::string edgeGeomDependencyDrawing =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+        "0\nACDBASSOCGEOMDEPENDENCY\n5\n71\n330\n20\n"
+        "100\nAcDbAssocDependency\n90\n1\n90\n0\n"
+        "290\n1\n290\n1\n290\n1\n290\n1\n90\n-10000\n"
+        "330\n21\n290\n0\n330\n22\n330\n23\n360\n24\n90\n7\n"
+        "100\nAcDbAssocGeomDependency\n90\n0\n290\n1\n"
+        "100\nAcDbAssocPersSubentId\n"
+        "1\nAcDbAssocEdgePersSubentId\n90\n2\n90\n1234\n90\n5678\n"
+        "290\n1\n0\nENDSEC\n0\nEOF\n";
+    for (const bool binary : {false, true}) {
+        const std::filesystem::path path = directory
+            / (binary ? "edge-geom-dependency-binary.dxf"
+                      : "edge-geom-dependency-ascii.dxf");
+        if (binary) {
+            if (!writeBinaryDxfControl(path.string(),
+                                       edgeGeomDependencyDrawing))
+                return fail("could not create generated binary Edge dependency control");
+        } else {
+            std::ofstream output(path, std::ios::binary);
+            if (!output)
+                return fail("could not create generated ASCII Edge dependency control");
+            output.write(edgeGeomDependencyDrawing.data(),
+                         static_cast<std::streamsize>(
+                             edgeGeomDependencyDrawing.size()));
+            if (!output)
+                return fail("could not write generated ASCII Edge dependency control");
+        }
+        dx_data edgeData;
+        CallbackProbe edgeProbe;
+        if (!edgeProbe.fileImport(path.string(), &edgeData, false)
+            || edgeData.associativeObjects.size() != 1u
+            || edgeProbe.associative.size() != 1u) {
+            return fail(binary
+                ? "generated binary Edge dependency control was rejected"
+                : "generated ASCII Edge dependency control was rejected");
+        }
+        const DRW_AssociativeObject& edge =
+            edgeData.associativeObjects.front();
+        if (!edge.m_geomDependencyFieldsParsed
+            || !edge.m_dependencyWireComplete
+            || !edge.m_geomPersistentSubentityFieldsParsed
+            || edge.m_geomPersistentSubentityClassName
+                != "AcDbAssocEdgePersSubentId"
+            || edge.m_geomPersistentSubentityClassVersion != 2
+            || edge.m_geomPersistentSubentityIndex1 != 1234
+            || edge.m_geomPersistentSubentityIndex2 != 5678
+            || !edge.m_geomDependentOnCompoundObject) {
+            return fail(binary
+                ? "binary Edge persistent-subentity fields were not retained"
+                : "ASCII Edge persistent-subentity fields were not retained");
+        }
+    }
+
+    std::string incompleteEdgeDrawing = edgeGeomDependencyDrawing;
+    const std::string lastIndex = "90\n5678\n";
+    const std::size_t lastIndexPosition =
+        incompleteEdgeDrawing.find(lastIndex);
+    if (lastIndexPosition == std::string::npos)
+        return fail("could not prepare incomplete Edge dependency control");
+    incompleteEdgeDrawing.erase(lastIndexPosition, lastIndex.size());
+    for (const bool binary : {false, true}) {
+        const std::filesystem::path path = directory
+            / (binary ? "edge-geom-dependency-missing-index-binary.dxf"
+                      : "edge-geom-dependency-missing-index-ascii.dxf");
+        if (binary) {
+            if (!writeBinaryDxfControl(path.string(), incompleteEdgeDrawing))
+                return fail("could not create incomplete binary Edge dependency control");
+        } else {
+            std::ofstream output(path, std::ios::binary);
+            if (!output)
+                return fail("could not create incomplete ASCII Edge dependency control");
+            output.write(incompleteEdgeDrawing.data(),
+                         static_cast<std::streamsize>(
+                             incompleteEdgeDrawing.size()));
+            if (!output)
+                return fail("could not write incomplete ASCII Edge dependency control");
+        }
+        dx_data incompleteData;
+        CallbackProbe incompleteProbe;
+        if (!incompleteProbe.fileImport(path.string(), &incompleteData, false)
+            || incompleteData.associativeObjects.size() != 1u
+            || incompleteData.associativeObjects.front()
+                   .m_geomDependencyFieldsParsed
+            || incompleteData.associativeObjects.front()
+                   .m_geomPersistentSubentityFieldsParsed
+            || incompleteData.associativeObjects.front()
+                   .m_dependencyWireComplete) {
+            return fail(binary
+                ? "incomplete binary Edge payload was promoted as complete"
+                : "incomplete ASCII Edge payload was promoted as complete");
+        }
+    }
+
+    const auto makeGroupLimitDrawing = [](bool overLimit) {
+        std::string drawing =
+            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+            "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+            "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
+            "100\nAcDbAssocAction\n";
+        constexpr std::size_t commonGroupCount = 3u;
+        const std::size_t bodyGroupCount =
+            DRW::kMaxDxfRawRecordGroups - commonGroupCount
+            + (overLimit ? 1u : 0u);
+        drawing.reserve(drawing.size() + bodyGroupCount * 7u + 160u);
+        for (std::size_t index = 0; index < bodyGroupCount; ++index)
+            drawing += "301\nR\n";
+        drawing +=
+            "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
+            "100\nAcDbDictionaryVar\n280\n0\n1\nFOLLOWING_GROUP_LIMIT_SENTINEL\n"
+            "0\nENDSEC\n0\nEOF\n";
+        return drawing;
+    };
+    const std::filesystem::path exactGroupLimitPath =
+        directory / "exact-group-limit.dxf";
+    const std::string exactGroupLimitDrawing = makeGroupLimitDrawing(false);
+    {
+        std::ofstream output(exactGroupLimitPath, std::ios::binary);
+        if (!output)
+            return fail("could not create exact associative group-limit control");
+        output.write(exactGroupLimitDrawing.data(),
+                     static_cast<std::streamsize>(
+                         exactGroupLimitDrawing.size()));
+        if (!output)
+            return fail("could not write exact associative group-limit control");
+    }
+    dx_data exactGroupLimitData;
+    CallbackProbe exactGroupLimitProbe;
+    if (!exactGroupLimitProbe.fileImport(
+            exactGroupLimitPath.string(), &exactGroupLimitData, false)
+        || exactGroupLimitProbe.associative.size() != 1u
+        || exactGroupLimitData.rawAssociativeObjects.size() != 1u
+        || exactGroupLimitData.rawAssociativeObjects.front().groups.size()
+            != DRW::kMaxDxfRawRecordGroups
+        || exactGroupLimitProbe.dictionaryVarCallbacks != 1u)
+        return fail("associative raw capture did not admit the exact record-group limit");
+
+    const std::filesystem::path overGroupLimitPath =
+        directory / "over-group-limit.dxf";
+    const std::string overGroupLimitDrawing = makeGroupLimitDrawing(true);
+    {
+        std::ofstream output(overGroupLimitPath, std::ios::binary);
+        if (!output)
+            return fail("could not create over-limit associative group control");
+        output.write(overGroupLimitDrawing.data(),
+                     static_cast<std::streamsize>(
+                         overGroupLimitDrawing.size()));
+        if (!output)
+            return fail("could not write over-limit associative group control");
+    }
+    dx_data overGroupLimitData;
+    CallbackProbe overGroupLimitProbe;
+    if (overGroupLimitProbe.fileImport(
+            overGroupLimitPath.string(), &overGroupLimitData, false)
+        || !overGroupLimitProbe.associative.empty()
+        || !overGroupLimitData.associativeObjects.empty()
+        || !overGroupLimitData.rawAssociativeObjects.empty()
+        || overGroupLimitProbe.dictionaryVarCallbacks != 0u)
+        return fail("over-limit associative record published itself or a following callback");
+
+    const std::string malformed =
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
+        "0\nACDBASSOCACTION\n5\n50\n330\nNOT_A_HANDLE\n"
+        "100\nAcDbAssocAction\n301\nMUST_NOT_PUBLISH\n"
+        "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
+        "100\nAcDbDictionaryVar\n280\n0\n1\nLATE_SENTINEL\n"
+        "0\nENDSEC\n0\nEOF\n";
+    const std::filesystem::path malformedPath = directory / "malformed.dxf";
+    {
+        std::ofstream output(malformedPath, std::ios::binary);
+        if (!output)
+            return fail("could not create malformed associative DXF control");
+        output.write(malformed.data(),
+                     static_cast<std::streamsize>(malformed.size()));
+    }
+    dx_data malformedData;
+    CallbackProbe malformedProbe;
+    std::ostringstream malformedDiagnostics;
+    std::ostringstream malformedOutput;
+    std::streambuf* previousError = std::cerr.rdbuf(
+        malformedDiagnostics.rdbuf());
+    std::streambuf* previousOutput = std::cout.rdbuf(malformedOutput.rdbuf());
+    const bool malformedImported = malformedProbe.fileImport(
+        malformedPath.string(), &malformedData, false);
+    std::cerr.rdbuf(previousError);
+    std::cout.rdbuf(previousOutput);
+    if (malformedImported
+        || !malformedProbe.associative.empty()
+        || !malformedData.associativeObjects.empty()
+        || !malformedData.rawAssociativeObjects.empty()
+        || std::any_of(malformedProbe.rawObjects.begin(),
+            malformedProbe.rawObjects.end(), [](const DRW_RawDxfObject& raw) {
+                return raw.name == "ACDBASSOCACTION";
+            })
+        || malformedProbe.dictionaryVarCallbacks != 0u)
+        return fail("malformed associative record published itself or a later callback");
+
+    const std::filesystem::path truncatedPath = directory / "truncated.dxf";
+    if (!writeBinaryDxfControl(
+            truncatedPath.string(), makeDrawing(false)))
+        return false;
+    std::ifstream binaryInput(truncatedPath, std::ios::binary);
+    std::string binaryBytes((std::istreambuf_iterator<char>(binaryInput)),
+                            std::istreambuf_iterator<char>());
+    const std::size_t endSection = binaryBytes.rfind("ENDSEC");
+    if (binaryInput.bad() || endSection == std::string::npos
+        || endSection == 0u || binaryBytes[endSection - 1u] != '\0')
+        return fail("could not locate the generated binary OBJECTS boundary for truncation");
+    binaryBytes.resize(endSection - 1u);
+    {
+        std::ofstream output(truncatedPath, std::ios::binary | std::ios::trunc);
+        if (!output)
+            return fail("could not truncate generated binary associative control");
+        output.write(binaryBytes.data(),
+                     static_cast<std::streamsize>(binaryBytes.size()));
+    }
+    dx_data truncatedData;
+    CallbackProbe truncatedProbe;
+    std::ostringstream truncatedDiagnostics;
+    std::ostringstream truncatedOutput;
+    previousError = std::cerr.rdbuf(truncatedDiagnostics.rdbuf());
+    previousOutput = std::cout.rdbuf(truncatedOutput.rdbuf());
+    const bool truncatedImported = truncatedProbe.fileImport(
+        truncatedPath.string(), &truncatedData, false);
+    std::cerr.rdbuf(previousError);
+    std::cout.rdbuf(previousOutput);
+    if (truncatedImported
+        || !truncatedProbe.associative.empty()
+        || !truncatedData.associativeObjects.empty()
+        || !truncatedData.rawAssociativeObjects.empty()
+        || std::any_of(truncatedProbe.rawObjects.begin(),
+            truncatedProbe.rawObjects.end(), [](const DRW_RawDxfObject& raw) {
+                return raw.name == "ACDBASSOCACTION";
+            })
+        || truncatedProbe.dictionaryVarCallbacks != 0u)
+        return fail("truncated associative record published before its boundary");
+
+    return next();
+}
+
+template <typename CallbackProbe, typename MakeDrawing, typename Next>
+bool verifyAssociativeDispatchControls(
+        const std::filesystem::path& directory, const MakeDrawing& makeDrawing,
+        const Next& next) {
     const auto importAndCheck = [&](bool binary) {
         const std::filesystem::path inputPath = directory
             / (binary ? "valid-binary.dxf" : "valid-ascii.dxf");
@@ -1563,567 +2084,69 @@ bool associativeDxfCallbackContract() {
                 : "ASCII PERSUBENTMGR DXF projection or raw pair failed");
     }
 
-    const std::string geomDependencyDrawing =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-        "0\nACDBASSOCGEOMDEPENDENCY\n5\n70\n330\n20\n"
-        "100\nAcDbAssocDependency\n90\n1\n90\n0\n"
-        "290\n1\n290\n1\n290\n1\n290\n1\n90\n-10000\n"
-        "330\n21\n290\n0\n330\n22\n330\n23\n360\n24\n90\n7\n"
-        "100\nAcDbAssocGeomDependency\n90\n0\n290\n1\n"
-        "100\nAcDbAssocPersSubentId\n"
-        "1\nAcDbAssocSingleEdgePersSubentId\n290\n0\n"
-        "0\nENDSEC\n0\nEOF\n";
-    for (const bool binary : {false, true}) {
-        const std::filesystem::path path = directory
-            / (binary ? "geom-dependency-binary.dxf"
-                      : "geom-dependency-ascii.dxf");
-        if (binary) {
-            if (!writeBinaryDxfControl(path.string(),
-                                       geomDependencyDrawing))
-                return fail("could not create generated binary geometry-dependency control");
-        } else {
-            std::ofstream output(path, std::ios::binary);
-            if (!output)
-                return fail("could not create generated ASCII geometry-dependency control");
-            output.write(geomDependencyDrawing.data(),
-                         static_cast<std::streamsize>(
-                             geomDependencyDrawing.size()));
-            if (!output)
-                return fail("could not write generated ASCII geometry-dependency control");
-        }
-        dx_data geomDependencyData;
-        CallbackProbe geomDependencyProbe;
-        if (!geomDependencyProbe.fileImport(path.string(),
-                                            &geomDependencyData, false)
-            || geomDependencyProbe.associative.size() != 1u
-            || geomDependencyData.associativeObjects.size() != 1u) {
-            return fail(binary
-                ? "generated binary geometry-dependency subclass control was rejected"
-                : "generated ASCII geometry-dependency subclass control was rejected");
-        }
-        const DRW_AssociativeObject& geomDependency =
-            geomDependencyData.associativeObjects.front();
-        if (!geomDependency.m_geomDependencyFieldsParsed
-            || geomDependency.m_geomClassVersion != 0
-            || !geomDependency.m_geomEnabled
-            || geomDependency.m_geomPersistentSubentityClassName
-                != "AcDbAssocSingleEdgePersSubentId"
-            || geomDependency.m_geomDependentOnCompoundObject) {
-            return fail(binary
-                ? "binary geometry-dependency subclass fields were not retained"
-                : "ASCII geometry-dependency subclass fields were not retained");
-        }
-    }
+    return next();
+}
 
-    const std::string edgeGeomDependencyDrawing =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-        "0\nACDBASSOCGEOMDEPENDENCY\n5\n71\n330\n20\n"
-        "100\nAcDbAssocDependency\n90\n1\n90\n0\n"
-        "290\n1\n290\n1\n290\n1\n290\n1\n90\n-10000\n"
-        "330\n21\n290\n0\n330\n22\n330\n23\n360\n24\n90\n7\n"
-        "100\nAcDbAssocGeomDependency\n90\n0\n290\n1\n"
-        "100\nAcDbAssocPersSubentId\n"
-        "1\nAcDbAssocEdgePersSubentId\n90\n2\n90\n1234\n90\n5678\n"
-        "290\n1\n0\nENDSEC\n0\nEOF\n";
-    for (const bool binary : {false, true}) {
-        const std::filesystem::path path = directory
-            / (binary ? "edge-geom-dependency-binary.dxf"
-                      : "edge-geom-dependency-ascii.dxf");
-        if (binary) {
-            if (!writeBinaryDxfControl(path.string(),
-                                       edgeGeomDependencyDrawing))
-                return fail("could not create generated binary Edge dependency control");
-        } else {
-            std::ofstream output(path, std::ios::binary);
-            if (!output)
-                return fail("could not create generated ASCII Edge dependency control");
-            output.write(edgeGeomDependencyDrawing.data(),
-                         static_cast<std::streamsize>(
-                             edgeGeomDependencyDrawing.size()));
-            if (!output)
-                return fail("could not write generated ASCII Edge dependency control");
-        }
-        dx_data edgeData;
-        CallbackProbe edgeProbe;
-        if (!edgeProbe.fileImport(path.string(), &edgeData, false)
-            || edgeData.associativeObjects.size() != 1u
-            || edgeProbe.associative.size() != 1u) {
-            return fail(binary
-                ? "generated binary Edge dependency control was rejected"
-                : "generated ASCII Edge dependency control was rejected");
-        }
-        const DRW_AssociativeObject& edge =
-            edgeData.associativeObjects.front();
-        if (!edge.m_geomDependencyFieldsParsed
-            || !edge.m_dependencyWireComplete
-            || !edge.m_geomPersistentSubentityFieldsParsed
-            || edge.m_geomPersistentSubentityClassName
-                != "AcDbAssocEdgePersSubentId"
-            || edge.m_geomPersistentSubentityClassVersion != 2
-            || edge.m_geomPersistentSubentityIndex1 != 1234
-            || edge.m_geomPersistentSubentityIndex2 != 5678
-            || !edge.m_geomDependentOnCompoundObject) {
-            return fail(binary
-                ? "binary Edge persistent-subentity fields were not retained"
-                : "ASCII Edge persistent-subentity fields were not retained");
-        }
-    }
+bool associativeDxfCallbackContract() {
+    class CallbackProbe final : public dx_iface {
+    public:
+        std::vector<DRW_AssociativeObject> associative;
+        std::vector<DRW_RawDxfObject> rawObjects;
+        std::size_t dictionaryVarCallbacks{0};
 
-    std::string incompleteEdgeDrawing = edgeGeomDependencyDrawing;
-    const std::string lastIndex = "90\n5678\n";
-    const std::size_t lastIndexPosition =
-        incompleteEdgeDrawing.find(lastIndex);
-    if (lastIndexPosition == std::string::npos)
-        return fail("could not prepare incomplete Edge dependency control");
-    incompleteEdgeDrawing.erase(lastIndexPosition, lastIndex.size());
-    for (const bool binary : {false, true}) {
-        const std::filesystem::path path = directory
-            / (binary ? "edge-geom-dependency-missing-index-binary.dxf"
-                      : "edge-geom-dependency-missing-index-ascii.dxf");
-        if (binary) {
-            if (!writeBinaryDxfControl(path.string(), incompleteEdgeDrawing))
-                return fail("could not create incomplete binary Edge dependency control");
-        } else {
-            std::ofstream output(path, std::ios::binary);
-            if (!output)
-                return fail("could not create incomplete ASCII Edge dependency control");
-            output.write(incompleteEdgeDrawing.data(),
-                         static_cast<std::streamsize>(
-                             incompleteEdgeDrawing.size()));
-            if (!output)
-                return fail("could not write incomplete ASCII Edge dependency control");
+        void addAssociativeObject(
+                const DRW_AssociativeObject& data) override {
+            associative.push_back(data);
+            dx_iface::addAssociativeObject(data);
         }
-        dx_data incompleteData;
-        CallbackProbe incompleteProbe;
-        if (!incompleteProbe.fileImport(path.string(), &incompleteData, false)
-            || incompleteData.associativeObjects.size() != 1u
-            || incompleteData.associativeObjects.front()
-                   .m_geomDependencyFieldsParsed
-            || incompleteData.associativeObjects.front()
-                   .m_geomPersistentSubentityFieldsParsed
-            || incompleteData.associativeObjects.front()
-                   .m_dependencyWireComplete) {
-            return fail(binary
-                ? "incomplete binary Edge payload was promoted as complete"
-                : "incomplete ASCII Edge payload was promoted as complete");
-        }
-    }
 
-    const auto makeGroupLimitDrawing = [](bool overLimit) {
-        std::string drawing =
-            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-            "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-            "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
-            "100\nAcDbAssocAction\n";
-        constexpr std::size_t commonGroupCount = 3u;
-        const std::size_t bodyGroupCount =
-            DRW::kMaxDxfRawRecordGroups - commonGroupCount
-            + (overLimit ? 1u : 0u);
-        drawing.reserve(drawing.size() + bodyGroupCount * 7u + 160u);
-        for (std::size_t index = 0; index < bodyGroupCount; ++index)
-            drawing += "301\nR\n";
-        drawing +=
-            "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
-            "100\nAcDbDictionaryVar\n280\n0\n1\nFOLLOWING_GROUP_LIMIT_SENTINEL\n"
-            "0\nENDSEC\n0\nEOF\n";
-        return drawing;
+        void addRawDxfObject(const DRW_RawDxfObject& data) override {
+            rawObjects.push_back(data);
+            dx_iface::addRawDxfObject(data);
+        }
+
+        void addDictionaryVar(const DRW_DictionaryVar& data) override {
+            ++dictionaryVarCallbacks;
+            dx_iface::addDictionaryVar(data);
+        }
     };
-    const std::filesystem::path exactGroupLimitPath =
-        directory / "exact-group-limit.dxf";
-    const std::string exactGroupLimitDrawing = makeGroupLimitDrawing(false);
-    {
-        std::ofstream output(exactGroupLimitPath, std::ios::binary);
-        if (!output)
-            return fail("could not create exact associative group-limit control");
-        output.write(exactGroupLimitDrawing.data(),
-                     static_cast<std::streamsize>(
-                         exactGroupLimitDrawing.size()));
-        if (!output)
-            return fail("could not write exact associative group-limit control");
-    }
-    dx_data exactGroupLimitData;
-    CallbackProbe exactGroupLimitProbe;
-    if (!exactGroupLimitProbe.fileImport(
-            exactGroupLimitPath.string(), &exactGroupLimitData, false)
-        || exactGroupLimitProbe.associative.size() != 1u
-        || exactGroupLimitData.rawAssociativeObjects.size() != 1u
-        || exactGroupLimitData.rawAssociativeObjects.front().groups.size()
-            != DRW::kMaxDxfRawRecordGroups
-        || exactGroupLimitProbe.dictionaryVarCallbacks != 1u)
-        return fail("associative raw capture did not admit the exact record-group limit");
 
-    const std::filesystem::path overGroupLimitPath =
-        directory / "over-group-limit.dxf";
-    const std::string overGroupLimitDrawing = makeGroupLimitDrawing(true);
-    {
-        std::ofstream output(overGroupLimitPath, std::ios::binary);
-        if (!output)
-            return fail("could not create over-limit associative group control");
-        output.write(overGroupLimitDrawing.data(),
-                     static_cast<std::streamsize>(
-                         overGroupLimitDrawing.size()));
-        if (!output)
-            return fail("could not write over-limit associative group control");
-    }
-    dx_data overGroupLimitData;
-    CallbackProbe overGroupLimitProbe;
-    if (overGroupLimitProbe.fileImport(
-            overGroupLimitPath.string(), &overGroupLimitData, false)
-        || !overGroupLimitProbe.associative.empty()
-        || !overGroupLimitData.associativeObjects.empty()
-        || !overGroupLimitData.rawAssociativeObjects.empty()
-        || overGroupLimitProbe.dictionaryVarCallbacks != 0u)
-        return fail("over-limit associative record published itself or a following callback");
-
-    const std::string malformed =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-        "0\nACDBASSOCACTION\n5\n50\n330\nNOT_A_HANDLE\n"
-        "100\nAcDbAssocAction\n301\nMUST_NOT_PUBLISH\n"
-        "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
-        "100\nAcDbDictionaryVar\n280\n0\n1\nLATE_SENTINEL\n"
-        "0\nENDSEC\n0\nEOF\n";
-    const std::filesystem::path malformedPath = directory / "malformed.dxf";
-    {
-        std::ofstream output(malformedPath, std::ios::binary);
-        if (!output)
-            return fail("could not create malformed associative DXF control");
-        output.write(malformed.data(),
-                     static_cast<std::streamsize>(malformed.size()));
-    }
-    dx_data malformedData;
-    CallbackProbe malformedProbe;
-    std::ostringstream malformedDiagnostics;
-    std::ostringstream malformedOutput;
-    std::streambuf* previousError = std::cerr.rdbuf(
-        malformedDiagnostics.rdbuf());
-    std::streambuf* previousOutput = std::cout.rdbuf(malformedOutput.rdbuf());
-    const bool malformedImported = malformedProbe.fileImport(
-        malformedPath.string(), &malformedData, false);
-    std::cerr.rdbuf(previousError);
-    std::cout.rdbuf(previousOutput);
-    if (malformedImported
-        || !malformedProbe.associative.empty()
-        || !malformedData.associativeObjects.empty()
-        || !malformedData.rawAssociativeObjects.empty()
-        || std::any_of(malformedProbe.rawObjects.begin(),
-            malformedProbe.rawObjects.end(), [](const DRW_RawDxfObject& raw) {
-                return raw.name == "ACDBASSOCACTION";
-            })
-        || malformedProbe.dictionaryVarCallbacks != 0u)
-        return fail("malformed associative record published itself or a later callback");
-
-    const std::filesystem::path truncatedPath = directory / "truncated.dxf";
-    if (!writeBinaryDxfControl(
-            truncatedPath.string(), makeDrawing(false)))
-        return false;
-    std::ifstream binaryInput(truncatedPath, std::ios::binary);
-    std::string binaryBytes((std::istreambuf_iterator<char>(binaryInput)),
-                            std::istreambuf_iterator<char>());
-    const std::size_t endSection = binaryBytes.rfind("ENDSEC");
-    if (binaryInput.bad() || endSection == std::string::npos
-        || endSection == 0u || binaryBytes[endSection - 1u] != '\0')
-        return fail("could not locate the generated binary OBJECTS boundary for truncation");
-    binaryBytes.resize(endSection - 1u);
-    {
-        std::ofstream output(truncatedPath, std::ios::binary | std::ios::trunc);
-        if (!output)
-            return fail("could not truncate generated binary associative control");
-        output.write(binaryBytes.data(),
-                     static_cast<std::streamsize>(binaryBytes.size()));
-    }
-    dx_data truncatedData;
-    CallbackProbe truncatedProbe;
-    std::ostringstream truncatedDiagnostics;
-    std::ostringstream truncatedOutput;
-    previousError = std::cerr.rdbuf(truncatedDiagnostics.rdbuf());
-    previousOutput = std::cout.rdbuf(truncatedOutput.rdbuf());
-    const bool truncatedImported = truncatedProbe.fileImport(
-        truncatedPath.string(), &truncatedData, false);
-    std::cerr.rdbuf(previousError);
-    std::cout.rdbuf(previousOutput);
-    if (truncatedImported
-        || !truncatedProbe.associative.empty()
-        || !truncatedData.associativeObjects.empty()
-        || !truncatedData.rawAssociativeObjects.empty()
-        || std::any_of(truncatedProbe.rawObjects.begin(),
-            truncatedProbe.rawObjects.end(), [](const DRW_RawDxfObject& raw) {
-                return raw.name == "ACDBASSOCACTION";
-            })
-        || truncatedProbe.dictionaryVarCallbacks != 0u)
-        return fail("truncated associative record published before its boundary");
-
-    const auto ownerGraphDrawing = [](const std::string& dictionaryOwner,
-                                      const std::string& dictionaryEntries,
-                                      const std::string& actionOwner) {
+    const auto makeDrawing = [](bool includeFollowing) {
         std::string drawing =
             "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
             "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
             "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
             "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
-            "0\nDICTIONARY\n5\n20\n330\n" + dictionaryOwner
-            + "\n100\nAcDbDictionary\n280\n1\n281\n1\n"
-            + dictionaryEntries
-            + "0\nACDBASSOCACTION\n5\n50\n330\n" + actionOwner
-            + "\n100\nAcDbAssocAction\n90\n7\n";
-        drawing +=
-            "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
-            "100\nAcDbDictionaryVar\n280\n0\n"
-            "1\nOWNER_CHAIN_SENTINEL\n";
+            "0\nDICTIONARY\n5\n20\n330\nC\n100\nAcDbDictionary\n"
+            "280\n1\n281\n1\n3\nACDBASSOCACTION\n360\n50\n"
+            "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
+            "100\nAcDbAssocAction\n90\n7\n301\nASSOC_RAW_FIRST\n"
+            "90\n9\n301\nASSOC_RAW_SECOND\n";
+        if (includeFollowing) {
+            drawing +=
+                "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
+                "100\nAcDbDictionaryVar\n280\n0\n"
+                "1\nFOLLOWING_OBJECT_SENTINEL\n";
+        }
         drawing += "0\nENDSEC\n0\nEOF\n";
         return drawing;
     };
-    const auto verifyUnrootedOwnerGraph = [&](const std::string& stem,
-                                               const std::string& drawing,
-                                               bool binary) {
-        const std::filesystem::path path = directory
-            / (stem + (binary ? "-binary.dxf" : "-ascii.dxf"));
-        if (binary) {
-            if (!writeBinaryDxfControl(path.string(), drawing))
-                return false;
-        } else {
-            std::ofstream output(path, std::ios::binary);
-            if (!output)
-                return fail("could not create generated associative owner-graph control");
-            output.write(drawing.data(),
-                         static_cast<std::streamsize>(drawing.size()));
-            if (!output)
-                return fail("could not write generated associative owner-graph control");
-        }
-        dx_data graphData;
-        dx_iface graphImporter;
-        if (!graphImporter.fileImport(path.string(), &graphData, false))
-            return fail("generated associative negative owner-graph control was rejected");
-        const dx_associativeDxfImportReceipt& graphReceipt =
-            graphData.associativeDxfImport;
-        if (!graphReceipt.captureComplete
-            || !graphReceipt.handleCodeScanComplete
-            || !graphReceipt.ownerChainScanComplete
-            || graphReceipt.retainedRecords != 1u
-            || graphReceipt.rootedOwnerChains != 0u
-            || graphReceipt.qualifiedRecords != 0u
-            || graphData.associativeObjects.size() != 1u
-            || graphData.dictionaryVars.size() != 1u
-            || graphData.dictionaryVars.front().m_value
-                != "OWNER_CHAIN_SENTINEL")
-            return fail("associative graph with an incomplete owner chain was rooted or lost its following object");
-        return true;
-    };
-    const std::string completeActionDictionaryEntry =
-        "3\nACDBASSOCACTION\n360\n50\n";
-    const std::string unrelatedDictionaryEntry =
-        "3\nACAD_UNUSED_ENTRY\n360\n51\n";
-    const std::array<std::pair<const char*, std::string>, 3> unrootedGraphs{{
-        {"missing-dictionary-membership", ownerGraphDrawing(
-            "C", unrelatedDictionaryEntry, "20")},
-        {"unknown-intermediate-owner", ownerGraphDrawing(
-            "C", completeActionDictionaryEntry, "51")},
-        {"owner-cycle", ownerGraphDrawing(
-            "50", completeActionDictionaryEntry, "20")}
-    }};
-    class AmbiguousDictionaryProbe final : public dx_iface {
-    public:
-        void addDictionary(const DRW_Dictionary& data) override {
-            dx_iface::addDictionary(data);
-            if (data.handle == 0x20u)
-                dx_iface::addDictionary(data);
-        }
-    };
-    const auto verifyAmbiguousDictionary = [&](bool binary) {
-        const std::string stem = "ambiguous-dictionary-owner"
-            + std::string(binary ? "-binary.dxf" : "-ascii.dxf");
-        const std::filesystem::path path = directory / stem;
-        const std::string drawing = ownerGraphDrawing(
-            "C", completeActionDictionaryEntry, "20");
-        if (binary) {
-            if (!writeBinaryDxfControl(path.string(), drawing))
-                return false;
-        } else {
-            std::ofstream output(path, std::ios::binary);
-            if (!output)
-                return fail("could not create generated ambiguous dictionary control");
-            output.write(drawing.data(),
-                         static_cast<std::streamsize>(drawing.size()));
-            if (!output)
-                return fail("could not write generated ambiguous dictionary control");
-        }
-        dx_data graphData;
-        AmbiguousDictionaryProbe graphImporter;
-        if (!graphImporter.fileImport(path.string(), &graphData, false))
-            return fail("generated ambiguous dictionary control was rejected before owner scan");
-        const dx_associativeDxfImportReceipt& receipt =
-            graphData.associativeDxfImport;
-        if (!receipt.captureComplete || !receipt.handleCodeScanComplete
-            || !receipt.ownerChainScanComplete
-            || receipt.retainedRecords != 1u
-            || receipt.rootedOwnerChains != 0u
-            || receipt.qualifiedRecords != 0u
-            || graphData.dictionaries.size() != 2u
-            || graphData.associativeObjects.size() != 1u
-            || graphData.dictionaryVars.size() != 1u
-            || graphData.dictionaryVars.front().m_value
-                != "OWNER_CHAIN_SENTINEL")
-            return fail("ambiguous dictionary callback identity rooted an associative owner chain or lost its sentinel");
-        return true;
-    };
-    for (const auto& graph : unrootedGraphs) {
-        if (!verifyUnrootedOwnerGraph(graph.first, graph.second, false)
-            || !verifyUnrootedOwnerGraph(graph.first, graph.second, true))
-            return false;
-    }
-    if (!verifyAmbiguousDictionary(false)
-        || !verifyAmbiguousDictionary(true))
-        return false;
 
-    const std::string priorGenerationDictionary =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-        "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
-        "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
-        "0\nDICTIONARY\n5\n20\n330\nC\n100\nAcDbDictionary\n"
-        "280\n1\n281\n1\n3\nACDBASSOCACTION\n360\n50\n"
-        "0\nENDSEC\n0\nEOF\n";
-    const std::string currentGenerationWithoutDictionary =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-        "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
-        "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
-        "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
-        "100\nAcDbAssocAction\n90\n7\n"
-        "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
-        "100\nAcDbDictionaryVar\n280\n0\n1\nGENERATION_SENTINEL\n"
-        "0\nENDSEC\n0\nEOF\n";
-    const std::string currentGenerationWithoutRoot =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
-        "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
-        "0\nACDBASSOCACTION\n5\n50\n330\n20\n"
-        "100\nAcDbAssocAction\n90\n7\n"
-        "0\nDICTIONARYVAR\n5\n51\n330\n20\n"
-        "100\nAcDbDictionaryVar\n280\n0\n1\nGENERATION_SENTINEL\n"
-        "0\nENDSEC\n0\nEOF\n";
-    const auto writeGenerationControl = [&](const std::filesystem::path& path,
-                                             const std::string& drawing,
-                                             bool binary) {
-        if (binary)
-            return writeBinaryDxfControl(path.string(), drawing);
-        std::ofstream output(path, std::ios::binary);
-        if (!output)
-            return false;
-        output.write(drawing.data(),
-                     static_cast<std::streamsize>(drawing.size()));
-        return static_cast<bool>(output);
-    };
-    const std::array<bool, 2> ownerGraphEncodings{{false, true}};
-    for (const bool binary : ownerGraphEncodings) {
-        const std::string suffix = binary ? "-binary.dxf" : "-ascii.dxf";
-        const std::filesystem::path priorPath = directory
-            / ("prior-generation-dictionary" + suffix);
-        const std::filesystem::path currentPath = directory
-            / ("current-generation-dictionary-omission" + suffix);
-        if (!writeGenerationControl(priorPath, priorGenerationDictionary,
-                                   binary)
-            || !writeGenerationControl(
-                currentPath, currentGenerationWithoutDictionary, binary))
-            return fail("could not create associative generation-boundary controls");
-        dx_data reusedData;
-        dx_iface reusedImporter;
-        if (!reusedImporter.fileImport(priorPath.string(), &reusedData, false)
-            || reusedData.dictionaries.size() != 1u
-            || !reusedData.associativeDxfImport
-                    .namedObjectDictionaryCallbackSeen
-            || reusedData.associativeDxfImport.dictionaryRange.begin != 0u
-            || reusedData.associativeDxfImport.dictionaryRange.end != 1u)
-            return fail("prior-generation dictionary control was not retained");
-        if (!reusedImporter.fileImport(currentPath.string(), &reusedData,
-                                       false))
-            return fail("current-generation associative control was rejected");
-        const dx_associativeDxfImportReceipt& generationReceipt =
-            reusedData.associativeDxfImport;
-        if (!generationReceipt.captureComplete
-            || !generationReceipt.handleCodeScanComplete
-            || !generationReceipt.ownerChainScanComplete
-            || generationReceipt.dictionaryRange.begin != 1u
-            || generationReceipt.dictionaryRange.end != 1u
-            || generationReceipt.retainedRecords != 1u
-            || generationReceipt.rootedOwnerChains != 0u
-            || generationReceipt.qualifiedRecords != 0u
-            || reusedData.dictionaries.size() != 1u
-            || reusedData.associativeObjects.size() != 1u
-            || reusedData.dictionaryVars.empty()
-            || reusedData.dictionaryVars.back().m_value
-                != "GENERATION_SENTINEL")
-            return fail("stale dictionary from an earlier import generation rooted an unowned associative record");
+    const auto nonce = std::chrono::steady_clock::now()
+                           .time_since_epoch()
+                           .count();
+    const std::filesystem::path directory =
+        std::filesystem::temp_directory_path()
+        / ("libdxfrw-associative-callback-" + std::to_string(nonce));
+    std::error_code filesystemError;
+    if (!std::filesystem::create_directories(directory, filesystemError)
+        || filesystemError)
+        return fail("could not create scratch directory for associative callback controls");
 
-        const std::filesystem::path missingRootPath = directory
-            / ("current-generation-nod-omission" + suffix);
-        if (!writeGenerationControl(missingRootPath,
-                                   currentGenerationWithoutRoot, binary))
-            return fail("could not create current-generation missing-NOD control");
-        dx_data staleRootData;
-        dx_iface staleRootImporter;
-        if (!staleRootImporter.fileImport(priorPath.string(), &staleRootData,
-                                          false)
-            || !staleRootImporter.fileImport(missingRootPath.string(),
-                                             &staleRootData, false))
-            return fail("current-generation missing-NOD control was rejected");
-        const dx_associativeDxfImportReceipt& missingRootReceipt =
-            staleRootData.associativeDxfImport;
-        if (!missingRootReceipt.captureComplete
-            || !missingRootReceipt.handleCodeScanComplete
-            || missingRootReceipt.ownerChainScanComplete
-            || missingRootReceipt.namedObjectDictionaryCallbackSeen
-            || missingRootReceipt.rootedOwnerChains != 0u
-            || missingRootReceipt.qualifiedRecords != 0u
-            || staleRootData.hasNamedObjectDictionary != true
-            || staleRootData.associativeObjects.size() != 1u
-            || staleRootData.dictionaryVars.empty()
-            || staleRootData.dictionaryVars.back().m_value
-                != "GENERATION_SENTINEL")
-            return fail("stale NOD from an earlier import generation was accepted as current owner evidence");
-    }
-
-    class AmbiguousNodProbe final : public dx_iface {
-    public:
-        void addNamedObjectDictionary(const DRW_Dictionary& data) override {
-            dx_iface::addNamedObjectDictionary(data);
-            dx_iface::addNamedObjectDictionary(data);
-        }
-    };
-    for (const bool binary : ownerGraphEncodings) {
-        const std::string suffix = binary ? "-binary.dxf" : "-ascii.dxf";
-        const std::filesystem::path path = directory
-            / ("ambiguous-current-generation-nod" + suffix);
-        if (!writeGenerationControl(
-                path, ownerGraphDrawing("C", completeActionDictionaryEntry,
-                                        "20"),
-                binary))
-            return fail("could not create ambiguous current-generation NOD control");
-        dx_data ambiguousNodData;
-        AmbiguousNodProbe ambiguousNodImporter;
-        if (!ambiguousNodImporter.fileImport(path.string(),
-                                             &ambiguousNodData, false))
-            return fail("ambiguous current-generation NOD control was rejected");
-        const dx_associativeDxfImportReceipt& ambiguousNodReceipt =
-            ambiguousNodData.associativeDxfImport;
-        if (!ambiguousNodReceipt.captureComplete
-            || !ambiguousNodReceipt.handleCodeScanComplete
-            || ambiguousNodReceipt.ownerChainScanComplete
-            || !ambiguousNodReceipt.namedObjectDictionaryCallbackSeen
-            || !ambiguousNodReceipt.namedObjectDictionaryCallbackAmbiguous
-            || ambiguousNodReceipt.rootedOwnerChains != 0u
-            || ambiguousNodReceipt.qualifiedRecords != 0u
-            || ambiguousNodData.associativeObjects.size() != 1u
-            || ambiguousNodData.dictionaryVars.size() != 1u
-            || ambiguousNodData.dictionaryVars.front().m_value
-                != "OWNER_CHAIN_SENTINEL")
-            return fail("ambiguous current-generation NOD callback identity was accepted as owner evidence");
-    }
-
-    std::filesystem::remove_all(directory, filesystemError);
-    if (filesystemError)
-        return fail("could not remove scratch associative callback controls");
-    return true;
+    return verifyAssociativeDispatchControls<CallbackProbe>(directory, makeDrawing, [&]() {
+        return verifyAssociativeGeometryAndLimits<CallbackProbe>(directory, makeDrawing, [&]() {
+            return verifyAssociativeOwnerGraphControls(directory, filesystemError);
+        });
+    });
 }
 }
