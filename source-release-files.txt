@@ -272,6 +272,7 @@ metrics/p5-mleader-count-security-dedup-traceability.md
 metrics/p5-mleader-neighboring-bits-fixture-traceability.md
 metrics/p5-mline-source-fixture-dedup-traceability.md
 metrics/p5-mline-xdata-insert-authority-split-validation.md
+metrics/p5-mline-xdata-source-scan-split-validation.md
 metrics/p5-objects-tracked-export-fixture-traceability.md
 metrics/p5-one-shot-allocation-dedup-traceability.md
 metrics/p5-original-table-allocation-dedup-traceability.md

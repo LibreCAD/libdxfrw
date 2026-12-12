@@ -331,21 +331,14 @@ bool dx_iface::resolveDxfMLineXdataInsertBlock(
     return true;
 }
 
-bool dx_iface::collectDxfMLineXdataEntitySources(
+bool dx_iface::collectDxfMLineXdataEntities(
+        const dx_data& data,
+        const std::unordered_set<std::uint32_t>& requiredBlockTargets,
+        const std::map<std::uint32_t,std::pair<const DRW_Entity*,std::size_t>>& liveTargets,
+        const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
+        const std::unordered_set<std::uint32_t>& rawTargetHandles,
         std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
-        std::size_t& work,std::size_t& retainedBytes) const noexcept {
-    result.clear();work=0u;
-    if (cData==nullptr) return false;
-    const dx_data& data=*cData;
-    const auto physicalReport=dx_iface::entitiesSourceReport(data);
-    const auto deliveryReport=dx_iface::entitiesDeliveryReport(data);
-    if (physicalReport.state!=dx_iface::EntitiesSourceState::TransportComplete
-        || deliveryReport.state
-            !=dx_iface::EntitiesDeliveryState::ObservedTransportComplete
-        || data.m_tableDxfSource.entitiesSources.empty()
-        || data.m_tableDxfSource.entitiesSources.size()
-            !=data.m_tableDxfSource.entitiesDeliveries.size()
-        || data.mBlock==nullptr) return false;
+        std::size_t& work, std::size_t& retainedBytes) const {
     const auto chargeWork=[&](std::size_t amount) {
         if (work>kMaxAdapterBasicTableItems
             || amount>kMaxAdapterBasicTableItems-work)
@@ -369,6 +362,605 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
             handle=static_cast<std::uint32_t>(parsed);
         }
         return count==1u;
+    };
+    const auto resolveInsertBlock=[&](std::string_view name,
+            std::uint32_t& blockRecordHandle) {
+        return resolveDxfMLineXdataInsertBlock(
+            data,liveBlocks,work,name,blockRecordHandle);
+    };
+
+    for (std::size_t section=0u;
+         section<data.m_tableDxfSource.entitiesDeliveries.size();++section) {
+        const auto& delivery=data.m_tableDxfSource.entitiesDeliveries[section];
+        if (delivery.container!=&data || delivery.generation!=data.importGeneration
+            || delivery.section!=section || !delivery.physical || !delivery.delivery
+            || !delivery.observed || !delivery.certificate
+            || delivery.physical.get()
+                !=data.m_tableDxfSource.entitiesSources[section].physical.get()
+            || delivery.physical->status
+                !=DRW_DxfEntitiesSource::Status::Complete
+            || delivery.delivery->status
+                !=DRW_DxfEntitiesDeliverySource::Status::Complete
+            || delivery.delivery->events.size()!=delivery.observed->size())
+            return false;
+        const auto& physical=*delivery.physical;
+        const auto& manifest=*delivery.delivery;
+        std::map<std::size_t,const DRW_DxfPhysicalEntitySource*> recordsByOrdinal;
+        for (const auto& record:physical.records) {
+            if (!chargeWork(1u)
+                || !chargeNamedResourceBytes(retainedBytes,2u)
+                || !recordsByOrdinal.emplace(record.marker.ordinal,&record).second)
+                return false;
+        }
+        for (std::size_t index=0u;index<manifest.events.size();++index) {
+            if (!chargeWork(1u)) return false;
+            const auto& event=manifest.events[index];
+            if (event.callback!=DRW_DxfEntitiesCallback::addPolyline
+                &&event.callback!=DRW_DxfEntitiesCallback::addMPolygon
+                &&event.callback!=DRW_DxfEntitiesCallback::addHatch
+                &&event.callback!=DRW_DxfEntitiesCallback::addTolerance
+                &&event.callback!=DRW_DxfEntitiesCallback::addLeader
+                &&event.callback!=DRW_DxfEntitiesCallback::addMText
+                &&event.callback!=DRW_DxfEntitiesCallback::addText
+                &&event.callback!=DRW_DxfEntitiesCallback::addAttDef
+                &&event.callback!=DRW_DxfEntitiesCallback::addPoint
+                &&event.callback!=DRW_DxfEntitiesCallback::addLWPolyline
+                &&event.callback!=DRW_DxfEntitiesCallback::add3dFace
+                &&event.callback!=DRW_DxfEntitiesCallback::addLine
+                &&event.callback!=DRW_DxfEntitiesCallback::add3DLine
+                &&event.callback!=DRW_DxfEntitiesCallback::addMesh
+                &&event.callback!=DRW_DxfEntitiesCallback::addCircle
+                &&event.callback!=DRW_DxfEntitiesCallback::addArc
+                &&event.callback!=DRW_DxfEntitiesCallback::addEllipse
+                &&event.callback!=DRW_DxfEntitiesCallback::addSpline
+                &&event.callback!=DRW_DxfEntitiesCallback::addHelix
+                &&event.callback!=DRW_DxfEntitiesCallback::addInsert
+                &&event.callback!=DRW_DxfEntitiesCallback::addViewport
+                &&event.callback!=DRW_DxfEntitiesCallback::addWipeout
+                &&event.callback!=DRW_DxfEntitiesCallback::addRay
+                &&event.callback!=DRW_DxfEntitiesCallback::addXline
+                &&event.callback!=DRW_DxfEntitiesCallback::addTrace
+                &&event.callback!=DRW_DxfEntitiesCallback::addSolid)
+                continue;
+            const auto entityType=static_cast<DRW::ETYPE>(event.entityType);
+            const char* recordName=
+                dxfMLineXdataEntityRecordName(entityType);
+            if (recordName==nullptr
+                ||event.callback!=dxfMLineXdataEntityCallback(entityType))
+                return false;
+            if (!event.hasValue || event.origin!=DRW_DxfEntitiesDeliveryEvent::Origin::Parser
+                || event.dispatch>=manifest.dispatches.size())
+                return false;
+            const auto& dispatch=manifest.dispatches[event.dispatch];
+            const bool pairedAttdef=entityType==DRW::ATTDEF;
+            if (dispatch.events!=(pairedAttdef?2u:1u)
+                ||dispatch.firstEvent>=manifest.events.size()
+                ||(pairedAttdef
+                    &&manifest.events.size()-dispatch.firstEvent<2u)
+                ||dispatch.firstEvent+(pairedAttdef?1u:0u)!=index)
+                return false;
+            const auto recordIt=recordsByOrdinal.find(dispatch.begin.ordinal);
+            const DRW_DxfPhysicalEntitySource* record=
+                recordIt==recordsByOrdinal.end()?nullptr:recordIt->second;
+            const bool compoundPolyline=entityType==DRW::POLYLINE;
+            if (record==nullptr || !sameSpan(record->marker,dispatch.begin)
+                || record->name!=recordName
+                || (!compoundPolyline
+                    &&(record->endOrdinal!=dispatch.end.ordinal
+                        ||record->endOffset!=dispatch.end.beginOffset)))
+                return false;
+            if (pairedAttdef) {
+                const auto& sourceEvent=
+                    manifest.events[dispatch.firstEvent];
+                if (sourceEvent.callback
+                        !=DRW_DxfEntitiesCallback::AttdefSource
+                    ||sourceEvent.origin
+                        !=DRW_DxfEntitiesDeliveryEvent::Origin::SourceObserver
+                    ||!sourceEvent.hasValue
+                    ||sourceEvent.entityType
+                        !=static_cast<std::int32_t>(DRW::ATTDEF)
+                    ||sourceEvent.handle!=event.handle
+                    ||sourceEvent.owner!=event.owner)
+                    return false;
+            }
+            std::uint32_t sourceHandle=0u,sourceOwner=0u;
+            if (!physicalHandle(*record,5,sourceHandle)
+                ||requiredBlockTargets.count(sourceHandle)==0u)
+                continue;
+            if (!physicalHandle(*record,330,sourceOwner)
+                || sourceHandle!=event.handle || sourceOwner!=event.owner)
+                return false;
+            const auto& observed=(*delivery.observed)[index];
+            const auto* sourceModel=observed.model.get();
+            if (compoundPolyline) {
+                const auto& source=data.m_tableDxfSource;
+                if (section>=source.entitiesCompoundAudits.size()
+                    ||section>=source.entitiesCompoundOwners.size())
+                    return false;
+                const auto& audit=source.entitiesCompoundAudits[section];
+                const auto& owner=audit
+                    ?source.entitiesCompoundOwners[section]
+                    :std::shared_ptr<const dx_data::TableDxfSourceCapture::EntitiesCompoundAudit>{};
+                if (!audit||!owner||audit.get()!=owner.get()
+                    ||audit->container!=&data
+                    ||audit->generation!=source.generation
+                    ||audit->section!=section
+                    ||audit->physical.get()!=delivery.physical.get()
+                    ||audit->delivery.get()!=delivery.delivery.get()
+                    ||audit->observed.get()!=delivery.observed.get()
+                    ||event.dispatch>=audit->proofs.size())
+                    return false;
+                const auto& proof=audit->proofs[event.dispatch];
+                const auto* polyline=
+                    dynamic_cast<const DRW_Polyline*>(sourceModel);
+                if (!polyline||typeid(*polyline)!=typeid(DRW_Polyline)
+                    ||!proof.compound
+                    ||proof.state!=dx_data::TableDxfSourceCapture::EntitiesCompoundProof::State::Matched
+                    ||proof.dispatch!=event.dispatch
+                    ||proof.event!=index
+                    ||proof.first>=proof.next
+                    ||proof.next>physical.records.size()
+                    ||&physical.records[proof.first]!=record
+                    ||proof.next-proof.first!=polyline->vertlist.size()+2u
+                    ||physical.records[proof.next-1u].name!="SEQEND"
+                    ||physical.records[proof.next-1u].endOrdinal
+                        !=dispatch.end.ordinal
+                    ||physical.records[proof.next-1u].endOffset
+                        !=dispatch.end.beginOffset)
+                    return false;
+                for (std::size_t vertex=0u;
+                     vertex<polyline->vertlist.size();++vertex) {
+                    const auto& child=polyline->vertlist[vertex];
+                    const auto& childSource=
+                        physical.records[proof.first+1u+vertex];
+                    std::uint32_t childHandle=0u,childOwner=0u;
+                    if (!child||childSource.name!="VERTEX"
+                        ||!physicalHandle(childSource,5,childHandle)
+                        ||!physicalHandle(childSource,330,childOwner)
+                        ||child->handle!=childHandle
+                        ||child->parentHandle!=sourceModel->handle
+                        ||childOwner!=sourceModel->handle)
+                        return false;
+                }
+                const auto& footer=physical.records[proof.next-1u];
+                std::uint32_t footerHandle=0u,footerOwner=0u;
+                if (!polyline->seqEndEntity
+                    ||!physicalHandle(footer,5,footerHandle)
+                    ||!physicalHandle(footer,330,footerOwner)
+                    ||polyline->seqEndEntity->handle!=footerHandle
+                    ||polyline->seqEndEntity->parentHandle
+                        !=sourceModel->handle
+                    ||footerOwner!=sourceModel->handle)
+                    return false;
+            }
+            const auto live=liveTargets.find(sourceHandle);
+            const auto identity=data.m_tableDxfSource.resources.find(
+                sourceHandle);
+            if (pairedAttdef) {
+                if (identity==data.m_tableDxfSource.resources.end()
+                    ||identity->second.family
+                        !=dx_tableResourceFamily::AttributeDefinition
+                    ||identity->second.owner!=sourceOwner
+                    ||!identity->second.attdefModel
+                    ||!identity->second.raw)
+                    return false;
+                const auto equal=[&](const DRW_Variant& a,
+                                     const DRW_Variant& b) noexcept {
+                    return standardDwgVariantEqual(
+                        a,b,identity->second.raw->m_version);
+                };
+                const auto* typed=
+                    dynamic_cast<const DRW_Attdef*>(sourceModel);
+                const dx_data::TableDxfSourceCapture::AttdefSourcePins
+                    pins{identity->second.attdefModel,
+                        identity->second.raw,
+                        identity->second.attdefOrigin,
+                        identity->second.attdefReadContext,
+                        identity->second.attdefState,
+                        identity->second.attdefContext};
+                if (!typed
+                    ||!dxfAttdef::Decoder::sameModel(
+                        *typed,*identity->second.attdefModel,equal)
+                    ||!attdefPairReady(data,pins,0u))
+                    return false;
+            } else if (identity==data.m_tableDxfSource.resources.end()
+                ||identity->second.family
+                    !=dx_tableResourceFamily::Entity
+                ||identity->second.owner!=sourceOwner) {
+                return false;
+            }
+            std::uint32_t referencedBlockRecord=0u;
+            if (entityType==DRW::INSERT) {
+                const auto* insert=dynamic_cast<const DRW_Insert*>(sourceModel);
+                std::string_view physicalName;unsigned nameCount=0u;
+                for (const DRW_Variant& field:record->groups) {
+                    if (!chargeWork(1u)) return false;
+                    if (field.code()!=2) continue;
+                    if (field.type()!=DRW_Variant::STRING||!field.content.s
+                        ||++nameCount!=1u) return false;
+                    physicalName=*field.content.s;
+                }
+                if (!insert||nameCount!=1u
+                    ||physicalName!=insert->name
+                    ||live==liveTargets.end()
+                    ||live->second.first==nullptr
+                    ||live->second.second!=1u
+                    ||!dxfMLineXdataEntityTypeMatches(
+                        live->second.first,entityType)
+                    ||dynamic_cast<const DRW_Insert*>(
+                        live->second.first)->name!=insert->name
+                    ||!resolveInsertBlock(physicalName,
+                                           referencedBlockRecord))
+                    continue;
+            }
+            if (!observed.valueObserved || observed.modelUnavailable
+                || !dxfMLineXdataEntityTypeMatches(sourceModel,entityType)
+                || sourceModel->handle!=sourceHandle
+                || sourceModel->parentHandle!=sourceOwner
+                || live==liveTargets.end() || live->second.second!=1u
+                || live->second.first==nullptr
+                || live->second.first->parentHandle!=sourceOwner
+                || rawTargetHandles.count(sourceHandle)!=0u) {
+                return false;
+            }
+            if (!chargeNamedResourceBytes(retainedBytes,2u)
+                || !result.emplace(sourceHandle,
+                    DxfMLineXdataEntitySource{
+                        live->second.first,sourceOwner,entityType,
+                        referencedBlockRecord,
+                        DxfMLineXdataEntitySection::Entities}).second)
+                return false;
+        }
+    }
+    return true;
+}
+
+bool dx_iface::collectDxfMLineXdataBlocks(
+        const dx_data& data,
+        const std::unordered_set<std::uint32_t>& requiredBlockTargets,
+        const std::map<std::uint32_t,std::pair<const DRW_Entity*,std::size_t>>& liveTargets,
+        const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
+        const std::unordered_set<std::uint32_t>& rawTargetHandles,
+        std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
+        std::size_t& work, std::size_t& retainedBytes) const {
+    const auto chargeWork=[&](std::size_t amount) {
+        if (work>kMaxAdapterBasicTableItems
+            || amount>kMaxAdapterBasicTableItems-work)
+            return false;
+        work+=amount;return true;
+    };
+    const auto sameSpan=[](const DRW_DxfPhysicalRecordSpan& a,
+                           const DRW_DxfPhysicalRecordSpan& b) {
+        return std::tie(a.ordinal,a.beginOffset,a.endOffset,a.ignoredComment)
+            ==std::tie(b.ordinal,b.beginOffset,b.endOffset,b.ignoredComment);
+    };
+    const auto physicalHandle=[](const DRW_DxfPhysicalEntitySource& record,
+                                 int code,std::uint32_t& handle) {
+        handle=0u;unsigned count=0u;
+        for (const DRW_Variant& field:record.groups) {
+            if (field.code()!=code) continue;
+            std::uint64_t parsed=0u;
+            if (++count!=1u || !dx_standard_output::handleValue(field,parsed)
+                || parsed==0u || parsed>UINT32_MAX)
+                return false;
+            handle=static_cast<std::uint32_t>(parsed);
+        }
+        return count==1u;
+    };
+    const auto resolveInsertBlock=[&](std::string_view name,
+            std::uint32_t& blockRecordHandle) {
+        return resolveDxfMLineXdataInsertBlock(
+            data,liveBlocks,work,name,blockRecordHandle);
+    };
+
+    // A code-1005 XDATA reference may target an entity inside a BLOCK.
+    // ENTITIES has its own source/delivery facets; BLOCKS uses the
+    // separately captured child stream and structural membership audit.
+    // Admit single-record targets and explicitly audited POLYLINE
+    // compounds only after section, callback, membership and owner
+    // identities agree.
+    if (blockOriginReport(data).state==BlockOriginState::OriginsBound) {
+        const auto& blocks=data.m_tableDxfSource.blockSources;
+        for (const auto& item:blocks) {
+            if (!chargeWork(1u)) return false;
+            const auto& block=item.second;
+            if (!block.children || !block.delivery || !block.membership
+                || !hasMatchedBlockMembership(data,item.first))
+                continue;
+            if (!block.original || !block.effective || !block.footer
+                || !block.recordModel || !block.recordRaw
+                || block.original->handle!=item.first
+                || block.effective->handle!=item.first
+                || block.recordModel->handle==0u
+                || block.original->parentHandle!=block.recordModel->handle
+                || block.children->blockHandle!=item.first
+                || block.delivery->blockHandle!=item.first
+                || block.children->blockRecord!=block.recordModel->handle
+                || block.delivery->blockRecord!=block.recordModel->handle
+                || block.membership->children!=block.children
+                || block.membership->delivery!=block.delivery
+                || block.membership->container!=&data
+                || !block.membership->complete)
+                return false;
+            const auto liveBlockOrigin=liveBlocks.find(
+                block.effective->handle);
+            if (liveBlockOrigin==liveBlocks.end()
+                || liveBlockOrigin->second==nullptr
+                || liveBlockOrigin->second->parentHandle
+                    !=block.recordModel->handle
+                || liveBlockOrigin->second->name!=block.effective->name)
+                continue;
+            const dx_ifaceBlock* liveBlock=liveBlockOrigin->second;
+            const auto& physical=*block.children;
+            const auto& manifest=*block.delivery;
+            for (std::size_t dispatchIndex=0u;
+                 dispatchIndex<block.membership->ranges.size();
+                 ++dispatchIndex) {
+                if (!chargeWork(1u)) return false;
+                const auto& range=block.membership->ranges[dispatchIndex];
+                if (range.first>=range.next
+                    || range.next>physical.records.size()
+                    || range.next>block.membership->members.size())
+                    return false;
+                const auto& record=physical.records[range.first];
+                const auto entityType=record.name=="ATTDEF"?DRW::ATTDEF
+                    :record.name=="WIPEOUT"?DRW::WIPEOUT
+                    :record.name=="VIEWPORT"?DRW::VIEWPORT
+                    :record.name=="POLYLINE"?DRW::POLYLINE
+                    :record.name=="MPOLYGON"?DRW::MPOLYGON
+                    :record.name=="HATCH"?DRW::HATCH
+                    :record.name=="TOLERANCE"?DRW::TOLERANCE
+                    :record.name=="LEADER"?DRW::LEADER
+                    :record.name=="MTEXT"?DRW::MTEXT
+                    :record.name=="TEXT"?DRW::TEXT
+                    :record.name=="POINT"?DRW::POINT
+                    :record.name=="LWPOLYLINE"?DRW::LWPOLYLINE
+                    :record.name=="3DFACE"?DRW::E3DFACE
+                    :record.name=="LINE"?DRW::LINE
+                    :record.name=="3DLINE"?DRW::THREEDLINE
+                    :record.name=="MESH"?DRW::MESH
+                    :record.name=="CIRCLE"?DRW::CIRCLE
+                    :record.name=="ARC"?DRW::ARC
+                    :record.name=="ELLIPSE"?DRW::ELLIPSE
+                    :record.name=="SPLINE"?DRW::SPLINE
+                    :record.name=="HELIX"?DRW::HELIX
+                    :record.name=="INSERT"?DRW::INSERT
+                    :record.name=="RAY"?DRW::RAY
+                    :record.name=="XLINE"?DRW::XLINE
+                    :record.name=="TRACE"?DRW::DXF_TRACE
+                    :record.name=="SOLID"?DRW::SOLID:DRW::UNKNOWN;
+                const char* recordName=
+                    dxfMLineXdataEntityRecordName(entityType);
+                if (recordName==nullptr) continue;
+                std::uint32_t candidateHandle=0u;
+                if (!physicalHandle(record,5,candidateHandle)
+                    ||requiredBlockTargets.count(candidateHandle)==0u)
+                    continue;
+                const bool compoundPolyline=entityType==DRW::POLYLINE;
+                const bool pairedAttdef=entityType==DRW::ATTDEF;
+                if ((!compoundPolyline
+                        &&!pairedAttdef
+                        &&range.next!=range.first+1u)
+                    || range.reason!=dx_block_membership::Reason::Matched
+                    || dispatchIndex>=manifest.dispatches.size()) {
+                    if (entityType==DRW::INSERT)
+                        continue;
+                    return false;
+                }
+                const auto& dispatch=manifest.dispatches[dispatchIndex];
+                if (!sameSpan(dispatch.begin,record.marker)
+                    ||record.name!=recordName
+                    || (!compoundPolyline
+                        &&(record.endOrdinal!=dispatch.end.ordinal
+                            ||record.endOffset!=dispatch.end.beginOffset))
+                    || dispatch.events!=(pairedAttdef?2u:1u)
+                    || dispatch.firstEvent>=manifest.events.size()
+                    || (pairedAttdef
+                        &&dispatch.firstEvent+1u>=manifest.events.size())) {
+                    if (entityType==DRW::INSERT)
+                        continue;
+                    return false;
+                }
+                const auto& event=manifest.events[
+                    dispatch.firstEvent+(pairedAttdef?1u:0u)];
+                const auto& member=block.membership->members[range.first];
+                std::uint32_t sourceHandle=0u,sourceOwner=0u;
+                if (!chargeWork(record.groups.size()))
+                    return false;
+                if (!physicalHandle(record,5,sourceHandle)
+                    || !physicalHandle(record,330,sourceOwner)) {
+                    if (entityType==DRW::INSERT)
+                        continue;
+                    return false;
+                }
+                if (pairedAttdef) {
+                    const auto& sourceEvent=
+                        manifest.events[dispatch.firstEvent];
+                    if (sourceEvent.dispatch!=dispatchIndex
+                        ||sourceEvent.callback
+                            !=DRW_DxfBlockCallback::AttdefSource
+                        ||!sourceEvent.hasValue
+                        ||sourceEvent.entityType
+                            !=static_cast<std::int32_t>(DRW::ATTDEF)
+                        ||sourceEvent.handle!=candidateHandle
+                        ||sourceEvent.owner!=block.recordModel->handle)
+                        return false;
+                }
+                if (event.dispatch!=dispatchIndex || !event.hasValue
+                    || event.callback
+                        !=dxfMLineXdataBlockEntityCallback(entityType)
+                    || event.entityType!=static_cast<std::int32_t>(entityType)
+                    || event.handle!=sourceHandle || event.owner!=sourceOwner
+                    || sourceOwner!=block.recordModel->handle
+                    || member.reason!=dx_block_membership::Reason::Matched
+                    || member.role!=dx_block_membership::Role::Primary
+                    || member.ownerRole!=dx_block_membership::Owner::BlockRecord
+                    || member.dispatch!=dispatchIndex || member.self!=sourceHandle
+                    || member.owner!=sourceOwner) {
+                    if (entityType==DRW::INSERT)
+                        continue;
+                    return false;
+                }
+                const DRW_Entity* model=nullptr;
+                for (const DRW_Entity* entity:liveBlock->ent) {
+                    if (!chargeWork(1u)) return false;
+                    if (entity==nullptr || entity->handle!=sourceHandle)
+                        continue;
+                    if (model!=nullptr) {model=nullptr;break;}
+                    model=entity;
+                    if (!dxfMLineXdataEntityTypeMatches(model,entityType)) {
+                        model=nullptr;break;
+                    }
+                }
+                // Candidate indexing is permissive: an absent, ambiguous
+                // or unsupported typed child is omitted here. If an XDATA
+                // edge names it, the later source-reference join fails
+                // because no authenticated origin was produced.
+                if (model==nullptr)
+                    continue;
+                if (pairedAttdef) {
+                    const auto resource=data.m_tableDxfSource.resources.find(
+                        sourceHandle);
+                    if (resource==data.m_tableDxfSource.resources.end()
+                        ||resource->second.family
+                            !=dx_tableResourceFamily::AttributeDefinition
+                        ||!resource->second.attdefModel
+                        ||!resource->second.raw)
+                        continue;
+                    const auto equal=[&](const DRW_Variant& a,
+                                         const DRW_Variant& b) noexcept {
+                        return standardDwgVariantEqual(
+                            a, b, resource->second.raw->m_version);
+                    };
+                    const auto* typed=dynamic_cast<const DRW_Attdef*>(model);
+                    if (!typed
+                        ||!dxfAttdef::Decoder::sameModel(
+                            *typed,*resource->second.attdefModel,equal))
+                        continue;
+                    const dx_data::TableDxfSourceCapture::AttdefSourcePins
+                        pins{resource->second.attdefModel,
+                            resource->second.raw,
+                            resource->second.attdefOrigin,
+                            resource->second.attdefReadContext,
+                            resource->second.attdefState,
+                            resource->second.attdefContext};
+                    if (!attdefPairReady(data,pins,item.first))
+                        continue;
+                }
+                if (compoundPolyline) {
+                    const auto* polyline=
+                        dynamic_cast<const DRW_Polyline*>(model);
+                    if (!polyline||typeid(*polyline)!=typeid(DRW_Polyline)
+                        ||range.next-range.first
+                            !=polyline->vertlist.size()+2u
+                        ||physical.records[range.next-1u].name!="SEQEND")
+                        return false;
+                    for (std::size_t vertex=0u;
+                         vertex<polyline->vertlist.size();++vertex) {
+                        const auto& child=polyline->vertlist[vertex];
+                        const auto& childSource=
+                            physical.records[range.first+1u+vertex];
+                        const auto& childMember=
+                            block.membership->members[
+                                range.first+1u+vertex];
+                        std::uint32_t childHandle=0u,childOwner=0u;
+                        if (!child||childSource.name!="VERTEX"
+                            ||!physicalHandle(childSource,5,childHandle)
+                            ||!physicalHandle(childSource,330,childOwner)
+                            ||child->handle!=childHandle
+                            ||child->parentHandle!=sourceHandle
+                            ||childOwner!=sourceHandle
+                            ||childMember.reason
+                                !=dx_block_membership::Reason::Matched
+                            ||childMember.role
+                                !=dx_block_membership::Role::Vertex
+                            ||childMember.dispatch!=dispatchIndex
+                            ||childMember.parent!=range.first
+                            ||childMember.self!=childHandle
+                            ||childMember.owner!=sourceHandle)
+                            return false;
+                    }
+                    const auto& footer=physical.records[range.next-1u];
+                    const auto& footerMember=
+                        block.membership->members[range.next-1u];
+                    std::uint32_t footerHandle=0u,footerOwner=0u;
+                    if (!polyline->seqEndEntity
+                        ||!physicalHandle(footer,5,footerHandle)
+                        ||!physicalHandle(footer,330,footerOwner)
+                        ||polyline->seqEndEntity->handle!=footerHandle
+                        ||polyline->seqEndEntity->parentHandle!=sourceHandle
+                        ||footerOwner!=sourceHandle
+                        ||footerMember.reason
+                            !=dx_block_membership::Reason::Matched
+                        ||footerMember.role
+                            !=dx_block_membership::Role::SequenceEnd
+                        ||footerMember.dispatch!=dispatchIndex
+                        ||footerMember.parent!=range.first
+                        ||footerMember.self!=footerHandle
+                        ||footerMember.owner!=sourceHandle)
+                        return false;
+                }
+                const auto live=liveTargets.find(sourceHandle);
+                if (model==nullptr || model->parentHandle!=sourceOwner
+                    || live==liveTargets.end() || live->second.second!=1u
+                    || live->second.first!=model
+                    || live->second.first->parentHandle!=sourceOwner
+                    || rawTargetHandles.count(sourceHandle)!=0u)
+                    continue;
+                std::uint32_t referencedBlockRecord=0u;
+                if (entityType==DRW::INSERT) {
+                    const auto* insert=dynamic_cast<const DRW_Insert*>(model);
+                    std::string_view physicalName;unsigned nameCount=0u;
+                    bool invalidName=false;
+                    for (const DRW_Variant& field:record.groups) {
+                        if (field.code()!=2) continue;
+                        if (field.type()!=DRW_Variant::STRING
+                            ||!field.content.s||++nameCount!=1u) {
+                            invalidName=true;
+                            break;
+                        }
+                        physicalName=*field.content.s;
+                    }
+                    if (invalidName||!insert||nameCount!=1u
+                        ||physicalName!=insert->name
+                    ||dynamic_cast<const DRW_Insert*>(
+                        live->second.first)->name!=insert->name
+                        ||!resolveInsertBlock(physicalName,
+                                               referencedBlockRecord))
+                        continue;
+                }
+                if (!chargeNamedResourceBytes(retainedBytes,2u)
+                    || !result.emplace(sourceHandle,
+                        DxfMLineXdataEntitySource{model,sourceOwner,
+                            entityType,referencedBlockRecord,
+                            DxfMLineXdataEntitySection::Blocks}).second)
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool dx_iface::collectDxfMLineXdataEntitySources(
+        std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
+        std::size_t& work,std::size_t& retainedBytes) const noexcept {
+    result.clear();work=0u;
+    if (cData==nullptr) return false;
+    const dx_data& data=*cData;
+    const auto physicalReport=dx_iface::entitiesSourceReport(data);
+    const auto deliveryReport=dx_iface::entitiesDeliveryReport(data);
+    if (physicalReport.state!=dx_iface::EntitiesSourceState::TransportComplete
+        || deliveryReport.state
+            !=dx_iface::EntitiesDeliveryState::ObservedTransportComplete
+        || data.m_tableDxfSource.entitiesSources.empty()
+        || data.m_tableDxfSource.entitiesSources.size()
+            !=data.m_tableDxfSource.entitiesDeliveries.size()
+        || data.mBlock==nullptr) return false;
+    const auto chargeWork=[&](std::size_t amount) {
+        if (work>kMaxAdapterBasicTableItems
+            || amount>kMaxAdapterBasicTableItems-work)
+            return false;
+        work+=amount;return true;
     };
     try {
         std::unordered_set<std::uint32_t> requiredBlockTargets;
@@ -472,540 +1064,12 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
         for (const dx_ifaceBlock* block:data.blocks)
             if (!collectRaw(block)) return false;
 
-        const auto resolveInsertBlock=[&](std::string_view name,
-                std::uint32_t& blockRecordHandle) {
-            return resolveDxfMLineXdataInsertBlock(
-                data,liveBlocks,work,name,blockRecordHandle);
-        };
-
-        for (std::size_t section=0u;
-             section<data.m_tableDxfSource.entitiesDeliveries.size();++section) {
-            const auto& delivery=data.m_tableDxfSource.entitiesDeliveries[section];
-            if (delivery.container!=&data || delivery.generation!=data.importGeneration
-                || delivery.section!=section || !delivery.physical || !delivery.delivery
-                || !delivery.observed || !delivery.certificate
-                || delivery.physical.get()
-                    !=data.m_tableDxfSource.entitiesSources[section].physical.get()
-                || delivery.physical->status
-                    !=DRW_DxfEntitiesSource::Status::Complete
-                || delivery.delivery->status
-                    !=DRW_DxfEntitiesDeliverySource::Status::Complete
-                || delivery.delivery->events.size()!=delivery.observed->size())
-                return false;
-            const auto& physical=*delivery.physical;
-            const auto& manifest=*delivery.delivery;
-            std::map<std::size_t,const DRW_DxfPhysicalEntitySource*> recordsByOrdinal;
-            for (const auto& record:physical.records) {
-                if (!chargeWork(1u)
-                    || !chargeNamedResourceBytes(retainedBytes,2u)
-                    || !recordsByOrdinal.emplace(record.marker.ordinal,&record).second)
-                    return false;
-            }
-            for (std::size_t index=0u;index<manifest.events.size();++index) {
-                if (!chargeWork(1u)) return false;
-                const auto& event=manifest.events[index];
-                if (event.callback!=DRW_DxfEntitiesCallback::addPolyline
-                    &&event.callback!=DRW_DxfEntitiesCallback::addMPolygon
-                    &&event.callback!=DRW_DxfEntitiesCallback::addHatch
-                    &&event.callback!=DRW_DxfEntitiesCallback::addTolerance
-                    &&event.callback!=DRW_DxfEntitiesCallback::addLeader
-                    &&event.callback!=DRW_DxfEntitiesCallback::addMText
-                    &&event.callback!=DRW_DxfEntitiesCallback::addText
-                    &&event.callback!=DRW_DxfEntitiesCallback::addAttDef
-                    &&event.callback!=DRW_DxfEntitiesCallback::addPoint
-                    &&event.callback!=DRW_DxfEntitiesCallback::addLWPolyline
-                    &&event.callback!=DRW_DxfEntitiesCallback::add3dFace
-                    &&event.callback!=DRW_DxfEntitiesCallback::addLine
-                    &&event.callback!=DRW_DxfEntitiesCallback::add3DLine
-                    &&event.callback!=DRW_DxfEntitiesCallback::addMesh
-                    &&event.callback!=DRW_DxfEntitiesCallback::addCircle
-                    &&event.callback!=DRW_DxfEntitiesCallback::addArc
-                    &&event.callback!=DRW_DxfEntitiesCallback::addEllipse
-                    &&event.callback!=DRW_DxfEntitiesCallback::addSpline
-                    &&event.callback!=DRW_DxfEntitiesCallback::addHelix
-                    &&event.callback!=DRW_DxfEntitiesCallback::addInsert
-                    &&event.callback!=DRW_DxfEntitiesCallback::addViewport
-                    &&event.callback!=DRW_DxfEntitiesCallback::addWipeout
-                    &&event.callback!=DRW_DxfEntitiesCallback::addRay
-                    &&event.callback!=DRW_DxfEntitiesCallback::addXline
-                    &&event.callback!=DRW_DxfEntitiesCallback::addTrace
-                    &&event.callback!=DRW_DxfEntitiesCallback::addSolid)
-                    continue;
-                const auto entityType=static_cast<DRW::ETYPE>(event.entityType);
-                const char* recordName=
-                    dxfMLineXdataEntityRecordName(entityType);
-                if (recordName==nullptr
-                    ||event.callback!=dxfMLineXdataEntityCallback(entityType))
-                    return false;
-                if (!event.hasValue || event.origin!=DRW_DxfEntitiesDeliveryEvent::Origin::Parser
-                    || event.dispatch>=manifest.dispatches.size())
-                    return false;
-                const auto& dispatch=manifest.dispatches[event.dispatch];
-                const bool pairedAttdef=entityType==DRW::ATTDEF;
-                if (dispatch.events!=(pairedAttdef?2u:1u)
-                    ||dispatch.firstEvent>=manifest.events.size()
-                    ||(pairedAttdef
-                        &&manifest.events.size()-dispatch.firstEvent<2u)
-                    ||dispatch.firstEvent+(pairedAttdef?1u:0u)!=index)
-                    return false;
-                const auto recordIt=recordsByOrdinal.find(dispatch.begin.ordinal);
-                const DRW_DxfPhysicalEntitySource* record=
-                    recordIt==recordsByOrdinal.end()?nullptr:recordIt->second;
-                const bool compoundPolyline=entityType==DRW::POLYLINE;
-                if (record==nullptr || !sameSpan(record->marker,dispatch.begin)
-                    || record->name!=recordName
-                    || (!compoundPolyline
-                        &&(record->endOrdinal!=dispatch.end.ordinal
-                            ||record->endOffset!=dispatch.end.beginOffset)))
-                    return false;
-                if (pairedAttdef) {
-                    const auto& sourceEvent=
-                        manifest.events[dispatch.firstEvent];
-                    if (sourceEvent.callback
-                            !=DRW_DxfEntitiesCallback::AttdefSource
-                        ||sourceEvent.origin
-                            !=DRW_DxfEntitiesDeliveryEvent::Origin::SourceObserver
-                        ||!sourceEvent.hasValue
-                        ||sourceEvent.entityType
-                            !=static_cast<std::int32_t>(DRW::ATTDEF)
-                        ||sourceEvent.handle!=event.handle
-                        ||sourceEvent.owner!=event.owner)
-                        return false;
-                }
-                std::uint32_t sourceHandle=0u,sourceOwner=0u;
-                if (!physicalHandle(*record,5,sourceHandle)
-                    ||requiredBlockTargets.count(sourceHandle)==0u)
-                    continue;
-                if (!physicalHandle(*record,330,sourceOwner)
-                    || sourceHandle!=event.handle || sourceOwner!=event.owner)
-                    return false;
-                const auto& observed=(*delivery.observed)[index];
-                const auto* sourceModel=observed.model.get();
-                if (compoundPolyline) {
-                    const auto& source=data.m_tableDxfSource;
-                    if (section>=source.entitiesCompoundAudits.size()
-                        ||section>=source.entitiesCompoundOwners.size())
-                        return false;
-                    const auto& audit=source.entitiesCompoundAudits[section];
-                    const auto& owner=audit
-                        ?source.entitiesCompoundOwners[section]
-                        :std::shared_ptr<const dx_data::TableDxfSourceCapture::EntitiesCompoundAudit>{};
-                    if (!audit||!owner||audit.get()!=owner.get()
-                        ||audit->container!=&data
-                        ||audit->generation!=source.generation
-                        ||audit->section!=section
-                        ||audit->physical.get()!=delivery.physical.get()
-                        ||audit->delivery.get()!=delivery.delivery.get()
-                        ||audit->observed.get()!=delivery.observed.get()
-                        ||event.dispatch>=audit->proofs.size())
-                        return false;
-                    const auto& proof=audit->proofs[event.dispatch];
-                    const auto* polyline=
-                        dynamic_cast<const DRW_Polyline*>(sourceModel);
-                    if (!polyline||typeid(*polyline)!=typeid(DRW_Polyline)
-                        ||!proof.compound
-                        ||proof.state!=dx_data::TableDxfSourceCapture::EntitiesCompoundProof::State::Matched
-                        ||proof.dispatch!=event.dispatch
-                        ||proof.event!=index
-                        ||proof.first>=proof.next
-                        ||proof.next>physical.records.size()
-                        ||&physical.records[proof.first]!=record
-                        ||proof.next-proof.first!=polyline->vertlist.size()+2u
-                        ||physical.records[proof.next-1u].name!="SEQEND"
-                        ||physical.records[proof.next-1u].endOrdinal
-                            !=dispatch.end.ordinal
-                        ||physical.records[proof.next-1u].endOffset
-                            !=dispatch.end.beginOffset)
-                        return false;
-                    for (std::size_t vertex=0u;
-                         vertex<polyline->vertlist.size();++vertex) {
-                        const auto& child=polyline->vertlist[vertex];
-                        const auto& childSource=
-                            physical.records[proof.first+1u+vertex];
-                        std::uint32_t childHandle=0u,childOwner=0u;
-                        if (!child||childSource.name!="VERTEX"
-                            ||!physicalHandle(childSource,5,childHandle)
-                            ||!physicalHandle(childSource,330,childOwner)
-                            ||child->handle!=childHandle
-                            ||child->parentHandle!=sourceModel->handle
-                            ||childOwner!=sourceModel->handle)
-                            return false;
-                    }
-                    const auto& footer=physical.records[proof.next-1u];
-                    std::uint32_t footerHandle=0u,footerOwner=0u;
-                    if (!polyline->seqEndEntity
-                        ||!physicalHandle(footer,5,footerHandle)
-                        ||!physicalHandle(footer,330,footerOwner)
-                        ||polyline->seqEndEntity->handle!=footerHandle
-                        ||polyline->seqEndEntity->parentHandle
-                            !=sourceModel->handle
-                        ||footerOwner!=sourceModel->handle)
-                        return false;
-                }
-                const auto live=liveTargets.find(sourceHandle);
-                const auto identity=data.m_tableDxfSource.resources.find(
-                    sourceHandle);
-                if (pairedAttdef) {
-                    if (identity==data.m_tableDxfSource.resources.end()
-                        ||identity->second.family
-                            !=dx_tableResourceFamily::AttributeDefinition
-                        ||identity->second.owner!=sourceOwner
-                        ||!identity->second.attdefModel
-                        ||!identity->second.raw)
-                        return false;
-                    const auto equal=[&](const DRW_Variant& a,
-                                         const DRW_Variant& b) noexcept {
-                        return standardDwgVariantEqual(
-                            a,b,identity->second.raw->m_version);
-                    };
-                    const auto* typed=
-                        dynamic_cast<const DRW_Attdef*>(sourceModel);
-                    const dx_data::TableDxfSourceCapture::AttdefSourcePins
-                        pins{identity->second.attdefModel,
-                            identity->second.raw,
-                            identity->second.attdefOrigin,
-                            identity->second.attdefReadContext,
-                            identity->second.attdefState,
-                            identity->second.attdefContext};
-                    if (!typed
-                        ||!dxfAttdef::Decoder::sameModel(
-                            *typed,*identity->second.attdefModel,equal)
-                        ||!attdefPairReady(data,pins,0u))
-                        return false;
-                } else if (identity==data.m_tableDxfSource.resources.end()
-                    ||identity->second.family
-                        !=dx_tableResourceFamily::Entity
-                    ||identity->second.owner!=sourceOwner) {
-                    return false;
-                }
-                std::uint32_t referencedBlockRecord=0u;
-                if (entityType==DRW::INSERT) {
-                    const auto* insert=dynamic_cast<const DRW_Insert*>(sourceModel);
-                    std::string_view physicalName;unsigned nameCount=0u;
-                    for (const DRW_Variant& field:record->groups) {
-                        if (!chargeWork(1u)) return false;
-                        if (field.code()!=2) continue;
-                        if (field.type()!=DRW_Variant::STRING||!field.content.s
-                            ||++nameCount!=1u) return false;
-                        physicalName=*field.content.s;
-                    }
-                    if (!insert||nameCount!=1u
-                        ||physicalName!=insert->name
-                        ||live==liveTargets.end()
-                        ||live->second.first==nullptr
-                        ||live->second.second!=1u
-                        ||!dxfMLineXdataEntityTypeMatches(
-                            live->second.first,entityType)
-                        ||dynamic_cast<const DRW_Insert*>(
-                            live->second.first)->name!=insert->name
-                        ||!resolveInsertBlock(physicalName,
-                                               referencedBlockRecord))
-                        continue;
-                }
-                if (!observed.valueObserved || observed.modelUnavailable
-                    || !dxfMLineXdataEntityTypeMatches(sourceModel,entityType)
-                    || sourceModel->handle!=sourceHandle
-                    || sourceModel->parentHandle!=sourceOwner
-                    || live==liveTargets.end() || live->second.second!=1u
-                    || live->second.first==nullptr
-                    || live->second.first->parentHandle!=sourceOwner
-                    || rawTargetHandles.count(sourceHandle)!=0u) {
-                    return false;
-                }
-                if (!chargeNamedResourceBytes(retainedBytes,2u)
-                    || !result.emplace(sourceHandle,
-                        DxfMLineXdataEntitySource{
-                            live->second.first,sourceOwner,entityType,
-                            referencedBlockRecord,
-                            DxfMLineXdataEntitySection::Entities}).second)
-                    return false;
-            }
-        }
-        // A code-1005 XDATA reference may target an entity inside a BLOCK.
-        // ENTITIES has its own source/delivery facets; BLOCKS uses the
-        // separately captured child stream and structural membership audit.
-        // Admit single-record targets and explicitly audited POLYLINE
-        // compounds only after section, callback, membership and owner
-        // identities agree.
-        if (blockOriginReport(data).state==BlockOriginState::OriginsBound) {
-            const auto& blocks=data.m_tableDxfSource.blockSources;
-            for (const auto& item:blocks) {
-                if (!chargeWork(1u)) return false;
-                const auto& block=item.second;
-                if (!block.children || !block.delivery || !block.membership
-                    || !hasMatchedBlockMembership(data,item.first))
-                    continue;
-                if (!block.original || !block.effective || !block.footer
-                    || !block.recordModel || !block.recordRaw
-                    || block.original->handle!=item.first
-                    || block.effective->handle!=item.first
-                    || block.recordModel->handle==0u
-                    || block.original->parentHandle!=block.recordModel->handle
-                    || block.children->blockHandle!=item.first
-                    || block.delivery->blockHandle!=item.first
-                    || block.children->blockRecord!=block.recordModel->handle
-                    || block.delivery->blockRecord!=block.recordModel->handle
-                    || block.membership->children!=block.children
-                    || block.membership->delivery!=block.delivery
-                    || block.membership->container!=&data
-                    || !block.membership->complete)
-                    return false;
-                const auto liveBlockOrigin=liveBlocks.find(
-                    block.effective->handle);
-                if (liveBlockOrigin==liveBlocks.end()
-                    || liveBlockOrigin->second==nullptr
-                    || liveBlockOrigin->second->parentHandle
-                        !=block.recordModel->handle
-                    || liveBlockOrigin->second->name!=block.effective->name)
-                    continue;
-                const dx_ifaceBlock* liveBlock=liveBlockOrigin->second;
-                const auto& physical=*block.children;
-                const auto& manifest=*block.delivery;
-                for (std::size_t dispatchIndex=0u;
-                     dispatchIndex<block.membership->ranges.size();
-                     ++dispatchIndex) {
-                    if (!chargeWork(1u)) return false;
-                    const auto& range=block.membership->ranges[dispatchIndex];
-                    if (range.first>=range.next
-                        || range.next>physical.records.size()
-                        || range.next>block.membership->members.size())
-                        return false;
-                    const auto& record=physical.records[range.first];
-                    const auto entityType=record.name=="ATTDEF"?DRW::ATTDEF
-                        :record.name=="WIPEOUT"?DRW::WIPEOUT
-                        :record.name=="VIEWPORT"?DRW::VIEWPORT
-                        :record.name=="POLYLINE"?DRW::POLYLINE
-                        :record.name=="MPOLYGON"?DRW::MPOLYGON
-                        :record.name=="HATCH"?DRW::HATCH
-                        :record.name=="TOLERANCE"?DRW::TOLERANCE
-                        :record.name=="LEADER"?DRW::LEADER
-                        :record.name=="MTEXT"?DRW::MTEXT
-                        :record.name=="TEXT"?DRW::TEXT
-                        :record.name=="POINT"?DRW::POINT
-                        :record.name=="LWPOLYLINE"?DRW::LWPOLYLINE
-                        :record.name=="3DFACE"?DRW::E3DFACE
-                        :record.name=="LINE"?DRW::LINE
-                        :record.name=="3DLINE"?DRW::THREEDLINE
-                        :record.name=="MESH"?DRW::MESH
-                        :record.name=="CIRCLE"?DRW::CIRCLE
-                        :record.name=="ARC"?DRW::ARC
-                        :record.name=="ELLIPSE"?DRW::ELLIPSE
-                        :record.name=="SPLINE"?DRW::SPLINE
-                        :record.name=="HELIX"?DRW::HELIX
-                        :record.name=="INSERT"?DRW::INSERT
-                        :record.name=="RAY"?DRW::RAY
-                        :record.name=="XLINE"?DRW::XLINE
-                        :record.name=="TRACE"?DRW::DXF_TRACE
-                        :record.name=="SOLID"?DRW::SOLID:DRW::UNKNOWN;
-                    const char* recordName=
-                        dxfMLineXdataEntityRecordName(entityType);
-                    if (recordName==nullptr) continue;
-                    std::uint32_t candidateHandle=0u;
-                    if (!physicalHandle(record,5,candidateHandle)
-                        ||requiredBlockTargets.count(candidateHandle)==0u)
-                        continue;
-                    const bool compoundPolyline=entityType==DRW::POLYLINE;
-                    const bool pairedAttdef=entityType==DRW::ATTDEF;
-                    if ((!compoundPolyline
-                            &&!pairedAttdef
-                            &&range.next!=range.first+1u)
-                        || range.reason!=dx_block_membership::Reason::Matched
-                        || dispatchIndex>=manifest.dispatches.size()) {
-                        if (entityType==DRW::INSERT)
-                            continue;
-                        return false;
-                    }
-                    const auto& dispatch=manifest.dispatches[dispatchIndex];
-                    if (!sameSpan(dispatch.begin,record.marker)
-                        ||record.name!=recordName
-                        || (!compoundPolyline
-                            &&(record.endOrdinal!=dispatch.end.ordinal
-                                ||record.endOffset!=dispatch.end.beginOffset))
-                        || dispatch.events!=(pairedAttdef?2u:1u)
-                        || dispatch.firstEvent>=manifest.events.size()
-                        || (pairedAttdef
-                            &&dispatch.firstEvent+1u>=manifest.events.size())) {
-                        if (entityType==DRW::INSERT)
-                            continue;
-                        return false;
-                    }
-                    const auto& event=manifest.events[
-                        dispatch.firstEvent+(pairedAttdef?1u:0u)];
-                    const auto& member=block.membership->members[range.first];
-                    std::uint32_t sourceHandle=0u,sourceOwner=0u;
-                    if (!chargeWork(record.groups.size()))
-                        return false;
-                    if (!physicalHandle(record,5,sourceHandle)
-                        || !physicalHandle(record,330,sourceOwner)) {
-                        if (entityType==DRW::INSERT)
-                            continue;
-                        return false;
-                    }
-                    if (pairedAttdef) {
-                        const auto& sourceEvent=
-                            manifest.events[dispatch.firstEvent];
-                        if (sourceEvent.dispatch!=dispatchIndex
-                            ||sourceEvent.callback
-                                !=DRW_DxfBlockCallback::AttdefSource
-                            ||!sourceEvent.hasValue
-                            ||sourceEvent.entityType
-                                !=static_cast<std::int32_t>(DRW::ATTDEF)
-                            ||sourceEvent.handle!=candidateHandle
-                            ||sourceEvent.owner!=block.recordModel->handle)
-                            return false;
-                    }
-                    if (event.dispatch!=dispatchIndex || !event.hasValue
-                        || event.callback
-                            !=dxfMLineXdataBlockEntityCallback(entityType)
-                        || event.entityType!=static_cast<std::int32_t>(entityType)
-                        || event.handle!=sourceHandle || event.owner!=sourceOwner
-                        || sourceOwner!=block.recordModel->handle
-                        || member.reason!=dx_block_membership::Reason::Matched
-                        || member.role!=dx_block_membership::Role::Primary
-                        || member.ownerRole!=dx_block_membership::Owner::BlockRecord
-                        || member.dispatch!=dispatchIndex || member.self!=sourceHandle
-                        || member.owner!=sourceOwner) {
-                        if (entityType==DRW::INSERT)
-                            continue;
-                        return false;
-                    }
-                    const DRW_Entity* model=nullptr;
-                    for (const DRW_Entity* entity:liveBlock->ent) {
-                        if (!chargeWork(1u)) return false;
-                        if (entity==nullptr || entity->handle!=sourceHandle)
-                            continue;
-                        if (model!=nullptr) {model=nullptr;break;}
-                        model=entity;
-                        if (!dxfMLineXdataEntityTypeMatches(model,entityType)) {
-                            model=nullptr;break;
-                        }
-                    }
-                    // Candidate indexing is permissive: an absent, ambiguous
-                    // or unsupported typed child is omitted here. If an XDATA
-                    // edge names it, the later source-reference join fails
-                    // because no authenticated origin was produced.
-                    if (model==nullptr)
-                        continue;
-                    if (pairedAttdef) {
-                        const auto resource=data.m_tableDxfSource.resources.find(
-                            sourceHandle);
-                        if (resource==data.m_tableDxfSource.resources.end()
-                            ||resource->second.family
-                                !=dx_tableResourceFamily::AttributeDefinition
-                            ||!resource->second.attdefModel
-                            ||!resource->second.raw)
-                            continue;
-                        const auto equal=[&](const DRW_Variant& a,
-                                             const DRW_Variant& b) noexcept {
-                            return standardDwgVariantEqual(
-                                a, b, resource->second.raw->m_version);
-                        };
-                        const auto* typed=dynamic_cast<const DRW_Attdef*>(model);
-                        if (!typed
-                            ||!dxfAttdef::Decoder::sameModel(
-                                *typed,*resource->second.attdefModel,equal))
-                            continue;
-                        const dx_data::TableDxfSourceCapture::AttdefSourcePins
-                            pins{resource->second.attdefModel,
-                                resource->second.raw,
-                                resource->second.attdefOrigin,
-                                resource->second.attdefReadContext,
-                                resource->second.attdefState,
-                                resource->second.attdefContext};
-                        if (!attdefPairReady(data,pins,item.first))
-                            continue;
-                    }
-                    if (compoundPolyline) {
-                        const auto* polyline=
-                            dynamic_cast<const DRW_Polyline*>(model);
-                        if (!polyline||typeid(*polyline)!=typeid(DRW_Polyline)
-                            ||range.next-range.first
-                                !=polyline->vertlist.size()+2u
-                            ||physical.records[range.next-1u].name!="SEQEND")
-                            return false;
-                        for (std::size_t vertex=0u;
-                             vertex<polyline->vertlist.size();++vertex) {
-                            const auto& child=polyline->vertlist[vertex];
-                            const auto& childSource=
-                                physical.records[range.first+1u+vertex];
-                            const auto& childMember=
-                                block.membership->members[
-                                    range.first+1u+vertex];
-                            std::uint32_t childHandle=0u,childOwner=0u;
-                            if (!child||childSource.name!="VERTEX"
-                                ||!physicalHandle(childSource,5,childHandle)
-                                ||!physicalHandle(childSource,330,childOwner)
-                                ||child->handle!=childHandle
-                                ||child->parentHandle!=sourceHandle
-                                ||childOwner!=sourceHandle
-                                ||childMember.reason
-                                    !=dx_block_membership::Reason::Matched
-                                ||childMember.role
-                                    !=dx_block_membership::Role::Vertex
-                                ||childMember.dispatch!=dispatchIndex
-                                ||childMember.parent!=range.first
-                                ||childMember.self!=childHandle
-                                ||childMember.owner!=sourceHandle)
-                                return false;
-                        }
-                        const auto& footer=physical.records[range.next-1u];
-                        const auto& footerMember=
-                            block.membership->members[range.next-1u];
-                        std::uint32_t footerHandle=0u,footerOwner=0u;
-                        if (!polyline->seqEndEntity
-                            ||!physicalHandle(footer,5,footerHandle)
-                            ||!physicalHandle(footer,330,footerOwner)
-                            ||polyline->seqEndEntity->handle!=footerHandle
-                            ||polyline->seqEndEntity->parentHandle!=sourceHandle
-                            ||footerOwner!=sourceHandle
-                            ||footerMember.reason
-                                !=dx_block_membership::Reason::Matched
-                            ||footerMember.role
-                                !=dx_block_membership::Role::SequenceEnd
-                            ||footerMember.dispatch!=dispatchIndex
-                            ||footerMember.parent!=range.first
-                            ||footerMember.self!=footerHandle
-                            ||footerMember.owner!=sourceHandle)
-                            return false;
-                    }
-                    const auto live=liveTargets.find(sourceHandle);
-                    if (model==nullptr || model->parentHandle!=sourceOwner
-                        || live==liveTargets.end() || live->second.second!=1u
-                        || live->second.first!=model
-                        || live->second.first->parentHandle!=sourceOwner
-                        || rawTargetHandles.count(sourceHandle)!=0u)
-                        continue;
-                    std::uint32_t referencedBlockRecord=0u;
-                    if (entityType==DRW::INSERT) {
-                        const auto* insert=dynamic_cast<const DRW_Insert*>(model);
-                        std::string_view physicalName;unsigned nameCount=0u;
-                        bool invalidName=false;
-                        for (const DRW_Variant& field:record.groups) {
-                            if (field.code()!=2) continue;
-                            if (field.type()!=DRW_Variant::STRING
-                                ||!field.content.s||++nameCount!=1u) {
-                                invalidName=true;
-                                break;
-                            }
-                            physicalName=*field.content.s;
-                        }
-                        if (invalidName||!insert||nameCount!=1u
-                            ||physicalName!=insert->name
-                        ||dynamic_cast<const DRW_Insert*>(
-                            live->second.first)->name!=insert->name
-                            ||!resolveInsertBlock(physicalName,
-                                                   referencedBlockRecord))
-                            continue;
-                    }
-                    if (!chargeNamedResourceBytes(retainedBytes,2u)
-                        || !result.emplace(sourceHandle,
-                            DxfMLineXdataEntitySource{model,sourceOwner,
-                                entityType,referencedBlockRecord,
-                                DxfMLineXdataEntitySection::Blocks}).second)
-                        return false;
-                }
-            }
-        }
+        if (!collectDxfMLineXdataEntities(
+                data,requiredBlockTargets,liveTargets,liveBlocks,
+                rawTargetHandles,result,work,retainedBytes)) return false;
+        if (!collectDxfMLineXdataBlocks(
+                data,requiredBlockTargets,liveTargets,liveBlocks,
+                rawTargetHandles,result,work,retainedBytes)) return false;
         return true;
     } catch (...) {
         result.clear();work=0u;return false;

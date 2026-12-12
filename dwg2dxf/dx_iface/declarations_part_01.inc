@@ -1436,6 +1436,22 @@
         const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
         std::size_t& work, std::string_view name,
         std::uint32_t& blockRecordHandle) const;
+    bool collectDxfMLineXdataEntities(
+        const dx_data& data,
+        const std::unordered_set<std::uint32_t>& requiredBlockTargets,
+        const std::map<std::uint32_t,std::pair<const DRW_Entity*,std::size_t>>& liveTargets,
+        const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
+        const std::unordered_set<std::uint32_t>& rawTargetHandles,
+        std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
+        std::size_t& work, std::size_t& retainedBytes) const;
+    bool collectDxfMLineXdataBlocks(
+        const dx_data& data,
+        const std::unordered_set<std::uint32_t>& requiredBlockTargets,
+        const std::map<std::uint32_t,std::pair<const DRW_Entity*,std::size_t>>& liveTargets,
+        const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
+        const std::unordered_set<std::uint32_t>& rawTargetHandles,
+        std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
+        std::size_t& work, std::size_t& retainedBytes) const;
     bool collectDxfMLineXdataEntitySources(
         std::map<std::uint32_t,DxfMLineXdataEntitySource>&,
         std::size_t&,std::size_t&) const noexcept;
