@@ -1,3 +1,6 @@
+    void captureDxfResourceRawObject(const DRW_RawDxfObject&,const std::string_view&);
+    void captureDxfRenderingRawObject(const DRW_RawDxfObject&,const std::string_view&);
+    void captureDxfStructuralRawObject(const DRW_RawDxfObject&,const std::string_view&);
     struct DxfExportPreflightState {
         std::vector<std::uint32_t> spatialFilterDictionaryHandles;
         std::vector<std::uint32_t> spatialFilterXRecordHandles;

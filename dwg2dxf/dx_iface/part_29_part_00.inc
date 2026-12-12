@@ -101,94 +101,418 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
-void dx_iface::addRawDxfObject(const DRW_RawDxfObject& data) {
-    if (cData == nullptr)
+void dx_iface::captureDxfResourceRawObject(const DRW_RawDxfObject& data, const std::string_view& normalizedName) {
+    static constexpr std::array<const char*, 4> namedResourceTypes{
+        "SCALE", "DICTIONARYVAR", "MLINESTYLE", "MLEADERSTYLE"};
+    if (asciiIdentifierEquals(normalizedName, "SORTENTSTABLE")
+        || asciiIdentifierEquals(normalizedName, "TABLESTYLE")
+        || asciiIdentifierEquals(normalizedName, "CELLSTYLEMAP")) {
+        const bool isCellStyleMap =
+            asciiIdentifierEquals(normalizedName, "CELLSTYLEMAP");
+        if (isCellStyleMap
+            && cData->sourceFormat != dx_source_format::DXF) {
+            cData->rawSortTableStyleCaptureFailed = true;
+            return;
+        }
+        const std::size_t retainedCopies = isCellStyleMap ? 2u : 1u;
+        if (cData->rawSortTableStyleCaptureFailed)
+            return;
+        if (cData->rawSortTableStyleRetainedRecords
+                > kMaxAdapterRawSortTableStyleRecords
+            || retainedCopies > kMaxAdapterRawSortTableStyleRecords
+                    - cData->rawSortTableStyleRetainedRecords
+            || cData->rawSortTableStyleRawGroups
+                > kMaxAdapterRawSortTableStyleGroups
+            || data.groups.size()
+                > (kMaxAdapterRawSortTableStyleGroups
+                   - cData->rawSortTableStyleRawGroups) / retainedCopies) {
+            cData->rawSortTableStyleCaptureFailed = true;
+            return;
+        }
+        std::size_t estimatedBytes = 0;
+        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
+            || cData->rawSortTableStyleRetainedBytes
+                > kMaxAdapterRawSortTableStyleRetainedBytes
+            || estimatedBytes
+                > (kMaxAdapterRawSortTableStyleRetainedBytes
+                   - cData->rawSortTableStyleRetainedBytes)
+                    / retainedCopies) {
+            cData->rawSortTableStyleCaptureFailed = true;
+            return;
+        }
+        bool rawRecordPushed = false;
+        try {
+            if (asciiIdentifierEquals(normalizedName, "SORTENTSTABLE"))
+                cData->rawSortEntsTables.push_back(data);
+            else if (asciiIdentifierEquals(normalizedName, "TABLESTYLE"))
+                cData->rawTableStyles.push_back(data);
+            else {
+                cData->rawCellStyleMaps.push_back(data);
+                rawRecordPushed = true;
+                cData->m_rawCellStyleMapDxfBaselines.push_back(data);
+            }
+        } catch (...) {
+            cData->rawSortTableStyleCaptureFailed = true;
+            if (rawRecordPushed)
+                cData->rawCellStyleMaps.pop_back();
+            return;
+        }
+        cData->rawSortTableStyleRetainedRecords += retainedCopies;
+        cData->rawSortTableStyleRawGroups +=
+            data.groups.size() * retainedCopies;
+        cData->rawSortTableStyleRetainedBytes +=
+            estimatedBytes * retainedCopies;
         return;
-    if (data.name == "SUNSTUDY") {
-        std::size_t bytes = 0u;
-        if (cData->sunStudyCaptureFailed || cData->importGeneration == 0u
-            || (cData->m_sunStudyRawGeneration != 0u
-                && cData->m_sunStudyRawGeneration != cData->importGeneration)
-            || cData->rawSunStudies.size() >= SunStudyCaptureMaxRecords
-            || !estimateRawDxfObjectListNodeBytes(data, bytes)
-            || bytes > SunStudyCaptureMaxRetainedBytes / 2u
-            || cData->sunStudyRetainedBytes > SunStudyCaptureMaxRetainedBytes
-            || bytes * 2u > SunStudyCaptureMaxRetainedBytes - cData->sunStudyRetainedBytes) {
-            cData->sunStudyCaptureFailed = true;
+    }
+    const bool isField = asciiIdentifierEquals(normalizedName, "FIELD")
+        || asciiIdentifierEquals(normalizedName, "ACDBFIELD")
+        || asciiIdentifierEquals(normalizedName, "ACAD_FIELD");
+    const bool isFieldList =
+        asciiIdentifierEquals(normalizedName, "FIELDLIST")
+        || asciiIdentifierEquals(normalizedName, "ACDBFIELDLIST");
+    if (isField || isFieldList) {
+        dx_fieldCarrierImportReceipt& receipt = cData->fieldCarrierImport;
+        const bool trackedImport = cData->sourceFormat == dx_source_format::DXF
+            && cData->importGeneration != 0u
+            && receipt.generation == cData->importGeneration;
+        const auto reject = [&](bool resourceLimit) {
+            cData->rawFieldCarrierCaptureFailed = true;
+            if (trackedImport || cData->sourceFormat == dx_source_format::DXF) {
+                receipt.resourceLimitExceeded =
+                    receipt.resourceLimitExceeded || resourceLimit;
+                receipt.captureFailed = receipt.captureFailed || !resourceLimit;
+            }
+        };
+        if (cData->sourceFormat == dx_source_format::DWG
+            || (cData->sourceFormat == dx_source_format::DXF
+                && cData->importGeneration != 0u && !trackedImport)) {
+            reject(false);
+            return;
+        }
+        if (cData->rawFieldCarrierCaptureFailed) {
+            if (trackedImport)
+                receipt.captureFailed = true;
+            return;
+        }
+        if (trackedImport
+            && receipt.rawCallbacks >= kMaxAdapterFieldCarrierRawRecords) {
+            reject(true);
+            return;
+        }
+        if (cData->rawFieldCarrierRetainedRecords
+            >= kMaxAdapterFieldCarrierRawRecords) {
+            reject(true);
+            return;
+        }
+        if (trackedImport)
+            ++receipt.rawCallbacks;
+        if (cData->rawFieldCarrierRawGroups
+                > kMaxAdapterFieldCarrierRawGroups
+            || data.groups.size() > kMaxAdapterFieldCarrierRawGroups
+                                      - cData->rawFieldCarrierRawGroups) {
+            reject(true);
+            return;
+        }
+        std::size_t estimatedBytes = 0;
+        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
+            || cData->rawFieldCarrierRetainedBytes
+                > kMaxAdapterFieldCarrierRawRetainedBytes
+            || estimatedBytes > kMaxAdapterFieldCarrierRawRetainedBytes
+                                   - cData->rawFieldCarrierRetainedBytes) {
+            reject(true);
             return;
         }
         try {
-            cData->rawSunStudies.push_back(data);
-            try { cData->m_sunStudyRawBaselines.push_back(data); }
-            catch (...) { cData->rawSunStudies.pop_back(); throw; }
-            cData->m_sunStudyRawGeneration = cData->importGeneration;
-            cData->sunStudyRetainedBytes += bytes * 2u;
-        } catch (...) { cData->sunStudyCaptureFailed = true; }
+            if (isField)
+                cData->rawFields.push_back(data);
+            else
+                cData->rawFieldLists.push_back(data);
+            ++cData->rawFieldCarrierRetainedRecords;
+            cData->rawFieldCarrierRawGroups += data.groups.size();
+            cData->rawFieldCarrierRetainedBytes += estimatedBytes;
+            if (trackedImport) {
+                receipt.rawGroupCount += data.groups.size();
+                receipt.retainedBytes += estimatedBytes;
+            }
+        } catch (...) {
+            reject(false);
+        }
         return;
     }
-    const std::string_view normalizedName(data.name);
-    if (asciiIdentifierEquals(normalizedName, "DBCOLOR")
-        && cData->sourceFormat == dx_source_format::DXF) {
-        if (cData->dxfDbColorRawCaptureFailed
-            || cData->importGeneration == 0u
-            || cData->dxfDbColorRawRetainedRecords
-                >= kMaxAdapterDbColorRawRecords
-            || cData->dxfDbColorRawRetainedGroups
-                > kMaxAdapterDbColorRawGroups
-            || data.groups.size() > kMaxAdapterDbColorRawGroups
-                - cData->dxfDbColorRawRetainedGroups) {
-            cData->dxfDbColorRawCaptureFailed = true;
+    if (std::any_of(namedResourceTypes.begin(), namedResourceTypes.end(),
+            [normalizedName](const char* type) {
+                return asciiIdentifierEquals(normalizedName, type);
+            })) {
+        dx_namedResourceImportReceipt& receipt = cData->namedResourceImport;
+        const bool trackedImport =
+            cData->sourceFormat == dx_source_format::DXF
+            && cData->importGeneration != 0u
+            && receipt.generation == cData->importGeneration;
+        const auto reject = [&](bool resourceLimit) {
+            cData->rawNamedResourceCaptureFailed = true;
+            if (trackedImport || cData->sourceFormat == dx_source_format::DXF) {
+                receipt.resourceLimitExceeded =
+                    receipt.resourceLimitExceeded || resourceLimit;
+                receipt.captureFailed =
+                    receipt.captureFailed || !resourceLimit;
+            }
+        };
+        if (cData->sourceFormat == dx_source_format::DWG
+            || (cData->sourceFormat == dx_source_format::DXF
+                && cData->importGeneration != 0u && !trackedImport)) {
+            reject(false);
+            return;
+        }
+        if (cData->rawNamedResourceCaptureFailed) {
+            if (trackedImport)
+                receipt.captureFailed = true;
+            return;
+        }
+        if ((trackedImport
+                && receipt.rawCallbacks
+                    >= kMaxAdapterRawNamedResourceRecords)
+            || cData->rawNamedResourceRetainedRecords
+                >= kMaxAdapterRawNamedResourceRecords) {
+            reject(true);
+            return;
+        }
+        if (cData->rawNamedResourceRawGroups
+                > kMaxAdapterRawNamedResourceGroups
+            || data.groups.size() > kMaxAdapterRawNamedResourceGroups
+                                      - cData->rawNamedResourceRawGroups) {
+            reject(true);
             return;
         }
         std::size_t estimatedBytes = 0u;
         if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || cData->dxfDbColorRawRetainedBytes
-                > kMaxAdapterDbColorRawRetainedBytes
-            || cData->dxfDbColorRawRetainedBytes
-                > kMaxAdapterDbColorRawRetainedBytes
-                    - 8u * sizeof(void*)
-            || estimatedBytes
-                > (kMaxAdapterDbColorRawRetainedBytes
-                   - cData->dxfDbColorRawRetainedBytes
-                   - 8u * sizeof(void*)) / 2u) {
-            cData->dxfDbColorRawCaptureFailed = true;
+            || cData->rawNamedResourceRetainedBytes
+                > kMaxAdapterRawNamedResourceRetainedBytes
+            || estimatedBytes > kMaxAdapterRawNamedResourceRetainedBytes
+                                   - cData->rawNamedResourceRetainedBytes) {
+            reject(true);
             return;
         }
-        const dx_data::DwgDbColorKey key{
-            cData->importGeneration, data.handle};
-        bool rawInserted = false;
+        const bool captureBaseline = trackedImport && cData->importGeneration == 1u
+            && data.m_version >= DRW::AC1014
+            && (asciiIdentifierEquals(normalizedName, "DICTIONARYVAR")
+                || asciiIdentifierEquals(normalizedName, "SCALE")
+                || asciiIdentifierEquals(normalizedName, "MLINESTYLE")
+                || asciiIdentifierEquals(normalizedName, "MLEADERSTYLE"));
+        auto& bodyBaselines = asciiIdentifierEquals(normalizedName, "SCALE")
+            ? cData->m_scaleBodyBaselines : asciiIdentifierEquals(normalizedName, "MLINESTYLE")
+                ? cData->m_mlineStyleBodyBaselines : asciiIdentifierEquals(normalizedName, "MLEADERSTYLE")
+                    ? cData->m_mleaderStyleBodyBaselines : cData->m_dictionaryVarBodyBaselines;
+        dxfRW::DxfReadContext sourceContext;
+        if (captureBaseline && (!cData->m_tableDxfSource.entitiesReadInput
+            || !cData->m_tableDxfSource.entitiesReadInput->getDxfReadContext(sourceContext)
+            || sourceContext.sourceVersion != data.m_version
+            || sourceContext.binary == data.hasRawValues || sourceContext.codecCodePage.size() > 128u)) {
+            reject(false);
+            return;
+        }
+        const std::size_t baselineOverhead = 8u * sizeof(void*)
+            + sizeof(dx_data::NamedResourceBodyBaseline) - sizeof(DRW_RawDxfObject)
+            + sourceContext.codecCodePage.size();
+        if (captureBaseline
+            && (cData->m_namedResourceBaselineBytes > kMaxAdapterRawNamedResourceRetainedBytes
+                || kMaxAdapterRawNamedResourceRetainedBytes - cData->m_namedResourceBaselineBytes < baselineOverhead
+                || estimatedBytes > kMaxAdapterRawNamedResourceRetainedBytes
+                    - cData->m_namedResourceBaselineBytes - baselineOverhead)) {
+            reject(true);
+            return;
+        }
         try {
-            if (cData->dxfDbColorRawObjects.count(key) != 0u
-                || cData->m_dxfDbColorRawBaselines.count(key) != 0u) {
-                cData->dxfDbColorRawCaptureFailed = true;
-                return;
+            bool inserted = false;
+            if (captureBaseline) {
+                inserted = bodyBaselines.emplace(data.handle,
+                    std::make_shared<const dx_data::NamedResourceBodyBaseline>(data,sourceContext)).second;
+                if (!inserted) { reject(false); return; }
             }
-            rawInserted = cData->dxfDbColorRawObjects.emplace(
-                key, data).second;
-            if (!rawInserted
-                || !cData->m_dxfDbColorRawBaselines.emplace(
-                    key, data).second) {
-                if (rawInserted)
-                    cData->dxfDbColorRawObjects.erase(key);
-                cData->dxfDbColorRawCaptureFailed = true;
-                return;
+            try { cData->rawNamedResourceObjects.push_back(data); }
+            catch (...) {
+                if (inserted) bodyBaselines.erase(data.handle);
+                throw;
             }
-            ++cData->dxfDbColorRawRetainedRecords;
-            cData->dxfDbColorRawRetainedGroups += data.groups.size();
-            cData->dxfDbColorRawRetainedBytes +=
-                2u * estimatedBytes + 8u * sizeof(void*);
+            if (inserted) cData->m_namedResourceBaselineBytes += estimatedBytes + baselineOverhead;
+            ++cData->rawNamedResourceRetainedRecords;
+            cData->rawNamedResourceRawGroups += data.groups.size();
+            cData->rawNamedResourceRetainedBytes += estimatedBytes;
+            if (trackedImport) {
+                ++receipt.rawCallbacks;
+                receipt.rawGroupCount += data.groups.size();
+                receipt.retainedBytes += estimatedBytes;
+            }
         } catch (...) {
-            cData->dxfDbColorRawObjects.erase(key);
-            cData->m_dxfDbColorRawBaselines.erase(key);
-            cData->dxfDbColorRawCaptureFailed = true;
+            reject(false);
         }
         return;
     }
-    retainTableResourceSource(data);
-    observeResourceOrigin(nullptr,&data);
-    observePlotStyleSource(nullptr,&data);
-    observeRenderingInput(nullptr,&data);
-    if (retainTableSourceRaw(data)) return;
+}
+
+void dx_iface::captureDxfRenderingRawObject(const DRW_RawDxfObject& data, const std::string_view& normalizedName) {
+    if (asciiIdentifierEquals(normalizedName, "MATERIAL")) {
+        dx_materialImportReceipt& receipt = cData->materialImport;
+        if(receipt.captureFailed||receipt.resourceLimitExceeded)return;
+        if (receipt.generation != cData->importGeneration
+            || cData->sourceFormat != dx_source_format::DXF) {
+            receipt.captureFailed = true;
+            return;
+        }
+        if (receipt.rawCallbacks >= kMaxAdapterMaterialRecords) {
+            receipt.resourceLimitExceeded = true;
+            return;
+        }
+        ++receipt.rawCallbacks;
+        if (receipt.rawGroupCount > kMaxAdapterMaterialRawGroups
+            || data.groups.size()
+            > kMaxAdapterMaterialRawGroups - receipt.rawGroupCount) {
+            receipt.resourceLimitExceeded = true;
+            return;
+        }
+        receipt.rawGroupCount += data.groups.size();
+        std::size_t estimatedBytes = 0;
+        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
+            || receipt.retainedBytes > kMaxAdapterMaterialRetainedBytes
+            || kMaxAdapterMaterialRetainedBytes-receipt.retainedBytes < 8u*sizeof(void*)
+            || estimatedBytes > (kMaxAdapterMaterialRetainedBytes
+                                   - receipt.retainedBytes-8u*sizeof(void*)) / 2u
+            || cData->m_materialRawRetainedBytes > kMaxAdapterMaterialRetainedBytes
+            || kMaxAdapterMaterialRetainedBytes-cData->m_materialRawRetainedBytes < 8u*sizeof(void*)
+            || estimatedBytes > (kMaxAdapterMaterialRetainedBytes
+                                   - cData->m_materialRawRetainedBytes-8u*sizeof(void*)) / 2u) {
+            receipt.resourceLimitExceeded = true;
+            return;
+        }
+        try {
+            bool inserted=false;
+            if(cData->importGeneration==1u&&!cData->m_materialBodyBaselines.count(data.handle))
+                inserted=cData->m_materialBodyBaselines.emplace(data.handle,
+                    std::make_shared<const DRW_RawDxfObject>(data)).second;
+            try {cData->rawMaterialObjects.push_back(data);}
+            catch (...) {if(inserted)cData->m_materialBodyBaselines.erase(data.handle);throw;}
+            receipt.retainedBytes += 2u*estimatedBytes+8u*sizeof(void*);
+            cData->m_materialRawRetainedBytes += 2u*estimatedBytes+8u*sizeof(void*);
+        } catch (...) {
+            receipt.captureFailed = true;
+        }
+        return;
+    }
+    if (asciiIdentifierEquals(normalizedName, "DETAILVIEWSTYLE")
+        || asciiIdentifierEquals(normalizedName, "ACDBDETAILVIEWSTYLE")
+        || asciiIdentifierEquals(normalizedName, "SECTIONVIEWSTYLE")
+        || asciiIdentifierEquals(normalizedName, "ACDBSECTIONVIEWSTYLE")) {
+        dx_modelDocViewStyleImportReceipt& receipt =
+            cData->modelDocViewStyleImport;
+        if (receipt.generation != cData->importGeneration
+            || cData->sourceFormat != dx_source_format::DXF) {
+            receipt.captureFailed = true;
+            return;
+        }
+        if (receipt.rawCallbacks >= kMaxAdapterModelDocViewStyleRecords) {
+            receipt.resourceLimitExceeded = true;
+            return;
+        }
+        ++receipt.rawCallbacks;
+        if (data.groups.size()
+            > kMaxAdapterModelDocViewStyleRawGroups - receipt.rawGroupCount) {
+            receipt.resourceLimitExceeded = true;
+            return;
+        }
+        receipt.rawGroupCount += data.groups.size();
+        std::size_t estimatedBytes = 0;
+        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
+            || receipt.retainedBytes
+                > kMaxAdapterModelDocViewStyleRetainedBytes
+            || estimatedBytes > kMaxAdapterModelDocViewStyleRetainedBytes
+                                   - receipt.retainedBytes) {
+            receipt.resourceLimitExceeded = true;
+            return;
+        }
+        try {
+            if (asciiIdentifierEquals(normalizedName, "DETAILVIEWSTYLE")
+                || asciiIdentifierEquals(normalizedName,
+                                         "ACDBDETAILVIEWSTYLE"))
+                cData->rawDetailViewStyles.push_back(data);
+            else
+                cData->rawSectionViewStyles.push_back(data);
+            receipt.retainedBytes += estimatedBytes;
+        } catch (...) {
+            receipt.captureFailed = true;
+        }
+        return;
+    }
+    static constexpr std::array<const char*, 12> renderSettingsTypes{
+        "RENDERSETTINGS", "ACDBRENDERSETTINGS",
+        "RENDERGLOBAL", "ACDBRENDERGLOBAL",
+        "RENDERENVIRONMENT", "ACDBRENDERENVIRONMENT",
+        "RENDERENTRY", "ACDBRENDERENTRY",
+        "RAPIDRTRENDERSETTINGS", "ACDBRAPIDRTRENDERSETTINGS",
+        "MENTALRAYRENDERSETTINGS", "ACDBMENTALRAYRENDERSETTINGS"};
+    static constexpr std::array<const char*, 12> backgroundTypes{
+        "SOLIDBACKGROUND", "SOLID_BACKGROUND",
+        "GRADIENTBACKGROUND", "GRADIENT_BACKGROUND",
+        "GROUNDPLANEBACKGROUND", "GROUND_PLANE_BACKGROUND",
+        "IMAGEBACKGROUND", "IMAGE_BACKGROUND",
+        "IBLBACKGROUND", "IBL_BACKGROUND",
+        "SKYLIGHTBACKGROUND", "SKYLIGHT_BACKGROUND"};
+    static constexpr std::array<const char*, 2> sunTypes{"SUN", "ACDBSUN"};
+    const bool isRenderSettings = std::any_of(
+        renderSettingsTypes.begin(), renderSettingsTypes.end(),
+        [normalizedName](const char* type) {
+            return asciiIdentifierEquals(normalizedName, type);
+        });
+    const bool isBackground = std::any_of(
+        backgroundTypes.begin(), backgroundTypes.end(),
+        [normalizedName](const char* type) {
+            return asciiIdentifierEquals(normalizedName, type);
+        });
+    const bool isSun = std::any_of(
+        sunTypes.begin(), sunTypes.end(),
+        [normalizedName](const char* type) {
+            return asciiIdentifierEquals(normalizedName, type);
+        });
+    if (isRenderSettings || isBackground || isSun) {
+        if (cData->rawRenderCompanionCaptureFailed)
+            return;
+        if (cData->rawRenderCompanionRetainedRecords
+                >= kMaxAdapterRawRenderCompanionRecords
+            || cData->rawRenderCompanionRawGroups
+                > kMaxAdapterRawRenderCompanionGroups
+            || data.groups.size()
+                > kMaxAdapterRawRenderCompanionGroups
+                    - cData->rawRenderCompanionRawGroups) {
+            cData->rawRenderCompanionCaptureFailed = true;
+            return;
+        }
+        std::size_t estimatedBytes = 0;
+        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
+            || cData->rawRenderCompanionRetainedBytes
+                > kMaxAdapterRawRenderCompanionRetainedBytes
+            || estimatedBytes
+                > kMaxAdapterRawRenderCompanionRetainedBytes
+                    - cData->rawRenderCompanionRetainedBytes) {
+            cData->rawRenderCompanionCaptureFailed = true;
+            return;
+        }
+        try {
+            if (isRenderSettings)
+                cData->rawRenderSettingsObjects.push_back(data);
+            else if (isBackground)
+                cData->rawBackgroundObjects.push_back(data);
+            else
+                cData->rawSunObjects.push_back(data);
+            ++cData->rawRenderCompanionRetainedRecords;
+            cData->rawRenderCompanionRawGroups += data.groups.size();
+            cData->rawRenderCompanionRetainedBytes += estimatedBytes;
+        } catch (...) {
+            cData->rawRenderCompanionCaptureFailed = true;
+        }
+        return;
+    }
+    captureDxfResourceRawObject(data, normalizedName);
+}
+
+void dx_iface::captureDxfStructuralRawObject(const DRW_RawDxfObject& data, const std::string_view& normalizedName) {
     const bool sectionManagerRecord =
         asciiIdentifierEquals(normalizedName, "SECTIONMANAGER");
     const bool sectionSettingsRecord =
@@ -498,410 +822,98 @@ void dx_iface::addRawDxfObject(const DRW_RawDxfObject& data) {
         }
         return;
     }
-    if (asciiIdentifierEquals(normalizedName, "MATERIAL")) {
-        dx_materialImportReceipt& receipt = cData->materialImport;
-        if(receipt.captureFailed||receipt.resourceLimitExceeded)return;
-        if (receipt.generation != cData->importGeneration
-            || cData->sourceFormat != dx_source_format::DXF) {
-            receipt.captureFailed = true;
-            return;
-        }
-        if (receipt.rawCallbacks >= kMaxAdapterMaterialRecords) {
-            receipt.resourceLimitExceeded = true;
-            return;
-        }
-        ++receipt.rawCallbacks;
-        if (receipt.rawGroupCount > kMaxAdapterMaterialRawGroups
-            || data.groups.size()
-            > kMaxAdapterMaterialRawGroups - receipt.rawGroupCount) {
-            receipt.resourceLimitExceeded = true;
-            return;
-        }
-        receipt.rawGroupCount += data.groups.size();
-        std::size_t estimatedBytes = 0;
-        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || receipt.retainedBytes > kMaxAdapterMaterialRetainedBytes
-            || kMaxAdapterMaterialRetainedBytes-receipt.retainedBytes < 8u*sizeof(void*)
-            || estimatedBytes > (kMaxAdapterMaterialRetainedBytes
-                                   - receipt.retainedBytes-8u*sizeof(void*)) / 2u
-            || cData->m_materialRawRetainedBytes > kMaxAdapterMaterialRetainedBytes
-            || kMaxAdapterMaterialRetainedBytes-cData->m_materialRawRetainedBytes < 8u*sizeof(void*)
-            || estimatedBytes > (kMaxAdapterMaterialRetainedBytes
-                                   - cData->m_materialRawRetainedBytes-8u*sizeof(void*)) / 2u) {
-            receipt.resourceLimitExceeded = true;
+    captureDxfRenderingRawObject(data, normalizedName);
+}
+
+void dx_iface::addRawDxfObject(const DRW_RawDxfObject& data) {
+    if (cData == nullptr)
+        return;
+    if (data.name == "SUNSTUDY") {
+        std::size_t bytes = 0u;
+        if (cData->sunStudyCaptureFailed || cData->importGeneration == 0u
+            || (cData->m_sunStudyRawGeneration != 0u
+                && cData->m_sunStudyRawGeneration != cData->importGeneration)
+            || cData->rawSunStudies.size() >= SunStudyCaptureMaxRecords
+            || !estimateRawDxfObjectListNodeBytes(data, bytes)
+            || bytes > SunStudyCaptureMaxRetainedBytes / 2u
+            || cData->sunStudyRetainedBytes > SunStudyCaptureMaxRetainedBytes
+            || bytes * 2u > SunStudyCaptureMaxRetainedBytes - cData->sunStudyRetainedBytes) {
+            cData->sunStudyCaptureFailed = true;
             return;
         }
         try {
-            bool inserted=false;
-            if(cData->importGeneration==1u&&!cData->m_materialBodyBaselines.count(data.handle))
-                inserted=cData->m_materialBodyBaselines.emplace(data.handle,
-                    std::make_shared<const DRW_RawDxfObject>(data)).second;
-            try {cData->rawMaterialObjects.push_back(data);}
-            catch (...) {if(inserted)cData->m_materialBodyBaselines.erase(data.handle);throw;}
-            receipt.retainedBytes += 2u*estimatedBytes+8u*sizeof(void*);
-            cData->m_materialRawRetainedBytes += 2u*estimatedBytes+8u*sizeof(void*);
-        } catch (...) {
-            receipt.captureFailed = true;
-        }
+            cData->rawSunStudies.push_back(data);
+            try { cData->m_sunStudyRawBaselines.push_back(data); }
+            catch (...) { cData->rawSunStudies.pop_back(); throw; }
+            cData->m_sunStudyRawGeneration = cData->importGeneration;
+            cData->sunStudyRetainedBytes += bytes * 2u;
+        } catch (...) { cData->sunStudyCaptureFailed = true; }
         return;
     }
-    if (asciiIdentifierEquals(normalizedName, "DETAILVIEWSTYLE")
-        || asciiIdentifierEquals(normalizedName, "ACDBDETAILVIEWSTYLE")
-        || asciiIdentifierEquals(normalizedName, "SECTIONVIEWSTYLE")
-        || asciiIdentifierEquals(normalizedName, "ACDBSECTIONVIEWSTYLE")) {
-        dx_modelDocViewStyleImportReceipt& receipt =
-            cData->modelDocViewStyleImport;
-        if (receipt.generation != cData->importGeneration
-            || cData->sourceFormat != dx_source_format::DXF) {
-            receipt.captureFailed = true;
-            return;
-        }
-        if (receipt.rawCallbacks >= kMaxAdapterModelDocViewStyleRecords) {
-            receipt.resourceLimitExceeded = true;
-            return;
-        }
-        ++receipt.rawCallbacks;
-        if (data.groups.size()
-            > kMaxAdapterModelDocViewStyleRawGroups - receipt.rawGroupCount) {
-            receipt.resourceLimitExceeded = true;
-            return;
-        }
-        receipt.rawGroupCount += data.groups.size();
-        std::size_t estimatedBytes = 0;
-        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || receipt.retainedBytes
-                > kMaxAdapterModelDocViewStyleRetainedBytes
-            || estimatedBytes > kMaxAdapterModelDocViewStyleRetainedBytes
-                                   - receipt.retainedBytes) {
-            receipt.resourceLimitExceeded = true;
-            return;
-        }
-        try {
-            if (asciiIdentifierEquals(normalizedName, "DETAILVIEWSTYLE")
-                || asciiIdentifierEquals(normalizedName,
-                                         "ACDBDETAILVIEWSTYLE"))
-                cData->rawDetailViewStyles.push_back(data);
-            else
-                cData->rawSectionViewStyles.push_back(data);
-            receipt.retainedBytes += estimatedBytes;
-        } catch (...) {
-            receipt.captureFailed = true;
-        }
-        return;
-    }
-    static constexpr std::array<const char*, 12> renderSettingsTypes{
-        "RENDERSETTINGS", "ACDBRENDERSETTINGS",
-        "RENDERGLOBAL", "ACDBRENDERGLOBAL",
-        "RENDERENVIRONMENT", "ACDBRENDERENVIRONMENT",
-        "RENDERENTRY", "ACDBRENDERENTRY",
-        "RAPIDRTRENDERSETTINGS", "ACDBRAPIDRTRENDERSETTINGS",
-        "MENTALRAYRENDERSETTINGS", "ACDBMENTALRAYRENDERSETTINGS"};
-    static constexpr std::array<const char*, 12> backgroundTypes{
-        "SOLIDBACKGROUND", "SOLID_BACKGROUND",
-        "GRADIENTBACKGROUND", "GRADIENT_BACKGROUND",
-        "GROUNDPLANEBACKGROUND", "GROUND_PLANE_BACKGROUND",
-        "IMAGEBACKGROUND", "IMAGE_BACKGROUND",
-        "IBLBACKGROUND", "IBL_BACKGROUND",
-        "SKYLIGHTBACKGROUND", "SKYLIGHT_BACKGROUND"};
-    static constexpr std::array<const char*, 2> sunTypes{"SUN", "ACDBSUN"};
-    const bool isRenderSettings = std::any_of(
-        renderSettingsTypes.begin(), renderSettingsTypes.end(),
-        [normalizedName](const char* type) {
-            return asciiIdentifierEquals(normalizedName, type);
-        });
-    const bool isBackground = std::any_of(
-        backgroundTypes.begin(), backgroundTypes.end(),
-        [normalizedName](const char* type) {
-            return asciiIdentifierEquals(normalizedName, type);
-        });
-    const bool isSun = std::any_of(
-        sunTypes.begin(), sunTypes.end(),
-        [normalizedName](const char* type) {
-            return asciiIdentifierEquals(normalizedName, type);
-        });
-    if (isRenderSettings || isBackground || isSun) {
-        if (cData->rawRenderCompanionCaptureFailed)
-            return;
-        if (cData->rawRenderCompanionRetainedRecords
-                >= kMaxAdapterRawRenderCompanionRecords
-            || cData->rawRenderCompanionRawGroups
-                > kMaxAdapterRawRenderCompanionGroups
-            || data.groups.size()
-                > kMaxAdapterRawRenderCompanionGroups
-                    - cData->rawRenderCompanionRawGroups) {
-            cData->rawRenderCompanionCaptureFailed = true;
-            return;
-        }
-        std::size_t estimatedBytes = 0;
-        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || cData->rawRenderCompanionRetainedBytes
-                > kMaxAdapterRawRenderCompanionRetainedBytes
-            || estimatedBytes
-                > kMaxAdapterRawRenderCompanionRetainedBytes
-                    - cData->rawRenderCompanionRetainedBytes) {
-            cData->rawRenderCompanionCaptureFailed = true;
-            return;
-        }
-        try {
-            if (isRenderSettings)
-                cData->rawRenderSettingsObjects.push_back(data);
-            else if (isBackground)
-                cData->rawBackgroundObjects.push_back(data);
-            else
-                cData->rawSunObjects.push_back(data);
-            ++cData->rawRenderCompanionRetainedRecords;
-            cData->rawRenderCompanionRawGroups += data.groups.size();
-            cData->rawRenderCompanionRetainedBytes += estimatedBytes;
-        } catch (...) {
-            cData->rawRenderCompanionCaptureFailed = true;
-        }
-        return;
-    }
-    static constexpr std::array<const char*, 4> namedResourceTypes{
-        "SCALE", "DICTIONARYVAR", "MLINESTYLE", "MLEADERSTYLE"};
-    if (asciiIdentifierEquals(normalizedName, "SORTENTSTABLE")
-        || asciiIdentifierEquals(normalizedName, "TABLESTYLE")
-        || asciiIdentifierEquals(normalizedName, "CELLSTYLEMAP")) {
-        const bool isCellStyleMap =
-            asciiIdentifierEquals(normalizedName, "CELLSTYLEMAP");
-        if (isCellStyleMap
-            && cData->sourceFormat != dx_source_format::DXF) {
-            cData->rawSortTableStyleCaptureFailed = true;
-            return;
-        }
-        const std::size_t retainedCopies = isCellStyleMap ? 2u : 1u;
-        if (cData->rawSortTableStyleCaptureFailed)
-            return;
-        if (cData->rawSortTableStyleRetainedRecords
-                > kMaxAdapterRawSortTableStyleRecords
-            || retainedCopies > kMaxAdapterRawSortTableStyleRecords
-                    - cData->rawSortTableStyleRetainedRecords
-            || cData->rawSortTableStyleRawGroups
-                > kMaxAdapterRawSortTableStyleGroups
-            || data.groups.size()
-                > (kMaxAdapterRawSortTableStyleGroups
-                   - cData->rawSortTableStyleRawGroups) / retainedCopies) {
-            cData->rawSortTableStyleCaptureFailed = true;
-            return;
-        }
-        std::size_t estimatedBytes = 0;
-        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || cData->rawSortTableStyleRetainedBytes
-                > kMaxAdapterRawSortTableStyleRetainedBytes
-            || estimatedBytes
-                > (kMaxAdapterRawSortTableStyleRetainedBytes
-                   - cData->rawSortTableStyleRetainedBytes)
-                    / retainedCopies) {
-            cData->rawSortTableStyleCaptureFailed = true;
-            return;
-        }
-        bool rawRecordPushed = false;
-        try {
-            if (asciiIdentifierEquals(normalizedName, "SORTENTSTABLE"))
-                cData->rawSortEntsTables.push_back(data);
-            else if (asciiIdentifierEquals(normalizedName, "TABLESTYLE"))
-                cData->rawTableStyles.push_back(data);
-            else {
-                cData->rawCellStyleMaps.push_back(data);
-                rawRecordPushed = true;
-                cData->m_rawCellStyleMapDxfBaselines.push_back(data);
-            }
-        } catch (...) {
-            cData->rawSortTableStyleCaptureFailed = true;
-            if (rawRecordPushed)
-                cData->rawCellStyleMaps.pop_back();
-            return;
-        }
-        cData->rawSortTableStyleRetainedRecords += retainedCopies;
-        cData->rawSortTableStyleRawGroups +=
-            data.groups.size() * retainedCopies;
-        cData->rawSortTableStyleRetainedBytes +=
-            estimatedBytes * retainedCopies;
-        return;
-    }
-    const bool isField = asciiIdentifierEquals(normalizedName, "FIELD")
-        || asciiIdentifierEquals(normalizedName, "ACDBFIELD")
-        || asciiIdentifierEquals(normalizedName, "ACAD_FIELD");
-    const bool isFieldList =
-        asciiIdentifierEquals(normalizedName, "FIELDLIST")
-        || asciiIdentifierEquals(normalizedName, "ACDBFIELDLIST");
-    if (isField || isFieldList) {
-        dx_fieldCarrierImportReceipt& receipt = cData->fieldCarrierImport;
-        const bool trackedImport = cData->sourceFormat == dx_source_format::DXF
-            && cData->importGeneration != 0u
-            && receipt.generation == cData->importGeneration;
-        const auto reject = [&](bool resourceLimit) {
-            cData->rawFieldCarrierCaptureFailed = true;
-            if (trackedImport || cData->sourceFormat == dx_source_format::DXF) {
-                receipt.resourceLimitExceeded =
-                    receipt.resourceLimitExceeded || resourceLimit;
-                receipt.captureFailed = receipt.captureFailed || !resourceLimit;
-            }
-        };
-        if (cData->sourceFormat == dx_source_format::DWG
-            || (cData->sourceFormat == dx_source_format::DXF
-                && cData->importGeneration != 0u && !trackedImport)) {
-            reject(false);
-            return;
-        }
-        if (cData->rawFieldCarrierCaptureFailed) {
-            if (trackedImport)
-                receipt.captureFailed = true;
-            return;
-        }
-        if (trackedImport
-            && receipt.rawCallbacks >= kMaxAdapterFieldCarrierRawRecords) {
-            reject(true);
-            return;
-        }
-        if (cData->rawFieldCarrierRetainedRecords
-            >= kMaxAdapterFieldCarrierRawRecords) {
-            reject(true);
-            return;
-        }
-        if (trackedImport)
-            ++receipt.rawCallbacks;
-        if (cData->rawFieldCarrierRawGroups
-                > kMaxAdapterFieldCarrierRawGroups
-            || data.groups.size() > kMaxAdapterFieldCarrierRawGroups
-                                      - cData->rawFieldCarrierRawGroups) {
-            reject(true);
-            return;
-        }
-        std::size_t estimatedBytes = 0;
-        if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || cData->rawFieldCarrierRetainedBytes
-                > kMaxAdapterFieldCarrierRawRetainedBytes
-            || estimatedBytes > kMaxAdapterFieldCarrierRawRetainedBytes
-                                   - cData->rawFieldCarrierRetainedBytes) {
-            reject(true);
-            return;
-        }
-        try {
-            if (isField)
-                cData->rawFields.push_back(data);
-            else
-                cData->rawFieldLists.push_back(data);
-            ++cData->rawFieldCarrierRetainedRecords;
-            cData->rawFieldCarrierRawGroups += data.groups.size();
-            cData->rawFieldCarrierRetainedBytes += estimatedBytes;
-            if (trackedImport) {
-                receipt.rawGroupCount += data.groups.size();
-                receipt.retainedBytes += estimatedBytes;
-            }
-        } catch (...) {
-            reject(false);
-        }
-        return;
-    }
-    if (std::any_of(namedResourceTypes.begin(), namedResourceTypes.end(),
-            [normalizedName](const char* type) {
-                return asciiIdentifierEquals(normalizedName, type);
-            })) {
-        dx_namedResourceImportReceipt& receipt = cData->namedResourceImport;
-        const bool trackedImport =
-            cData->sourceFormat == dx_source_format::DXF
-            && cData->importGeneration != 0u
-            && receipt.generation == cData->importGeneration;
-        const auto reject = [&](bool resourceLimit) {
-            cData->rawNamedResourceCaptureFailed = true;
-            if (trackedImport || cData->sourceFormat == dx_source_format::DXF) {
-                receipt.resourceLimitExceeded =
-                    receipt.resourceLimitExceeded || resourceLimit;
-                receipt.captureFailed =
-                    receipt.captureFailed || !resourceLimit;
-            }
-        };
-        if (cData->sourceFormat == dx_source_format::DWG
-            || (cData->sourceFormat == dx_source_format::DXF
-                && cData->importGeneration != 0u && !trackedImport)) {
-            reject(false);
-            return;
-        }
-        if (cData->rawNamedResourceCaptureFailed) {
-            if (trackedImport)
-                receipt.captureFailed = true;
-            return;
-        }
-        if ((trackedImport
-                && receipt.rawCallbacks
-                    >= kMaxAdapterRawNamedResourceRecords)
-            || cData->rawNamedResourceRetainedRecords
-                >= kMaxAdapterRawNamedResourceRecords) {
-            reject(true);
-            return;
-        }
-        if (cData->rawNamedResourceRawGroups
-                > kMaxAdapterRawNamedResourceGroups
-            || data.groups.size() > kMaxAdapterRawNamedResourceGroups
-                                      - cData->rawNamedResourceRawGroups) {
-            reject(true);
+    const std::string_view normalizedName(data.name);
+    if (asciiIdentifierEquals(normalizedName, "DBCOLOR")
+        && cData->sourceFormat == dx_source_format::DXF) {
+        if (cData->dxfDbColorRawCaptureFailed
+            || cData->importGeneration == 0u
+            || cData->dxfDbColorRawRetainedRecords
+                >= kMaxAdapterDbColorRawRecords
+            || cData->dxfDbColorRawRetainedGroups
+                > kMaxAdapterDbColorRawGroups
+            || data.groups.size() > kMaxAdapterDbColorRawGroups
+                - cData->dxfDbColorRawRetainedGroups) {
+            cData->dxfDbColorRawCaptureFailed = true;
             return;
         }
         std::size_t estimatedBytes = 0u;
         if (!estimateRawDxfObjectListNodeBytes(data, estimatedBytes)
-            || cData->rawNamedResourceRetainedBytes
-                > kMaxAdapterRawNamedResourceRetainedBytes
-            || estimatedBytes > kMaxAdapterRawNamedResourceRetainedBytes
-                                   - cData->rawNamedResourceRetainedBytes) {
-            reject(true);
+            || cData->dxfDbColorRawRetainedBytes
+                > kMaxAdapterDbColorRawRetainedBytes
+            || cData->dxfDbColorRawRetainedBytes
+                > kMaxAdapterDbColorRawRetainedBytes
+                    - 8u * sizeof(void*)
+            || estimatedBytes
+                > (kMaxAdapterDbColorRawRetainedBytes
+                   - cData->dxfDbColorRawRetainedBytes
+                   - 8u * sizeof(void*)) / 2u) {
+            cData->dxfDbColorRawCaptureFailed = true;
             return;
         }
-        const bool captureBaseline = trackedImport && cData->importGeneration == 1u
-            && data.m_version >= DRW::AC1014
-            && (asciiIdentifierEquals(normalizedName, "DICTIONARYVAR")
-                || asciiIdentifierEquals(normalizedName, "SCALE")
-                || asciiIdentifierEquals(normalizedName, "MLINESTYLE")
-                || asciiIdentifierEquals(normalizedName, "MLEADERSTYLE"));
-        auto& bodyBaselines = asciiIdentifierEquals(normalizedName, "SCALE")
-            ? cData->m_scaleBodyBaselines : asciiIdentifierEquals(normalizedName, "MLINESTYLE")
-                ? cData->m_mlineStyleBodyBaselines : asciiIdentifierEquals(normalizedName, "MLEADERSTYLE")
-                    ? cData->m_mleaderStyleBodyBaselines : cData->m_dictionaryVarBodyBaselines;
-        dxfRW::DxfReadContext sourceContext;
-        if (captureBaseline && (!cData->m_tableDxfSource.entitiesReadInput
-            || !cData->m_tableDxfSource.entitiesReadInput->getDxfReadContext(sourceContext)
-            || sourceContext.sourceVersion != data.m_version
-            || sourceContext.binary == data.hasRawValues || sourceContext.codecCodePage.size() > 128u)) {
-            reject(false);
-            return;
-        }
-        const std::size_t baselineOverhead = 8u * sizeof(void*)
-            + sizeof(dx_data::NamedResourceBodyBaseline) - sizeof(DRW_RawDxfObject)
-            + sourceContext.codecCodePage.size();
-        if (captureBaseline
-            && (cData->m_namedResourceBaselineBytes > kMaxAdapterRawNamedResourceRetainedBytes
-                || kMaxAdapterRawNamedResourceRetainedBytes - cData->m_namedResourceBaselineBytes < baselineOverhead
-                || estimatedBytes > kMaxAdapterRawNamedResourceRetainedBytes
-                    - cData->m_namedResourceBaselineBytes - baselineOverhead)) {
-            reject(true);
-            return;
-        }
+        const dx_data::DwgDbColorKey key{
+            cData->importGeneration, data.handle};
+        bool rawInserted = false;
         try {
-            bool inserted = false;
-            if (captureBaseline) {
-                inserted = bodyBaselines.emplace(data.handle,
-                    std::make_shared<const dx_data::NamedResourceBodyBaseline>(data,sourceContext)).second;
-                if (!inserted) { reject(false); return; }
+            if (cData->dxfDbColorRawObjects.count(key) != 0u
+                || cData->m_dxfDbColorRawBaselines.count(key) != 0u) {
+                cData->dxfDbColorRawCaptureFailed = true;
+                return;
             }
-            try { cData->rawNamedResourceObjects.push_back(data); }
-            catch (...) {
-                if (inserted) bodyBaselines.erase(data.handle);
-                throw;
+            rawInserted = cData->dxfDbColorRawObjects.emplace(
+                key, data).second;
+            if (!rawInserted
+                || !cData->m_dxfDbColorRawBaselines.emplace(
+                    key, data).second) {
+                if (rawInserted)
+                    cData->dxfDbColorRawObjects.erase(key);
+                cData->dxfDbColorRawCaptureFailed = true;
+                return;
             }
-            if (inserted) cData->m_namedResourceBaselineBytes += estimatedBytes + baselineOverhead;
-            ++cData->rawNamedResourceRetainedRecords;
-            cData->rawNamedResourceRawGroups += data.groups.size();
-            cData->rawNamedResourceRetainedBytes += estimatedBytes;
-            if (trackedImport) {
-                ++receipt.rawCallbacks;
-                receipt.rawGroupCount += data.groups.size();
-                receipt.retainedBytes += estimatedBytes;
-            }
+            ++cData->dxfDbColorRawRetainedRecords;
+            cData->dxfDbColorRawRetainedGroups += data.groups.size();
+            cData->dxfDbColorRawRetainedBytes +=
+                2u * estimatedBytes + 8u * sizeof(void*);
         } catch (...) {
-            reject(false);
+            cData->dxfDbColorRawObjects.erase(key);
+            cData->m_dxfDbColorRawBaselines.erase(key);
+            cData->dxfDbColorRawCaptureFailed = true;
         }
         return;
     }
+    retainTableResourceSource(data);
+    observeResourceOrigin(nullptr,&data);
+    observePlotStyleSource(nullptr,&data);
+    observeRenderingInput(nullptr,&data);
+    if (retainTableSourceRaw(data)) return;
+    captureDxfStructuralRawObject(data, normalizedName);
 }
 
 void dx_iface::addUnmodeledDxfObject(const DRW_RawDxfObject& data) {
