@@ -268,6 +268,7 @@ metrics/p5-extension-graph-enter-profiles-validation.md
 metrics/p5-extension-graph-entry-profiles-validation.md
 metrics/p5-extension-graph-traversal-phases-validation.md
 metrics/p5-function-inventory-24b7d8bc3.md
+metrics/p5-function-inventory-eceb87ed4.md
 metrics/p5-group-polyline-fixture-dedup-traceability.md
 metrics/p5-hardening-retained-text-dedup-traceability.md
 metrics/p5-hatch-boundary-dedup-traceability.md
@@ -284,6 +285,7 @@ metrics/p5-mleader-neighboring-bits-fixture-traceability.md
 metrics/p5-mline-source-fixture-dedup-traceability.md
 metrics/p5-mline-xdata-insert-authority-split-validation.md
 metrics/p5-mline-xdata-source-scan-split-validation.md
+metrics/p5-near-threshold-audit-eceb87ed4.md
 metrics/p5-objects-tracked-export-fixture-traceability.md
 metrics/p5-one-shot-allocation-dedup-traceability.md
 metrics/p5-original-table-allocation-dedup-traceability.md
