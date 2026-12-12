@@ -1,5 +1,337 @@
 
 
+namespace {
+bool rawTableStylePayloadMatches(dx_data& data,
+        const DRW_RawDxfObject& raw, const DRW_TableStyle& typed) {
+    const bool canOverlay = tableStyleCoreFieldsCanOverlay(raw, typed);
+    const bool rawOnly = tableStyleCoreFieldsAreRawOnly(raw, typed);
+    if (!canOverlay && !rawOnly)
+        return false;
+    struct RawCmcProjection {
+        int rgb{-1};
+        std::string name;
+        std::string bookName;
+        bool sawName{false};
+        bool sawBookName{false};
+    };
+    struct RawBorderProjection {
+        int lineWeight{0};
+        int visible{0};
+        int color{0};
+        RawCmcProjection colorCmc;
+    };
+    struct RawRowProjection {
+        std::string textStyleName;
+        double textHeight{0.0};
+        int textAlignment{0};
+        int textColor{0};
+        int fillColor{0};
+        bool hasBackgroundColor{false};
+        int valueDataType{0};
+        int valueUnitType{0};
+        RawCmcProjection textColorCmc;
+        RawCmcProjection fillColorCmc;
+        std::array<RawBorderProjection, 6> borders{};
+        bool sawTextStyleName{false};
+        bool sawTextHeight{false};
+        bool sawTextAlignment{false};
+        bool sawTextColor{false};
+        bool sawFillColor{false};
+        bool sawBackground{false};
+        bool sawDataType{false};
+        bool sawUnitType{false};
+        std::array<bool, 6> sawLineWeight{};
+        std::array<bool, 6> sawVisibility{};
+        std::array<bool, 6> sawBorderColor{};
+    };
+    enum class ColorTarget : std::uint8_t {
+        None,
+        Text,
+        Fill,
+        Border
+    };
+    const auto readInteger = [](const DRW_Variant& group, int& value) {
+        if (group.type() != DRW_Variant::INTEGER)
+            return false;
+        value = group.i_val();
+        return true;
+    };
+    const auto readDouble = [](const DRW_Variant& group, double& value) {
+        if (group.type() != DRW_Variant::DOUBLE
+            || !std::isfinite(group.d_val()))
+            return false;
+        value = group.d_val();
+        return true;
+    };
+    std::vector<RawRowProjection> rows;
+    std::size_t descriptionCount = 0;
+    bool sawBody = false;
+    bool sawHeader = false;
+    bool nestedProjectionValid = true;
+    int currentRow = -1;
+    ColorTarget colorTarget = ColorTarget::None;
+    RawCmcProjection* currentCmc = nullptr;
+
+    for (const DRW_Variant& group : raw.groups) {
+        const int code = group.code();
+        if (isDxfHandleCode(code) && code != 5 && code != 330)
+            return false;
+        if (code != 420 && code != 430 && code != 431) {
+            colorTarget = ColorTarget::None;
+            currentCmc = nullptr;
+        }
+        if (code == 3) {
+            if (!tableStyleDescriptionMatchesRaw(
+                    group, typed,
+                    /*allowEditedDescription=*/true)
+                || ++descriptionCount != 1u)
+                return false;
+            sawBody = true;
+        } else if (code == 70 || code == 71 || code == 40
+                   || code == 41) {
+            sawBody = true;
+        } else if (code == 281) {
+            sawHeader = true;
+            sawBody = true;
+        } else if (code == 7 && sawBody && sawHeader) {
+            if (group.type() != DRW_Variant::STRING
+                || group.c_str() == nullptr || rows.size() >= 3u) {
+                nestedProjectionValid = false;
+                currentRow = -1;
+                continue;
+            }
+            const std::string key = layoutSymbolKey(group.c_str());
+            if (key.empty()
+                || std::count_if(data.textStyles.begin(),
+                                 data.textStyles.end(),
+                    [&key](const DRW_Textstyle& style) {
+                        return layoutSymbolKey(style.name) == key;
+                    }) != 1)
+                return false;
+            RawRowProjection row;
+            row.textStyleName = group.c_str();
+            row.sawTextStyleName = true;
+            if (currentRow >= 0
+                && (!rows[static_cast<std::size_t>(currentRow)].sawTextHeight
+                    || !rows[static_cast<std::size_t>(currentRow)].sawTextAlignment
+                    || !rows[static_cast<std::size_t>(currentRow)].sawTextColor
+                    || !rows[static_cast<std::size_t>(currentRow)].sawFillColor
+                    || !rows[static_cast<std::size_t>(currentRow)].sawBackground
+                    || (rows[static_cast<std::size_t>(currentRow)].sawDataType
+                        != rows[static_cast<std::size_t>(currentRow)].sawUnitType)))
+                nestedProjectionValid = false;
+            rows.push_back(std::move(row));
+            currentRow = static_cast<int>(rows.size() - 1u);
+            colorTarget = ColorTarget::None;
+        } else if (currentRow >= 0) {
+            RawRowProjection& row = rows[static_cast<std::size_t>(currentRow)];
+            if (code == 140) {
+                if (row.sawTextHeight)
+                    nestedProjectionValid = false;
+                if (!readDouble(group, row.textHeight))
+                    return false;
+                row.sawTextHeight = true;
+            } else if (code == 170 || code == 62 || code == 63
+                       || code == 283 || code == 90 || code == 91) {
+                int value = 0;
+                if (!readInteger(group, value))
+                    return false;
+                if (code == 170) {
+                    if (row.sawTextAlignment)
+                        nestedProjectionValid = false;
+                    row.textAlignment = value;
+                    row.sawTextAlignment = true;
+                } else if (code == 62) {
+                    if (row.sawTextColor)
+                        nestedProjectionValid = false;
+                    row.textColor = value;
+                    row.sawTextColor = true;
+                    colorTarget = ColorTarget::Text;
+                    currentCmc = &row.textColorCmc;
+                } else if (code == 63) {
+                    if (row.sawFillColor)
+                        nestedProjectionValid = false;
+                    row.fillColor = value;
+                    row.sawFillColor = true;
+                    colorTarget = ColorTarget::Fill;
+                    currentCmc = &row.fillColorCmc;
+                } else if (code == 283) {
+                    if (value != 0 && value != 1)
+                        nestedProjectionValid = false;
+                    if (row.sawBackground)
+                        nestedProjectionValid = false;
+                    row.hasBackgroundColor = value != 0;
+                    row.sawBackground = true;
+                } else if (code == 90) {
+                    if (row.sawDataType)
+                        nestedProjectionValid = false;
+                    row.valueDataType = value;
+                    if (!tableStyleValueDataTypeValid(
+                            value, raw.m_version))
+                        nestedProjectionValid = false;
+                    row.sawDataType = true;
+                } else {
+                    if (row.sawUnitType)
+                        nestedProjectionValid = false;
+                    row.valueUnitType = value;
+                    if (!tableStyleValueUnitTypeValid(
+                            value, raw.m_version))
+                        nestedProjectionValid = false;
+                    row.sawUnitType = true;
+                }
+            } else if (code == 420 || code == 430 || code == 431) {
+                if (currentCmc == nullptr
+                    || colorTarget == ColorTarget::None)
+                    return false;
+                if (code == 420) {
+                    if (currentCmc->rgb >= 0)
+                        nestedProjectionValid = false;
+                    if (!readInteger(group, currentCmc->rgb)
+                        || currentCmc->rgb < 0
+                        || currentCmc->rgb > 0xFFFFFF)
+                        return false;
+                } else {
+                    if (group.type() != DRW_Variant::STRING
+                        || group.c_str() == nullptr)
+                        return false;
+                    if (code == 430) {
+                        if (currentCmc->sawName)
+                            nestedProjectionValid = false;
+                        currentCmc->name = group.c_str();
+                        currentCmc->sawName = true;
+                    } else {
+                        if (currentCmc->sawBookName)
+                            nestedProjectionValid = false;
+                        currentCmc->bookName = group.c_str();
+                        currentCmc->sawBookName = true;
+                    }
+                }
+            } else if (code >= 274 && code <= 279) {
+                const std::size_t index =
+                    static_cast<std::size_t>(code - 274);
+                if (row.sawLineWeight[index])
+                    nestedProjectionValid = false;
+                if (!readInteger(group, row.borders[index].lineWeight))
+                    return false;
+                row.sawLineWeight[index] = true;
+            } else if (code >= 284 && code <= 289) {
+                const std::size_t index =
+                    static_cast<std::size_t>(code - 284);
+                int value = 0;
+                if (row.sawVisibility[index])
+                    nestedProjectionValid = false;
+                if (!readInteger(group, value)
+                    || (value != 0 && value != 1))
+                    nestedProjectionValid = false;
+                row.borders[index].visible = value;
+                row.sawVisibility[index] = true;
+            } else if (code >= 64 && code <= 69) {
+                const std::size_t index =
+                    static_cast<std::size_t>(code - 64);
+                if (row.sawBorderColor[index])
+                    nestedProjectionValid = false;
+                if (!readInteger(group, row.borders[index].color))
+                    return false;
+                row.sawBorderColor[index] = true;
+                colorTarget = ColorTarget::Border;
+                currentCmc = &row.borders[index].colorCmc;
+            }
+        }
+    }
+    if (descriptionCount != 1u)
+        return false;
+    for (const RawRowProjection& row : rows) {
+        if (!row.sawTextStyleName || !row.sawTextHeight
+            || !row.sawTextAlignment || !row.sawTextColor
+            || !row.sawFillColor || !row.sawBackground
+            || row.sawDataType != row.sawUnitType)
+            nestedProjectionValid = false;
+    }
+    if (!nestedProjectionValid)
+        return typed.m_rowStyles.empty();
+    if (rows.size() != typed.m_rowStyles.size())
+        return false;
+    const auto cmcMatches = [](const RawCmcProjection& rawCmc,
+                               const DRW_TableStyleCmcColor& typedCmc) {
+        return rawCmc.rgb == typedCmc.m_rgb
+            && rawCmc.name == typedCmc.m_name
+            && rawCmc.bookName == typedCmc.m_bookName
+            && typedCmc.m_method == 0 && typedCmc.m_flags == 0
+            && typedCmc.m_reservedIndex == 0;
+    };
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        const RawRowProjection& rawRow = rows[index];
+        const DRW_TableStyleRowStyle& row = typed.m_rowStyles[index];
+        const std::string rawTextStyleKey =
+            layoutSymbolKey(rawRow.textStyleName);
+        const bool textStyleHandleMatches = row.m_textStyleHandle == 0u
+            || (row.m_textStyleHandle != DRW::NoHandle
+                && std::count_if(data.textStyles.begin(),
+                                 data.textStyles.end(),
+                    [&row, &rawTextStyleKey](
+                            const DRW_Textstyle& textStyle) {
+                        return textStyle.handle == row.m_textStyleHandle
+                            && layoutSymbolKey(textStyle.name)
+                                == rawTextStyleKey;
+                    }) == 1);
+        if (!rawRow.sawTextStyleName || !rawRow.sawTextHeight
+            || !rawRow.sawTextAlignment || !rawRow.sawTextColor
+            || !rawRow.sawFillColor || !rawRow.sawBackground
+            || rawRow.sawDataType != rawRow.sawUnitType
+            || row.m_textStyleName != rawRow.textStyleName
+            || !textStyleHandleMatches
+            || (row.m_textHeight != rawRow.textHeight
+                && (!std::isfinite(row.m_textHeight)
+                    || row.m_textHeight < 0.0))
+            || (row.m_textAlignment != rawRow.textAlignment
+                && (row.m_textAlignment < 0
+                    || row.m_textAlignment
+                        > std::numeric_limits<std::uint16_t>::max()))
+            || (row.m_textColor != rawRow.textColor
+                && (row.m_textColor < 0 || row.m_textColor > 255))
+            || (row.m_fillColor != rawRow.fillColor
+                && (row.m_fillColor < 0 || row.m_fillColor > 255))
+            || (row.m_valueDataType != rawRow.valueDataType
+                && (!rawRow.sawDataType
+                    || !tableStyleValueDataTypeValid(
+                        row.m_valueDataType, raw.m_version)))
+            || (row.m_valueUnitType != rawRow.valueUnitType
+                && (!rawRow.sawUnitType
+                    || !tableStyleValueUnitTypeValid(
+                        row.m_valueUnitType, raw.m_version)))
+            || !row.m_valueFormatString.empty()
+            || !cmcMatches(rawRow.textColorCmc, row.m_textColorCmc)
+            || !cmcMatches(rawRow.fillColorCmc, row.m_fillColorCmc)
+            || row.m_borders.size() != rawRow.borders.size())
+            return false;
+        for (std::size_t borderIndex = 0;
+             borderIndex < rawRow.borders.size(); ++borderIndex) {
+            const RawBorderProjection& rawBorder =
+                rawRow.borders[borderIndex];
+            const DRW_TableStyleBorder& border =
+                row.m_borders[borderIndex];
+            if (border.m_edgeFlags != (1 << borderIndex)
+                || border.m_propertyOverrideFlags != 0
+                || border.m_borderType != 0
+                || border.m_lineTypeHandle != 0u
+                || border.m_doubleLineSpacing != 0.0
+                || (border.m_lineWeight != rawBorder.lineWeight
+                    && (border.m_lineWeight
+                            < std::numeric_limits<std::int16_t>::min()
+                        || border.m_lineWeight
+                            > std::numeric_limits<std::int16_t>::max()))
+                || (border.m_visible != rawBorder.visible
+                    && (border.m_visible != 0 && border.m_visible != 1))
+                || (border.m_color != rawBorder.color
+                    && (border.m_color < 0 || border.m_color > 255))
+                || !cmcMatches(rawBorder.colorCmc, border.m_colorCmc))
+                return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
 bool dx_iface::prepareTableFallbackGraph(dx_data& data,
                                          DRW::Version targetVersion) {
     m_tableFallbacks.clear();
@@ -315,335 +647,6 @@ bool dx_iface::prepareTableFallbackGraph(dx_data& data,
 
     std::unordered_set<std::uint32_t> visitedStyleHandles;
     std::unordered_set<std::string> visitedStyleNames;
-    const auto rawTableStylePayloadMatches = [&data](
-            const DRW_RawDxfObject& raw, const DRW_TableStyle& typed) {
-        const bool canOverlay = tableStyleCoreFieldsCanOverlay(raw, typed);
-        const bool rawOnly = tableStyleCoreFieldsAreRawOnly(raw, typed);
-        if (!canOverlay && !rawOnly)
-            return false;
-        struct RawCmcProjection {
-            int rgb{-1};
-            std::string name;
-            std::string bookName;
-            bool sawName{false};
-            bool sawBookName{false};
-        };
-        struct RawBorderProjection {
-            int lineWeight{0};
-            int visible{0};
-            int color{0};
-            RawCmcProjection colorCmc;
-        };
-        struct RawRowProjection {
-            std::string textStyleName;
-            double textHeight{0.0};
-            int textAlignment{0};
-            int textColor{0};
-            int fillColor{0};
-            bool hasBackgroundColor{false};
-            int valueDataType{0};
-            int valueUnitType{0};
-            RawCmcProjection textColorCmc;
-            RawCmcProjection fillColorCmc;
-            std::array<RawBorderProjection, 6> borders{};
-            bool sawTextStyleName{false};
-            bool sawTextHeight{false};
-            bool sawTextAlignment{false};
-            bool sawTextColor{false};
-            bool sawFillColor{false};
-            bool sawBackground{false};
-            bool sawDataType{false};
-            bool sawUnitType{false};
-            std::array<bool, 6> sawLineWeight{};
-            std::array<bool, 6> sawVisibility{};
-            std::array<bool, 6> sawBorderColor{};
-        };
-        enum class ColorTarget : std::uint8_t {
-            None,
-            Text,
-            Fill,
-            Border
-        };
-        const auto readInteger = [](const DRW_Variant& group, int& value) {
-            if (group.type() != DRW_Variant::INTEGER)
-                return false;
-            value = group.i_val();
-            return true;
-        };
-        const auto readDouble = [](const DRW_Variant& group, double& value) {
-            if (group.type() != DRW_Variant::DOUBLE
-                || !std::isfinite(group.d_val()))
-                return false;
-            value = group.d_val();
-            return true;
-        };
-        std::vector<RawRowProjection> rows;
-        std::size_t descriptionCount = 0;
-        bool sawBody = false;
-        bool sawHeader = false;
-        bool nestedProjectionValid = true;
-        int currentRow = -1;
-        ColorTarget colorTarget = ColorTarget::None;
-        RawCmcProjection* currentCmc = nullptr;
-
-        for (const DRW_Variant& group : raw.groups) {
-            const int code = group.code();
-            if (isDxfHandleCode(code) && code != 5 && code != 330)
-                return false;
-            if (code != 420 && code != 430 && code != 431) {
-                colorTarget = ColorTarget::None;
-                currentCmc = nullptr;
-            }
-            if (code == 3) {
-                if (!tableStyleDescriptionMatchesRaw(
-                        group, typed,
-                        /*allowEditedDescription=*/true)
-                    || ++descriptionCount != 1u)
-                    return false;
-                sawBody = true;
-            } else if (code == 70 || code == 71 || code == 40
-                       || code == 41) {
-                sawBody = true;
-            } else if (code == 281) {
-                sawHeader = true;
-                sawBody = true;
-            } else if (code == 7 && sawBody && sawHeader) {
-                if (group.type() != DRW_Variant::STRING
-                    || group.c_str() == nullptr || rows.size() >= 3u) {
-                    nestedProjectionValid = false;
-                    currentRow = -1;
-                    continue;
-                }
-                const std::string key = layoutSymbolKey(group.c_str());
-                if (key.empty()
-                    || std::count_if(data.textStyles.begin(),
-                                     data.textStyles.end(),
-                        [&key](const DRW_Textstyle& style) {
-                            return layoutSymbolKey(style.name) == key;
-                        }) != 1)
-                    return false;
-                RawRowProjection row;
-                row.textStyleName = group.c_str();
-                row.sawTextStyleName = true;
-                if (currentRow >= 0
-                    && (!rows[static_cast<std::size_t>(currentRow)].sawTextHeight
-                        || !rows[static_cast<std::size_t>(currentRow)].sawTextAlignment
-                        || !rows[static_cast<std::size_t>(currentRow)].sawTextColor
-                        || !rows[static_cast<std::size_t>(currentRow)].sawFillColor
-                        || !rows[static_cast<std::size_t>(currentRow)].sawBackground
-                        || (rows[static_cast<std::size_t>(currentRow)].sawDataType
-                            != rows[static_cast<std::size_t>(currentRow)].sawUnitType)))
-                    nestedProjectionValid = false;
-                rows.push_back(std::move(row));
-                currentRow = static_cast<int>(rows.size() - 1u);
-                colorTarget = ColorTarget::None;
-            } else if (currentRow >= 0) {
-                RawRowProjection& row = rows[static_cast<std::size_t>(currentRow)];
-                if (code == 140) {
-                    if (row.sawTextHeight)
-                        nestedProjectionValid = false;
-                    if (!readDouble(group, row.textHeight))
-                        return false;
-                    row.sawTextHeight = true;
-                } else if (code == 170 || code == 62 || code == 63
-                           || code == 283 || code == 90 || code == 91) {
-                    int value = 0;
-                    if (!readInteger(group, value))
-                        return false;
-                    if (code == 170) {
-                        if (row.sawTextAlignment)
-                            nestedProjectionValid = false;
-                        row.textAlignment = value;
-                        row.sawTextAlignment = true;
-                    } else if (code == 62) {
-                        if (row.sawTextColor)
-                            nestedProjectionValid = false;
-                        row.textColor = value;
-                        row.sawTextColor = true;
-                        colorTarget = ColorTarget::Text;
-                        currentCmc = &row.textColorCmc;
-                    } else if (code == 63) {
-                        if (row.sawFillColor)
-                            nestedProjectionValid = false;
-                        row.fillColor = value;
-                        row.sawFillColor = true;
-                        colorTarget = ColorTarget::Fill;
-                        currentCmc = &row.fillColorCmc;
-                    } else if (code == 283) {
-                        if (value != 0 && value != 1)
-                            nestedProjectionValid = false;
-                        if (row.sawBackground)
-                            nestedProjectionValid = false;
-                        row.hasBackgroundColor = value != 0;
-                        row.sawBackground = true;
-                    } else if (code == 90) {
-                        if (row.sawDataType)
-                            nestedProjectionValid = false;
-                        row.valueDataType = value;
-                        if (!tableStyleValueDataTypeValid(
-                                value, raw.m_version))
-                            nestedProjectionValid = false;
-                        row.sawDataType = true;
-                    } else {
-                        if (row.sawUnitType)
-                            nestedProjectionValid = false;
-                        row.valueUnitType = value;
-                        if (!tableStyleValueUnitTypeValid(
-                                value, raw.m_version))
-                            nestedProjectionValid = false;
-                        row.sawUnitType = true;
-                    }
-                } else if (code == 420 || code == 430 || code == 431) {
-                    if (currentCmc == nullptr
-                        || colorTarget == ColorTarget::None)
-                        return false;
-                    if (code == 420) {
-                        if (currentCmc->rgb >= 0)
-                            nestedProjectionValid = false;
-                        if (!readInteger(group, currentCmc->rgb)
-                            || currentCmc->rgb < 0
-                            || currentCmc->rgb > 0xFFFFFF)
-                            return false;
-                    } else {
-                        if (group.type() != DRW_Variant::STRING
-                            || group.c_str() == nullptr)
-                            return false;
-                        if (code == 430) {
-                            if (currentCmc->sawName)
-                                nestedProjectionValid = false;
-                            currentCmc->name = group.c_str();
-                            currentCmc->sawName = true;
-                        } else {
-                            if (currentCmc->sawBookName)
-                                nestedProjectionValid = false;
-                            currentCmc->bookName = group.c_str();
-                            currentCmc->sawBookName = true;
-                        }
-                    }
-                } else if (code >= 274 && code <= 279) {
-                    const std::size_t index =
-                        static_cast<std::size_t>(code - 274);
-                    if (row.sawLineWeight[index])
-                        nestedProjectionValid = false;
-                    if (!readInteger(group, row.borders[index].lineWeight))
-                        return false;
-                    row.sawLineWeight[index] = true;
-                } else if (code >= 284 && code <= 289) {
-                    const std::size_t index =
-                        static_cast<std::size_t>(code - 284);
-                    int value = 0;
-                    if (row.sawVisibility[index])
-                        nestedProjectionValid = false;
-                    if (!readInteger(group, value)
-                        || (value != 0 && value != 1))
-                        nestedProjectionValid = false;
-                    row.borders[index].visible = value;
-                    row.sawVisibility[index] = true;
-                } else if (code >= 64 && code <= 69) {
-                    const std::size_t index =
-                        static_cast<std::size_t>(code - 64);
-                    if (row.sawBorderColor[index])
-                        nestedProjectionValid = false;
-                    if (!readInteger(group, row.borders[index].color))
-                        return false;
-                    row.sawBorderColor[index] = true;
-                    colorTarget = ColorTarget::Border;
-                    currentCmc = &row.borders[index].colorCmc;
-                }
-            }
-        }
-        if (descriptionCount != 1u)
-            return false;
-        for (const RawRowProjection& row : rows) {
-            if (!row.sawTextStyleName || !row.sawTextHeight
-                || !row.sawTextAlignment || !row.sawTextColor
-                || !row.sawFillColor || !row.sawBackground
-                || row.sawDataType != row.sawUnitType)
-                nestedProjectionValid = false;
-        }
-        if (!nestedProjectionValid)
-            return typed.m_rowStyles.empty();
-        if (rows.size() != typed.m_rowStyles.size())
-            return false;
-        const auto cmcMatches = [](const RawCmcProjection& rawCmc,
-                                   const DRW_TableStyleCmcColor& typedCmc) {
-            return rawCmc.rgb == typedCmc.m_rgb
-                && rawCmc.name == typedCmc.m_name
-                && rawCmc.bookName == typedCmc.m_bookName
-                && typedCmc.m_method == 0 && typedCmc.m_flags == 0
-                && typedCmc.m_reservedIndex == 0;
-        };
-        for (std::size_t index = 0; index < rows.size(); ++index) {
-            const RawRowProjection& rawRow = rows[index];
-            const DRW_TableStyleRowStyle& row = typed.m_rowStyles[index];
-            const std::string rawTextStyleKey =
-                layoutSymbolKey(rawRow.textStyleName);
-            const bool textStyleHandleMatches = row.m_textStyleHandle == 0u
-                || (row.m_textStyleHandle != DRW::NoHandle
-                    && std::count_if(data.textStyles.begin(),
-                                     data.textStyles.end(),
-                        [&row, &rawTextStyleKey](
-                                const DRW_Textstyle& textStyle) {
-                            return textStyle.handle == row.m_textStyleHandle
-                                && layoutSymbolKey(textStyle.name)
-                                    == rawTextStyleKey;
-                        }) == 1);
-            if (!rawRow.sawTextStyleName || !rawRow.sawTextHeight
-                || !rawRow.sawTextAlignment || !rawRow.sawTextColor
-                || !rawRow.sawFillColor || !rawRow.sawBackground
-                || rawRow.sawDataType != rawRow.sawUnitType
-                || row.m_textStyleName != rawRow.textStyleName
-                || !textStyleHandleMatches
-                || (row.m_textHeight != rawRow.textHeight
-                    && (!std::isfinite(row.m_textHeight)
-                        || row.m_textHeight < 0.0))
-                || (row.m_textAlignment != rawRow.textAlignment
-                    && (row.m_textAlignment < 0
-                        || row.m_textAlignment
-                            > std::numeric_limits<std::uint16_t>::max()))
-                || (row.m_textColor != rawRow.textColor
-                    && (row.m_textColor < 0 || row.m_textColor > 255))
-                || (row.m_fillColor != rawRow.fillColor
-                    && (row.m_fillColor < 0 || row.m_fillColor > 255))
-                || (row.m_valueDataType != rawRow.valueDataType
-                    && (!rawRow.sawDataType
-                        || !tableStyleValueDataTypeValid(
-                            row.m_valueDataType, raw.m_version)))
-                || (row.m_valueUnitType != rawRow.valueUnitType
-                    && (!rawRow.sawUnitType
-                        || !tableStyleValueUnitTypeValid(
-                            row.m_valueUnitType, raw.m_version)))
-                || !row.m_valueFormatString.empty()
-                || !cmcMatches(rawRow.textColorCmc, row.m_textColorCmc)
-                || !cmcMatches(rawRow.fillColorCmc, row.m_fillColorCmc)
-                || row.m_borders.size() != rawRow.borders.size())
-                return false;
-            for (std::size_t borderIndex = 0;
-                 borderIndex < rawRow.borders.size(); ++borderIndex) {
-                const RawBorderProjection& rawBorder =
-                    rawRow.borders[borderIndex];
-                const DRW_TableStyleBorder& border =
-                    row.m_borders[borderIndex];
-                if (border.m_edgeFlags != (1 << borderIndex)
-                    || border.m_propertyOverrideFlags != 0
-                    || border.m_borderType != 0
-                    || border.m_lineTypeHandle != 0u
-                    || border.m_doubleLineSpacing != 0.0
-                    || (border.m_lineWeight != rawBorder.lineWeight
-                        && (border.m_lineWeight
-                                < std::numeric_limits<std::int16_t>::min()
-                            || border.m_lineWeight
-                                > std::numeric_limits<std::int16_t>::max()))
-                    || (border.m_visible != rawBorder.visible
-                        && (border.m_visible != 0 && border.m_visible != 1))
-                    || (border.m_color != rawBorder.color
-                        && (border.m_color < 0 || border.m_color > 255))
-                    || !cmcMatches(rawBorder.colorCmc, border.m_colorCmc))
-                    return false;
-            }
-        }
-        return true;
-    };
     for (const DRW_Dictionary::Entry& entry : styleDictionary->m_entries) {
         const std::string key = layoutSymbolKey(entry.m_name);
         const auto typed = typedStyles.find(entry.m_handle);
@@ -651,7 +654,7 @@ bool dx_iface::prepareTableFallbackGraph(dx_data& data,
         const bool rawPayloadMatches = typedDwgTableStyleRoute
             || (raw != rawStyles.end()
                 && typed != typedStyles.end()
-                && rawTableStylePayloadMatches(*raw->second,
+                && rawTableStylePayloadMatches(data,*raw->second,
                                                *typed->second));
         if (key.empty() || entry.m_handle == 0
             || entry.m_handle == DRW::NoHandle
