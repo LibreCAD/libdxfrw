@@ -1181,6 +1181,555 @@ void setSyntheticNamedResourceDwgReceipt(dx_data& data,
         DRW_DwgFrameCoverageStatus::FinalizedComplete;
 }
 
+template<class FindVariableDictionary, class FindVariableEntry>
+bool verifyRootDictionaryVarTypedAndOwnerControls(
+        const std::filesystem::path& directory, bool binary,
+        const std::string& encoding, const std::filesystem::path& source,
+        const FindVariableDictionary& findVariableDictionary,
+        const FindVariableEntry& findVariableEntry) {
+    RootDictionaryVarControlOptions hardOwnerOptions;
+    hardOwnerOptions.hardOwner = 1;
+    hardOwnerOptions.namedRootEntryCode = 360;
+    hardOwnerOptions.firstVariableEntryCode = 360;
+    hardOwnerOptions.secondVariableEntryCode = 360;
+    const auto hardOwnerSource = directory
+        / ("root-dictvar-hard-owner-" + encoding + ".dxf");
+    if (!generateRootDictionaryVarControl(hardOwnerSource, binary,
+                                          hardOwnerOptions))
+        return false;
+    dx_data hardOwnerInput;
+    dx_iface hardOwnerReader;
+    const DRW_Dictionary* hardOwnerVariableDictionary = nullptr;
+    if (!hardOwnerReader.fileImport(hardOwnerSource.string(), &hardOwnerInput,
+                                    false)
+        || (hardOwnerVariableDictionary =
+                findVariableDictionary(hardOwnerInput)) == nullptr
+        || hardOwnerInput.namedObjectDictionary.hardOwner != 1
+        || hardOwnerVariableDictionary->hardOwner != 1
+        || hardOwnerInput.dictionaryVars.size() != 2u
+        || hardOwnerInput.dictionaryVars.front().parentHandle
+            != hardOwnerVariableDictionary->handle
+        || hardOwnerInput.dictionaryVars.back().parentHandle
+            != hardOwnerVariableDictionary->handle)
+        return fail("hard-owner DICTIONARYVAR input lost its owner graph");
+    const auto hardOwnerOutput = directory
+        / ("root-dictvar-hard-owner-rewritten-" + encoding + ".dxf");
+    dx_iface hardOwnerWriter;
+    if (!hardOwnerWriter.fileExport(hardOwnerOutput.string(), DRW::AC1027,
+            binary, &hardOwnerInput, false, true))
+        return fail("strict export rejected hard-owner DICTIONARYVAR graph: "
+            + hardOwnerWriter.extensionGraphFailureDetail());
+    std::vector<int> rootHardOwnerOutputCodes;
+    std::vector<int> firstHardOwnerOutputCodes;
+    std::vector<int> secondHardOwnerOutputCodes;
+    if (!readDictionaryEntryReferenceCodes(hardOwnerOutput, binary,
+            "AcDbVariableDictionary", rootHardOwnerOutputCodes)
+        || !readDictionaryEntryReferenceCodes(hardOwnerOutput, binary,
+            "ROOT_VARIABLE", firstHardOwnerOutputCodes)
+        || !readDictionaryEntryReferenceCodes(hardOwnerOutput, binary,
+            "ROOT_VARIABLE_2", secondHardOwnerOutputCodes)
+        || rootHardOwnerOutputCodes != std::vector<int>{360}
+        || firstHardOwnerOutputCodes != std::vector<int>{360}
+        || secondHardOwnerOutputCodes != std::vector<int>{360})
+        return fail("libdxfrw output did not preserve source NOD and hard-owner entry-code rules");
+    dx_data hardOwnerReadback;
+    dx_iface hardOwnerOutputReader;
+    const DRW_Dictionary* hardOwnerOutputDictionary = nullptr;
+    if (!hardOwnerOutputReader.fileImport(hardOwnerOutput.string(),
+                                         &hardOwnerReadback, false)
+        || !hardOwnerReadback.hasNamedObjectDictionary
+        || hardOwnerReadback.namedObjectDictionary.hardOwner != 1
+        || (hardOwnerOutputDictionary =
+                findVariableDictionary(hardOwnerReadback)) == nullptr
+        || hardOwnerOutputDictionary->hardOwner != 1
+        || hardOwnerOutputDictionary->parentHandle
+            != hardOwnerReadback.namedObjectDictionary.handle)
+        return fail("hard-owner DICTIONARYVAR output lost its source flags or owner closure");
+
+    dx_data imported;
+    dx_iface reader;
+    if (!reader.fileImport(source.string(), &imported, false))
+        return fail("canonical DICTIONARYVAR source control did not import");
+    const DRW_Dictionary* importedVariableDictionary =
+        findVariableDictionary(imported);
+    const DRW_Dictionary::Entry* importedFirstEntry =
+        findVariableEntry(imported, "ROOT_VARIABLE");
+    const DRW_Dictionary::Entry* importedSecondEntry =
+        findVariableEntry(imported, "ROOT_VARIABLE_2");
+    if (!imported.hasNamedObjectDictionary
+        || imported.namedObjectDictionary.handle != 0xCu
+        || imported.namedObjectDictionary.m_entries.size() != 1u
+        || imported.namedObjectDictionary.m_entries.front().m_name
+            != "AcDbVariableDictionary"
+        || importedVariableDictionary == nullptr
+        || importedVariableDictionary->parentHandle != 0xCu
+        || importedVariableDictionary->m_entries.size() != 2u
+        || importedFirstEntry == nullptr || importedFirstEntry->m_handle != 0x1Cu
+        || importedSecondEntry == nullptr || importedSecondEntry->m_handle != 0x2Cu
+        || imported.dictionaryVars.size() != 2u
+        || imported.dictionaryVars.front().handle != 0x1Cu
+        || imported.dictionaryVars.front().parentHandle
+            != importedVariableDictionary->handle
+        || imported.dictionaryVars.back().handle != 0x2Cu
+        || imported.dictionaryVars.back().parentHandle
+            != importedVariableDictionary->handle
+        || imported.rawNamedResourceObjects.size() != 2u
+        || imported.rawNamedResourceObjects.front().handle != 0x1Cu
+        || imported.rawNamedResourceObjects.front().parentHandle
+            != importedVariableDictionary->handle
+        || imported.rawNamedResourceObjects.back().handle != 0x2Cu
+        || imported.rawNamedResourceObjects.back().parentHandle
+            != importedVariableDictionary->handle
+        || std::none_of(imported.rawNamedResourceObjects.front().groups.begin(),
+                        imported.rawNamedResourceObjects.front().groups.end(),
+                        [](const DRW_Variant& group) {
+                            return group.code() == 300
+                                && group.type() == DRW_Variant::STRING
+                                && std::string(group.c_str())
+                                    == "preserve-this-opaque-tag";
+                        }))
+        return fail("NOD -> AcDbVariableDictionary -> DICTIONARYVAR graph did not import");
+
+    const auto rawOutput = directory / ("root-dictvar-raw-" + encoding + ".dxf");
+    dx_iface rawWriter;
+    if (!rawWriter.fileExport(rawOutput.string(), DRW::AC1027, binary,
+                              &imported, false, true))
+        return fail("strict DXF-source root DICTIONARYVAR export failed: "
+            + rawWriter.extensionGraphFailureDetail());
+    // RPP-5ao preserves selected source NOD roles, not a universal 350 or
+    // 360 normalization. Check the soft-owner counterpart independently of
+    // the mixed/hard-owner controls above, in both ASCII and Binary DXF.
+    std::vector<int> canonicalRootCodes;
+    if (!readDictionaryEntryReferenceCodes(rawOutput, binary,
+            "AcDbVariableDictionary", canonicalRootCodes)
+        || canonicalRootCodes != std::vector<int>{350})
+        return fail("source soft-owner NOD entry was not preserved");
+
+    dx_data rawReadback;
+    dx_iface rawReader;
+    const auto rawRootEntry = [&rawReadback, &findVariableEntry]() {
+        return findVariableEntry(rawReadback, "ROOT_VARIABLE");
+    };
+    const auto rawSecondRootEntry = [&rawReadback, &findVariableEntry]() {
+        return findVariableEntry(rawReadback, "ROOT_VARIABLE_2");
+    };
+    if (!rawReader.fileImport(rawOutput.string(), &rawReadback, false)
+        || !rawReadback.hasNamedObjectDictionary
+        || findVariableDictionary(rawReadback) == nullptr
+        || rawRootEntry() == nullptr
+        || rawSecondRootEntry() == nullptr
+        || rawReadback.dictionaryVars.size() != 2u
+        || rawReadback.dictionaryVars.front().handle == 0x1Cu
+        || rawReadback.dictionaryVars.front().handle
+            != rawRootEntry()->m_handle
+        || rawReadback.dictionaryVars.front().parentHandle
+            != findVariableDictionary(rawReadback)->handle
+        || rawReadback.dictionaryVars.back().handle
+            != rawSecondRootEntry()->m_handle
+        || rawReadback.dictionaryVars.back().parentHandle
+            != findVariableDictionary(rawReadback)->handle
+        || rawReadback.rawNamedResourceObjects.size() != 2u
+        || rawReadback.rawNamedResourceObjects.front().handle
+            != rawReadback.dictionaryVars.front().handle
+        || rawReadback.rawNamedResourceObjects.back().handle
+            != rawReadback.dictionaryVars.back().handle
+        || rawReadback.rawNamedResourceObjects.back().parentHandle
+            != findVariableDictionary(rawReadback)->handle
+        || dxfClassInstanceCount(rawReadback, "DICTIONARYVAR",
+                                 "AcDbDictionaryVar") != 2
+        || std::none_of(rawReadback.rawNamedResourceObjects.begin(),
+                        rawReadback.rawNamedResourceObjects.end(),
+                        [](const DRW_RawDxfObject& object) {
+                            return std::any_of(object.groups.begin(),
+                                object.groups.end(),
+                                [](const DRW_Variant& group) {
+                                    return group.code() == 300
+                                        && group.type() == DRW_Variant::STRING
+                                        && std::string(group.c_str())
+                                            == "preserve-this-opaque-tag";
+                                });
+                        }))
+        return fail("raw root DICTIONARYVAR output lost identity or opaque tags");
+
+    dx_data typedSource;
+    if (!reader.fileImport(source.string(), &typedSource, false))
+        return fail("could not reload root DICTIONARYVAR typed-output control");
+    typedSource.rawNamedResourceObjects.clear();
+    typedSource.sourceFormat = dx_source_format::DWG;
+    // A generated typed-output route is not evidence of a DWG read.
+    typedSource.dictionaryVars.front().m_value = "TYPED_OUTPUT_VALUE";
+    const auto typedOutput = directory
+        / ("root-dictvar-typed-" + encoding + ".dxf");
+    dx_iface typedWriter;
+    const std::string forgedSentinel =
+        "forged DWG provenance must preserve destination\n";
+    { std::ofstream previous(typedOutput); previous << forgedSentinel; }
+    if (typedWriter.fileExport(typedOutput.string(), DRW::AC1027, binary,
+                               &typedSource, false, true))
+        return fail("forged DICTIONARYVAR DWG provenance was accepted");
+    std::ifstream forgedInput(typedOutput, std::ios::binary);
+    const std::string forgedPreserved(
+        (std::istreambuf_iterator<char>(forgedInput)),
+        std::istreambuf_iterator<char>());
+    if (forgedPreserved != forgedSentinel)
+        return fail("forged DICTIONARYVAR provenance rejection replaced destination");
+    dx_data validTypedSource;
+    if (!reader.fileImport(source.string(), &validTypedSource, false))
+        return fail("could not reload root DICTIONARYVAR synthetic DWG control");
+    validTypedSource.rawNamedResourceObjects.clear();
+    validTypedSource.dictionaryVars.front().m_value = "TYPED_OUTPUT_VALUE";
+    setSyntheticNamedResourceDwgReceipt(validTypedSource, DRW::AC1027);
+    if (!validTypedSource.hasSingleSuccessfulNamedResourceImport())
+        return fail("synthetic DICTIONARYVAR DWG import receipt is internally invalid");
+    // The receipt below is synthesized from a DXF import and is only an
+    // internal model control. It cannot authorize strict-complete DWG output.
+    if (typedWriter.fileExport(typedOutput.string(), DRW::AC1027, binary,
+                               &validTypedSource, false, true))
+        return fail("synthetic DICTIONARYVAR DWG read receipt authorized strict output");
+    std::ifstream incompleteReadInput(typedOutput, std::ios::binary);
+    const std::string incompleteReadPreserved(
+        (std::istreambuf_iterator<char>(incompleteReadInput)),
+        std::istreambuf_iterator<char>());
+    if (incompleteReadPreserved != forgedSentinel)
+        return fail("incomplete DICTIONARYVAR DWG read refusal replaced destination");
+
+    dx_data wrongOwner;
+    if (!reader.fileImport(source.string(), &wrongOwner, false))
+        return fail("could not reload DICTIONARYVAR wrong-owner control");
+    wrongOwner.dictionaryVars.front().parentHandle = 0x777u;
+    const auto rejectedOutput = directory
+        / ("root-dictvar-rejected-" + encoding + ".dxf");
+    const std::string sentinel = "existing DICTIONARYVAR output must survive\n";
+    { std::ofstream previous(rejectedOutput); previous << sentinel; }
+    dx_iface retryWriter;
+    if (retryWriter.fileExport(rejectedOutput.string(), DRW::AC1027, binary,
+                               &wrongOwner, false, true))
+        return fail("wrong-owner DICTIONARYVAR graph was accepted");
+    std::ifstream preservedInput(rejectedOutput, std::ios::binary);
+    const std::string preserved(
+        (std::istreambuf_iterator<char>(preservedInput)),
+        std::istreambuf_iterator<char>());
+    if (preserved != sentinel)
+        return fail("wrong-owner DICTIONARYVAR rejection replaced destination");
+    wrongOwner.dictionaryVars.front().parentHandle =
+        wrongOwner.rawNamedResourceObjects.front().parentHandle;
+    const auto correctedOutput = directory
+        / ("root-dictvar-retry-" + encoding + ".dxf");
+    if (!retryWriter.fileExport(correctedOutput.string(), DRW::AC1027, binary,
+                                &wrongOwner, false, true))
+        return fail("corrected DICTIONARYVAR graph did not retry on the same adapter");
+    dx_data retryReadback;
+    dx_iface retryReader;
+    if (!retryReader.fileImport(correctedOutput.string(), &retryReadback, false)
+        || retryReadback.dictionaryVars.size() != 2u
+        || findVariableDictionary(retryReadback) == nullptr
+        || retryReadback.dictionaryVars.front().parentHandle
+            != findVariableDictionary(retryReadback)->handle
+        || retryReadback.dictionaryVars.back().parentHandle
+            != findVariableDictionary(retryReadback)->handle
+        || dxfClassInstanceCount(retryReadback, "DICTIONARYVAR",
+                                 "AcDbDictionaryVar") != 2)
+        return fail("DICTIONARYVAR retry output did not preserve its owner/class graph");
+
+    dx_data unresolvedPointerInput;
+    if (!reader.fileImport(source.string(), &unresolvedPointerInput, false))
+        return fail("could not reload unresolved XRECORD-pointer control");
+    DRW_XRecord unresolvedPointerRecord;
+    unresolvedPointerRecord.handle = 0xFFFFFF00u;
+    unresolvedPointerRecord.parentHandle =
+        unresolvedPointerInput.namedObjectDictionary.handle;
+    unresolvedPointerRecord.m_dataEntries.emplace_back(
+        340, std::uint64_t{0xDEADu});
+    unresolvedPointerInput.xRecords.push_back(unresolvedPointerRecord);
+    unresolvedPointerInput.namedObjectDictionary.m_entries.push_back(
+        {"UNRESOLVED_XRECORD_TARGET", unresolvedPointerRecord.handle});
+    const auto unresolvedPointerOutput = directory
+        / ("root-dictvar-unresolved-xrecord-pointer-" + encoding + ".dxf");
+    const std::string unresolvedPointerSentinel =
+        "unresolved XRECORD target must preserve destination\n";
+    { std::ofstream previous(unresolvedPointerOutput);
+      previous << unresolvedPointerSentinel; }
+    dx_iface unresolvedPointerWriter;
+    if (unresolvedPointerWriter.fileExport(unresolvedPointerOutput.string(),
+            DRW::AC1027, binary, &unresolvedPointerInput, false, true))
+        return fail("strict export accepted an XRECORD hard pointer to a missing object");
+    std::ifstream unresolvedPointerPrevious(unresolvedPointerOutput);
+    if (std::string(std::istreambuf_iterator<char>(unresolvedPointerPrevious),
+                    std::istreambuf_iterator<char>())
+        != unresolvedPointerSentinel)
+        return fail("unresolved XRECORD hard pointer replaced destination");
+
+    dx_data pointerInput;
+    if (!reader.fileImport(source.string(), &pointerInput, false)
+        || findVariableEntry(pointerInput, "ROOT_VARIABLE") == nullptr)
+        return fail("could not reload DICTIONARYVAR XRECORD-pointer control");
+    DRW_XRecord pointerRecord;
+    pointerRecord.handle = 0xFFFFFF00u;
+    pointerRecord.parentHandle = pointerInput.namedObjectDictionary.handle;
+    pointerRecord.m_dataEntries.emplace_back(340, std::uint64_t{0x1Cu});
+    const auto sourcePointerTarget = std::find_if(
+        pointerInput.dictionaryVars.begin(), pointerInput.dictionaryVars.end(),
+        [](const DRW_DictionaryVar& value) {
+            return value.handle == 0x1Cu
+                && value.m_value == "ROOT_SOURCE_VALUE";
+        });
+    if (sourcePointerTarget == pointerInput.dictionaryVars.end())
+        return fail("XRECORD pointer target DICTIONARYVAR was not uniquely identified");
+    pointerInput.xRecords.push_back(pointerRecord);
+    pointerInput.namedObjectDictionary.m_entries.push_back(
+        {"XRECORD_TO_DVAR", pointerRecord.handle});
+    const auto pointerOutput = directory
+        / ("root-dictvar-xrecord-pointer-" + encoding + ".dxf");
+    dx_iface pointerWriter;
+    if (!pointerWriter.fileExport(pointerOutput.string(), DRW::AC1027, binary,
+                                  &pointerInput, false, true))
+        return fail(std::string(
+            "strict export rejected XRECORD hard pointer to an emitted DICTIONARYVAR: ")
+            + pointerWriter.extensionGraphFailureName() + ": "
+            + pointerWriter.extensionGraphFailureDetail() + " (source records="
+            + std::to_string(pointerWriter.extensionGraphStats().sourceRecords)
+            + ", visited nodes="
+            + std::to_string(pointerWriter.extensionGraphStats().visitedNodes)
+            + ", examined edges="
+            + std::to_string(pointerWriter.extensionGraphStats().examinedEdges)
+            + ", block delimiters="
+            + std::to_string(pointerInput.blocks.size()) + ")");
+    dx_data pointerReadback;
+    dx_iface pointerReader;
+    const DRW_XRecord* pointerRecordReadback = nullptr;
+    const DRW_Dictionary::Entry* pointerRootEntry = nullptr;
+    const DRW_DictionaryVar* pointerTargetReadback = nullptr;
+    if (!pointerReader.fileImport(pointerOutput.string(), &pointerReadback, false)
+        || pointerReadback.xRecords.size() != 1u
+        || (pointerRecordReadback = &pointerReadback.xRecords.front())->parentHandle
+            != pointerReadback.namedObjectDictionary.handle
+        || (pointerRootEntry = [&pointerReadback]()
+                -> const DRW_Dictionary::Entry* {
+                const auto found = std::find_if(
+                    pointerReadback.namedObjectDictionary.m_entries.begin(),
+                    pointerReadback.namedObjectDictionary.m_entries.end(),
+                    [](const DRW_Dictionary::Entry& entry) {
+                        return entry.m_name == "XRECORD_TO_DVAR";
+                    });
+                return found == pointerReadback.namedObjectDictionary.m_entries.end()
+                    ? nullptr : &*found;
+            }()) == nullptr
+        || pointerRootEntry->m_handle != pointerRecordReadback->handle
+        || pointerReadback.dictionaryVars.size() != 2u
+        || (pointerTargetReadback = [&pointerReadback]()
+                -> const DRW_DictionaryVar* {
+                const auto found = std::find_if(
+                    pointerReadback.dictionaryVars.begin(),
+                    pointerReadback.dictionaryVars.end(),
+                    [](const DRW_DictionaryVar& value) {
+                        return value.m_value == "ROOT_SOURCE_VALUE";
+                    });
+                return found == pointerReadback.dictionaryVars.end()
+                    ? nullptr : &*found;
+            }()) == nullptr
+        || pointerTargetReadback->handle == 0x1Cu)
+        return fail("XRECORD/DICTIONARYVAR graph did not remap and read back");
+    const auto pointerValue = std::find_if(
+        pointerRecordReadback->m_dataEntries.begin(),
+        pointerRecordReadback->m_dataEntries.end(),
+        [](const DRW_Variant& value) { return value.code() == 340; });
+    if (pointerValue == pointerRecordReadback->m_dataEntries.end()
+        || pointerValue->type() != DRW_Variant::INTEGER64
+        || pointerValue->i64_val() < 0
+        || static_cast<std::uint32_t>(pointerValue->i64_val())
+            != pointerTargetReadback->handle)
+        return fail("XRECORD hard pointer did not target the remapped DICTIONARYVAR");
+    return true;
+}
+
+bool verifyRootDictionaryVarCompatibilityControls(
+        const std::filesystem::path& directory, bool binary,
+        const std::string& encoding, const std::filesystem::path& source) {
+    const auto findVariableDictionary = [](const dx_data& data)
+            -> const DRW_Dictionary* {
+        if (!data.hasNamedObjectDictionary)
+            return nullptr;
+        const auto root = std::find_if(
+            data.namedObjectDictionary.m_entries.begin(),
+            data.namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "AcDbVariableDictionary";
+            });
+        if (root == data.namedObjectDictionary.m_entries.end())
+            return nullptr;
+        const auto dictionary = std::find_if(data.dictionaries.begin(),
+            data.dictionaries.end(), [&root](const DRW_Dictionary& item) {
+                return item.handle == root->m_handle;
+            });
+        return dictionary == data.dictionaries.end() ? nullptr : &*dictionary;
+    };
+    const auto findVariableEntry = [&findVariableDictionary](
+            const dx_data& data, const char* key)
+            -> const DRW_Dictionary::Entry* {
+        const DRW_Dictionary* dictionary = findVariableDictionary(data);
+        if (dictionary == nullptr)
+            return nullptr;
+        const auto entry = std::find_if(dictionary->m_entries.begin(),
+            dictionary->m_entries.end(), [key](const DRW_Dictionary::Entry& item) {
+                return item.m_name == key;
+            });
+        return entry == dictionary->m_entries.end() ? nullptr : &*entry;
+    };
+
+    RootDictionaryVarControlOptions compatibilityOptions;
+    compatibilityOptions.namedRootEntryCode = 360;
+    compatibilityOptions.firstVariableEntryCode = 350;
+    compatibilityOptions.secondVariableEntryCode = 360;
+    compatibilityOptions.deferChildDictionaryAfterVariables = true;
+    const auto compatibilitySource = directory
+        / ("root-dictvar-mixed-owner-codes-" + encoding + ".dxf");
+    if (!generateRootDictionaryVarControl(compatibilitySource, binary,
+                                          compatibilityOptions))
+        return false;
+    dx_data compatibilityInput;
+    dx_iface compatibilityReader;
+    const DRW_Dictionary* compatibilityVariableDictionary = nullptr;
+    if (!compatibilityReader.fileImport(compatibilitySource.string(),
+                                        &compatibilityInput, false))
+        return fail("reordered mixed-code DICTIONARYVAR source import failed");
+    compatibilityVariableDictionary =
+        findVariableDictionary(compatibilityInput);
+    if (compatibilityVariableDictionary == nullptr)
+        return fail("reordered source did not resolve its NOD child dictionary");
+    if (compatibilityVariableDictionary->parentHandle
+        != compatibilityInput.namedObjectDictionary.handle)
+        return fail("reordered NOD child dictionary has wrong owner handle");
+    if (compatibilityInput.dictionaryVars.size() != 2u)
+        return fail("reordered source did not retain both DICTIONARYVAR records");
+    if (compatibilityInput.dictionaryVars.front().parentHandle
+            != compatibilityVariableDictionary->handle
+        || compatibilityInput.dictionaryVars.back().parentHandle
+            != compatibilityVariableDictionary->handle)
+        return fail("reordered DICTIONARYVAR records have wrong owner handles");
+    std::vector<int> rootInputCodes;
+    std::vector<int> firstInputCodes;
+    std::vector<int> secondInputCodes;
+    if (!readDictionaryEntryReferenceCodes(compatibilitySource, binary,
+            "AcDbVariableDictionary", rootInputCodes)
+        || !readDictionaryEntryReferenceCodes(compatibilitySource, binary,
+            "ROOT_VARIABLE", firstInputCodes)
+        || !readDictionaryEntryReferenceCodes(compatibilitySource, binary,
+            "ROOT_VARIABLE_2", secondInputCodes)
+        || rootInputCodes != std::vector<int>{360}
+        || firstInputCodes != std::vector<int>{350}
+        || secondInputCodes != std::vector<int>{360})
+        return fail("generated compatibility source did not contain the requested 350/360 mix");
+    const auto compatibilityOutput = directory
+        / ("root-dictvar-mixed-owner-codes-rewritten-" + encoding + ".dxf");
+    dx_iface compatibilityWriter;
+    if (!compatibilityWriter.fileExport(compatibilityOutput.string(),
+            DRW::AC1027, binary, &compatibilityInput, false, true))
+        return fail("strict export rejected reordered mixed-code DICTIONARYVAR graph: "
+            + compatibilityWriter.extensionGraphFailureDetail());
+    std::vector<int> rootOutputCodes;
+    std::vector<int> firstOutputCodes;
+    std::vector<int> secondOutputCodes;
+    if (!readDictionaryEntryReferenceCodes(compatibilityOutput, binary,
+            "AcDbVariableDictionary", rootOutputCodes)
+        || !readDictionaryEntryReferenceCodes(compatibilityOutput, binary,
+            "ROOT_VARIABLE", firstOutputCodes)
+        || !readDictionaryEntryReferenceCodes(compatibilityOutput, binary,
+            "ROOT_VARIABLE_2", secondOutputCodes)
+        || rootOutputCodes != rootInputCodes
+        || firstOutputCodes != std::vector<int>{350}
+        || secondOutputCodes != std::vector<int>{360})
+        return fail("libdxfrw output did not preserve the source NOD and mixed child edge codes");
+    dx_data compatibilityReadback;
+    dx_iface compatibilityOutputReader;
+    const DRW_Dictionary* compatibilityReadbackDictionary = nullptr;
+    if (!compatibilityOutputReader.fileImport(compatibilityOutput.string(),
+            &compatibilityReadback, false)
+        || (compatibilityReadbackDictionary =
+                findVariableDictionary(compatibilityReadback)) == nullptr
+        || compatibilityReadback.dictionaryVars.size() != 2u
+        || compatibilityReadback.dictionaryVars.front().parentHandle
+            != compatibilityReadbackDictionary->handle
+        || compatibilityReadback.dictionaryVars.back().parentHandle
+            != compatibilityReadbackDictionary->handle)
+        return fail("rewritten mixed-code DICTIONARYVAR graph lost owner closure");
+    const DRW_Dictionary::Entry* firstReadbackEntry =
+        findVariableEntry(compatibilityReadback, "ROOT_VARIABLE");
+    const DRW_Dictionary::Entry* secondReadbackEntry =
+        findVariableEntry(compatibilityReadback, "ROOT_VARIABLE_2");
+    const auto emittedNodEntry = std::find_if(
+        compatibilityReadback.namedObjectDictionary.m_entries.begin(),
+        compatibilityReadback.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "AcDbVariableDictionary";
+        });
+    const std::size_t emittedNodEntryCount =
+        static_cast<std::size_t>(std::count_if(
+            compatibilityReadback.namedObjectDictionary.m_entries.begin(),
+            compatibilityReadback.namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "AcDbVariableDictionary";
+            }));
+    if (firstReadbackEntry == nullptr || secondReadbackEntry == nullptr
+        || firstReadbackEntry->m_dxfHandleCode
+            != DRW_Dictionary::Entry::DxfHandleCode::SoftOwner
+        || secondReadbackEntry->m_dxfHandleCode
+            != DRW_Dictionary::Entry::DxfHandleCode::HardOwner
+        || emittedNodEntry
+            == compatibilityReadback.namedObjectDictionary.m_entries.end()
+        || emittedNodEntryCount != 1u
+        || emittedNodEntry->m_dxfHandleCode
+            != DRW_Dictionary::Entry::DxfHandleCode::HardOwner)
+        return fail("strict adapter readback lost the source NOD or mixed per-entry edge-code metadata");
+    std::vector<std::pair<std::string, std::string>> objectRecordOrder;
+    if (!readDxfObjectsRecordOrder(compatibilityOutput, binary,
+                                   objectRecordOrder)
+        || objectRecordOrder.empty()
+        || objectRecordOrder.front().first != "DICTIONARY"
+        || compatibilityReadback.namedObjectDictionary.handle != 0xCu
+        || objectRecordOrder.front().second != std::to_string(0xCu)
+        || compatibilityReadback.namedObjectDictionary.parentHandle != 0u) {
+        const std::string firstObject = objectRecordOrder.empty()
+            ? "<empty>"
+            : objectRecordOrder.front().first + "/"
+                + objectRecordOrder.front().second;
+        return fail("rewritten OBJECTS section did not start with the named-object dictionary: first="
+            + firstObject + " root="
+            + std::to_string(compatibilityReadback.namedObjectDictionary.handle));
+    }
+    std::set<std::string> emittedDictionaryVarObjectHandles;
+    for (const auto& record : objectRecordOrder) {
+        if (record.second.empty()
+            || !emittedDictionaryVarObjectHandles.insert(record.second).second)
+            return fail("DICTIONARYVAR output has a missing or duplicate OBJECTS handle");
+    }
+    const auto recordIndex = [&objectRecordOrder](
+            std::uint32_t handle, const char* type) {
+        const std::string lexeme = std::to_string(handle);
+        const auto found = std::find_if(objectRecordOrder.begin(),
+            objectRecordOrder.end(), [&lexeme, type](const auto& record) {
+                return record.first == type && record.second == lexeme;
+            });
+        return found == objectRecordOrder.end()
+            ? objectRecordOrder.size()
+            : static_cast<std::size_t>(found - objectRecordOrder.begin());
+    };
+    const std::size_t ownerDictionaryIndex =
+        recordIndex(compatibilityReadbackDictionary->handle, "DICTIONARY");
+    const std::size_t firstVariableIndex = recordIndex(
+        compatibilityReadback.dictionaryVars.front().handle, "DICTIONARYVAR");
+    const std::size_t secondVariableIndex = recordIndex(
+        compatibilityReadback.dictionaryVars.back().handle, "DICTIONARYVAR");
+    if (ownerDictionaryIndex == objectRecordOrder.size()
+        || firstVariableIndex == objectRecordOrder.size()
+        || secondVariableIndex == objectRecordOrder.size()
+        || ownerDictionaryIndex >= firstVariableIndex
+        || ownerDictionaryIndex >= secondVariableIndex)
+        return fail("rewritten OBJECTS section emitted DICTIONARYVAR before its owner DICTIONARY");
+
+    return verifyRootDictionaryVarTypedAndOwnerControls(directory, binary,
+        encoding, source, findVariableDictionary, findVariableEntry);
+}
+
 bool rootDictionaryVarWriterClosure(const std::filesystem::path& directory,
                                     bool binary) {
     const std::string encoding = binary ? "bin" : "ascii";
@@ -1560,540 +2109,8 @@ bool rootDictionaryVarWriterClosure(const std::filesystem::path& directory,
     if (!generateRootDictionaryVarControl(source, binary))
         return false;
 
-    const auto findVariableDictionary = [](const dx_data& data)
-            -> const DRW_Dictionary* {
-        if (!data.hasNamedObjectDictionary)
-            return nullptr;
-        const auto root = std::find_if(
-            data.namedObjectDictionary.m_entries.begin(),
-            data.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "AcDbVariableDictionary";
-            });
-        if (root == data.namedObjectDictionary.m_entries.end())
-            return nullptr;
-        const auto dictionary = std::find_if(data.dictionaries.begin(),
-            data.dictionaries.end(), [&root](const DRW_Dictionary& item) {
-                return item.handle == root->m_handle;
-            });
-        return dictionary == data.dictionaries.end() ? nullptr : &*dictionary;
-    };
-    const auto findVariableEntry = [&findVariableDictionary](
-            const dx_data& data, const char* key)
-            -> const DRW_Dictionary::Entry* {
-        const DRW_Dictionary* dictionary = findVariableDictionary(data);
-        if (dictionary == nullptr)
-            return nullptr;
-        const auto entry = std::find_if(dictionary->m_entries.begin(),
-            dictionary->m_entries.end(), [key](const DRW_Dictionary::Entry& item) {
-                return item.m_name == key;
-            });
-        return entry == dictionary->m_entries.end() ? nullptr : &*entry;
-    };
-
-    RootDictionaryVarControlOptions compatibilityOptions;
-    compatibilityOptions.namedRootEntryCode = 360;
-    compatibilityOptions.firstVariableEntryCode = 350;
-    compatibilityOptions.secondVariableEntryCode = 360;
-    compatibilityOptions.deferChildDictionaryAfterVariables = true;
-    const auto compatibilitySource = directory
-        / ("root-dictvar-mixed-owner-codes-" + encoding + ".dxf");
-    if (!generateRootDictionaryVarControl(compatibilitySource, binary,
-                                          compatibilityOptions))
-        return false;
-    dx_data compatibilityInput;
-    dx_iface compatibilityReader;
-    const DRW_Dictionary* compatibilityVariableDictionary = nullptr;
-    if (!compatibilityReader.fileImport(compatibilitySource.string(),
-                                        &compatibilityInput, false))
-        return fail("reordered mixed-code DICTIONARYVAR source import failed");
-    compatibilityVariableDictionary =
-        findVariableDictionary(compatibilityInput);
-    if (compatibilityVariableDictionary == nullptr)
-        return fail("reordered source did not resolve its NOD child dictionary");
-    if (compatibilityVariableDictionary->parentHandle
-        != compatibilityInput.namedObjectDictionary.handle)
-        return fail("reordered NOD child dictionary has wrong owner handle");
-    if (compatibilityInput.dictionaryVars.size() != 2u)
-        return fail("reordered source did not retain both DICTIONARYVAR records");
-    if (compatibilityInput.dictionaryVars.front().parentHandle
-            != compatibilityVariableDictionary->handle
-        || compatibilityInput.dictionaryVars.back().parentHandle
-            != compatibilityVariableDictionary->handle)
-        return fail("reordered DICTIONARYVAR records have wrong owner handles");
-    std::vector<int> rootInputCodes;
-    std::vector<int> firstInputCodes;
-    std::vector<int> secondInputCodes;
-    if (!readDictionaryEntryReferenceCodes(compatibilitySource, binary,
-            "AcDbVariableDictionary", rootInputCodes)
-        || !readDictionaryEntryReferenceCodes(compatibilitySource, binary,
-            "ROOT_VARIABLE", firstInputCodes)
-        || !readDictionaryEntryReferenceCodes(compatibilitySource, binary,
-            "ROOT_VARIABLE_2", secondInputCodes)
-        || rootInputCodes != std::vector<int>{360}
-        || firstInputCodes != std::vector<int>{350}
-        || secondInputCodes != std::vector<int>{360})
-        return fail("generated compatibility source did not contain the requested 350/360 mix");
-    const auto compatibilityOutput = directory
-        / ("root-dictvar-mixed-owner-codes-rewritten-" + encoding + ".dxf");
-    dx_iface compatibilityWriter;
-    if (!compatibilityWriter.fileExport(compatibilityOutput.string(),
-            DRW::AC1027, binary, &compatibilityInput, false, true))
-        return fail("strict export rejected reordered mixed-code DICTIONARYVAR graph: "
-            + compatibilityWriter.extensionGraphFailureDetail());
-    std::vector<int> rootOutputCodes;
-    std::vector<int> firstOutputCodes;
-    std::vector<int> secondOutputCodes;
-    if (!readDictionaryEntryReferenceCodes(compatibilityOutput, binary,
-            "AcDbVariableDictionary", rootOutputCodes)
-        || !readDictionaryEntryReferenceCodes(compatibilityOutput, binary,
-            "ROOT_VARIABLE", firstOutputCodes)
-        || !readDictionaryEntryReferenceCodes(compatibilityOutput, binary,
-            "ROOT_VARIABLE_2", secondOutputCodes)
-        || rootOutputCodes != rootInputCodes
-        || firstOutputCodes != std::vector<int>{350}
-        || secondOutputCodes != std::vector<int>{360})
-        return fail("libdxfrw output did not preserve the source NOD and mixed child edge codes");
-    dx_data compatibilityReadback;
-    dx_iface compatibilityOutputReader;
-    const DRW_Dictionary* compatibilityReadbackDictionary = nullptr;
-    if (!compatibilityOutputReader.fileImport(compatibilityOutput.string(),
-            &compatibilityReadback, false)
-        || (compatibilityReadbackDictionary =
-                findVariableDictionary(compatibilityReadback)) == nullptr
-        || compatibilityReadback.dictionaryVars.size() != 2u
-        || compatibilityReadback.dictionaryVars.front().parentHandle
-            != compatibilityReadbackDictionary->handle
-        || compatibilityReadback.dictionaryVars.back().parentHandle
-            != compatibilityReadbackDictionary->handle)
-        return fail("rewritten mixed-code DICTIONARYVAR graph lost owner closure");
-    const DRW_Dictionary::Entry* firstReadbackEntry =
-        findVariableEntry(compatibilityReadback, "ROOT_VARIABLE");
-    const DRW_Dictionary::Entry* secondReadbackEntry =
-        findVariableEntry(compatibilityReadback, "ROOT_VARIABLE_2");
-    const auto emittedNodEntry = std::find_if(
-        compatibilityReadback.namedObjectDictionary.m_entries.begin(),
-        compatibilityReadback.namedObjectDictionary.m_entries.end(),
-        [](const DRW_Dictionary::Entry& entry) {
-            return entry.m_name == "AcDbVariableDictionary";
-        });
-    const std::size_t emittedNodEntryCount =
-        static_cast<std::size_t>(std::count_if(
-            compatibilityReadback.namedObjectDictionary.m_entries.begin(),
-            compatibilityReadback.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "AcDbVariableDictionary";
-            }));
-    if (firstReadbackEntry == nullptr || secondReadbackEntry == nullptr
-        || firstReadbackEntry->m_dxfHandleCode
-            != DRW_Dictionary::Entry::DxfHandleCode::SoftOwner
-        || secondReadbackEntry->m_dxfHandleCode
-            != DRW_Dictionary::Entry::DxfHandleCode::HardOwner
-        || emittedNodEntry
-            == compatibilityReadback.namedObjectDictionary.m_entries.end()
-        || emittedNodEntryCount != 1u
-        || emittedNodEntry->m_dxfHandleCode
-            != DRW_Dictionary::Entry::DxfHandleCode::HardOwner)
-        return fail("strict adapter readback lost the source NOD or mixed per-entry edge-code metadata");
-    std::vector<std::pair<std::string, std::string>> objectRecordOrder;
-    if (!readDxfObjectsRecordOrder(compatibilityOutput, binary,
-                                   objectRecordOrder)
-        || objectRecordOrder.empty()
-        || objectRecordOrder.front().first != "DICTIONARY"
-        || compatibilityReadback.namedObjectDictionary.handle != 0xCu
-        || objectRecordOrder.front().second != std::to_string(0xCu)
-        || compatibilityReadback.namedObjectDictionary.parentHandle != 0u) {
-        const std::string firstObject = objectRecordOrder.empty()
-            ? "<empty>"
-            : objectRecordOrder.front().first + "/"
-                + objectRecordOrder.front().second;
-        return fail("rewritten OBJECTS section did not start with the named-object dictionary: first="
-            + firstObject + " root="
-            + std::to_string(compatibilityReadback.namedObjectDictionary.handle));
-    }
-    std::set<std::string> emittedDictionaryVarObjectHandles;
-    for (const auto& record : objectRecordOrder) {
-        if (record.second.empty()
-            || !emittedDictionaryVarObjectHandles.insert(record.second).second)
-            return fail("DICTIONARYVAR output has a missing or duplicate OBJECTS handle");
-    }
-    const auto recordIndex = [&objectRecordOrder](
-            std::uint32_t handle, const char* type) {
-        const std::string lexeme = std::to_string(handle);
-        const auto found = std::find_if(objectRecordOrder.begin(),
-            objectRecordOrder.end(), [&lexeme, type](const auto& record) {
-                return record.first == type && record.second == lexeme;
-            });
-        return found == objectRecordOrder.end()
-            ? objectRecordOrder.size()
-            : static_cast<std::size_t>(found - objectRecordOrder.begin());
-    };
-    const std::size_t ownerDictionaryIndex =
-        recordIndex(compatibilityReadbackDictionary->handle, "DICTIONARY");
-    const std::size_t firstVariableIndex = recordIndex(
-        compatibilityReadback.dictionaryVars.front().handle, "DICTIONARYVAR");
-    const std::size_t secondVariableIndex = recordIndex(
-        compatibilityReadback.dictionaryVars.back().handle, "DICTIONARYVAR");
-    if (ownerDictionaryIndex == objectRecordOrder.size()
-        || firstVariableIndex == objectRecordOrder.size()
-        || secondVariableIndex == objectRecordOrder.size()
-        || ownerDictionaryIndex >= firstVariableIndex
-        || ownerDictionaryIndex >= secondVariableIndex)
-        return fail("rewritten OBJECTS section emitted DICTIONARYVAR before its owner DICTIONARY");
-
-    RootDictionaryVarControlOptions hardOwnerOptions;
-    hardOwnerOptions.hardOwner = 1;
-    hardOwnerOptions.namedRootEntryCode = 360;
-    hardOwnerOptions.firstVariableEntryCode = 360;
-    hardOwnerOptions.secondVariableEntryCode = 360;
-    const auto hardOwnerSource = directory
-        / ("root-dictvar-hard-owner-" + encoding + ".dxf");
-    if (!generateRootDictionaryVarControl(hardOwnerSource, binary,
-                                          hardOwnerOptions))
-        return false;
-    dx_data hardOwnerInput;
-    dx_iface hardOwnerReader;
-    const DRW_Dictionary* hardOwnerVariableDictionary = nullptr;
-    if (!hardOwnerReader.fileImport(hardOwnerSource.string(), &hardOwnerInput,
-                                    false)
-        || (hardOwnerVariableDictionary =
-                findVariableDictionary(hardOwnerInput)) == nullptr
-        || hardOwnerInput.namedObjectDictionary.hardOwner != 1
-        || hardOwnerVariableDictionary->hardOwner != 1
-        || hardOwnerInput.dictionaryVars.size() != 2u
-        || hardOwnerInput.dictionaryVars.front().parentHandle
-            != hardOwnerVariableDictionary->handle
-        || hardOwnerInput.dictionaryVars.back().parentHandle
-            != hardOwnerVariableDictionary->handle)
-        return fail("hard-owner DICTIONARYVAR input lost its owner graph");
-    const auto hardOwnerOutput = directory
-        / ("root-dictvar-hard-owner-rewritten-" + encoding + ".dxf");
-    dx_iface hardOwnerWriter;
-    if (!hardOwnerWriter.fileExport(hardOwnerOutput.string(), DRW::AC1027,
-            binary, &hardOwnerInput, false, true))
-        return fail("strict export rejected hard-owner DICTIONARYVAR graph: "
-            + hardOwnerWriter.extensionGraphFailureDetail());
-    std::vector<int> rootHardOwnerOutputCodes;
-    std::vector<int> firstHardOwnerOutputCodes;
-    std::vector<int> secondHardOwnerOutputCodes;
-    if (!readDictionaryEntryReferenceCodes(hardOwnerOutput, binary,
-            "AcDbVariableDictionary", rootHardOwnerOutputCodes)
-        || !readDictionaryEntryReferenceCodes(hardOwnerOutput, binary,
-            "ROOT_VARIABLE", firstHardOwnerOutputCodes)
-        || !readDictionaryEntryReferenceCodes(hardOwnerOutput, binary,
-            "ROOT_VARIABLE_2", secondHardOwnerOutputCodes)
-        || rootHardOwnerOutputCodes != std::vector<int>{360}
-        || firstHardOwnerOutputCodes != std::vector<int>{360}
-        || secondHardOwnerOutputCodes != std::vector<int>{360})
-        return fail("libdxfrw output did not preserve source NOD and hard-owner entry-code rules");
-    dx_data hardOwnerReadback;
-    dx_iface hardOwnerOutputReader;
-    const DRW_Dictionary* hardOwnerOutputDictionary = nullptr;
-    if (!hardOwnerOutputReader.fileImport(hardOwnerOutput.string(),
-                                         &hardOwnerReadback, false)
-        || !hardOwnerReadback.hasNamedObjectDictionary
-        || hardOwnerReadback.namedObjectDictionary.hardOwner != 1
-        || (hardOwnerOutputDictionary =
-                findVariableDictionary(hardOwnerReadback)) == nullptr
-        || hardOwnerOutputDictionary->hardOwner != 1
-        || hardOwnerOutputDictionary->parentHandle
-            != hardOwnerReadback.namedObjectDictionary.handle)
-        return fail("hard-owner DICTIONARYVAR output lost its source flags or owner closure");
-
-    dx_data imported;
-    dx_iface reader;
-    if (!reader.fileImport(source.string(), &imported, false))
-        return fail("canonical DICTIONARYVAR source control did not import");
-    const DRW_Dictionary* importedVariableDictionary =
-        findVariableDictionary(imported);
-    const DRW_Dictionary::Entry* importedFirstEntry =
-        findVariableEntry(imported, "ROOT_VARIABLE");
-    const DRW_Dictionary::Entry* importedSecondEntry =
-        findVariableEntry(imported, "ROOT_VARIABLE_2");
-    if (!imported.hasNamedObjectDictionary
-        || imported.namedObjectDictionary.handle != 0xCu
-        || imported.namedObjectDictionary.m_entries.size() != 1u
-        || imported.namedObjectDictionary.m_entries.front().m_name
-            != "AcDbVariableDictionary"
-        || importedVariableDictionary == nullptr
-        || importedVariableDictionary->parentHandle != 0xCu
-        || importedVariableDictionary->m_entries.size() != 2u
-        || importedFirstEntry == nullptr || importedFirstEntry->m_handle != 0x1Cu
-        || importedSecondEntry == nullptr || importedSecondEntry->m_handle != 0x2Cu
-        || imported.dictionaryVars.size() != 2u
-        || imported.dictionaryVars.front().handle != 0x1Cu
-        || imported.dictionaryVars.front().parentHandle
-            != importedVariableDictionary->handle
-        || imported.dictionaryVars.back().handle != 0x2Cu
-        || imported.dictionaryVars.back().parentHandle
-            != importedVariableDictionary->handle
-        || imported.rawNamedResourceObjects.size() != 2u
-        || imported.rawNamedResourceObjects.front().handle != 0x1Cu
-        || imported.rawNamedResourceObjects.front().parentHandle
-            != importedVariableDictionary->handle
-        || imported.rawNamedResourceObjects.back().handle != 0x2Cu
-        || imported.rawNamedResourceObjects.back().parentHandle
-            != importedVariableDictionary->handle
-        || std::none_of(imported.rawNamedResourceObjects.front().groups.begin(),
-                        imported.rawNamedResourceObjects.front().groups.end(),
-                        [](const DRW_Variant& group) {
-                            return group.code() == 300
-                                && group.type() == DRW_Variant::STRING
-                                && std::string(group.c_str())
-                                    == "preserve-this-opaque-tag";
-                        }))
-        return fail("NOD -> AcDbVariableDictionary -> DICTIONARYVAR graph did not import");
-
-    const auto rawOutput = directory / ("root-dictvar-raw-" + encoding + ".dxf");
-    dx_iface rawWriter;
-    if (!rawWriter.fileExport(rawOutput.string(), DRW::AC1027, binary,
-                              &imported, false, true))
-        return fail("strict DXF-source root DICTIONARYVAR export failed: "
-            + rawWriter.extensionGraphFailureDetail());
-    // RPP-5ao preserves selected source NOD roles, not a universal 350 or
-    // 360 normalization. Check the soft-owner counterpart independently of
-    // the mixed/hard-owner controls above, in both ASCII and Binary DXF.
-    std::vector<int> canonicalRootCodes;
-    if (!readDictionaryEntryReferenceCodes(rawOutput, binary,
-            "AcDbVariableDictionary", canonicalRootCodes)
-        || canonicalRootCodes != std::vector<int>{350})
-        return fail("source soft-owner NOD entry was not preserved");
-
-    dx_data rawReadback;
-    dx_iface rawReader;
-    const auto rawRootEntry = [&rawReadback, &findVariableEntry]() {
-        return findVariableEntry(rawReadback, "ROOT_VARIABLE");
-    };
-    const auto rawSecondRootEntry = [&rawReadback, &findVariableEntry]() {
-        return findVariableEntry(rawReadback, "ROOT_VARIABLE_2");
-    };
-    if (!rawReader.fileImport(rawOutput.string(), &rawReadback, false)
-        || !rawReadback.hasNamedObjectDictionary
-        || findVariableDictionary(rawReadback) == nullptr
-        || rawRootEntry() == nullptr
-        || rawSecondRootEntry() == nullptr
-        || rawReadback.dictionaryVars.size() != 2u
-        || rawReadback.dictionaryVars.front().handle == 0x1Cu
-        || rawReadback.dictionaryVars.front().handle
-            != rawRootEntry()->m_handle
-        || rawReadback.dictionaryVars.front().parentHandle
-            != findVariableDictionary(rawReadback)->handle
-        || rawReadback.dictionaryVars.back().handle
-            != rawSecondRootEntry()->m_handle
-        || rawReadback.dictionaryVars.back().parentHandle
-            != findVariableDictionary(rawReadback)->handle
-        || rawReadback.rawNamedResourceObjects.size() != 2u
-        || rawReadback.rawNamedResourceObjects.front().handle
-            != rawReadback.dictionaryVars.front().handle
-        || rawReadback.rawNamedResourceObjects.back().handle
-            != rawReadback.dictionaryVars.back().handle
-        || rawReadback.rawNamedResourceObjects.back().parentHandle
-            != findVariableDictionary(rawReadback)->handle
-        || dxfClassInstanceCount(rawReadback, "DICTIONARYVAR",
-                                 "AcDbDictionaryVar") != 2
-        || std::none_of(rawReadback.rawNamedResourceObjects.begin(),
-                        rawReadback.rawNamedResourceObjects.end(),
-                        [](const DRW_RawDxfObject& object) {
-                            return std::any_of(object.groups.begin(),
-                                object.groups.end(),
-                                [](const DRW_Variant& group) {
-                                    return group.code() == 300
-                                        && group.type() == DRW_Variant::STRING
-                                        && std::string(group.c_str())
-                                            == "preserve-this-opaque-tag";
-                                });
-                        }))
-        return fail("raw root DICTIONARYVAR output lost identity or opaque tags");
-
-    dx_data typedSource;
-    if (!reader.fileImport(source.string(), &typedSource, false))
-        return fail("could not reload root DICTIONARYVAR typed-output control");
-    typedSource.rawNamedResourceObjects.clear();
-    typedSource.sourceFormat = dx_source_format::DWG;
-    // A generated typed-output route is not evidence of a DWG read.
-    typedSource.dictionaryVars.front().m_value = "TYPED_OUTPUT_VALUE";
-    const auto typedOutput = directory
-        / ("root-dictvar-typed-" + encoding + ".dxf");
-    dx_iface typedWriter;
-    const std::string forgedSentinel =
-        "forged DWG provenance must preserve destination\n";
-    { std::ofstream previous(typedOutput); previous << forgedSentinel; }
-    if (typedWriter.fileExport(typedOutput.string(), DRW::AC1027, binary,
-                               &typedSource, false, true))
-        return fail("forged DICTIONARYVAR DWG provenance was accepted");
-    std::ifstream forgedInput(typedOutput, std::ios::binary);
-    const std::string forgedPreserved(
-        (std::istreambuf_iterator<char>(forgedInput)),
-        std::istreambuf_iterator<char>());
-    if (forgedPreserved != forgedSentinel)
-        return fail("forged DICTIONARYVAR provenance rejection replaced destination");
-    dx_data validTypedSource;
-    if (!reader.fileImport(source.string(), &validTypedSource, false))
-        return fail("could not reload root DICTIONARYVAR synthetic DWG control");
-    validTypedSource.rawNamedResourceObjects.clear();
-    validTypedSource.dictionaryVars.front().m_value = "TYPED_OUTPUT_VALUE";
-    setSyntheticNamedResourceDwgReceipt(validTypedSource, DRW::AC1027);
-    if (!validTypedSource.hasSingleSuccessfulNamedResourceImport())
-        return fail("synthetic DICTIONARYVAR DWG import receipt is internally invalid");
-    // The receipt below is synthesized from a DXF import and is only an
-    // internal model control. It cannot authorize strict-complete DWG output.
-    if (typedWriter.fileExport(typedOutput.string(), DRW::AC1027, binary,
-                               &validTypedSource, false, true))
-        return fail("synthetic DICTIONARYVAR DWG read receipt authorized strict output");
-    std::ifstream incompleteReadInput(typedOutput, std::ios::binary);
-    const std::string incompleteReadPreserved(
-        (std::istreambuf_iterator<char>(incompleteReadInput)),
-        std::istreambuf_iterator<char>());
-    if (incompleteReadPreserved != forgedSentinel)
-        return fail("incomplete DICTIONARYVAR DWG read refusal replaced destination");
-
-    dx_data wrongOwner;
-    if (!reader.fileImport(source.string(), &wrongOwner, false))
-        return fail("could not reload DICTIONARYVAR wrong-owner control");
-    wrongOwner.dictionaryVars.front().parentHandle = 0x777u;
-    const auto rejectedOutput = directory
-        / ("root-dictvar-rejected-" + encoding + ".dxf");
-    const std::string sentinel = "existing DICTIONARYVAR output must survive\n";
-    { std::ofstream previous(rejectedOutput); previous << sentinel; }
-    dx_iface retryWriter;
-    if (retryWriter.fileExport(rejectedOutput.string(), DRW::AC1027, binary,
-                               &wrongOwner, false, true))
-        return fail("wrong-owner DICTIONARYVAR graph was accepted");
-    std::ifstream preservedInput(rejectedOutput, std::ios::binary);
-    const std::string preserved(
-        (std::istreambuf_iterator<char>(preservedInput)),
-        std::istreambuf_iterator<char>());
-    if (preserved != sentinel)
-        return fail("wrong-owner DICTIONARYVAR rejection replaced destination");
-    wrongOwner.dictionaryVars.front().parentHandle =
-        wrongOwner.rawNamedResourceObjects.front().parentHandle;
-    const auto correctedOutput = directory
-        / ("root-dictvar-retry-" + encoding + ".dxf");
-    if (!retryWriter.fileExport(correctedOutput.string(), DRW::AC1027, binary,
-                                &wrongOwner, false, true))
-        return fail("corrected DICTIONARYVAR graph did not retry on the same adapter");
-    dx_data retryReadback;
-    dx_iface retryReader;
-    if (!retryReader.fileImport(correctedOutput.string(), &retryReadback, false)
-        || retryReadback.dictionaryVars.size() != 2u
-        || findVariableDictionary(retryReadback) == nullptr
-        || retryReadback.dictionaryVars.front().parentHandle
-            != findVariableDictionary(retryReadback)->handle
-        || retryReadback.dictionaryVars.back().parentHandle
-            != findVariableDictionary(retryReadback)->handle
-        || dxfClassInstanceCount(retryReadback, "DICTIONARYVAR",
-                                 "AcDbDictionaryVar") != 2)
-        return fail("DICTIONARYVAR retry output did not preserve its owner/class graph");
-
-    dx_data unresolvedPointerInput;
-    if (!reader.fileImport(source.string(), &unresolvedPointerInput, false))
-        return fail("could not reload unresolved XRECORD-pointer control");
-    DRW_XRecord unresolvedPointerRecord;
-    unresolvedPointerRecord.handle = 0xFFFFFF00u;
-    unresolvedPointerRecord.parentHandle =
-        unresolvedPointerInput.namedObjectDictionary.handle;
-    unresolvedPointerRecord.m_dataEntries.emplace_back(
-        340, std::uint64_t{0xDEADu});
-    unresolvedPointerInput.xRecords.push_back(unresolvedPointerRecord);
-    unresolvedPointerInput.namedObjectDictionary.m_entries.push_back(
-        {"UNRESOLVED_XRECORD_TARGET", unresolvedPointerRecord.handle});
-    const auto unresolvedPointerOutput = directory
-        / ("root-dictvar-unresolved-xrecord-pointer-" + encoding + ".dxf");
-    const std::string unresolvedPointerSentinel =
-        "unresolved XRECORD target must preserve destination\n";
-    { std::ofstream previous(unresolvedPointerOutput);
-      previous << unresolvedPointerSentinel; }
-    dx_iface unresolvedPointerWriter;
-    if (unresolvedPointerWriter.fileExport(unresolvedPointerOutput.string(),
-            DRW::AC1027, binary, &unresolvedPointerInput, false, true))
-        return fail("strict export accepted an XRECORD hard pointer to a missing object");
-    std::ifstream unresolvedPointerPrevious(unresolvedPointerOutput);
-    if (std::string(std::istreambuf_iterator<char>(unresolvedPointerPrevious),
-                    std::istreambuf_iterator<char>())
-        != unresolvedPointerSentinel)
-        return fail("unresolved XRECORD hard pointer replaced destination");
-
-    dx_data pointerInput;
-    if (!reader.fileImport(source.string(), &pointerInput, false)
-        || findVariableEntry(pointerInput, "ROOT_VARIABLE") == nullptr)
-        return fail("could not reload DICTIONARYVAR XRECORD-pointer control");
-    DRW_XRecord pointerRecord;
-    pointerRecord.handle = 0xFFFFFF00u;
-    pointerRecord.parentHandle = pointerInput.namedObjectDictionary.handle;
-    pointerRecord.m_dataEntries.emplace_back(340, std::uint64_t{0x1Cu});
-    const auto sourcePointerTarget = std::find_if(
-        pointerInput.dictionaryVars.begin(), pointerInput.dictionaryVars.end(),
-        [](const DRW_DictionaryVar& value) {
-            return value.handle == 0x1Cu
-                && value.m_value == "ROOT_SOURCE_VALUE";
-        });
-    if (sourcePointerTarget == pointerInput.dictionaryVars.end())
-        return fail("XRECORD pointer target DICTIONARYVAR was not uniquely identified");
-    pointerInput.xRecords.push_back(pointerRecord);
-    pointerInput.namedObjectDictionary.m_entries.push_back(
-        {"XRECORD_TO_DVAR", pointerRecord.handle});
-    const auto pointerOutput = directory
-        / ("root-dictvar-xrecord-pointer-" + encoding + ".dxf");
-    dx_iface pointerWriter;
-    if (!pointerWriter.fileExport(pointerOutput.string(), DRW::AC1027, binary,
-                                  &pointerInput, false, true))
-        return fail(std::string(
-            "strict export rejected XRECORD hard pointer to an emitted DICTIONARYVAR: ")
-            + pointerWriter.extensionGraphFailureName() + ": "
-            + pointerWriter.extensionGraphFailureDetail() + " (source records="
-            + std::to_string(pointerWriter.extensionGraphStats().sourceRecords)
-            + ", visited nodes="
-            + std::to_string(pointerWriter.extensionGraphStats().visitedNodes)
-            + ", examined edges="
-            + std::to_string(pointerWriter.extensionGraphStats().examinedEdges)
-            + ", block delimiters="
-            + std::to_string(pointerInput.blocks.size()) + ")");
-    dx_data pointerReadback;
-    dx_iface pointerReader;
-    const DRW_XRecord* pointerRecordReadback = nullptr;
-    const DRW_Dictionary::Entry* pointerRootEntry = nullptr;
-    const DRW_DictionaryVar* pointerTargetReadback = nullptr;
-    if (!pointerReader.fileImport(pointerOutput.string(), &pointerReadback, false)
-        || pointerReadback.xRecords.size() != 1u
-        || (pointerRecordReadback = &pointerReadback.xRecords.front())->parentHandle
-            != pointerReadback.namedObjectDictionary.handle
-        || (pointerRootEntry = [&pointerReadback]()
-                -> const DRW_Dictionary::Entry* {
-                const auto found = std::find_if(
-                    pointerReadback.namedObjectDictionary.m_entries.begin(),
-                    pointerReadback.namedObjectDictionary.m_entries.end(),
-                    [](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_name == "XRECORD_TO_DVAR";
-                    });
-                return found == pointerReadback.namedObjectDictionary.m_entries.end()
-                    ? nullptr : &*found;
-            }()) == nullptr
-        || pointerRootEntry->m_handle != pointerRecordReadback->handle
-        || pointerReadback.dictionaryVars.size() != 2u
-        || (pointerTargetReadback = [&pointerReadback]()
-                -> const DRW_DictionaryVar* {
-                const auto found = std::find_if(
-                    pointerReadback.dictionaryVars.begin(),
-                    pointerReadback.dictionaryVars.end(),
-                    [](const DRW_DictionaryVar& value) {
-                        return value.m_value == "ROOT_SOURCE_VALUE";
-                    });
-                return found == pointerReadback.dictionaryVars.end()
-                    ? nullptr : &*found;
-            }()) == nullptr
-        || pointerTargetReadback->handle == 0x1Cu)
-        return fail("XRECORD/DICTIONARYVAR graph did not remap and read back");
-    const auto pointerValue = std::find_if(
-        pointerRecordReadback->m_dataEntries.begin(),
-        pointerRecordReadback->m_dataEntries.end(),
-        [](const DRW_Variant& value) { return value.code() == 340; });
-    if (pointerValue == pointerRecordReadback->m_dataEntries.end()
-        || pointerValue->type() != DRW_Variant::INTEGER64
-        || pointerValue->i64_val() < 0
-        || static_cast<std::uint32_t>(pointerValue->i64_val())
-            != pointerTargetReadback->handle)
-        return fail("XRECORD hard pointer did not target the remapped DICTIONARYVAR");
-    return true;
+    return verifyRootDictionaryVarCompatibilityControls(directory, binary,
+        encoding, source);
 }
 
 bool generateRootScaleControl(const std::filesystem::path& path, bool binary) {

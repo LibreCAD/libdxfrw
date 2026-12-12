@@ -43,6 +43,9 @@ refactored: prepareModelDocMissingSectionFields
 refactored: runModelDocViewStyleAdmissionControls
 refactored: verifyModelDocTypedAdmission
 refactored: verifyModelDocGraphRefusals
+refactored: rootDictionaryVarWriterClosure
+refactored: verifyRootDictionaryVarCompatibilityControls
+refactored: verifyRootDictionaryVarTypedAndOwnerControls
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
