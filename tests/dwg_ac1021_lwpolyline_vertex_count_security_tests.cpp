@@ -11,7 +11,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwgwriter21.h"
-#include "support/dwg_ac1021_count_bitlong_patch_fixture.h"
+#include "support/dwg_count_bitlong_patch_fixture.h"
 
 namespace {
 
@@ -87,7 +87,7 @@ std::vector<std::uint8_t> makeLWPolylineObject(std::uint32_t vertexCount,
                 objectStart + static_cast<std::size_t>(objectBytes))};
 }
 
-using dwg_ac1021_count_fixture::patchBitLong;
+using dwg_count_patch_fixture::patchBitLong;
 
 int runCountCase(CountField field) {
     const bool bulgeCount = field == CountField::BulgeCount;

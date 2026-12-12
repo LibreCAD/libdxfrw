@@ -2,7 +2,7 @@
 
 ## Scope and preserved controls
 
-A 25-normalized-line duplicate-window scan found byte-identical `patchBitLong` bodies in three AC1021 count-security drivers. The signed-value, bit-position and equal-encoded-width variant now resides in `tests/support/dwg_ac1021_count_bitlong_patch_fixture.h`; each driver aliases it. Replacing the alias with the original identical body and removing the new include reconstructs every prior driver byte-for-byte. Each fixture retains its own object construction, count scanner, positive control, independent patched-value and bit-boundary checks, refusal/reset checks and same-instance retry. Other AC1024 patch variants have different signatures or semantics and remain untouched.
+A 25-normalized-line duplicate-window scan found byte-identical `patchBitLong` bodies in three AC1021 count-security drivers. The signed-value, bit-position and equal-encoded-width variant originally moved to `tests/support/dwg_ac1021_count_bitlong_patch_fixture.h` and subsequently moved to `tests/support/dwg_count_bitlong_patch_fixture.h` with only its namespace renamed; each driver aliases it. Replacing the alias with the original identical body and removing the new include reconstructs every prior driver byte-for-byte. Each fixture retains its own object construction, count scanner, positive control, independent patched-value and bit-boundary checks, refusal/reset checks and same-instance retry. Other AC1024 patch variants have different signatures or semantics and remain untouched.
 
 | Registered selectors | Preserved generated AC1021 profiles |
 |---|---|

@@ -7,7 +7,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 
-namespace dwg_ac1021_count_fixture {
+namespace dwg_count_patch_fixture {
 
 inline bool patchBitLong(std::vector<std::uint8_t>& data,
                          std::uint64_t startBit, std::int32_t value,
@@ -33,4 +33,4 @@ inline bool patchBitLong(std::vector<std::uint8_t>& data,
     return bits.isGood();
 }
 
-} // namespace dwg_ac1021_count_fixture
+} // namespace dwg_count_patch_fixture

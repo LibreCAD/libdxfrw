@@ -10,7 +10,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwgwriter21.h"
-#include "support/dwg_ac1021_count_bitlong_patch_fixture.h"
+#include "support/dwg_count_bitlong_patch_fixture.h"
 
 namespace {
 
@@ -82,7 +82,7 @@ std::vector<std::uint8_t> makeInsertObject(std::uint32_t attributeCount,
                 + static_cast<std::size_t>(objectBytes))};
 }
 
-using dwg_ac1021_count_fixture::patchBitLong;
+using dwg_count_patch_fixture::patchBitLong;
 
 int runOwnedAttributeCountCase(bool minsert) {
     const char* const entityName = minsert ? "MINSERT" : "INSERT";

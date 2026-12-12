@@ -228,6 +228,7 @@ metrics/ctest-names-live-pr-head.txt.gz
 metrics/ctest-names-p0.txt.gz
 metrics/p5-ac1021-count-bitlong-patch-fixture-traceability.md
 metrics/p5-ac1021-geometry-wire-dedup-traceability.md
+metrics/p5-ac1024-count-bitlong-patch-fixture-traceability.md
 metrics/p5-ac1024-count-frame-dedup-traceability.md
 metrics/p5-acds-source-name-dedup-traceability.md
 metrics/p5-acis-loop-dedup-traceability.md
@@ -1276,10 +1277,10 @@ tests/style_font_controls.h
 tests/sun_owner_override_allocation_tests.cpp
 tests/sunstudy_objects_allocation_tests.cpp
 tests/support/attempt_counted_allocation_failure.h
-tests/support/dwg_ac1021_count_bitlong_patch_fixture.h
 tests/support/dwg_ac1021_geometry_wire_test_helpers.h
 tests/support/dwg_ac1024_count_frame_fixture.h
 tests/support/dwg_ac1024_mleader_count_test_helpers.h
+tests/support/dwg_count_bitlong_patch_fixture.h
 tests/support/dwg_count_fixture_wire.h
 tests/support/dwg_count_reference_fixture.h
 tests/support/dwg_count_security_fixture.h

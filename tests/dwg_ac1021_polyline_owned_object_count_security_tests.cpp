@@ -12,7 +12,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwgwriter21.h"
-#include "support/dwg_ac1021_count_bitlong_patch_fixture.h"
+#include "support/dwg_count_bitlong_patch_fixture.h"
 
 namespace {
 
@@ -318,7 +318,7 @@ int runMeshDimensionTruncationCase() {
     return 0;
 }
 
-using dwg_ac1021_count_fixture::patchBitLong;
+using dwg_count_patch_fixture::patchBitLong;
 
 int runOwnedCountCase(PolylineKind kind) {
     const char* const entityName = kind == PolylineKind::ThreeD ? "3D POLYLINE"
