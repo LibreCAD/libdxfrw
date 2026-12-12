@@ -12,6 +12,9 @@ refactored: mleaderStylePackedColorProjection
 refactored: standardDwgObjectSourceCapture
 refactored: sameVariantValue
 refactored: verifyStandardDwgObjectSourceCaptureCases
+refactored: underlayDefinitionGraphRoundTrip
+refactored: seedUnderlayDefinitionGraph
+refactored: underlayVersionGateControls
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath

@@ -183,6 +183,132 @@ bool ucsBaseHeaderNameTargetClosure() {
     return true;
 }
 
+template<class Author>
+void seedUnderlayDefinitionGraph(Author& author, dx_data& data,
+                                 const std::array<DRW_Underlay::Kind, 3>& kinds) {
+    for (std::size_t i = 0; i < kinds.size(); ++i) {
+        const std::uint32_t dictionaryHandle =
+            static_cast<std::uint32_t>(0xC701u + i);
+        const std::uint32_t definitionHandle =
+            static_cast<std::uint32_t>(0xC710u + i);
+        DRW_Dictionary dictionary;
+        dictionary.handle = dictionaryHandle;
+        dictionary.parentHandle = data.namedObjectDictionary.handle;
+        dictionary.hardOwner = 1;
+        dictionary.cloning = 2;
+        dictionary.m_entries = {{"SOURCE_UNDERLAY", definitionHandle}};
+        data.dictionaries.push_back(dictionary);
+
+        DRW_UnderlayDefinition definition;
+        definition.handle = definitionHandle;
+        definition.parentHandle = dictionaryHandle;
+        definition.kind = static_cast<DRW_UnderlayDefinition::Kind>(kinds[i]);
+        definition.filename = std::string("underlay-")
+            + std::to_string(i) + ".source";
+        definition.sheetName = std::string("sheet-") + std::to_string(i);
+        author.linkUnderlay(&definition);
+
+        DRW_Underlay underlay;
+        underlay.handle = static_cast<std::uint32_t>(0xC720u + i);
+        underlay.kind = kinds[i];
+        underlay.definitionHandle = definitionHandle;
+        underlay.position = DRW_Coord(10.0 + i, 20.0 + i, 30.0 + i);
+        underlay.scale = DRW_Coord(2.0 + i, 3.0 + i, 1.0);
+        underlay.rotation = 15.0 + i;
+        underlay.extPoint = DRW_Coord(0.0, 0.0, 1.0);
+        underlay.flags = 0x12;
+        underlay.contrast = static_cast<std::uint8_t>(70u + i);
+        underlay.fade = static_cast<std::uint8_t>(10u + i);
+        underlay.clipBoundary = {DRW_Coord(1.0, 2.0),
+                                 DRW_Coord(3.0, 4.0)};
+        underlay.inverseClipBoundary = {DRW_Coord(5.0, 6.0),
+                                        DRW_Coord(7.0, 8.0)};
+        author.addUnderlay(&underlay);
+    }
+
+}
+
+bool underlayVersionGateControls(const std::filesystem::path& path,
+                                 unsigned& versionGateCells) {
+    struct VersionGateCase {
+        DRW_Underlay::Kind kind;
+        const char* rootName;
+        DRW::Version rejectedVersion;
+        DRW::Version acceptedVersion;
+    };
+    constexpr std::array<VersionGateCase, 3> versionGateCases{{
+        {DRW_Underlay::DWF, "ACAD_DWFDEFINITIONS",
+         DRW::AC1018, DRW::AC1021},
+        {DRW_Underlay::DGN, "ACAD_DGNDEFINITIONS",
+         DRW::AC1021, DRW::AC1024},
+        {DRW_Underlay::PDF, "ACAD_PDFDEFINITIONS",
+         DRW::AC1021, DRW::AC1024}}};
+    const std::string gateSentinel = "UNDERLAY_VERSION_GATE_DESTINATION\n";
+    versionGateCells = 0u;
+    for (const VersionGateCase& gate : versionGateCases) {
+        for (const bool binary : {false, true}) {
+            dx_data gateData;
+            dx_iface gateAdapter;
+            gateAdapter.cData = &gateData;
+            gateAdapter.currentBlock = gateData.mBlock;
+            gateData.hasNamedObjectDictionary = true;
+            gateData.namedObjectDictionary.handle = 0xC800u;
+            gateData.namedObjectDictionary.m_entries = {
+                {gate.rootName, 0xC801u}};
+
+            DRW_Dictionary dictionary;
+            dictionary.handle = 0xC801u;
+            dictionary.parentHandle = 0xC800u;
+            dictionary.hardOwner = 1;
+            dictionary.cloning = 2;
+            dictionary.m_entries = {{"SOURCE_UNDERLAY", 0xC802u}};
+            gateData.dictionaries.push_back(dictionary);
+
+            DRW_UnderlayDefinition definition;
+            definition.handle = 0xC802u;
+            definition.parentHandle = 0xC801u;
+            definition.kind = static_cast<DRW_UnderlayDefinition::Kind>(
+                gate.kind);
+            definition.filename = "version-gate.source";
+            gateAdapter.linkUnderlay(&definition);
+
+            DRW_Underlay underlay;
+            underlay.handle = 0xC803u;
+            underlay.kind = gate.kind;
+            underlay.definitionHandle = definition.handle;
+            underlay.clipBoundary = {DRW_Coord(0.0, 0.0),
+                                     DRW_Coord(1.0, 1.0)};
+            gateAdapter.addUnderlay(&underlay);
+
+            { std::ofstream previous(path, std::ios::binary);
+              previous << gateSentinel; }
+            if (gateAdapter.fileExport(path.string(), gate.rejectedVersion,
+                                       binary, &gateData, false, true))
+                return fail("underlay kind was emitted below its target-version floor");
+            std::ifstream rejectedOutput(path, std::ios::binary);
+            const std::string rejectedBytes(
+                (std::istreambuf_iterator<char>(rejectedOutput)), {});
+            if (rejectedBytes != gateSentinel)
+                return fail("underlay version refusal changed the prior destination");
+
+            if (!gateAdapter.fileExport(path.string(), gate.acceptedVersion,
+                                        binary, &gateData, false, true))
+                return fail("underlay version refusal did not permit same-adapter retry");
+            dx_data gateReadback;
+            dx_iface gateReader;
+            if (!gateReader.fileImport(path.string(), &gateReadback, false)
+                || gateReadback.underlays.size() != 1u
+                || gateReadback.underlayDefinitions.size() != 1u
+                || gateReadback.underlays.front() == nullptr
+                || gateReadback.underlays.front()->kind != gate.kind)
+                return fail("underlay boundary-version retry failed typed readback");
+            ++versionGateCells;
+        }
+    }
+
+    return true;
+}
+
 bool underlayDefinitionGraphRoundTrip() {
     const auto path = std::filesystem::temp_directory_path()
         / ("libdxfrw-underlay-graph-"
@@ -223,45 +349,7 @@ bool underlayDefinitionGraphRoundTrip() {
     constexpr std::array<const char*, 3> rootNames{{
         "ACAD_PDFDEFINITIONS", "ACAD_DGNDEFINITIONS",
         "ACAD_DWFDEFINITIONS"}};
-    for (std::size_t i = 0; i < kinds.size(); ++i) {
-        const std::uint32_t dictionaryHandle =
-            static_cast<std::uint32_t>(0xC701u + i);
-        const std::uint32_t definitionHandle =
-            static_cast<std::uint32_t>(0xC710u + i);
-        DRW_Dictionary dictionary;
-        dictionary.handle = dictionaryHandle;
-        dictionary.parentHandle = data.namedObjectDictionary.handle;
-        dictionary.hardOwner = 1;
-        dictionary.cloning = 2;
-        dictionary.m_entries = {{"SOURCE_UNDERLAY", definitionHandle}};
-        data.dictionaries.push_back(dictionary);
-
-        DRW_UnderlayDefinition definition;
-        definition.handle = definitionHandle;
-        definition.parentHandle = dictionaryHandle;
-        definition.kind = static_cast<DRW_UnderlayDefinition::Kind>(kinds[i]);
-        definition.filename = std::string("underlay-")
-            + std::to_string(i) + ".source";
-        definition.sheetName = std::string("sheet-") + std::to_string(i);
-        author.linkUnderlay(&definition);
-
-        DRW_Underlay underlay;
-        underlay.handle = static_cast<std::uint32_t>(0xC720u + i);
-        underlay.kind = kinds[i];
-        underlay.definitionHandle = definitionHandle;
-        underlay.position = DRW_Coord(10.0 + i, 20.0 + i, 30.0 + i);
-        underlay.scale = DRW_Coord(2.0 + i, 3.0 + i, 1.0);
-        underlay.rotation = 15.0 + i;
-        underlay.extPoint = DRW_Coord(0.0, 0.0, 1.0);
-        underlay.flags = 0x12;
-        underlay.contrast = static_cast<std::uint8_t>(70u + i);
-        underlay.fade = static_cast<std::uint8_t>(10u + i);
-        underlay.clipBoundary = {DRW_Coord(1.0, 2.0),
-                                 DRW_Coord(3.0, 4.0)};
-        underlay.inverseClipBoundary = {DRW_Coord(5.0, 6.0),
-                                        DRW_Coord(7.0, 8.0)};
-        author.addUnderlay(&underlay);
-    }
+    seedUnderlayDefinitionGraph(author, data, kinds);
 
     unsigned cells = 0u;
     for (const DRW::Version version : {DRW::AC1024, DRW::AC1032}) {
@@ -488,81 +576,8 @@ bool underlayDefinitionGraphRoundTrip() {
         || neighbor.underlays.front()->rotation != pdf->rotation)
         return fail("unqualified revision unexpectedly converted PDF angle");
 
-    struct VersionGateCase {
-        DRW_Underlay::Kind kind;
-        const char* rootName;
-        DRW::Version rejectedVersion;
-        DRW::Version acceptedVersion;
-    };
-    constexpr std::array<VersionGateCase, 3> versionGateCases{{
-        {DRW_Underlay::DWF, "ACAD_DWFDEFINITIONS",
-         DRW::AC1018, DRW::AC1021},
-        {DRW_Underlay::DGN, "ACAD_DGNDEFINITIONS",
-         DRW::AC1021, DRW::AC1024},
-        {DRW_Underlay::PDF, "ACAD_PDFDEFINITIONS",
-         DRW::AC1021, DRW::AC1024}}};
-    const std::string gateSentinel = "UNDERLAY_VERSION_GATE_DESTINATION\n";
     unsigned versionGateCells = 0u;
-    for (const VersionGateCase& gate : versionGateCases) {
-        for (const bool binary : {false, true}) {
-            dx_data gateData;
-            dx_iface gateAdapter;
-            gateAdapter.cData = &gateData;
-            gateAdapter.currentBlock = gateData.mBlock;
-            gateData.hasNamedObjectDictionary = true;
-            gateData.namedObjectDictionary.handle = 0xC800u;
-            gateData.namedObjectDictionary.m_entries = {
-                {gate.rootName, 0xC801u}};
-
-            DRW_Dictionary dictionary;
-            dictionary.handle = 0xC801u;
-            dictionary.parentHandle = 0xC800u;
-            dictionary.hardOwner = 1;
-            dictionary.cloning = 2;
-            dictionary.m_entries = {{"SOURCE_UNDERLAY", 0xC802u}};
-            gateData.dictionaries.push_back(dictionary);
-
-            DRW_UnderlayDefinition definition;
-            definition.handle = 0xC802u;
-            definition.parentHandle = 0xC801u;
-            definition.kind = static_cast<DRW_UnderlayDefinition::Kind>(
-                gate.kind);
-            definition.filename = "version-gate.source";
-            gateAdapter.linkUnderlay(&definition);
-
-            DRW_Underlay underlay;
-            underlay.handle = 0xC803u;
-            underlay.kind = gate.kind;
-            underlay.definitionHandle = definition.handle;
-            underlay.clipBoundary = {DRW_Coord(0.0, 0.0),
-                                     DRW_Coord(1.0, 1.0)};
-            gateAdapter.addUnderlay(&underlay);
-
-            { std::ofstream previous(path, std::ios::binary);
-              previous << gateSentinel; }
-            if (gateAdapter.fileExport(path.string(), gate.rejectedVersion,
-                                       binary, &gateData, false, true))
-                return fail("underlay kind was emitted below its target-version floor");
-            std::ifstream rejectedOutput(path, std::ios::binary);
-            const std::string rejectedBytes(
-                (std::istreambuf_iterator<char>(rejectedOutput)), {});
-            if (rejectedBytes != gateSentinel)
-                return fail("underlay version refusal changed the prior destination");
-
-            if (!gateAdapter.fileExport(path.string(), gate.acceptedVersion,
-                                        binary, &gateData, false, true))
-                return fail("underlay version refusal did not permit same-adapter retry");
-            dx_data gateReadback;
-            dx_iface gateReader;
-            if (!gateReader.fileImport(path.string(), &gateReadback, false)
-                || gateReadback.underlays.size() != 1u
-                || gateReadback.underlayDefinitions.size() != 1u
-                || gateReadback.underlays.front() == nullptr
-                || gateReadback.underlays.front()->kind != gate.kind)
-                return fail("underlay boundary-version retry failed typed readback");
-            ++versionGateCells;
-        }
-    }
+    if (!underlayVersionGateControls(path, versionGateCells)) return false;
 
     const auto originalDefinitions = data.underlayDefinitions;
     const auto definitionKey = dx_data::UnderlayDefinitionKey{
