@@ -238,6 +238,7 @@ EXTRA_DIST = \
     metrics/p5-associative-output-visitor-split-validation.md \
     metrics/p5-attdef-scope-split-validation.md \
     metrics/p5-attempt-counted-allocation-dedup-traceability.md \
+    metrics/p5-binary-read-allocation-fixture-traceability.md \
     metrics/p5-block-group-count-fixture-traceability.md \
     metrics/p5-coverage-baseline-failures.txt \
     metrics/p5-coverage-ctest-registrations.txt.gz \
@@ -1289,6 +1290,7 @@ EXTRA_DIST = \
     tests/sun_owner_override_allocation_tests.cpp \
     tests/sunstudy_objects_allocation_tests.cpp \
     tests/support/attempt_counted_allocation_failure.h \
+    tests/support/binary_read_fixture.h \
     tests/support/dwg_ac1021_geometry_wire_test_helpers.h \
     tests/support/dwg_ac1024_count_frame_fixture.h \
     tests/support/dwg_ac1024_mleader_count_test_helpers.h \

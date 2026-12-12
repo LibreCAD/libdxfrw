@@ -2,6 +2,7 @@
 // Generated TABLEGEOMETRY OBJECTS allocation rollback and retry control.
 #include "dx_iface.h"
 #include "support/tracked_allocation_failure.h"
+#include "support/binary_read_fixture.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -98,14 +99,7 @@ public:
 bool sourceMatches(const DRW_TableGeometry& actual,
                    const DRW_TableGeometry& expected);
 
-bool readBytes(const std::filesystem::path& path, std::string& bytes) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
-        return false;
-    bytes.assign(std::istreambuf_iterator<char>{input},
-                 std::istreambuf_iterator<char>{});
-    return !input.bad();
-}
+using binary_read_fixture::readBytes;
 
 bool readbackMatches(const std::filesystem::path& path, DRW::Version version) {
     dxfRW codec(path.string().c_str());
