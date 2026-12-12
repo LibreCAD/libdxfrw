@@ -1,4 +1,7 @@
 source: tests/dwg_object_vectors_tests.cpp
+refactored: finishAc1018TableFacadeTransaction
+refactored: exerciseAc1018TableFacadeAttempt
+refactored: testR2007TableCellTypeReaderCellOverrideVectors
 baseline: 2a77a77850e8160187d0800da4ec979a8c2de538
 refactored: testR2007TableCellTypeReaderScalarAndCellVectors
 refactored: testR2007TableCellTypeReaderAc1018EncoderVectors

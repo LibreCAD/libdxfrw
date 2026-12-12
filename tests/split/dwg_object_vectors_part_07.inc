@@ -1,4 +1,442 @@
 namespace {
+bool finishAc1018TableFacadeTransaction(
+        dwgRW& tableFacade, TableClassSerializationProbe* tableFacadeWriter,
+        TableDwgCodecProbe& table, bool rollback, std::uint64_t transaction,
+        std::uint16_t classNumber, std::uint32_t tableFacadeStyleDictionaryHandle,
+        std::uint32_t tableFacadeStyleHandle, std::size_t tableFacadeInitialBytes,
+        std::size_t tableFacadeInitialObjects, std::size_t tableFacadeInitialSuccesses,
+        std::int16_t originalObjectType, std::uint32_t originalObjectSize,
+        const DRW_Line& geometryLine, const DRW_Line& failedGeometryLine,
+        bool tableReferencesExact) {
+    if (rollback) {
+        const bool rolledBack = tableFacade.rollbackDwgWriteTransaction(
+            transaction);
+        std::uint16_t ignoredClass = 0u;
+        const bool bytesRolledBack = tableFacadeWriter->encodedBufferSize()
+            == tableFacadeInitialBytes;
+        const bool objectsRolledBack =
+            tableFacadeWriter->encodedObjectMapSize()
+                == tableFacadeInitialObjects;
+        const bool classRolledBack =
+            !tableFacadeWriter->hasDwgClassDefinition(classNumber);
+        const bool handleRolledBack =
+            !tableFacadeWriter->getDwgClassInstanceClass(
+                table.handle, ignoredClass);
+        const bool dictionaryLedgerRolledBack =
+            !tableFacadeWriter->emittedDictionary(
+                tableFacadeStyleDictionaryHandle);
+        std::uint16_t ignoredStyleClass = 0u;
+        const bool styleClassLedgerRolledBack =
+            !tableFacadeWriter->getDwgClassInstanceClass(
+                tableFacadeStyleHandle, ignoredStyleClass);
+        const bool graphRolledBack =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        const bool writesRolledBack =
+            tableFacade.m_successfulEntityWrites
+                == tableFacadeInitialSuccesses;
+        const bool callerRestored =
+            table.encodedObjectType() == originalObjectType
+            && table.encodedObjectSize() == originalObjectSize
+            && table.eType == DRW::TABLE && table.handle == 0xA810u
+            && geometryLine.handle == 0xA811u
+            && geometryLine.parentHandle == DRW::NoHandle
+            && failedGeometryLine.handle == 0xA812u
+            && failedGeometryLine.parentHandle == DRW::NoHandle;
+        const bool passed = rolledBack
+            && bytesRolledBack && objectsRolledBack && classRolledBack
+            && handleRolledBack && graphRolledBack
+            && dictionaryLedgerRolledBack
+            && styleClassLedgerRolledBack
+            && writesRolledBack && callerRestored
+            && !tableFacade.hasDwgWriteFailure();
+        return passed;
+    }
+
+    const bool classLedgerValid =
+        tableFacadeWriter->validateDwgClassInstanceCounts();
+    const bool committed = tableFacade.commitDwgWriteTransaction(
+        transaction);
+    const bool passed = classLedgerValid && committed
+        && tableFacadeWriter->emittedHandle(table.handle)
+        && tableFacadeWriter->emittedDictionary(
+            tableFacadeStyleDictionaryHandle)
+        && tableReferencesExact
+        && tableFacade.m_successfulEntityWrites
+            == tableFacadeInitialSuccesses + 2u;
+    return passed;
+}
+
+bool exerciseAc1018TableFacadeAttempt(
+        TestContext& t, dwgRW& tableFacade,
+        TableClassSerializationProbe* tableFacadeWriter,
+        std::uint32_t tableFacadeStyleDictionaryHandle, std::uint32_t tableFacadeStyleHandle,
+        std::size_t tableFacadeInitialBytes, std::size_t tableFacadeInitialObjects,
+        std::size_t tableFacadeInitialSuccesses, bool rollback, bool wrongStyleParent,
+        bool embeddedNulStyleName, bool duplicateStyleTarget) {
+    if (tableFacadeWriter == nullptr)
+        return false;
+    const std::uint64_t transaction =
+        tableFacade.beginDwgWriteTransaction(true, true, true);
+    if (transaction == 0u)
+        return false;
+
+    DRW_Textstyle textStyle;
+    textStyle.name = "TABLE_ROW_TEXT";
+    textStyle.font = "text.ttf";
+    textStyle.setDwgCommonObjectState(0, 1, false);
+    DRW_Textstyle shapeStyle;
+    shapeStyle.name = "TABLE_ROW_SHAPE";
+    shapeStyle.flags = 1;
+    shapeStyle.font = "shape.shx";
+    shapeStyle.setDwgCommonObjectState(0, 1, false);
+    const auto textStyleHandle = tableFacadeWriter->emitTestStyle(textStyle);
+    const auto shapeStyleHandle = tableFacadeWriter->emitTestStyle(shapeStyle);
+    if (textStyleHandle == 0u || shapeStyleHandle == 0u) {
+        (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+        return false;
+    }
+
+    const bool tableStyleRootRegistered =
+        tableFacade.registerDwgNamedObjectDictionaryEntry(
+            "ACAD_TABLESTYLE", tableFacadeStyleDictionaryHandle);
+    DRW_Dictionary tableStyleDictionary;
+    tableStyleDictionary.handle = tableFacadeStyleDictionaryHandle;
+    tableStyleDictionary.parentHandle =
+        DRW::DwgNamedObjectsDictionaryHandle;
+    tableStyleDictionary.hardOwner = 1;
+    tableStyleDictionary.cloning = 1;
+    tableStyleDictionary.m_entries.push_back(
+        {rollback && !wrongStyleParent && !embeddedNulStyleName
+                 && !duplicateStyleTarget
+             ? "LIBDXFRW_TABLE_GRAPH_WRONG_KEY"
+             : "LIBDXFRW_TABLE_GRAPH_TEST",
+         tableFacadeStyleHandle});
+    if (duplicateStyleTarget)
+        tableStyleDictionary.m_entries.push_back(
+            {"LIBDXFRW_TABLE_GRAPH_ALIAS", tableFacadeStyleHandle});
+    const bool tableStyleDictionaryWritten = tableStyleRootRegistered
+        && tableFacade.writeDictionary(&tableStyleDictionary);
+    DRW_TableStyle tableStyle;
+    tableStyle.handle = tableFacadeStyleHandle;
+    tableStyle.parentHandle = wrongStyleParent
+        ? tableFacadeStyleDictionaryHandle + 1u
+        : tableFacadeStyleDictionaryHandle;
+    tableStyle.m_name = "LIBDXFRW_TABLE_GRAPH_TEST";
+    if (embeddedNulStyleName) {
+        tableStyle.m_name.push_back('\0');
+        tableStyle.m_name += "TAIL";
+    }
+    for (int rowIndex = 0; rowIndex < 3; ++rowIndex) {
+        DRW_TableStyleRowStyle rowStyle;
+        rowStyle.m_textHeight = static_cast<double>(rowIndex + 1);
+        rowStyle.m_textAlignment = 5;
+        rowStyle.m_textStyleHandle = DRW::DwgStandardTextStyleHandle;
+        for (int edgeIndex = 0; edgeIndex < 6; ++edgeIndex) {
+            DRW_TableStyleBorder border;
+            border.m_edgeFlags = 1 << edgeIndex;
+            rowStyle.m_borders.push_back(border);
+        }
+        tableStyle.m_rowStyles.push_back(rowStyle);
+    }
+    const bool tableStyleWritten = tableFacade.writeTableStyle(&tableStyle);
+    std::uint16_t tableStyleClassNumber = 0u;
+    const bool tableStyleClassRegistered = tableFacadeWriter
+        ->getDwgClassInstanceClass(tableFacadeStyleHandle,
+                                   tableStyleClassNumber);
+    if (!tableStyleDictionaryWritten || !tableStyleWritten
+        || !tableStyleClassRegistered
+        || !tableFacadeWriter->emittedDictionary(
+            tableFacadeStyleDictionaryHandle)) {
+        (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+        return false;
+    }
+
+    const std::string blockName = "*T_LIBDXFRW_FACADE_TEST";
+    const std::uint32_t blockRecord = tableFacadeWriter->defineBlock(
+        blockName, DRW_Coord{0.0, 0.0, 0.0});
+    TableDwgCodecProbe table = makeEncodableAc1018Table();
+    table.handle = 0xA810u;
+    table.name = blockName;
+    table.blockRecH = handle(blockRecord);
+    table.m_content.m_tableStyleHandle = table.m_tableStyleHandle;
+    const std::int16_t originalObjectType = table.encodedObjectType();
+    const std::uint32_t originalObjectSize = table.encodedObjectSize();
+    const bool classReady = blockRecord != 0u
+        && tableFacade.registerTableEntityClassForWrite(&table)
+        && tableFacadeWriter->registerDwgEntityClassInstance(
+            table.getDwgClassNum(), table.handle);
+    const std::uint16_t classNumber = table.getDwgClassNum();
+    const bool frameWritten = classReady
+        && tableFacade.encodeEntityForWrite(&table);
+    DRW::DwgObjectFrameReceipt receipt;
+    const bool receiptMatches = frameWritten
+        && tableFacade.getLastDwgObjectFrame(receipt)
+        && receipt.valid && receipt.objectHandle == table.handle
+        && receipt.classNumber == classNumber;
+    std::vector<DRW::DwgObjectHandleOccurrence> tableOccurrences;
+    const bool tableOccurrencesCaptured = receiptMatches
+        && tableFacade.getLastDwgObjectHandleOccurrences(
+            tableOccurrences);
+    const std::size_t tableBlockReferenceCount =
+        static_cast<std::size_t>(std::count_if(
+            tableOccurrences.cbegin(), tableOccurrences.cend(),
+            [&](const DRW::DwgObjectHandleOccurrence& occurrence) {
+                return occurrence.objectHandle == table.handle
+                    && occurrence.token.code == DRW::DwgHardPointer
+                    && occurrence.token.reference == blockRecord;
+            }));
+    const std::size_t tableStyleReferenceCount =
+        static_cast<std::size_t>(std::count_if(
+            tableOccurrences.cbegin(), tableOccurrences.cend(),
+            [&](const DRW::DwgObjectHandleOccurrence& occurrence) {
+                return occurrence.objectHandle == table.handle
+                    && occurrence.token.code == DRW::DwgHardPointer
+                    && occurrence.token.reference
+                        == table.m_tableStyleHandle;
+            }));
+    const bool tableReferencesExact = tableOccurrencesCaptured
+        && tableBlockReferenceCount == 1u
+        && tableStyleReferenceCount == 1u;
+    if (!receiptMatches) {
+        (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+        return false;
+    }
+
+    if (!tableFacade.beginBlockContent(blockRecord)) {
+        (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+        return false;
+    }
+    const auto unresolvedTableRowTextStyleRefused = [&]() {
+        const std::uint32_t savedFlags = table.m_tableOverrideFlags;
+        const std::uint32_t savedHandle =
+            table.m_tableRowTextStyleHandles[0];
+        table.m_tableOverrideFlags |= 0x00020000u;
+        table.m_tableRowTextStyleHandles[0] = tableFacadeStyleHandle;
+        const bool refused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.m_tableOverrideFlags = savedFlags;
+        table.m_tableRowTextStyleHandles[0] = savedHandle;
+        return refused;
+    };
+    DRW_Line geometryLine;
+    geometryLine.handle = 0xA811u;
+    geometryLine.parentHandle = DRW::NoHandle;
+    geometryLine.basePoint = DRW_Coord{0.0, 0.0, 0.0};
+    geometryLine.secPoint = DRW_Coord{8.0, 3.0, 0.0};
+    DRW_Line failedGeometryLine;
+    failedGeometryLine.handle = 0xA812u;
+    failedGeometryLine.parentHandle = DRW::NoHandle;
+    failedGeometryLine.basePoint = DRW_Coord{0.0, 0.0, 0.0};
+    failedGeometryLine.secPoint = DRW_Coord{8.0, 0.0, 0.0};
+    if (rollback) {
+        const bool earlierGeometryWritten =
+            tableFacade.writeLine(&geometryLine);
+        tableFacade.setDwgWriteFailurePointForTest(
+            dwgRW::DwgWriteFailurePoint::AfterFirstBlockOwnedEntity);
+        const bool injectedFailureOccurred =
+            !tableFacade.writeLine(&failedGeometryLine);
+        const bool graphScopeClosed = tableFacade.endBlockContent();
+        const bool closedTableGraph = graphScopeClosed
+            && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        const bool expectedGraphMismatchRefused = !closedTableGraph;
+        const bool unresolvedTableRowTextStyle =
+            unresolvedTableRowTextStyleRefused();
+        const bool savedHasAcDbColor = table.hasDwgAcDbColorHandle();
+        const std::uint32_t savedAcDbColor = table.dwgAcDbColorHandle();
+        table.setDwgAcDbColorHandle(true, 0xA911u);
+        const bool danglingAcDbColorRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.setDwgAcDbColorHandle(savedHasAcDbColor, savedAcDbColor);
+        const std::uint32_t savedLayerHandle = table.dwgLayerHandle();
+        table.setDwgLayerHandle(0xA912u);
+        const bool mismatchedLayerRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.setDwgLayerHandle(savedLayerHandle);
+        const UTF8STRING savedLinetypeName = table.lineType;
+        const std::uint32_t savedLinetypeHandle =
+            table.dwgLinetypeHandle();
+        table.lineType = "CENTER";
+        table.setDwgLinetypeHandle(0xA913u);
+        const bool unresolvedLinetypeRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.lineType = savedLinetypeName;
+        table.setDwgLinetypeHandle(savedLinetypeHandle);
+        const UTF8STRING savedTableName = table.name;
+        table.name = "*T_MISMATCHED";
+        const bool mismatchedNameRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.name = savedTableName;
+        const std::uint32_t savedTableStyleHandle =
+            table.m_tableStyleHandle;
+        const std::uint32_t savedContentStyleHandle =
+            table.m_content.m_tableStyleHandle;
+        table.m_tableStyleHandle = tableFacadeStyleDictionaryHandle;
+        table.m_content.m_tableStyleHandle =
+            tableFacadeStyleDictionaryHandle;
+        const bool nonStyleObjectRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.m_tableStyleHandle = savedTableStyleHandle;
+        table.m_content.m_tableStyleHandle = savedContentStyleHandle;
+        const int savedPlotStyle = table.plotStyle;
+        table.plotStyle = 0xA910;
+        const bool danglingPlotStyleRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.plotStyle = savedPlotStyle;
+        const bool failedGeometryCallerRestored =
+            failedGeometryLine.handle == 0xA812u
+            && failedGeometryLine.parentHandle == DRW::NoHandle;
+        const bool tableFrameStillStaged =
+            tableFacadeWriter->encodedBufferSize()
+                > tableFacadeInitialBytes;
+        if (!earlierGeometryWritten || !injectedFailureOccurred
+            || !graphScopeClosed || !expectedGraphMismatchRefused
+            || !unresolvedTableRowTextStyle
+            || !danglingAcDbColorRefused
+            || !mismatchedLayerRefused || !unresolvedLinetypeRefused
+            || !mismatchedNameRefused || !nonStyleObjectRefused
+            || !danglingPlotStyleRefused
+            || !failedGeometryCallerRestored
+            || !tableFrameStillStaged
+            || tableFacade.m_successfulEntityWrites
+                != tableFacadeInitialSuccesses + 2u) {
+            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+            return false;
+        }
+    } else {
+        const bool geometryWritten = tableFacade.writeLine(&geometryLine);
+        const bool graphScopeClosed = tableFacade.endBlockContent();
+        const bool closedTableGraph = graphScopeClosed
+            && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        const bool expectedTableGraphClosure = true;
+        // Name-bearing cases exercise only the graph predicate; the
+        // current AC1018 TABLE encoder rejects nonempty row names.
+        const auto checkRowStyleKinds = [&]() {
+            constexpr std::array<std::uint32_t, 3> flags{{
+                0x00020000u, 0x00040000u, 0x00080000u}};
+            const auto savedFlags = table.m_tableOverrideFlags;
+            const auto savedHandles = table.m_tableRowTextStyleHandles;
+            const auto savedNames = table.m_tableRowTextStyleNames;
+            bool valid = true;
+            for (std::size_t i = 0u; i < flags.size(); ++i) {
+                table.m_tableOverrideFlags = savedFlags | flags[i];
+                for (const bool withName : {false, true}) {
+                    table.m_tableRowTextStyleHandles[i] = shapeStyleHandle;
+                    table.m_tableRowTextStyleNames[i] = withName
+                        ? "table_row_shape" : "";
+                    const bool refused =
+                        !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                    t.expect(refused, "TABLE row " + std::to_string(i)
+                        + (withName ? " named" : " handle-only")
+                        + " shape STYLE is refused");
+                    valid = refused && valid;
+                    table.m_tableRowTextStyleHandles[i] = textStyleHandle;
+                    table.m_tableRowTextStyleNames[i] = withName
+                        ? "table_row_text" : "";
+                    const bool accepted =
+                        tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                    t.expect(accepted, "TABLE row " + std::to_string(i)
+                        + (withName ? " named" : " handle-only")
+                        + " text STYLE is accepted");
+                    valid = accepted && valid;
+                }
+                table.m_tableRowTextStyleHandles = savedHandles;
+                table.m_tableRowTextStyleNames = savedNames;
+            }
+            table.m_tableOverrideFlags = savedFlags;
+            return valid && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        };
+        const bool rowStyleKindsCorrect = checkRowStyleKinds();
+        const auto checkCellStyleKinds = [&]() {
+            DRW_TableCell& cell = table.m_content.m_rows.front().m_cells.front();
+            const auto flags = cell.m_overrideFlags;
+            const auto handle = cell.m_textStyleOverrideHandle;
+            cell.m_overrideFlags |= 0x10u;
+            cell.m_textStyleOverrideHandle = shapeStyleHandle;
+            const bool shapeRefused =
+                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+            cell.m_textStyleOverrideHandle = textStyleHandle;
+            const bool textAccepted =
+                tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+            cell.m_textStyleOverrideHandle = 0xEAAAu;
+            const bool unknownAccepted =
+                tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+            cell.m_overrideFlags &= ~0x10u;
+            cell.m_textStyleOverrideHandle = shapeStyleHandle;
+            const bool unselectedNotClassified =
+                tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+            cell.m_overrideFlags = flags;
+            cell.m_textStyleOverrideHandle = handle;
+            t.expect(shapeRefused && textAccepted && unknownAccepted
+                     && unselectedNotClassified,
+                     "TABLE cell graph classifies only selected known shape STYLE targets");
+            return shapeRefused && textAccepted && unknownAccepted
+                && unselectedNotClassified
+                && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        };
+        const bool cellStyleKindsCorrect = checkCellStyleKinds();
+        const bool unresolvedTableRowTextStyle =
+            unresolvedTableRowTextStyleRefused();
+        const bool savedHasAcDbColor = table.hasDwgAcDbColorHandle();
+        const std::uint32_t savedAcDbColor = table.dwgAcDbColorHandle();
+        table.setDwgAcDbColorHandle(true, 0xA911u);
+        const bool danglingAcDbColorRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.setDwgAcDbColorHandle(savedHasAcDbColor, savedAcDbColor);
+        const std::uint32_t savedLayerHandle = table.dwgLayerHandle();
+        table.setDwgLayerHandle(0xA912u);
+        const bool mismatchedLayerRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.setDwgLayerHandle(savedLayerHandle);
+        const UTF8STRING savedLinetypeName = table.lineType;
+        const std::uint32_t savedLinetypeHandle =
+            table.dwgLinetypeHandle();
+        table.lineType = "CENTER";
+        table.setDwgLinetypeHandle(0xA913u);
+        const bool unresolvedLinetypeRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.lineType = savedLinetypeName;
+        table.setDwgLinetypeHandle(savedLinetypeHandle);
+        const UTF8STRING savedTableName = table.name;
+        table.name = "*T_MISMATCHED";
+        const bool mismatchedNameRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.name = savedTableName;
+        const std::uint32_t savedTableStyleHandle =
+            table.m_tableStyleHandle;
+        const std::uint32_t savedContentStyleHandle =
+            table.m_content.m_tableStyleHandle;
+        table.m_tableStyleHandle = tableFacadeStyleDictionaryHandle;
+        table.m_content.m_tableStyleHandle =
+            tableFacadeStyleDictionaryHandle;
+        const bool nonStyleObjectRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.m_tableStyleHandle = savedTableStyleHandle;
+        table.m_content.m_tableStyleHandle = savedContentStyleHandle;
+        const int savedPlotStyle = table.plotStyle;
+        table.plotStyle = 0xA910;
+        const bool danglingPlotStyleRefused =
+            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+        table.plotStyle = savedPlotStyle;
+        if (!geometryWritten || !graphScopeClosed
+            || closedTableGraph != expectedTableGraphClosure
+            || !rowStyleKindsCorrect || !cellStyleKindsCorrect
+            || !unresolvedTableRowTextStyle
+            || !danglingAcDbColorRefused
+            || !mismatchedLayerRefused || !unresolvedLinetypeRefused
+            || !mismatchedNameRefused || !nonStyleObjectRefused
+            || !danglingPlotStyleRefused) {
+            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+            return false;
+        }
+    }
+
+    return finishAc1018TableFacadeTransaction(tableFacade, tableFacadeWriter, table,
+        rollback, transaction, classNumber, tableFacadeStyleDictionaryHandle,
+        tableFacadeStyleHandle, tableFacadeInitialBytes, tableFacadeInitialObjects,
+        tableFacadeInitialSuccesses, originalObjectType, originalObjectSize,
+        geometryLine, failedGeometryLine, tableReferencesExact);
+}
+
 bool testR2007TableCellTypeReaderCellOverrideVectors(
         TestContext& t, TableDwgCodecProbe& table) {
     TableDwgCodecProbe cellTextStyleTable = makeEncodableAc1018Table();
@@ -266,419 +704,10 @@ bool testR2007TableCellTypeReaderCellOverrideVectors(
                                         bool wrongStyleParent = false,
                                         bool embeddedNulStyleName = false,
                                         bool duplicateStyleTarget = false) {
-        if (tableFacadeWriter == nullptr)
-            return false;
-        const std::uint64_t transaction =
-            tableFacade.beginDwgWriteTransaction(true, true, true);
-        if (transaction == 0u)
-            return false;
-
-        DRW_Textstyle textStyle;
-        textStyle.name = "TABLE_ROW_TEXT";
-        textStyle.font = "text.ttf";
-        textStyle.setDwgCommonObjectState(0, 1, false);
-        DRW_Textstyle shapeStyle;
-        shapeStyle.name = "TABLE_ROW_SHAPE";
-        shapeStyle.flags = 1;
-        shapeStyle.font = "shape.shx";
-        shapeStyle.setDwgCommonObjectState(0, 1, false);
-        const auto textStyleHandle = tableFacadeWriter->emitTestStyle(textStyle);
-        const auto shapeStyleHandle = tableFacadeWriter->emitTestStyle(shapeStyle);
-        if (textStyleHandle == 0u || shapeStyleHandle == 0u) {
-            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
-            return false;
-        }
-
-        const bool tableStyleRootRegistered =
-            tableFacade.registerDwgNamedObjectDictionaryEntry(
-                "ACAD_TABLESTYLE", tableFacadeStyleDictionaryHandle);
-        DRW_Dictionary tableStyleDictionary;
-        tableStyleDictionary.handle = tableFacadeStyleDictionaryHandle;
-        tableStyleDictionary.parentHandle =
-            DRW::DwgNamedObjectsDictionaryHandle;
-        tableStyleDictionary.hardOwner = 1;
-        tableStyleDictionary.cloning = 1;
-        tableStyleDictionary.m_entries.push_back(
-            {rollback && !wrongStyleParent && !embeddedNulStyleName
-                     && !duplicateStyleTarget
-                 ? "LIBDXFRW_TABLE_GRAPH_WRONG_KEY"
-                 : "LIBDXFRW_TABLE_GRAPH_TEST",
-             tableFacadeStyleHandle});
-        if (duplicateStyleTarget)
-            tableStyleDictionary.m_entries.push_back(
-                {"LIBDXFRW_TABLE_GRAPH_ALIAS", tableFacadeStyleHandle});
-        const bool tableStyleDictionaryWritten = tableStyleRootRegistered
-            && tableFacade.writeDictionary(&tableStyleDictionary);
-        DRW_TableStyle tableStyle;
-        tableStyle.handle = tableFacadeStyleHandle;
-        tableStyle.parentHandle = wrongStyleParent
-            ? tableFacadeStyleDictionaryHandle + 1u
-            : tableFacadeStyleDictionaryHandle;
-        tableStyle.m_name = "LIBDXFRW_TABLE_GRAPH_TEST";
-        if (embeddedNulStyleName) {
-            tableStyle.m_name.push_back('\0');
-            tableStyle.m_name += "TAIL";
-        }
-        for (int rowIndex = 0; rowIndex < 3; ++rowIndex) {
-            DRW_TableStyleRowStyle rowStyle;
-            rowStyle.m_textHeight = static_cast<double>(rowIndex + 1);
-            rowStyle.m_textAlignment = 5;
-            rowStyle.m_textStyleHandle = DRW::DwgStandardTextStyleHandle;
-            for (int edgeIndex = 0; edgeIndex < 6; ++edgeIndex) {
-                DRW_TableStyleBorder border;
-                border.m_edgeFlags = 1 << edgeIndex;
-                rowStyle.m_borders.push_back(border);
-            }
-            tableStyle.m_rowStyles.push_back(rowStyle);
-        }
-        const bool tableStyleWritten = tableFacade.writeTableStyle(&tableStyle);
-        std::uint16_t tableStyleClassNumber = 0u;
-        const bool tableStyleClassRegistered = tableFacadeWriter
-            ->getDwgClassInstanceClass(tableFacadeStyleHandle,
-                                       tableStyleClassNumber);
-        if (!tableStyleDictionaryWritten || !tableStyleWritten
-            || !tableStyleClassRegistered
-            || !tableFacadeWriter->emittedDictionary(
-                tableFacadeStyleDictionaryHandle)) {
-            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
-            return false;
-        }
-
-        const std::string blockName = "*T_LIBDXFRW_FACADE_TEST";
-        const std::uint32_t blockRecord = tableFacadeWriter->defineBlock(
-            blockName, DRW_Coord{0.0, 0.0, 0.0});
-        TableDwgCodecProbe table = makeEncodableAc1018Table();
-        table.handle = 0xA810u;
-        table.name = blockName;
-        table.blockRecH = handle(blockRecord);
-        table.m_content.m_tableStyleHandle = table.m_tableStyleHandle;
-        const std::int16_t originalObjectType = table.encodedObjectType();
-        const std::uint32_t originalObjectSize = table.encodedObjectSize();
-        const bool classReady = blockRecord != 0u
-            && tableFacade.registerTableEntityClassForWrite(&table)
-            && tableFacadeWriter->registerDwgEntityClassInstance(
-                table.getDwgClassNum(), table.handle);
-        const std::uint16_t classNumber = table.getDwgClassNum();
-        const bool frameWritten = classReady
-            && tableFacade.encodeEntityForWrite(&table);
-        DRW::DwgObjectFrameReceipt receipt;
-        const bool receiptMatches = frameWritten
-            && tableFacade.getLastDwgObjectFrame(receipt)
-            && receipt.valid && receipt.objectHandle == table.handle
-            && receipt.classNumber == classNumber;
-        std::vector<DRW::DwgObjectHandleOccurrence> tableOccurrences;
-        const bool tableOccurrencesCaptured = receiptMatches
-            && tableFacade.getLastDwgObjectHandleOccurrences(
-                tableOccurrences);
-        const std::size_t tableBlockReferenceCount =
-            static_cast<std::size_t>(std::count_if(
-                tableOccurrences.cbegin(), tableOccurrences.cend(),
-                [&](const DRW::DwgObjectHandleOccurrence& occurrence) {
-                    return occurrence.objectHandle == table.handle
-                        && occurrence.token.code == DRW::DwgHardPointer
-                        && occurrence.token.reference == blockRecord;
-                }));
-        const std::size_t tableStyleReferenceCount =
-            static_cast<std::size_t>(std::count_if(
-                tableOccurrences.cbegin(), tableOccurrences.cend(),
-                [&](const DRW::DwgObjectHandleOccurrence& occurrence) {
-                    return occurrence.objectHandle == table.handle
-                        && occurrence.token.code == DRW::DwgHardPointer
-                        && occurrence.token.reference
-                            == table.m_tableStyleHandle;
-                }));
-        const bool tableReferencesExact = tableOccurrencesCaptured
-            && tableBlockReferenceCount == 1u
-            && tableStyleReferenceCount == 1u;
-        if (!receiptMatches) {
-            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
-            return false;
-        }
-
-        if (!tableFacade.beginBlockContent(blockRecord)) {
-            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
-            return false;
-        }
-        const auto unresolvedTableRowTextStyleRefused = [&]() {
-            const std::uint32_t savedFlags = table.m_tableOverrideFlags;
-            const std::uint32_t savedHandle =
-                table.m_tableRowTextStyleHandles[0];
-            table.m_tableOverrideFlags |= 0x00020000u;
-            table.m_tableRowTextStyleHandles[0] = tableFacadeStyleHandle;
-            const bool refused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.m_tableOverrideFlags = savedFlags;
-            table.m_tableRowTextStyleHandles[0] = savedHandle;
-            return refused;
-        };
-        DRW_Line geometryLine;
-        geometryLine.handle = 0xA811u;
-        geometryLine.parentHandle = DRW::NoHandle;
-        geometryLine.basePoint = DRW_Coord{0.0, 0.0, 0.0};
-        geometryLine.secPoint = DRW_Coord{8.0, 3.0, 0.0};
-        DRW_Line failedGeometryLine;
-        failedGeometryLine.handle = 0xA812u;
-        failedGeometryLine.parentHandle = DRW::NoHandle;
-        failedGeometryLine.basePoint = DRW_Coord{0.0, 0.0, 0.0};
-        failedGeometryLine.secPoint = DRW_Coord{8.0, 0.0, 0.0};
-        if (rollback) {
-            const bool earlierGeometryWritten =
-                tableFacade.writeLine(&geometryLine);
-            tableFacade.setDwgWriteFailurePointForTest(
-                dwgRW::DwgWriteFailurePoint::AfterFirstBlockOwnedEntity);
-            const bool injectedFailureOccurred =
-                !tableFacade.writeLine(&failedGeometryLine);
-            const bool graphScopeClosed = tableFacade.endBlockContent();
-            const bool closedTableGraph = graphScopeClosed
-                && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            const bool expectedGraphMismatchRefused = !closedTableGraph;
-            const bool unresolvedTableRowTextStyle =
-                unresolvedTableRowTextStyleRefused();
-            const bool savedHasAcDbColor = table.hasDwgAcDbColorHandle();
-            const std::uint32_t savedAcDbColor = table.dwgAcDbColorHandle();
-            table.setDwgAcDbColorHandle(true, 0xA911u);
-            const bool danglingAcDbColorRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.setDwgAcDbColorHandle(savedHasAcDbColor, savedAcDbColor);
-            const std::uint32_t savedLayerHandle = table.dwgLayerHandle();
-            table.setDwgLayerHandle(0xA912u);
-            const bool mismatchedLayerRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.setDwgLayerHandle(savedLayerHandle);
-            const UTF8STRING savedLinetypeName = table.lineType;
-            const std::uint32_t savedLinetypeHandle =
-                table.dwgLinetypeHandle();
-            table.lineType = "CENTER";
-            table.setDwgLinetypeHandle(0xA913u);
-            const bool unresolvedLinetypeRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.lineType = savedLinetypeName;
-            table.setDwgLinetypeHandle(savedLinetypeHandle);
-            const UTF8STRING savedTableName = table.name;
-            table.name = "*T_MISMATCHED";
-            const bool mismatchedNameRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.name = savedTableName;
-            const std::uint32_t savedTableStyleHandle =
-                table.m_tableStyleHandle;
-            const std::uint32_t savedContentStyleHandle =
-                table.m_content.m_tableStyleHandle;
-            table.m_tableStyleHandle = tableFacadeStyleDictionaryHandle;
-            table.m_content.m_tableStyleHandle =
-                tableFacadeStyleDictionaryHandle;
-            const bool nonStyleObjectRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.m_tableStyleHandle = savedTableStyleHandle;
-            table.m_content.m_tableStyleHandle = savedContentStyleHandle;
-            const int savedPlotStyle = table.plotStyle;
-            table.plotStyle = 0xA910;
-            const bool danglingPlotStyleRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.plotStyle = savedPlotStyle;
-            const bool failedGeometryCallerRestored =
-                failedGeometryLine.handle == 0xA812u
-                && failedGeometryLine.parentHandle == DRW::NoHandle;
-            const bool tableFrameStillStaged =
-                tableFacadeWriter->encodedBufferSize()
-                    > tableFacadeInitialBytes;
-            if (!earlierGeometryWritten || !injectedFailureOccurred
-                || !graphScopeClosed || !expectedGraphMismatchRefused
-                || !unresolvedTableRowTextStyle
-                || !danglingAcDbColorRefused
-                || !mismatchedLayerRefused || !unresolvedLinetypeRefused
-                || !mismatchedNameRefused || !nonStyleObjectRefused
-                || !danglingPlotStyleRefused
-                || !failedGeometryCallerRestored
-                || !tableFrameStillStaged
-                || tableFacade.m_successfulEntityWrites
-                    != tableFacadeInitialSuccesses + 2u) {
-                (void)tableFacade.rollbackDwgWriteTransaction(transaction);
-                return false;
-            }
-        } else {
-            const bool geometryWritten = tableFacade.writeLine(&geometryLine);
-            const bool graphScopeClosed = tableFacade.endBlockContent();
-            const bool closedTableGraph = graphScopeClosed
-                && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            const bool expectedTableGraphClosure = true;
-            // Name-bearing cases exercise only the graph predicate; the
-            // current AC1018 TABLE encoder rejects nonempty row names.
-            const auto checkRowStyleKinds = [&]() {
-                constexpr std::array<std::uint32_t, 3> flags{{
-                    0x00020000u, 0x00040000u, 0x00080000u}};
-                const auto savedFlags = table.m_tableOverrideFlags;
-                const auto savedHandles = table.m_tableRowTextStyleHandles;
-                const auto savedNames = table.m_tableRowTextStyleNames;
-                bool valid = true;
-                for (std::size_t i = 0u; i < flags.size(); ++i) {
-                    table.m_tableOverrideFlags = savedFlags | flags[i];
-                    for (const bool withName : {false, true}) {
-                        table.m_tableRowTextStyleHandles[i] = shapeStyleHandle;
-                        table.m_tableRowTextStyleNames[i] = withName
-                            ? "table_row_shape" : "";
-                        const bool refused =
-                            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-                        t.expect(refused, "TABLE row " + std::to_string(i)
-                            + (withName ? " named" : " handle-only")
-                            + " shape STYLE is refused");
-                        valid = refused && valid;
-                        table.m_tableRowTextStyleHandles[i] = textStyleHandle;
-                        table.m_tableRowTextStyleNames[i] = withName
-                            ? "table_row_text" : "";
-                        const bool accepted =
-                            tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-                        t.expect(accepted, "TABLE row " + std::to_string(i)
-                            + (withName ? " named" : " handle-only")
-                            + " text STYLE is accepted");
-                        valid = accepted && valid;
-                    }
-                    table.m_tableRowTextStyleHandles = savedHandles;
-                    table.m_tableRowTextStyleNames = savedNames;
-                }
-                table.m_tableOverrideFlags = savedFlags;
-                return valid && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            };
-            const bool rowStyleKindsCorrect = checkRowStyleKinds();
-            const auto checkCellStyleKinds = [&]() {
-                DRW_TableCell& cell = table.m_content.m_rows.front().m_cells.front();
-                const auto flags = cell.m_overrideFlags;
-                const auto handle = cell.m_textStyleOverrideHandle;
-                cell.m_overrideFlags |= 0x10u;
-                cell.m_textStyleOverrideHandle = shapeStyleHandle;
-                const bool shapeRefused =
-                    !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-                cell.m_textStyleOverrideHandle = textStyleHandle;
-                const bool textAccepted =
-                    tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-                cell.m_textStyleOverrideHandle = 0xEAAAu;
-                const bool unknownAccepted =
-                    tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-                cell.m_overrideFlags &= ~0x10u;
-                cell.m_textStyleOverrideHandle = shapeStyleHandle;
-                const bool unselectedNotClassified =
-                    tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-                cell.m_overrideFlags = flags;
-                cell.m_textStyleOverrideHandle = handle;
-                t.expect(shapeRefused && textAccepted && unknownAccepted
-                         && unselectedNotClassified,
-                         "TABLE cell graph classifies only selected known shape STYLE targets");
-                return shapeRefused && textAccepted && unknownAccepted
-                    && unselectedNotClassified
-                    && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            };
-            const bool cellStyleKindsCorrect = checkCellStyleKinds();
-            const bool unresolvedTableRowTextStyle =
-                unresolvedTableRowTextStyleRefused();
-            const bool savedHasAcDbColor = table.hasDwgAcDbColorHandle();
-            const std::uint32_t savedAcDbColor = table.dwgAcDbColorHandle();
-            table.setDwgAcDbColorHandle(true, 0xA911u);
-            const bool danglingAcDbColorRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.setDwgAcDbColorHandle(savedHasAcDbColor, savedAcDbColor);
-            const std::uint32_t savedLayerHandle = table.dwgLayerHandle();
-            table.setDwgLayerHandle(0xA912u);
-            const bool mismatchedLayerRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.setDwgLayerHandle(savedLayerHandle);
-            const UTF8STRING savedLinetypeName = table.lineType;
-            const std::uint32_t savedLinetypeHandle =
-                table.dwgLinetypeHandle();
-            table.lineType = "CENTER";
-            table.setDwgLinetypeHandle(0xA913u);
-            const bool unresolvedLinetypeRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.lineType = savedLinetypeName;
-            table.setDwgLinetypeHandle(savedLinetypeHandle);
-            const UTF8STRING savedTableName = table.name;
-            table.name = "*T_MISMATCHED";
-            const bool mismatchedNameRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.name = savedTableName;
-            const std::uint32_t savedTableStyleHandle =
-                table.m_tableStyleHandle;
-            const std::uint32_t savedContentStyleHandle =
-                table.m_content.m_tableStyleHandle;
-            table.m_tableStyleHandle = tableFacadeStyleDictionaryHandle;
-            table.m_content.m_tableStyleHandle =
-                tableFacadeStyleDictionaryHandle;
-            const bool nonStyleObjectRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.m_tableStyleHandle = savedTableStyleHandle;
-            table.m_content.m_tableStyleHandle = savedContentStyleHandle;
-            const int savedPlotStyle = table.plotStyle;
-            table.plotStyle = 0xA910;
-            const bool danglingPlotStyleRefused =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            table.plotStyle = savedPlotStyle;
-            if (!geometryWritten || !graphScopeClosed
-                || closedTableGraph != expectedTableGraphClosure
-                || !rowStyleKindsCorrect || !cellStyleKindsCorrect
-                || !unresolvedTableRowTextStyle
-                || !danglingAcDbColorRefused
-                || !mismatchedLayerRefused || !unresolvedLinetypeRefused
-                || !mismatchedNameRefused || !nonStyleObjectRefused
-                || !danglingPlotStyleRefused) {
-                (void)tableFacade.rollbackDwgWriteTransaction(transaction);
-                return false;
-            }
-        }
-
-        if (rollback) {
-            const bool rolledBack = tableFacade.rollbackDwgWriteTransaction(
-                transaction);
-            std::uint16_t ignoredClass = 0u;
-            const bool bytesRolledBack = tableFacadeWriter->encodedBufferSize()
-                == tableFacadeInitialBytes;
-            const bool objectsRolledBack =
-                tableFacadeWriter->encodedObjectMapSize()
-                    == tableFacadeInitialObjects;
-            const bool classRolledBack =
-                !tableFacadeWriter->hasDwgClassDefinition(classNumber);
-            const bool handleRolledBack =
-                !tableFacadeWriter->getDwgClassInstanceClass(
-                    table.handle, ignoredClass);
-            const bool dictionaryLedgerRolledBack =
-                !tableFacadeWriter->emittedDictionary(
-                    tableFacadeStyleDictionaryHandle);
-            std::uint16_t ignoredStyleClass = 0u;
-            const bool styleClassLedgerRolledBack =
-                !tableFacadeWriter->getDwgClassInstanceClass(
-                    tableFacadeStyleHandle, ignoredStyleClass);
-            const bool graphRolledBack =
-                !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
-            const bool writesRolledBack =
-                tableFacade.m_successfulEntityWrites
-                    == tableFacadeInitialSuccesses;
-            const bool callerRestored =
-                table.encodedObjectType() == originalObjectType
-                && table.encodedObjectSize() == originalObjectSize
-                && table.eType == DRW::TABLE && table.handle == 0xA810u
-                && geometryLine.handle == 0xA811u
-                && geometryLine.parentHandle == DRW::NoHandle
-                && failedGeometryLine.handle == 0xA812u
-                && failedGeometryLine.parentHandle == DRW::NoHandle;
-            const bool passed = rolledBack
-                && bytesRolledBack && objectsRolledBack && classRolledBack
-                && handleRolledBack && graphRolledBack
-                && dictionaryLedgerRolledBack
-                && styleClassLedgerRolledBack
-                && writesRolledBack && callerRestored
-                && !tableFacade.hasDwgWriteFailure();
-            return passed;
-        }
-
-        const bool classLedgerValid =
-            tableFacadeWriter->validateDwgClassInstanceCounts();
-        const bool committed = tableFacade.commitDwgWriteTransaction(
-            transaction);
-        const bool passed = classLedgerValid && committed
-            && tableFacadeWriter->emittedHandle(table.handle)
-            && tableFacadeWriter->emittedDictionary(
-                tableFacadeStyleDictionaryHandle)
-            && tableReferencesExact
-            && tableFacade.m_successfulEntityWrites
-                == tableFacadeInitialSuccesses + 2u;
-        return passed;
+        return exerciseAc1018TableFacadeAttempt(t, tableFacade, tableFacadeWriter,
+            tableFacadeStyleDictionaryHandle, tableFacadeStyleHandle, tableFacadeInitialBytes,
+            tableFacadeInitialObjects, tableFacadeInitialSuccesses, rollback, wrongStyleParent,
+            embeddedNulStyleName, duplicateStyleTarget);
     };
     const bool tableRollback = tableFacadeAttempt(true);
     const bool tableWrongStyleParent = tableFacadeAttempt(true, true);
