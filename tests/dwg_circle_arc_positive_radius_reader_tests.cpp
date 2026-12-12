@@ -100,7 +100,8 @@ static bool runEndAngleTruncation(std::uint64_t& angleStartBit,
     std::vector<std::uint8_t> truncated = complete;
     truncatedDataEndBit = static_cast<std::uint32_t>(angleEndBit - 1u);
     if (!patchRawLong32(truncated, sizeFieldStartBit, truncatedDataEndBit)
-        || !onlyObjectSizeChanged(complete, truncated, sizeFieldStartBit))
+        || !onlyObjectSizeChanged(complete, truncated, sizeFieldStartBit)
+        || !objectSizeEquals(truncated, sizeFieldStartBit, truncatedDataEndBit))
         return false;
     dwgBuffer malformed(truncated.data(), truncated.size());
     if (parser.parseDwg(DRW::AC1021, &malformed, 0u)

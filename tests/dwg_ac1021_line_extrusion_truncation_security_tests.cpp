@@ -101,7 +101,8 @@ static bool run() {
     const std::uint32_t truncatedDataEndBit =
         static_cast<std::uint32_t>(extrusionEndBit - 1u);
     if (!patchRawLong32(truncated, sizeFieldStartBit, truncatedDataEndBit)
-        || !onlyObjectSizeChanged(complete, truncated, sizeFieldStartBit))
+        || !onlyObjectSizeChanged(complete, truncated, sizeFieldStartBit)
+        || !objectSizeEquals(truncated, sizeFieldStartBit, truncatedDataEndBit))
         return false;
     dwgBuffer malformed(truncated.data(), truncated.size());
     if (parser.parseDwg(DRW::AC1021, &malformed, 0u)

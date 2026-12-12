@@ -228,6 +228,7 @@ EXTRA_DIST = \
     metrics/coverage-baseline.md \
     metrics/ctest-names-live-pr-head.txt.gz \
     metrics/ctest-names-p0.txt.gz \
+    metrics/p5-ac1021-geometry-wire-dedup-traceability.md \
     metrics/p5-acis-loop-dedup-traceability.md \
     metrics/p5-attdef-scope-split-validation.md \
     metrics/p5-block-group-count-fixture-traceability.md \

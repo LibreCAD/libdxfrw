@@ -59,6 +59,18 @@ inline bool patchRawLong32(std::vector<std::uint8_t>& body,
     return bits.isGood();
 }
 
+// Read the patched field independently of the fixture encoder.
+inline bool objectSizeEquals(const std::vector<std::uint8_t>& body,
+                             std::uint64_t fieldStartBit,
+                             std::uint32_t expected) {
+    dwgBuffer input(body.data(), body.size());
+    if (!input.setPosition(fieldStartBit / 8u))
+        return false;
+    input.setBitPos(static_cast<std::uint8_t>(fieldStartBit % 8u));
+    const std::uint32_t actual = input.getRawLong32();
+    return input.isGood() && actual == expected;
+}
+
 inline bool onlyObjectSizeChanged(const std::vector<std::uint8_t>& original,
                                   const std::vector<std::uint8_t>& changed,
                                   std::uint64_t fieldStartBit) {
