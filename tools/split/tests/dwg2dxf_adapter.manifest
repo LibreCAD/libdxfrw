@@ -1,4 +1,8 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: emitDynamicCensusObjects
+refactored: emitDynamicCensusTargets
+refactored: emitDynamicCensusGraphRoles
+refactored: dynamicBlockSourceGraphCensus
 refactored: dynamicBlockVisibilityGripRecordOutputProfile
 refactored: verifyPhysicalMaterialReadback
 refactored: preparePhysicalMaterialProjection
