@@ -1,3 +1,4 @@
+refactored: AcdsRetryRestoreCerr::~AcdsRetryRestoreCerr
 source: tests/dwg_local_roundtrip_tests.cpp
 refactored: verifyAcdsMultiReplayAndRetry
 refactored: withAcdsMultiPayloadFixtures

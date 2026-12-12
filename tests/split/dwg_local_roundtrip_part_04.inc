@@ -972,6 +972,11 @@ bool withAcdsMultiPayloadFixtures(const Next& next) {
     return next(boxPayload, extrusionPayload, regionPayload, pngPayload);
 }
 
+struct AcdsRetryRestoreCerr {
+    std::streambuf* previous;
+    ~AcdsRetryRestoreCerr() { std::cerr.rdbuf(previous); }
+};
+
 template <typename BoxIterator, typename Collect, typename CanonicalRecords,
           typename CanonicalPayloads, typename PointMatches>
 bool verifyAcdsMultiReplayAndRetry(
@@ -1266,10 +1271,7 @@ bool verifyAcdsMultiReplayAndRetry(
         std::ostringstream retryLog;
         bool repairedExported = repairedSourceImported;
         {
-            struct RestoreCerr {
-                std::streambuf* previous;
-                ~RestoreCerr() { std::cerr.rdbuf(previous); }
-            } restore{std::cerr.rdbuf(retryLog.rdbuf())};
+            AcdsRetryRestoreCerr restore{std::cerr.rdbuf(retryLog.rdbuf())};
             if (repairedExported) {
                 repairedExported = reusableExporter.fileExport(
                     path.string(), DRW::AC1027, binary, &repairedSource, true);
