@@ -611,6 +611,293 @@ return true;
     return true;
 }
 
+template<typename GraphFrame, typename GraphState, typename CellStyleMapIterator,
+         typename Reject>
+bool dx_iface::processExtensionGraphCellStyleMapEntry(
+        dx_data* data, GraphFrame& frame, GraphState& graphState,
+        std::uint32_t child, bool isCellStyleMapKey,
+        const CellStyleMapIterator& cellStyleMap, Reject&& reject) {
+    auto& cellStyleMaps = std::get<25>(graphState);
+    auto& linetypeHandles = std::get<38>(graphState);
+    auto& visitedCellStyleMaps = std::get<54>(graphState);
+    auto& cellStyleMapsPerTableStyle = std::get<55>(graphState);
+    auto& tableStyleExtensionOwners = std::get<75>(graphState);
+    if (!isCellStyleMapKey
+        || cellStyleMap == cellStyleMaps.end()
+        || frame.dictionary == nullptr
+        || frame.dictionaryWithDefault != nullptr)
+        return reject(
+            ExtensionGraphFailure::InvalidGraph,
+            "CELLSTYLEMAP must be the canonical TABLESTYLE extension-dictionary entry");
+    const DRW_CellStyleMap& map =
+        *cellStyleMap->second;
+    const bool reactorsCloseToOwner =
+        map.reactorHandles.empty()
+        || (map.reactorHandles.size() == 1u
+            && map.reactorHandles.front()
+                == frame.handle);
+    const auto owners =
+        tableStyleExtensionOwners.find(frame.handle);
+    if (map.parentHandle != frame.handle
+        || (map.xDictHandle != 0
+            && map.xDictHandle != DRW::NoHandle)
+        || !reactorsCloseToOwner
+        || owners == tableStyleExtensionOwners.end()
+        || owners->second.size() != 1u
+        || frame.dictionary->parentHandle
+            != owners->second.front()->handle
+        || ++cellStyleMapsPerTableStyle[
+            owners->second.front()->handle] != 1u
+        || !visitedCellStyleMaps.insert(child).second)
+        return reject(
+            ExtensionGraphFailure::InvalidGraph,
+            "CELLSTYLEMAP owner, identity, or canonical edge is ambiguous");
+    for (const DRW_TableStyleCellStyle& style :
+         map.m_cellStyles) {
+        if (!style.m_hasData)
+            continue;
+        const std::uint32_t textStyleHandle =
+            style.m_contentFormat.m_textStyleHandle;
+        if (textStyleHandle != 0
+            && textStyleHandle != DRW::NoHandle) {
+            const std::size_t textStyleMatches =
+                static_cast<std::size_t>(std::count_if(
+                    data->textStyles.begin(),
+                    data->textStyles.end(),
+                    [textStyleHandle](
+                        const DRW_Textstyle& textStyle) {
+                        return textStyle.handle
+                            == textStyleHandle;
+                    }));
+            if (textStyleMatches != 1u)
+                return reject(
+                    ExtensionGraphFailure::InvalidGraph,
+                    "CELLSTYLEMAP text-style target is missing or ambiguous");
+        }
+        for (const DRW_TableStyleBorder& border :
+             style.m_borders) {
+            if (border.m_lineTypeHandle != 0
+                && border.m_lineTypeHandle
+                    != DRW::NoHandle
+                && linetypeHandles.count(
+                    border.m_lineTypeHandle) != 1u)
+                return reject(
+                    ExtensionGraphFailure::InvalidGraph,
+                    "CELLSTYLEMAP border linetype target is missing or ambiguous");
+        }
+    }
+    if (m_extensionGraphStats.visitedNodes
+            >= m_extensionGraphLimits.maxNodes
+        || m_extensionGraphStats.stagedHandles
+            >= m_extensionGraphLimits.maxStagedHandles)
+        return reject(
+            ExtensionGraphFailure::StagedHandleLimit);
+    ++m_extensionGraphStats.visitedNodes;
+    ++m_extensionGraphStats.stagedHandles;
+    m_extensionCellStyleMapHandles.push_back(child);
+    return true;
+}
+
+template<typename GraphFrame, typename GraphState, typename BlockRepIterator,
+         typename Reject, typename ExamineEdge>
+bool dx_iface::processExtensionGraphBlockRepresentationEntry(
+        dx_data* data, GraphFrame& frame, GraphState& graphState,
+        std::uint32_t child, const std::string& dictionaryKey,
+        const BlockRepIterator& blockRepresentation, Reject&& reject,
+        ExamineEdge&& examineEdge) {
+    auto& selectedBlockRepresentationData = std::get<70>(graphState);
+    const DRW_BlockRepresentationData& object =
+        *blockRepresentation->second;
+    const dx_data::StandardDwgFrameKey sourceKey{
+        data->importGeneration, child};
+    const auto rawSource =
+        data->m_opaqueDwgSourceFrames.find(sourceKey);
+    std::size_t blockRecordMatches = 0u;
+    const DRW_Block_Record* blockRecord = nullptr;
+    for (const DRW_Block_Record& candidate :
+         data->blockRecords) {
+        if (candidate.handle == object.m_blockHandle) {
+            blockRecord = &candidate;
+            ++blockRecordMatches;
+        }
+    }
+    std::size_t blockDefinitionMatches = 0u;
+    if (blockRecordMatches == 1u
+        && blockRecord != nullptr) {
+        for (const dx_ifaceBlock* candidate :
+             data->blocks) {
+            if (candidate != nullptr
+                && candidate->parentHandle
+                    == blockRecord->handle
+                && candidate->name
+                    == blockRecord->name)
+                ++blockDefinitionMatches;
+        }
+    }
+    std::size_t sourceClassMatches = 0u;
+    bool sourceClassPublished = false;
+    if (rawSource
+        != data->m_opaqueDwgSourceFrames.end()) {
+        for (const DRW_DwgClassCoverageEntry& entry :
+             data->dwgClassCoverage.m_entries) {
+            if (entry.m_recordName
+                    != "ACDB_BLOCKREPRESENTATION_DATA"
+                || entry.m_className
+                    != "AcDbBlockRepresentationData")
+                continue;
+            ++sourceClassMatches;
+            sourceClassPublished =
+                entry.m_state
+                    == DRW_DwgClassCoverageState::Published
+                && entry.m_classNumber
+                    == rawSource->second.m_objectType
+                && entry.m_classNumber >= 500u
+                && entry.m_entityFlagRaw == 0x1F3u;
+        }
+    }
+    const bool dxfBlockRepresentationSource =
+        data->sourceFormat == dx_source_format::DXF
+        && data->sourceVersion == DRW::AC1024
+        && hasCompleteDxfDynamicBlockCarrierPairs(
+            *data)
+        && hasConsistentDxfCommonAppData(object);
+    const bool dwgBlockRepresentationSource =
+        data->sourceFormat == dx_source_format::DWG
+        && rawSource
+            != data->m_opaqueDwgSourceFrames.end()
+        && data->dwgClassCoverage.m_complete
+        && data->dwgClassCoverage.m_status
+            == DRW_DwgClassCoverageStatus::FinalizedComplete
+        && sourceClassMatches == 1u
+        && sourceClassPublished
+        && rawSource->second.m_version
+            == DRW::AC1024
+        && rawSource->second.m_isCustomClass
+        && rawSource->second.m_recordName
+            == "ACDB_BLOCKREPRESENTATION_DATA"
+        && rawSource->second.m_className
+            == "AcDbBlockRepresentationData";
+    if ((!dxfBlockRepresentationSource
+            && !dwgBlockRepresentationSource)
+        || data->sourceVersion != DRW::AC1024
+        || dictionaryKey != "ACDBREPDATA"
+        || !object.bodyFullyDecoded()
+        || object.parentHandle != frame.handle
+        || object.xDictHandle != 0u
+        || (data->sourceFormat
+                != dx_source_format::DXF
+            && !object.appData.empty())
+        || (data->sourceFormat
+                == dx_source_format::DXF
+            && !hasConsistentDxfCommonAppData(object))
+        || !object.extData.empty()
+        || object.hasDataStorageBinaryData()
+        || object.reactorHandles
+            != std::vector<std::uint32_t>{frame.handle}
+        || object.m_blockHandle == 0u
+        || object.m_blockHandle == DRW::NoHandle
+        || blockRecordMatches != 1u
+        || blockRecord == nullptr
+        || blockDefinitionMatches != 1u
+        || (!dxfBlockRepresentationSource
+            && !dwgBlockRepresentationSource))
+        return reject(
+            ExtensionGraphFailure::InvalidGraph,
+            "BLOCKREPRESENTATIONDATA is outside the complete AC1024 AcDbRepData source profile (body="
+                + std::to_string(
+                    object.bodyFullyDecoded())
+                + ", owner="
+                + std::to_string(
+                    object.parentHandle)
+                + ", dictionary="
+                + std::to_string(frame.handle)
+                + ", block="
+                + std::to_string(
+                    object.m_blockHandle)
+                + ", block-record-matches="
+                + std::to_string(
+                    blockRecordMatches)
+                + ", block-definition-matches="
+                + std::to_string(
+                    blockDefinitionMatches)
+                + ", xdict="
+                + std::to_string(
+                    object.xDictHandle)
+                + ", appdata-groups="
+                + std::to_string(
+                    object.appData.size())
+                + ", extdata="
+                + std::to_string(
+                    object.extData.size())
+                + ", data-storage="
+                + std::to_string(
+                    object.hasDataStorageBinaryData())
+                + ", reactors="
+                + std::to_string(
+                    object.reactorHandles.size())
+                + ", dictionary-key="
+                + dictionaryKey
+                + ", source-format="
+                + std::to_string(
+                    static_cast<int>(
+                        data->sourceFormat))
+                + ", source-version="
+                + std::to_string(
+                    static_cast<int>(
+                        data->sourceVersion))
+                + ", raw-version="
+                + std::to_string(
+                    rawSource
+                        != data->m_opaqueDwgSourceFrames.end()
+                            ? static_cast<int>(rawSource->second.m_version)
+                            : -1)
+                + ", raw-custom="
+                + std::to_string(
+                    rawSource
+                        != data->m_opaqueDwgSourceFrames.end()
+                            && rawSource->second.m_isCustomClass)
+                + ", raw-name="
+                + (rawSource
+                        != data->m_opaqueDwgSourceFrames.end()
+                        ? rawSource->second.m_recordName
+                        : std::string())
+                + ", raw-class="
+                + (rawSource
+                        != data->m_opaqueDwgSourceFrames.end()
+                        ? rawSource->second.m_className
+                        : std::string())
+                + ", raw-frame="
+                + std::to_string(
+                    rawSource
+                        != data->m_opaqueDwgSourceFrames.end())
+                + ", raw-type="
+                + std::to_string(
+                    rawSource
+                        != data->m_opaqueDwgSourceFrames.end()
+                            ? rawSource->second.m_objectType
+                            : -1)
+                + ")");
+    if (!selectedBlockRepresentationData.insert(child)
+            .second)
+        return reject(
+            ExtensionGraphFailure::InvalidGraph,
+            "BLOCKREPRESENTATIONDATA target is aliased by multiple dictionary entries");
+    if (!examineEdge()
+        || m_extensionGraphStats.visitedNodes
+            >= m_extensionGraphLimits.maxNodes
+        || m_extensionGraphStats.stagedHandles
+            >= m_extensionGraphLimits.maxStagedHandles)
+        return reject(
+            ExtensionGraphFailure::StagedHandleLimit);
+    ++m_extensionGraphStats.visitedNodes;
+    ++m_extensionGraphStats.stagedHandles;
+    m_extensionBlockRepresentationDataHandles.push_back(
+        child);
+    m_extensionBlockRepresentationDataSources.push_back(
+        object);
+    return true;
+}
+
 template<typename GraphFrame, typename GraphState, typename Reject,
          typename ExamineEdge, typename QueueTarget,
          typename FindDictionaryEntryTargetOwner>
@@ -629,13 +916,8 @@ bool dx_iface::processExtensionGraphEntriesPhase(
     auto& dictionaryVars = std::get<13>(graphState);
     auto& cellStyleMaps = std::get<25>(graphState);
     auto& blockRepresentationData = std::get<36>(graphState);
-    auto& linetypeHandles = std::get<38>(graphState);
     auto& visiting = std::get<43>(graphState);
     auto& dictionaryVarMemberships = std::get<48>(graphState);
-    auto& visitedCellStyleMaps = std::get<54>(graphState);
-    auto& cellStyleMapsPerTableStyle = std::get<55>(graphState);
-    auto& selectedBlockRepresentationData = std::get<70>(graphState);
-    auto& tableStyleExtensionOwners = std::get<75>(graphState);
     if (frame.dictionary != nullptr
         || frame.dictionaryWithDefault != nullptr) {
         const std::vector<DRW_Dictionary::Entry>* entries =
@@ -779,82 +1061,9 @@ bool dx_iface::processExtensionGraphEntriesPhase(
             dictionaryKey == cellStyleMapKey;
         const auto cellStyleMap = cellStyleMaps.find(child);
         if (isCellStyleMapKey
-            || cellStyleMap != cellStyleMaps.end()) {
-            if (!isCellStyleMapKey
-                || cellStyleMap == cellStyleMaps.end()
-                || frame.dictionary == nullptr
-                || frame.dictionaryWithDefault != nullptr)
-                return reject(
-                    ExtensionGraphFailure::InvalidGraph,
-                    "CELLSTYLEMAP must be the canonical TABLESTYLE extension-dictionary entry");
-            const DRW_CellStyleMap& map =
-                *cellStyleMap->second;
-            const bool reactorsCloseToOwner =
-                map.reactorHandles.empty()
-                || (map.reactorHandles.size() == 1u
-                    && map.reactorHandles.front()
-                        == frame.handle);
-            const auto owners =
-                tableStyleExtensionOwners.find(frame.handle);
-            if (map.parentHandle != frame.handle
-                || (map.xDictHandle != 0
-                    && map.xDictHandle != DRW::NoHandle)
-                || !reactorsCloseToOwner
-                || owners == tableStyleExtensionOwners.end()
-                || owners->second.size() != 1u
-                || frame.dictionary->parentHandle
-                    != owners->second.front()->handle
-                || ++cellStyleMapsPerTableStyle[
-                    owners->second.front()->handle] != 1u
-                || !visitedCellStyleMaps.insert(child).second)
-                return reject(
-                    ExtensionGraphFailure::InvalidGraph,
-                    "CELLSTYLEMAP owner, identity, or canonical edge is ambiguous");
-            for (const DRW_TableStyleCellStyle& style :
-                 map.m_cellStyles) {
-                if (!style.m_hasData)
-                    continue;
-                const std::uint32_t textStyleHandle =
-                    style.m_contentFormat.m_textStyleHandle;
-                if (textStyleHandle != 0
-                    && textStyleHandle != DRW::NoHandle) {
-                    const std::size_t textStyleMatches =
-                        static_cast<std::size_t>(std::count_if(
-                            data->textStyles.begin(),
-                            data->textStyles.end(),
-                            [textStyleHandle](
-                                const DRW_Textstyle& textStyle) {
-                                return textStyle.handle
-                                    == textStyleHandle;
-                            }));
-                    if (textStyleMatches != 1u)
-                        return reject(
-                            ExtensionGraphFailure::InvalidGraph,
-                            "CELLSTYLEMAP text-style target is missing or ambiguous");
-                }
-                for (const DRW_TableStyleBorder& border :
-                     style.m_borders) {
-                    if (border.m_lineTypeHandle != 0
-                        && border.m_lineTypeHandle
-                            != DRW::NoHandle
-                        && linetypeHandles.count(
-                            border.m_lineTypeHandle) != 1u)
-                        return reject(
-                            ExtensionGraphFailure::InvalidGraph,
-                            "CELLSTYLEMAP border linetype target is missing or ambiguous");
-                }
-            }
-            if (m_extensionGraphStats.visitedNodes
-                    >= m_extensionGraphLimits.maxNodes
-                || m_extensionGraphStats.stagedHandles
-                    >= m_extensionGraphLimits.maxStagedHandles)
-                return reject(
-                    ExtensionGraphFailure::StagedHandleLimit);
-            ++m_extensionGraphStats.visitedNodes;
-            ++m_extensionGraphStats.stagedHandles;
-            m_extensionCellStyleMapHandles.push_back(child);
-            return true;
-        }
+            || cellStyleMap != cellStyleMaps.end())
+            return processExtensionGraphCellStyleMapEntry(data, frame, graphState,
+                child, isCellStyleMapKey, cellStyleMap, reject);
         if ((dictionaryKey == "ACAD_ENHANCEDBLOCK"
              || dictionaryKey
                  == "ACDBDYNAMICBLOCKROUNDTRIPPURGEPREVENTER")
@@ -917,199 +1126,10 @@ bool dx_iface::processExtensionGraphEntriesPhase(
                 "dictionary entry target does not name its containing dictionary as owner");
         const auto blockRepresentation =
             blockRepresentationData.find(child);
-        if (blockRepresentation
-            != blockRepresentationData.end()) {
-            const DRW_BlockRepresentationData& object =
-                *blockRepresentation->second;
-            const dx_data::StandardDwgFrameKey sourceKey{
-                data->importGeneration, child};
-            const auto rawSource =
-                data->m_opaqueDwgSourceFrames.find(sourceKey);
-            std::size_t blockRecordMatches = 0u;
-            const DRW_Block_Record* blockRecord = nullptr;
-            for (const DRW_Block_Record& candidate :
-                 data->blockRecords) {
-                if (candidate.handle == object.m_blockHandle) {
-                    blockRecord = &candidate;
-                    ++blockRecordMatches;
-                }
-            }
-            std::size_t blockDefinitionMatches = 0u;
-            if (blockRecordMatches == 1u
-                && blockRecord != nullptr) {
-                for (const dx_ifaceBlock* candidate :
-                     data->blocks) {
-                    if (candidate != nullptr
-                        && candidate->parentHandle
-                            == blockRecord->handle
-                        && candidate->name
-                            == blockRecord->name)
-                        ++blockDefinitionMatches;
-                }
-            }
-            std::size_t sourceClassMatches = 0u;
-            bool sourceClassPublished = false;
-            if (rawSource
-                != data->m_opaqueDwgSourceFrames.end()) {
-                for (const DRW_DwgClassCoverageEntry& entry :
-                     data->dwgClassCoverage.m_entries) {
-                    if (entry.m_recordName
-                            != "ACDB_BLOCKREPRESENTATION_DATA"
-                        || entry.m_className
-                            != "AcDbBlockRepresentationData")
-                        continue;
-                    ++sourceClassMatches;
-                    sourceClassPublished =
-                        entry.m_state
-                            == DRW_DwgClassCoverageState::Published
-                        && entry.m_classNumber
-                            == rawSource->second.m_objectType
-                        && entry.m_classNumber >= 500u
-                        && entry.m_entityFlagRaw == 0x1F3u;
-                }
-            }
-            const bool dxfBlockRepresentationSource =
-                data->sourceFormat == dx_source_format::DXF
-                && data->sourceVersion == DRW::AC1024
-                && hasCompleteDxfDynamicBlockCarrierPairs(
-                    *data)
-                && hasConsistentDxfCommonAppData(object);
-            const bool dwgBlockRepresentationSource =
-                data->sourceFormat == dx_source_format::DWG
-                && rawSource
-                    != data->m_opaqueDwgSourceFrames.end()
-                && data->dwgClassCoverage.m_complete
-                && data->dwgClassCoverage.m_status
-                    == DRW_DwgClassCoverageStatus::FinalizedComplete
-                && sourceClassMatches == 1u
-                && sourceClassPublished
-                && rawSource->second.m_version
-                    == DRW::AC1024
-                && rawSource->second.m_isCustomClass
-                && rawSource->second.m_recordName
-                    == "ACDB_BLOCKREPRESENTATION_DATA"
-                && rawSource->second.m_className
-                    == "AcDbBlockRepresentationData";
-            if ((!dxfBlockRepresentationSource
-                    && !dwgBlockRepresentationSource)
-                || data->sourceVersion != DRW::AC1024
-                || dictionaryKey != "ACDBREPDATA"
-                || !object.bodyFullyDecoded()
-                || object.parentHandle != frame.handle
-                || object.xDictHandle != 0u
-                || (data->sourceFormat
-                        != dx_source_format::DXF
-                    && !object.appData.empty())
-                || (data->sourceFormat
-                        == dx_source_format::DXF
-                    && !hasConsistentDxfCommonAppData(object))
-                || !object.extData.empty()
-                || object.hasDataStorageBinaryData()
-                || object.reactorHandles
-                    != std::vector<std::uint32_t>{frame.handle}
-                || object.m_blockHandle == 0u
-                || object.m_blockHandle == DRW::NoHandle
-                || blockRecordMatches != 1u
-                || blockRecord == nullptr
-                || blockDefinitionMatches != 1u
-                || (!dxfBlockRepresentationSource
-                    && !dwgBlockRepresentationSource))
-                return reject(
-                    ExtensionGraphFailure::InvalidGraph,
-                    "BLOCKREPRESENTATIONDATA is outside the complete AC1024 AcDbRepData source profile (body="
-                        + std::to_string(
-                            object.bodyFullyDecoded())
-                        + ", owner="
-                        + std::to_string(
-                            object.parentHandle)
-                        + ", dictionary="
-                        + std::to_string(frame.handle)
-                        + ", block="
-                        + std::to_string(
-                            object.m_blockHandle)
-                        + ", block-record-matches="
-                        + std::to_string(
-                            blockRecordMatches)
-                        + ", block-definition-matches="
-                        + std::to_string(
-                            blockDefinitionMatches)
-                        + ", xdict="
-                        + std::to_string(
-                            object.xDictHandle)
-                        + ", appdata-groups="
-                        + std::to_string(
-                            object.appData.size())
-                        + ", extdata="
-                        + std::to_string(
-                            object.extData.size())
-                        + ", data-storage="
-                        + std::to_string(
-                            object.hasDataStorageBinaryData())
-                        + ", reactors="
-                        + std::to_string(
-                            object.reactorHandles.size())
-                        + ", dictionary-key="
-                        + dictionaryKey
-                        + ", source-format="
-                        + std::to_string(
-                            static_cast<int>(
-                                data->sourceFormat))
-                        + ", source-version="
-                        + std::to_string(
-                            static_cast<int>(
-                                data->sourceVersion))
-                        + ", raw-version="
-                        + std::to_string(
-                            rawSource
-                                != data->m_opaqueDwgSourceFrames.end()
-                                    ? static_cast<int>(rawSource->second.m_version)
-                                    : -1)
-                        + ", raw-custom="
-                        + std::to_string(
-                            rawSource
-                                != data->m_opaqueDwgSourceFrames.end()
-                                    && rawSource->second.m_isCustomClass)
-                        + ", raw-name="
-                        + (rawSource
-                                != data->m_opaqueDwgSourceFrames.end()
-                                ? rawSource->second.m_recordName
-                                : std::string())
-                        + ", raw-class="
-                        + (rawSource
-                                != data->m_opaqueDwgSourceFrames.end()
-                                ? rawSource->second.m_className
-                                : std::string())
-                        + ", raw-frame="
-                        + std::to_string(
-                            rawSource
-                                != data->m_opaqueDwgSourceFrames.end())
-                        + ", raw-type="
-                        + std::to_string(
-                            rawSource
-                                != data->m_opaqueDwgSourceFrames.end()
-                                    ? rawSource->second.m_objectType
-                                    : -1)
-                        + ")");
-            if (!selectedBlockRepresentationData.insert(child)
-                    .second)
-                return reject(
-                    ExtensionGraphFailure::InvalidGraph,
-                    "BLOCKREPRESENTATIONDATA target is aliased by multiple dictionary entries");
-            if (!examineEdge()
-                || m_extensionGraphStats.visitedNodes
-                    >= m_extensionGraphLimits.maxNodes
-                || m_extensionGraphStats.stagedHandles
-                    >= m_extensionGraphLimits.maxStagedHandles)
-                return reject(
-                    ExtensionGraphFailure::StagedHandleLimit);
-            ++m_extensionGraphStats.visitedNodes;
-            ++m_extensionGraphStats.stagedHandles;
-            m_extensionBlockRepresentationDataHandles.push_back(
-                child);
-            m_extensionBlockRepresentationDataSources.push_back(
-                object);
-            return true;
-        }
+        if (blockRepresentation != blockRepresentationData.end())
+            return processExtensionGraphBlockRepresentationEntry(
+                data, frame, graphState, child, dictionaryKey,
+                blockRepresentation, reject, examineEdge);
         if (visiting.count(child) != 0u) {
             const auto associative =
                 associativeRecords.find(child);

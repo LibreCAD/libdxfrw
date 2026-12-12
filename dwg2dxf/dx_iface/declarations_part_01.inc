@@ -888,6 +888,19 @@
         ExamineEdge&& examineEdge,
         PreflightEdgeCandidateCount&& preflightEdgeCandidateCount,
         ExamineXRecordPayloadSlot&& examineXRecordPayloadSlot);
+    template<typename GraphFrame, typename GraphState,
+             typename BlockRepIterator, typename Reject, typename ExamineEdge>
+    bool processExtensionGraphBlockRepresentationEntry(
+        dx_data* data, GraphFrame& frame, GraphState& graphState,
+        std::uint32_t child, const std::string& dictionaryKey,
+        const BlockRepIterator& blockRepresentation, Reject&& reject,
+        ExamineEdge&& examineEdge);
+    template<typename GraphFrame, typename GraphState,
+             typename CellStyleMapIterator, typename Reject>
+    bool processExtensionGraphCellStyleMapEntry(
+        dx_data* data, GraphFrame& frame, GraphState& graphState,
+        std::uint32_t child, bool isCellStyleMapKey,
+        const CellStyleMapIterator& cellStyleMap, Reject&& reject);
     template<typename GraphFrame, typename GraphState, typename Reject,
              typename ExamineEdge, typename QueueTarget,
              typename FindDictionaryEntryTargetOwner>
