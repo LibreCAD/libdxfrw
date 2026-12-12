@@ -51,6 +51,442 @@
 #include <utility>
 #include <vector>
 namespace {
+bool verifyModelDocGraphRefusals(
+        const std::filesystem::path& path,
+        const std::filesystem::path& output, const std::string& sentinel,
+        bool binary, dx_data& data, dx_iface& iface) {
+    std::string lastGraphRefusalDiagnostic;
+    const auto refuseWithoutPublication = [&] (
+            const std::string& expectedDiagnostic) {
+        {
+            std::ofstream previous(output, std::ios::binary);
+            if (!previous)
+                return false;
+            previous << sentinel;
+        }
+        std::ostringstream diagnostic;
+        std::streambuf* previousError =
+            std::cerr.rdbuf(diagnostic.rdbuf());
+        const bool exported = iface.fileExport(
+            output.string(), DRW::AC1027, binary, &data, true);
+        std::cerr.rdbuf(previousError);
+        lastGraphRefusalDiagnostic = diagnostic.str();
+        std::ifstream preservedInput(output, std::ios::binary);
+        const std::string preserved(
+            (std::istreambuf_iterator<char>(preservedInput)),
+            std::istreambuf_iterator<char>());
+        std::error_code ignored;
+        std::filesystem::remove(output, ignored);
+        return !exported
+            && diagnostic.str().find(expectedDiagnostic)
+                != std::string::npos
+            && preserved == sentinel;
+    };
+    auto detailRootEntry = std::find_if(
+        data.namedObjectDictionary.m_entries.begin(),
+        data.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_DETAILVIEWSTYLE";
+        });
+    if (detailRootEntry == data.namedObjectDictionary.m_entries.end())
+        return fail("generated ModelDocViewStyle root dictionary key is missing");
+    const std::uint32_t savedDetailRootHandle = detailRootEntry->m_handle;
+    detailRootEntry->m_handle = data.detailViewStyles.front().handle;
+    const bool directStyleRootRejected = refuseWithoutPublication(
+        "extension-object graph validation");
+    detailRootEntry->m_handle = savedDetailRootHandle;
+    detailRootEntry->m_handle = 0x2FFu;
+    const bool missingStyleDictionaryRejected = refuseWithoutPublication(
+        "extension-object graph validation");
+    detailRootEntry->m_handle = savedDetailRootHandle;
+    auto sourceDetailDictionaryIt = std::find_if(
+        data.dictionaries.begin(), data.dictionaries.end(),
+        [](const DRW_Dictionary& dictionary) {
+            return dictionary.handle == 0x10Au;
+        });
+    if (sourceDetailDictionaryIt == data.dictionaries.end())
+        return fail("generated DETAILVIEWSTYLE DICTIONARY was not retained");
+    const std::uint32_t savedDetailDictionaryOwner =
+        sourceDetailDictionaryIt->parentHandle;
+    sourceDetailDictionaryIt->parentHandle = 0x2FFu;
+    const bool wrongStyleDictionaryOwnerRejected =
+        refuseWithoutPublication("extension-object graph validation");
+    sourceDetailDictionaryIt->parentHandle = savedDetailDictionaryOwner;
+    const std::vector<DRW_Dictionary::Entry> savedDetailEntries =
+        sourceDetailDictionaryIt->m_entries;
+    sourceDetailDictionaryIt->m_entries.erase(
+        std::remove_if(sourceDetailDictionaryIt->m_entries.begin(),
+                       sourceDetailDictionaryIt->m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "Detail Secondary";
+            }),
+        sourceDetailDictionaryIt->m_entries.end());
+    const bool missingNamedStyleRejected = refuseWithoutPublication(
+        "ModelDocViewStyle records are not fully reachable from the NOD");
+    sourceDetailDictionaryIt->m_entries = savedDetailEntries;
+    sourceDetailDictionaryIt->m_entries.push_back(
+        {"Detail Duplicate", data.detailViewStyles.front().handle});
+    const bool duplicateNamedStyleRejected = refuseWithoutPublication(
+        "DICTIONARY contains a duplicate style target");
+    sourceDetailDictionaryIt->m_entries = savedDetailEntries;
+    const std::uint32_t savedWrongFamilyOwner =
+        data.sectionViewStyles.front().parentHandle;
+    DRW_RawDxfObject& rawSectionStyle =
+        data.rawSectionViewStyles.front();
+    const std::uint32_t savedRawWrongFamilyOwner =
+        rawSectionStyle.parentHandle;
+    const auto rawSectionOwnerGroup = std::find_if(
+        rawSectionStyle.groups.begin(), rawSectionStyle.groups.end(),
+        [](const DRW_Variant& group) { return group.code() == 330; });
+    if (rawSectionOwnerGroup == rawSectionStyle.groups.end())
+        return fail("generated raw SECTIONVIEWSTYLE has no owner group");
+    const std::size_t rawSectionOwnerIndex = static_cast<std::size_t>(
+        std::distance(rawSectionStyle.groups.begin(),
+                      rawSectionOwnerGroup));
+    const DRW_Variant savedRawWrongFamilyOwnerGroup =
+        *rawSectionOwnerGroup;
+    if (rawSectionStyle.hasRawValues
+        && rawSectionStyle.rawValues.size()
+            != rawSectionStyle.groups.size())
+        return fail("generated raw SECTIONVIEWSTYLE identity values are misaligned");
+    const std::string savedRawWrongFamilyOwnerValue =
+        rawSectionStyle.hasRawValues
+            ? rawSectionStyle.rawValues[rawSectionOwnerIndex]
+            : std::string{};
+    data.sectionViewStyles.front().parentHandle =
+        sourceDetailDictionaryIt->handle;
+    rawSectionStyle.parentHandle = sourceDetailDictionaryIt->handle;
+    *rawSectionOwnerGroup = DRW_Variant(330, std::string("10A"));
+    if (rawSectionStyle.hasRawValues)
+        rawSectionStyle.rawValues[rawSectionOwnerIndex] = "10A";
+    sourceDetailDictionaryIt->m_entries.push_back(
+        {"Wrong Family", data.sectionViewStyles.front().handle});
+    const bool wrongFamilyStyleRejected = refuseWithoutPublication(
+        "dictionary entry target does not name its containing dictionary as owner");
+    const std::string wrongFamilyDiagnostic = lastGraphRefusalDiagnostic;
+    data.sectionViewStyles.front().parentHandle = savedWrongFamilyOwner;
+    rawSectionStyle.parentHandle = savedRawWrongFamilyOwner;
+    *rawSectionOwnerGroup = savedRawWrongFamilyOwnerGroup;
+    if (rawSectionStyle.hasRawValues)
+        rawSectionStyle.rawValues[rawSectionOwnerIndex] =
+            savedRawWrongFamilyOwnerValue;
+    sourceDetailDictionaryIt->m_entries = savedDetailEntries;
+    const std::uint32_t savedPrimaryDetailOwner =
+        data.detailViewStyles.front().parentHandle;
+    data.detailViewStyles.front().parentHandle = 0x10Bu;
+    const bool wrongStyleOwnerRejected = refuseWithoutPublication(
+        "ModelDocViewStyle source generation");
+    data.detailViewStyles.front().parentHandle = savedPrimaryDetailOwner;
+    if (!directStyleRootRejected || !missingStyleDictionaryRejected
+        || !wrongStyleDictionaryOwnerRejected
+        || !missingNamedStyleRejected || !duplicateNamedStyleRejected
+        || !wrongFamilyStyleRejected || !wrongStyleOwnerRejected
+        || !data.hasSingleSuccessfulModelDocViewStyleImport()
+        || !data.hasClosedModelDocViewStyleResourceReferences()) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        std::filesystem::remove(output, ignored);
+        return fail("ModelDocViewStyle graph preflight admitted a malformed dictionary hierarchy: direct="
+            + std::to_string(directStyleRootRejected)
+            + " missing-dict="
+            + std::to_string(missingStyleDictionaryRejected)
+            + " wrong-dict-owner="
+            + std::to_string(wrongStyleDictionaryOwnerRejected)
+            + " missing-child="
+            + std::to_string(missingNamedStyleRejected)
+            + " duplicate-child="
+            + std::to_string(duplicateNamedStyleRejected)
+            + " wrong-family="
+            + std::to_string(wrongFamilyStyleRejected)
+            + " wrong-family-diagnostic=" + wrongFamilyDiagnostic
+            + " wrong-style-owner="
+            + std::to_string(wrongStyleOwnerRejected)
+            + " last-diagnostic=" + lastGraphRefusalDiagnostic);
+    }
+    {
+        std::ofstream previous(output, std::ios::binary);
+        if (!previous)
+            return fail("could not create cross-version refusal sentinel");
+        previous << sentinel;
+    }
+    std::ostringstream crossVersionDiagnostic;
+    std::streambuf* crossVersionPreviousError =
+        std::cerr.rdbuf(crossVersionDiagnostic.rdbuf());
+    const bool crossVersionExported = iface.fileExport(
+        output.string(), DRW::AC1024, false, &data, true);
+    std::cerr.rdbuf(crossVersionPreviousError);
+    std::ifstream preservedInput(output, std::ios::binary);
+    const std::string preserved(
+        (std::istreambuf_iterator<char>(preservedInput)),
+        std::istreambuf_iterator<char>());
+    if (crossVersionExported
+        || crossVersionDiagnostic.str().find("exact DXF source version")
+            == std::string::npos
+        || preserved != sentinel) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        std::filesystem::remove(output, ignored);
+        return fail("cross-version ModelDocViewStyle replay was not refused safely");
+    }
+    std::error_code removeOutputError;
+    std::filesystem::remove(output, removeOutputError);
+
+    return true;
+}
+
+bool verifyModelDocTypedAdmission(
+        const std::filesystem::path& path,
+        const std::filesystem::path& output, const std::string& sentinel,
+        bool binary, dx_data& data, dx_iface& iface) {
+    const bool typedMatches = data.detailViewStyles.size() == 2u
+        && data.detailViewStyles.front().handle == 0x105u
+        && data.detailViewStyles.front().parentHandle == 0x10Au
+        && data.detailViewStyles.front().name == "Detail Primary"
+        && data.detailViewStyles.front().m_flags == 0x40000009u
+        && data.detailViewStyles.front().m_classVersion == 3u
+        && data.detailViewStyles.front().m_modelDoc.m_modelDocClassVersion == 2u
+        && data.detailViewStyles.front().m_modelDoc.m_description
+            == "DOC_DESCRIPTION"
+        && data.detailViewStyles.front().m_modelDoc.m_modifiedForRecompute
+        && data.detailViewStyles.front().m_modelDoc.m_displayName
+            == "DOC_DISPLAY_NAME"
+        && data.detailViewStyles.front().m_modelDoc.m_viewStyleFlags == 7u
+        && data.detailViewStyles.front().m_identifierHeight == 1.25
+        && data.detailViewStyles.front().m_identifierStyleHandle == 0x202u
+        && data.detailViewStyles.front().m_identifierColor == 11
+        && data.detailViewStyles.front().m_identifierOffset == 0.25
+        && data.detailViewStyles.front().m_identifierPlacement == 2u
+        && data.detailViewStyles.front().m_arrowSymbolHandle == 0x203u
+        && data.detailViewStyles.front().m_arrowSymbolColor == 12
+        && data.detailViewStyles.front().m_arrowSymbolSize == 0.5
+        && data.detailViewStyles.front().m_boundaryLineTypeHandle == 0x201u
+        && data.detailViewStyles.front().m_boundaryLineWeight == 25
+        && data.detailViewStyles.front().m_boundaryLineColor == 13
+        && data.detailViewStyles.front().m_viewLabelTextStyleHandle == 0x202u
+        && data.detailViewStyles.front().m_viewLabelTextColor == 14
+        && data.detailViewStyles.front().m_viewLabelTextHeight == 0.75
+        && data.detailViewStyles.front().m_viewLabelAttachment == 2u
+        && data.detailViewStyles.front().m_viewLabelOffset == 0.125
+        && data.detailViewStyles.front().m_viewLabelAlignment == 1u
+        && data.detailViewStyles.front().m_viewLabelPattern == "LABEL_PATTERN"
+        && data.detailViewStyles.front().m_connectionLineTypeHandle == 0x201u
+        && data.detailViewStyles.front().m_connectionLineWeight == 25
+        && data.detailViewStyles.front().m_connectionLineColor == 15
+        && data.detailViewStyles.front().m_borderLineTypeHandle == 0x201u
+        && data.detailViewStyles.front().m_borderLineWeight == 50
+        && data.detailViewStyles.front().m_borderLineColor == 16
+        && data.detailViewStyles.front().m_modelEdge == 3u
+        && data.detailViewStyles.front().m_identifierExcludeCharacters
+            == "EXCLUDE_CHARS"
+        && data.detailViewStyles.back().handle == 0x107u
+        && data.detailViewStyles.back().parentHandle == 0x10Au
+        && data.detailViewStyles.back().name == "Detail Secondary"
+        && data.detailViewStyles.back().m_flags == 0x20000005u
+        && data.detailViewStyles.back().m_boundaryLineTypeHandle == 0u
+        && data.detailViewStyles.back().m_viewLabelTextStyleHandle == 0u
+        && data.detailViewStyles.back().m_viewLabelTextColor == 256
+        && data.detailViewStyles.back().m_identifierPlacement == 0u
+        && data.detailViewStyles.back().m_modelEdge == 0u
+        && data.detailViewStyles.back().m_modelDoc.m_modelDocClassVersion == 0u
+        && data.detailViewStyles.back().m_modelDoc.m_description
+            .empty()
+        && !data.detailViewStyles.back().m_modelDoc.m_modifiedForRecompute
+        && data.detailViewStyles.back().m_modelDoc.m_displayName.empty()
+        && data.detailViewStyles.back().m_modelDoc.m_viewStyleFlags == 0u
+        && data.detailViewStyles.back().m_identifierExcludeCharacters
+            == "EXCLUDE_CHARS_2"
+        && data.sectionViewStyles.size() == 1u
+        && data.sectionViewStyles.front().handle == 0x106u
+        && data.sectionViewStyles.front().parentHandle == 0x10Bu
+        && data.sectionViewStyles.front().name == "Section Standard"
+        && data.sectionViewStyles.front().m_flags == 0x4000000Du
+        && data.sectionViewStyles.front().m_classVersion == 5u
+        && data.sectionViewStyles.front().m_modelDoc.m_modelDocClassVersion == 4u
+        && data.sectionViewStyles.front().m_modelDoc.m_description
+            == "SECTION_DESCRIPTION"
+        && !data.sectionViewStyles.front().m_modelDoc.m_modifiedForRecompute
+        && data.sectionViewStyles.front().m_modelDoc.m_displayName
+            == "SECTION_DISPLAY_NAME"
+        && data.sectionViewStyles.front().m_modelDoc.m_viewStyleFlags == 11u
+        && data.sectionViewStyles.front().m_hatchScale == 2.5
+        && data.sectionViewStyles.front().m_identifierStyleHandle == 0x202u
+        && data.sectionViewStyles.front().m_identifierColor == 21
+        && data.sectionViewStyles.front().m_identifierHeight == 0.8
+        && data.sectionViewStyles.front().m_identifierExcludeCharacters
+            == "I, O, Q, S"
+        && data.sectionViewStyles.front().m_identifierPosition == 4
+        && data.sectionViewStyles.front().m_identifierOffset == 0.2
+        && data.sectionViewStyles.front().m_arrowStartSymbolHandle == 0x203u
+        && data.sectionViewStyles.front().m_arrowEndSymbolHandle == 0x203u
+        && data.sectionViewStyles.front().m_arrowSymbolColor == 22
+        && data.sectionViewStyles.front().m_arrowSymbolSize == 0.6
+        && data.sectionViewStyles.front().m_arrowSymbolExtensionLength == 0.4
+        && data.sectionViewStyles.front().m_arrowPosition == 5
+        && data.sectionViewStyles.front().m_planeLineTypeHandle == 0x201u
+        && data.sectionViewStyles.front().m_planeLineWeight == 25
+        && data.sectionViewStyles.front().m_planeLineColor == 31
+        && data.sectionViewStyles.front().m_bendLineTypeHandle == 0x201u
+        && data.sectionViewStyles.front().m_bendLineWeight == 50
+        && data.sectionViewStyles.front().m_bendLineColor == 32
+        && data.sectionViewStyles.front().m_bendLineLength == 0.75
+        && data.sectionViewStyles.front().m_endLineOvershoot == 0.25
+        && data.sectionViewStyles.front().m_endLineLength == 0.5
+        && data.sectionViewStyles.front().m_viewLabelTextStyleHandle == 0u
+        && data.sectionViewStyles.front().m_viewLabelTextColor == 256
+        && data.sectionViewStyles.front().m_viewLabelTextHeight == 1.5
+        && data.sectionViewStyles.front().m_viewLabelAttachment == 2u
+        && data.sectionViewStyles.front().m_viewLabelOffset == 0.3
+        && data.sectionViewStyles.front().m_viewLabelAlignment == 1u
+        && data.sectionViewStyles.front().m_viewLabelPattern == "SECTION_LABEL"
+        && data.sectionViewStyles.front().m_hatchColor == 41
+        && data.sectionViewStyles.front().m_hatchBackgroundColor == 42
+        && data.sectionViewStyles.front().m_hatchPattern == "ANSI31"
+        && data.sectionViewStyles.front().m_hatchTransparency == 0
+        && data.sectionViewStyles.front().m_hatchAngles.size() == 2u
+        && data.sectionViewStyles.front().m_hatchAngles[0] == 0.75
+        && data.sectionViewStyles.front().m_hatchAngles[1] == 1.25
+        && data.sectionViewStyles.front().m_unknownB1
+        && !data.sectionViewStyles.front().m_unknownB2;
+    const bool rawMatches = data.rawDetailViewStyles.size() == 2u
+        && data.rawDetailViewStyles.front().name == "DETAILVIEWSTYLE"
+        && data.rawDetailViewStyles.front().handle == 0x105u
+        && data.rawDetailViewStyles.front().parentHandle == 0x10Au
+        && data.rawDetailViewStyles.front().m_version == DRW::AC1027
+        && data.rawDetailViewStyles.back().handle == 0x107u
+        && data.rawDetailViewStyles.back().parentHandle == 0x10Au
+        && data.rawSectionViewStyles.size() == 1u
+        && data.rawSectionViewStyles.front().name == "SECTIONVIEWSTYLE"
+        && data.rawSectionViewStyles.front().handle == 0x106u
+        && data.rawSectionViewStyles.front().parentHandle == 0x10Bu
+        && data.rawSectionViewStyles.front().m_version == DRW::AC1027
+        && data.rawDetailViewStyles.front().groups.size() > 10u
+        && data.rawSectionViewStyles.front().groups.size() > 10u;
+    const bool followingPoint = data.mBlock->ent.size() == 1u
+        && dynamic_cast<const DRW_Point*>(data.mBlock->ent.front()) != nullptr
+        && dynamic_cast<const DRW_Point*>(data.mBlock->ent.front())
+            ->basePoint.x == 3.0
+        && dynamic_cast<const DRW_Point*>(data.mBlock->ent.front())
+            ->basePoint.y == 4.0;
+    if (!typedMatches && data.detailViewStyles.size() == 2u
+        && data.sectionViewStyles.size() == 1u) {
+        const DRW_DetailViewStyle& d = data.detailViewStyles.front();
+        const DRW_SectionViewStyle& s = data.sectionViewStyles.front();
+        std::cerr << "Detail probe: " << d.m_classVersion << ' '
+            << d.m_modelDoc.m_modelDocClassVersion << ' '
+            << d.m_modelDoc.m_modifiedForRecompute << ' '
+            << d.m_modelDoc.m_viewStyleFlags << ' ' << d.m_identifierColor
+            << ' ' << d.m_identifierHeight << ' ' << d.m_identifierOffset
+            << ' ' << static_cast<int>(d.m_identifierPlacement) << ' '
+            << d.m_arrowSymbolColor << ' ' << d.m_arrowSymbolSize << ' '
+            << d.m_boundaryLineWeight << ' ' << d.m_boundaryLineColor << ' '
+            << d.m_viewLabelTextColor << ' ' << d.m_viewLabelTextHeight << ' '
+            << d.m_viewLabelAttachment << ' ' << d.m_viewLabelOffset << ' '
+            << d.m_viewLabelAlignment << ' ' << d.m_viewLabelPattern << ' '
+            << d.m_connectionLineWeight << ' ' << d.m_connectionLineColor << ' '
+            << d.m_borderLineWeight << ' ' << d.m_borderLineColor << ' '
+            << static_cast<int>(d.m_modelEdge) << '\n';
+        std::cerr << "Section probe: " << s.m_classVersion << ' '
+            << s.m_modelDoc.m_modelDocClassVersion << ' '
+            << s.m_modelDoc.m_modifiedForRecompute << ' '
+            << s.m_modelDoc.m_viewStyleFlags << ' ' << s.m_identifierColor
+            << ' ' << s.m_identifierHeight << ' ' << s.m_identifierPosition
+            << ' ' << s.m_identifierOffset << ' ' << s.m_arrowSymbolColor
+            << ' ' << s.m_arrowSymbolSize << ' '
+            << s.m_arrowSymbolExtensionLength << ' ' << s.m_arrowPosition
+            << ' ' << s.m_planeLineWeight << ' ' << s.m_planeLineColor << ' '
+            << s.m_bendLineWeight << ' ' << s.m_bendLineColor << ' '
+            << s.m_bendLineLength << ' ' << s.m_endLineOvershoot << ' '
+            << s.m_endLineLength << ' ' << s.m_viewLabelTextColor << ' '
+            << s.m_viewLabelTextHeight << ' ' << s.m_viewLabelAttachment << ' '
+            << s.m_viewLabelOffset << ' ' << s.m_viewLabelAlignment << ' '
+            << s.m_viewLabelPattern << ' ' << s.m_hatchColor << ' '
+            << s.m_hatchBackgroundColor << ' ' << s.m_hatchScale << ' '
+            << s.m_hatchTransparency << ' ' << s.m_hatchAngles.size() << '\n';
+    }
+    if (!typedMatches || !rawMatches || !followingPoint
+        || !data.hasSingleSuccessfulModelDocViewStyleImport()
+        || !data.hasClosedModelDocViewStyleResourceReferences()) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail(std::string("typed/raw model-document style capture failed for ")
+            + (binary ? "Binary DXF" : "ASCII DXF"));
+    }
+    const std::uint32_t savedOwner =
+        data.rawDetailViewStyles.front().parentHandle;
+    data.rawDetailViewStyles.front().parentHandle = savedOwner + 1u;
+    const bool ownerMismatchRejected =
+        !data.hasSingleSuccessfulModelDocViewStyleImport();
+    data.rawDetailViewStyles.front().parentHandle = savedOwner;
+    const DRW_RawDxfObject savedSectionRaw =
+        data.rawSectionViewStyles.front();
+    data.rawSectionViewStyles.pop_back();
+    const bool missingCarrierRejected =
+        !data.hasSingleSuccessfulModelDocViewStyleImport();
+    data.rawSectionViewStyles.push_back(savedSectionRaw);
+    if (!ownerMismatchRejected || !missingCarrierRejected
+        || !data.hasSingleSuccessfulModelDocViewStyleImport()
+        || !data.hasClosedModelDocViewStyleResourceReferences()) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("model-document style receipt admitted mismatched or missing raw data");
+    }
+
+    const std::uint32_t savedIdentifierStyle =
+        data.detailViewStyles.front().m_identifierStyleHandle;
+    data.detailViewStyles.front().m_identifierStyleHandle = 0x201u;
+    const bool wrongKindRejected =
+        !data.hasClosedModelDocViewStyleResourceReferences();
+    data.detailViewStyles.front().m_identifierStyleHandle =
+        savedIdentifierStyle;
+    const std::uint32_t savedArrow =
+        data.detailViewStyles.front().m_arrowSymbolHandle;
+    data.detailViewStyles.front().m_arrowSymbolHandle = 0x2FFu;
+    const bool missingTargetRejected =
+        !data.hasClosedModelDocViewStyleResourceReferences();
+    {
+        std::ofstream previous(output, std::ios::binary);
+        if (!previous)
+            return fail("could not create invalid ModelDocViewStyle sentinel");
+        previous << sentinel;
+    }
+    std::ostringstream invalidReferenceDiagnostic;
+    std::streambuf* previousError =
+        std::cerr.rdbuf(invalidReferenceDiagnostic.rdbuf());
+    const bool invalidReferenceExported = iface.fileExport(
+        output.string(), DRW::AC1027, false, &data, true);
+    std::cerr.rdbuf(previousError);
+    std::ifstream invalidPreservedInput(output, std::ios::binary);
+    const std::string invalidPreserved(
+        (std::istreambuf_iterator<char>(invalidPreservedInput)),
+        std::istreambuf_iterator<char>());
+    if (invalidReferenceExported
+        || invalidReferenceDiagnostic.str().find(
+               "ModelDocViewStyle resource-reference closure")
+            == std::string::npos
+        || invalidPreserved != sentinel) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        std::filesystem::remove(output, ignored);
+        return fail("unclosed ModelDocViewStyle reference reached publication");
+    }
+    std::error_code removeInvalidOutputError;
+    std::filesystem::remove(output, removeInvalidOutputError);
+    data.detailViewStyles.front().m_arrowSymbolHandle = savedArrow;
+    const DRW_LType savedLineType = data.lineTypes.front();
+    data.lineTypes.push_back(savedLineType);
+    const bool duplicateTargetRejected =
+        !data.hasClosedModelDocViewStyleResourceReferences();
+    data.lineTypes.pop_back();
+    if (!wrongKindRejected || !missingTargetRejected
+        || !duplicateTargetRejected
+        || !data.hasClosedModelDocViewStyleResourceReferences()) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        return fail("ModelDocViewStyle resource closure admitted a missing, wrong-kind, or duplicate target");
+    }
+    return verifyModelDocGraphRefusals(path, output, sentinel, binary, data, iface);
+}
+
 bool runModelDocViewStyleAdmissionControls(
         const std::filesystem::path& directory, bool binary,
         const std::string& drawing, const std::filesystem::path& path,
@@ -354,429 +790,7 @@ bool runModelDocViewStyleAdmissionControls(
                 + " exhausted-budget="
                 + std::to_string(exhaustedNameBudgetRejected));
         }
-        const bool typedMatches = data.detailViewStyles.size() == 2u
-            && data.detailViewStyles.front().handle == 0x105u
-            && data.detailViewStyles.front().parentHandle == 0x10Au
-            && data.detailViewStyles.front().name == "Detail Primary"
-            && data.detailViewStyles.front().m_flags == 0x40000009u
-            && data.detailViewStyles.front().m_classVersion == 3u
-            && data.detailViewStyles.front().m_modelDoc.m_modelDocClassVersion == 2u
-            && data.detailViewStyles.front().m_modelDoc.m_description
-                == "DOC_DESCRIPTION"
-            && data.detailViewStyles.front().m_modelDoc.m_modifiedForRecompute
-            && data.detailViewStyles.front().m_modelDoc.m_displayName
-                == "DOC_DISPLAY_NAME"
-            && data.detailViewStyles.front().m_modelDoc.m_viewStyleFlags == 7u
-            && data.detailViewStyles.front().m_identifierHeight == 1.25
-            && data.detailViewStyles.front().m_identifierStyleHandle == 0x202u
-            && data.detailViewStyles.front().m_identifierColor == 11
-            && data.detailViewStyles.front().m_identifierOffset == 0.25
-            && data.detailViewStyles.front().m_identifierPlacement == 2u
-            && data.detailViewStyles.front().m_arrowSymbolHandle == 0x203u
-            && data.detailViewStyles.front().m_arrowSymbolColor == 12
-            && data.detailViewStyles.front().m_arrowSymbolSize == 0.5
-            && data.detailViewStyles.front().m_boundaryLineTypeHandle == 0x201u
-            && data.detailViewStyles.front().m_boundaryLineWeight == 25
-            && data.detailViewStyles.front().m_boundaryLineColor == 13
-            && data.detailViewStyles.front().m_viewLabelTextStyleHandle == 0x202u
-            && data.detailViewStyles.front().m_viewLabelTextColor == 14
-            && data.detailViewStyles.front().m_viewLabelTextHeight == 0.75
-            && data.detailViewStyles.front().m_viewLabelAttachment == 2u
-            && data.detailViewStyles.front().m_viewLabelOffset == 0.125
-            && data.detailViewStyles.front().m_viewLabelAlignment == 1u
-            && data.detailViewStyles.front().m_viewLabelPattern == "LABEL_PATTERN"
-            && data.detailViewStyles.front().m_connectionLineTypeHandle == 0x201u
-            && data.detailViewStyles.front().m_connectionLineWeight == 25
-            && data.detailViewStyles.front().m_connectionLineColor == 15
-            && data.detailViewStyles.front().m_borderLineTypeHandle == 0x201u
-            && data.detailViewStyles.front().m_borderLineWeight == 50
-            && data.detailViewStyles.front().m_borderLineColor == 16
-            && data.detailViewStyles.front().m_modelEdge == 3u
-            && data.detailViewStyles.front().m_identifierExcludeCharacters
-                == "EXCLUDE_CHARS"
-            && data.detailViewStyles.back().handle == 0x107u
-            && data.detailViewStyles.back().parentHandle == 0x10Au
-            && data.detailViewStyles.back().name == "Detail Secondary"
-            && data.detailViewStyles.back().m_flags == 0x20000005u
-            && data.detailViewStyles.back().m_boundaryLineTypeHandle == 0u
-            && data.detailViewStyles.back().m_viewLabelTextStyleHandle == 0u
-            && data.detailViewStyles.back().m_viewLabelTextColor == 256
-            && data.detailViewStyles.back().m_identifierPlacement == 0u
-            && data.detailViewStyles.back().m_modelEdge == 0u
-            && data.detailViewStyles.back().m_modelDoc.m_modelDocClassVersion == 0u
-            && data.detailViewStyles.back().m_modelDoc.m_description
-                .empty()
-            && !data.detailViewStyles.back().m_modelDoc.m_modifiedForRecompute
-            && data.detailViewStyles.back().m_modelDoc.m_displayName.empty()
-            && data.detailViewStyles.back().m_modelDoc.m_viewStyleFlags == 0u
-            && data.detailViewStyles.back().m_identifierExcludeCharacters
-                == "EXCLUDE_CHARS_2"
-            && data.sectionViewStyles.size() == 1u
-            && data.sectionViewStyles.front().handle == 0x106u
-            && data.sectionViewStyles.front().parentHandle == 0x10Bu
-            && data.sectionViewStyles.front().name == "Section Standard"
-            && data.sectionViewStyles.front().m_flags == 0x4000000Du
-            && data.sectionViewStyles.front().m_classVersion == 5u
-            && data.sectionViewStyles.front().m_modelDoc.m_modelDocClassVersion == 4u
-            && data.sectionViewStyles.front().m_modelDoc.m_description
-                == "SECTION_DESCRIPTION"
-            && !data.sectionViewStyles.front().m_modelDoc.m_modifiedForRecompute
-            && data.sectionViewStyles.front().m_modelDoc.m_displayName
-                == "SECTION_DISPLAY_NAME"
-            && data.sectionViewStyles.front().m_modelDoc.m_viewStyleFlags == 11u
-            && data.sectionViewStyles.front().m_hatchScale == 2.5
-            && data.sectionViewStyles.front().m_identifierStyleHandle == 0x202u
-            && data.sectionViewStyles.front().m_identifierColor == 21
-            && data.sectionViewStyles.front().m_identifierHeight == 0.8
-            && data.sectionViewStyles.front().m_identifierExcludeCharacters
-                == "I, O, Q, S"
-            && data.sectionViewStyles.front().m_identifierPosition == 4
-            && data.sectionViewStyles.front().m_identifierOffset == 0.2
-            && data.sectionViewStyles.front().m_arrowStartSymbolHandle == 0x203u
-            && data.sectionViewStyles.front().m_arrowEndSymbolHandle == 0x203u
-            && data.sectionViewStyles.front().m_arrowSymbolColor == 22
-            && data.sectionViewStyles.front().m_arrowSymbolSize == 0.6
-            && data.sectionViewStyles.front().m_arrowSymbolExtensionLength == 0.4
-            && data.sectionViewStyles.front().m_arrowPosition == 5
-            && data.sectionViewStyles.front().m_planeLineTypeHandle == 0x201u
-            && data.sectionViewStyles.front().m_planeLineWeight == 25
-            && data.sectionViewStyles.front().m_planeLineColor == 31
-            && data.sectionViewStyles.front().m_bendLineTypeHandle == 0x201u
-            && data.sectionViewStyles.front().m_bendLineWeight == 50
-            && data.sectionViewStyles.front().m_bendLineColor == 32
-            && data.sectionViewStyles.front().m_bendLineLength == 0.75
-            && data.sectionViewStyles.front().m_endLineOvershoot == 0.25
-            && data.sectionViewStyles.front().m_endLineLength == 0.5
-            && data.sectionViewStyles.front().m_viewLabelTextStyleHandle == 0u
-            && data.sectionViewStyles.front().m_viewLabelTextColor == 256
-            && data.sectionViewStyles.front().m_viewLabelTextHeight == 1.5
-            && data.sectionViewStyles.front().m_viewLabelAttachment == 2u
-            && data.sectionViewStyles.front().m_viewLabelOffset == 0.3
-            && data.sectionViewStyles.front().m_viewLabelAlignment == 1u
-            && data.sectionViewStyles.front().m_viewLabelPattern == "SECTION_LABEL"
-            && data.sectionViewStyles.front().m_hatchColor == 41
-            && data.sectionViewStyles.front().m_hatchBackgroundColor == 42
-            && data.sectionViewStyles.front().m_hatchPattern == "ANSI31"
-            && data.sectionViewStyles.front().m_hatchTransparency == 0
-            && data.sectionViewStyles.front().m_hatchAngles.size() == 2u
-            && data.sectionViewStyles.front().m_hatchAngles[0] == 0.75
-            && data.sectionViewStyles.front().m_hatchAngles[1] == 1.25
-            && data.sectionViewStyles.front().m_unknownB1
-            && !data.sectionViewStyles.front().m_unknownB2;
-        const bool rawMatches = data.rawDetailViewStyles.size() == 2u
-            && data.rawDetailViewStyles.front().name == "DETAILVIEWSTYLE"
-            && data.rawDetailViewStyles.front().handle == 0x105u
-            && data.rawDetailViewStyles.front().parentHandle == 0x10Au
-            && data.rawDetailViewStyles.front().m_version == DRW::AC1027
-            && data.rawDetailViewStyles.back().handle == 0x107u
-            && data.rawDetailViewStyles.back().parentHandle == 0x10Au
-            && data.rawSectionViewStyles.size() == 1u
-            && data.rawSectionViewStyles.front().name == "SECTIONVIEWSTYLE"
-            && data.rawSectionViewStyles.front().handle == 0x106u
-            && data.rawSectionViewStyles.front().parentHandle == 0x10Bu
-            && data.rawSectionViewStyles.front().m_version == DRW::AC1027
-            && data.rawDetailViewStyles.front().groups.size() > 10u
-            && data.rawSectionViewStyles.front().groups.size() > 10u;
-        const bool followingPoint = data.mBlock->ent.size() == 1u
-            && dynamic_cast<const DRW_Point*>(data.mBlock->ent.front()) != nullptr
-            && dynamic_cast<const DRW_Point*>(data.mBlock->ent.front())
-                ->basePoint.x == 3.0
-            && dynamic_cast<const DRW_Point*>(data.mBlock->ent.front())
-                ->basePoint.y == 4.0;
-        if (!typedMatches && data.detailViewStyles.size() == 2u
-            && data.sectionViewStyles.size() == 1u) {
-            const DRW_DetailViewStyle& d = data.detailViewStyles.front();
-            const DRW_SectionViewStyle& s = data.sectionViewStyles.front();
-            std::cerr << "Detail probe: " << d.m_classVersion << ' '
-                << d.m_modelDoc.m_modelDocClassVersion << ' '
-                << d.m_modelDoc.m_modifiedForRecompute << ' '
-                << d.m_modelDoc.m_viewStyleFlags << ' ' << d.m_identifierColor
-                << ' ' << d.m_identifierHeight << ' ' << d.m_identifierOffset
-                << ' ' << static_cast<int>(d.m_identifierPlacement) << ' '
-                << d.m_arrowSymbolColor << ' ' << d.m_arrowSymbolSize << ' '
-                << d.m_boundaryLineWeight << ' ' << d.m_boundaryLineColor << ' '
-                << d.m_viewLabelTextColor << ' ' << d.m_viewLabelTextHeight << ' '
-                << d.m_viewLabelAttachment << ' ' << d.m_viewLabelOffset << ' '
-                << d.m_viewLabelAlignment << ' ' << d.m_viewLabelPattern << ' '
-                << d.m_connectionLineWeight << ' ' << d.m_connectionLineColor << ' '
-                << d.m_borderLineWeight << ' ' << d.m_borderLineColor << ' '
-                << static_cast<int>(d.m_modelEdge) << '\n';
-            std::cerr << "Section probe: " << s.m_classVersion << ' '
-                << s.m_modelDoc.m_modelDocClassVersion << ' '
-                << s.m_modelDoc.m_modifiedForRecompute << ' '
-                << s.m_modelDoc.m_viewStyleFlags << ' ' << s.m_identifierColor
-                << ' ' << s.m_identifierHeight << ' ' << s.m_identifierPosition
-                << ' ' << s.m_identifierOffset << ' ' << s.m_arrowSymbolColor
-                << ' ' << s.m_arrowSymbolSize << ' '
-                << s.m_arrowSymbolExtensionLength << ' ' << s.m_arrowPosition
-                << ' ' << s.m_planeLineWeight << ' ' << s.m_planeLineColor << ' '
-                << s.m_bendLineWeight << ' ' << s.m_bendLineColor << ' '
-                << s.m_bendLineLength << ' ' << s.m_endLineOvershoot << ' '
-                << s.m_endLineLength << ' ' << s.m_viewLabelTextColor << ' '
-                << s.m_viewLabelTextHeight << ' ' << s.m_viewLabelAttachment << ' '
-                << s.m_viewLabelOffset << ' ' << s.m_viewLabelAlignment << ' '
-                << s.m_viewLabelPattern << ' ' << s.m_hatchColor << ' '
-                << s.m_hatchBackgroundColor << ' ' << s.m_hatchScale << ' '
-                << s.m_hatchTransparency << ' ' << s.m_hatchAngles.size() << '\n';
-        }
-        if (!typedMatches || !rawMatches || !followingPoint
-            || !data.hasSingleSuccessfulModelDocViewStyleImport()
-            || !data.hasClosedModelDocViewStyleResourceReferences()) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail(std::string("typed/raw model-document style capture failed for ")
-                + (binary ? "Binary DXF" : "ASCII DXF"));
-        }
-        const std::uint32_t savedOwner =
-            data.rawDetailViewStyles.front().parentHandle;
-        data.rawDetailViewStyles.front().parentHandle = savedOwner + 1u;
-        const bool ownerMismatchRejected =
-            !data.hasSingleSuccessfulModelDocViewStyleImport();
-        data.rawDetailViewStyles.front().parentHandle = savedOwner;
-        const DRW_RawDxfObject savedSectionRaw =
-            data.rawSectionViewStyles.front();
-        data.rawSectionViewStyles.pop_back();
-        const bool missingCarrierRejected =
-            !data.hasSingleSuccessfulModelDocViewStyleImport();
-        data.rawSectionViewStyles.push_back(savedSectionRaw);
-        if (!ownerMismatchRejected || !missingCarrierRejected
-            || !data.hasSingleSuccessfulModelDocViewStyleImport()
-            || !data.hasClosedModelDocViewStyleResourceReferences()) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("model-document style receipt admitted mismatched or missing raw data");
-        }
-
-        const std::uint32_t savedIdentifierStyle =
-            data.detailViewStyles.front().m_identifierStyleHandle;
-        data.detailViewStyles.front().m_identifierStyleHandle = 0x201u;
-        const bool wrongKindRejected =
-            !data.hasClosedModelDocViewStyleResourceReferences();
-        data.detailViewStyles.front().m_identifierStyleHandle =
-            savedIdentifierStyle;
-        const std::uint32_t savedArrow =
-            data.detailViewStyles.front().m_arrowSymbolHandle;
-        data.detailViewStyles.front().m_arrowSymbolHandle = 0x2FFu;
-        const bool missingTargetRejected =
-            !data.hasClosedModelDocViewStyleResourceReferences();
-        {
-            std::ofstream previous(output, std::ios::binary);
-            if (!previous)
-                return fail("could not create invalid ModelDocViewStyle sentinel");
-            previous << sentinel;
-        }
-        std::ostringstream invalidReferenceDiagnostic;
-        std::streambuf* previousError =
-            std::cerr.rdbuf(invalidReferenceDiagnostic.rdbuf());
-        const bool invalidReferenceExported = iface.fileExport(
-            output.string(), DRW::AC1027, false, &data, true);
-        std::cerr.rdbuf(previousError);
-        std::ifstream invalidPreservedInput(output, std::ios::binary);
-        const std::string invalidPreserved(
-            (std::istreambuf_iterator<char>(invalidPreservedInput)),
-            std::istreambuf_iterator<char>());
-        if (invalidReferenceExported
-            || invalidReferenceDiagnostic.str().find(
-                   "ModelDocViewStyle resource-reference closure")
-                == std::string::npos
-            || invalidPreserved != sentinel) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            std::filesystem::remove(output, ignored);
-            return fail("unclosed ModelDocViewStyle reference reached publication");
-        }
-        std::error_code removeInvalidOutputError;
-        std::filesystem::remove(output, removeInvalidOutputError);
-        data.detailViewStyles.front().m_arrowSymbolHandle = savedArrow;
-        const DRW_LType savedLineType = data.lineTypes.front();
-        data.lineTypes.push_back(savedLineType);
-        const bool duplicateTargetRejected =
-            !data.hasClosedModelDocViewStyleResourceReferences();
-        data.lineTypes.pop_back();
-        if (!wrongKindRejected || !missingTargetRejected
-            || !duplicateTargetRejected
-            || !data.hasClosedModelDocViewStyleResourceReferences()) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            return fail("ModelDocViewStyle resource closure admitted a missing, wrong-kind, or duplicate target");
-        }
-        std::string lastGraphRefusalDiagnostic;
-        const auto refuseWithoutPublication = [&] (
-                const std::string& expectedDiagnostic) {
-            {
-                std::ofstream previous(output, std::ios::binary);
-                if (!previous)
-                    return false;
-                previous << sentinel;
-            }
-            std::ostringstream diagnostic;
-            std::streambuf* previousError =
-                std::cerr.rdbuf(diagnostic.rdbuf());
-            const bool exported = iface.fileExport(
-                output.string(), DRW::AC1027, binary, &data, true);
-            std::cerr.rdbuf(previousError);
-            lastGraphRefusalDiagnostic = diagnostic.str();
-            std::ifstream preservedInput(output, std::ios::binary);
-            const std::string preserved(
-                (std::istreambuf_iterator<char>(preservedInput)),
-                std::istreambuf_iterator<char>());
-            std::error_code ignored;
-            std::filesystem::remove(output, ignored);
-            return !exported
-                && diagnostic.str().find(expectedDiagnostic)
-                    != std::string::npos
-                && preserved == sentinel;
-        };
-        auto detailRootEntry = std::find_if(
-            data.namedObjectDictionary.m_entries.begin(),
-            data.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_DETAILVIEWSTYLE";
-            });
-        if (detailRootEntry == data.namedObjectDictionary.m_entries.end())
-            return fail("generated ModelDocViewStyle root dictionary key is missing");
-        const std::uint32_t savedDetailRootHandle = detailRootEntry->m_handle;
-        detailRootEntry->m_handle = data.detailViewStyles.front().handle;
-        const bool directStyleRootRejected = refuseWithoutPublication(
-            "extension-object graph validation");
-        detailRootEntry->m_handle = savedDetailRootHandle;
-        detailRootEntry->m_handle = 0x2FFu;
-        const bool missingStyleDictionaryRejected = refuseWithoutPublication(
-            "extension-object graph validation");
-        detailRootEntry->m_handle = savedDetailRootHandle;
-        auto sourceDetailDictionaryIt = std::find_if(
-            data.dictionaries.begin(), data.dictionaries.end(),
-            [](const DRW_Dictionary& dictionary) {
-                return dictionary.handle == 0x10Au;
-            });
-        if (sourceDetailDictionaryIt == data.dictionaries.end())
-            return fail("generated DETAILVIEWSTYLE DICTIONARY was not retained");
-        const std::uint32_t savedDetailDictionaryOwner =
-            sourceDetailDictionaryIt->parentHandle;
-        sourceDetailDictionaryIt->parentHandle = 0x2FFu;
-        const bool wrongStyleDictionaryOwnerRejected =
-            refuseWithoutPublication("extension-object graph validation");
-        sourceDetailDictionaryIt->parentHandle = savedDetailDictionaryOwner;
-        const std::vector<DRW_Dictionary::Entry> savedDetailEntries =
-            sourceDetailDictionaryIt->m_entries;
-        sourceDetailDictionaryIt->m_entries.erase(
-            std::remove_if(sourceDetailDictionaryIt->m_entries.begin(),
-                           sourceDetailDictionaryIt->m_entries.end(),
-                [](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == "Detail Secondary";
-                }),
-            sourceDetailDictionaryIt->m_entries.end());
-        const bool missingNamedStyleRejected = refuseWithoutPublication(
-            "ModelDocViewStyle records are not fully reachable from the NOD");
-        sourceDetailDictionaryIt->m_entries = savedDetailEntries;
-        sourceDetailDictionaryIt->m_entries.push_back(
-            {"Detail Duplicate", data.detailViewStyles.front().handle});
-        const bool duplicateNamedStyleRejected = refuseWithoutPublication(
-            "DICTIONARY contains a duplicate style target");
-        sourceDetailDictionaryIt->m_entries = savedDetailEntries;
-        const std::uint32_t savedWrongFamilyOwner =
-            data.sectionViewStyles.front().parentHandle;
-        DRW_RawDxfObject& rawSectionStyle =
-            data.rawSectionViewStyles.front();
-        const std::uint32_t savedRawWrongFamilyOwner =
-            rawSectionStyle.parentHandle;
-        const auto rawSectionOwnerGroup = std::find_if(
-            rawSectionStyle.groups.begin(), rawSectionStyle.groups.end(),
-            [](const DRW_Variant& group) { return group.code() == 330; });
-        if (rawSectionOwnerGroup == rawSectionStyle.groups.end())
-            return fail("generated raw SECTIONVIEWSTYLE has no owner group");
-        const std::size_t rawSectionOwnerIndex = static_cast<std::size_t>(
-            std::distance(rawSectionStyle.groups.begin(),
-                          rawSectionOwnerGroup));
-        const DRW_Variant savedRawWrongFamilyOwnerGroup =
-            *rawSectionOwnerGroup;
-        if (rawSectionStyle.hasRawValues
-            && rawSectionStyle.rawValues.size()
-                != rawSectionStyle.groups.size())
-            return fail("generated raw SECTIONVIEWSTYLE identity values are misaligned");
-        const std::string savedRawWrongFamilyOwnerValue =
-            rawSectionStyle.hasRawValues
-                ? rawSectionStyle.rawValues[rawSectionOwnerIndex]
-                : std::string{};
-        data.sectionViewStyles.front().parentHandle =
-            sourceDetailDictionaryIt->handle;
-        rawSectionStyle.parentHandle = sourceDetailDictionaryIt->handle;
-        *rawSectionOwnerGroup = DRW_Variant(330, std::string("10A"));
-        if (rawSectionStyle.hasRawValues)
-            rawSectionStyle.rawValues[rawSectionOwnerIndex] = "10A";
-        sourceDetailDictionaryIt->m_entries.push_back(
-            {"Wrong Family", data.sectionViewStyles.front().handle});
-        const bool wrongFamilyStyleRejected = refuseWithoutPublication(
-            "dictionary entry target does not name its containing dictionary as owner");
-        const std::string wrongFamilyDiagnostic = lastGraphRefusalDiagnostic;
-        data.sectionViewStyles.front().parentHandle = savedWrongFamilyOwner;
-        rawSectionStyle.parentHandle = savedRawWrongFamilyOwner;
-        *rawSectionOwnerGroup = savedRawWrongFamilyOwnerGroup;
-        if (rawSectionStyle.hasRawValues)
-            rawSectionStyle.rawValues[rawSectionOwnerIndex] =
-                savedRawWrongFamilyOwnerValue;
-        sourceDetailDictionaryIt->m_entries = savedDetailEntries;
-        const std::uint32_t savedPrimaryDetailOwner =
-            data.detailViewStyles.front().parentHandle;
-        data.detailViewStyles.front().parentHandle = 0x10Bu;
-        const bool wrongStyleOwnerRejected = refuseWithoutPublication(
-            "ModelDocViewStyle source generation");
-        data.detailViewStyles.front().parentHandle = savedPrimaryDetailOwner;
-        if (!directStyleRootRejected || !missingStyleDictionaryRejected
-            || !wrongStyleDictionaryOwnerRejected
-            || !missingNamedStyleRejected || !duplicateNamedStyleRejected
-            || !wrongFamilyStyleRejected || !wrongStyleOwnerRejected
-            || !data.hasSingleSuccessfulModelDocViewStyleImport()
-            || !data.hasClosedModelDocViewStyleResourceReferences()) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            std::filesystem::remove(output, ignored);
-            return fail("ModelDocViewStyle graph preflight admitted a malformed dictionary hierarchy: direct="
-                + std::to_string(directStyleRootRejected)
-                + " missing-dict="
-                + std::to_string(missingStyleDictionaryRejected)
-                + " wrong-dict-owner="
-                + std::to_string(wrongStyleDictionaryOwnerRejected)
-                + " missing-child="
-                + std::to_string(missingNamedStyleRejected)
-                + " duplicate-child="
-                + std::to_string(duplicateNamedStyleRejected)
-                + " wrong-family="
-                + std::to_string(wrongFamilyStyleRejected)
-                + " wrong-family-diagnostic=" + wrongFamilyDiagnostic
-                + " wrong-style-owner="
-                + std::to_string(wrongStyleOwnerRejected)
-                + " last-diagnostic=" + lastGraphRefusalDiagnostic);
-        }
-        {
-            std::ofstream previous(output, std::ios::binary);
-            if (!previous)
-                return fail("could not create cross-version refusal sentinel");
-            previous << sentinel;
-        }
-        std::ostringstream crossVersionDiagnostic;
-        std::streambuf* crossVersionPreviousError =
-            std::cerr.rdbuf(crossVersionDiagnostic.rdbuf());
-        const bool crossVersionExported = iface.fileExport(
-            output.string(), DRW::AC1024, false, &data, true);
-        std::cerr.rdbuf(crossVersionPreviousError);
-        std::ifstream preservedInput(output, std::ios::binary);
-        const std::string preserved(
-            (std::istreambuf_iterator<char>(preservedInput)),
-            std::istreambuf_iterator<char>());
-        if (crossVersionExported
-            || crossVersionDiagnostic.str().find("exact DXF source version")
-                == std::string::npos
-            || preserved != sentinel) {
-            std::error_code ignored;
-            std::filesystem::remove(path, ignored);
-            std::filesystem::remove(output, ignored);
-            return fail("cross-version ModelDocViewStyle replay was not refused safely");
-        }
-        std::error_code removeOutputError;
-        std::filesystem::remove(output, removeOutputError);
-
-    return true;
+        return verifyModelDocTypedAdmission(path, output, sentinel, binary, data, iface);
 }
 
 bool prepareModelDocMissingSectionFields(

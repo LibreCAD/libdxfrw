@@ -40,6 +40,9 @@ refactored: associativeDwgRootNetworkValueDependencyExport
 refactored: verifyAssociativeValueDependencyReadback
 refactored: buildModelDocViewStyleExpectedRaw
 refactored: prepareModelDocMissingSectionFields
+refactored: runModelDocViewStyleAdmissionControls
+refactored: verifyModelDocTypedAdmission
+refactored: verifyModelDocGraphRefusals
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
