@@ -191,6 +191,532 @@ bool prepareBlockXrefSource(TestContext& t, std::string& source,
     return true;
 }
 
+template <typename XrefIterator, typename BlockIterator, typename FindXref, typename FindBlock>
+void verifyXrefFooterGraphAndRetry(
+        TestContext& t, dx_data& inputData, const XrefIterator& inputXref,
+        const BlockIterator& inputModelSpace, const BlockIterator& inputPaperSpace,
+        const std::filesystem::path& directory, const std::string& suffix,
+        std::vector<std::filesystem::path>& temporaryPaths, const char* xrefPath,
+        const FindXref& findXref, const FindBlock& findBlockByName) {
+    const std::filesystem::path retryPath = directory
+        / ("libdxfrw-xref-footer-retry-" + suffix + ".dxf");
+    temporaryPaths.push_back(retryPath);
+    const std::string retrySentinel =
+        "existing ENDBLK footer retry destination\n";
+    {
+        std::ofstream destination(retryPath,
+                                  std::ios::binary | std::ios::trunc);
+        destination << retrySentinel;
+        t.expect(destination.good(),
+                 "ENDBLK retry sentinel destination is created");
+    }
+    dx_iface retryExporter;
+    const std::uint32_t originalXrefFooterHandle =
+        (*inputXref)->endBlockData.handle;
+    const auto inputModelFooter = findBlockByName(inputData, "*Model_Space");
+    const std::uint32_t modelFooterHandle =
+        inputModelFooter != inputData.blocks.end()
+            ? (*inputModelFooter)->endBlockData.handle : DRW::NoHandle;
+    const bool distinctFooterSourceHandles = originalXrefFooterHandle != 0
+        && originalXrefFooterHandle != DRW::NoHandle
+        && modelFooterHandle != 0 && modelFooterHandle != DRW::NoHandle
+        && originalXrefFooterHandle != modelFooterHandle;
+    t.expect(distinctFooterSourceHandles,
+             "source control has distinct XREF and model-space ENDBLK identities");
+    if (!distinctFooterSourceHandles)
+        return;
+    const std::uint32_t originalXrefFooterOwner =
+        (*inputXref)->endBlockData.parentHandle;
+    const std::uint32_t modelBlockRecordHandle =
+        inputModelSpace != inputData.blocks.end()
+            ? (*inputModelSpace)->parentHandle : DRW::NoHandle;
+    const bool distinctFooterOwners = originalXrefFooterOwner != 0
+        && originalXrefFooterOwner != DRW::NoHandle
+        && modelBlockRecordHandle != 0
+        && modelBlockRecordHandle != DRW::NoHandle
+        && originalXrefFooterOwner != modelBlockRecordHandle;
+    t.expect(distinctFooterOwners,
+             "source control has distinct XREF and model-space BLOCK_RECORD owners");
+    if (!distinctFooterOwners)
+        return;
+    (*inputXref)->endBlockData.parentHandle = modelBlockRecordHandle;
+    const bool mismatchedFooterOwnerExported = retryExporter.fileExport(
+        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
+    std::string destinationAfterOwnerFailure;
+    {
+        std::ifstream destination(retryPath, std::ios::binary);
+        destinationAfterOwnerFailure.assign(
+            std::istreambuf_iterator<char>(destination),
+            std::istreambuf_iterator<char>());
+    }
+    (*inputXref)->endBlockData.parentHandle = originalXrefFooterOwner;
+    t.expect(!mismatchedFooterOwnerExported
+                 && destinationAfterOwnerFailure == retrySentinel,
+             "ENDBLK owner resolving to another BLOCK_RECORD is rejected transactionally");
+
+    (*inputXref)->endBlockData.handle = modelFooterHandle;
+    const bool duplicateFooterIdentityExported = retryExporter.fileExport(
+        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
+    std::string destinationAfterIdentityFailure;
+    {
+        std::ifstream destination(retryPath, std::ios::binary);
+        destinationAfterIdentityFailure.assign(
+            std::istreambuf_iterator<char>(destination),
+            std::istreambuf_iterator<char>());
+    }
+    (*inputXref)->endBlockData.handle = originalXrefFooterHandle;
+    t.expect(!duplicateFooterIdentityExported
+                 && destinationAfterIdentityFailure == retrySentinel,
+             "duplicate ENDBLK source identity is rejected transactionally");
+
+    (*inputXref)->endBlockData.setIsEnd(false);
+    const bool invalidFooterExported = retryExporter.fileExport(
+        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
+    std::string destinationAfterFailure;
+    {
+        std::ifstream destination(retryPath, std::ios::binary);
+        destinationAfterFailure.assign(
+            std::istreambuf_iterator<char>(destination),
+            std::istreambuf_iterator<char>());
+    }
+    t.expect(!invalidFooterExported
+                 && destinationAfterFailure == retrySentinel,
+             "invalid ENDBLK footer aborts without replacing prior output");
+    (*inputXref)->endBlockData.setIsEnd(true);
+    const bool footerRetryExported = retryExporter.fileExport(
+        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
+    XrefBlockWireSnapshot retryWire;
+    const bool footerRetryWireRead = footerRetryExported
+        && readXrefBlockWireSnapshot(retryPath, false, retryWire);
+    t.expect(footerRetryWireRead && retryWire.found
+                 && retryWire.path == xrefPath
+                 && retryWire.followingRecord == "ENDBLK",
+             "same adapter retries ENDBLK export after footer repair");
+
+    (*inputXref)->description.clear();
+    (*inputXref)->hasDescription = true;
+    const std::filesystem::path emptyDescriptionPath = directory
+        / ("libdxfrw-xref-empty-description-" + suffix + ".dxf");
+    temporaryPaths.push_back(emptyDescriptionPath);
+    dx_iface emptyDescriptionExporter;
+    const bool emptyDescriptionExported = emptyDescriptionExporter.fileExport(
+        emptyDescriptionPath.string(), DRW::AC1021, false, &inputData,
+        false, false);
+    XrefBlockWireSnapshot emptyDescriptionWire;
+    const bool emptyDescriptionRead = emptyDescriptionExported
+        && readXrefBlockWireSnapshot(emptyDescriptionPath, false,
+                                     emptyDescriptionWire);
+    t.expect(emptyDescriptionRead && emptyDescriptionWire.found
+                 && emptyDescriptionWire.descriptionPresent
+                 && emptyDescriptionWire.description.empty(),
+             "ASCII BLOCK wire preserves an explicitly empty description");
+    dx_data emptyDescriptionOutputData;
+    dx_iface emptyDescriptionOutputAdapter;
+    const bool emptyDescriptionOutputImported = emptyDescriptionExported
+        && emptyDescriptionOutputAdapter.fileImport(
+            emptyDescriptionPath.string(), &emptyDescriptionOutputData,
+            false);
+    const auto emptyDescriptionXref = emptyDescriptionOutputImported
+        ? findXref(emptyDescriptionOutputData)
+        : emptyDescriptionOutputData.blocks.cend();
+    t.expect(emptyDescriptionOutputImported
+                 && emptyDescriptionXref
+                        != emptyDescriptionOutputData.blocks.cend()
+                 && (*emptyDescriptionXref)->hasDescription
+                 && (*emptyDescriptionXref)->description.empty(),
+             "ASCII BLOCK parser distinguishes empty description from absence");
+
+    // The source DXF was read once above. This block-owned extension graph is
+    // then carried through ASCII and Binary conversions and a third read.
+    constexpr std::uint32_t blockDictionaryHandle = 0xD6u;
+    constexpr std::uint32_t blockRecordHandle = 0xD7u;
+    (*inputXref)->xDictHandle = blockDictionaryHandle;
+    (*inputXref)->reactorHandles = {blockRecordHandle};
+    DRW_Dictionary blockDictionary;
+    blockDictionary.handle = blockDictionaryHandle;
+    blockDictionary.parentHandle = (*inputXref)->handle;
+    DRW_Dictionary::Entry blockEntry;
+    blockEntry.m_name = "BLOCK_ROOTED_RECORD";
+    blockEntry.m_handle = blockRecordHandle;
+    blockDictionary.m_entries.push_back(blockEntry);
+    inputData.dictionaries.push_back(blockDictionary);
+    DRW_XRecord blockRecord;
+    blockRecord.handle = blockRecordHandle;
+    blockRecord.parentHandle = blockDictionaryHandle;
+    blockRecord.m_dataEntries.emplace_back(320, std::string("DEAD"));
+    blockRecord.m_dataEntries.emplace_back(
+        1, std::string("block-delimiter-root"));
+    inputData.xRecords.push_back(blockRecord);
+    const auto addBlockRootGraph = [&inputData](DRW_Block& delimiter,
+                                                std::uint32_t dictionaryHandle,
+                                                std::uint32_t recordHandle,
+                                                const char* marker) {
+        delimiter.xDictHandle = dictionaryHandle;
+        delimiter.reactorHandles = {recordHandle};
+        DRW_Dictionary dictionary;
+        dictionary.handle = dictionaryHandle;
+        dictionary.parentHandle = delimiter.handle;
+        dictionary.m_entries.push_back({"BLOCK_ROOTED_RECORD", recordHandle});
+        inputData.dictionaries.push_back(std::move(dictionary));
+        DRW_XRecord record;
+        record.handle = recordHandle;
+        record.parentHandle = dictionaryHandle;
+        record.m_dataEntries.emplace_back(320, std::string("DEAD"));
+        record.m_dataEntries.emplace_back(1, std::string(marker));
+        inputData.xRecords.push_back(std::move(record));
+    };
+    addBlockRootGraph(**inputModelSpace, 0xE0u, 0xE1u,
+                      "model-block-delimiter-root");
+    addBlockRootGraph(**inputPaperSpace, 0xE2u, 0xE3u,
+                      "paper-block-delimiter-root");
+
+    const std::filesystem::path graphAsciiPath = directory
+        / ("libdxfrw-block-delimiter-graph-ascii-" + suffix + ".dxf");
+    const std::filesystem::path graphBinaryPath = directory
+        / ("libdxfrw-block-delimiter-graph-binary-" + suffix + ".dxf");
+    temporaryPaths.push_back(graphAsciiPath);
+    temporaryPaths.push_back(graphBinaryPath);
+    dx_iface graphAsciiWriter;
+    const bool graphAsciiExported = graphAsciiWriter.fileExport(
+        graphAsciiPath.string(), DRW::AC1021, false, &inputData, false,
+        false);
+    dx_data graphAsciiRead;
+    dx_iface graphAsciiReader;
+    const bool graphAsciiImported = graphAsciiExported
+        && graphAsciiReader.fileImport(graphAsciiPath.string(),
+                                       &graphAsciiRead, false);
+    const auto checkDelimiterGraph = [&findXref, &findBlockByName](
+            const dx_data& value) {
+        const auto xref = findXref(value);
+        if (xref == value.blocks.cend() || !(*xref)->hasEndBlockData)
+            return false;
+        const dx_ifaceBlock& block = **xref;
+        const auto dictionaryFor = [&value](std::uint32_t handle)
+                -> const DRW_Dictionary* {
+            const DRW_Dictionary* found = nullptr;
+            for (const DRW_Dictionary& dictionary : value.dictionaries) {
+                if (dictionary.handle != handle)
+                    continue;
+                if (found != nullptr)
+                    return nullptr;
+                found = &dictionary;
+            }
+            return found;
+        };
+        const auto closedRoot = [&value, &dictionaryFor](
+                const DRW_Block& delimiter) {
+            const DRW_Dictionary* dictionary =
+                dictionaryFor(delimiter.xDictHandle);
+            if (delimiter.xDictHandle == 0 || dictionary == nullptr
+                || dictionary->parentHandle != delimiter.handle
+                || dictionary->m_entries.size() != 1u)
+                return false;
+            const std::uint32_t recordHandle =
+                dictionary->m_entries.front().m_handle;
+            const DRW_XRecord* record = nullptr;
+            for (const DRW_XRecord& candidate : value.xRecords) {
+                if (candidate.handle == recordHandle) {
+                    if (record != nullptr)
+                        return false;
+                    record = &candidate;
+                }
+            }
+            const bool arbitrary320Retained = record != nullptr
+                && record->m_dataEntries.size() == 2u
+                && record->m_dataEntries[0].code() == 320
+                && record->m_dataEntries[0].type() == DRW_Variant::INTEGER64
+                && record->m_dataEntries[0].i64_val() == 0xDEAD
+                && record->m_dataEntries[1].code() == 1
+                && record->m_dataEntries[1].c_str() != nullptr;
+            if (!arbitrary320Retained || record->parentHandle != dictionary->handle)
+                return false;
+            return delimiter.reactorHandles.size() == 1u
+                && delimiter.reactorHandles.front() == recordHandle;
+        };
+        if (!closedRoot(block))
+            return false;
+        const DRW_Block& footer = block.endBlockData;
+        if (!closedRoot(footer))
+            return false;
+        const auto fixedSpaceGraphsClosed = [&value, &findBlockByName,
+                                             &closedRoot](const char* name) {
+            const auto found = findBlockByName(value, name);
+            return found != value.blocks.cend() && (*found)->hasEndBlockData
+                && closedRoot(**found)
+                && closedRoot((*found)->endBlockData);
+        };
+        return fixedSpaceGraphsClosed("*Model_Space")
+            && fixedSpaceGraphsClosed("*Paper_Space");
+    };
+    t.expect(graphAsciiImported && checkDelimiterGraph(graphAsciiRead),
+             "BLOCK extension/reaction graph and footer graph survive first ASCII conversion");
+
+    const std::filesystem::path graphFailurePath = directory
+        / ("libdxfrw-block-delimiter-graph-failure-" + suffix + ".dxf");
+    const std::filesystem::path graphRetryPath = directory
+        / ("libdxfrw-block-delimiter-graph-retry-" + suffix + ".dxf");
+    temporaryPaths.push_back(graphFailurePath);
+    temporaryPaths.push_back(graphRetryPath);
+    const std::string graphFailureSentinel =
+        "existing BLOCK delimiter graph output\n";
+    {
+        std::ofstream output(graphFailurePath,
+                             std::ios::binary | std::ios::trunc);
+        output << graphFailureSentinel;
+        t.expect(output.good(),
+                 "BLOCK delimiter graph failure destination is created");
+    }
+    dx_iface graphRetryExporter;
+    const std::uint32_t originalBlockDictionary = (*inputXref)->xDictHandle;
+    (*inputXref)->xDictHandle = 0xEE01u;
+    const bool unresolvedBlockGraphExported = graphRetryExporter.fileExport(
+        graphFailurePath.string(), DRW::AC1021, false, &inputData, false,
+        false);
+    std::string graphFailureAfterExport;
+    {
+        std::ifstream input(graphFailurePath, std::ios::binary);
+        graphFailureAfterExport.assign(
+            std::istreambuf_iterator<char>(input),
+            std::istreambuf_iterator<char>());
+    }
+    (*inputXref)->xDictHandle = originalBlockDictionary;
+    const bool graphRetryExported = graphRetryExporter.fileExport(
+        graphRetryPath.string(), DRW::AC1021, false, &inputData, false,
+        false);
+    dx_data graphRetryRead;
+    dx_iface graphRetryReader;
+    const bool graphRetryImported = graphRetryExported
+        && graphRetryReader.fileImport(graphRetryPath.string(),
+                                       &graphRetryRead, false);
+    t.expect(!unresolvedBlockGraphExported
+                 && graphFailureAfterExport == graphFailureSentinel
+                 && graphRetryImported
+                 && checkDelimiterGraph(graphRetryRead),
+             "unresolved BLOCK root fails transactionally and same adapter recovers after repair");
+
+    dx_iface graphBinaryWriter;
+    const bool graphBinaryExported = graphAsciiImported
+        && graphBinaryWriter.fileExport(graphBinaryPath.string(),
+                                        DRW::AC1021, true, &graphAsciiRead,
+                                        false, false);
+    dx_data graphBinaryRead;
+    dx_iface graphBinaryReader;
+    const bool graphBinaryImported = graphBinaryExported
+        && graphBinaryReader.fileImport(graphBinaryPath.string(),
+                                        &graphBinaryRead, false);
+    t.expect(graphBinaryImported && checkDelimiterGraph(graphBinaryRead),
+             "BLOCK/ENDBLK rooted graphs and opaque 320 survive Binary second conversion and third read");
+}
+
+template <typename XrefIterator, typename FindXref, typename FindBlock,
+          typename HasApp, typename HasXdata, typename HasFooter, typename Next>
+void verifyXrefWireProfiles(
+        TestContext& t, dx_data& inputData, const XrefIterator& inputXref,
+        const std::filesystem::path& directory, const std::string& suffix,
+        std::vector<std::filesystem::path>& temporaryPaths, const char* xrefPath,
+        const char* description, const std::vector<std::pair<int, std::string>>& expectedRawAppData,
+        const std::vector<std::pair<int, std::string>>& expectedXdata,
+        const FindXref& findXref, const FindBlock& findBlockByName,
+        const HasApp& hasExpectedAppData, const HasXdata& hasExpectedXdata,
+        const HasFooter& hasFixedFooterFields, const Next& next) {
+    const DRW_Block copiedXref = **inputXref;
+    t.expect(copiedXref.hasDescription
+                 && copiedXref.description == description
+                 && hasExpectedXdata(copiedXref),
+             "DRW_Block copy retains description presence and XDATA");
+    DRW_Block resetBlock = copiedXref;
+    DrwBlockStateTestAccess::reset(resetBlock);
+    t.expect(!resetBlock.hasDescription && resetBlock.description.empty()
+                 && resetBlock.extData.empty(),
+             "DRW_Block DWG-state reset clears description and XDATA state");
+
+    // Force the specialized writer to reconstruct reference groups from the
+    // typed footer fields instead of replaying their parsed group-102 copies.
+    (*inputXref)->endBlockData.appData.clear();
+
+    for (const bool binary : {false, true}) {
+        const std::filesystem::path outputPath = directory
+            / ("libdxfrw-xref-path-output-" + suffix
+               + (binary ? "-binary.dxf" : "-ascii.dxf"));
+        temporaryPaths.push_back(outputPath);
+        BlockEndIdentityExporter exporter;
+        exporter.sourceHandlesToWatch = {0xA3u, 0xB3u, 0xB5u};
+        const bool exported = exporter.fileExport(
+            outputPath.string(), DRW::AC1021, binary, &inputData,
+            false, false);
+        t.expect(exported,
+                 binary ? "Binary DXF XREF-path export succeeds"
+                        : "ASCII DXF XREF-path export succeeds");
+        if (!exported)
+            continue;
+
+        XrefBlockWireSnapshot wire;
+        const bool wireRead = readXrefBlockWireSnapshot(
+            outputPath, binary, wire);
+        if (!wireRead || !wire.found || wire.flags != "36"
+            || wire.unloaded != "1"
+            || wire.layer != "XREF_DEF_LAYER"
+            || wire.lineType != "CONTINUOUS"
+            || wire.color != "3"
+            || wire.trueColor != "1193046"
+            || wire.colorName != "SampleColorBook$DeepBlue"
+            || wire.transparency != "33554560"
+            || std::abs(wire.lineTypeScale - 2.5) > 1e-12
+            || wire.visible
+            || wire.shadow != "3"
+            || wire.lineWeight != "25"
+            || !wire.appDataInBaseScope
+            || !wire.appDataAfterHandleAndOwner
+            || wire.appData != expectedRawAppData
+            || wire.path != xrefPath || !wire.descriptionPresent
+            || wire.description != description
+            || wire.xdata != expectedXdata
+            || wire.followingRecord != "ENDBLK") {
+            std::cerr << "XREF wire mismatch: binary=" << binary
+                      << " read=" << wireRead << " found=" << wire.found
+                      << " flags=" << wire.flags << " path=" << wire.path
+                      << " lineType=" << wire.lineType
+                      << " color=" << wire.color
+                      << " trueColor=" << wire.trueColor
+                      << " colorName=" << wire.colorName
+                      << " transparency=" << wire.transparency
+                      << " ltypeScale=" << wire.lineTypeScale
+                      << " visible=" << wire.visible
+                      << " shadow=" << wire.shadow
+                      << " lineWeight=" << wire.lineWeight
+                      << " appDataBaseScope="
+                      << wire.appDataInBaseScope
+                      << " appDataAfterHandleAndOwner="
+                      << wire.appDataAfterHandleAndOwner
+                      << " description=" << wire.description
+                      << " next=" << wire.followingRecord << '\n';
+            for (const auto& value : wire.appData)
+                std::cerr << "  APPDATA " << value.first << "="
+                          << value.second << '\n';
+            for (const auto& value : wire.xdata)
+                std::cerr << "  XDATA " << value.first << "="
+                          << value.second << '\n';
+        }
+        t.expect(wireRead && wire.found && wire.flags == "36"
+                     && wire.unloaded == "1"
+                     && wire.layer == "XREF_DEF_LAYER"
+                     && wire.lineType == "CONTINUOUS"
+                     && wire.color == "3"
+                     && wire.trueColor == "1193046"
+                     && wire.colorName == "SampleColorBook$DeepBlue"
+                     && wire.transparency == "33554560"
+                     && std::abs(wire.lineTypeScale - 2.5) <= 1e-12
+                     && !wire.visible
+                     && wire.shadow == "3"
+                     && wire.lineWeight == "25"
+                     && wire.appDataInBaseScope
+                     && wire.appDataAfterHandleAndOwner
+                     && wire.appData == expectedRawAppData
+                     && wire.path == xrefPath
+                     && wire.descriptionPresent
+                     && wire.description == description
+                     && wire.xdata == expectedXdata
+                     && wire.followingRecord == "ENDBLK",
+                 binary
+                     ? "Binary BLOCK wire preserves XREF metadata, ordered XDATA, and ENDBLK alignment"
+                     : "ASCII BLOCK wire preserves XREF metadata, ordered XDATA, and ENDBLK alignment");
+
+        dx_data outputData;
+        dx_iface outputAdapter;
+        const bool outputImported = outputAdapter.fileImport(
+            outputPath.string(), &outputData, false);
+        const auto outputXref = outputImported
+            ? findXref(outputData) : outputData.blocks.cend();
+        t.expect(outputImported && outputXref != outputData.blocks.cend()
+                     && (*outputXref)->flags == 36
+                     && (*outputXref)->xrefUnloaded
+                     && (*outputXref)->layer == "XREF_DEF_LAYER"
+                     && (*outputXref)->lineType == "CONTINUOUS"
+                     && (*outputXref)->color == 3
+                     && (*outputXref)->color24 == 1193046
+                     && (*outputXref)->colorName == "SampleColorBook$DeepBlue"
+                     && (*outputXref)->transparency == 50331776
+                     && (*outputXref)->ltypeScale == 2.5
+                     && !(*outputXref)->visible
+                     && (*outputXref)->shadow == DRW::IgnoreShadows
+                     && (*outputXref)->lWeight == DRW_LW_Conv::width07
+                     && hasExpectedAppData(**outputXref)
+                     && (*outputXref)->xrefPath == xrefPath
+                     && (*outputXref)->hasDescription
+                     && (*outputXref)->description == description
+                     && hasExpectedXdata(**outputXref),
+                 binary
+                     ? "Binary XREF metadata and XDATA reparse unchanged"
+                     : "ASCII XREF metadata and XDATA reparse unchanged");
+        const DRW_Block* outputFooter = outputImported
+            && outputXref != outputData.blocks.cend()
+            && (*outputXref)->hasEndBlockData
+                ? &(*outputXref)->endBlockData : nullptr;
+        t.expect(outputFooter != nullptr
+                     && outputFooter->space == DRW::PaperSpace
+                     && outputFooter->reactorHandles.size() == 1u
+                     && outputFooter->reactorHandles.front() != 0u
+                     && outputFooter->xDictHandle != 0u
+                     && outputFooter->material != DRW::MaterialByLayer
+                     && outputFooter->fullVisualStyleHandle != 0u
+                     && outputFooter->plotStyle != DRW::DefaultPlotStyle
+                     && outputFooter->appData.size() == 2u,
+                 binary
+                     ? "Binary ENDBLK emits one copy of typed references and style handles"
+                     : "ASCII ENDBLK emits one copy of typed references and style handles");
+        const auto outputModelSpace = findBlockByName(outputData,
+                                                       "*Model_Space");
+        const auto outputPaperSpace = findBlockByName(outputData,
+                                                        "*Paper_Space");
+        const bool fixedFootersRetained = outputImported
+            && hasFixedFooterFields(
+                outputModelSpace == outputData.blocks.end()
+                    ? nullptr : *outputModelSpace,
+                DRW::ModelSpace, 5, DRW_LW_Conv::width07)
+            && hasFixedFooterFields(
+                outputPaperSpace == outputData.blocks.end()
+                    ? nullptr : *outputPaperSpace,
+                DRW::PaperSpace, 6, DRW_LW_Conv::width09)
+            && (*outputModelSpace)->endBlockData.appData.size() == 2u
+            && (*outputPaperSpace)->endBlockData.appData.size() == 2u
+            && (*outputModelSpace)->endBlockData.extData.size() == 2u
+            && (*outputPaperSpace)->endBlockData.extData.size() == 2u;
+        t.expect(fixedFootersRetained,
+                 binary
+                     ? "Binary canonical fixed-space footers retain source metadata"
+                     : "ASCII canonical fixed-space footers retain source metadata");
+        const auto hasWrittenIdentity = [&exporter](
+                std::uint32_t sourceHandle, std::uint32_t emittedHandle) {
+            const auto mapped = exporter.emittedHandles.find(sourceHandle);
+            const auto written = exporter.sourceHandlesWritten.find(
+                sourceHandle);
+            return mapped != exporter.emittedHandles.end()
+                && mapped->second == emittedHandle
+                && written != exporter.sourceHandlesWritten.end()
+                && written->second;
+        };
+        const bool footerIdentitiesMapped = outputFooter != nullptr
+            && outputModelSpace != outputData.blocks.end()
+            && outputPaperSpace != outputData.blocks.end()
+            && outputFooter->parentHandle == (*outputXref)->parentHandle
+            && (*outputModelSpace)->endBlockData.parentHandle
+                == (*outputModelSpace)->parentHandle
+            && (*outputPaperSpace)->endBlockData.parentHandle
+                == (*outputPaperSpace)->parentHandle
+            && hasWrittenIdentity(0xA3u, outputFooter->handle)
+            && hasWrittenIdentity(0xB3u,
+                                  (*outputModelSpace)->endBlockData.handle)
+            && hasWrittenIdentity(0xB5u,
+                                  (*outputPaperSpace)->endBlockData.handle);
+        t.expect(footerIdentitiesMapped,
+                 binary
+                     ? "Binary ENDBLK source identities bind to emitted structural handles"
+                     : "ASCII ENDBLK source identities bind to emitted structural handles");
+    }
+
+    next();
+}
+
 void testBlockXrefPathRoundTrip(TestContext& t) {
     constexpr const char* xrefPath = "../external/references/plant.dwg";
     constexpr const char* description = "Locally authored XREF description";
@@ -576,509 +1102,13 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     (*inputModelSpace)->endBlockData.appData.clear();
     (*inputPaperSpace)->endBlockData.appData.clear();
 
-    const DRW_Block copiedXref = **inputXref;
-    t.expect(copiedXref.hasDescription
-                 && copiedXref.description == description
-                 && hasExpectedXdata(copiedXref),
-             "DRW_Block copy retains description presence and XDATA");
-    DRW_Block resetBlock = copiedXref;
-    DrwBlockStateTestAccess::reset(resetBlock);
-    t.expect(!resetBlock.hasDescription && resetBlock.description.empty()
-                 && resetBlock.extData.empty(),
-             "DRW_Block DWG-state reset clears description and XDATA state");
-
-    // Force the specialized writer to reconstruct reference groups from the
-    // typed footer fields instead of replaying their parsed group-102 copies.
-    (*inputXref)->endBlockData.appData.clear();
-
-    for (const bool binary : {false, true}) {
-        const std::filesystem::path outputPath = directory
-            / ("libdxfrw-xref-path-output-" + suffix
-               + (binary ? "-binary.dxf" : "-ascii.dxf"));
-        temporaryPaths.push_back(outputPath);
-        BlockEndIdentityExporter exporter;
-        exporter.sourceHandlesToWatch = {0xA3u, 0xB3u, 0xB5u};
-        const bool exported = exporter.fileExport(
-            outputPath.string(), DRW::AC1021, binary, &inputData,
-            false, false);
-        t.expect(exported,
-                 binary ? "Binary DXF XREF-path export succeeds"
-                        : "ASCII DXF XREF-path export succeeds");
-        if (!exported)
-            continue;
-
-        XrefBlockWireSnapshot wire;
-        const bool wireRead = readXrefBlockWireSnapshot(
-            outputPath, binary, wire);
-        if (!wireRead || !wire.found || wire.flags != "36"
-            || wire.unloaded != "1"
-            || wire.layer != "XREF_DEF_LAYER"
-            || wire.lineType != "CONTINUOUS"
-            || wire.color != "3"
-            || wire.trueColor != "1193046"
-            || wire.colorName != "SampleColorBook$DeepBlue"
-            || wire.transparency != "33554560"
-            || std::abs(wire.lineTypeScale - 2.5) > 1e-12
-            || wire.visible
-            || wire.shadow != "3"
-            || wire.lineWeight != "25"
-            || !wire.appDataInBaseScope
-            || !wire.appDataAfterHandleAndOwner
-            || wire.appData != expectedRawAppData
-            || wire.path != xrefPath || !wire.descriptionPresent
-            || wire.description != description
-            || wire.xdata != expectedXdata
-            || wire.followingRecord != "ENDBLK") {
-            std::cerr << "XREF wire mismatch: binary=" << binary
-                      << " read=" << wireRead << " found=" << wire.found
-                      << " flags=" << wire.flags << " path=" << wire.path
-                      << " lineType=" << wire.lineType
-                      << " color=" << wire.color
-                      << " trueColor=" << wire.trueColor
-                      << " colorName=" << wire.colorName
-                      << " transparency=" << wire.transparency
-                      << " ltypeScale=" << wire.lineTypeScale
-                      << " visible=" << wire.visible
-                      << " shadow=" << wire.shadow
-                      << " lineWeight=" << wire.lineWeight
-                      << " appDataBaseScope="
-                      << wire.appDataInBaseScope
-                      << " appDataAfterHandleAndOwner="
-                      << wire.appDataAfterHandleAndOwner
-                      << " description=" << wire.description
-                      << " next=" << wire.followingRecord << '\n';
-            for (const auto& value : wire.appData)
-                std::cerr << "  APPDATA " << value.first << "="
-                          << value.second << '\n';
-            for (const auto& value : wire.xdata)
-                std::cerr << "  XDATA " << value.first << "="
-                          << value.second << '\n';
-        }
-        t.expect(wireRead && wire.found && wire.flags == "36"
-                     && wire.unloaded == "1"
-                     && wire.layer == "XREF_DEF_LAYER"
-                     && wire.lineType == "CONTINUOUS"
-                     && wire.color == "3"
-                     && wire.trueColor == "1193046"
-                     && wire.colorName == "SampleColorBook$DeepBlue"
-                     && wire.transparency == "33554560"
-                     && std::abs(wire.lineTypeScale - 2.5) <= 1e-12
-                     && !wire.visible
-                     && wire.shadow == "3"
-                     && wire.lineWeight == "25"
-                     && wire.appDataInBaseScope
-                     && wire.appDataAfterHandleAndOwner
-                     && wire.appData == expectedRawAppData
-                     && wire.path == xrefPath
-                     && wire.descriptionPresent
-                     && wire.description == description
-                     && wire.xdata == expectedXdata
-                     && wire.followingRecord == "ENDBLK",
-                 binary
-                     ? "Binary BLOCK wire preserves XREF metadata, ordered XDATA, and ENDBLK alignment"
-                     : "ASCII BLOCK wire preserves XREF metadata, ordered XDATA, and ENDBLK alignment");
-
-        dx_data outputData;
-        dx_iface outputAdapter;
-        const bool outputImported = outputAdapter.fileImport(
-            outputPath.string(), &outputData, false);
-        const auto outputXref = outputImported
-            ? findXref(outputData) : outputData.blocks.cend();
-        t.expect(outputImported && outputXref != outputData.blocks.cend()
-                     && (*outputXref)->flags == 36
-                     && (*outputXref)->xrefUnloaded
-                     && (*outputXref)->layer == "XREF_DEF_LAYER"
-                     && (*outputXref)->lineType == "CONTINUOUS"
-                     && (*outputXref)->color == 3
-                     && (*outputXref)->color24 == 1193046
-                     && (*outputXref)->colorName == "SampleColorBook$DeepBlue"
-                     && (*outputXref)->transparency == 50331776
-                     && (*outputXref)->ltypeScale == 2.5
-                     && !(*outputXref)->visible
-                     && (*outputXref)->shadow == DRW::IgnoreShadows
-                     && (*outputXref)->lWeight == DRW_LW_Conv::width07
-                     && hasExpectedAppData(**outputXref)
-                     && (*outputXref)->xrefPath == xrefPath
-                     && (*outputXref)->hasDescription
-                     && (*outputXref)->description == description
-                     && hasExpectedXdata(**outputXref),
-                 binary
-                     ? "Binary XREF metadata and XDATA reparse unchanged"
-                     : "ASCII XREF metadata and XDATA reparse unchanged");
-        const DRW_Block* outputFooter = outputImported
-            && outputXref != outputData.blocks.cend()
-            && (*outputXref)->hasEndBlockData
-                ? &(*outputXref)->endBlockData : nullptr;
-        t.expect(outputFooter != nullptr
-                     && outputFooter->space == DRW::PaperSpace
-                     && outputFooter->reactorHandles.size() == 1u
-                     && outputFooter->reactorHandles.front() != 0u
-                     && outputFooter->xDictHandle != 0u
-                     && outputFooter->material != DRW::MaterialByLayer
-                     && outputFooter->fullVisualStyleHandle != 0u
-                     && outputFooter->plotStyle != DRW::DefaultPlotStyle
-                     && outputFooter->appData.size() == 2u,
-                 binary
-                     ? "Binary ENDBLK emits one copy of typed references and style handles"
-                     : "ASCII ENDBLK emits one copy of typed references and style handles");
-        const auto outputModelSpace = findBlockByName(outputData,
-                                                       "*Model_Space");
-        const auto outputPaperSpace = findBlockByName(outputData,
-                                                        "*Paper_Space");
-        const bool fixedFootersRetained = outputImported
-            && hasFixedFooterFields(
-                outputModelSpace == outputData.blocks.end()
-                    ? nullptr : *outputModelSpace,
-                DRW::ModelSpace, 5, DRW_LW_Conv::width07)
-            && hasFixedFooterFields(
-                outputPaperSpace == outputData.blocks.end()
-                    ? nullptr : *outputPaperSpace,
-                DRW::PaperSpace, 6, DRW_LW_Conv::width09)
-            && (*outputModelSpace)->endBlockData.appData.size() == 2u
-            && (*outputPaperSpace)->endBlockData.appData.size() == 2u
-            && (*outputModelSpace)->endBlockData.extData.size() == 2u
-            && (*outputPaperSpace)->endBlockData.extData.size() == 2u;
-        t.expect(fixedFootersRetained,
-                 binary
-                     ? "Binary canonical fixed-space footers retain source metadata"
-                     : "ASCII canonical fixed-space footers retain source metadata");
-        const auto hasWrittenIdentity = [&exporter](
-                std::uint32_t sourceHandle, std::uint32_t emittedHandle) {
-            const auto mapped = exporter.emittedHandles.find(sourceHandle);
-            const auto written = exporter.sourceHandlesWritten.find(
-                sourceHandle);
-            return mapped != exporter.emittedHandles.end()
-                && mapped->second == emittedHandle
-                && written != exporter.sourceHandlesWritten.end()
-                && written->second;
-        };
-        const bool footerIdentitiesMapped = outputFooter != nullptr
-            && outputModelSpace != outputData.blocks.end()
-            && outputPaperSpace != outputData.blocks.end()
-            && outputFooter->parentHandle == (*outputXref)->parentHandle
-            && (*outputModelSpace)->endBlockData.parentHandle
-                == (*outputModelSpace)->parentHandle
-            && (*outputPaperSpace)->endBlockData.parentHandle
-                == (*outputPaperSpace)->parentHandle
-            && hasWrittenIdentity(0xA3u, outputFooter->handle)
-            && hasWrittenIdentity(0xB3u,
-                                  (*outputModelSpace)->endBlockData.handle)
-            && hasWrittenIdentity(0xB5u,
-                                  (*outputPaperSpace)->endBlockData.handle);
-        t.expect(footerIdentitiesMapped,
-                 binary
-                     ? "Binary ENDBLK source identities bind to emitted structural handles"
-                     : "ASCII ENDBLK source identities bind to emitted structural handles");
-    }
-
-    const std::filesystem::path retryPath = directory
-        / ("libdxfrw-xref-footer-retry-" + suffix + ".dxf");
-    temporaryPaths.push_back(retryPath);
-    const std::string retrySentinel =
-        "existing ENDBLK footer retry destination\n";
-    {
-        std::ofstream destination(retryPath,
-                                  std::ios::binary | std::ios::trunc);
-        destination << retrySentinel;
-        t.expect(destination.good(),
-                 "ENDBLK retry sentinel destination is created");
-    }
-    dx_iface retryExporter;
-    const std::uint32_t originalXrefFooterHandle =
-        (*inputXref)->endBlockData.handle;
-    const auto inputModelFooter = findBlockByName(inputData, "*Model_Space");
-    const std::uint32_t modelFooterHandle =
-        inputModelFooter != inputData.blocks.end()
-            ? (*inputModelFooter)->endBlockData.handle : DRW::NoHandle;
-    const bool distinctFooterSourceHandles = originalXrefFooterHandle != 0
-        && originalXrefFooterHandle != DRW::NoHandle
-        && modelFooterHandle != 0 && modelFooterHandle != DRW::NoHandle
-        && originalXrefFooterHandle != modelFooterHandle;
-    t.expect(distinctFooterSourceHandles,
-             "source control has distinct XREF and model-space ENDBLK identities");
-    if (!distinctFooterSourceHandles)
-        return;
-    const std::uint32_t originalXrefFooterOwner =
-        (*inputXref)->endBlockData.parentHandle;
-    const std::uint32_t modelBlockRecordHandle =
-        inputModelSpace != inputData.blocks.end()
-            ? (*inputModelSpace)->parentHandle : DRW::NoHandle;
-    const bool distinctFooterOwners = originalXrefFooterOwner != 0
-        && originalXrefFooterOwner != DRW::NoHandle
-        && modelBlockRecordHandle != 0
-        && modelBlockRecordHandle != DRW::NoHandle
-        && originalXrefFooterOwner != modelBlockRecordHandle;
-    t.expect(distinctFooterOwners,
-             "source control has distinct XREF and model-space BLOCK_RECORD owners");
-    if (!distinctFooterOwners)
-        return;
-    (*inputXref)->endBlockData.parentHandle = modelBlockRecordHandle;
-    const bool mismatchedFooterOwnerExported = retryExporter.fileExport(
-        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
-    std::string destinationAfterOwnerFailure;
-    {
-        std::ifstream destination(retryPath, std::ios::binary);
-        destinationAfterOwnerFailure.assign(
-            std::istreambuf_iterator<char>(destination),
-            std::istreambuf_iterator<char>());
-    }
-    (*inputXref)->endBlockData.parentHandle = originalXrefFooterOwner;
-    t.expect(!mismatchedFooterOwnerExported
-                 && destinationAfterOwnerFailure == retrySentinel,
-             "ENDBLK owner resolving to another BLOCK_RECORD is rejected transactionally");
-
-    (*inputXref)->endBlockData.handle = modelFooterHandle;
-    const bool duplicateFooterIdentityExported = retryExporter.fileExport(
-        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
-    std::string destinationAfterIdentityFailure;
-    {
-        std::ifstream destination(retryPath, std::ios::binary);
-        destinationAfterIdentityFailure.assign(
-            std::istreambuf_iterator<char>(destination),
-            std::istreambuf_iterator<char>());
-    }
-    (*inputXref)->endBlockData.handle = originalXrefFooterHandle;
-    t.expect(!duplicateFooterIdentityExported
-                 && destinationAfterIdentityFailure == retrySentinel,
-             "duplicate ENDBLK source identity is rejected transactionally");
-
-    (*inputXref)->endBlockData.setIsEnd(false);
-    const bool invalidFooterExported = retryExporter.fileExport(
-        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
-    std::string destinationAfterFailure;
-    {
-        std::ifstream destination(retryPath, std::ios::binary);
-        destinationAfterFailure.assign(
-            std::istreambuf_iterator<char>(destination),
-            std::istreambuf_iterator<char>());
-    }
-    t.expect(!invalidFooterExported
-                 && destinationAfterFailure == retrySentinel,
-             "invalid ENDBLK footer aborts without replacing prior output");
-    (*inputXref)->endBlockData.setIsEnd(true);
-    const bool footerRetryExported = retryExporter.fileExport(
-        retryPath.string(), DRW::AC1021, false, &inputData, false, false);
-    XrefBlockWireSnapshot retryWire;
-    const bool footerRetryWireRead = footerRetryExported
-        && readXrefBlockWireSnapshot(retryPath, false, retryWire);
-    t.expect(footerRetryWireRead && retryWire.found
-                 && retryWire.path == xrefPath
-                 && retryWire.followingRecord == "ENDBLK",
-             "same adapter retries ENDBLK export after footer repair");
-
-    (*inputXref)->description.clear();
-    (*inputXref)->hasDescription = true;
-    const std::filesystem::path emptyDescriptionPath = directory
-        / ("libdxfrw-xref-empty-description-" + suffix + ".dxf");
-    temporaryPaths.push_back(emptyDescriptionPath);
-    dx_iface emptyDescriptionExporter;
-    const bool emptyDescriptionExported = emptyDescriptionExporter.fileExport(
-        emptyDescriptionPath.string(), DRW::AC1021, false, &inputData,
-        false, false);
-    XrefBlockWireSnapshot emptyDescriptionWire;
-    const bool emptyDescriptionRead = emptyDescriptionExported
-        && readXrefBlockWireSnapshot(emptyDescriptionPath, false,
-                                     emptyDescriptionWire);
-    t.expect(emptyDescriptionRead && emptyDescriptionWire.found
-                 && emptyDescriptionWire.descriptionPresent
-                 && emptyDescriptionWire.description.empty(),
-             "ASCII BLOCK wire preserves an explicitly empty description");
-    dx_data emptyDescriptionOutputData;
-    dx_iface emptyDescriptionOutputAdapter;
-    const bool emptyDescriptionOutputImported = emptyDescriptionExported
-        && emptyDescriptionOutputAdapter.fileImport(
-            emptyDescriptionPath.string(), &emptyDescriptionOutputData,
-            false);
-    const auto emptyDescriptionXref = emptyDescriptionOutputImported
-        ? findXref(emptyDescriptionOutputData)
-        : emptyDescriptionOutputData.blocks.cend();
-    t.expect(emptyDescriptionOutputImported
-                 && emptyDescriptionXref
-                        != emptyDescriptionOutputData.blocks.cend()
-                 && (*emptyDescriptionXref)->hasDescription
-                 && (*emptyDescriptionXref)->description.empty(),
-             "ASCII BLOCK parser distinguishes empty description from absence");
-
-    // The source DXF was read once above. This block-owned extension graph is
-    // then carried through ASCII and Binary conversions and a third read.
-    constexpr std::uint32_t blockDictionaryHandle = 0xD6u;
-    constexpr std::uint32_t blockRecordHandle = 0xD7u;
-    (*inputXref)->xDictHandle = blockDictionaryHandle;
-    (*inputXref)->reactorHandles = {blockRecordHandle};
-    DRW_Dictionary blockDictionary;
-    blockDictionary.handle = blockDictionaryHandle;
-    blockDictionary.parentHandle = (*inputXref)->handle;
-    DRW_Dictionary::Entry blockEntry;
-    blockEntry.m_name = "BLOCK_ROOTED_RECORD";
-    blockEntry.m_handle = blockRecordHandle;
-    blockDictionary.m_entries.push_back(blockEntry);
-    inputData.dictionaries.push_back(blockDictionary);
-    DRW_XRecord blockRecord;
-    blockRecord.handle = blockRecordHandle;
-    blockRecord.parentHandle = blockDictionaryHandle;
-    blockRecord.m_dataEntries.emplace_back(320, std::string("DEAD"));
-    blockRecord.m_dataEntries.emplace_back(
-        1, std::string("block-delimiter-root"));
-    inputData.xRecords.push_back(blockRecord);
-    const auto addBlockRootGraph = [&inputData](DRW_Block& delimiter,
-                                                std::uint32_t dictionaryHandle,
-                                                std::uint32_t recordHandle,
-                                                const char* marker) {
-        delimiter.xDictHandle = dictionaryHandle;
-        delimiter.reactorHandles = {recordHandle};
-        DRW_Dictionary dictionary;
-        dictionary.handle = dictionaryHandle;
-        dictionary.parentHandle = delimiter.handle;
-        dictionary.m_entries.push_back({"BLOCK_ROOTED_RECORD", recordHandle});
-        inputData.dictionaries.push_back(std::move(dictionary));
-        DRW_XRecord record;
-        record.handle = recordHandle;
-        record.parentHandle = dictionaryHandle;
-        record.m_dataEntries.emplace_back(320, std::string("DEAD"));
-        record.m_dataEntries.emplace_back(1, std::string(marker));
-        inputData.xRecords.push_back(std::move(record));
-    };
-    addBlockRootGraph(**inputModelSpace, 0xE0u, 0xE1u,
-                      "model-block-delimiter-root");
-    addBlockRootGraph(**inputPaperSpace, 0xE2u, 0xE3u,
-                      "paper-block-delimiter-root");
-
-    const std::filesystem::path graphAsciiPath = directory
-        / ("libdxfrw-block-delimiter-graph-ascii-" + suffix + ".dxf");
-    const std::filesystem::path graphBinaryPath = directory
-        / ("libdxfrw-block-delimiter-graph-binary-" + suffix + ".dxf");
-    temporaryPaths.push_back(graphAsciiPath);
-    temporaryPaths.push_back(graphBinaryPath);
-    dx_iface graphAsciiWriter;
-    const bool graphAsciiExported = graphAsciiWriter.fileExport(
-        graphAsciiPath.string(), DRW::AC1021, false, &inputData, false,
-        false);
-    dx_data graphAsciiRead;
-    dx_iface graphAsciiReader;
-    const bool graphAsciiImported = graphAsciiExported
-        && graphAsciiReader.fileImport(graphAsciiPath.string(),
-                                       &graphAsciiRead, false);
-    const auto checkDelimiterGraph = [&findXref, &findBlockByName](
-            const dx_data& value) {
-        const auto xref = findXref(value);
-        if (xref == value.blocks.cend() || !(*xref)->hasEndBlockData)
-            return false;
-        const dx_ifaceBlock& block = **xref;
-        const auto dictionaryFor = [&value](std::uint32_t handle)
-                -> const DRW_Dictionary* {
-            const DRW_Dictionary* found = nullptr;
-            for (const DRW_Dictionary& dictionary : value.dictionaries) {
-                if (dictionary.handle != handle)
-                    continue;
-                if (found != nullptr)
-                    return nullptr;
-                found = &dictionary;
-            }
-            return found;
-        };
-        const auto closedRoot = [&value, &dictionaryFor](
-                const DRW_Block& delimiter) {
-            const DRW_Dictionary* dictionary =
-                dictionaryFor(delimiter.xDictHandle);
-            if (delimiter.xDictHandle == 0 || dictionary == nullptr
-                || dictionary->parentHandle != delimiter.handle
-                || dictionary->m_entries.size() != 1u)
-                return false;
-            const std::uint32_t recordHandle =
-                dictionary->m_entries.front().m_handle;
-            const DRW_XRecord* record = nullptr;
-            for (const DRW_XRecord& candidate : value.xRecords) {
-                if (candidate.handle == recordHandle) {
-                    if (record != nullptr)
-                        return false;
-                    record = &candidate;
-                }
-            }
-            const bool arbitrary320Retained = record != nullptr
-                && record->m_dataEntries.size() == 2u
-                && record->m_dataEntries[0].code() == 320
-                && record->m_dataEntries[0].type() == DRW_Variant::INTEGER64
-                && record->m_dataEntries[0].i64_val() == 0xDEAD
-                && record->m_dataEntries[1].code() == 1
-                && record->m_dataEntries[1].c_str() != nullptr;
-            if (!arbitrary320Retained || record->parentHandle != dictionary->handle)
-                return false;
-            return delimiter.reactorHandles.size() == 1u
-                && delimiter.reactorHandles.front() == recordHandle;
-        };
-        if (!closedRoot(block))
-            return false;
-        const DRW_Block& footer = block.endBlockData;
-        if (!closedRoot(footer))
-            return false;
-        const auto fixedSpaceGraphsClosed = [&value, &findBlockByName,
-                                             &closedRoot](const char* name) {
-            const auto found = findBlockByName(value, name);
-            return found != value.blocks.cend() && (*found)->hasEndBlockData
-                && closedRoot(**found)
-                && closedRoot((*found)->endBlockData);
-        };
-        return fixedSpaceGraphsClosed("*Model_Space")
-            && fixedSpaceGraphsClosed("*Paper_Space");
-    };
-    t.expect(graphAsciiImported && checkDelimiterGraph(graphAsciiRead),
-             "BLOCK extension/reaction graph and footer graph survive first ASCII conversion");
-
-    const std::filesystem::path graphFailurePath = directory
-        / ("libdxfrw-block-delimiter-graph-failure-" + suffix + ".dxf");
-    const std::filesystem::path graphRetryPath = directory
-        / ("libdxfrw-block-delimiter-graph-retry-" + suffix + ".dxf");
-    temporaryPaths.push_back(graphFailurePath);
-    temporaryPaths.push_back(graphRetryPath);
-    const std::string graphFailureSentinel =
-        "existing BLOCK delimiter graph output\n";
-    {
-        std::ofstream output(graphFailurePath,
-                             std::ios::binary | std::ios::trunc);
-        output << graphFailureSentinel;
-        t.expect(output.good(),
-                 "BLOCK delimiter graph failure destination is created");
-    }
-    dx_iface graphRetryExporter;
-    const std::uint32_t originalBlockDictionary = (*inputXref)->xDictHandle;
-    (*inputXref)->xDictHandle = 0xEE01u;
-    const bool unresolvedBlockGraphExported = graphRetryExporter.fileExport(
-        graphFailurePath.string(), DRW::AC1021, false, &inputData, false,
-        false);
-    std::string graphFailureAfterExport;
-    {
-        std::ifstream input(graphFailurePath, std::ios::binary);
-        graphFailureAfterExport.assign(
-            std::istreambuf_iterator<char>(input),
-            std::istreambuf_iterator<char>());
-    }
-    (*inputXref)->xDictHandle = originalBlockDictionary;
-    const bool graphRetryExported = graphRetryExporter.fileExport(
-        graphRetryPath.string(), DRW::AC1021, false, &inputData, false,
-        false);
-    dx_data graphRetryRead;
-    dx_iface graphRetryReader;
-    const bool graphRetryImported = graphRetryExported
-        && graphRetryReader.fileImport(graphRetryPath.string(),
-                                       &graphRetryRead, false);
-    t.expect(!unresolvedBlockGraphExported
-                 && graphFailureAfterExport == graphFailureSentinel
-                 && graphRetryImported
-                 && checkDelimiterGraph(graphRetryRead),
-             "unresolved BLOCK root fails transactionally and same adapter recovers after repair");
-
-    dx_iface graphBinaryWriter;
-    const bool graphBinaryExported = graphAsciiImported
-        && graphBinaryWriter.fileExport(graphBinaryPath.string(),
-                                        DRW::AC1021, true, &graphAsciiRead,
-                                        false, false);
-    dx_data graphBinaryRead;
-    dx_iface graphBinaryReader;
-    const bool graphBinaryImported = graphBinaryExported
-        && graphBinaryReader.fileImport(graphBinaryPath.string(),
-                                        &graphBinaryRead, false);
-    t.expect(graphBinaryImported && checkDelimiterGraph(graphBinaryRead),
-             "BLOCK/ENDBLK rooted graphs and opaque 320 survive Binary second conversion and third read");
+    verifyXrefWireProfiles(t, inputData, inputXref, directory, suffix, temporaryPaths,
+        xrefPath, description, expectedRawAppData, expectedXdata, findXref,
+        findBlockByName, hasExpectedAppData, hasExpectedXdata, hasFixedFooterFields, [&]() {
+            verifyXrefFooterGraphAndRetry(t, inputData, inputXref, inputModelSpace,
+                inputPaperSpace, directory, suffix, temporaryPaths, xrefPath,
+                findXref, findBlockByName);
+        });
 }
 
 std::vector<DRW_Variant> orderedPointXdata() {

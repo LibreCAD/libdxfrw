@@ -1,4 +1,6 @@
 source: tests/dxf_fixture_tests.cpp
+refactored: verifyXrefFooterGraphAndRetry
+refactored: verifyXrefWireProfiles
 refactored: verifyBackgroundSunExtensionRetry
 refactored: verifyBackgroundSunOwnerRefusals
 refactored: LayoutGraphReadProfile::collisionAndOutputControls
