@@ -253,6 +253,7 @@ EXTRA_DIST = \
     metrics/p5-hatch-boundary-dedup-traceability.md \
     metrics/p5-header-output-fixture-dedup-traceability.md \
     metrics/p5-layerstates-unique-handle-dedup-traceability.md \
+    metrics/p5-layout-graph-validator-split-validation.md \
     metrics/p5-line-circle-encoder-dedup-traceability.md \
     metrics/p5-material-node-accounting-validation.md \
     metrics/p5-material-variant-comparator-dedup-traceability.md \
