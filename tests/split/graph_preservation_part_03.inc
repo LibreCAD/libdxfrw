@@ -364,441 +364,10 @@ void testAcisRootedProjectionCoverageFlags(
              "ACIS coverage reconciles body, hierarchy, geometry, loop, and coedge identities against graph-link rows");
 }
 
-void testAcisRootedProjectionGraphLinks(
-        TestContext& t, const AcisRootedBodyProjectionBaseState& base,
-        const AcisRootedProjectionCoverageState& state) {
-    const SyntheticAcisBody& first = base.first;
-    const DRW_AcisBodyProjection& firstProjection = base.projections.front();
-    const bool sourceLinkProjectionReady = state.projectionReady;
-    const DRW_AcisBodyProjection& noProjection = state.noProjection;
-    const DRW_AcisBodyProjection& gapFreeSubset = state.gapFreeSubset;
-    DRW_AcisBodyProjection missingShellFaceRows = gapFreeSubset;
-    missingShellFaceRows.wireframe.shells.clear();
-    DRW_AcisBodyProjection missingFaceSense = gapFreeSubset;
-    if (!missingFaceSense.wireframe.faces.empty())
-        missingFaceSense.wireframe.faces.front().hasSense = false;
-    DRW_AcisBodyProjection missingCoedgeSense = gapFreeSubset;
-    if (!missingCoedgeSense.wireframe.faces.empty()
-        && !missingCoedgeSense.wireframe.faces.front().loops.empty()
-        && !missingCoedgeSense.wireframe.faces.front().loops.front()
-                .coedgeSenseFlags.empty())
-        missingCoedgeSense.wireframe.faces.front().loops.front()
-            .coedgeSenseFlags.front() = -1;
-    DRW_AcisBodyProjection inconsistentCoedgeOrientedEndpoint =
-        gapFreeSubset;
-    if (!inconsistentCoedgeOrientedEndpoint.wireframe.faces.empty()
-        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
-                .loops.empty()
-        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
-                .loops.front().coedgeOrientedStartVertexNodeIndices.empty()) {
-        inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
-            .loops.front().coedgeOrientedStartVertexNodeIndices.front() += 1;
-    }
-    DRW_AcisBodyProjection inconsistentCoedgeEndpointChainObservation =
-        gapFreeSubset;
-    if (!inconsistentCoedgeEndpointChainObservation.wireframe.faces.empty()
-        && !inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
-                .loops.empty()) {
-        ++inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
-              .loops.front().coedgeEndpointDiscontinuityCount;
-    }
-    DRW_AcisBodyProjection disconnectedCoedgeEndpointChain = gapFreeSubset;
-    if (!disconnectedCoedgeEndpointChain.wireframe.faces.empty()
-        && !disconnectedCoedgeEndpointChain.wireframe.faces.front()
-                .loops.empty()
-        && !disconnectedCoedgeEndpointChain.wireframe.edges.empty()) {
-        DRW_AcisFaceLoop& loop = disconnectedCoedgeEndpointChain.wireframe
-                                     .faces.front().loops.front();
-        loop.coedgeEdgeEndVertexNodeIndices.front() = first.vertex1;
-        loop.coedgeOrientedEndVertexNodeIndices.front() = first.vertex1;
-        loop.coedgeEndpointChainContinuous = false;
-        loop.coedgeEndpointDiscontinuityCount = 1u;
-        loop.firstCoedgeEndpointDiscontinuityNodeIndex =
-            loop.coedgeNodeIndices.front();
-        disconnectedCoedgeEndpointChain.wireframe.edges.front()
-            .endVertexNodeIndex = first.vertex1;
-    }
-    DRW_AcisBodyProjection misalignedCoedgeNext = gapFreeSubset;
-    if (!misalignedCoedgeNext.wireframe.faces.empty()
-        && !misalignedCoedgeNext.wireframe.faces.front().loops.empty()) {
-        auto& next = misalignedCoedgeNext.wireframe.faces.front()
-                         .loops.front().coedgeNextNodeIndices;
-        if (!next.empty())
-            next.pop_back();
-    }
-    DRW_AcisBodyProjection misalignedCoedgePrevious = gapFreeSubset;
-    if (!misalignedCoedgePrevious.wireframe.faces.empty()
-        && !misalignedCoedgePrevious.wireframe.faces.front().loops.empty()) {
-        auto& previous = misalignedCoedgePrevious.wireframe.faces.front()
-                             .loops.front().coedgePreviousNodeIndices;
-        if (!previous.empty())
-            previous.pop_back();
-    }
-    DRW_AcisBodyProjection misalignedCoedgePartner = gapFreeSubset;
-    if (!misalignedCoedgePartner.wireframe.faces.empty()
-        && !misalignedCoedgePartner.wireframe.faces.front().loops.empty()) {
-        auto& partner = misalignedCoedgePartner.wireframe.faces.front()
-                            .loops.front().coedgePartnerNodeIndices;
-        if (!partner.empty())
-            partner.pop_back();
-    }
-    DRW_AcisBodyProjection unclosedEdgePartnerRing = gapFreeSubset;
-    if (!unclosedEdgePartnerRing.wireframe.edges.empty())
-        unclosedEdgePartnerRing.wireframe.edges.front()
-            .coedgePartnerRingClosed = false;
-    DRW_AcisBodyProjection misalignedEdgePartnerRing = gapFreeSubset;
-    if (!misalignedEdgePartnerRing.wireframe.edges.empty()) {
-        auto& targets = misalignedEdgePartnerRing.wireframe.edges.front()
-                            .coedgePartnerRingNextNodeIndices;
-        if (!targets.empty())
-            targets.pop_back();
-    }
-    DRW_AcisBodyProjection inconsistentEdgePartnerRing = gapFreeSubset;
-    if (!inconsistentEdgePartnerRing.wireframe.edges.empty()) {
-        auto& targets = inconsistentEdgePartnerRing.wireframe.edges.front()
-                            .coedgePartnerRingNextNodeIndices;
-        if (!targets.empty())
-            targets.back() = -1;
-    }
-    DRW_AcisBodyProjection missingEdgeUseIndex = gapFreeSubset;
-    if (!missingEdgeUseIndex.wireframe.edges.empty())
-        missingEdgeUseIndex.wireframe.edges.front()
-            .coedgeEdgeUseNodeIndices.clear();
-    DRW_AcisBodyProjection falseEdgeUseIndexClaim = gapFreeSubset;
-    if (!falseEdgeUseIndexClaim.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = falseEdgeUseIndexClaim.wireframe.edges.front();
-        if (!edge.coedgeEdgeUseNodeIndices.empty())
-            edge.coedgeEdgeUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection edgeUseIndexWithoutObservation = gapFreeSubset;
-    if (!edgeUseIndexWithoutObservation.wireframe.edges.empty())
-        edgeUseIndexWithoutObservation.wireframe.edges.front()
-            .hasCoedgeEdgeUseIndexObservation = false;
-    DRW_AcisBodyProjection incompleteFaceLoopIndex = gapFreeSubset;
-    if (!incompleteFaceLoopIndex.wireframe.faces.empty()) {
-        DRW_AcisFace& face = incompleteFaceLoopIndex.wireframe.faces.front();
-        face.loopUseIndexCoversParsedLoops = false;
-        face.loopUseIndexUnclassifiedLoopCount = 1u;
-        face.firstUnclassifiedLoopOwnerNodeIndex = 123;
-    }
-    DRW_AcisBodyProjection falseFaceLoopIndexClaim = gapFreeSubset;
-    if (!falseFaceLoopIndexClaim.wireframe.faces.empty()) {
-        DRW_AcisFace& face = falseFaceLoopIndexClaim.wireframe.faces.front();
-        if (!face.loopUseNodeIndices.empty())
-            face.loopUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection faceLoopIndexWithoutObservation = gapFreeSubset;
-    if (!faceLoopIndexWithoutObservation.wireframe.faces.empty())
-        faceLoopIndexWithoutObservation.wireframe.faces.front()
-            .hasLoopUseIndexObservation = false;
-    DRW_AcisBodyProjection unterminatedFaceLoopChain = gapFreeSubset;
-    if (!unterminatedFaceLoopChain.wireframe.faces.empty())
-        unterminatedFaceLoopChain.wireframe.faces.front()
-            .loopChainNullTerminated = false;
-    DRW_AcisBodyProjection cyclicFaceLoopChain = gapFreeSubset;
-    if (!cyclicFaceLoopChain.wireframe.faces.empty()) {
-        DRW_AcisFace& face = cyclicFaceLoopChain.wireframe.faces.front();
-        face.loopChainNullTerminated = false;
-        face.loopChainCycleDetected = true;
-        face.firstRepeatedLoopChainNodeIndex = face.loops.front().nodeIndex;
-        if (!face.loopNextNodeIndices.empty())
-            face.loopNextNodeIndices.back() = face.loops.front().nodeIndex;
-    }
-    DRW_AcisBodyProjection falseFaceLoopNextTarget = gapFreeSubset;
-    if (!falseFaceLoopNextTarget.wireframe.faces.empty()) {
-        DRW_AcisFace& face = falseFaceLoopNextTarget.wireframe.faces.front();
-        if (!face.loopNextNodeIndices.empty())
-            face.loopNextNodeIndices.front() = 123;
-    }
-    DRW_AcisBodyProjection faceLoopChainWithoutObservation = gapFreeSubset;
-    if (!faceLoopChainWithoutObservation.wireframe.faces.empty())
-        faceLoopChainWithoutObservation.wireframe.faces.front()
-            .hasLoopChainObservation = false;
-    DRW_AcisBodyProjection incompleteShellFaceUseIndex = gapFreeSubset;
-    if (!incompleteShellFaceUseIndex.wireframe.shells.empty()) {
-        DRW_AcisShell& shell =
-            incompleteShellFaceUseIndex.wireframe.shells.front();
-        shell.faceUseIndexCoversParsedFaces = false;
-        shell.faceUseIndexUnclassifiedFaceCount = 1u;
-        shell.firstUnclassifiedFaceOwnerNodeIndex = 123;
-        shell.faceChainMatchesUseIndex = false;
-    }
-    DRW_AcisBodyProjection falseShellFaceUseIndex = gapFreeSubset;
-    if (!falseShellFaceUseIndex.wireframe.shells.empty()) {
-        DRW_AcisShell& shell = falseShellFaceUseIndex.wireframe.shells.front();
-        if (!shell.faceUseNodeIndices.empty())
-            shell.faceUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection shellFaceChainWithoutObservation = gapFreeSubset;
-    if (!shellFaceChainWithoutObservation.wireframe.shells.empty())
-        shellFaceChainWithoutObservation.wireframe.shells.front()
-            .hasFaceChainObservation = false;
-    DRW_AcisBodyProjection misalignedShellFaceNext = gapFreeSubset;
-    if (!misalignedShellFaceNext.wireframe.shells.empty()) {
-        auto& next = misalignedShellFaceNext.wireframe.shells.front()
-                         .faceNextNodeIndices;
-        if (!next.empty())
-            next.pop_back();
-    }
-    DRW_AcisBodyProjection incompleteLumpShellUseIndex = gapFreeSubset;
-    if (!incompleteLumpShellUseIndex.wireframe.lumps.empty()) {
-        DRW_AcisLump& lump =
-            incompleteLumpShellUseIndex.wireframe.lumps.front();
-        lump.shellUseIndexCoversParsedShells = false;
-        lump.shellUseIndexUnclassifiedShellCount = 1u;
-        lump.firstUnclassifiedShellOwnerNodeIndex = 123;
-        lump.shellChainMatchesUseIndex = false;
-    }
-    DRW_AcisBodyProjection falseLumpShellUseIndex = gapFreeSubset;
-    if (!falseLumpShellUseIndex.wireframe.lumps.empty()) {
-        DRW_AcisLump& lump = falseLumpShellUseIndex.wireframe.lumps.front();
-        if (!lump.shellUseNodeIndices.empty())
-            lump.shellUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection lumpShellChainWithoutObservation = gapFreeSubset;
-    if (!lumpShellChainWithoutObservation.wireframe.lumps.empty())
-        lumpShellChainWithoutObservation.wireframe.lumps.front()
-            .hasShellChainObservation = false;
-    DRW_AcisBodyProjection misalignedLumpShellNext = gapFreeSubset;
-    if (!misalignedLumpShellNext.wireframe.lumps.empty()) {
-        auto& next = misalignedLumpShellNext.wireframe.lumps.front()
-                         .shellNextNodeIndices;
-        if (!next.empty())
-            next.pop_back();
-    }
-    DRW_AcisBodyProjection missingBodyLumpRows = gapFreeSubset;
-    missingBodyLumpRows.hasLumpChainObservation = false;
-    DRW_AcisBodyProjection incompleteBodyLumpUseIndex = gapFreeSubset;
-    incompleteBodyLumpUseIndex.lumpUseIndexCoversParsedLumps = false;
-    incompleteBodyLumpUseIndex.lumpUseIndexUnclassifiedLumpCount = 1u;
-    incompleteBodyLumpUseIndex.firstUnclassifiedLumpOwnerNodeIndex = 123;
-    incompleteBodyLumpUseIndex.lumpChainMatchesUseIndex = false;
-    DRW_AcisBodyProjection falseBodyLumpUseIndex = gapFreeSubset;
-    if (!falseBodyLumpUseIndex.lumpUseNodeIndices.empty())
-        falseBodyLumpUseIndex.lumpUseNodeIndices.front() += 100;
-    DRW_AcisBodyProjection misalignedBodyLumpNext = gapFreeSubset;
-    if (!misalignedBodyLumpNext.lumpNextNodeIndices.empty())
-        misalignedBodyLumpNext.lumpNextNodeIndices.pop_back();
-    DRW_AcisBodyProjection incompleteEdgeUseIndex = gapFreeSubset;
-    if (!incompleteEdgeUseIndex.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge = incompleteEdgeUseIndex.wireframe.edges.front();
-        edge.coedgeEdgeUseIndexCoversParsedCoedges = false;
-        edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
-        edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
-    }
-    DRW_AcisBodyProjection inconsistentEdgeUseIndexCompleteness = gapFreeSubset;
-    if (!inconsistentEdgeUseIndexCompleteness.wireframe.edges.empty()) {
-        DRW_AcisEdge& edge =
-            inconsistentEdgeUseIndexCompleteness.wireframe.edges.front();
-        edge.coedgeEdgeUseIndexCoversParsedCoedges = true;
-        edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
-        edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
-    }
-    DRW_AcisBodyProjection incompleteLoopCoedgeUseIndex = gapFreeSubset;
-    if (!incompleteLoopCoedgeUseIndex.wireframe.faces.empty()
-        && !incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
-        loop.coedgeUseIndexCoversParsedCoedges = false;
-        loop.coedgeUseIndexUnclassifiedCoedgeCount = 1u;
-        loop.firstUnclassifiedCoedgeOwnerNodeIndex = 123;
-        loop.coedgeChainMatchesUseIndex = false;
-    }
-    DRW_AcisBodyProjection missingVertexPointIdentity = gapFreeSubset;
-    if (!missingVertexPointIdentity.wireframe.vertices.empty())
-        missingVertexPointIdentity.wireframe.vertices.front().pointNodeIndex = -1;
-    DRW_AcisBodyProjection missingCurveNodeIdentity = gapFreeSubset;
-    if (!missingCurveNodeIdentity.wireframe.edges.empty())
-        missingCurveNodeIdentity.wireframe.edges.front().curveNodeIndex = -1;
-    DRW_AcisBodyProjection missingEdgeStartVertexIdentity = gapFreeSubset;
-    if (!missingEdgeStartVertexIdentity.wireframe.edges.empty())
-        missingEdgeStartVertexIdentity.wireframe.edges.front()
-            .startVertexNodeIndex = -1;
-    DRW_AcisBodyProjection missingEdgeEndVertexIdentity = gapFreeSubset;
-    if (!missingEdgeEndVertexIdentity.wireframe.edges.empty())
-        missingEdgeEndVertexIdentity.wireframe.edges.front()
-            .endVertexNodeIndex = -1;
-    DRW_AcisBodyProjection falseLoopCoedgeUseIndex = gapFreeSubset;
-    if (!falseLoopCoedgeUseIndex.wireframe.faces.empty()
-        && !falseLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            falseLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
-        if (!loop.coedgeUseNodeIndices.empty())
-            loop.coedgeUseNodeIndices.front() += 100;
-    }
-    DRW_AcisBodyProjection misalignedLoopCoedgeUseIndex = gapFreeSubset;
-    if (!misalignedLoopCoedgeUseIndex.wireframe.faces.empty()
-        && !misalignedLoopCoedgeUseIndex
-                .wireframe.faces.front().loops.empty()) {
-        auto& uses = misalignedLoopCoedgeUseIndex.wireframe.faces.front()
-                         .loops.front().coedgeUseNodeIndices;
-        if (!uses.empty())
-            uses.pop_back();
-    }
-    DRW_AcisBodyProjection loopCoedgeUseIndexWithoutObservation =
-        gapFreeSubset;
-    if (!loopCoedgeUseIndexWithoutObservation.wireframe.faces.empty()
-        && !loopCoedgeUseIndexWithoutObservation
-                .wireframe.faces.front().loops.empty())
-        loopCoedgeUseIndexWithoutObservation.wireframe.faces.front()
-            .loops.front().hasCoedgeUseIndexObservation = false;
-    DRW_AcisBodyProjection observedOpenLoopSubset = gapFreeSubset;
-    if (!observedOpenLoopSubset.wireframe.faces.empty()
-        && !observedOpenLoopSubset.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            observedOpenLoopSubset.wireframe.faces.front().loops.front();
-        loop.coedgeRingClosed = false;
-        loop.coedgeRingOpen = true;
-        if (!loop.coedgeNextNodeIndices.empty())
-            loop.coedgeNextNodeIndices.back() = -1;
-        if (!loop.coedgePreviousNodeIndices.empty())
-            loop.coedgePreviousNodeIndices.front() = -1;
-        if (!loop.coedgeNodeIndices.empty()) {
-            setProjectionGraphLinkTarget(
-                observedOpenLoopSubset, loop.coedgeNodeIndices.back(), 1u, -1);
-            setProjectionGraphLinkTarget(
-                observedOpenLoopSubset, loop.coedgeNodeIndices.front(), 2u, -1);
-        }
-    }
-    DRW_AcisBodyProjection inconsistentOpenLoopSubset = gapFreeSubset;
-    if (!inconsistentOpenLoopSubset.wireframe.faces.empty()
-        && !inconsistentOpenLoopSubset.wireframe.faces.front().loops.empty()) {
-        DRW_AcisFaceLoop& loop =
-            inconsistentOpenLoopSubset.wireframe.faces.front().loops.front();
-        loop.coedgeRingClosed = false;
-        loop.coedgeRingOpen = true;
-    }
-    DRW_AcisBodyProjection missingContainment = gapFreeSubset;
-    if (!missingContainment.wireframe.faces.empty()) {
-        DRW_AcisFace& face = missingContainment.wireframe.faces.front();
-        face.doubleSided = true;
-        face.hasContainment = false;
-    }
-    DRW_AcisBodyProjection zeroDirectionStraightCurve = gapFreeSubset;
-    bool zeroDirectionStraightCurveFound = false;
-    for (DRW_AcisEdge& edge : zeroDirectionStraightCurve.wireframe.edges) {
-        if (edge.nodeIndex >= 0) {
-            edge.hasCurve = true;
-            edge.curveType = DRW_AcisCurve::Straight;
-            edge.p1 = DRW_Coord(0.0, 0.0, 0.0);
-            zeroDirectionStraightCurveFound = true;
-            break;
-        }
-    }
-    t.expect(drw_acisProjectionCoverage(missingFaceSense)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingVertexPointIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingCurveNodeIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        missingEdgeStartVertexIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        missingEdgeEndVertexIdentity)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingCoedgeSense)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        inconsistentCoedgeOrientedEndpoint)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        inconsistentCoedgeEndpointChainObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        disconnectedCoedgeEndpointChain)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedCoedgeNext)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedCoedgePrevious)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedCoedgePartner)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(unclosedEdgePartnerRing)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedEdgePartnerRing)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(inconsistentEdgePartnerRing)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingEdgeUseIndex)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseEdgeUseIndexClaim)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        edgeUseIndexWithoutObservation)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteEdgeUseIndex)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        inconsistentEdgeUseIndexCompleteness)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        incompleteLoopCoedgeUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseLoopCoedgeUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        misalignedLoopCoedgeUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        loopCoedgeUseIndexWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteFaceLoopIndex)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseFaceLoopIndexClaim)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        faceLoopIndexWithoutObservation)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(unterminatedFaceLoopChain)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(cyclicFaceLoopChain)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseFaceLoopNextTarget)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        faceLoopChainWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteShellFaceUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseShellFaceUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        shellFaceChainWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingShellFaceRows)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedShellFaceNext)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        incompleteLumpShellUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseLumpShellUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(
-                        lumpShellChainWithoutObservation)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedLumpShellNext)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingBodyLumpRows)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(incompleteBodyLumpUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(falseBodyLumpUseIndex)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(misalignedBodyLumpNext)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(observedOpenLoopSubset)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
-                 && drw_acisProjectionCoverage(inconsistentOpenLoopSubset)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
-                 && drw_acisProjectionCoverage(missingContainment)
-                     == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS coverage marks missing face/coedge orientation, misaligned incidence rows, and conditional containment as gaps");
-    t.expect(zeroDirectionStraightCurveFound
-                 && drw_acisProjectionCoverage(zeroDirectionStraightCurve)
-                    == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
-             "ACIS rooted coverage classifies a degenerate straight-curve direction as a known gap");
+void verifyAcisAnalyticCoverageAndLinks(
+        TestContext& t, const SyntheticAcisBody& first,
+        const DRW_AcisBodyProjection& firstProjection,
+        const DRW_AcisBodyProjection& gapFreeSubset) {
     DRW_AcisBodyProjection missingEdgeStartObservation = gapFreeSubset;
     if (!missingEdgeStartObservation.wireframe.edges.empty())
         missingEdgeStartObservation.wireframe.edges.front().hasStart = false;
@@ -1077,6 +646,458 @@ void testAcisRootedProjectionGraphLinks(
     t.expect(bodyPointerLinks == 4u && retainedNullPointer
                  && retainedLumpPointer && retainedTransformPointer,
              "ACIS rooted graph links preserve pointer ordinals and null slots");
+}
+
+template <typename Next>
+void withAcisCoedgeCoverageControls(const SyntheticAcisBody& first,
+        const DRW_AcisBodyProjection& gapFreeSubset, const Next& next) {
+    DRW_AcisBodyProjection missingShellFaceRows = gapFreeSubset;
+    missingShellFaceRows.wireframe.shells.clear();
+    DRW_AcisBodyProjection missingFaceSense = gapFreeSubset;
+    if (!missingFaceSense.wireframe.faces.empty())
+        missingFaceSense.wireframe.faces.front().hasSense = false;
+    DRW_AcisBodyProjection missingCoedgeSense = gapFreeSubset;
+    if (!missingCoedgeSense.wireframe.faces.empty()
+        && !missingCoedgeSense.wireframe.faces.front().loops.empty()
+        && !missingCoedgeSense.wireframe.faces.front().loops.front()
+                .coedgeSenseFlags.empty())
+        missingCoedgeSense.wireframe.faces.front().loops.front()
+            .coedgeSenseFlags.front() = -1;
+    DRW_AcisBodyProjection inconsistentCoedgeOrientedEndpoint =
+        gapFreeSubset;
+    if (!inconsistentCoedgeOrientedEndpoint.wireframe.faces.empty()
+        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
+                .loops.empty()
+        && !inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
+                .loops.front().coedgeOrientedStartVertexNodeIndices.empty()) {
+        inconsistentCoedgeOrientedEndpoint.wireframe.faces.front()
+            .loops.front().coedgeOrientedStartVertexNodeIndices.front() += 1;
+    }
+    DRW_AcisBodyProjection inconsistentCoedgeEndpointChainObservation =
+        gapFreeSubset;
+    if (!inconsistentCoedgeEndpointChainObservation.wireframe.faces.empty()
+        && !inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
+                .loops.empty()) {
+        ++inconsistentCoedgeEndpointChainObservation.wireframe.faces.front()
+              .loops.front().coedgeEndpointDiscontinuityCount;
+    }
+    DRW_AcisBodyProjection disconnectedCoedgeEndpointChain = gapFreeSubset;
+    if (!disconnectedCoedgeEndpointChain.wireframe.faces.empty()
+        && !disconnectedCoedgeEndpointChain.wireframe.faces.front()
+                .loops.empty()
+        && !disconnectedCoedgeEndpointChain.wireframe.edges.empty()) {
+        DRW_AcisFaceLoop& loop = disconnectedCoedgeEndpointChain.wireframe
+                                     .faces.front().loops.front();
+        loop.coedgeEdgeEndVertexNodeIndices.front() = first.vertex1;
+        loop.coedgeOrientedEndVertexNodeIndices.front() = first.vertex1;
+        loop.coedgeEndpointChainContinuous = false;
+        loop.coedgeEndpointDiscontinuityCount = 1u;
+        loop.firstCoedgeEndpointDiscontinuityNodeIndex =
+            loop.coedgeNodeIndices.front();
+        disconnectedCoedgeEndpointChain.wireframe.edges.front()
+            .endVertexNodeIndex = first.vertex1;
+    }
+    next(missingShellFaceRows, missingFaceSense, missingCoedgeSense,
+         inconsistentCoedgeOrientedEndpoint, inconsistentCoedgeEndpointChainObservation,
+         disconnectedCoedgeEndpointChain);
+}
+
+void testAcisRootedProjectionGraphLinks(
+        TestContext& t, const AcisRootedBodyProjectionBaseState& base,
+        const AcisRootedProjectionCoverageState& state) {
+    const SyntheticAcisBody& first = base.first;
+    const DRW_AcisBodyProjection& firstProjection = base.projections.front();
+    const bool sourceLinkProjectionReady = state.projectionReady;
+    const DRW_AcisBodyProjection& noProjection = state.noProjection;
+    const DRW_AcisBodyProjection& gapFreeSubset = state.gapFreeSubset;
+    withAcisCoedgeCoverageControls(first, gapFreeSubset, [&](
+            const auto& missingShellFaceRows, const auto& missingFaceSense,
+            const auto& missingCoedgeSense, const auto& inconsistentCoedgeOrientedEndpoint,
+            const auto& inconsistentCoedgeEndpointChainObservation,
+            const auto& disconnectedCoedgeEndpointChain) {
+        DRW_AcisBodyProjection misalignedCoedgeNext = gapFreeSubset;
+        if (!misalignedCoedgeNext.wireframe.faces.empty()
+            && !misalignedCoedgeNext.wireframe.faces.front().loops.empty()) {
+            auto& next = misalignedCoedgeNext.wireframe.faces.front()
+                             .loops.front().coedgeNextNodeIndices;
+            if (!next.empty())
+                next.pop_back();
+        }
+        DRW_AcisBodyProjection misalignedCoedgePrevious = gapFreeSubset;
+        if (!misalignedCoedgePrevious.wireframe.faces.empty()
+            && !misalignedCoedgePrevious.wireframe.faces.front().loops.empty()) {
+            auto& previous = misalignedCoedgePrevious.wireframe.faces.front()
+                                 .loops.front().coedgePreviousNodeIndices;
+            if (!previous.empty())
+                previous.pop_back();
+        }
+        DRW_AcisBodyProjection misalignedCoedgePartner = gapFreeSubset;
+        if (!misalignedCoedgePartner.wireframe.faces.empty()
+            && !misalignedCoedgePartner.wireframe.faces.front().loops.empty()) {
+            auto& partner = misalignedCoedgePartner.wireframe.faces.front()
+                                .loops.front().coedgePartnerNodeIndices;
+            if (!partner.empty())
+                partner.pop_back();
+        }
+        DRW_AcisBodyProjection unclosedEdgePartnerRing = gapFreeSubset;
+        if (!unclosedEdgePartnerRing.wireframe.edges.empty())
+            unclosedEdgePartnerRing.wireframe.edges.front()
+                .coedgePartnerRingClosed = false;
+        DRW_AcisBodyProjection misalignedEdgePartnerRing = gapFreeSubset;
+        if (!misalignedEdgePartnerRing.wireframe.edges.empty()) {
+            auto& targets = misalignedEdgePartnerRing.wireframe.edges.front()
+                                .coedgePartnerRingNextNodeIndices;
+            if (!targets.empty())
+                targets.pop_back();
+        }
+        DRW_AcisBodyProjection inconsistentEdgePartnerRing = gapFreeSubset;
+        if (!inconsistentEdgePartnerRing.wireframe.edges.empty()) {
+            auto& targets = inconsistentEdgePartnerRing.wireframe.edges.front()
+                                .coedgePartnerRingNextNodeIndices;
+            if (!targets.empty())
+                targets.back() = -1;
+        }
+        DRW_AcisBodyProjection missingEdgeUseIndex = gapFreeSubset;
+        if (!missingEdgeUseIndex.wireframe.edges.empty())
+            missingEdgeUseIndex.wireframe.edges.front()
+                .coedgeEdgeUseNodeIndices.clear();
+        DRW_AcisBodyProjection falseEdgeUseIndexClaim = gapFreeSubset;
+        if (!falseEdgeUseIndexClaim.wireframe.edges.empty()) {
+            DRW_AcisEdge& edge = falseEdgeUseIndexClaim.wireframe.edges.front();
+            if (!edge.coedgeEdgeUseNodeIndices.empty())
+                edge.coedgeEdgeUseNodeIndices.front() += 100;
+        }
+        DRW_AcisBodyProjection edgeUseIndexWithoutObservation = gapFreeSubset;
+        if (!edgeUseIndexWithoutObservation.wireframe.edges.empty())
+            edgeUseIndexWithoutObservation.wireframe.edges.front()
+                .hasCoedgeEdgeUseIndexObservation = false;
+        DRW_AcisBodyProjection incompleteFaceLoopIndex = gapFreeSubset;
+        if (!incompleteFaceLoopIndex.wireframe.faces.empty()) {
+            DRW_AcisFace& face = incompleteFaceLoopIndex.wireframe.faces.front();
+            face.loopUseIndexCoversParsedLoops = false;
+            face.loopUseIndexUnclassifiedLoopCount = 1u;
+            face.firstUnclassifiedLoopOwnerNodeIndex = 123;
+        }
+        DRW_AcisBodyProjection falseFaceLoopIndexClaim = gapFreeSubset;
+        if (!falseFaceLoopIndexClaim.wireframe.faces.empty()) {
+            DRW_AcisFace& face = falseFaceLoopIndexClaim.wireframe.faces.front();
+            if (!face.loopUseNodeIndices.empty())
+                face.loopUseNodeIndices.front() += 100;
+        }
+        DRW_AcisBodyProjection faceLoopIndexWithoutObservation = gapFreeSubset;
+        if (!faceLoopIndexWithoutObservation.wireframe.faces.empty())
+            faceLoopIndexWithoutObservation.wireframe.faces.front()
+                .hasLoopUseIndexObservation = false;
+        DRW_AcisBodyProjection unterminatedFaceLoopChain = gapFreeSubset;
+        if (!unterminatedFaceLoopChain.wireframe.faces.empty())
+            unterminatedFaceLoopChain.wireframe.faces.front()
+                .loopChainNullTerminated = false;
+        DRW_AcisBodyProjection cyclicFaceLoopChain = gapFreeSubset;
+        if (!cyclicFaceLoopChain.wireframe.faces.empty()) {
+            DRW_AcisFace& face = cyclicFaceLoopChain.wireframe.faces.front();
+            face.loopChainNullTerminated = false;
+            face.loopChainCycleDetected = true;
+            face.firstRepeatedLoopChainNodeIndex = face.loops.front().nodeIndex;
+            if (!face.loopNextNodeIndices.empty())
+                face.loopNextNodeIndices.back() = face.loops.front().nodeIndex;
+        }
+        DRW_AcisBodyProjection falseFaceLoopNextTarget = gapFreeSubset;
+        if (!falseFaceLoopNextTarget.wireframe.faces.empty()) {
+            DRW_AcisFace& face = falseFaceLoopNextTarget.wireframe.faces.front();
+            if (!face.loopNextNodeIndices.empty())
+                face.loopNextNodeIndices.front() = 123;
+        }
+        DRW_AcisBodyProjection faceLoopChainWithoutObservation = gapFreeSubset;
+        if (!faceLoopChainWithoutObservation.wireframe.faces.empty())
+            faceLoopChainWithoutObservation.wireframe.faces.front()
+                .hasLoopChainObservation = false;
+        DRW_AcisBodyProjection incompleteShellFaceUseIndex = gapFreeSubset;
+        if (!incompleteShellFaceUseIndex.wireframe.shells.empty()) {
+            DRW_AcisShell& shell =
+                incompleteShellFaceUseIndex.wireframe.shells.front();
+            shell.faceUseIndexCoversParsedFaces = false;
+            shell.faceUseIndexUnclassifiedFaceCount = 1u;
+            shell.firstUnclassifiedFaceOwnerNodeIndex = 123;
+            shell.faceChainMatchesUseIndex = false;
+        }
+        DRW_AcisBodyProjection falseShellFaceUseIndex = gapFreeSubset;
+        if (!falseShellFaceUseIndex.wireframe.shells.empty()) {
+            DRW_AcisShell& shell = falseShellFaceUseIndex.wireframe.shells.front();
+            if (!shell.faceUseNodeIndices.empty())
+                shell.faceUseNodeIndices.front() += 100;
+        }
+        DRW_AcisBodyProjection shellFaceChainWithoutObservation = gapFreeSubset;
+        if (!shellFaceChainWithoutObservation.wireframe.shells.empty())
+            shellFaceChainWithoutObservation.wireframe.shells.front()
+                .hasFaceChainObservation = false;
+        DRW_AcisBodyProjection misalignedShellFaceNext = gapFreeSubset;
+        if (!misalignedShellFaceNext.wireframe.shells.empty()) {
+            auto& next = misalignedShellFaceNext.wireframe.shells.front()
+                             .faceNextNodeIndices;
+            if (!next.empty())
+                next.pop_back();
+        }
+        DRW_AcisBodyProjection incompleteLumpShellUseIndex = gapFreeSubset;
+        if (!incompleteLumpShellUseIndex.wireframe.lumps.empty()) {
+            DRW_AcisLump& lump =
+                incompleteLumpShellUseIndex.wireframe.lumps.front();
+            lump.shellUseIndexCoversParsedShells = false;
+            lump.shellUseIndexUnclassifiedShellCount = 1u;
+            lump.firstUnclassifiedShellOwnerNodeIndex = 123;
+            lump.shellChainMatchesUseIndex = false;
+        }
+        DRW_AcisBodyProjection falseLumpShellUseIndex = gapFreeSubset;
+        if (!falseLumpShellUseIndex.wireframe.lumps.empty()) {
+            DRW_AcisLump& lump = falseLumpShellUseIndex.wireframe.lumps.front();
+            if (!lump.shellUseNodeIndices.empty())
+                lump.shellUseNodeIndices.front() += 100;
+        }
+        DRW_AcisBodyProjection lumpShellChainWithoutObservation = gapFreeSubset;
+        if (!lumpShellChainWithoutObservation.wireframe.lumps.empty())
+            lumpShellChainWithoutObservation.wireframe.lumps.front()
+                .hasShellChainObservation = false;
+        DRW_AcisBodyProjection misalignedLumpShellNext = gapFreeSubset;
+        if (!misalignedLumpShellNext.wireframe.lumps.empty()) {
+            auto& next = misalignedLumpShellNext.wireframe.lumps.front()
+                             .shellNextNodeIndices;
+            if (!next.empty())
+                next.pop_back();
+        }
+        DRW_AcisBodyProjection missingBodyLumpRows = gapFreeSubset;
+        missingBodyLumpRows.hasLumpChainObservation = false;
+        DRW_AcisBodyProjection incompleteBodyLumpUseIndex = gapFreeSubset;
+        incompleteBodyLumpUseIndex.lumpUseIndexCoversParsedLumps = false;
+        incompleteBodyLumpUseIndex.lumpUseIndexUnclassifiedLumpCount = 1u;
+        incompleteBodyLumpUseIndex.firstUnclassifiedLumpOwnerNodeIndex = 123;
+        incompleteBodyLumpUseIndex.lumpChainMatchesUseIndex = false;
+        DRW_AcisBodyProjection falseBodyLumpUseIndex = gapFreeSubset;
+        if (!falseBodyLumpUseIndex.lumpUseNodeIndices.empty())
+            falseBodyLumpUseIndex.lumpUseNodeIndices.front() += 100;
+        DRW_AcisBodyProjection misalignedBodyLumpNext = gapFreeSubset;
+        if (!misalignedBodyLumpNext.lumpNextNodeIndices.empty())
+            misalignedBodyLumpNext.lumpNextNodeIndices.pop_back();
+        DRW_AcisBodyProjection incompleteEdgeUseIndex = gapFreeSubset;
+        if (!incompleteEdgeUseIndex.wireframe.edges.empty()) {
+            DRW_AcisEdge& edge = incompleteEdgeUseIndex.wireframe.edges.front();
+            edge.coedgeEdgeUseIndexCoversParsedCoedges = false;
+            edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
+            edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
+        }
+        DRW_AcisBodyProjection inconsistentEdgeUseIndexCompleteness = gapFreeSubset;
+        if (!inconsistentEdgeUseIndexCompleteness.wireframe.edges.empty()) {
+            DRW_AcisEdge& edge =
+                inconsistentEdgeUseIndexCompleteness.wireframe.edges.front();
+            edge.coedgeEdgeUseIndexCoversParsedCoedges = true;
+            edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount = 1u;
+            edge.firstUnclassifiedCoedgeEdgeUseNodeIndex = 123;
+        }
+        DRW_AcisBodyProjection incompleteLoopCoedgeUseIndex = gapFreeSubset;
+        if (!incompleteLoopCoedgeUseIndex.wireframe.faces.empty()
+            && !incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
+            DRW_AcisFaceLoop& loop =
+                incompleteLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
+            loop.coedgeUseIndexCoversParsedCoedges = false;
+            loop.coedgeUseIndexUnclassifiedCoedgeCount = 1u;
+            loop.firstUnclassifiedCoedgeOwnerNodeIndex = 123;
+            loop.coedgeChainMatchesUseIndex = false;
+        }
+        DRW_AcisBodyProjection missingVertexPointIdentity = gapFreeSubset;
+        if (!missingVertexPointIdentity.wireframe.vertices.empty())
+            missingVertexPointIdentity.wireframe.vertices.front().pointNodeIndex = -1;
+        DRW_AcisBodyProjection missingCurveNodeIdentity = gapFreeSubset;
+        if (!missingCurveNodeIdentity.wireframe.edges.empty())
+            missingCurveNodeIdentity.wireframe.edges.front().curveNodeIndex = -1;
+        DRW_AcisBodyProjection missingEdgeStartVertexIdentity = gapFreeSubset;
+        if (!missingEdgeStartVertexIdentity.wireframe.edges.empty())
+            missingEdgeStartVertexIdentity.wireframe.edges.front()
+                .startVertexNodeIndex = -1;
+        DRW_AcisBodyProjection missingEdgeEndVertexIdentity = gapFreeSubset;
+        if (!missingEdgeEndVertexIdentity.wireframe.edges.empty())
+            missingEdgeEndVertexIdentity.wireframe.edges.front()
+                .endVertexNodeIndex = -1;
+        DRW_AcisBodyProjection falseLoopCoedgeUseIndex = gapFreeSubset;
+        if (!falseLoopCoedgeUseIndex.wireframe.faces.empty()
+            && !falseLoopCoedgeUseIndex.wireframe.faces.front().loops.empty()) {
+            DRW_AcisFaceLoop& loop =
+                falseLoopCoedgeUseIndex.wireframe.faces.front().loops.front();
+            if (!loop.coedgeUseNodeIndices.empty())
+                loop.coedgeUseNodeIndices.front() += 100;
+        }
+        DRW_AcisBodyProjection misalignedLoopCoedgeUseIndex = gapFreeSubset;
+        if (!misalignedLoopCoedgeUseIndex.wireframe.faces.empty()
+            && !misalignedLoopCoedgeUseIndex
+                    .wireframe.faces.front().loops.empty()) {
+            auto& uses = misalignedLoopCoedgeUseIndex.wireframe.faces.front()
+                             .loops.front().coedgeUseNodeIndices;
+            if (!uses.empty())
+                uses.pop_back();
+        }
+        DRW_AcisBodyProjection loopCoedgeUseIndexWithoutObservation =
+            gapFreeSubset;
+        if (!loopCoedgeUseIndexWithoutObservation.wireframe.faces.empty()
+            && !loopCoedgeUseIndexWithoutObservation
+                    .wireframe.faces.front().loops.empty())
+            loopCoedgeUseIndexWithoutObservation.wireframe.faces.front()
+                .loops.front().hasCoedgeUseIndexObservation = false;
+        DRW_AcisBodyProjection observedOpenLoopSubset = gapFreeSubset;
+        if (!observedOpenLoopSubset.wireframe.faces.empty()
+            && !observedOpenLoopSubset.wireframe.faces.front().loops.empty()) {
+            DRW_AcisFaceLoop& loop =
+                observedOpenLoopSubset.wireframe.faces.front().loops.front();
+            loop.coedgeRingClosed = false;
+            loop.coedgeRingOpen = true;
+            if (!loop.coedgeNextNodeIndices.empty())
+                loop.coedgeNextNodeIndices.back() = -1;
+            if (!loop.coedgePreviousNodeIndices.empty())
+                loop.coedgePreviousNodeIndices.front() = -1;
+            if (!loop.coedgeNodeIndices.empty()) {
+                setProjectionGraphLinkTarget(
+                    observedOpenLoopSubset, loop.coedgeNodeIndices.back(), 1u, -1);
+                setProjectionGraphLinkTarget(
+                    observedOpenLoopSubset, loop.coedgeNodeIndices.front(), 2u, -1);
+            }
+        }
+        DRW_AcisBodyProjection inconsistentOpenLoopSubset = gapFreeSubset;
+        if (!inconsistentOpenLoopSubset.wireframe.faces.empty()
+            && !inconsistentOpenLoopSubset.wireframe.faces.front().loops.empty()) {
+            DRW_AcisFaceLoop& loop =
+                inconsistentOpenLoopSubset.wireframe.faces.front().loops.front();
+            loop.coedgeRingClosed = false;
+            loop.coedgeRingOpen = true;
+        }
+        DRW_AcisBodyProjection missingContainment = gapFreeSubset;
+        if (!missingContainment.wireframe.faces.empty()) {
+            DRW_AcisFace& face = missingContainment.wireframe.faces.front();
+            face.doubleSided = true;
+            face.hasContainment = false;
+        }
+        DRW_AcisBodyProjection zeroDirectionStraightCurve = gapFreeSubset;
+        bool zeroDirectionStraightCurveFound = false;
+        for (DRW_AcisEdge& edge : zeroDirectionStraightCurve.wireframe.edges) {
+            if (edge.nodeIndex >= 0) {
+                edge.hasCurve = true;
+                edge.curveType = DRW_AcisCurve::Straight;
+                edge.p1 = DRW_Coord(0.0, 0.0, 0.0);
+                zeroDirectionStraightCurveFound = true;
+                break;
+            }
+        }
+        t.expect(drw_acisProjectionCoverage(missingFaceSense)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingVertexPointIdentity)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingCurveNodeIdentity)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            missingEdgeStartVertexIdentity)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            missingEdgeEndVertexIdentity)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingCoedgeSense)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            inconsistentCoedgeOrientedEndpoint)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            inconsistentCoedgeEndpointChainObservation)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            disconnectedCoedgeEndpointChain)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedCoedgeNext)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedCoedgePrevious)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedCoedgePartner)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(unclosedEdgePartnerRing)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedEdgePartnerRing)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(inconsistentEdgePartnerRing)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingEdgeUseIndex)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseEdgeUseIndexClaim)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            edgeUseIndexWithoutObservation)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(incompleteEdgeUseIndex)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            inconsistentEdgeUseIndexCompleteness)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            incompleteLoopCoedgeUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseLoopCoedgeUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            misalignedLoopCoedgeUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            loopCoedgeUseIndexWithoutObservation)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(incompleteFaceLoopIndex)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseFaceLoopIndexClaim)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            faceLoopIndexWithoutObservation)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(unterminatedFaceLoopChain)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(cyclicFaceLoopChain)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseFaceLoopNextTarget)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            faceLoopChainWithoutObservation)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(incompleteShellFaceUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseShellFaceUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            shellFaceChainWithoutObservation)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingShellFaceRows)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedShellFaceNext)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            incompleteLumpShellUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseLumpShellUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(
+                            lumpShellChainWithoutObservation)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedLumpShellNext)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingBodyLumpRows)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(incompleteBodyLumpUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(falseBodyLumpUseIndex)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(misalignedBodyLumpNext)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(observedOpenLoopSubset)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps
+                     && drw_acisProjectionCoverage(inconsistentOpenLoopSubset)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
+                     && drw_acisProjectionCoverage(missingContainment)
+                         == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+                 "ACIS coverage marks missing face/coedge orientation, misaligned incidence rows, and conditional containment as gaps");
+        t.expect(zeroDirectionStraightCurveFound
+                     && drw_acisProjectionCoverage(zeroDirectionStraightCurve)
+                        == DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps,
+                 "ACIS rooted coverage classifies a degenerate straight-curve direction as a known gap");
+        verifyAcisAnalyticCoverageAndLinks(t, first, firstProjection, gapFreeSubset);
+    });
 }
 
 void testAcisRootedBodyProjectionTransforms(
