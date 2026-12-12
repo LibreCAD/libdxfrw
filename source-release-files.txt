@@ -275,6 +275,7 @@ metrics/p5-one-shot-allocation-dedup-traceability.md
 metrics/p5-original-table-allocation-dedup-traceability.md
 metrics/p5-persistent-objects-allocation-dedup-traceability.md
 metrics/p5-polyline-membership-dedup-traceability.md
+metrics/p5-solid-trace-frame-fixture-traceability.md
 metrics/p5-standard-dwg-output-inspection-split-validation.md
 metrics/p5-table-allocation-io-extended-traceability.md
 metrics/p5-table-allocation-io-fixture-traceability.md
@@ -1310,6 +1311,7 @@ tests/support/dwg_polyline_eed_test_access.h
 tests/support/dwg_polyline_exception_adapter.h
 tests/support/dwg_polyline_group_controls.h
 tests/support/dwg_polyline_group_reader.h
+tests/support/dwg_solid_trace_frame_fixture.inc
 tests/support/dwg_source_verifiers.cpp
 tests/support/dwg_source_verifiers.h
 tests/support/dwg_unsigned_count_bitlong_patch_fixture.h
