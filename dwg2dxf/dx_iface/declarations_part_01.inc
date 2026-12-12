@@ -647,6 +647,14 @@
     using OpaqueDwgOutputKey = std::pair<std::uint64_t, std::uint32_t>;
     std::set<OpaqueDwgOutputKey>
         m_pendingOpaqueDwgOutputQualificationFrameIdentities;
+    bool prepareImportAttempt(dx_data* fData);
+    void initializeImportReceipts(dx_data* fData);
+    static void finishVisualStyleImport(dx_data* fData, bool success);
+    static void finishNamedResourceImport(dx_data* fData, bool success);
+    static void finishMaterialImport(dx_data* fData, bool success);
+    static void finishModelDocViewStyleImport(dx_data* fData, bool success);
+    static void finishDictionaryDefaultImport(dx_data* fData, bool success);
+    static void finishFieldCarrierImport(dx_data* fData, bool success);
     bool inspectRasterOutput(const dxfRW::DxfObjectsWriteView& view) noexcept;
     bool inspectRasterImageEdges(const dxfRW::DxfObjectsWriteView& view, std::string_view section) noexcept;
     bool inspectDwgOle2FrameOutput(

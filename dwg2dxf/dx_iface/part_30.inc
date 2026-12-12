@@ -981,8 +981,7 @@ bool validateNamedObjectRootForExport(const dx_data& data,
 
 } // namespace
 
-bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
-                          DRW::DxfCodePagePolicy codePagePolicy){
+bool dx_iface::prepareImportAttempt(dx_data* fData) {
     m_pendingMLinePreview = {};
     m_mlinePreviewFailed = false;
     m_previewFailedEntity = m_previewFailedStyle = 0u;
@@ -1110,11 +1109,10 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
         fData->m_classEvidenceFailure.state = ClassEvidenceState::ContextMismatch;
         return false;
     }
-    const DRW::Version previousSourceVersion = fData->sourceVersion;
-    const std::size_t groupBegin = fData->groups.size();
-    const StandardDwgObjectImportRange standardObjectRange{
-        fData->dictionaries.size(), groupBegin, fData->xRecords.size(),
-        fData->appIds.size(), fData->layers.size()};
+    return true;
+}
+
+void dx_iface::initializeImportReceipts(dx_data* fData) {
     ++fData->importGeneration;
     fData->m_dwgOle2FrameSources.clear();
     fData->m_dwgOle2FrameSourceRetainedBytes = 0u;
@@ -1266,6 +1264,125 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
     fData->m_ac1024HeaderMaterialBaseline.reset();
     fData->m_ac1024HeaderMaterialGeneration = 0u;
     fData->m_ac1024HeaderMaterialDuplicate = false;
+}
+
+void dx_iface::finishVisualStyleImport(dx_data* fData, bool success) {
+    dx_visualStyleImportReceipt& receipt = fData->visualStyleImport;
+    receipt.sourceFormat = fData->sourceFormat;
+    receipt.sourceVersion = fData->sourceVersion;
+    receipt.visualStyleEnd = fData->visualStyles.size();
+    receipt.rawVisualStyleEnd = fData->rawVisualStyleObjects.size();
+    receipt.typedRetainedRecords =
+        fData->visualStyleTypedRetainedRecords;
+    receipt.typedRetainedBytes =
+        fData->visualStyleTypedRetainedBytes;
+    receipt.successful = success && !fData->rawVisualStyleCaptureFailed
+        && !fData->visualStyleTypedCaptureFailed
+        && !receipt.captureFailed
+        && !receipt.resourceLimitExceeded
+        && !receipt.typedCaptureFailed
+        && !receipt.typedResourceLimitExceeded;
+}
+
+void dx_iface::finishNamedResourceImport(dx_data* fData, bool success) {
+    dx_namedResourceImportReceipt& receipt = fData->namedResourceImport;
+    receipt.sourceFormat = fData->sourceFormat;
+    receipt.sourceVersion = fData->sourceVersion;
+    receipt.scaleRange.end = fData->scales.size();
+    receipt.dictionaryVarRange.end = fData->dictionaryVars.size();
+    receipt.mLineStyleRange.end = fData->mLineStyles.size();
+    receipt.mLeaderStyleRange.end = fData->mLeaderStyles.size();
+    receipt.rawRange.end = fData->rawNamedResourceObjects.size();
+    receipt.typedRetainedRecords = fData->namedResourceTypedRetainedRecords;
+    receipt.typedRetainedBytes = fData->namedResourceTypedRetainedBytes;
+    receipt.typedResourceLimitExceeded =
+        fData->namedResourceTypedResourceLimitExceeded;
+    receipt.typedCaptureFailed = fData->namedResourceTypedCaptureFailed;
+    receipt.successful = success && !fData->mLineStyleCaptureFailed
+        && !fData->namedResourceTypedCaptureFailed
+        && !fData->namedResourceTypedResourceLimitExceeded
+        && !fData->rawNamedResourceCaptureFailed
+        && !receipt.captureFailed && !receipt.resourceLimitExceeded;
+}
+
+void dx_iface::finishMaterialImport(dx_data* fData, bool success) {
+    dx_materialImportReceipt& receipt = fData->materialImport;
+    receipt.sourceFormat = fData->sourceFormat;
+    receipt.sourceVersion = fData->sourceVersion;
+    receipt.typedRange.end = fData->materials.size();
+    receipt.rawRange.end = fData->rawMaterialObjects.size();
+    receipt.captureFailed = receipt.captureFailed
+        || fData->materialCaptureFailed;
+    receipt.successful = success && !fData->materialCaptureFailed;
+}
+
+void dx_iface::finishModelDocViewStyleImport(dx_data* fData, bool success) {
+    dx_modelDocViewStyleImportReceipt& receipt =
+        fData->modelDocViewStyleImport;
+    receipt.sourceFormat = fData->sourceFormat;
+    receipt.sourceVersion = fData->sourceVersion;
+    receipt.detailRange.end = fData->detailViewStyles.size();
+    receipt.sectionRange.end = fData->sectionViewStyles.size();
+    receipt.rawDetailRange.end = fData->rawDetailViewStyles.size();
+    receipt.rawSectionRange.end = fData->rawSectionViewStyles.size();
+    receipt.dictionaryRange.end = fData->dictionaries.size();
+    receipt.typedCallbacks =
+        fData->modelDocViewStyleTypedRetainedRecords;
+    receipt.typedItemCount =
+        fData->modelDocViewStyleTypedRetainedItems;
+    receipt.typedRetainedBytes =
+        fData->modelDocViewStyleTypedRetainedBytes;
+    receipt.typedResourceLimitExceeded =
+        fData->modelDocViewStyleTypedResourceLimitExceeded;
+    receipt.typedCaptureFailed =
+        fData->modelDocViewStyleTypedCaptureFailed;
+    receipt.successful = success
+        && !fData->modelDocViewStyleTypedResourceLimitExceeded
+        && !fData->modelDocViewStyleTypedCaptureFailed;
+}
+
+void dx_iface::finishDictionaryDefaultImport(dx_data* fData, bool success) {
+    dx_dictionaryDefaultImportReceipt& receipt =
+        fData->dictionaryDefaultImport;
+    receipt.sourceFormat = fData->sourceFormat;
+    receipt.sourceVersion = fData->sourceVersion;
+    receipt.dictionaryWithDefaultRange.end =
+        fData->dictionaryWithDefaults.size();
+    receipt.placeholderRange.end = fData->placeholders.size();
+    receipt.rawDictionaryWithDefaultRange.end =
+        fData->rawDictionaryWithDefaults.size();
+    receipt.rawPlaceholderRange.end = fData->rawPlaceholders.size();
+    receipt.successful = success && !receipt.captureFailed
+        && !receipt.resourceLimitExceeded
+        && !fData->dictionaryDefaultTypedCaptureFailed
+        && !fData->rawDictionaryDefaultCaptureFailed;
+}
+
+void dx_iface::finishFieldCarrierImport(dx_data* fData, bool success) {
+    dx_fieldCarrierImportReceipt& receipt = fData->fieldCarrierImport;
+    receipt.sourceFormat = fData->sourceFormat;
+    receipt.sourceVersion = fData->sourceVersion;
+    receipt.fieldRange.end = fData->fields.size();
+    receipt.fieldListRange.end = fData->fieldLists.size();
+    receipt.rawFieldRange.end = fData->rawFields.size();
+    receipt.rawFieldListRange.end = fData->rawFieldLists.size();
+    receipt.successful = success && !receipt.captureFailed
+        && !receipt.resourceLimitExceeded
+        && !receipt.typedCaptureFailed
+        && !receipt.typedResourceLimitExceeded
+        && !fData->fieldCarrierTypedCaptureFailed
+        && !fData->rawFieldCarrierCaptureFailed;
+}
+
+bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
+                          DRW::DxfCodePagePolicy codePagePolicy){
+    if (!prepareImportAttempt(fData)) return false;
+    const DRW::Version previousSourceVersion = fData->sourceVersion;
+    const std::size_t groupBegin = fData->groups.size();
+    const StandardDwgObjectImportRange standardObjectRange{
+        fData->dictionaries.size(), groupBegin, fData->xRecords.size(),
+        fData->appIds.size(), fData->layers.size()};
+    initializeImportReceipts(fData);
     unsigned int found = fileI.find_last_of(".");
     std::string fileExt = fileI.substr(found+1);
     std::transform(fileExt.begin(), fileExt.end(), fileExt.begin(),
@@ -1288,108 +1405,6 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
         dx_iface& owner;
         ~TableSourceReadScope() { owner.finishTableSourceRead(false); }
     } tableSourceScope{*this};
-    const auto finishVisualStyleImport = [fData](bool success) {
-        dx_visualStyleImportReceipt& receipt = fData->visualStyleImport;
-        receipt.sourceFormat = fData->sourceFormat;
-        receipt.sourceVersion = fData->sourceVersion;
-        receipt.visualStyleEnd = fData->visualStyles.size();
-        receipt.rawVisualStyleEnd = fData->rawVisualStyleObjects.size();
-        receipt.typedRetainedRecords =
-            fData->visualStyleTypedRetainedRecords;
-        receipt.typedRetainedBytes =
-            fData->visualStyleTypedRetainedBytes;
-        receipt.successful = success && !fData->rawVisualStyleCaptureFailed
-            && !fData->visualStyleTypedCaptureFailed
-            && !receipt.captureFailed
-            && !receipt.resourceLimitExceeded
-            && !receipt.typedCaptureFailed
-            && !receipt.typedResourceLimitExceeded;
-    };
-    const auto finishNamedResourceImport = [fData](bool success) {
-        dx_namedResourceImportReceipt& receipt = fData->namedResourceImport;
-        receipt.sourceFormat = fData->sourceFormat;
-        receipt.sourceVersion = fData->sourceVersion;
-        receipt.scaleRange.end = fData->scales.size();
-        receipt.dictionaryVarRange.end = fData->dictionaryVars.size();
-        receipt.mLineStyleRange.end = fData->mLineStyles.size();
-        receipt.mLeaderStyleRange.end = fData->mLeaderStyles.size();
-        receipt.rawRange.end = fData->rawNamedResourceObjects.size();
-        receipt.typedRetainedRecords = fData->namedResourceTypedRetainedRecords;
-        receipt.typedRetainedBytes = fData->namedResourceTypedRetainedBytes;
-        receipt.typedResourceLimitExceeded =
-            fData->namedResourceTypedResourceLimitExceeded;
-        receipt.typedCaptureFailed = fData->namedResourceTypedCaptureFailed;
-        receipt.successful = success && !fData->mLineStyleCaptureFailed
-            && !fData->namedResourceTypedCaptureFailed
-            && !fData->namedResourceTypedResourceLimitExceeded
-            && !fData->rawNamedResourceCaptureFailed
-            && !receipt.captureFailed && !receipt.resourceLimitExceeded;
-    };
-    const auto finishMaterialImport = [fData](bool success) {
-        dx_materialImportReceipt& receipt = fData->materialImport;
-        receipt.sourceFormat = fData->sourceFormat;
-        receipt.sourceVersion = fData->sourceVersion;
-        receipt.typedRange.end = fData->materials.size();
-        receipt.rawRange.end = fData->rawMaterialObjects.size();
-        receipt.captureFailed = receipt.captureFailed
-            || fData->materialCaptureFailed;
-        receipt.successful = success && !fData->materialCaptureFailed;
-    };
-    const auto finishModelDocViewStyleImport = [fData](bool success) {
-        dx_modelDocViewStyleImportReceipt& receipt =
-            fData->modelDocViewStyleImport;
-        receipt.sourceFormat = fData->sourceFormat;
-        receipt.sourceVersion = fData->sourceVersion;
-        receipt.detailRange.end = fData->detailViewStyles.size();
-        receipt.sectionRange.end = fData->sectionViewStyles.size();
-        receipt.rawDetailRange.end = fData->rawDetailViewStyles.size();
-        receipt.rawSectionRange.end = fData->rawSectionViewStyles.size();
-        receipt.dictionaryRange.end = fData->dictionaries.size();
-        receipt.typedCallbacks =
-            fData->modelDocViewStyleTypedRetainedRecords;
-        receipt.typedItemCount =
-            fData->modelDocViewStyleTypedRetainedItems;
-        receipt.typedRetainedBytes =
-            fData->modelDocViewStyleTypedRetainedBytes;
-        receipt.typedResourceLimitExceeded =
-            fData->modelDocViewStyleTypedResourceLimitExceeded;
-        receipt.typedCaptureFailed =
-            fData->modelDocViewStyleTypedCaptureFailed;
-        receipt.successful = success
-            && !fData->modelDocViewStyleTypedResourceLimitExceeded
-            && !fData->modelDocViewStyleTypedCaptureFailed;
-    };
-    const auto finishDictionaryDefaultImport = [fData](bool success) {
-        dx_dictionaryDefaultImportReceipt& receipt =
-            fData->dictionaryDefaultImport;
-        receipt.sourceFormat = fData->sourceFormat;
-        receipt.sourceVersion = fData->sourceVersion;
-        receipt.dictionaryWithDefaultRange.end =
-            fData->dictionaryWithDefaults.size();
-        receipt.placeholderRange.end = fData->placeholders.size();
-        receipt.rawDictionaryWithDefaultRange.end =
-            fData->rawDictionaryWithDefaults.size();
-        receipt.rawPlaceholderRange.end = fData->rawPlaceholders.size();
-        receipt.successful = success && !receipt.captureFailed
-            && !receipt.resourceLimitExceeded
-            && !fData->dictionaryDefaultTypedCaptureFailed
-            && !fData->rawDictionaryDefaultCaptureFailed;
-    };
-    const auto finishFieldCarrierImport = [fData](bool success) {
-        dx_fieldCarrierImportReceipt& receipt = fData->fieldCarrierImport;
-        receipt.sourceFormat = fData->sourceFormat;
-        receipt.sourceVersion = fData->sourceVersion;
-        receipt.fieldRange.end = fData->fields.size();
-        receipt.fieldListRange.end = fData->fieldLists.size();
-        receipt.rawFieldRange.end = fData->rawFields.size();
-        receipt.rawFieldListRange.end = fData->rawFieldLists.size();
-        receipt.successful = success && !receipt.captureFailed
-            && !receipt.resourceLimitExceeded
-            && !receipt.typedCaptureFailed
-            && !receipt.typedResourceLimitExceeded
-            && !fData->fieldCarrierTypedCaptureFailed
-            && !fData->rawFieldCarrierCaptureFailed;
-    };
     const auto finishSpatialFilterImport = [fData](bool success) {
         completeSpatialFilterImportReceipt(*fData, success);
     };
@@ -1462,12 +1477,12 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
             if (fData->groups.size() != groupBegin)
                 fData->groupNameResolutionFailed = true;
             snapshotDxfReadOutcome(*fData, dxf);
-            finishVisualStyleImport(false);
-            finishNamedResourceImport(false);
-            finishMaterialImport(false);
-            finishModelDocViewStyleImport(false);
-            finishDictionaryDefaultImport(false);
-            finishFieldCarrierImport(false);
+            finishVisualStyleImport(fData, false);
+            finishNamedResourceImport(fData, false);
+            finishMaterialImport(fData, false);
+            finishModelDocViewStyleImport(fData, false);
+            finishDictionaryDefaultImport(fData, false);
+            finishFieldCarrierImport(fData, false);
             finishSpatialFilterImport(false);
             completeAssociativeDxfImportReceipt(*fData, false);
             // Keep the legacy caller-visible version on exceptional unwind;
@@ -1534,12 +1549,12 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
         if (success && !resolveGroupNames(*fData, groupBegin))
             fData->groupNameResolutionFailed = true;
         fData->modelDocViewStyleImport.nameAssociationsResolved = success;
-        finishVisualStyleImport(success);
-        finishNamedResourceImport(success);
-        finishMaterialImport(success);
-        finishModelDocViewStyleImport(success);
-        finishDictionaryDefaultImport(success);
-        finishFieldCarrierImport(success);
+        finishVisualStyleImport(fData, success);
+        finishNamedResourceImport(fData, success);
+        finishMaterialImport(fData, success);
+        finishModelDocViewStyleImport(fData, success);
+        finishDictionaryDefaultImport(fData, success);
+        finishFieldCarrierImport(fData, success);
         finishSpatialFilterImport(success);
         completeAssociativeDxfImportReceipt(*fData, success);
         fData->acdsHistoryDxfImport.successful = success;
@@ -1674,12 +1689,12 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
         finishAerialMaterialAppIdSource(
             success && dwg.getError() == DRW::BAD_NONE);
         finishVerifiedXRecordSource(success && dwg.getError() == DRW::BAD_NONE);
-        finishVisualStyleImport(success);
-        finishNamedResourceImport(success);
-        finishMaterialImport(success);
-        finishModelDocViewStyleImport(success);
-        finishDictionaryDefaultImport(success);
-        finishFieldCarrierImport(success);
+        finishVisualStyleImport(fData, success);
+        finishNamedResourceImport(fData, success);
+        finishMaterialImport(fData, success);
+        finishModelDocViewStyleImport(fData, success);
+        finishDictionaryDefaultImport(fData, success);
+        finishFieldCarrierImport(fData, success);
         finishSpatialFilterImport(success);
         completeAssociativeDwgImportReceipt(*fData, success);
         if (success && dwg.getError() == DRW::BAD_NONE) {
@@ -1713,12 +1728,12 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
             reportDwgReadOutcome(std::cerr, fData->dwgReadOutcome);
         return success;
     }
-    finishVisualStyleImport(false);
-    finishNamedResourceImport(false);
-    finishMaterialImport(false);
-    finishModelDocViewStyleImport(false);
-    finishDictionaryDefaultImport(false);
-    finishFieldCarrierImport(false);
+    finishVisualStyleImport(fData, false);
+    finishNamedResourceImport(fData, false);
+    finishMaterialImport(fData, false);
+    finishModelDocViewStyleImport(fData, false);
+    finishDictionaryDefaultImport(fData, false);
+    finishFieldCarrierImport(fData, false);
     finishSpatialFilterImport(false);
     std::cout << "file extension can be dxf or dwg" << std::endl;
     return false;
