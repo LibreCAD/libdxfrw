@@ -877,6 +877,14 @@
         const std::unordered_map<std::uint32_t,
             const DRW_AcDbPlaceholder*>& placeholders,
         Reject&& reject);
+    template<typename GraphFrame, typename Reject>
+    bool validateExtensionGraphRenderingSource(
+        dx_data* data, const GraphFrame& frame, const DRW_TableEntry& entry,
+        Reject&& reject);
+    template<typename GraphFrame, typename Reject>
+    bool validateExtensionGraphMaterialColorSource(
+        dx_data* data, const GraphFrame& frame, const DRW_TableEntry& entry,
+        Reject&& reject);
     template<typename GraphFrame, typename GraphState, typename Reject, typename ExamineEdge, typename PreflightEdgeCandidateCount, typename ExamineXRecordPayloadSlot>
     bool processExtensionGraphEnterPhase(
         dx_data* data,

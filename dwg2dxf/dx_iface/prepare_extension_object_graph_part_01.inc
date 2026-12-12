@@ -1,4 +1,242 @@
 
+template<typename GraphFrame, typename Reject>
+bool dx_iface::validateExtensionGraphRenderingSource(
+        dx_data* data, const GraphFrame& frame, const DRW_TableEntry& entry,
+        Reject&& reject) {
+    if (frame.plotSettings != nullptr) {
+        const bool dxfSource =
+            data->sourceFormat == dx_source_format::DXF;
+        // DWG PLOTSETTINGS has a complete typed field reader
+        // and writer, but the graph currently proves only the
+        // no-reference shade modes for that source profile.
+        // Keep VisualStyle/RenderSettings references on the
+        // separately qualified DXF raw-carrier paths.
+        const bool typedDwgSource =
+            data->sourceFormat == dx_source_format::DWG
+            && data->sourceVersion >= DRW::AC1015
+            && data->sourceVersion <= DRW::AC1027
+            && frame.plotSettings->shadePlotMode >= 0
+            && frame.plotSettings->shadePlotMode <= 3
+            && frame.plotSettings->shadePlotHandle.ref == 0;
+        if ((!dxfSource && !typedDwgSource)
+            || frame.plotSettings->parentHandle
+                != entry.parentHandle
+            || frame.plotSettings->shadePlotMode < 0
+            || frame.plotSettings->shadePlotMode > 5
+            || (frame.plotSettings->shadePlotMode == 4
+                ? frame.plotSettings->shadePlotHandle.ref == 0
+                : frame.plotSettings->shadePlotMode == 5
+                    ? frame.plotSettings->shadePlotHandle.ref == 0
+                    : frame.plotSettings->shadePlotHandle.ref != 0))
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "standalone PLOTSETTINGS source profile or "
+                "shade mode/reference pair is unsupported");
+    } else if (frame.rasterVariables != nullptr) {
+        const DRW_RasterVariables& variables =
+            *frame.rasterVariables;
+        const bool exactDirectNodReactor =
+            data->sourceFormat == dx_source_format::DWG
+            && (data->sourceVersion == DRW::AC1018
+                || data->sourceVersion == DRW::AC1021
+                || data->sourceVersion == DRW::AC1024
+                || data->sourceVersion == DRW::AC1027
+                || data->sourceVersion == DRW::AC1032)
+            && data->hasNamedObjectDictionary
+            && variables.parentHandle
+                == data->namedObjectDictionary.handle
+            && variables.reactorCount() == 1
+            && variables.reactorHandles.size() == 1u
+            && variables.reactorHandles.front()
+                == data->namedObjectDictionary.handle;
+        const bool exactDxfDirectNodReactor =
+            data->sourceFormat == dx_source_format::DXF
+            && data->hasNamedObjectDictionary
+            && variables.parentHandle
+                == data->namedObjectDictionary.handle
+            && (variables.reactorHandles.empty()
+                || variables.reactorHandles
+                    == std::vector<std::uint32_t>{
+                        data->namedObjectDictionary.handle});
+        const auto dxfSource = data->dxfRasterVariables.find(
+            {data->importGeneration, frame.handle});
+        const bool validDxfRasterVariables =
+            exactDxfDirectNodReactor
+            && dxfSource != data->dxfRasterVariables.end()
+            && dxfSource->second.handle == frame.handle
+            && variables.xDictHandle == 0u;
+        if (data->sourceFormat == dx_source_format::DXF) {
+            if (!validDxfRasterVariables)
+                return reject(ExtensionGraphFailure::InvalidGraph,
+                    "DXF RASTERVARIABLES is not the exact typed NOD-owned source record");
+        } else if (data->sourceFormat != dx_source_format::DWG
+            || (data->sourceVersion != DRW::AC1018
+                && data->sourceVersion != DRW::AC1021
+                && data->sourceVersion != DRW::AC1024
+                && data->sourceVersion != DRW::AC1027
+                && data->sourceVersion != DRW::AC1032)
+            || variables.parentHandle != entry.parentHandle
+            || ((!variables.reactorHandles.empty()
+                    || variables.reactorCount() != 0)
+                && !exactDirectNodReactor)
+            || ((data->sourceVersion == DRW::AC1018
+                 || data->sourceVersion == DRW::AC1024
+                 || data->sourceVersion == DRW::AC1032)
+                && (!exactDirectNodReactor
+                    || variables.extensionDictionaryFlag() != 1u
+                    || (variables.m_imageFrame != 0
+                        && ((data->sourceVersion != DRW::AC1018 && data->sourceVersion != DRW::AC1024 && data->sourceVersion != DRW::AC1032)
+                            || variables.m_imageFrame != 1))
+                    || variables.m_imageQuality != 1
+                    || variables.m_units != 3))
+            || variables.xDictHandle != 0u
+            || variables.extensionDictionaryFlag() > 1u
+            || variables.hasDataStorageBinaryData()
+            || !variables.appData.empty()
+            || !variables.extData.empty())
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "RASTERVARIABLES is outside the bounded DWG owner profile");
+    } else if (frame.wipeoutVariables != nullptr) {
+        const DRW_WipeoutVariables& variables =
+            *frame.wipeoutVariables;
+        const bool directNod = data->hasNamedObjectDictionary
+            && variables.parentHandle == data->namedObjectDictionary.handle
+            && variables.reactorCount() == 1
+            && variables.reactorHandles.size() == 1u
+            && variables.reactorHandles.front() == variables.parentHandle
+            && variables.extensionDictionaryFlag() == 1u
+            && (variables.m_displayFrame == 0u
+                || ((data->sourceVersion == DRW::AC1018
+                     || data->sourceVersion == DRW::AC1024
+                     || data->sourceVersion == DRW::AC1027
+                     || data->sourceVersion == DRW::AC1032)
+                    && variables.m_displayFrame == 1u));
+        const bool nested = variables.reactorCount() == 0
+            && variables.reactorHandles.empty()
+            && variables.extensionDictionaryFlag() == 0u;
+        if (data->sourceFormat != dx_source_format::DWG
+            || (data->sourceVersion != DRW::AC1027
+                && !((data->sourceVersion == DRW::AC1018
+                      || data->sourceVersion == DRW::AC1021
+                      || data->sourceVersion == DRW::AC1024
+                      || data->sourceVersion == DRW::AC1032) && directNod))
+            || variables.parentHandle != entry.parentHandle
+            || variables.m_displayFrame > 1u
+            || (!directNod && !nested)
+            || variables.xDictHandle != 0u
+            || variables.hasDataStorageBinaryData()
+            || !variables.appData.empty()
+            || !variables.extData.empty())
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "WIPEOUTVARIABLES is outside the bounded AC1018/AC1021/AC1024/AC1027/AC1032 dictionary-owned profile");
+    } else if (frame.sunStudy != nullptr) {
+        if (!data->hasBoundDxfSunStudyGraph())
+            return reject(ExtensionGraphFailure::InvalidGraph, "SUNSTUDY source graph changed");
+    }
+    return true;
+}
+
+template<typename GraphFrame, typename Reject>
+bool dx_iface::validateExtensionGraphMaterialColorSource(
+        dx_data* data, const GraphFrame& frame, const DRW_TableEntry& entry,
+        Reject&& reject) {
+    if (frame.material != nullptr) {
+        if (data->sourceFormat == dx_source_format::DWG) {
+            if ((data->sourceVersion != DRW::AC1021
+                    && data->sourceVersion != DRW::AC1024
+                    && data->sourceVersion != DRW::AC1027)
+                || frame.material->parentHandle
+                    != entry.parentHandle
+                || !frame.material->hasDwgRawData()
+                || frame.material->dwgRawDataVersion()
+                    != data->sourceVersion
+                || !frame.material
+                       ->hasCompleteDwgSemanticFields()
+                || !dxfMaterial::validBody(*frame.material)
+                || (data->sourceVersion == DRW::AC1027
+                    && ([&]() {
+                        const auto source = data->m_opaqueDwgSourceFrames.find(
+                            {data->importGeneration, frame.handle});
+                        return source == data->m_opaqueDwgSourceFrames.end()
+                            || !exactAc1027ClassSourceMatches(*data, source->second, "MATERIAL", "AcDbMaterial", 3)
+                            || !exactAc1027ClassFrameCensus(data->m_opaqueDwgSourceFrames,
+                                data->importGeneration, source->second, 3u)
+                            || !exactAc1027MaterialSourceMatches(source->second, *frame.material);
+                    })()))
+                return reject(
+                    ExtensionGraphFailure::InvalidGraph,
+                    "DWG MATERIAL is outside its source-qualified typed profile or has a wrong owner");
+        } else if (data->sourceFormat != dx_source_format::DXF
+                   || m_dxfMaterialWriteSources.empty()) {
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "MATERIAL target lacks a frozen validated replay source");
+        }
+    } else if (frame.dbColor != nullptr) {
+        bool valid = frame.dbColor->parentHandle
+                == entry.parentHandle
+            && (frame.dbColor->reactorHandles.empty()
+                || frame.dbColor->reactorHandles
+                    == std::vector<std::uint32_t>{
+                        static_cast<std::uint32_t>(
+                            entry.parentHandle)})
+            && !frame.dbColor->bookName.empty()
+            && !frame.dbColor->name.empty();
+        if (data->sourceFormat == dx_source_format::DWG) {
+            const auto raw = data->m_opaqueDwgSourceFrames.find(
+                {data->importGeneration, frame.handle});
+            valid = valid
+                && data->sourceVersion == DRW::AC1021
+                && frame.dbColor->reactorCount() == 1u
+                && frame.dbColor->extensionDictionaryFlag() == 1u
+                && frame.dbColor->xDictHandle == 0u
+                && frame.dbColor->extData.size() == 53u
+                && raw != data->m_opaqueDwgSourceFrames.end()
+                && raw->second.m_isCustomClass
+                && !raw->second.m_isEntity
+                && raw->second.m_objectType == 551
+                && layoutSymbolKey(raw->second.m_className)
+                    == "ACDBCOLOR"
+                && layoutSymbolKey(raw->second.m_recordName)
+                    == "DBCOLOR"
+                && raw->second.m_handle == frame.handle
+                && raw->second.m_parentHandle
+                    == entry.parentHandle
+                && raw->second.m_commonHandleDataValidated
+                && drwDwgCommonLinkEvidenceValidated(
+                    raw->second.m_commonLinkEvidence);
+        } else if (data->sourceFormat
+                == dx_source_format::DXF) {
+            const auto source = data->dxfDbColorObjects.find(
+                {data->importGeneration, frame.handle});
+            const auto raw = data->dxfDbColorRawObjects.find(
+                {data->importGeneration, frame.handle});
+            valid = valid
+            && (frame.dbColor->reactorHandles.empty()
+                || frame.dbColor->reactorHandles
+                    == std::vector<std::uint32_t>{
+                        static_cast<std::uint32_t>(
+                            entry.parentHandle)})
+                && source != data->dxfDbColorObjects.end()
+                && source->second.handle == frame.handle
+                && raw != data->dxfDbColorRawObjects.end()
+                && raw->second.handle == frame.handle
+                && raw->second.parentHandle
+                    == entry.parentHandle
+                && asciiIdentifierEquals(raw->second.name,
+                                        "DBCOLOR")
+                && raw->second.m_version
+                    == data->sourceVersion;
+        } else {
+            valid = false;
+        }
+        if (!valid)
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                data->sourceFormat == dx_source_format::DWG
+                    ? "DBCOLOR is outside the independent producer source profile; only the bounded AC1021 color-book source profile is admitted or the owner is wrong"
+                    : "DXF DBCOLOR owner, reactor, or source identity is invalid");
+    }
+    return true;
+}
+
 template<typename GraphFrame, typename GraphState, typename Reject, typename ExamineEdge, typename PreflightEdgeCandidateCount, typename ExamineXRecordPayloadSlot>
 bool dx_iface::processExtensionGraphEnterPhase(
         dx_data* data,
@@ -247,228 +485,13 @@ return true;
                 || raw->second->m_version
                     != data->sourceVersion)
             return reject();
-    } else if (frame.plotSettings != nullptr) {
-        const bool dxfSource =
-            data->sourceFormat == dx_source_format::DXF;
-        // DWG PLOTSETTINGS has a complete typed field reader
-        // and writer, but the graph currently proves only the
-        // no-reference shade modes for that source profile.
-        // Keep VisualStyle/RenderSettings references on the
-        // separately qualified DXF raw-carrier paths.
-        const bool typedDwgSource =
-            data->sourceFormat == dx_source_format::DWG
-            && data->sourceVersion >= DRW::AC1015
-            && data->sourceVersion <= DRW::AC1027
-            && frame.plotSettings->shadePlotMode >= 0
-            && frame.plotSettings->shadePlotMode <= 3
-            && frame.plotSettings->shadePlotHandle.ref == 0;
-        if ((!dxfSource && !typedDwgSource)
-            || frame.plotSettings->parentHandle
-                != entry.parentHandle
-            || frame.plotSettings->shadePlotMode < 0
-            || frame.plotSettings->shadePlotMode > 5
-            || (frame.plotSettings->shadePlotMode == 4
-                ? frame.plotSettings->shadePlotHandle.ref == 0
-                : frame.plotSettings->shadePlotMode == 5
-                    ? frame.plotSettings->shadePlotHandle.ref == 0
-                    : frame.plotSettings->shadePlotHandle.ref != 0))
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "standalone PLOTSETTINGS source profile or "
-                "shade mode/reference pair is unsupported");
-    } else if (frame.rasterVariables != nullptr) {
-        const DRW_RasterVariables& variables =
-            *frame.rasterVariables;
-        const bool exactDirectNodReactor =
-            data->sourceFormat == dx_source_format::DWG
-            && (data->sourceVersion == DRW::AC1018
-                || data->sourceVersion == DRW::AC1021
-                || data->sourceVersion == DRW::AC1024
-                || data->sourceVersion == DRW::AC1027
-                || data->sourceVersion == DRW::AC1032)
-            && data->hasNamedObjectDictionary
-            && variables.parentHandle
-                == data->namedObjectDictionary.handle
-            && variables.reactorCount() == 1
-            && variables.reactorHandles.size() == 1u
-            && variables.reactorHandles.front()
-                == data->namedObjectDictionary.handle;
-        const bool exactDxfDirectNodReactor =
-            data->sourceFormat == dx_source_format::DXF
-            && data->hasNamedObjectDictionary
-            && variables.parentHandle
-                == data->namedObjectDictionary.handle
-            && (variables.reactorHandles.empty()
-                || variables.reactorHandles
-                    == std::vector<std::uint32_t>{
-                        data->namedObjectDictionary.handle});
-        const auto dxfSource = data->dxfRasterVariables.find(
-            {data->importGeneration, frame.handle});
-        const bool validDxfRasterVariables =
-            exactDxfDirectNodReactor
-            && dxfSource != data->dxfRasterVariables.end()
-            && dxfSource->second.handle == frame.handle
-            && variables.xDictHandle == 0u;
-        if (data->sourceFormat == dx_source_format::DXF) {
-            if (!validDxfRasterVariables)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "DXF RASTERVARIABLES is not the exact typed NOD-owned source record");
-        } else if (data->sourceFormat != dx_source_format::DWG
-            || (data->sourceVersion != DRW::AC1018
-                && data->sourceVersion != DRW::AC1021
-                && data->sourceVersion != DRW::AC1024
-                && data->sourceVersion != DRW::AC1027
-                && data->sourceVersion != DRW::AC1032)
-            || variables.parentHandle != entry.parentHandle
-            || ((!variables.reactorHandles.empty()
-                    || variables.reactorCount() != 0)
-                && !exactDirectNodReactor)
-            || ((data->sourceVersion == DRW::AC1018
-                 || data->sourceVersion == DRW::AC1024
-                 || data->sourceVersion == DRW::AC1032)
-                && (!exactDirectNodReactor
-                    || variables.extensionDictionaryFlag() != 1u
-                    || (variables.m_imageFrame != 0
-                        && ((data->sourceVersion != DRW::AC1018 && data->sourceVersion != DRW::AC1024 && data->sourceVersion != DRW::AC1032)
-                            || variables.m_imageFrame != 1))
-                    || variables.m_imageQuality != 1
-                    || variables.m_units != 3))
-            || variables.xDictHandle != 0u
-            || variables.extensionDictionaryFlag() > 1u
-            || variables.hasDataStorageBinaryData()
-            || !variables.appData.empty()
-            || !variables.extData.empty())
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "RASTERVARIABLES is outside the bounded DWG owner profile");
-    } else if (frame.wipeoutVariables != nullptr) {
-        const DRW_WipeoutVariables& variables =
-            *frame.wipeoutVariables;
-        const bool directNod = data->hasNamedObjectDictionary
-            && variables.parentHandle == data->namedObjectDictionary.handle
-            && variables.reactorCount() == 1
-            && variables.reactorHandles.size() == 1u
-            && variables.reactorHandles.front() == variables.parentHandle
-            && variables.extensionDictionaryFlag() == 1u
-            && (variables.m_displayFrame == 0u
-                || ((data->sourceVersion == DRW::AC1018
-                     || data->sourceVersion == DRW::AC1024
-                     || data->sourceVersion == DRW::AC1027
-                     || data->sourceVersion == DRW::AC1032)
-                    && variables.m_displayFrame == 1u));
-        const bool nested = variables.reactorCount() == 0
-            && variables.reactorHandles.empty()
-            && variables.extensionDictionaryFlag() == 0u;
-        if (data->sourceFormat != dx_source_format::DWG
-            || (data->sourceVersion != DRW::AC1027
-                && !((data->sourceVersion == DRW::AC1018
-                      || data->sourceVersion == DRW::AC1021
-                      || data->sourceVersion == DRW::AC1024
-                      || data->sourceVersion == DRW::AC1032) && directNod))
-            || variables.parentHandle != entry.parentHandle
-            || variables.m_displayFrame > 1u
-            || (!directNod && !nested)
-            || variables.xDictHandle != 0u
-            || variables.hasDataStorageBinaryData()
-            || !variables.appData.empty()
-            || !variables.extData.empty())
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "WIPEOUTVARIABLES is outside the bounded AC1018/AC1021/AC1024/AC1027/AC1032 dictionary-owned profile");
-    } else if (frame.sunStudy != nullptr) {
-        if (!data->hasBoundDxfSunStudyGraph())
-            return reject(ExtensionGraphFailure::InvalidGraph, "SUNSTUDY source graph changed");
-    } else if (frame.material != nullptr) {
-        if (data->sourceFormat == dx_source_format::DWG) {
-            if ((data->sourceVersion != DRW::AC1021
-                    && data->sourceVersion != DRW::AC1024
-                    && data->sourceVersion != DRW::AC1027)
-                || frame.material->parentHandle
-                    != entry.parentHandle
-                || !frame.material->hasDwgRawData()
-                || frame.material->dwgRawDataVersion()
-                    != data->sourceVersion
-                || !frame.material
-                       ->hasCompleteDwgSemanticFields()
-                || !dxfMaterial::validBody(*frame.material)
-                || (data->sourceVersion == DRW::AC1027
-                    && ([&]() {
-                        const auto source = data->m_opaqueDwgSourceFrames.find(
-                            {data->importGeneration, frame.handle});
-                        return source == data->m_opaqueDwgSourceFrames.end()
-                            || !exactAc1027ClassSourceMatches(*data, source->second, "MATERIAL", "AcDbMaterial", 3)
-                            || !exactAc1027ClassFrameCensus(data->m_opaqueDwgSourceFrames,
-                                data->importGeneration, source->second, 3u)
-                            || !exactAc1027MaterialSourceMatches(source->second, *frame.material);
-                    })()))
-                return reject(
-                    ExtensionGraphFailure::InvalidGraph,
-                    "DWG MATERIAL is outside its source-qualified typed profile or has a wrong owner");
-        } else if (data->sourceFormat != dx_source_format::DXF
-                   || m_dxfMaterialWriteSources.empty()) {
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "MATERIAL target lacks a frozen validated replay source");
-        }
-    } else if (frame.dbColor != nullptr) {
-        bool valid = frame.dbColor->parentHandle
-                == entry.parentHandle
-            && (frame.dbColor->reactorHandles.empty()
-                || frame.dbColor->reactorHandles
-                    == std::vector<std::uint32_t>{
-                        static_cast<std::uint32_t>(
-                            entry.parentHandle)})
-            && !frame.dbColor->bookName.empty()
-            && !frame.dbColor->name.empty();
-        if (data->sourceFormat == dx_source_format::DWG) {
-            const auto raw = data->m_opaqueDwgSourceFrames.find(
-                {data->importGeneration, frame.handle});
-            valid = valid
-                && data->sourceVersion == DRW::AC1021
-                && frame.dbColor->reactorCount() == 1u
-                && frame.dbColor->extensionDictionaryFlag() == 1u
-                && frame.dbColor->xDictHandle == 0u
-                && frame.dbColor->extData.size() == 53u
-                && raw != data->m_opaqueDwgSourceFrames.end()
-                && raw->second.m_isCustomClass
-                && !raw->second.m_isEntity
-                && raw->second.m_objectType == 551
-                && layoutSymbolKey(raw->second.m_className)
-                    == "ACDBCOLOR"
-                && layoutSymbolKey(raw->second.m_recordName)
-                    == "DBCOLOR"
-                && raw->second.m_handle == frame.handle
-                && raw->second.m_parentHandle
-                    == entry.parentHandle
-                && raw->second.m_commonHandleDataValidated
-                && drwDwgCommonLinkEvidenceValidated(
-                    raw->second.m_commonLinkEvidence);
-        } else if (data->sourceFormat
-                == dx_source_format::DXF) {
-            const auto source = data->dxfDbColorObjects.find(
-                {data->importGeneration, frame.handle});
-            const auto raw = data->dxfDbColorRawObjects.find(
-                {data->importGeneration, frame.handle});
-            valid = valid
-            && (frame.dbColor->reactorHandles.empty()
-                || frame.dbColor->reactorHandles
-                    == std::vector<std::uint32_t>{
-                        static_cast<std::uint32_t>(
-                            entry.parentHandle)})
-                && source != data->dxfDbColorObjects.end()
-                && source->second.handle == frame.handle
-                && raw != data->dxfDbColorRawObjects.end()
-                && raw->second.handle == frame.handle
-                && raw->second.parentHandle
-                    == entry.parentHandle
-                && asciiIdentifierEquals(raw->second.name,
-                                        "DBCOLOR")
-                && raw->second.m_version
-                    == data->sourceVersion;
-        } else {
-            valid = false;
-        }
-        if (!valid)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                data->sourceFormat == dx_source_format::DWG
-                    ? "DBCOLOR is outside the independent producer source profile; only the bounded AC1021 color-book source profile is admitted or the owner is wrong"
-                    : "DXF DBCOLOR owner, reactor, or source identity is invalid");
+    } else if (frame.plotSettings != nullptr || frame.rasterVariables != nullptr
+               || frame.wipeoutVariables != nullptr || frame.sunStudy != nullptr) {
+        if (!validateExtensionGraphRenderingSource(data, frame, entry, reject))
+            return false;
+    } else if (frame.material != nullptr || frame.dbColor != nullptr) {
+        if (!validateExtensionGraphMaterialColorSource(data, frame, entry, reject))
+            return false;
     } else if (frame.underlayDefinition != nullptr) {
         const DRW_UnderlayDefinition& definition =
             *frame.underlayDefinition;
