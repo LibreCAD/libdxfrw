@@ -1276,166 +1276,14 @@ bool selectedRasterReactorMetadata() {
     return true;
 }
 
-bool generatedImageDefinitionExtensions() {
-    const auto path = std::filesystem::temp_directory_path() / ("libdxfrw-image-extension-"
-        + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
-    if (std::filesystem::exists(path)) return fail("image extension scratch path exists");
-    struct Cleanup { std::filesystem::path path;
-        ~Cleanup() { std::error_code ignored; std::filesystem::remove(path, ignored); }
-    } cleanup{path};
-    dx_data data;
-    dx_iface author;
-    author.cData = &data; author.currentBlock = data.mBlock;
-    data.hasNamedObjectDictionary = true;
-    data.namedObjectDictionary.handle = 0xB600u;
-    data.namedObjectDictionary.m_entries = {{"ACAD_IMAGE_DICT", 0xB601u}};
-    DRW_Dictionary images;
-    images.handle = 0xB601u; images.parentHandle = 0xB600u;
-    images.m_entries = {{"SOURCE_IMAGE", 0xB610u}};
-    data.dictionaries.push_back(images);
-    DRW_Image image;
-    image.handle = 0xB620u; image.ref = 0xB610u;
-    image.sizeu = 16.0; image.sizev = 8.0;
-    image.secPoint = DRW_Coord(1.0, 0.0, 0.0); image.vVector = DRW_Coord(0.0, 1.0, 0.0);
-    author.addImage(&image);
-    DRW_ImageDef definition;
-    definition.handle = image.ref; definition.parentHandle = images.handle;
-    definition.name = "image-extension.png"; definition.u = 16.0; definition.v = 8.0;
-    definition.up = 0.25; definition.vp = 0.5; definition.loaded = 1; definition.resolution = 5;
-    definition.xDictHandle = 0xB630u;
-    definition.reactorHandles = {0xB631u};
-    definition.appData.push_back({{102, std::string("{IMAGE_META")},
-        {1, std::string("retained-definition")}, {102, std::string("}")}});
-    author.linkImage(&definition);
-    DRW_Dictionary extension;
-    extension.handle = definition.xDictHandle; extension.parentHandle = definition.handle;
-    extension.hardOwner = 1; extension.cloning = 2;
-    extension.m_entries = {{"IMAGE_EXTENSION_VALUE", 0xB631u}};
-    data.dictionaries.push_back(extension);
-    DRW_XRecord record;
-    record.handle = 0xB631u; record.parentHandle = extension.handle;
-    record.m_values.emplace_back(1, std::string("IMAGE_EXTENSION_CHILD"));
-    record.m_values.emplace_back(330, static_cast<std::int64_t>(definition.handle));
-    record.m_dataEntries = record.m_values;
-    data.xRecords.push_back(record);
-    DRW_ImageDef unselected = definition;
-    unselected.handle = 0xB640u; unselected.parentHandle = 0xDEADu;
-    unselected.xDictHandle = 0xDEADu;
-    author.linkImage(&unselected); // no IMAGE selects this retained definition
-    class Exporter final : public dx_iface {
-    public:
-        bool lateFailure{false};
-        std::function<void()> lateSourceMutation;
-        void writeObjects() override {
-            dx_iface::writeObjects();
-            if (lateSourceMutation) lateSourceMutation();
-            if (lateFailure) {
-                DRW_XRecord invalid; invalid.handle = 0xB900u; invalid.m_cloning = 6;
-                (void)dxfW->writeXRecord(&invalid);
-            }
-        }
-    } exporter;
-    unsigned cells = 0u, refusals = 0u, resourceRefusals = 0u, nativeCells = 0u, reexports = 0u, reactorRefusals = 0u;
-    unsigned immutableRefusals = 0u;
-    unsigned wireRefusals = 0u;
-    unsigned permissiveRoleWitnesses = 0u;
-    unsigned unqualifiedAc1027Faults = 0u, unqualifiedAc1027Refusals = 0u;
-    const auto write = [&](DRW::Version version, bool binary) {
-        return exporter.fileExport(path.string(), version, binary, &data, false, true);
-    };
-    const auto check = [&](bool customMetadata = true) {
-        dx_data readback;
-        dx_iface reader;
-        if (!reader.fileImport(path.string(), &readback, false)
-            || readback.imageDefinitions.size() != 1u || readback.xRecords.size() != 1u)
-            return false;
-        const auto& actual = readback.imageDefinitions.begin()->second;
-        const auto dictionary = std::find_if(readback.dictionaries.begin(), readback.dictionaries.end(),
-            [&](const auto& value) { return value.handle == actual.xDictHandle; });
-        const auto& child = readback.xRecords.front();
-        return actual.xDictHandle != 0u && dictionary != readback.dictionaries.end()
-            && dictionary->parentHandle == actual.handle && dictionary->hardOwner == 1
-            && dictionary->cloning == 2 && dictionary->m_entries.size() == 1u
-            && dictionary->m_entries.front().m_name == "IMAGE_EXTENSION_VALUE"
-            && dictionary->m_entries.front().m_handle == child.handle
-            && child.parentHandle == dictionary->handle && child.m_dataEntries.size() == 2u
-            && child.m_dataEntries.front().c_str()
-            && std::string(child.m_dataEntries.front().c_str()) == "IMAGE_EXTENSION_CHILD"
-            && child.m_dataEntries.back().i64_val() == actual.handle
-            && actual.up == 0.25 && actual.vp == 0.5 && actual.loaded == 1 && actual.resolution == 5
-            && actual.appData.size() == (customMetadata ? 3u : 2u) && actual.reactorHandles.size() == 2u
-            && readback.images.size() == 1u && readback.imageDefinitionReactors.size() == 1u
-            && std::count(actual.reactorHandles.begin(), actual.reactorHandles.end(), child.handle) == 1
-            && std::count(actual.reactorHandles.begin(), actual.reactorHandles.end(),
-                readback.images.front()->m_imageDefReactorHandle) == 1
-            && data.imageDefinitions.begin()->second.xDictHandle == definition.xDictHandle
-            && data.dictionaries.back().parentHandle == definition.handle;
-    };
-    for (const auto version : {DRW::AC1018, DRW::AC1032}) for (const bool binary : {false, true}) {
-        if (!write(version, binary) || !check())
-            return fail("IMAGEDEF extension dictionary/child/back-reference did not reach actual output graph");
-        dx_data readback;
-        dx_iface reader;
-        if (!reader.fileImport(path.string(), &readback, false)
-            || !exporter.fileExport(path.string(), version, binary, &readback, false, true)
-            || !check()) return fail("IMAGEDEF extension was lost on readback reexport");
-        ++reexports;
-        ++cells;
-    }
-    const auto originalDictionaries = data.dictionaries;
-    const auto originalDefinitions = data.imageDefinitions;
-    const auto originalRecords = data.xRecords;
-    const std::vector<std::function<void()>> edits{
-        [&]() { data.dictionaries.pop_back(); },
-        [&]() { data.dictionaries.back().parentHandle = images.handle; },
-        [&]() { data.dictionaries.push_back(extension); },
-        [&]() { data.imageDefinitions.begin()->second.xDictHandle = record.handle; },
-        [&]() { data.imageDefinitions.begin()->second.xDictHandle = 0xDEADu; },
-        [&]() { data.dictionaries.back().m_entries.front().m_handle = 0xDEADu; },
-        [&]() { data.xRecords.front().m_values.back().addInt64(330, 0xDEADu);
-                  data.xRecords.front().m_dataEntries = data.xRecords.front().m_values; },
-        [&]() { data.imageDefinitions.begin()->second.parentHandle = 0xDEADu; },
-        [&]() { ++data.importGeneration; },
-        [&]() { ++data.imageDefinitions.begin()->second.handle; },
-        [&]() { data.dictionaries.back().handle = definition.handle; },
-        [&]() { data.dictionaries.back().m_entries.front().m_handle = definition.handle; },
-        [&]() { exporter.lateFailure = true; },
-    };
-    for (const bool binary : {false, true}) for (const auto& edit : edits) {
-        const std::string sentinel = "IMAGE_EXTENSION_ATOMIC_DESTINATION";
-        { std::ofstream prior(path, std::ios::binary); prior << sentinel; }
-        edit();
-        const bool wrote = write(DRW::AC1032, binary);
-        std::ifstream previous(path, std::ios::binary);
-        const std::string retained((std::istreambuf_iterator<char>(previous)), {});
-        previous.close();
-        if (wrote || retained != sentinel)
-            return fail("invalid IMAGEDEF extension graph did not refuse atomically");
-        data.dictionaries = originalDictionaries; data.imageDefinitions = originalDefinitions;
-        data.xRecords = originalRecords;
-        data.importGeneration = 0u;
-        exporter.lateFailure = false;
-        if (!write(DRW::AC1032, binary) || !check())
-            return fail("corrected IMAGEDEF extension retry failed");
-        ++refusals;
-    }
-    const auto observed = exporter.extensionGraphStats();
-    dx_iface::ExtensionGraphLimits exact;
-    exact.maxNodes = observed.visitedNodes; exact.maxEdges = observed.examinedEdges;
-    exact.maxStagedHandles = observed.stagedHandles; exact.maxSourceRecords = observed.sourceRecords;
-    exact.maxXRecordPayloadSlots = observed.inspectedXRecordPayloadSlots;
-    using Limits = dx_iface::ExtensionGraphLimits;
-    for (const auto member : {&Limits::maxNodes, &Limits::maxEdges, &Limits::maxStagedHandles,
-            &Limits::maxSourceRecords, &Limits::maxXRecordPayloadSlots}) {
-        if (exact.*member == 0u) return fail("IMAGEDEF extension recipe missed resource dimension");
-        auto below = exact; --(below.*member);
-        exporter.setExtensionGraphLimits(below);
-        if (write(DRW::AC1032, false)) return fail("IMAGEDEF extension exceeded resource allowance");
-        exporter.setExtensionGraphLimits(exact);
-        if (!write(DRW::AC1032, false) || !check()) return fail("IMAGEDEF exact resource retry failed");
-        ++resourceRefusals;
-    }
-    exporter.setExtensionGraphLimits({});
+template <typename ExporterType, typename Check, typename CleanupType>
+bool verifyGeneratedImageDefinitionNativeControls(
+        const std::filesystem::path& path, ExporterType& exporter,
+        const Check& check, const CleanupType&, unsigned& cells,
+        unsigned& refusals, unsigned& resourceRefusals, unsigned& nativeCells,
+        unsigned& reexports, unsigned& reactorRefusals, unsigned& immutableRefusals,
+        unsigned& wireRefusals, unsigned& permissiveRoleWitnesses,
+        unsigned& unqualifiedAc1027Faults, unsigned& unqualifiedAc1027Refusals) {
     class NativeAuthor final : public dx_iface {
     public:
         explicit NativeAuthor(dwgRW& writer) : output(writer) { cData = &storage; currentBlock = storage.mBlock; }
@@ -1477,7 +1325,7 @@ bool generatedImageDefinitionExtensions() {
         std::uint32_t definitionHandle{0u};
     };
     const auto native = std::filesystem::path(path.string() + ".dwg");
-    Cleanup nativeCleanup{native};
+    CleanupType nativeCleanup{native};
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         dwgRW writer(native.string().c_str());
@@ -1747,6 +1595,172 @@ bool generatedImageDefinitionExtensions() {
               << " AC1027 observed faults=" << unqualifiedAc1027Faults
               << " AC1027 refusals=" << unqualifiedAc1027Refusals << '\n';
     return true;
+}
+
+bool generatedImageDefinitionExtensions() {
+    const auto path = std::filesystem::temp_directory_path() / ("libdxfrw-image-extension-"
+        + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
+    if (std::filesystem::exists(path)) return fail("image extension scratch path exists");
+    struct Cleanup { std::filesystem::path path;
+        ~Cleanup() { std::error_code ignored; std::filesystem::remove(path, ignored); }
+    } cleanup{path};
+    dx_data data;
+    dx_iface author;
+    author.cData = &data; author.currentBlock = data.mBlock;
+    data.hasNamedObjectDictionary = true;
+    data.namedObjectDictionary.handle = 0xB600u;
+    data.namedObjectDictionary.m_entries = {{"ACAD_IMAGE_DICT", 0xB601u}};
+    DRW_Dictionary images;
+    images.handle = 0xB601u; images.parentHandle = 0xB600u;
+    images.m_entries = {{"SOURCE_IMAGE", 0xB610u}};
+    data.dictionaries.push_back(images);
+    DRW_Image image;
+    image.handle = 0xB620u; image.ref = 0xB610u;
+    image.sizeu = 16.0; image.sizev = 8.0;
+    image.secPoint = DRW_Coord(1.0, 0.0, 0.0); image.vVector = DRW_Coord(0.0, 1.0, 0.0);
+    author.addImage(&image);
+    DRW_ImageDef definition;
+    definition.handle = image.ref; definition.parentHandle = images.handle;
+    definition.name = "image-extension.png"; definition.u = 16.0; definition.v = 8.0;
+    definition.up = 0.25; definition.vp = 0.5; definition.loaded = 1; definition.resolution = 5;
+    definition.xDictHandle = 0xB630u;
+    definition.reactorHandles = {0xB631u};
+    definition.appData.push_back({{102, std::string("{IMAGE_META")},
+        {1, std::string("retained-definition")}, {102, std::string("}")}});
+    author.linkImage(&definition);
+    DRW_Dictionary extension;
+    extension.handle = definition.xDictHandle; extension.parentHandle = definition.handle;
+    extension.hardOwner = 1; extension.cloning = 2;
+    extension.m_entries = {{"IMAGE_EXTENSION_VALUE", 0xB631u}};
+    data.dictionaries.push_back(extension);
+    DRW_XRecord record;
+    record.handle = 0xB631u; record.parentHandle = extension.handle;
+    record.m_values.emplace_back(1, std::string("IMAGE_EXTENSION_CHILD"));
+    record.m_values.emplace_back(330, static_cast<std::int64_t>(definition.handle));
+    record.m_dataEntries = record.m_values;
+    data.xRecords.push_back(record);
+    DRW_ImageDef unselected = definition;
+    unselected.handle = 0xB640u; unselected.parentHandle = 0xDEADu;
+    unselected.xDictHandle = 0xDEADu;
+    author.linkImage(&unselected); // no IMAGE selects this retained definition
+    class Exporter final : public dx_iface {
+    public:
+        bool lateFailure{false};
+        std::function<void()> lateSourceMutation;
+        void writeObjects() override {
+            dx_iface::writeObjects();
+            if (lateSourceMutation) lateSourceMutation();
+            if (lateFailure) {
+                DRW_XRecord invalid; invalid.handle = 0xB900u; invalid.m_cloning = 6;
+                (void)dxfW->writeXRecord(&invalid);
+            }
+        }
+    } exporter;
+    unsigned cells = 0u, refusals = 0u, resourceRefusals = 0u, nativeCells = 0u, reexports = 0u, reactorRefusals = 0u;
+    unsigned immutableRefusals = 0u;
+    unsigned wireRefusals = 0u;
+    unsigned permissiveRoleWitnesses = 0u;
+    unsigned unqualifiedAc1027Faults = 0u, unqualifiedAc1027Refusals = 0u;
+    const auto write = [&](DRW::Version version, bool binary) {
+        return exporter.fileExport(path.string(), version, binary, &data, false, true);
+    };
+    const auto check = [&](bool customMetadata = true) {
+        dx_data readback;
+        dx_iface reader;
+        if (!reader.fileImport(path.string(), &readback, false)
+            || readback.imageDefinitions.size() != 1u || readback.xRecords.size() != 1u)
+            return false;
+        const auto& actual = readback.imageDefinitions.begin()->second;
+        const auto dictionary = std::find_if(readback.dictionaries.begin(), readback.dictionaries.end(),
+            [&](const auto& value) { return value.handle == actual.xDictHandle; });
+        const auto& child = readback.xRecords.front();
+        return actual.xDictHandle != 0u && dictionary != readback.dictionaries.end()
+            && dictionary->parentHandle == actual.handle && dictionary->hardOwner == 1
+            && dictionary->cloning == 2 && dictionary->m_entries.size() == 1u
+            && dictionary->m_entries.front().m_name == "IMAGE_EXTENSION_VALUE"
+            && dictionary->m_entries.front().m_handle == child.handle
+            && child.parentHandle == dictionary->handle && child.m_dataEntries.size() == 2u
+            && child.m_dataEntries.front().c_str()
+            && std::string(child.m_dataEntries.front().c_str()) == "IMAGE_EXTENSION_CHILD"
+            && child.m_dataEntries.back().i64_val() == actual.handle
+            && actual.up == 0.25 && actual.vp == 0.5 && actual.loaded == 1 && actual.resolution == 5
+            && actual.appData.size() == (customMetadata ? 3u : 2u) && actual.reactorHandles.size() == 2u
+            && readback.images.size() == 1u && readback.imageDefinitionReactors.size() == 1u
+            && std::count(actual.reactorHandles.begin(), actual.reactorHandles.end(), child.handle) == 1
+            && std::count(actual.reactorHandles.begin(), actual.reactorHandles.end(),
+                readback.images.front()->m_imageDefReactorHandle) == 1
+            && data.imageDefinitions.begin()->second.xDictHandle == definition.xDictHandle
+            && data.dictionaries.back().parentHandle == definition.handle;
+    };
+    for (const auto version : {DRW::AC1018, DRW::AC1032}) for (const bool binary : {false, true}) {
+        if (!write(version, binary) || !check())
+            return fail("IMAGEDEF extension dictionary/child/back-reference did not reach actual output graph");
+        dx_data readback;
+        dx_iface reader;
+        if (!reader.fileImport(path.string(), &readback, false)
+            || !exporter.fileExport(path.string(), version, binary, &readback, false, true)
+            || !check()) return fail("IMAGEDEF extension was lost on readback reexport");
+        ++reexports;
+        ++cells;
+    }
+    const auto originalDictionaries = data.dictionaries;
+    const auto originalDefinitions = data.imageDefinitions;
+    const auto originalRecords = data.xRecords;
+    const std::vector<std::function<void()>> edits{
+        [&]() { data.dictionaries.pop_back(); },
+        [&]() { data.dictionaries.back().parentHandle = images.handle; },
+        [&]() { data.dictionaries.push_back(extension); },
+        [&]() { data.imageDefinitions.begin()->second.xDictHandle = record.handle; },
+        [&]() { data.imageDefinitions.begin()->second.xDictHandle = 0xDEADu; },
+        [&]() { data.dictionaries.back().m_entries.front().m_handle = 0xDEADu; },
+        [&]() { data.xRecords.front().m_values.back().addInt64(330, 0xDEADu);
+                  data.xRecords.front().m_dataEntries = data.xRecords.front().m_values; },
+        [&]() { data.imageDefinitions.begin()->second.parentHandle = 0xDEADu; },
+        [&]() { ++data.importGeneration; },
+        [&]() { ++data.imageDefinitions.begin()->second.handle; },
+        [&]() { data.dictionaries.back().handle = definition.handle; },
+        [&]() { data.dictionaries.back().m_entries.front().m_handle = definition.handle; },
+        [&]() { exporter.lateFailure = true; },
+    };
+    for (const bool binary : {false, true}) for (const auto& edit : edits) {
+        const std::string sentinel = "IMAGE_EXTENSION_ATOMIC_DESTINATION";
+        { std::ofstream prior(path, std::ios::binary); prior << sentinel; }
+        edit();
+        const bool wrote = write(DRW::AC1032, binary);
+        std::ifstream previous(path, std::ios::binary);
+        const std::string retained((std::istreambuf_iterator<char>(previous)), {});
+        previous.close();
+        if (wrote || retained != sentinel)
+            return fail("invalid IMAGEDEF extension graph did not refuse atomically");
+        data.dictionaries = originalDictionaries; data.imageDefinitions = originalDefinitions;
+        data.xRecords = originalRecords;
+        data.importGeneration = 0u;
+        exporter.lateFailure = false;
+        if (!write(DRW::AC1032, binary) || !check())
+            return fail("corrected IMAGEDEF extension retry failed");
+        ++refusals;
+    }
+    const auto observed = exporter.extensionGraphStats();
+    dx_iface::ExtensionGraphLimits exact;
+    exact.maxNodes = observed.visitedNodes; exact.maxEdges = observed.examinedEdges;
+    exact.maxStagedHandles = observed.stagedHandles; exact.maxSourceRecords = observed.sourceRecords;
+    exact.maxXRecordPayloadSlots = observed.inspectedXRecordPayloadSlots;
+    using Limits = dx_iface::ExtensionGraphLimits;
+    for (const auto member : {&Limits::maxNodes, &Limits::maxEdges, &Limits::maxStagedHandles,
+            &Limits::maxSourceRecords, &Limits::maxXRecordPayloadSlots}) {
+        if (exact.*member == 0u) return fail("IMAGEDEF extension recipe missed resource dimension");
+        auto below = exact; --(below.*member);
+        exporter.setExtensionGraphLimits(below);
+        if (write(DRW::AC1032, false)) return fail("IMAGEDEF extension exceeded resource allowance");
+        exporter.setExtensionGraphLimits(exact);
+        if (!write(DRW::AC1032, false) || !check()) return fail("IMAGEDEF exact resource retry failed");
+        ++resourceRefusals;
+    }
+    exporter.setExtensionGraphLimits({});
+    return verifyGeneratedImageDefinitionNativeControls(
+        path, exporter, check, cleanup, cells, refusals, resourceRefusals,
+        nativeCells, reexports, reactorRefusals, immutableRefusals, wireRefusals,
+        permissiveRoleWitnesses, unqualifiedAc1027Faults, unqualifiedAc1027Refusals);
 }
 
 bool generate(const std::string& path, bool binary) {

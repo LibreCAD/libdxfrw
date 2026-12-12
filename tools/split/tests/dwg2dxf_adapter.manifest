@@ -1,4 +1,6 @@
 source: tests/dwg2dxf_adapter_tests.cpp
+refactored: generatedImageDefinitionExtensions
+refactored: verifyGeneratedImageDefinitionNativeControls
 refactored: physicalAc1024EmptyLayerStateRootOutputReadback
 refactored: verifyEmptyLayerStateOutputReadback
 refactored: verifySelectedAssociativeEdgeOutput
