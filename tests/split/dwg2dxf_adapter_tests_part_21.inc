@@ -1696,12 +1696,7 @@ bool tableBlockCellWriterRoundTrip(bool binary, std::uint64_t nonce) {
     return true;
 }
 
-bool tableStyleMalformedRawAndDivergentControls(
-        bool binary, const std::filesystem::path& malformedOutput,
-        const std::filesystem::path& divergentOutput,
-        const std::filesystem::path& rejectedOutput, dx_data& readback) {
-    std::error_code ignored;
-    dx_data malformed;
+void populateMalformedTableStyleGraph(dx_data& malformed) {
     populateTableStyleGraph(malformed);
     malformed.tableStyles.front().m_horizontalCellMargin = 0.06;
     malformed.tableStyles.front().m_verticalCellMargin = 0.06;
@@ -2040,6 +2035,16 @@ bool tableStyleMalformedRawAndDivergentControls(
         "529", "700", "AcDbTableStyle", coreFieldsSentinel.m_name};
     coreFieldsSentinelRaw.hasRawValues = true;
     malformed.rawTableStyles.push_back(std::move(coreFieldsSentinelRaw));
+
+}
+
+bool tableStyleMalformedRawAndDivergentControls(
+        bool binary, const std::filesystem::path& malformedOutput,
+        const std::filesystem::path& divergentOutput,
+        const std::filesystem::path& rejectedOutput, dx_data& readback) {
+    std::error_code ignored;
+    dx_data malformed;
+    populateMalformedTableStyleGraph(malformed);
 
     DRW_Table malformedTable = makeTextTableControl();
     malformedTable.handle = 0x511u;
