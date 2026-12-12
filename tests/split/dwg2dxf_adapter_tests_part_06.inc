@@ -373,6 +373,180 @@ bool generatedRootCommonReferenceClosure() {
     return true;
 }
 
+class RootedImageDictionaryAuthor final : public dx_iface {
+public:
+    RootedImageDictionaryAuthor(dwgRW& writer, unsigned fixture) : output(writer), mode(fixture) {
+        cData = &storage; currentBlock = storage.mBlock;
+        app.name = "CLOSURE_APP"; layer.name = "CLOSURE_LAYER";
+        for (const auto h : {0xD201u,0xD210u,0xD211u,0xD230u,0xD231u,0xD240u,0xD241u,0xD250u,0xD251u})
+            reserved = output.reserveHandle(h) && reserved;
+    }
+    void writeHeader(DRW_Header& header) override { header.vars.clear(); }
+    void writeDwgClasses() override { registered = output.registerDwgNamedObjectDictionaryEntry("ACAD_IMAGE_DICT", 0xD201u); }
+    void writeEntities() override {}
+    void writeAppId() override {}
+    void writeLayers() override { tables = output.addLayer(&layer); }
+    void collectDwgAppIds() override { tables = output.addAppId(&app) && tables; }
+    static void eed(DRW_TableEntry& record) {
+        record.extData.push_back(new DRW_Variant(1001, std::string("CLOSURE_APP")));
+        auto* value = new DRW_Variant(1003, std::string("CLOSURE_LAYER")); value->setLayerRefName("CLOSURE_LAYER");
+        record.extData.push_back(value); record.extData.push_back(new DRW_Variant(1000, std::string("closure-text")));
+    }
+    bool extension(std::uint32_t owner, std::uint32_t handle) {
+        DRW_Dictionary dictionary; dictionary.handle = handle; dictionary.parentHandle = owner; dictionary.hardOwner = 1;
+        dictionary.m_entries = {{"VALUE", handle + 1u}};
+        DRW_XRecord record; record.handle = handle + 1u; record.parentHandle = handle;
+        record.m_values = {{1, std::string("closure-child")}, {330, static_cast<std::int64_t>(owner)}}; record.m_dataEntries = record.m_values;
+        return output.writeDictionary(&dictionary) && output.writeXRecord(&record);
+    }
+    void writeObjects() override {
+        DRW_Dictionary dictionary; dictionary.handle = 0xD201u; dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        dictionary.cloning = 2; dictionary.hardOwner = 1;
+        wrote = true;
+        if (mode != 2u) for (unsigned n = 0u; n != 2u; ++n) {
+            DRW_ImageDef definition; definition.handle = 0xD210u + n; definition.parentHandle = dictionary.handle;
+            definition.name = "shared-unused.png"; definition.u = 32.0 + n; definition.v = 24.0 + n;
+            definition.up = 0.125; definition.vp = 0.25; definition.loaded = 1; definition.resolution = 5;
+            if (mode == 1u) {
+                definition.xDictHandle = 0xD230u + 16u * n; definition.reactorHandles = {definition.xDictHandle + 1u}; eed(definition);
+                wrote = extension(definition.handle, definition.xDictHandle) && wrote;
+            }
+            dictionary.m_entries.push_back({n ? "SECOND_UNUSED" : "FIRST_UNUSED", definition.handle});
+            wrote = output.writeImageDef(&definition) && wrote;
+        }
+        if (mode == 1u) {
+            dictionary.xDictHandle = 0xD250u; dictionary.reactorHandles = {0xD251u}; eed(dictionary);
+            wrote = extension(dictionary.handle, dictionary.xDictHandle) && wrote;
+        }
+        wrote = output.writeDictionary(&dictionary) && wrote;
+    }
+    bool finalizeDwgWrite() override { return reserved && registered && tables && wrote; }
+    dwgRW& output; unsigned mode; dx_data storage; DRW_AppId app; DRW_Layer layer;
+    bool reserved{true}, registered{false}, tables{false}, wrote{false};
+};
+class RootedImageDictionaryExporter final : public dx_iface {
+public:
+    unsigned late{0u};
+    bool injectUnexpectedLayer{false},injectedLayerWritten{false};
+    std::function<void()> afterObjects, beforeFinalize;
+    void writeLayers() override {
+        dx_iface::writeLayers();
+        if(injectUnexpectedLayer){DRW_Layer extra;extra.name="UNEXPECTED_LAYER";injectedLayerWritten=dxfW->writeLayer(&extra);}
+    }
+    void writeObjects() override { dx_iface::writeObjects(); if (afterObjects) afterObjects(); }
+    bool finalizeDxfWrite() override {
+        if (late == 1u) cData->imageDefinitions.begin()->second.u += 1.0;
+        if (late == 2u) for (auto& d : cData->dictionaries) if (d.handle == 0xD201u) d.m_entries.front().m_name += "_LATE";
+        if (beforeFinalize) beforeFinalize();
+        return dx_iface::finalizeDxfWrite();
+    }
+};
+
+template <typename Dictionary>
+bool verifyRootedImageDictionaryOutput(const std::filesystem::path& target,
+        unsigned mode, const Dictionary& dictionary, const dx_iface& exporter,
+        bool importedCommon, const dx_iface* inspected) {
+    using Access = DxIfaceStandardDwgCaptureTestAccess;
+        const auto& proof = inspected ? *inspected : exporter;
+        dx_data result; dx_iface importer;
+        if (!importer.fileImport(target.string(), &result, false) || !result.images.empty()
+            || result.imageDefinitions.size() != (mode == 2u ? 0u : 2u)
+            || !(inspected ? Access::rasterFinal(proof, mode == 2u ? 0u : 2u)
+                : Access::rasterOutputPublished(proof, mode == 2u ? 0u : 2u, 0u))) return false;
+        const auto* root = dictionary(result);
+        if (!root || root->cloning != 2 || root->hardOwner != 1 || root->m_entries.size() != result.imageDefinitions.size()) return false;
+        if (mode == 1u && (root->xDictHandle == 0u || root->reactorHandles.size() != 1u || root->extData.size() != 3u
+            || result.xRecords.size() != 3u)) return false;
+        const auto common = [&](const DRW_TableEntry& owner) {
+            if (owner.extData.size() != 3u || !owner.extData[0]->c_str() || std::string(owner.extData[0]->c_str()) != "CLOSURE_APP"
+                || !owner.extData[1]->c_str() || std::string(owner.extData[1]->c_str()) != "CLOSURE_LAYER"
+                || !owner.extData[2]->c_str() || std::string(owner.extData[2]->c_str()) != "closure-text"
+                || owner.reactorHandles.size() != 1u) return false;
+            const auto extension = std::find_if(result.dictionaries.begin(), result.dictionaries.end(), [&](const auto& value) { return value.handle == owner.xDictHandle; });
+            const auto child = std::find_if(result.xRecords.begin(), result.xRecords.end(), [&](const auto& value) { return value.handle == owner.reactorHandles.front(); });
+            return extension != result.dictionaries.end() && extension->parentHandle == owner.handle && extension->m_entries.size() == 1u
+                && extension->m_entries.front().m_handle == owner.reactorHandles.front() && child != result.xRecords.end()
+                && child->parentHandle == extension->handle && child->m_dataEntries.size() == 2u
+                && child->m_dataEntries.back().i64_val() == owner.handle;
+        };
+        if (mode == 1u && !common(*root)) return false;
+        if (importedCommon) {
+            const auto app = std::find_if(root->appData.begin(), root->appData.end(), [](const auto& group) {
+                return !group.empty() && group.front().c_str() && std::string(group.front().c_str()) == "IMAGE_ROOT_META";
+            });
+            if (app == root->appData.end() || app->size() != 5u || !Access::rasterDictionaryCommon(proof)) return false;
+            auto value = std::next(app->begin());
+            if (!value->c_str() || std::string(value->c_str()) != "opaque-image-root") return false;
+            ++value;
+            if (value->code() != 330 || !value->c_str() || std::string(value->c_str()) != "DEADBEEF") return false;
+            ++value;
+            if (value->code() != 320 || !value->c_str() || std::string(value->c_str()) != "CAFEBABE") return false;
+        }
+        for (std::size_t n = 0u; n != root->m_entries.size(); ++n) {
+            const auto& entry = root->m_entries[n];
+            const auto* def = result.findImageDefinition(result.importGeneration, entry.m_handle);
+            if (!def || def->parentHandle != root->handle || def->name != "shared-unused.png" || def->u != 32.0 + n
+                || def->v != 24.0 + n || def->up != 0.125 || def->vp != 0.25
+                || entry.m_name != (n ? "SECOND_UNUSED" : "FIRST_UNUSED")
+                || entry.m_dxfHandleCode != DRW_Dictionary::Entry::DxfHandleCode::HardOwner) return false;
+            if (mode == 1u && (def->xDictHandle == 0u || def->reactorHandles.size() != 1u || def->extData.size() != 3u)) return false;
+            if (mode == 1u && !common(*def)) return false;
+        }
+        return true;
+}
+
+template <typename ExporterType, typename Write, typename Check>
+bool verifyRootedImageDictionaryRefusals(
+        dx_data& data, dx_iface& reader, ExporterType& exporter,
+        const std::filesystem::path& native, const std::filesystem::path& target,
+        const Write& write, const Check& check, unsigned& retries,
+        unsigned& lateRetries, unsigned& freshRetries) {
+    const auto definitions = data.imageDefinitions; const auto dictionaries = data.dictionaries; const auto records = data.xRecords;
+    const auto nod = data.namedObjectDictionary;
+    const auto restore = [&]() { data.imageDefinitions = definitions; data.dictionaries = dictionaries; data.xRecords = records; data.namedObjectDictionary = nod; };
+    const std::vector<std::function<void()>> faults{
+        [&]() { data.imageDefinitions.begin()->second.u += 1.0; },
+        [&]() { ++data.imageDefinitions.begin()->second.parentHandle; },
+        [&]() { data.imageDefinitions.begin()->second.xDictHandle = 0xDEADu; },
+        [&]() { data.imageDefinitions.begin()->second.reactorHandles = {0xDEADu}; },
+        [&]() { data.imageDefinitions.clear(); },
+        [&]() { data.xRecords.clear(); },
+        [&]() { for (auto& d : data.dictionaries) if (d.handle == 0xD201u) d.m_entries.back().m_handle = 0xDEADu; },
+        [&]() { for (auto& d : data.dictionaries) if (d.handle == 0xD201u) d.m_entries.push_back(d.m_entries.front()); },
+        [&]() { for (auto& d : data.dictionaries) if (d.handle == 0xD201u) d.m_entries.back().m_handle = 0xD231u; },
+        [&]() { data.imageDefinitions.emplace(dx_data::ImageDefinitionKey{99u, definitions.begin()->first.second}, definitions.begin()->second); },
+        [&]() { data.namedObjectDictionary.m_entries.push_back({"ACAD_IMAGE_DICT", 0xD201u}); }
+    };
+    const auto refused = [&](bool binary) {
+        const std::string sentinel = "IMAGE_ENTRY_CLOSURE_DESTINATION";
+        { std::ofstream file(target, std::ios::binary); file << sentinel; }
+        const bool wrote = write(DRW::AC1032, binary);
+        std::ifstream file(target, std::ios::binary); const std::string kept((std::istreambuf_iterator<char>(file)), {});
+        return !wrote && kept == sentinel;
+    };
+    for (const auto& fault : faults) for (const bool binary : {false, true}) {
+        fault(); if (!refused(binary)) return fail("unselected common graph edit was not atomically refused");
+        restore(); if (!write(DRW::AC1032, binary) || !check()) return fail("unselected graph restoration did not retry");
+        ++retries;
+    }
+    for (unsigned late = 1u; late != 3u; ++late) for (const bool binary : {false, true}) {
+        exporter.late = late; if (!refused(binary)) return fail("late rooted dictionary/definition edit was published");
+        exporter.late = 0u; restore();
+        if (!write(DRW::AC1032, binary) || !check()) return fail("late rooted edit restoration did not retry");
+        ++lateRetries;
+    }
+    for (const bool binary : {false, true}) {
+        dx_data fresh;
+        if (!reader.fileImport(native.string(), &fresh, false)
+            || !exporter.fileExport(target.string(), DRW::AC1032, binary, &fresh, false, true,
+                dx_dxfSourceTextPolicy::Compatible, DRW::DxfTextWritePolicy::Compatible,
+                dx_dxfProxyGraphicsPolicy::Compatible, dx_dwgReadCompletenessPolicy::AllowPartial) || !check())
+            return fail("unselected IMAGEDEF fresh native import retry failed");
+        ++freshRetries;
+    }
+    return true;
+}
+
 bool rootedImageDictionaryUnselectedControls(bool importedCommonOnly = false, bool focusedLegacyPair = false) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
     std::filesystem::path directory;
@@ -388,74 +562,7 @@ bool rootedImageDictionaryUnselectedControls(bool importedCommonOnly = false, bo
     struct Cleanup { std::filesystem::path a, b, directory; ~Cleanup() {
         std::error_code error; std::filesystem::remove(a, error); std::filesystem::remove(b, error); std::filesystem::remove(directory, error);
     } } cleanup{native, target, directory};
-    class Author final : public dx_iface {
-    public:
-        Author(dwgRW& writer, unsigned fixture) : output(writer), mode(fixture) {
-            cData = &storage; currentBlock = storage.mBlock;
-            app.name = "CLOSURE_APP"; layer.name = "CLOSURE_LAYER";
-            for (const auto h : {0xD201u,0xD210u,0xD211u,0xD230u,0xD231u,0xD240u,0xD241u,0xD250u,0xD251u})
-                reserved = output.reserveHandle(h) && reserved;
-        }
-        void writeHeader(DRW_Header& header) override { header.vars.clear(); }
-        void writeDwgClasses() override { registered = output.registerDwgNamedObjectDictionaryEntry("ACAD_IMAGE_DICT", 0xD201u); }
-        void writeEntities() override {}
-        void writeAppId() override {}
-        void writeLayers() override { tables = output.addLayer(&layer); }
-        void collectDwgAppIds() override { tables = output.addAppId(&app) && tables; }
-        static void eed(DRW_TableEntry& record) {
-            record.extData.push_back(new DRW_Variant(1001, std::string("CLOSURE_APP")));
-            auto* value = new DRW_Variant(1003, std::string("CLOSURE_LAYER")); value->setLayerRefName("CLOSURE_LAYER");
-            record.extData.push_back(value); record.extData.push_back(new DRW_Variant(1000, std::string("closure-text")));
-        }
-        bool extension(std::uint32_t owner, std::uint32_t handle) {
-            DRW_Dictionary dictionary; dictionary.handle = handle; dictionary.parentHandle = owner; dictionary.hardOwner = 1;
-            dictionary.m_entries = {{"VALUE", handle + 1u}};
-            DRW_XRecord record; record.handle = handle + 1u; record.parentHandle = handle;
-            record.m_values = {{1, std::string("closure-child")}, {330, static_cast<std::int64_t>(owner)}}; record.m_dataEntries = record.m_values;
-            return output.writeDictionary(&dictionary) && output.writeXRecord(&record);
-        }
-        void writeObjects() override {
-            DRW_Dictionary dictionary; dictionary.handle = 0xD201u; dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
-            dictionary.cloning = 2; dictionary.hardOwner = 1;
-            wrote = true;
-            if (mode != 2u) for (unsigned n = 0u; n != 2u; ++n) {
-                DRW_ImageDef definition; definition.handle = 0xD210u + n; definition.parentHandle = dictionary.handle;
-                definition.name = "shared-unused.png"; definition.u = 32.0 + n; definition.v = 24.0 + n;
-                definition.up = 0.125; definition.vp = 0.25; definition.loaded = 1; definition.resolution = 5;
-                if (mode == 1u) {
-                    definition.xDictHandle = 0xD230u + 16u * n; definition.reactorHandles = {definition.xDictHandle + 1u}; eed(definition);
-                    wrote = extension(definition.handle, definition.xDictHandle) && wrote;
-                }
-                dictionary.m_entries.push_back({n ? "SECOND_UNUSED" : "FIRST_UNUSED", definition.handle});
-                wrote = output.writeImageDef(&definition) && wrote;
-            }
-            if (mode == 1u) {
-                dictionary.xDictHandle = 0xD250u; dictionary.reactorHandles = {0xD251u}; eed(dictionary);
-                wrote = extension(dictionary.handle, dictionary.xDictHandle) && wrote;
-            }
-            wrote = output.writeDictionary(&dictionary) && wrote;
-        }
-        bool finalizeDwgWrite() override { return reserved && registered && tables && wrote; }
-        dwgRW& output; unsigned mode; dx_data storage; DRW_AppId app; DRW_Layer layer;
-        bool reserved{true}, registered{false}, tables{false}, wrote{false};
-    };
-    class Exporter final : public dx_iface {
-    public:
-        unsigned late{0u};
-        bool injectUnexpectedLayer{false},injectedLayerWritten{false};
-        std::function<void()> afterObjects, beforeFinalize;
-        void writeLayers() override {
-            dx_iface::writeLayers();
-            if(injectUnexpectedLayer){DRW_Layer extra;extra.name="UNEXPECTED_LAYER";injectedLayerWritten=dxfW->writeLayer(&extra);}
-        }
-        void writeObjects() override { dx_iface::writeObjects(); if (afterObjects) afterObjects(); }
-        bool finalizeDxfWrite() override {
-            if (late == 1u) cData->imageDefinitions.begin()->second.u += 1.0;
-            if (late == 2u) for (auto& d : cData->dictionaries) if (d.handle == 0xD201u) d.m_entries.front().m_name += "_LATE";
-            if (beforeFinalize) beforeFinalize();
-            return dx_iface::finalizeDxfWrite();
-        }
-    } exporter;
+    RootedImageDictionaryExporter exporter;
     const auto dictionary = [](const dx_data& data) -> const DRW_Dictionary* {
         for (const auto& entry : data.namedObjectDictionary.m_entries) if (entry.m_name == "ACAD_IMAGE_DICT")
             for (const auto& d : data.dictionaries) if (d.handle == entry.m_handle && d.parentHandle == data.namedObjectDictionary.handle) return &d;
@@ -466,7 +573,7 @@ bool rootedImageDictionaryUnselectedControls(bool importedCommonOnly = false, bo
     unsigned importedRetries = 0u, importedLateRetries = 0u, compatibleCells = 0u, wireRetries = 0u, guardRetries = 0u, isolationCells = 0u, outputBudgets = 0u;
     for (const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) for (unsigned mode = 0u; mode != 3u; ++mode) {
         if (importedCommonOnly && (version != DRW::AC1032 || mode != 1u)) continue;
-        dwgRW writer(native.string().c_str()); Author author(writer, mode);
+        dwgRW writer(native.string().c_str()); RootedImageDictionaryAuthor author(writer, mode);
         dx_data data; dx_iface reader;
         if (!writer.write(&author, version, true) || !reader.fileImport(native.string(), &data, false)
             || !data.images.empty() || data.imageDefinitions.size() != (mode == 2u ? 0u : 2u)
@@ -485,52 +592,8 @@ bool rootedImageDictionaryUnselectedControls(bool importedCommonOnly = false, bo
                 dx_dxfProxyGraphicsPolicy::Compatible, dx_dwgReadCompletenessPolicy::AllowPartial);
         };
         const auto check = [&](bool importedCommon = false, const dx_iface* inspected = nullptr) {
-            const auto& proof = inspected ? *inspected : exporter;
-            dx_data result; dx_iface importer;
-            if (!importer.fileImport(target.string(), &result, false) || !result.images.empty()
-                || result.imageDefinitions.size() != (mode == 2u ? 0u : 2u)
-                || !(inspected ? Access::rasterFinal(proof, mode == 2u ? 0u : 2u)
-                    : Access::rasterOutputPublished(proof, mode == 2u ? 0u : 2u, 0u))) return false;
-            const auto* root = dictionary(result);
-            if (!root || root->cloning != 2 || root->hardOwner != 1 || root->m_entries.size() != result.imageDefinitions.size()) return false;
-            if (mode == 1u && (root->xDictHandle == 0u || root->reactorHandles.size() != 1u || root->extData.size() != 3u
-                || result.xRecords.size() != 3u)) return false;
-            const auto common = [&](const DRW_TableEntry& owner) {
-                if (owner.extData.size() != 3u || !owner.extData[0]->c_str() || std::string(owner.extData[0]->c_str()) != "CLOSURE_APP"
-                    || !owner.extData[1]->c_str() || std::string(owner.extData[1]->c_str()) != "CLOSURE_LAYER"
-                    || !owner.extData[2]->c_str() || std::string(owner.extData[2]->c_str()) != "closure-text"
-                    || owner.reactorHandles.size() != 1u) return false;
-                const auto extension = std::find_if(result.dictionaries.begin(), result.dictionaries.end(), [&](const auto& value) { return value.handle == owner.xDictHandle; });
-                const auto child = std::find_if(result.xRecords.begin(), result.xRecords.end(), [&](const auto& value) { return value.handle == owner.reactorHandles.front(); });
-                return extension != result.dictionaries.end() && extension->parentHandle == owner.handle && extension->m_entries.size() == 1u
-                    && extension->m_entries.front().m_handle == owner.reactorHandles.front() && child != result.xRecords.end()
-                    && child->parentHandle == extension->handle && child->m_dataEntries.size() == 2u
-                    && child->m_dataEntries.back().i64_val() == owner.handle;
-            };
-            if (mode == 1u && !common(*root)) return false;
-            if (importedCommon) {
-                const auto app = std::find_if(root->appData.begin(), root->appData.end(), [](const auto& group) {
-                    return !group.empty() && group.front().c_str() && std::string(group.front().c_str()) == "IMAGE_ROOT_META";
-                });
-                if (app == root->appData.end() || app->size() != 5u || !Access::rasterDictionaryCommon(proof)) return false;
-                auto value = std::next(app->begin());
-                if (!value->c_str() || std::string(value->c_str()) != "opaque-image-root") return false;
-                ++value;
-                if (value->code() != 330 || !value->c_str() || std::string(value->c_str()) != "DEADBEEF") return false;
-                ++value;
-                if (value->code() != 320 || !value->c_str() || std::string(value->c_str()) != "CAFEBABE") return false;
-            }
-            for (std::size_t n = 0u; n != root->m_entries.size(); ++n) {
-                const auto& entry = root->m_entries[n];
-                const auto* def = result.findImageDefinition(result.importGeneration, entry.m_handle);
-                if (!def || def->parentHandle != root->handle || def->name != "shared-unused.png" || def->u != 32.0 + n
-                    || def->v != 24.0 + n || def->up != 0.125 || def->vp != 0.25
-                    || entry.m_name != (n ? "SECOND_UNUSED" : "FIRST_UNUSED")
-                    || entry.m_dxfHandleCode != DRW_Dictionary::Entry::DxfHandleCode::HardOwner) return false;
-                if (mode == 1u && (def->xDictHandle == 0u || def->reactorHandles.size() != 1u || def->extData.size() != 3u)) return false;
-                if (mode == 1u && !common(*def)) return false;
-            }
-            return true;
+            return verifyRootedImageDictionaryOutput(
+                target, mode, dictionary, exporter, importedCommon, inspected);
         };
         for (const auto targetVersion : {DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) for (const bool binary : {false, true}) {
             if (version == DRW::AC1027) {
@@ -828,49 +891,9 @@ bool rootedImageDictionaryUnselectedControls(bool importedCommonOnly = false, bo
         }
         if (importedCommonOnly) continue;
         if (mode != 1u || version != DRW::AC1032) continue;
-        const auto definitions = data.imageDefinitions; const auto dictionaries = data.dictionaries; const auto records = data.xRecords;
-        const auto nod = data.namedObjectDictionary;
-        const auto restore = [&]() { data.imageDefinitions = definitions; data.dictionaries = dictionaries; data.xRecords = records; data.namedObjectDictionary = nod; };
-        const std::vector<std::function<void()>> faults{
-            [&]() { data.imageDefinitions.begin()->second.u += 1.0; },
-            [&]() { ++data.imageDefinitions.begin()->second.parentHandle; },
-            [&]() { data.imageDefinitions.begin()->second.xDictHandle = 0xDEADu; },
-            [&]() { data.imageDefinitions.begin()->second.reactorHandles = {0xDEADu}; },
-            [&]() { data.imageDefinitions.clear(); },
-            [&]() { data.xRecords.clear(); },
-            [&]() { for (auto& d : data.dictionaries) if (d.handle == 0xD201u) d.m_entries.back().m_handle = 0xDEADu; },
-            [&]() { for (auto& d : data.dictionaries) if (d.handle == 0xD201u) d.m_entries.push_back(d.m_entries.front()); },
-            [&]() { for (auto& d : data.dictionaries) if (d.handle == 0xD201u) d.m_entries.back().m_handle = 0xD231u; },
-            [&]() { data.imageDefinitions.emplace(dx_data::ImageDefinitionKey{99u, definitions.begin()->first.second}, definitions.begin()->second); },
-            [&]() { data.namedObjectDictionary.m_entries.push_back({"ACAD_IMAGE_DICT", 0xD201u}); }
-        };
-        const auto refused = [&](bool binary) {
-            const std::string sentinel = "IMAGE_ENTRY_CLOSURE_DESTINATION";
-            { std::ofstream file(target, std::ios::binary); file << sentinel; }
-            const bool wrote = write(DRW::AC1032, binary);
-            std::ifstream file(target, std::ios::binary); const std::string kept((std::istreambuf_iterator<char>(file)), {});
-            return !wrote && kept == sentinel;
-        };
-        for (const auto& fault : faults) for (const bool binary : {false, true}) {
-            fault(); if (!refused(binary)) return fail("unselected common graph edit was not atomically refused");
-            restore(); if (!write(DRW::AC1032, binary) || !check()) return fail("unselected graph restoration did not retry");
-            ++retries;
-        }
-        for (unsigned late = 1u; late != 3u; ++late) for (const bool binary : {false, true}) {
-            exporter.late = late; if (!refused(binary)) return fail("late rooted dictionary/definition edit was published");
-            exporter.late = 0u; restore();
-            if (!write(DRW::AC1032, binary) || !check()) return fail("late rooted edit restoration did not retry");
-            ++lateRetries;
-        }
-        for (const bool binary : {false, true}) {
-            dx_data fresh;
-            if (!reader.fileImport(native.string(), &fresh, false)
-                || !exporter.fileExport(target.string(), DRW::AC1032, binary, &fresh, false, true,
-                    dx_dxfSourceTextPolicy::Compatible, DRW::DxfTextWritePolicy::Compatible,
-                    dx_dxfProxyGraphicsPolicy::Compatible, dx_dwgReadCompletenessPolicy::AllowPartial) || !check())
-                return fail("unselected IMAGEDEF fresh native import retry failed");
-            ++freshRetries;
-        }
+        if (!verifyRootedImageDictionaryRefusals(data, reader, exporter, native, target,
+                write, check, retries, lateRetries, freshRetries))
+            return false;
     }
     if (importedCommonOnly) {
         if(focusedLegacyPair) {
