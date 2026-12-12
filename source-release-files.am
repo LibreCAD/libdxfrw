@@ -246,6 +246,7 @@ EXTRA_DIST = \
     metrics/p5-coverage-baseline-failures.txt \
     metrics/p5-coverage-ctest-registrations.txt.gz \
     metrics/p5-ctest-registration-audit.md \
+    metrics/p5-datatable-lightlist-one-shot-fixture-traceability.md \
     metrics/p5-dwg-count-fixture-dedup-traceability.md \
     metrics/p5-dwg-count-handle-role-fixture-traceability.md \
     metrics/p5-dwg-dynamic-projector-split-validation.md \
