@@ -1159,6 +1159,213 @@ bool associativeDwgGeometryDependencyGraphExport() {
     return true;
 }
 
+template<class Exporter, class RetainedDestination>
+bool verifyAssociativeValueDependencyReadback(
+        const std::filesystem::path& path, bool binary, dx_data& source,
+        Exporter& exporter, const RetainedDestination& retainedDestination,
+        const std::string& sentinel) {
+    dx_data readback;
+    dx_iface reader;
+    if (!reader.fileImport(path.string(), &readback, false)
+        || !readback.hasNamedObjectDictionary
+        || readback.associativeObjects.size() != 4u)
+        return fail("AC1024 associative graph output did not re-import");
+    const auto rootEntry = std::find_if(
+        readback.namedObjectDictionary.m_entries.begin(),
+        readback.namedObjectDictionary.m_entries.end(),
+        [](const DRW_Dictionary::Entry& entry) {
+            return entry.m_name == "ACAD_ASSOCNETWORK";
+        });
+    if (rootEntry == readback.namedObjectDictionary.m_entries.end())
+        return fail("associative root dictionary entry was not emitted");
+    const auto dictionary = std::find_if(
+        readback.dictionaries.begin(), readback.dictionaries.end(),
+        [&rootEntry](const DRW_Dictionary& candidate) {
+            return candidate.handle == rootEntry->m_handle;
+        });
+    if (dictionary == readback.dictionaries.end()
+        || dictionary->parentHandle
+            != readback.namedObjectDictionary.handle
+        || dictionary->m_entries.size() != 1u
+        || dictionary->m_entries.front().m_name != "ACAD_ASSOCNETWORK")
+        return fail("associative root dictionary owner/key closure changed");
+    const auto readNetwork = std::find_if(
+        readback.associativeObjects.begin(),
+        readback.associativeObjects.end(),
+        [](const DRW_AssociativeObject& object) {
+            return object.m_recordName == "ACDBASSOCNETWORK";
+        });
+    const auto readVariable = std::find_if(
+        readback.associativeObjects.begin(),
+        readback.associativeObjects.end(),
+        [](const DRW_AssociativeObject& object) {
+            return object.m_recordName == "ACDBASSOCVARIABLE"
+                && object.m_variableName == "AUTHORED_VALUE";
+        });
+    const auto readTargetVariable = std::find_if(
+        readback.associativeObjects.begin(),
+        readback.associativeObjects.end(),
+        [](const DRW_AssociativeObject& object) {
+            return object.m_recordName == "ACDBASSOCVARIABLE"
+                && object.m_variableName == "TARGET_VALUE";
+        });
+    const auto readValueDependency = std::find_if(
+        readback.associativeObjects.begin(),
+        readback.associativeObjects.end(),
+        [](const DRW_AssociativeObject& object) {
+            return object.m_recordName
+                == "ACDBASSOCVALUEDEPENDENCY";
+        });
+    if (readNetwork == readback.associativeObjects.end()
+        || readVariable == readback.associativeObjects.end()
+        || readTargetVariable == readback.associativeObjects.end()
+        || readValueDependency == readback.associativeObjects.end())
+        return fail("associative network, variables, or value dependency are missing on readback");
+    if (!readNetwork->m_networkFieldsParsed
+        || readNetwork->m_classVersion != 1u
+        || readNetwork->m_networkVersion != 0
+        || readNetwork->m_networkActionIndex != 1
+        || readNetwork->m_actionBodyHandle != 0u
+        || readNetwork->m_ownedActions.size() != 0u)
+        return fail("associative network action/network fields changed on readback");
+    if (readNetwork->handle == 0xDu)
+        return fail("associative network fixed-handle collision was not remapped");
+    if (readNetwork->parentHandle != dictionary->handle)
+        return fail("associative network owner changed on readback: network="
+            + std::to_string(readNetwork->parentHandle) + " dictionary="
+            + std::to_string(dictionary->handle));
+    if (readNetwork->m_owningNetworkHandle != 0u)
+        return fail("associative root network reference changed on readback");
+    if (readNetwork->reactorHandles
+        != std::vector<std::uint32_t>{dictionary->handle})
+        return fail("associative network reactor reference changed on readback");
+    if (readNetwork->m_actions.size() != 2u
+        || !readNetwork->m_actions.front().m_isOwned
+        || readNetwork->m_actions.front().m_handle != readVariable->handle
+        || !readNetwork->m_actions.back().m_isOwned
+        || readNetwork->m_actions.back().m_handle
+            != readTargetVariable->handle)
+        return fail("associative network action target changed on readback");
+    if (readVariable->parentHandle != readNetwork->handle)
+        return fail("associative variable owner changed on readback");
+    if (readVariable->m_owningNetworkHandle != readNetwork->handle)
+        return fail("associative variable owning-network reference changed on readback");
+    if (readVariable->m_maxDependencyIndex != 1
+        || readTargetVariable->parentHandle != readNetwork->handle
+        || readTargetVariable->m_owningNetworkHandle != readNetwork->handle
+        || readTargetVariable->reactorHandles
+            != std::vector<std::uint32_t>{readValueDependency->handle}
+        || !readValueDependency->m_dependencyFieldsParsed
+        || !readValueDependency->m_dependencyWireComplete
+        || !readValueDependency->m_valueDependencyFieldsParsed
+        || readValueDependency->m_valueDependencyClassVersion != 0
+        || !readValueDependency->m_valueDependencyName.empty()
+        || readValueDependency->m_valueDependencyValueCode != 90
+        || readValueDependency->m_valueDependencyValueKind
+            != DRW_AssociativeObject::EvalVariantKind::Int32
+        || readValueDependency->m_valueDependencyValueInt32 != 17
+        || readValueDependency->parentHandle != readVariable->handle
+        || readValueDependency->m_dependencyHandle
+            != readTargetVariable->handle
+        || readValueDependency->m_dependencyBodyHandle != 0u
+        || readValueDependency->m_dependencyBodyId != 2
+        || readValueDependency->m_dependencyNamePresent
+        || !readValueDependency->m_dependencyName.empty())
+        return fail("value-dependency owner, target, or payload fields changed on readback");
+    if (readVariable->m_variableValueKind
+            != DRW_AssociativeObject::EvalVariantKind::Int32
+        || readVariable->m_variableValueInt32 != 17
+        || !readVariable->m_variableValueParsed
+        || !readVariable->m_associativeVariableFieldsParsed
+        || readVariable->m_variableClassVersion != 2
+        || readVariable->m_variableName != "AUTHORED_VALUE"
+        || readVariable->m_variableExpression != "17"
+        || readVariable->m_variableEvaluator
+            != "AcDbAssocExpressionEvaluator"
+        || readVariable->m_variableDescription
+            != "locally authored graph test"
+        || readVariable->m_variableHasT78
+        || !readVariable->m_variableT78.empty()
+        || readVariable->m_variableB290)
+        return fail("associative variable typed value changed on readback");
+
+    {
+        std::ofstream output(path, std::ios::binary | std::ios::trunc);
+        if (!output || !(output << sentinel))
+            return fail("could not reseed associative graph refusal sentinel");
+    }
+    const std::uint32_t actionHandle =
+        source.dwgAssociativeObjects.front().m_actions.front().m_handle;
+    source.dwgAssociativeObjects.front().m_actions.front().m_handle =
+        0xDEADu;
+    if (exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::RequireComplete)
+        || !retainedDestination(sentinel))
+        return fail("unresolved associative action target did not refuse atomically");
+    source.dwgAssociativeObjects.front().m_actions.front().m_handle =
+        actionHandle;
+    if (!exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::RequireComplete))
+        return fail("corrected associative graph could not retry after missing action target");
+
+    const std::uint32_t ownedDependencyHandle =
+        source.dwgAssociativeObjects[1]
+            .m_variableOwnedDependencies.front().m_handle;
+    source.dwgAssociativeObjects[1]
+        .m_variableOwnedDependencies.front().m_handle = 0xDEADu;
+    {
+        std::ofstream output(path, std::ios::binary | std::ios::trunc);
+        if (!output || !(output << sentinel))
+            return fail("could not reseed owned-dependency refusal sentinel");
+    }
+    if (exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::RequireComplete)
+        || !retainedDestination(sentinel))
+        return fail("unresolved variable-owned dependency did not refuse atomically");
+    source.dwgAssociativeObjects[1]
+        .m_variableOwnedDependencies.front().m_handle =
+            ownedDependencyHandle;
+    if (!exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::RequireComplete))
+        return fail("corrected variable-owned dependency could not retry");
+
+    const std::uint32_t dependencyTarget =
+        source.dwgAssociativeObjects[3].m_dependencyHandle;
+    source.dwgAssociativeObjects[3].m_dependencyHandle = 0xDEADu;
+    {
+        std::ofstream output(path, std::ios::binary | std::ios::trunc);
+        if (!output || !(output << sentinel))
+            return fail("could not reseed value-dependency refusal sentinel");
+    }
+    if (exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::RequireComplete)
+        || !retainedDestination(sentinel))
+        return fail("unresolved value-dependency target did not refuse atomically");
+    source.dwgAssociativeObjects[3].m_dependencyHandle = dependencyTarget;
+    if (!exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::RequireComplete))
+        return fail("corrected value-dependency graph could not retry");
+    return true;
+}
+
 bool associativeDwgRootNetworkValueDependencyExport() {
     const auto nonce = std::chrono::steady_clock::now()
                            .time_since_epoch()
@@ -1532,205 +1739,8 @@ bool associativeDwgRootNetworkValueDependencyExport() {
             || dependencyWire != expectedDependencyWire)
             return fail("associative output group-pair sequence or field roles changed");
 
-        dx_data readback;
-        dx_iface reader;
-        if (!reader.fileImport(path.string(), &readback, false)
-            || !readback.hasNamedObjectDictionary
-            || readback.associativeObjects.size() != 4u)
-            return fail("AC1024 associative graph output did not re-import");
-        const auto rootEntry = std::find_if(
-            readback.namedObjectDictionary.m_entries.begin(),
-            readback.namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_ASSOCNETWORK";
-            });
-        if (rootEntry == readback.namedObjectDictionary.m_entries.end())
-            return fail("associative root dictionary entry was not emitted");
-        const auto dictionary = std::find_if(
-            readback.dictionaries.begin(), readback.dictionaries.end(),
-            [&rootEntry](const DRW_Dictionary& candidate) {
-                return candidate.handle == rootEntry->m_handle;
-            });
-        if (dictionary == readback.dictionaries.end()
-            || dictionary->parentHandle
-                != readback.namedObjectDictionary.handle
-            || dictionary->m_entries.size() != 1u
-            || dictionary->m_entries.front().m_name != "ACAD_ASSOCNETWORK")
-            return fail("associative root dictionary owner/key closure changed");
-        const auto readNetwork = std::find_if(
-            readback.associativeObjects.begin(),
-            readback.associativeObjects.end(),
-            [](const DRW_AssociativeObject& object) {
-                return object.m_recordName == "ACDBASSOCNETWORK";
-            });
-        const auto readVariable = std::find_if(
-            readback.associativeObjects.begin(),
-            readback.associativeObjects.end(),
-            [](const DRW_AssociativeObject& object) {
-                return object.m_recordName == "ACDBASSOCVARIABLE"
-                    && object.m_variableName == "AUTHORED_VALUE";
-            });
-        const auto readTargetVariable = std::find_if(
-            readback.associativeObjects.begin(),
-            readback.associativeObjects.end(),
-            [](const DRW_AssociativeObject& object) {
-                return object.m_recordName == "ACDBASSOCVARIABLE"
-                    && object.m_variableName == "TARGET_VALUE";
-            });
-        const auto readValueDependency = std::find_if(
-            readback.associativeObjects.begin(),
-            readback.associativeObjects.end(),
-            [](const DRW_AssociativeObject& object) {
-                return object.m_recordName
-                    == "ACDBASSOCVALUEDEPENDENCY";
-            });
-        if (readNetwork == readback.associativeObjects.end()
-            || readVariable == readback.associativeObjects.end()
-            || readTargetVariable == readback.associativeObjects.end()
-            || readValueDependency == readback.associativeObjects.end())
-            return fail("associative network, variables, or value dependency are missing on readback");
-        if (!readNetwork->m_networkFieldsParsed
-            || readNetwork->m_classVersion != 1u
-            || readNetwork->m_networkVersion != 0
-            || readNetwork->m_networkActionIndex != 1
-            || readNetwork->m_actionBodyHandle != 0u
-            || readNetwork->m_ownedActions.size() != 0u)
-            return fail("associative network action/network fields changed on readback");
-        if (readNetwork->handle == 0xDu)
-            return fail("associative network fixed-handle collision was not remapped");
-        if (readNetwork->parentHandle != dictionary->handle)
-            return fail("associative network owner changed on readback: network="
-                + std::to_string(readNetwork->parentHandle) + " dictionary="
-                + std::to_string(dictionary->handle));
-        if (readNetwork->m_owningNetworkHandle != 0u)
-            return fail("associative root network reference changed on readback");
-        if (readNetwork->reactorHandles
-            != std::vector<std::uint32_t>{dictionary->handle})
-            return fail("associative network reactor reference changed on readback");
-        if (readNetwork->m_actions.size() != 2u
-            || !readNetwork->m_actions.front().m_isOwned
-            || readNetwork->m_actions.front().m_handle != readVariable->handle
-            || !readNetwork->m_actions.back().m_isOwned
-            || readNetwork->m_actions.back().m_handle
-                != readTargetVariable->handle)
-            return fail("associative network action target changed on readback");
-        if (readVariable->parentHandle != readNetwork->handle)
-            return fail("associative variable owner changed on readback");
-        if (readVariable->m_owningNetworkHandle != readNetwork->handle)
-            return fail("associative variable owning-network reference changed on readback");
-        if (readVariable->m_maxDependencyIndex != 1
-            || readTargetVariable->parentHandle != readNetwork->handle
-            || readTargetVariable->m_owningNetworkHandle != readNetwork->handle
-            || readTargetVariable->reactorHandles
-                != std::vector<std::uint32_t>{readValueDependency->handle}
-            || !readValueDependency->m_dependencyFieldsParsed
-            || !readValueDependency->m_dependencyWireComplete
-            || !readValueDependency->m_valueDependencyFieldsParsed
-            || readValueDependency->m_valueDependencyClassVersion != 0
-            || !readValueDependency->m_valueDependencyName.empty()
-            || readValueDependency->m_valueDependencyValueCode != 90
-            || readValueDependency->m_valueDependencyValueKind
-                != DRW_AssociativeObject::EvalVariantKind::Int32
-            || readValueDependency->m_valueDependencyValueInt32 != 17
-            || readValueDependency->parentHandle != readVariable->handle
-            || readValueDependency->m_dependencyHandle
-                != readTargetVariable->handle
-            || readValueDependency->m_dependencyBodyHandle != 0u
-            || readValueDependency->m_dependencyBodyId != 2
-            || readValueDependency->m_dependencyNamePresent
-            || !readValueDependency->m_dependencyName.empty())
-            return fail("value-dependency owner, target, or payload fields changed on readback");
-        if (readVariable->m_variableValueKind
-                != DRW_AssociativeObject::EvalVariantKind::Int32
-            || readVariable->m_variableValueInt32 != 17
-            || !readVariable->m_variableValueParsed
-            || !readVariable->m_associativeVariableFieldsParsed
-            || readVariable->m_variableClassVersion != 2
-            || readVariable->m_variableName != "AUTHORED_VALUE"
-            || readVariable->m_variableExpression != "17"
-            || readVariable->m_variableEvaluator
-                != "AcDbAssocExpressionEvaluator"
-            || readVariable->m_variableDescription
-                != "locally authored graph test"
-            || readVariable->m_variableHasT78
-            || !readVariable->m_variableT78.empty()
-            || readVariable->m_variableB290)
-            return fail("associative variable typed value changed on readback");
-
-        {
-            std::ofstream output(path, std::ios::binary | std::ios::trunc);
-            if (!output || !(output << sentinel))
-                return fail("could not reseed associative graph refusal sentinel");
-        }
-        const std::uint32_t actionHandle =
-            source.dwgAssociativeObjects.front().m_actions.front().m_handle;
-        source.dwgAssociativeObjects.front().m_actions.front().m_handle =
-            0xDEADu;
-        if (exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
-                dx_dwgReadCompletenessPolicy::RequireComplete)
-            || !retainedDestination(sentinel))
-            return fail("unresolved associative action target did not refuse atomically");
-        source.dwgAssociativeObjects.front().m_actions.front().m_handle =
-            actionHandle;
-        if (!exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
-                dx_dwgReadCompletenessPolicy::RequireComplete))
-            return fail("corrected associative graph could not retry after missing action target");
-
-        const std::uint32_t ownedDependencyHandle =
-            source.dwgAssociativeObjects[1]
-                .m_variableOwnedDependencies.front().m_handle;
-        source.dwgAssociativeObjects[1]
-            .m_variableOwnedDependencies.front().m_handle = 0xDEADu;
-        {
-            std::ofstream output(path, std::ios::binary | std::ios::trunc);
-            if (!output || !(output << sentinel))
-                return fail("could not reseed owned-dependency refusal sentinel");
-        }
-        if (exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
-                dx_dwgReadCompletenessPolicy::RequireComplete)
-            || !retainedDestination(sentinel))
-            return fail("unresolved variable-owned dependency did not refuse atomically");
-        source.dwgAssociativeObjects[1]
-            .m_variableOwnedDependencies.front().m_handle =
-                ownedDependencyHandle;
-        if (!exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
-                dx_dwgReadCompletenessPolicy::RequireComplete))
-            return fail("corrected variable-owned dependency could not retry");
-
-        const std::uint32_t dependencyTarget =
-            source.dwgAssociativeObjects[3].m_dependencyHandle;
-        source.dwgAssociativeObjects[3].m_dependencyHandle = 0xDEADu;
-        {
-            std::ofstream output(path, std::ios::binary | std::ios::trunc);
-            if (!output || !(output << sentinel))
-                return fail("could not reseed value-dependency refusal sentinel");
-        }
-        if (exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
-                dx_dwgReadCompletenessPolicy::RequireComplete)
-            || !retainedDestination(sentinel))
-            return fail("unresolved value-dependency target did not refuse atomically");
-        source.dwgAssociativeObjects[3].m_dependencyHandle = dependencyTarget;
-        if (!exporter.fileExport(path.string(), DRW::AC1024, binary, &source,
-                false, true, dx_dxfSourceTextPolicy::Compatible,
-                DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
-                dx_dwgReadCompletenessPolicy::RequireComplete))
-            return fail("corrected value-dependency graph could not retry");
+        if (!verifyAssociativeValueDependencyReadback(path, binary, source,
+                exporter, retainedDestination, sentinel)) return false;
     }
     return true;
 }

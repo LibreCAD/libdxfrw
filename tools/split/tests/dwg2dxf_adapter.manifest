@@ -36,6 +36,8 @@ refactored: verifyTableStyleGraphAndFallback
 refactored: verifyTableUnsupportedLinksAndFallback
 refactored: associativeDwgGeometryDependencyGraphExport
 refactored: verifyAssociativeGeometryDxfReplay
+refactored: associativeDwgRootNetworkValueDependencyExport
+refactored: verifyAssociativeValueDependencyReadback
 baseline: f88b65b9b
 refactored: acdsOpaqueProxyCodecReadback
 refactored: tableStyleNestedRawNetPath
