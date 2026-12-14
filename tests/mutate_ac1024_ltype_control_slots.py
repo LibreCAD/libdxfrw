@@ -12,7 +12,7 @@ import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mutate_ac1027_default_graph_crc import crc16, find_page, require, reseal
+from dwg_page_mutation_support import crc16, find_page, require, reseal
 
 EXPECTED_FRAME = bytes.fromhex('0e00460e00416880900c08444c440c43c00d9c')
 

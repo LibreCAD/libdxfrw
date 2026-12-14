@@ -789,7 +789,9 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary) {
     std::ofstream out(path,std::ios::binary);
     const auto word=[&](std::uint64_t value,unsigned bytes) {for (unsigned i=0;i<bytes;++i) out.put(static_cast<char>(value>>(8u*i)));};
     if (binary) out.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    std::string recordName;
     for (const auto& tag:tags) {
+        if (tag.code==0) recordName=tag.value;
         if (!binary) out<<tag.code<<'\n'<<tag.value<<'\n';
         else {
             word(static_cast<unsigned>(tag.code),2u);
@@ -803,6 +805,12 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary) {
             }
             else if ((tag.code>=60 && tag.code<=79) || tag.code==1070) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
             else if (tag.code>=170 && tag.code<=179) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
+            else if ((recordName=="DICTIONARY" && (tag.code==280 || tag.code==281))
+                     || (recordName=="XRECORD" && tag.code>=280 && tag.code<=289)) {
+                const int value=std::stoi(tag.value);
+                if (value<0 || value>255) return false;
+                word(static_cast<std::uint8_t>(value),1u);
+            }
             else if (tag.code>=270 && tag.code<=289) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
             else if (tag.code>=290 && tag.code<=299) word(static_cast<std::uint8_t>(std::stoi(tag.value)),1u);
             else if ((tag.code>=370 && tag.code<=389) || (tag.code>=400 && tag.code<=409)) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
@@ -813,6 +821,31 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary) {
         }
     }
     return out.good();
+}
+bool binaryWidthControls(const std::filesystem::path& dir) {
+    const Tags tags={{0,"DICTIONARY"},{280,"0"},{281,"1"},
+                     {0,"XRECORD"},{280,"255"},{0,"ENDSEC"}};
+    const auto path=dir/"binary-width-controls.dxf";
+    if(!write(path,tags,true))return false;
+    std::ifstream input(path,std::ios::binary);
+    const std::string actual(std::istreambuf_iterator<char>(input),{});
+    std::string expected("AutoCAD Binary DXF\r\n\x1a\0",22);
+    const auto code=[&](std::uint16_t value) {
+        expected.push_back(static_cast<char>(value));
+        expected.push_back(static_cast<char>(value>>8u));
+    };
+    code(0);expected+="DICTIONARY";expected.push_back('\0');
+    code(280);expected.push_back('\0');
+    code(281);expected.push_back('\1');
+    code(0);expected+="XRECORD";expected.push_back('\0');
+    code(280);expected.push_back(static_cast<char>(255));
+    code(0);expected+="ENDSEC";expected.push_back('\0');
+    if(actual!=expected)return false;
+    for(const auto value:{"-1","256"}) {
+        Tags invalid={{0,"DICTIONARY"},{280,value}};
+        if(write(dir/(std::string("invalid-width-")+value),invalid,true))return false;
+    }
+    return true;
 }
 std::size_t slot(const Tags& tags,int code,std::string_view text={}) {
     for (std::size_t i=0;i<tags.size();++i) if (tags[i].code==code && (text.empty() || tags[i].value==text)) return i;
@@ -901,6 +934,10 @@ bool tableContentHexControls(const DRW_RawDxfObject& source, int code,
 }
 
 bool tests(const std::filesystem::path& dir) {
+    if(!binaryWidthControls(dir)) {
+        std::cerr<<"binary DICTIONARY/XRECORD byte widths or range guards\n";
+        return false;
+    }
     const auto path=dir/"source.dxf", output=dir/"output.dxf";
     const auto fail=[](const char* text) {std::cerr<<text<<'\n'; return false;};
     const std::vector<std::function<void(Tags&)>> faults{

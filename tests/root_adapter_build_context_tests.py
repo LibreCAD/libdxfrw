@@ -24,6 +24,7 @@ if(SIMULATE_MSVC)
     set(MSVC TRUE)
 endif()
 add_library(dxfrw INTERFACE)
+add_library(libdxfrw_dwg2dxf_candidate_support INTERFACE)
 include("${ADAPTER_MODULE}")
 enable_testing()
 foreach(_name IN ITEMS dwg_local_roundtrip dxf_fixture_tests dwg_fixture_tests

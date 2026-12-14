@@ -4,6 +4,9 @@ refactored: tableContentTableStyleFormatWriteTests
 refactored: tableContentTableStyleFormatTextStyleWriteTests
 refactored: tableContentCellBorderVisibilityEdgesWriteTests
 refactored: tableContentCellBorderRefusalTests
+refactored: binaryWidthControls
+refactored: tests
+refactored: write
 prelude: 0
 limit: 2500
 tests/split/table_content_dxf_part_00.inc: 1-2200
