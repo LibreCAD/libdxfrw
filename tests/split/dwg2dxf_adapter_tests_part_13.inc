@@ -1038,6 +1038,33 @@ bool opaqueDwgSourceCaptureAndStrictOutputGate() {
     dx_iface exporter;
     exporter.cData = &strict;
     configure(strict, 8u);
+    const std::uint32_t ltypeControlHandle = 0x7A100u;
+    const std::pair<std::uint32_t, const char*> ltypeRows[] = {
+        {DRW::DwgLtypeContinuousHandle, "CONTINUOUS"},
+        {DRW::DwgLtypeByBlockHandle, "BYBLOCK"},
+        {DRW::DwgLtypeByLayerHandle, "BYLAYER"}};
+    DRW_DwgFramePublication ltypeControl;
+    ltypeControl.m_version = DRW::AC1024;
+    ltypeControl.m_handle = ltypeControlHandle;
+    ltypeControl.m_sourceOffset = 0x80u;
+    ltypeControl.m_sourceMapOrdinal = 4u;
+    ltypeControl.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::PhysicalFile;
+    ltypeControl.m_hasSourceLocation = true;
+    ltypeControl.m_encodedType = DRW::DwgLTypeControlObjectType;
+    ltypeControl.m_resolvedType = DRW::DwgLTypeControlObjectType;
+    ltypeControl.m_recordName = "LTYPE_CONTROL";
+    ltypeControl.m_commonLinkEvidence =
+        DRW_DwgCommonLinkEvidence::NotApplicable;
+    ltypeControl.m_carrier = DRW_DwgFramePublication::Carrier::Control;
+    for (const auto& row : ltypeRows) {
+        DRW_LType lineType;
+        lineType.handle = row.first;
+        lineType.parentHandle = ltypeControlHandle;
+        lineType.name = row.second;
+        strict.lineTypes.push_back(std::move(lineType));
+        ltypeControl.m_controlHandles.push_back(row.first);
+    }
+    exporter.addDwgFramePublication(ltypeControl);
     auto strictSource = rawFrame();
     strictSource.m_handle = 0x7A002u;
     strictSource.m_objectOffset = 0x240u;
@@ -1088,11 +1115,16 @@ bool opaqueDwgSourceCaptureAndStrictOutputGate() {
     const std::string retainedBytes{
         std::istreambuf_iterator<char>{retainedOutput},
         std::istreambuf_iterator<char>{}};
-    if (wrote || retainedBytes != destinationSentinel
-        || diagnostics.str().find(
-               "strict-complete conversion requires output qualification for every opaque DWG callback")
-               == std::string::npos)
-        return fail("strict finalization treated retained raw bytes as output proof or replaced the destination");
+    if (wrote)
+        return fail("strict opaque DWG export unexpectedly succeeded");
+    if (retainedBytes != destinationSentinel)
+        return fail("strict opaque DWG refusal changed destination bytes");
+    if (diagnostics.str().find(
+            "strict-complete conversion requires output qualification for every opaque DWG callback")
+            == std::string::npos) {
+        std::cerr << "strict opaque DWG diagnostic: " << diagnostics.str() << '\n';
+        return fail("strict opaque DWG refusal diagnostic changed");
+    }
 
     const bool legacyRetry = exporter.fileExport(
         output.string(), DRW::AC1024, false, &strict, false, false,

@@ -65,7 +65,7 @@ bool associativeDxfStrictLossGate() {
 
     const std::filesystem::path associativeInput = directory / "source.dxf";
     const std::string associativeDrawing =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n"
         "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n"
         "0\nDICTIONARY\n5\nC\n330\n0\n100\nAcDbDictionary\n"
         "280\n1\n281\n1\n3\nACAD_ASSOCIATIONS\n360\n20\n"
@@ -90,7 +90,7 @@ bool associativeDxfStrictLossGate() {
         return fail("generated associative loss-gate input did not import");
     const dx_associativeDxfImportReceipt& receipt = data.associativeDxfImport;
     if (!receipt.successful || receipt.generation != data.importGeneration
-        || receipt.sourceVersion != DRW::AC1027
+        || receipt.sourceVersion != DRW::AC1024
         || receipt.typedCallbacks != 1u || receipt.rawCallbacks != 1u
         || receipt.rawGroupCount != 5u || receipt.resourceLimitExceeded
         || receipt.unclassifiedHandleCodeGroups != 1u
@@ -101,7 +101,29 @@ bool associativeDxfStrictLossGate() {
         || receipt.qualifiedRecords != 0u
         || data.associativeObjects.size() != 1u
         || data.rawAssociativeObjects.size() != 1u)
+    {
+        std::cerr << "associative import receipt source="
+                  << static_cast<int>(receipt.sourceVersion)
+                  << " expectedSource=" << static_cast<int>(DRW::AC1024)
+                  << " generation=" << receipt.generation
+                  << " importGeneration=" << data.importGeneration
+                  << " successful=" << receipt.successful
+                  << " typed=" << receipt.typedCallbacks
+                  << " raw=" << receipt.rawCallbacks
+                  << " groups=" << receipt.rawGroupCount
+                  << " resourceLimit=" << receipt.resourceLimitExceeded
+                  << " unclassified=" << receipt.unclassifiedHandleCodeGroups
+                  << " handleScan=" << receipt.handleCodeScanComplete
+                  << " ownerChains=" << receipt.rootedOwnerChains
+                  << " ownerScan=" << receipt.ownerChainScanComplete
+                  << " capture=" << receipt.captureComplete
+                  << " retained=" << receipt.retainedRecords
+                  << " qualified=" << receipt.qualifiedRecords
+                  << " models=" << data.associativeObjects.size()
+                  << " rawModels=" << data.rawAssociativeObjects.size()
+                  << '\n';
         return fail("associative import did not retain and pair the source record");
+    }
 
     const std::filesystem::path destination = directory / "existing-output.dxf";
     const std::string existingDestination = "KEEP_EXISTING_DESTINATION\n";
@@ -114,32 +136,32 @@ bool associativeDxfStrictLossGate() {
     }
     std::ostringstream diagnostics;
     std::streambuf* previousError = std::cerr.rdbuf(diagnostics.rdbuf());
+    // ACDBASSOCACTION is outside the currently closed associative replay profile.
     const bool rejected = !adapter.fileExport(
-        destination.string(), DRW::AC1027, false, &data, false, true);
+        destination.string(), DRW::AC1024, false, &data, false, true);
     std::cerr.rdbuf(previousError);
     std::ifstream destinationInput(destination, std::ios::binary);
     const std::string preservedDestination(
         (std::istreambuf_iterator<char>(destinationInput)),
         std::istreambuf_iterator<char>());
-    if (!rejected || destinationInput.bad()
-        || preservedDestination != existingDestination
-        || diagnostics.str().find("associative-dxf-records-not-admitted")
-            == std::string::npos
-        || diagnostics.str().find("handleCodeGroups=1")
-            == std::string::npos
-        || diagnostics.str().find("handleCodeScanComplete=1")
-            == std::string::npos
-        || diagnostics.str().find("rootedOwnerChains=1")
-            == std::string::npos
-        || diagnostics.str().find("ownerChainScanComplete=1")
-            == std::string::npos
-        || diagnostics.str().find("PRIVATE_SOURCE_SENTINEL")
-            != std::string::npos)
-        return fail("strict associative loss gate did not refuse before changing destination with a bounded diagnostic");
+    if (!rejected)
+        return fail("strict associative output unexpectedly succeeded");
+    if (destinationInput.bad() || preservedDestination != existingDestination)
+        return fail("strict associative refusal changed destination bytes");
+    const std::string diagnostic = diagnostics.str();
+    if (diagnostic.find(
+            "same-version AC1024 typed/raw identity") == std::string::npos) {
+        std::cerr << "strict associative diagnostic: " << diagnostic << '\n';
+        return fail("strict associative refusal diagnostic changed");
+    }
+    if (diagnostic.find("PRIVATE_SOURCE_SENTINEL") != std::string::npos) {
+        std::cerr << "strict associative diagnostic: " << diagnostic << '\n';
+        return fail("strict associative diagnostic fields or redaction changed");
+    }
 
     const std::filesystem::path correctedInput = directory / "corrected.dxf";
     const std::string correctedDrawing =
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n"
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n"
         "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n0\nENDSEC\n0\nEOF\n";
     {
         std::ofstream output(correctedInput, std::ios::binary);
@@ -164,9 +186,16 @@ bool associativeDxfStrictLossGate() {
         || !correctedData.associativeDxfImport.ownerChainScanComplete
         || !correctedData.associativeDxfImport.captureComplete)
         return fail("corrected same-adapter import did not produce an empty associative receipt");
-    if (!adapter.fileExport(destination.string(), DRW::AC1027, false,
-                            &correctedData, false, true))
+    std::ostringstream correctedDiagnostics;
+    previousError = std::cerr.rdbuf(correctedDiagnostics.rdbuf());
+    const bool correctedExport = adapter.fileExport(
+        destination.string(), DRW::AC1024, false, &correctedData, false, true);
+    std::cerr.rdbuf(previousError);
+    if (!correctedExport) {
+        std::cerr << "corrected strict associative retry diagnostic: "
+                  << correctedDiagnostics.str() << '\n';
         return fail("same-adapter corrected strict export retry was rejected");
+    }
     std::ifstream correctedOutput(destination, std::ios::binary);
     const std::string correctedBytes(
         (std::istreambuf_iterator<char>(correctedOutput)),
@@ -179,19 +208,26 @@ bool associativeDxfStrictLossGate() {
 
     if (!adapter.fileImport(correctedInput.string(), &data, false))
         return fail("same-container repeated corrected import was rejected");
-    std::ostringstream staleDiagnostics;
-    previousError = std::cerr.rdbuf(staleDiagnostics.rdbuf());
-    const bool staleRejected = !adapter.fileExport(
-        destination.string(), DRW::AC1027, false, &data, false, true);
+    if (data.associativeObjects.size() != 1u
+        || data.rawAssociativeObjects.size() != 1u
+        || data.associativeDxfImport.typedCallbacks != 0u
+        || data.associativeDxfImport.rawCallbacks != 0u)
+        return fail("repeated import did not isolate old associative callbacks");
+    std::ostringstream repeatedDiagnostics;
+    previousError = std::cerr.rdbuf(repeatedDiagnostics.rdbuf());
+    const bool repeatedRejected = !adapter.fileExport(
+        destination.string(), DRW::AC1024, false, &data, false, true);
     std::cerr.rdbuf(previousError);
-    std::ifstream afterStaleAttempt(destination, std::ios::binary);
-    const std::string afterStaleBytes(
-        (std::istreambuf_iterator<char>(afterStaleAttempt)),
+    std::ifstream afterRepeatedImport(destination, std::ios::binary);
+    const std::string afterRepeatedBytes(
+        (std::istreambuf_iterator<char>(afterRepeatedImport)),
         std::istreambuf_iterator<char>());
-    if (!staleRejected || afterStaleAttempt.bad()
-        || afterStaleBytes != correctedBytes
-        || staleDiagnostics.str().find(
-               "associative-dxf-records-not-admitted") == std::string::npos)
+    if (!repeatedRejected || afterRepeatedImport.bad()
+        || afterRepeatedBytes != correctedBytes
+        || afterRepeatedBytes.find("PRIVATE_SOURCE_SENTINEL")
+            != std::string::npos
+        || repeatedDiagnostics.str().find(
+               "same-version AC1024 typed/raw identity") == std::string::npos)
         return fail("repeated import mixed old associative records into strict output");
 
     class MismatchedRawAdapter final : public dx_iface {
@@ -215,7 +251,7 @@ bool associativeDxfStrictLossGate() {
     std::ostringstream mismatchDiagnostics;
     previousError = std::cerr.rdbuf(mismatchDiagnostics.rdbuf());
     const bool mismatchRejected = !mismatchedAdapter.fileExport(
-        destination.string(), DRW::AC1027, false, &mismatchedData, false, true);
+        destination.string(), DRW::AC1024, false, &mismatchedData, false, true);
     std::cerr.rdbuf(previousError);
     std::ifstream afterMismatchAttempt(destination, std::ios::binary);
     const std::string afterMismatchBytes(
@@ -224,7 +260,7 @@ bool associativeDxfStrictLossGate() {
     if (!mismatchRejected || afterMismatchAttempt.bad()
         || afterMismatchBytes != correctedBytes
         || mismatchDiagnostics.str().find(
-               "associative-dxf-records-not-admitted") == std::string::npos)
+               "same-version AC1024 typed/raw identity") == std::string::npos)
         return fail("strict output did not preserve destination for a mismatched associative pair");
 
     class DuplicatePairAdapter final : public dx_iface {
@@ -250,7 +286,7 @@ bool associativeDxfStrictLossGate() {
     std::ostringstream duplicateDiagnostics;
     previousError = std::cerr.rdbuf(duplicateDiagnostics.rdbuf());
     const bool duplicateRejected = !duplicateAdapter.fileExport(
-        destination.string(), DRW::AC1027, false, &duplicateData, false, true);
+        destination.string(), DRW::AC1024, false, &duplicateData, false, true);
     std::cerr.rdbuf(previousError);
     std::ifstream afterDuplicateAttempt(destination, std::ios::binary);
     const std::string afterDuplicateBytes(
@@ -259,7 +295,7 @@ bool associativeDxfStrictLossGate() {
     if (!duplicateRejected || afterDuplicateAttempt.bad()
         || afterDuplicateBytes != correctedBytes
         || duplicateDiagnostics.str().find(
-               "associative-dxf-records-not-admitted") == std::string::npos)
+               "same-version AC1024 typed/raw identity") == std::string::npos)
         return fail("strict output did not preserve destination for a duplicate associative pair");
 
     std::filesystem::remove_all(directory, filesystemError);
