@@ -952,7 +952,7 @@ void testHeaderAdapterRoundTrips(
     std::filesystem::remove(modernPath, legacyCleanupError);
 }
 
-void testHeaderPackedFlags(TestContext& t) {
+void testHeaderProxyGraphicsAliases(TestContext& t) {
     struct ProxyGraphicsCase {
         const char* canonicalKey;
         const char* legacyKey;
@@ -1005,7 +1005,10 @@ void testHeaderPackedFlags(TestContext& t) {
     roundTripProxyGraphics(static_cast<dwgWriter24*>(nullptr), DRW::AC1024, 3);
     roundTripProxyGraphics(static_cast<dwgWriter27*>(nullptr), DRW::AC1027, 6);
     roundTripProxyGraphics(static_cast<dwgWriter32*>(nullptr), DRW::AC1032, 0);
+}
 
+void testHeaderPackedFlags(TestContext& t) {
+    testHeaderProxyGraphicsAliases(t);
     constexpr std::uint32_t expected = 0x80000000u | 0x4000u | 0x800u
         | 0x200u | 0x100u | 0x60u | 0x1fu;
     HeaderWriteProbe source;

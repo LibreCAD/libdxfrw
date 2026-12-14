@@ -1,4 +1,35 @@
 
+static bool isDedicatedExtensionGraphDictionaryEntry(
+        const dx_data& data, const DRW_Dictionary* dictionary,
+        const std::string& dictionaryKey, std::uint32_t child) {
+    if (dictionary == nullptr)
+        return false;
+    const std::string key = layoutSymbolKey(dictionaryKey);
+    if (key == "SPATIAL")
+        return data.spatialFilterImport.ownerGraphComplete
+            && std::count_if(
+                data.spatialFilters.begin(), data.spatialFilters.end(),
+                [dictionary, child](const DRW_SpatialFilter& filter) {
+                    return filter.handle == child
+                        && filter.parentHandle == dictionary->handle;
+                }) == 1u;
+    if (key == "ACAD_FIELDLIST")
+        return data.hasCompleteAutoCadFieldGraph()
+            && std::count_if(data.fieldLists.begin(),
+                data.fieldLists.end(), [dictionary, child](
+                        const DRW_FieldList& list) {
+                    return list.handle == child
+                        && list.parentHandle == dictionary->handle;
+                }) == 1u
+            && std::count_if(data.rawFieldLists.begin(),
+                data.rawFieldLists.end(), [dictionary, child](
+                        const DRW_RawDxfObject& raw) {
+                    return raw.handle == child
+                        && raw.parentHandle == dictionary->handle;
+                }) == 1u;
+    return false;
+}
+
 template<typename GraphFrame, typename Reject>
 bool dx_iface::validateExtensionGraphRenderingSource(
         dx_data* data, const GraphFrame& frame, const DRW_TableEntry& entry,
@@ -1098,39 +1129,9 @@ bool dx_iface::processExtensionGraphEntriesPhase(
             // separate preflight gate.
             return true;
         }
-        if (layoutSymbolKey(dictionaryKey) == "SPATIAL"
-            && frame.dictionary != nullptr
-            && data->spatialFilterImport.ownerGraphComplete
-            && std::count_if(
-                data->spatialFilters.begin(), data->spatialFilters.end(),
-                [&frame, child](const DRW_SpatialFilter& filter) {
-                    return filter.handle == child
-                        && filter.parentHandle == frame.handle;
-                }) == 1u) {
-            // SPATIAL_FILTER has a bounded owner-graph validator and an
-            // independent output planner. Its typed target is not a generic
-            // extension-object frame, so do not send it through the generic
-            // dictionary target inventory a second time.
-            return true;
-        }
-        if (layoutSymbolKey(dictionaryKey) == "ACAD_FIELDLIST"
-            && frame.dictionary != nullptr
-            && data->hasCompleteAutoCadFieldGraph()
-            && std::count_if(data->fieldLists.begin(),
-                data->fieldLists.end(), [&frame, child](
-                        const DRW_FieldList& list) {
-                    return list.handle == child
-                        && list.parentHandle == frame.handle;
-                }) == 1u
-            && std::count_if(data->rawFieldLists.begin(),
-                data->rawFieldLists.end(), [&frame, child](
-                        const DRW_RawDxfObject& raw) {
-                    return raw.handle == child
-                        && raw.parentHandle == frame.handle;
-                }) == 1u) {
-            // FIELDLIST has a dedicated typed/raw field-graph validator and
-            // serializer. Its rooted source record is outside the generic
-            // OBJECTS inventory, so hand off only the exact closed NOD edge.
+        if (isDedicatedExtensionGraphDictionaryEntry(
+                *data, frame.dictionary, dictionaryKey, child)) {
+            // Specialized source graphs own their validation and output.
             return true;
         }
         if (dictionaryKey == "360"
