@@ -953,6 +953,59 @@ void testHeaderAdapterRoundTrips(
 }
 
 void testHeaderPackedFlags(TestContext& t) {
+    struct ProxyGraphicsCase {
+        const char* canonicalKey;
+        const char* legacyKey;
+        std::int32_t canonicalValue;
+        std::int32_t legacyValue;
+        std::int32_t expected;
+    };
+    const std::array<ProxyGraphicsCase, 6> proxyGraphicsCases{{
+        {"$PROXYGRAPHICS", nullptr, 0, 0, 0},
+        {"PROXYGRAPHICS", nullptr, 0, 0, 0},
+        {nullptr, "$PROXIGRAPHICS", 0, 0, 0},
+        {nullptr, "PROXIGRAPHICS", 0, 0, 0},
+        {"$PROXYGRAPHICS", "$PROXIGRAPHICS", 0, 1, 0},
+        {nullptr, nullptr, 0, 0, 1},
+    }};
+    const auto roundTripProxyGraphics = [&](auto writerTag,
+                                            DRW::Version version,
+                                            std::uint8_t maintenance) {
+        using Writer = std::remove_pointer_t<decltype(writerTag)>;
+        for (const ProxyGraphicsCase& item : proxyGraphicsCases) {
+            DRW_Header header;
+            if (item.canonicalKey != nullptr)
+                header.addInt(item.canonicalKey, item.canonicalValue, 70);
+            if (item.legacyKey != nullptr)
+                header.addInt(item.legacyKey, item.legacyValue, 70);
+            header.addInt("$TREEDEPTH", 1234, 70);
+            Writer writer(nullptr, &header);
+            bool readOk = false;
+            std::int32_t proxyGraphics = std::numeric_limits<std::int32_t>::min();
+            std::int32_t treeDepth = std::numeric_limits<std::int32_t>::min();
+            if (writer.writeDwgHeader()) {
+                std::vector<std::uint8_t> bytes(writer.buffer());
+                HeaderSectionReader reader(bytes, 0u, version, maintenance);
+                DRW_Header decoded;
+                readOk = reader.readDwgHeader(decoded);
+                const auto proxy = decoded.vars.find("PROXIGRAPHICS");
+                const auto tree = decoded.vars.find("TREEDEPTH");
+                if (proxy != decoded.vars.end() && proxy->second != nullptr)
+                    proxyGraphics = proxy->second->i_val();
+                if (tree != decoded.vars.end() && tree->second != nullptr)
+                    treeDepth = tree->second->i_val();
+            }
+            t.expect(readOk && proxyGraphics == item.expected && treeDepth == 1234,
+                     "DWG HEADER preserves PROXYGRAPHICS aliases and following-field alignment");
+        }
+    };
+    roundTripProxyGraphics(static_cast<dwgWriter15*>(nullptr), DRW::AC1015, 0);
+    roundTripProxyGraphics(static_cast<dwgWriter18*>(nullptr), DRW::AC1018, 0);
+    roundTripProxyGraphics(static_cast<dwgWriter21*>(nullptr), DRW::AC1021, 0);
+    roundTripProxyGraphics(static_cast<dwgWriter24*>(nullptr), DRW::AC1024, 3);
+    roundTripProxyGraphics(static_cast<dwgWriter27*>(nullptr), DRW::AC1027, 6);
+    roundTripProxyGraphics(static_cast<dwgWriter32*>(nullptr), DRW::AC1032, 0);
+
     constexpr std::uint32_t expected = 0x80000000u | 0x4000u | 0x800u
         | 0x200u | 0x100u | 0x60u | 0x1fu;
     HeaderWriteProbe source;

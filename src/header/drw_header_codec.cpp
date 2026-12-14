@@ -1927,7 +1927,11 @@ bool DRW_Header::encodeDwgForWriterMaterial(
     buf->putBit(boolVar(*this, "PELLIPSE"));
 
     // -------- PROXIGRAPHICS through PDMODE (parseDwg:1845-1861) -------------
-    buf->putBitShort(static_cast<std::uint16_t>(intVar(*this, "PROXIGRAPHICS", 1)));
+    // Preserve both the DXF spelling and the historical misspelling stored by
+    // earlier DWG reads. If callers supply both, the canonical spelling wins.
+    const std::int32_t proxyGraphics = intVar(
+        *this, "PROXYGRAPHICS", intVar(*this, "PROXIGRAPHICS", 1));
+    buf->putBitShort(static_cast<std::uint16_t>(proxyGraphics));
     buf->putBitShort(static_cast<std::uint16_t>(intVar(*this, "TREEDEPTH", 3020)));
     buf->putBitShort(static_cast<std::uint16_t>(intVar(*this, "LUNITS", 2)));
     buf->putBitShort(static_cast<std::uint16_t>(intVar(*this, "LUPREC", 4)));
