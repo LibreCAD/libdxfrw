@@ -1011,7 +1011,7 @@ void testXRecordCoordinateWriterDomain(TestContext& t) {
         std::error_code error;
         std::filesystem::remove(validPath, error);
 
-        for (const bool ordered : {false, true}) for (const int code : {70, 170, 280}) {
+        for (const bool ordered : {false, true}) for (const int code : {70, 170}) {
             for (const int high : {32768, 65535}) {
                 const auto path = std::filesystem::temp_directory_path()
                     / ("libdxfrw-xrecord-int16-domain-" + std::to_string(nonce)
@@ -1048,6 +1048,41 @@ void testXRecordCoordinateWriterDomain(TestContext& t) {
                 std::error_code cleanup;
                 std::filesystem::remove(path, cleanup);
             }
+        }
+
+        for (const bool ordered : {false, true}) for (const int high : {32768, 65535}) {
+            const auto path = std::filesystem::temp_directory_path()
+                / ("libdxfrw-xrecord-byte-domain-" + std::to_string(nonce)
+                   + "-" + std::to_string(index++) + ".dxf");
+            const std::string sentinel = "existing-xrecord-destination\n";
+            { std::ofstream output(path, std::ios::binary | std::ios::trunc); output << sentinel; }
+            XRecordCoordinateWriter writer;
+            writer.value.handle = 0x213u;
+            auto& values = ordered ? writer.value.m_dataEntries : writer.value.m_values;
+            values.emplace_back(280, high);
+            dx_data outputData;
+            const bool refused = !writer.fileExport(path.string(), DRW::AC1015, binary,
+                                                     &outputData, false)
+                && !writer.wrote;
+            std::ifstream prior(path, std::ios::binary);
+            const std::string retained(std::istreambuf_iterator<char>(prior), {});
+            prior.close();
+            values.clear();
+            values.emplace_back(280, 9);
+            writer.wrote = false;
+            const bool wrote = writer.fileExport(path.string(), DRW::AC1015, binary,
+                                                  &outputData, false);
+            FixtureInterface capture;
+            dx_data readback;
+            const bool read = wrote && capture.fileImport(path.string(), &readback, false);
+            t.expect(refused && retained == sentinel && wrote && writer.wrote && read
+                         && capture.xrecords.size() == 1u
+                         && capture.xrecords.front().m_dataEntries.size() == 1u
+                         && capture.xrecords.front().m_dataEntries.front().code() == 280
+                         && capture.xrecords.front().m_dataEntries.front().i_val() == 9,
+                     "XRECORD byte group 280 refuses out-of-range values and retries valid byte");
+            std::error_code cleanup;
+            std::filesystem::remove(path, cleanup);
         }
 
         for (const bool ordered : {false, true}) for (const int code : {290, 299}) {
