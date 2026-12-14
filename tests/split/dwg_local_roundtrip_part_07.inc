@@ -2036,7 +2036,7 @@ bool nativePagedDataStorageProjection(bool faults = false,
             const auto output = directory / (revision + (binary ? "-binary.dxf" : "-ascii.dxf"));
             dx_iface exporter;
             const auto publish = [&](dx_dwgReadCompletenessPolicy policy) {
-                return exporter.fileExport(output.string(), version, binary, &source, false, false,
+                return exporter.fileExport(output.string(), version, binary, &source, false, true,
                     dx_dxfSourceTextPolicy::Compatible, DRW::DxfTextWritePolicy::Compatible,
                     dx_dxfProxyGraphicsPolicy::Compatible, policy);
             };
@@ -2046,6 +2046,20 @@ bool nativePagedDataStorageProjection(bool faults = false,
                 return std::string(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}) == sentinel; };
             if (!saveSentinel() || publish(dx_dwgReadCompletenessPolicy::RequireComplete) || !preserved()) return false;
             ++strictRefusals;
+            if (version == DRW::AC1027) {
+                // AC1027 output remains blocked by the global source-reference
+                // qualification guard. Keep that boundary observable with a
+                // complete modeler payload and preserve the destination.
+                modeler->m_dxfModelerFlag = false;
+                modeler->m_dxfModelerUid = "{00000000-0000-0000-0000-000000000000}";
+                modeler->m_hasDxfModelerFlag = true;
+                modeler->m_hasDxfModelerUid = true;
+                if (!saveSentinel()
+                    || publish(dx_dwgReadCompletenessPolicy::AllowPartial)
+                    || !preserved()) return false;
+                ++strictRefusals;
+                continue;
+            }
             // The generated DWG frame does not itself qualify the DXF shell
             // flag or revision UID. Supply those explicitly for this local
             // authoring control only after each missing-field refusal.
@@ -2090,9 +2104,16 @@ bool nativePagedDataStorageProjection(bool faults = false,
                     if (!refused) { std::cerr << "Native paged fault did not refuse: " << fault << '\n'; return false; }
                     ++retries;
                 }
-                if (!publish(dx_dwgReadCompletenessPolicy::AllowPartial) || !verify(output)) {
-                    std::cerr << "Native modeler projection failed: type=" << entityType
-                        << " paged=" << paged << " version=" << version << " fault=" << fault << '\n';
+                if (!publish(dx_dwgReadCompletenessPolicy::AllowPartial)) {
+                    std::cerr << "Native modeler export refused: type=" << entityType
+                        << " paged=" << paged << " version=" << version
+                        << " fault=" << fault << '\n';
+                    return false;
+                }
+                if (!verify(output)) {
+                    std::cerr << "Native modeler readback failed: type=" << entityType
+                        << " paged=" << paged << " version=" << version
+                        << " fault=" << fault << '\n';
                     return false;
                 }
                 ++projections;

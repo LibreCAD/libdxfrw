@@ -139,7 +139,7 @@ AcDbViewport
 292
 0
 282
-2
+1
 141
 0.25
 142
@@ -218,8 +218,11 @@ EOF
  // per read and do not require consumers to opt in.
  std::ifstream sourceInput(witness,std::ios::binary);std::string content((std::istreambuf_iterator<char>(sourceInput)),{});
  {dxfRW disabled("unused");Probe p;dx_data d;p.cData=&d;p.currentBlock=d.mBlock;
-  if(!disabled.readAscii(&p,false,content)||disabled.dxfAcdsSourceLedger().enabled
-      ||!disabled.dxfAcdsSourceLedger().sections.empty())return 23;}
+  const bool read=disabled.readAscii(&p,false,content);
+  if(!read||disabled.dxfAcdsSourceLedger().enabled||!disabled.dxfAcdsSourceLedger().sections.empty()){
+   std::cerr<<"disabled ACDSDATA ledger mismatch: read="<<read
+       <<" enabled="<<disabled.dxfAcdsSourceLedger().enabled
+       <<" sections="<<disabled.dxfAcdsSourceLedger().sections.size()<<'\n';return 23;}}
  dxfRW codec("unused");if(!codec.enableDxfAcdsSourceLedger())return 12;
  {Probe p;dx_data d;p.cData=&d;p.currentBlock=d.mBlock;if(!codec.readAscii(&p,false,content))return 13;}
  const auto& first=codec.dxfAcdsSourceLedger();
