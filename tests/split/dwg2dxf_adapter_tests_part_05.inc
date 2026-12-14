@@ -1889,7 +1889,7 @@ bool generatedDictionaryBinaryChunks(bool faultsOnly = false) {
             root->extData.push_back(hexadecimal ? new DRW_Variant(1004,hex(payload,true)) : new DRW_Variant(1004,payload));
         }
         root->extData.push_back(new DRW_Variant(1000,std::string("after-chunks")));
-        root->extData.push_back(new DRW_Variant(1070,static_cast<std::int32_t>(65535)));
+        root->extData.push_back(new DRW_Variant(1070,static_cast<std::int32_t>(-1)));
         root->extData.push_back(new DRW_Variant(1071,static_cast<std::int32_t>(-1234567)));
         std::ostringstream self; self << std::uppercase << std::hex << root->handle;
         root->extData.push_back(new DRW_Variant(1005,self.str()));
@@ -1930,7 +1930,7 @@ bool generatedDictionaryBinaryChunks(bool faultsOnly = false) {
         const auto next = chunks.size() + 2u;
         std::uint32_t self = 0u;
         return text(next,1000,"after-chunks") && root->extData[next + 1u]->code() == 1070
-            && static_cast<std::uint16_t>(root->extData[next + 1u]->i_val()) == 65535u
+            && root->extData[next + 1u]->i_val() == -1
             && root->extData[next + 2u]->code() == 1071 && root->extData[next + 2u]->i_val() == -1234567
             && root->extData[next + 3u]->code() == 1005 && root->extData[next + 3u]->c_str()
             && dx_raster_output::integer(std::string_view(root->extData[next + 3u]->c_str()),self,16) && self == root->handle
@@ -1970,6 +1970,7 @@ bool generatedDictionaryBinaryChunks(bool faultsOnly = false) {
     };
     const auto sizes = cases.back();
     unsigned wireRetries = 0u, repartitionRetries = 0u, guardRetries = 0u, lateRetries = 0u, budgets = 0u;
+    unsigned numericGuardRetries = 0u;
     for (unsigned kind = 0u; kind != 3u; ++kind) for (const bool hexadecimal : {false,true}) for (const bool binary : {false,true}) {
         dx_data data; auto* root = configure(data,kind,hexadecimal,sizes); const auto baseline = *root;
         Direct direct; direct.cData = &data; direct.currentBlock = data.mBlock;
@@ -2060,6 +2061,23 @@ bool generatedDictionaryBinaryChunks(bool faultsOnly = false) {
             const bool wrote = write(); std::ifstream input(path,std::ios::binary);
             return !wrote && std::string((std::istreambuf_iterator<char>(input)),{}) == sentinel;
         };
+        if (binary) {
+            const auto numeric = std::find_if(root->extData.begin(), root->extData.end(),
+                [](const DRW_Variant* value) {
+                    return value != nullptr && value->code() == 1070;
+                });
+            if (numeric == root->extData.end())
+                return fail("dictionary chunk signed-short boundary fixture is missing");
+            const auto index = static_cast<std::size_t>(numeric - root->extData.begin());
+            DRW_Variant* const validValue = *numeric;
+            *numeric = new DRW_Variant(1070, static_cast<std::int32_t>(32768));
+            const bool rejected = atomicFailure();
+            delete root->extData[index];
+            root->extData[index] = validValue;
+            if (!rejected || !write() || !readback())
+                return fail("binary group-1070 overflow did not refuse atomically and retry");
+            ++numericGuardRetries;
+        }
         for (selected = 0; selected != 7; ++selected) for (fault = 0u; fault != 4u; ++fault) {
             applied = false; const bool failed = atomicFailure(); const auto saved = selected; selected = -1;
             if (!applied || !failed || !write() || !readback()) return fail("dictionary chunk byte/framing fault or restored-byte retry failed");
@@ -2089,7 +2107,8 @@ bool generatedDictionaryBinaryChunks(bool faultsOnly = false) {
         }
         direct.dxfW = nullptr;
     }
-    if (wireRetries != 336u || repartitionRetries != 12u || guardRetries != 60u || lateRetries != 96u || budgets != 12u)
+    if (wireRetries != 336u || repartitionRetries != 12u || guardRetries != 60u || lateRetries != 96u || budgets != 12u
+        || numericGuardRetries != 6u)
         return fail("dictionary chunk fault matrix skipped a control");
     std::cout << "Dictionary chunk wire retries=" << wireRetries << " same-byte repartition retries=" << repartitionRetries
               << " inspector retries=" << guardRetries << " late-source retries=" << lateRetries << " output budget controls=" << budgets << '\n';

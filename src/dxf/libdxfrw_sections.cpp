@@ -961,6 +961,8 @@ bool dxfRW::writeDictionaryWithDefault(DRW_DictionaryWithDefault *ent) {
         return false;
     }
 
+    const bool completeDwgPayload = ent->hasCompleteDwgEntries()
+        && ent->isDwgPayloadValid(version);
     try {
         DxfDictionaryEntryAdmission entries;
         for (const auto& entry : ent->m_entries) {
@@ -1001,7 +1003,13 @@ bool dxfRW::writeDictionaryWithDefault(DRW_DictionaryWithDefault *ent) {
         bool foundNormal = false;
         for (const auto& entry : ent->m_entries) {
             if (!dxfAsciiNameEquals(entry.m_name, "Normal")) continue;
-            if (foundNormal || static_cast<int>(entry.m_dxfHandleCode) != 350
+            const bool implicitDwgSoftOwner = completeDwgPayload
+                && entry.m_dxfHandleCode
+                    == DRW_Dictionary::Entry::DxfHandleCode::Unspecified;
+            if (foundNormal
+                || (entry.m_dxfHandleCode
+                        != DRW_Dictionary::Entry::DxfHandleCode::SoftOwner
+                    && !implicitDwgSoftOwner)
                 || remapObjectHandle(entry.m_handle) != m_dxfCallerPlotPlaceholderTarget)
                 return failDxfWrite();
             foundNormal = true;

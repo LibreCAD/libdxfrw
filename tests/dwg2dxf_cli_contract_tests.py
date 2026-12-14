@@ -1716,7 +1716,8 @@ def check_partial_dwg_read_cli(converter, root, writer):
                         or source.read_bytes() != original
                         or any(field not in projection for field in required)):
                     raise AssertionError(
-                        f"{revision} XRECORD body {mode} had the wrong disposition: "
+                        f"{revision} malformed XRECORD body {mode} disposition "
+                        f"was incorrect: "
                         f"{result!r}")
                 if partial_mode:
                     reopened = run_bounded(
@@ -1955,13 +1956,31 @@ def check_malformed_object_body_family(
                     b"sourceDwgFramesFailed=1",
                     b"sourceDwgIntegrityErrorsAmongRetained=0",
                 )
-                if (result.returncode != (0 if partial_mode else 1)
+                # A quarantined AC1024 DICTIONARYWDFLT may be the only root
+                # proof for ACAD_PLOTSTYLENAME. Partial read mode must not
+                # turn that missing dependency into publishable DXF.
+                incomplete_plot_root = (
+                    partial_mode and object_name == "DICTIONARYWDFLT"
+                    and revision == "AC1024")
+                expected_return = 1 if not partial_mode or incomplete_plot_root else 0
+                if (result.returncode != expected_return
                         or source.read_bytes() != original
                         or any(field not in projection for field in required)):
                     raise AssertionError(
                         f"{revision} malformed {object_name} {mode} disposition "
                         f"was incorrect: {result!r}")
-                if partial_mode:
+                if incomplete_plot_root:
+                    if (output.read_bytes() != SENTINEL
+                            or b"WARNING: explicit partial DWG read mode"
+                               not in result.stderr
+                            or b"extension-object graph validation"
+                               not in result.stderr
+                            or b"AC1024 one-reactor plot-style source proof is incomplete"
+                               not in result.stderr):
+                        raise AssertionError(
+                            f"{revision} malformed {object_name} partial output did not "
+                            f"refuse atomically for the incomplete plot-style root: {result!r}")
+                elif partial_mode:
                     reopened = run_bounded(
                         [str(writer), "--count-dxf-lines", str(output)],
                         10, 131072, cwd=root)

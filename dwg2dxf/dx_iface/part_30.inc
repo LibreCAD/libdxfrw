@@ -648,6 +648,14 @@ bool dx_data::hasCompleteAutoCadFieldGraph() const {
             if (fieldsByHandle.find(field.parentHandle)
                 != fieldsByHandle.end())
                 continue;
+            if (field.parentHandle == namedObjectDictionary.handle) {
+                // Top-level FIELD objects in the supported ACAD_FIELDLIST
+                // profile are owned by the NOD; the FIELDLIST membership
+                // vector is their source edge. Nested FIELDs remain owned by
+                // their parent FIELD and are checked below.
+                roots.insert(field.handle);
+                continue;
+            }
             const auto dictionary = dictionariesByHandle.find(field.parentHandle);
             if (dictionary == dictionariesByHandle.end())
                 return false;

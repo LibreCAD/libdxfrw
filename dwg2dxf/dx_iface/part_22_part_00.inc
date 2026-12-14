@@ -270,6 +270,16 @@ bool dx_iface::inspectDwgDictionaryDefaultOutput(
         const auto& source =
             *m_dwgDictionaryDefaultOutputSources.begin();
         const DwgDictionaryDefaultOutputSource& proof = source.second;
+        const bool callerPlotStyleSource =
+            m_dxfLayerMaterialState.defaultPlotSourceActive
+            && m_dxfLayerMaterialState.defaultPlotDictionarySource
+                == proof.dictionary.handle
+            && m_dxfLayerMaterialState.defaultPlotPlaceholderSource
+                == proof.placeholder.handle;
+        const char* dictionaryRecordName =
+            (m_dwgDictionaryDefaultOutputSourceVersion == DRW::AC1027
+             || canonicalSource || callerPlotStyleSource)
+                ? "ACDBDICTIONARYWDFLT" : "DICTIONARYWDFLT";
         std::uint32_t emittedDictionary = 0u;
         std::uint32_t emittedPlaceholder = 0u;
         std::uint32_t emittedNod = 0u;
@@ -280,8 +290,7 @@ bool dx_iface::inspectDwgDictionaryDefaultOutput(
             || emittedDictionary == emittedNod
             || emittedPlaceholder == emittedNod
             || !dxfW->dxfWriteRecordHasIdentity(
-                emittedDictionary, (m_dwgDictionaryDefaultOutputSourceVersion == DRW::AC1027 || canonicalSource)
-                    ? "ACDBDICTIONARYWDFLT" : "DICTIONARYWDFLT", "OBJECTS")
+                emittedDictionary, dictionaryRecordName, "OBJECTS")
             || !dxfW->dxfWriteRecordHasOwner(
                 emittedDictionary, emittedNod)
             || !dxfW->dxfWriteRecordHasIdentity(
@@ -352,8 +361,7 @@ bool dx_iface::inspectDwgDictionaryDefaultOutput(
             [&](std::string_view name, std::uint32_t handle) {
                 if ((handle == emittedDictionary
                         && !asciiIdentifierEquals(
-                            name, (m_dwgDictionaryDefaultOutputSourceVersion == DRW::AC1027 || canonicalSource)
-                                ? "ACDBDICTIONARYWDFLT" : "DICTIONARYWDFLT"))
+                            name, dictionaryRecordName))
                     || (handle == emittedPlaceholder
                         && !asciiIdentifierEquals(
                             name, "ACDBPLACEHOLDER"))

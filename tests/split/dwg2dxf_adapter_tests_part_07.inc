@@ -1574,6 +1574,13 @@ bool insertBlockRecordSourceHandleBinding() {
                 && dxfW->writeInsert(&insert);
         }
 
+        bool finalizeDxfWrite() override {
+            // This control isolates the libdxfrw writer's source-handle
+            // binding contract; dx_iface's separate output profiles are not
+            // part of this hand-authored minimal consumer.
+            return true;
+        }
+
         dx_data storage;
         DRW_Insert insert;
         bool wroteBlockRecords{false};
@@ -1654,9 +1661,16 @@ bool insertBlockRecordSourceHandleBinding() {
 
         author.insert.blockRecH.ref = 0xA002u;
         author.insert.blockRecH.ref64 = 0u;
-        if (!writer.write(&author, DRW::AC1024, binary)
-            || !author.wroteBlockRecords || !author.wroteBlocks
+        const bool correctedRetry = writer.write(&author, DRW::AC1024, binary);
+        if (!correctedRetry || !author.wroteBlockRecords || !author.wroteBlocks
             || !author.wroteInsert) {
+            const DRW_OperationDiagnostic diagnostic = writer.getLastDiagnostic();
+            std::cerr << "INSERT retry detail: wrote=" << correctedRetry
+                      << " blockRecords=" << author.wroteBlockRecords
+                      << " blocks=" << author.wroteBlocks
+                      << " insert=" << author.wroteInsert
+                      << " diagnostic=" << diagnostic.code << ": "
+                      << diagnostic.message << '\n';
             std::error_code ignored;
             std::filesystem::remove(output, ignored);
             return fail("corrected INSERT source target failed same-writer retry");

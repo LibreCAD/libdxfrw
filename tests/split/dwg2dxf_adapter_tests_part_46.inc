@@ -628,7 +628,7 @@ static bool dxfLayerDefaultPlotStyleGraph() {
 }
 
 bool ac1018MinimalRootGroupSource(const std::string& source) {
-    const auto fail = [](const char* reason) { std::cerr << reason << '\n'; return false; };
+    const auto fail = [](const std::string& reason) { std::cerr << reason << '\n'; return false; };
     dx_data data; dx_iface importer;
     if (!importer.fileImport(source, &data, false) || data.sourceVersion != DRW::AC1018
         || !data.hasNamedObjectDictionary || data.namedObjectDictionary.m_entries.size() != 1u)
@@ -668,21 +668,116 @@ bool ac1018MinimalRootGroupSource(const std::string& source) {
         ("libdxfrw-ac1018-dictionary-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
     struct Cleanup { std::filesystem::path path; ~Cleanup() { std::error_code error; std::filesystem::remove(path, error); } } cleanup{output};
     dx_iface exporter;
-    const auto write = [&](bool binary) { return exporter.fileExport(output.string(), DRW::AC1018, binary, &data, false, true,
+    const auto write = [&](bool binary) { return exporter.fileExport(output.string(), DRW::AC1018, binary, &data, true, true,
         dx_dxfSourceTextPolicy::Compatible, DRW::DxfTextWritePolicy::Compatible,
         dx_dxfProxyGraphicsPolicy::Compatible, dx_dwgReadCompletenessPolicy::RequireComplete); };
+    std::string readbackFailure;
     const auto readback = [&]() {
         dx_data actual; dx_iface reader;
-        if (!reader.fileImport(output.string(), &actual, false) || !actual.hasNamedObjectDictionary
-            || actual.namedObjectDictionary.m_entries.size() != 1u
-            || actual.namedObjectDictionary.m_entries.front().m_name != "ACAD_GROUP") return false;
-        const auto target = actual.namedObjectDictionary.m_entries.front().m_handle;
-        return std::count_if(actual.dictionaries.begin(), actual.dictionaries.end(), [&](const DRW_Dictionary& value) {
+        if (!reader.fileImport(output.string(), &actual, false)) {
+            readbackFailure = "fresh DXF import failed";
+            return false;
+        }
+        if (!actual.hasNamedObjectDictionary) {
+            readbackFailure = "fresh DXF has no NOD";
+            return false;
+        }
+        const auto groupRoot = std::find_if(
+            actual.namedObjectDictionary.m_entries.begin(),
+            actual.namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ACAD_GROUP";
+            });
+        const auto plotRoot = std::find_if(
+            actual.namedObjectDictionary.m_entries.begin(),
+            actual.namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ACAD_PLOTSTYLENAME";
+            });
+        const bool knownRootEntries = std::all_of(
+            actual.namedObjectDictionary.m_entries.begin(),
+            actual.namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ACAD_GROUP"
+                    || entry.m_name == "ACAD_PLOTSTYLENAME";
+            });
+        if (groupRoot == actual.namedObjectDictionary.m_entries.end()
+            || std::count_if(actual.namedObjectDictionary.m_entries.begin(),
+                actual.namedObjectDictionary.m_entries.end(),
+                [](const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == "ACAD_GROUP";
+                }) != 1
+            || plotRoot == actual.namedObjectDictionary.m_entries.end()
+            || std::count_if(actual.namedObjectDictionary.m_entries.begin(),
+                actual.namedObjectDictionary.m_entries.end(),
+                [](const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == "ACAD_PLOTSTYLENAME";
+                }) != 1
+            || !knownRootEntries) {
+            readbackFailure = "unexpected NOD roots";
+            for (const auto& entry : actual.namedObjectDictionary.m_entries)
+                readbackFailure += " [" + entry.m_name + "="
+                    + std::to_string(entry.m_handle) + "]";
+            return false;
+        }
+        const auto target = groupRoot->m_handle;
+        const auto matches = std::count_if(actual.dictionaries.begin(), actual.dictionaries.end(), [&](const DRW_Dictionary& value) {
             return value.handle == target && value.parentHandle == actual.namedObjectDictionary.handle && value.m_entries.empty();
         }) == 1;
+        if (!matches)
+            readbackFailure = "empty child dictionary target="
+                + std::to_string(target) + " dictionaries="
+                + std::to_string(actual.dictionaries.size());
+        if (!matches)
+            return false;
+        if (actual.dictionaryWithDefaults.size() != 1u
+            || actual.placeholders.size() + actual.rawPlaceholders.size()
+                != 1u) {
+            readbackFailure = "default plot-style pair counts="
+                + std::to_string(actual.dictionaryWithDefaults.size()) + "/"
+                + std::to_string(actual.placeholders.size()) + "/"
+                + std::to_string(actual.rawPlaceholders.size());
+            return false;
+        }
+        const DRW_DictionaryWithDefault& plot =
+            actual.dictionaryWithDefaults.front();
+        const bool typedPlaceholderMatches =
+            actual.placeholders.size() == 1u
+            && actual.placeholders.front().handle
+                == plot.m_defaultEntryHandle
+            && actual.placeholders.front().parentHandle == plot.handle;
+        const bool rawPlaceholderMatches =
+            actual.placeholders.empty()
+            && actual.rawPlaceholders.size() == 1u
+            && actual.rawPlaceholders.front().name == "ACDBPLACEHOLDER"
+            && actual.rawPlaceholders.front().handle
+                == plot.m_defaultEntryHandle
+            && actual.rawPlaceholders.front().parentHandle == plot.handle
+            && actual.rawPlaceholders.front().groups.size() == 2u;
+        if (!typedPlaceholderMatches && !rawPlaceholderMatches) {
+            readbackFailure = "Normal placeholder identity/owner changed";
+            return false;
+        }
+        if (plotRoot->m_handle != plot.handle
+            || plot.parentHandle != actual.namedObjectDictionary.handle
+            || plot.m_defaultEntryHandle == 0u
+            || plot.m_defaultEntryHandle == DRW::NoHandle
+            || plot.m_entries.size() != 1u
+            || plot.m_entries.front().m_name != "Normal"
+            || plot.m_entries.front().m_handle
+                != plot.m_defaultEntryHandle) {
+            readbackFailure = "default plot-style NOD/dictionary/placeholder closure changed";
+            return false;
+        }
+        return true;
     };
     for (const bool binary : {false, true}) {
-        if (!write(binary) || !readback()) return fail("minimal AC1018 source output/readback failed");
+        if (!write(binary))
+            return fail("minimal AC1018 source write failed: "
+                + exporter.extensionGraphFailureDetail());
+        if (!readback())
+            return fail("minimal AC1018 source readback failed: "
+                + readbackFailure);
         // The scratch producer's source spans are independently checked in the
         // companion receipt; flip one bit in each role/boundary/padding field.
         for (unsigned fault = 0; fault < 6u; ++fault) {

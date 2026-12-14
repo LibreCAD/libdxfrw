@@ -1098,6 +1098,41 @@ bool dx_iface::processExtensionGraphEntriesPhase(
             // separate preflight gate.
             return true;
         }
+        if (layoutSymbolKey(dictionaryKey) == "SPATIAL"
+            && frame.dictionary != nullptr
+            && data->spatialFilterImport.ownerGraphComplete
+            && std::count_if(
+                data->spatialFilters.begin(), data->spatialFilters.end(),
+                [&frame, child](const DRW_SpatialFilter& filter) {
+                    return filter.handle == child
+                        && filter.parentHandle == frame.handle;
+                }) == 1u) {
+            // SPATIAL_FILTER has a bounded owner-graph validator and an
+            // independent output planner. Its typed target is not a generic
+            // extension-object frame, so do not send it through the generic
+            // dictionary target inventory a second time.
+            return true;
+        }
+        if (layoutSymbolKey(dictionaryKey) == "ACAD_FIELDLIST"
+            && frame.dictionary != nullptr
+            && data->hasCompleteAutoCadFieldGraph()
+            && std::count_if(data->fieldLists.begin(),
+                data->fieldLists.end(), [&frame, child](
+                        const DRW_FieldList& list) {
+                    return list.handle == child
+                        && list.parentHandle == frame.handle;
+                }) == 1u
+            && std::count_if(data->rawFieldLists.begin(),
+                data->rawFieldLists.end(), [&frame, child](
+                        const DRW_RawDxfObject& raw) {
+                    return raw.handle == child
+                        && raw.parentHandle == frame.handle;
+                }) == 1u) {
+            // FIELDLIST has a dedicated typed/raw field-graph validator and
+            // serializer. Its rooted source record is outside the generic
+            // OBJECTS inventory, so hand off only the exact closed NOD edge.
+            return true;
+        }
         if (dictionaryKey == "360"
             && frame.dictionary != nullptr
             && frame.dictionaryWithDefault == nullptr
@@ -1304,6 +1339,19 @@ bool dx_iface::queueExtensionGraphTarget(
     using Phase = decltype(std::declval<GraphFrame>().phase);
     auto& dictionaries = std::get<0>(graphState);
     auto& dictionariesWithDefault = std::get<2>(graphState);
+    const auto fieldListTarget = !requireDictionary
+        && data->sourceFormat == dx_source_format::DXF
+        && data->hasCompleteAutoCadFieldGraph()
+        && data->fieldLists.size() == 1u
+        && data->rawFieldLists.size() == 1u
+        && data->fieldLists.front().handle == handle
+        && data->rawFieldLists.front().handle == handle
+        && data->fieldLists.front().parentHandle
+            == data->namedObjectDictionary.handle
+        && data->rawFieldLists.front().parentHandle
+            == data->namedObjectDictionary.handle;
+    if (fieldListTarget)
+        return true;
     auto& xrecords = std::get<6>(graphState);
     auto& materials = std::get<7>(graphState);
     auto& underlayDefinitions = std::get<8>(graphState);

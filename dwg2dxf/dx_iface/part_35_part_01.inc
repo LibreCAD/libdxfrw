@@ -783,7 +783,38 @@ bool dx_iface::hasUnchangedDxfAuditedDefaultPlot() const noexcept {
 
 bool dx_iface::prepareDxfLayerPlot(DRW::Version version, bool strict) noexcept {
     auto& state = m_dxfLayerMaterialState;
-    if (!strict || !cData || cData->sourceFormat != dx_source_format::DXF) return true;
+    if (!strict || !cData) return true;
+    if (cData->sourceFormat == dx_source_format::DWG) {
+        // AC1021 DWG stores the default plot style as a real handle to the
+        // Normal placeholder. Bind only that already-qualified physical
+        // dictionary/default pair so LAYER group 390 reaches the emitted
+        // placeholder instead of being mistaken for an unrelated style.
+        if (cData->sourceVersion == DRW::AC1021
+            && version == DRW::AC1021
+            && m_dwgDictionaryDefaultOutputSources.size() == 1u
+            && hasUnchangedDwgDictionaryDefaultOutputSources()) {
+            const auto& proof =
+                m_dwgDictionaryDefaultOutputSources.begin()->second;
+            bool referencesDefault = false;
+            for (const DRW_Layer& layer : cData->layers) {
+                std::uint32_t target = 0u;
+                bool present = false;
+                if (!layer.getDxfPlotStyleHandle(target, present))
+                    return false;
+                referencesDefault = referencesDefault
+                    || (present && target == proof.placeholder.handle);
+            }
+            if (referencesDefault) {
+                state.defaultPlotSourceActive = true;
+                state.defaultPlotDictionarySource =
+                    proof.dictionary.handle;
+                state.defaultPlotPlaceholderSource =
+                    proof.placeholder.handle;
+            }
+        }
+        return true;
+    }
+    if (cData->sourceFormat != dx_source_format::DXF) return true;
     try {
         // Admit the exact generated, source-bound default plot graph only to
         // the checked target versions. Unrelated drawings keep their path.

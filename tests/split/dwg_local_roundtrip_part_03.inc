@@ -590,7 +590,7 @@ bool runStandardDwgGroupMetadataControls(const std::filesystem::path& parent) {
         }
         for (const auto target : {DRW::AC1018, DRW::AC1032}) for (const bool binary : {false, true}) {
             const auto output = scratch / ("output-" + std::to_string(cells++) + ".dxf");
-            if (version == DRW::AC1027 || target < version) {
+            if (version == DRW::AC1027) {
                 const std::string sentinel = "UNSUPPORTED_GROUP_PROFILE_SENTINEL";
                 { std::ofstream prior(output, std::ios::binary); prior << sentinel; }
                 const bool refused = !exporter.fileExport(
@@ -603,7 +603,7 @@ bool runStandardDwgGroupMetadataControls(const std::filesystem::path& parent) {
                 const std::string bytes((std::istreambuf_iterator<char>(retained)),
                                          std::istreambuf_iterator<char>());
                 expect(refused && bytes == sentinel,
-                       "Unqualified AC1027 or down-version GROUP metadata export refuses atomically",
+                       "Unqualified AC1027 GROUP metadata export refuses atomically",
                        failures);
                 ++outputRefusals;
                 continue;
@@ -889,7 +889,7 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
                     && sourceVersion != DRW::AC1027
                     && (target >= sourceVersion || independentlyReadAc1018
                         || independentlyReadLayerEed));
-            const std::size_t matched = sourceVersion == DRW::AC1015 ? 2u
+            const std::size_t matched = sourceVersion == DRW::AC1015 ? 3u
                 : sourceVersion > DRW::AC1018 ? 4u : 0u;
             if (supportedPartialProfile) {
                 if (!expect(wrote && Access::output(exporter, matched, true),

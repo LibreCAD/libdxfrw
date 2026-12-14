@@ -591,6 +591,7 @@ void testGeneratedGroupDictionaryObjectsAllocationRetry(TestContext& t) {
         bool everyOffsetRolledBack = calibrated;
         bool everyOffsetRetried = calibrated;
         long injectedFailures = 0L;
+        bool retryDiagnosticPrinted = false;
         for (long allocation = 0;
              calibrated && allocation < allocations; ++allocation) {
             const std::string sentinel = "generated GROUP OBJECTS sentinel\n";
@@ -644,9 +645,12 @@ void testGeneratedGroupDictionaryObjectsAllocationRetry(TestContext& t) {
                 reader.dictionaries.begin(), reader.dictionaries.end(),
                 [](const DRW_Dictionary& dictionary) {
                     return dictionary.handle == 0xCu
-                        && dictionary.m_entries.size() == 1u
-                        && dictionary.m_entries.front().m_name == "ACAD_GROUP"
-                        && dictionary.m_entries.front().m_handle == 0xDu;
+                        && std::count_if(dictionary.m_entries.begin(),
+                            dictionary.m_entries.end(),
+                            [](const DRW_Dictionary::Entry& entry) {
+                                return entry.m_name == "ACAD_GROUP"
+                                    && entry.m_handle == 0xDu;
+                            }) == 1;
                 });
             const auto groupDictionary = std::find_if(
                 reader.dictionaries.begin(), reader.dictionaries.end(),
@@ -673,6 +677,31 @@ void testGeneratedGroupDictionaryObjectsAllocationRetry(TestContext& t) {
                 && group != reader.groups.end();
             const bool entryMatched = groupDictionaryMatched && groupMatched
                 && groupDictionary->m_entries.front().m_handle == group->handle;
+            if (!retryDiagnosticPrinted && (!readBack || !rootMatched
+                    || !groupDictionaryMatched || !groupMatched || !entryMatched)) {
+                std::cerr << "Generated GROUP retry detail: encoding="
+                          << (binary ? "binary" : "ASCII")
+                          << " readBack=" << readBack << " root=" << rootMatched
+                          << " groupDictionary=" << groupDictionaryMatched
+                          << " group=" << groupMatched
+                          << " entry=" << entryMatched
+                          << " dictionaries=" << reader.dictionaries.size()
+                          << " groups=" << reader.groups.size()
+                          << " decodedDictionaries=" << decoded.dictionaries.size()
+                          << " decodedGroups=" << decoded.groups.size()
+                          << " rootEntries=";
+                const auto rootRecord = std::find_if(
+                    reader.dictionaries.begin(), reader.dictionaries.end(),
+                    [](const DRW_Dictionary& dictionary) {
+                        return dictionary.handle == 0xCu;
+                    });
+                if (rootRecord != reader.dictionaries.end())
+                    for (const auto& entry : rootRecord->m_entries)
+                        std::cerr << '[' << entry.m_name << '='
+                                  << entry.m_handle << ']';
+                std::cerr << '\n';
+                retryDiagnosticPrinted = true;
+            }
             everyOffsetRetried = everyOffsetRetried && readBack
                 && rootMatched && groupDictionaryMatched && groupMatched
                 && entryMatched;

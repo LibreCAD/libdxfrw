@@ -378,7 +378,13 @@ public:
                 std::cerr << "Matched source=" << proof.first << '\n';
             if (iface.cData) for (const auto& source : iface.cData->m_standardDwgObjectFrames) {
                 const auto* model = source.second.typedBaseline.get();
-                if (model) std::cerr << "Source=" << source.first.second << " tail=" << model->hasDwgCommonLinkTail()
+                if (model) std::cerr << "Source=" << source.first.second << " type=" << source.second.raw.m_objectType
+                    << " common=" << static_cast<int>(source.second.raw.m_commonLinkEvidence)
+                    << '/' << static_cast<int>(source.second.publication.m_commonLinkEvidence)
+                    << " payload=" << source.second.payloadMatched << '/' << source.second.opaquePayload
+                    << " appids=" << source.second.appIdDependencies.size()
+                    << " layers=" << source.second.layerDependencies.size()
+                    << " tail=" << model->hasDwgCommonLinkTail()
                     << " xflag=" << unsigned(model->extensionDictionaryFlag()) << " xdict=" << model->xDictHandle
                     << " textObserved=" << source.second.textDecodeObserved
                     << " textIssues=" << source.second.textDecodeIssues << '\n';

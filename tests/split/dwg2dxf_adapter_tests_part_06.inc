@@ -226,8 +226,8 @@ bool generatedRootCommonReferenceClosure() {
         restore();
     }
     for (const bool binary : {false, true}) {
-        data.namedObjectDictionary.extData.push_back(new DRW_Variant(1070, static_cast<std::int32_t>(65535)));
-        data.namedObjectDictionary.appData.back().insert(std::prev(data.namedObjectDictionary.appData.back().end()), {70, static_cast<std::int32_t>(65535)});
+        data.namedObjectDictionary.extData.push_back(new DRW_Variant(1070, static_cast<std::int32_t>(-1)));
+        data.namedObjectDictionary.appData.back().insert(std::prev(data.namedObjectDictionary.appData.back().end()), {70, static_cast<std::int32_t>(-1)});
         if (!exporter.fileExport(path.string(), DRW::AC1032, binary, &data, false, true)
             || Access::generatedRootCommonCount(exporter) != 2u) return fail("generated root signed short transport comparison failed");
         restore();

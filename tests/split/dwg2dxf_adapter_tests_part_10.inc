@@ -55,8 +55,11 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
     constexpr std::uint32_t blockHandle = 0x127u;
     constexpr std::uint32_t dictionaryHandle = 0x1116u;
     constexpr std::uint32_t graphHandle = 0x1117u;
-    constexpr std::uint32_t sortTableHandle = 0x111Cu;
     constexpr std::uint32_t purgeHandle = 0x1122u;
+    constexpr std::uint32_t rootDictionaryHandle = 0x1200u;
+    constexpr std::uint32_t rootNetworkHandle = 0x1201u;
+    constexpr std::uint32_t nestedDictionaryHandle = 0x1202u;
+    constexpr std::uint32_t nestedNetworkHandle = 0x1203u;
     constexpr std::array<std::uint32_t, 4> expressionHandles{{
         0x1118u, 0x1119u, 0x111Au, 0x111Bu}};
     constexpr std::array<std::string_view, 4> stateNames{{
@@ -99,6 +102,20 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
         data.sourceVersion = DRW::AC1024;
         iface.cData = &data;
 
+        data.hasNamedObjectDictionary = true;
+        data.namedObjectDictionary.handle = DRW::DwgNamedObjectsDictionaryHandle;
+        data.namedObjectDictionary.name = "NOD";
+        data.namedObjectDictionary.m_entries = {
+            {"ACAD_ASSOCNETWORK", rootDictionaryHandle}};
+
+        DRW_Dictionary rootDictionary;
+        rootDictionary.handle = rootDictionaryHandle;
+        rootDictionary.parentHandle = data.namedObjectDictionary.handle;
+        rootDictionary.reactorHandles = {data.namedObjectDictionary.handle};
+        rootDictionary.m_entries = {
+            {"ACAD_ASSOCNETWORK", rootNetworkHandle}};
+        data.dictionaries.push_back(rootDictionary);
+
         DRW_Block_Record block;
         block.handle = blockHandle;
         block.name = "Title_Block-ARCH";
@@ -129,9 +146,61 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
         owner.cloning = 1;
         owner.m_entries = {
             {"ACAD_ENHANCEDBLOCK", graphHandle},
-            {"ACAD_SORTENTS", sortTableHandle},
-            {"AcDbDynamicBlockRoundTripPurgePreventer", purgeHandle}};
+            {"AcDbDynamicBlockRoundTripPurgePreventer", purgeHandle},
+            {"ACAD_ASSOCNETWORK", nestedDictionaryHandle}};
         data.dictionaries.push_back(owner);
+
+        DRW_Dictionary nestedDictionary;
+        nestedDictionary.handle = nestedDictionaryHandle;
+        nestedDictionary.parentHandle = dictionaryHandle;
+        nestedDictionary.reactorHandles = {dictionaryHandle};
+        nestedDictionary.m_entries = {
+            {"ACAD_ASSOCNETWORK", nestedNetworkHandle}};
+        data.dictionaries.push_back(nestedDictionary);
+
+        DRW_AssociativeObject rootNetwork("ACDBASSOCNETWORK");
+        rootNetwork.handle = rootNetworkHandle;
+        rootNetwork.parentHandle = rootDictionaryHandle;
+        rootNetwork.reactorHandles = {rootDictionaryHandle};
+        rootNetwork.m_classVersion = 1u;
+        rootNetwork.m_networkFieldsParsed = true;
+        rootNetwork.m_actions = {{false, nestedNetworkHandle}};
+        rootNetwork.m_prefixStatuses.push_back({
+            DRW_AssociativePrefixStatus::Kind::AcDbAssocAction,
+            0u, 0u, 1u,
+            DRW_AssociativePrefixStatus::ParseStatus::Complete,
+            2u, 0u, 0, "generated dynamic-block root action"});
+        rootNetwork.m_prefixStatuses.push_back({
+            DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
+            0u, 0u, 1u,
+            DRW_AssociativePrefixStatus::ParseStatus::Complete,
+            1u, 0u, 1, "generated one-branch root network"});
+        DRW_AssociativeObject nestedNetwork("ACDBASSOCNETWORK");
+        nestedNetwork.handle = nestedNetworkHandle;
+        nestedNetwork.parentHandle = nestedDictionaryHandle;
+        nestedNetwork.reactorHandles = {nestedDictionaryHandle};
+        nestedNetwork.m_classVersion = 1u;
+        nestedNetwork.m_owningNetworkHandle = rootNetworkHandle;
+        nestedNetwork.m_networkFieldsParsed = true;
+        nestedNetwork.m_prefixStatuses.push_back({
+            DRW_AssociativePrefixStatus::Kind::AcDbAssocAction,
+            0u, 0u, 1u,
+            DRW_AssociativePrefixStatus::ParseStatus::Complete,
+            2u, 0u, 0, "generated dynamic-block nested action"});
+        nestedNetwork.m_prefixStatuses.push_back({
+            DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
+            0u, 0u, 1u,
+            DRW_AssociativePrefixStatus::ParseStatus::Complete,
+            0u, 0u, 0, "generated empty nested network"});
+        data.dwgAssociativeObjects = {rootNetwork, nestedNetwork};
+        data.associativeDwgImport.generation = data.importGeneration;
+        data.associativeDwgImport.sourceVersion = data.sourceVersion;
+        data.associativeDwgImport.typedRange = {0u,
+            data.dwgAssociativeObjects.size()};
+        data.associativeDwgImport.typedCallbacks =
+            data.dwgAssociativeObjects.size();
+        data.associativeDwgImport.successful = true;
+        data.associativeDwgImport.captureComplete = true;
 
         DRW_EvaluationGraph graph;
         graph.handle = graphHandle;
@@ -247,47 +316,12 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
         purge.m_bodyFullyDecoded = true;
         iface.addDynamicBlockObject(purge);
 
-        DRW_SortEntsTable table;
-        table.handle = sortTableHandle;
-        table.parentHandle = dictionaryHandle;
-        table.m_blockOwnerHandle = block.handle;
-        table.reactorHandles = {dictionaryHandle};
-        table.m_entityHandles = entityHandles;
-        table.m_sortHandles.assign(entityHandles.size(), DRW::NoHandle);
-        iface.addSortEntsTable(table);
-
-        // The composed-profile test authors the callback model in memory; the
-        // receipt values satisfy the DWG-origin SORTENTSTABLE pairing contract
-        // but are not evidence from a physical source file.
-        DRW_DwgSortEntsMembership membership;
-        membership.m_version = DRW::AC1024;
-        membership.m_tableHandle = sortTableHandle;
-        membership.m_sourceOffset = 0x4000u;
-        membership.m_sourceMapOrdinal = 1u;
-        membership.m_sourceOffsetSpace =
-            DRW_DwgFrameOffsetSpace::DecodedBuffer;
-        membership.m_hasSourceLocation = true;
-        membership.m_complete = true;
-        membership.m_encodedType = 517;
-        membership.m_resolvedType = 517;
-        membership.m_recordName = "SORTENTSTABLE";
-        membership.m_className = "AcDbSortentsTable";
-        membership.m_classStreamOrdinal = 0u;
-        membership.m_blockOwnerHandle = block.handle;
-        membership.m_entries.reserve(entityHandles.size());
-        for (std::size_t index = 0u; index < entityHandles.size(); ++index)
-            membership.m_entries.push_back({
-                entityHandles[index], DRW::NoHandle,
-                static_cast<std::uint32_t>(index), true});
-        iface.addDwgSortEntsMembership(membership);
-
         return !data.evaluationGraphCaptureFailed
             && !data.dynamicBlockCaptureFailed
-            && !data.sortEntsCaptureFailed
             && data.evaluationGraphs.size() == 1u
             && data.dynamicBlockObjects.size() == 5u
-            && data.sortEntsTables.size() == 1u
-            && data.dwgSortEntsMemberships.size() == 1u;
+            && data.sortEntsTables.empty()
+            && data.dwgSortEntsMemberships.empty();
     };
 
     for (const bool binary : {false, true}) {
@@ -365,35 +399,78 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                 return candidate != nullptr
                     && candidate->name == "Title_Block-ARCH";
             });
+        const auto findEntry = [](const DRW_Dictionary& dictionary,
+                                  const char* key)
+                -> const DRW_Dictionary::Entry* {
+            const auto entry = std::find_if(dictionary.m_entries.begin(),
+                dictionary.m_entries.end(), [key](
+                    const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == key;
+                });
+            return entry == dictionary.m_entries.end() ? nullptr : &*entry;
+        };
+        const DRW_Dictionary::Entry* graphEntry = nullptr;
+        const DRW_Dictionary::Entry* purgeEntry = nullptr;
+        const DRW_Dictionary::Entry* nestedEntry = nullptr;
+        if (owner != readback.dictionaries.end()) {
+            graphEntry = findEntry(*owner, "ACAD_ENHANCEDBLOCK");
+            purgeEntry = findEntry(*owner,
+                "AcDbDynamicBlockRoundTripPurgePreventer");
+            nestedEntry = findEntry(*owner, "ACAD_ASSOCNETWORK");
+        }
         auto graph = readback.evaluationGraphs.end();
-        auto table = readback.sortEntsTables.end();
-        if (owner != readback.dictionaries.end()
-            && owner->m_entries.size() == 3u) {
+        if (graphEntry != nullptr)
             graph = std::find_if(
                 readback.evaluationGraphs.begin(),
-                readback.evaluationGraphs.end(), [&owner](
+                readback.evaluationGraphs.end(), [graphEntry](
                     const DRW_EvaluationGraph& candidate) {
-                    return candidate.handle == owner->m_entries[0].m_handle;
+                    return candidate.handle == graphEntry->m_handle;
                 });
-            table = std::find_if(
-                readback.sortEntsTables.begin(),
-                readback.sortEntsTables.end(), [&owner](
-                    const DRW_SortEntsTable& candidate) {
-                    return candidate.handle == owner->m_entries[1].m_handle;
+        const auto nestedDictionary = nestedEntry == nullptr
+            ? readback.dictionaries.end()
+            : std::find_if(readback.dictionaries.begin(),
+                readback.dictionaries.end(), [nestedEntry](
+                    const DRW_Dictionary& candidate) {
+                    return candidate.handle == nestedEntry->m_handle;
                 });
-        }
+        const auto rootDictionary = std::find_if(
+            readback.dictionaries.begin(), readback.dictionaries.end(), [](
+                const DRW_Dictionary& candidate) {
+                    return candidate.handle == rootDictionaryHandle;
+                });
+        const auto rootEntry = std::find_if(
+            readback.namedObjectDictionary.m_entries.begin(),
+            readback.namedObjectDictionary.m_entries.end(), [](
+                const DRW_Dictionary::Entry& entry) {
+                    return entry.m_name == "ACAD_ASSOCNETWORK"
+                        && entry.m_handle == rootDictionaryHandle;
+                });
+        const auto rootNetwork = std::find_if(
+            readback.associativeObjects.begin(),
+            readback.associativeObjects.end(), [](
+                const DRW_AssociativeObject& candidate) {
+                    return candidate.m_recordName == "ACDBASSOCNETWORK"
+                        && candidate.parentHandle == rootDictionaryHandle;
+                });
+        const auto nestedNetwork = nestedDictionary
+                == readback.dictionaries.end()
+            ? readback.associativeObjects.end()
+            : std::find_if(readback.associativeObjects.begin(),
+                readback.associativeObjects.end(), [&nestedDictionary](
+                    const DRW_AssociativeObject& candidate) {
+                    return candidate.m_recordName == "ACDBASSOCNETWORK"
+                        && candidate.parentHandle == nestedDictionary->handle;
+                });
         bool completeReadback = block != readback.blockRecords.end()
             && owner != readback.dictionaries.end()
             && owner->m_entries.size() == 3u
             && owner->parentHandle == block->handle
-            && owner->m_entries[0].m_name == "ACAD_ENHANCEDBLOCK"
-            && owner->m_entries[1].m_name == "ACAD_SORTENTS"
-            && owner->m_entries[2].m_name
-                == "AcDbDynamicBlockRoundTripPurgePreventer"
+            && graphEntry != nullptr
+            && purgeEntry != nullptr
+            && nestedEntry != nullptr
+            && purgeEntry->m_handle != nestedEntry->m_handle
             && graph != readback.evaluationGraphs.end()
-            && owner->m_entries[0].m_handle == graph->handle
-            && table != readback.sortEntsTables.end()
-            && owner->m_entries[1].m_handle == table->handle
+            && graphEntry->m_handle == graph->handle
             && definition != readback.blocks.end()
             && (*definition)->parentHandle == block->handle
             && graph->parentHandle == owner->handle
@@ -401,15 +478,40 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                 == std::vector<std::uint32_t>{owner->handle}
             && graph->m_value96 == 19 && graph->m_value97 == 19
             && graph->m_nodes.size() == 4u && graph->m_edges.size() == 3u
-            && table->parentHandle == owner->handle
-            && table->m_blockOwnerHandle == block->handle
-            && table->reactorHandles
-                == std::vector<std::uint32_t>{owner->handle}
-            && table->m_entityHandles.size() == 117u
-            && table->m_sortHandles.size() == 117u
             && readback.dynamicBlockObjects.size() == 5u
+            && readback.hasNamedObjectDictionary
+            && rootEntry != readback.namedObjectDictionary.m_entries.end()
+            && rootDictionary != readback.dictionaries.end()
+            && rootDictionary->parentHandle
+                == readback.namedObjectDictionary.handle
+            && rootDictionary->reactorHandles
+                == std::vector<std::uint32_t>{
+                    readback.namedObjectDictionary.handle}
+            && nestedDictionary != readback.dictionaries.end()
+            && nestedDictionary->parentHandle == owner->handle
+            && nestedDictionary->reactorHandles
+                == std::vector<std::uint32_t>{owner->handle}
+            && nestedDictionary->m_entries.size() == 1u
+            && nestedDictionary->m_entries.front().m_name
+                == "ACAD_ASSOCNETWORK"
+            && rootNetwork != readback.associativeObjects.end()
+            && nestedNetwork != readback.associativeObjects.end()
+            && rootNetwork->handle == rootNetworkHandle
+            && rootNetwork->parentHandle == rootDictionary->handle
+            && rootNetwork->reactorHandles
+                == std::vector<std::uint32_t>{rootDictionary->handle}
+            && rootNetwork->m_actions.size() == 1u
+            && !rootNetwork->m_actions.front().m_isOwned
+            && rootNetwork->m_actions.front().m_handle
+                == nestedNetwork->handle
+            && nestedNetwork->handle == nestedNetworkHandle
+            && nestedNetwork->parentHandle == nestedDictionary->handle
+            && nestedNetwork->reactorHandles
+                == std::vector<std::uint32_t>{nestedDictionary->handle}
+            && nestedNetwork->m_owningNetworkHandle == rootNetwork->handle
+            && readback.sortEntsTables.empty()
             && (*definition)->ent.size() == 117u;
-        std::string failedAt = "root owners and graph/table cardinalities";
+        std::string failedAt = "root owners and dynamic graph cardinalities";
         if (completeReadback) {
             std::unordered_map<std::uint32_t,
                 const DRW_DynamicBlockObject*> objects;
@@ -604,7 +706,7 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                         });
             }
             if (completeReadback)
-                failedAt = "visibility handle membership and SORTENTSTABLE projection";
+                failedAt = "visibility handle membership and geometry mapping";
             std::unordered_set<std::uint32_t> blockHandles;
             for (const DRW_Entity* entity : (*definition)->ent)
                 completeReadback = completeReadback && entity != nullptr
@@ -613,15 +715,8 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                 completeReadback = completeReadback
                     && blockHandles.size() == 117u
                     && flatHandles == blockHandles
-                    && table->m_entityHandles ==
-                        expectedFlatHandles
                     && visibility->m_blockHandles == expectedFlatHandles;
             }
-            for (std::size_t index = 0u;
-                 completeReadback && index < table->m_entityHandles.size();
-                 ++index)
-                completeReadback = table->m_sortHandles[index]
-                    == sourceEntityHandles[index];
             if (completeReadback)
                 failedAt = "purge preventer owner/wire closure";
             const auto purge = std::find_if(
@@ -646,7 +741,8 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                 && purgeWire == expectedPurgeWire;
             completeReadback = completeReadback
                 && purge != readback.dynamicBlockObjects.end()
-                && owner->m_entries[2].m_handle == purge->handle
+                && purgeEntry != nullptr
+                && purgeEntry->m_handle == purge->handle
                 && purge->parentHandle == owner->handle
                 && purge->m_purgeFlag == 1u
                 && purgeWireComplete;
@@ -674,16 +770,6 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                 << " edges="
                 << (graph == readback.evaluationGraphs.end()
                     ? 0u : graph->m_edges.size())
-                << " tableCount=" << readback.sortEntsTables.size()
-                << " table="
-                << (table == readback.sortEntsTables.end()
-                    ? 0u : table->handle)
-                << " tableEntities="
-                << (table == readback.sortEntsTables.end()
-                    ? 0u : table->m_entityHandles.size())
-                << " tableSorts="
-                << (table == readback.sortEntsTables.end()
-                    ? 0u : table->m_sortHandles.size())
                 << " dynamic=" << readback.dynamicBlockObjects.size()
                 << " blockDefinition="
                 << (definition == readback.blocks.end()
@@ -693,10 +779,6 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                     << " graph97=" << graph->m_value97
                     << " graphParent=" << graph->parentHandle
                     << " graphReactors=" << graph->reactorHandles.size();
-            if (table != readback.sortEntsTables.end())
-                observed << " tableOwner=" << table->m_blockOwnerHandle
-                    << " tableParent=" << table->parentHandle
-                    << " tableReactors=" << table->reactorHandles.size();
             for (const DRW_DynamicBlockObject& object :
                  readback.dynamicBlockObjects) {
                 observed << " [" << object.m_recordName << ':' << object.handle
@@ -757,11 +839,7 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
                                         visibility->m_blockHandles.end(),
                                         entity->handle)
                                         != visibility->m_blockHandles.end();
-                            }))
-                    << " tableFlatMatch="
-                    << (table != readback.sortEntsTables.end()
-                        && table->m_entityHandles
-                            == visibility->m_blockHandles);
+                            }));
                 for (const auto& name : visibility->m_stateNames)
                     observed << " stateName=" << name;
                 for (const auto& state : visibility->m_stateBlockHandles)
@@ -778,7 +856,7 @@ bool dynamicBlockVisibilityComposedGraphOutputProfile() {
             }
             observed << " failedAt=" << failedAt;
             return fail("composed graph readback lost a node, owner, edge, "
-                        "state reference, SORTENTSTABLE member or remapped role at "
+                        "state reference, geometry member or remapped role at "
                         + failedAt + ": " + encoding + observed.str());
         }
     }

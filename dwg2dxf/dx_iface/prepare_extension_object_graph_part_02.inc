@@ -1793,6 +1793,19 @@ bool dx_iface::validateExtensionGraphSelectedObjectOwnership(
                 ++matches;
                 targetOwner = wipeoutVariablesTarget->second->parentHandle;
             }
+            if (layoutSymbolKey(entry.m_name) == "ACAD_FIELDLIST"
+                && data->hasCompleteAutoCadFieldGraph()
+                && data->fieldLists.size() == 1u
+                && data->rawFieldLists.size() == 1u
+                && data->fieldLists.front().handle == entry.m_handle
+                && data->fieldLists.front().parentHandle
+                    == data->namedObjectDictionary.handle
+                && data->rawFieldLists.front().handle == entry.m_handle
+                && data->rawFieldLists.front().parentHandle
+                    == data->namedObjectDictionary.handle) {
+                ++matches;
+                targetOwner = data->fieldLists.front().parentHandle;
+            }
             if (matches != 1u)
                 return reject(ExtensionGraphFailure::InvalidGraph,
                     "NOD dictionary entry target is missing or ambiguous: key="
