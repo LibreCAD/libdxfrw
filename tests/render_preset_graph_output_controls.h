@@ -462,8 +462,25 @@ bool tests(const std::filesystem::path& dir) {
         ++retries;
     }
     for(unsigned encoding:{0u,2u})for(unsigned form=0u;form<10u;++form){
-        dx_iface writer;dx_data data;if(!writeBlockBinding(input,document(form),encoding)||!writer.fileImport(input.string(),&data,false)
-            ||!writer.fileExport(output.string(),DRW::AC1027,encoding==2u,&data,false))return fail(__LINE__);
+        dx_iface writer;dx_data data;
+        if(!writeBlockBinding(input,document(form),encoding)) {
+            std::cerr<<"shade profile fixture write failed form="<<form<<" encoding="<<encoding<<'\n';
+            return fail(__LINE__);
+        }
+        if(!writer.fileImport(input.string(),&data,false)) {
+            const auto& read=data.dxfReadOutcome;
+            std::cerr<<"shade profile import failed form="<<form<<" encoding="<<encoding<<'\n';
+            std::cerr<<"DXF read error="<<static_cast<int>(read.error)
+                     <<" diagnostic="<<read.diagnostic.code<<": "
+                     <<read.diagnostic.message
+                     <<" offset="<<read.diagnostic.offset
+                     <<" hasOffset="<<read.diagnostic.hasOffset<<'\n';
+            return fail(__LINE__);
+        }
+        if(!writer.fileExport(output.string(),DRW::AC1027,encoding==2u,&data,true)) {
+            std::cerr<<"shade profile export failed form="<<form<<" encoding="<<encoding<<'\n';
+            return fail(__LINE__);
+        }
         const auto wire=attdefWireTags(output,encoding==2u);if(!bindings(wire,form,false,false,false,&fields))return fail(__LINE__);
         ++profiles;
         std::string recordName;
@@ -576,6 +593,7 @@ namespace fullStyleCarrierControls {
 struct DirectWriter:dx_iface {
     dx_data data;dxfRW& output;DRW_Line line;bool wrote=false;
     DirectWriter(dxfRW& writer):output(writer){cData=&data;currentBlock=data.mBlock;line.handle=0xE801u;line.fullVisualStyleHandle=0xEA01u;line.secPoint=DRW_Coord(1,2,3);}
+    bool finalizeDxfWrite() override { return true; }
     void writeHeader(DRW_Header& header)override{header.vars.clear();}
     void writeBlocks()override{}void writeBlockRecords()override{}
     void writeEntities()override{wrote=output.writeLine(&line);}
@@ -738,7 +756,18 @@ bool tests(const std::filesystem::path& dir){
     for(const std::string version:{"AC1021","AC1024","AC1027","AC1032"})for(bool binary:{false,true}){
         dxfRW target(output.string().c_str());target.setHandleRemap({{0xEA01u,0xEA11u}});DirectWriter writer(target);
         const auto v=version=="AC1021"?DRW::AC1021:version=="AC1024"?DRW::AC1024:version=="AC1032"?DRW::AC1032:DRW::AC1027;
-        if(!target.write(&writer,v,binary)||!writer.wrote)return fail(__LINE__);
+        if(!target.write(&writer,v,binary)) {
+            const auto diagnostic=target.getLastDiagnostic();
+            std::cerr<<"Full style direct write failed version="<<version
+                     <<" binary="<<binary<<" code="<<diagnostic.code
+                     <<" message="<<diagnostic.message<<'\n';
+            return fail(__LINE__);
+        }
+        if(!writer.wrote) {
+            std::cerr<<"Full style direct writer callback returned false version="
+                     <<version<<" binary="<<binary<<'\n';
+            return fail(__LINE__);
+        }
         bool matched=false;
         for(const auto& row:records(attdefWireTags(output,binary)))if(row.name=="LINE")matched=row.full=="EA11";
         if(!matched)return fail(__LINE__);

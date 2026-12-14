@@ -1666,13 +1666,12 @@ bool DRW_Viewport::validatePayloadFields() const {
 }
 
 bool DRW_Viewport::validateDxf() const {
-    // Autodesk's VIEWPORT DXF table defines these three fields as enums.
-    // Keep the DWG codec's wire-width validation separate so unknown DWG
-    // values remain readable, while typed DXF output refuses values that the
-    // published DXF schema does not define.
+    // ObjectARX ShadePlotType adds VisualStyle (4) and RenderPreset (5) to
+    // the three basic modes. Their group-333 target is validated by the
+    // adapter's shade-consumer graph check.
     return validatePayloadFields()
         && vpstatus >= -1
-        && shadePlotMode <= 3
+        && shadePlotMode <= 5
         && renderMode <= 6
         && defaultLightingType <= 1
         && ucsOrthographicType <= 6

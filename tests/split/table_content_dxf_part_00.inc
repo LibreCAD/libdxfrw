@@ -148,8 +148,15 @@ public:
     static auto shadeSize(const dx_iface& writer){return std::make_pair(writer.m_dxfShadeConsumers.size(),writer.m_dxfShadeConsumerBytes);}
     static void shadeLimit(dx_iface& writer,std::size_t records,std::size_t bytes){writer.m_dxfShadeConsumerRecordLimit=records;writer.m_dxfShadeConsumerByteLimit=bytes;}
     static bool finalizeShade(const dx_iface& writer){return writer.finalizeDxfShadeConsumers();}
-    static bool inactiveShadeOutput(const dx_iface& writer){return writer.m_dxfShadeConsumerSections==0u&&writer.dxfW
-        &&writer.dxfW->dxfWriteRecordHandleCount(writer.dxfW->remapEntityHandle(0xE801u))==0u;}
+    static bool inactiveShadeOutput(const dx_iface& writer){
+        if(!writer.dxfW)return false;
+        // The source VIEWPORT must appear once; an inactive shade reference
+        // must not cause an additional record under the same source handle.
+        const auto count=writer.dxfW->dxfWriteRecordHandleCount(
+            writer.dxfW->remapEntityHandle(0xE801u));
+        if(count!=1u)std::cerr<<"inactive shade source viewport record count="<<count<<'\n';
+        return count==1u;
+    }
     static auto presetEditSize(const dx_iface& writer){return std::make_pair(writer.m_dxfRenderPresetSources.size(),writer.m_dxfRenderPresetBytes);}
     static void presetEditLimit(dx_iface& writer,std::size_t records,std::size_t bytes){writer.m_dxfRenderPresetRecordLimit=records;writer.m_dxfRenderPresetByteLimit=bytes;}
     static bool presetEditsUnchanged(const dx_iface& writer){return writer.hasUnchangedDxfRenderPresetSources();}

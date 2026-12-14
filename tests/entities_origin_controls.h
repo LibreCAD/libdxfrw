@@ -270,18 +270,62 @@ bool entitiesOriginTests(const std::filesystem::path& dir) {
         {
             for(unsigned shape=0;shape<3u;++shape) {
                 EntitiesOriginProbe reader;reader.richerPoint=shape==0u;reader.richerPolyline=shape==1u;reader.richerInsert=shape==2u;dx_data data;
-                if(!reader.fileImport(path.string(),&data,false)||!complete(data))return false;
+                if(!reader.fileImport(path.string(),&data,false)) {
+                    std::cerr<<"unqualified body import failed shape="<<shape<<'\n';
+                    return false;
+                }
+                if(!complete(data)) {
+                    const auto report=dx_iface::entitiesDeliveryReport(data);
+                    std::cerr<<"unqualified body delivery incomplete shape="<<shape
+                             <<" state="<<static_cast<int>(report.state)
+                             <<" events="<<report.events
+                             <<" values="<<report.valuesObserved
+                             <<" models="<<report.models
+                             <<" raw="<<report.rawBodies<<'\n';
+                    return false;
+                }
                 const auto& value=(*A::entitiesDeliveries(data)[0].observed)[shape==0u?0u:shape==1u?2u:3u];
-                if(!value.valueObserved||!value.modelUnavailable||value.model||dx_iface::entitiesDeliveryReport(data).models!=4u)return false;
+                const auto report=dx_iface::entitiesDeliveryReport(data);
+                if(!value.valueObserved||!value.modelUnavailable||value.model||report.models!=4u) {
+                    std::cerr<<"unqualified body disposition mismatch shape="<<shape
+                             <<" observed="<<value.valueObserved
+                             <<" unavailable="<<value.modelUnavailable
+                             <<" model="<<static_cast<bool>(value.model)
+                             <<" models="<<report.models<<'\n';
+                    return false;
+                }
                 ++dispositions;
             }
-            const Tags ignored{{0,"SECTION"},{2,"HEADER"},{9,"$ACADVER"},{1,"AC1032"},{0,"ENDSEC"},{0,"SECTION"},{2,"ENTITIES"},
+            const Tags camera{{0,"SECTION"},{2,"HEADER"},{9,"$ACADVER"},{1,"AC1032"},{0,"ENDSEC"},{0,"SECTION"},{2,"ENTITIES"},
                 {0,"CAMERA"},{5,"101"},{330,"1F"},{100,"AcDbEntity"},{8,"0"},{100,"AcDbCamera"},{340,"0"},{0,"ENDSEC"},{0,"EOF"}};
-            if(!write(path,ignored,binary))return false;
+            if(!write(path,camera,binary)) {
+                std::cerr<<"typed CAMERA fixture write failed binary="<<binary<<'\n';
+                return false;
+            }
             dx_iface compatible;dx_data noBody;
-            if(!compatible.fileImport(path.string(),&noBody,false)||!complete(noBody))return false;
+            if(!compatible.fileImport(path.string(),&noBody,false)) {
+                std::cerr<<"typed CAMERA import failed binary="<<binary<<'\n';
+                return false;
+            }
+            if(!complete(noBody)) {
+                const auto report=dx_iface::entitiesDeliveryReport(noBody);
+                std::cerr<<"typed CAMERA delivery incomplete binary="<<binary
+                         <<" state="<<static_cast<int>(report.state)
+                         <<" events="<<report.events<<" values="<<report.valuesObserved
+                         <<" models="<<report.models<<" raw="<<report.rawBodies<<'\n';
+                return false;
+            }
             const auto r=dx_iface::entitiesDeliveryReport(noBody);
-            if(r.events!=1u||r.valuesObserved||r.models||r.rawBodies||r.outputEligible)return false;
+            const auto& observed=(*A::entitiesDeliveries(noBody)[0].observed)[0];
+            if(r.events!=1u||r.valuesObserved!=1u||r.models!=1u||r.rawBodies
+                ||r.outputEligible||!observed.valueObserved||observed.modelUnavailable
+                ||!dynamic_cast<const DRW_Camera*>(observed.model.get())) {
+                std::cerr<<"typed CAMERA callback mismatch binary="<<binary
+                         <<" events="<<r.events<<" values="<<r.valuesObserved
+                         <<" models="<<r.models<<" raw="<<r.rawBodies
+                         <<" eligible="<<r.outputEligible<<'\n';
+                return false;
+            }
             ++dispositions;
             if(!write(path,tags,binary))return false;
         }
@@ -289,11 +333,35 @@ bool entitiesOriginTests(const std::filesystem::path& dir) {
             Tags input{{0,"SECTION"},{2,"HEADER"},{9,"$ACADVER"},{1,"AC1032"},{0,"ENDSEC"},{0,"SECTION"},{2,"ENTITIES"}};
             if(noCallback)input.insert(input.end(),{{0,"DIMENSION"},{5,"101"},{330,"1F"},{100,"AcDbEntity"},{8,"0"},{100,"AcDbDimension"},{70,"7"}});
             input.insert(input.end(),{{0,"ENDSEC"},{0,"EOF"}});
-            if(!write(path,input,binary))return false;
+            if(!write(path,input,binary)) {
+                std::cerr<<"unqualified body empty-dispatch fixture write failed binary="<<binary
+                         <<" noCallback="<<noCallback<<'\n';
+                return false;
+            }
             dx_iface reader;dx_data data;
-            if(!reader.fileImport(path.string(),&data,false)||!complete(data))return false;
+            if(!reader.fileImport(path.string(),&data,false)) {
+                std::cerr<<"unqualified body empty-dispatch import failed binary="<<binary
+                         <<" noCallback="<<noCallback<<'\n';
+                return false;
+            }
+            if(!complete(data)) {
+                const auto report=dx_iface::entitiesDeliveryReport(data);
+                std::cerr<<"unqualified body empty-dispatch delivery incomplete binary="<<binary
+                         <<" noCallback="<<noCallback
+                         <<" state="<<static_cast<int>(report.state)
+                         <<" events="<<report.events<<" values="<<report.valuesObserved
+                         <<" models="<<report.models<<" raw="<<report.rawBodies<<'\n';
+                return false;
+            }
             const auto r=dx_iface::entitiesDeliveryReport(data);
-            if(r.sections!=1u||r.dispatches!=(noCallback?1u:0u)||r.events||r.models||r.rawBodies||r.valuesObserved)return false;
+            if(r.sections!=1u||r.dispatches!=(noCallback?1u:0u)||r.events||r.models||r.rawBodies||r.valuesObserved) {
+                std::cerr<<"unqualified body empty-dispatch report mismatch binary="<<binary
+                         <<" noCallback="<<noCallback<<" sections="<<r.sections
+                         <<" dispatches="<<r.dispatches<<" events="<<r.events
+                         <<" values="<<r.valuesObserved<<" models="<<r.models
+                         <<" raw="<<r.rawBodies<<'\n';
+                return false;
+            }
             ++emptyOrNoCallback;
         }
         if(!write(path,tags,binary))return false;
