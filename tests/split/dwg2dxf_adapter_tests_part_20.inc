@@ -466,6 +466,7 @@ bool tableScalarOverrideOutput(bool binary) {
             ? std::unique_ptr<dxfReader>(new dxfReaderBinary(&stream))
             : std::unique_ptr<dxfReader>(new dxfReaderAscii(&stream));
         bool inTable = false;
+        bool tableFlagsSeen = false;
         std::array<bool, 6> seen{};
         std::vector<int> alignments;
         std::vector<int> fillColors;
@@ -484,9 +485,14 @@ bool tableScalarOverrideOutput(bool binary) {
                 inTable = value == "ACAD_TABLE";
             } else if (inTable) {
                 switch (code) {
-                case 93:
-                    seen[0] = dxf->getInt32() == 0x7FFFFF;
+                case 93: {
+                    const int flags = dxf->getInt32();
+                    if (!tableFlagsSeen) {
+                        seen[0] = flags == 0x7FFFFF;
+                        tableFlagsSeen = true;
+                    }
                     break;
+                }
                 case 70:
                     seen[1] = dxf->getInt32() == 0;
                     break;
