@@ -667,6 +667,9 @@ void checkHeaderDateTimeVersion(TestContext& t, DRW::Version version,
     for (std::size_t index = 0; index < keys.size(); ++index)
         source.addDouble(keys[index], values[index], 40);
 
+    source.addDouble("DIMTFAC", 1.375, 40);
+    source.addDouble("DIMGAP", 0.3125, 40);
+
     Writer writer(nullptr, &source);
     if (!writer.writeDwgHeader()) {
         t.expect(false, "date/time HEADER writer succeeds: " + label);
@@ -690,6 +693,15 @@ void checkHeaderDateTimeVersion(TestContext& t, DRW::Version version,
              "date/time HEADER retains the expected envelope diagnostics: " + label);
     if (!read)
         return;
+
+    for (const auto& field : {std::make_pair("DIMTFAC", 1.375),
+                              std::make_pair("DIMGAP", 0.3125)}) {
+        const auto found = parsed.vars.find(field.first);
+        t.expect(found != parsed.vars.end() && found->second != nullptr
+                     && found->second->type() == DRW_Variant::DOUBLE
+                     && found->second->d_val() == field.second,
+                 "dimension HEADER value round-trips: " + label + " " + field.first);
+    }
 
     for (std::size_t index = 0; index < keys.size(); ++index) {
         std::int32_t day = 0;

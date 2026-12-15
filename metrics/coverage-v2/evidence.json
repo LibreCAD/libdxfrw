@@ -554,5 +554,149 @@
         "reason": "ASCII and binary HEADER group 40 controls; independent consumer qualification remains open."
       }
     }
+  },
+  "header:$DIMTFAC": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_11.inc"
+        ],
+        "reason": "Six-version HEADER reader matrix preserves asymmetric dimension values; independent qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Explicit adjacent BD values follow ODA section 9; native qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 projection controls; independent qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 projection controls; independent qualification remains open."
+      }
+    }
+  },
+  "header:$DIMGAP": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_11.inc"
+        ],
+        "reason": "Six-version HEADER reader matrix preserves asymmetric dimension values; independent qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Explicit adjacent BD values follow ODA section 9; native qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 projection controls; independent qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 projection controls; independent qualification remains open."
+      }
+    }
   }
 }

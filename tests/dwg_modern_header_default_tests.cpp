@@ -20,6 +20,20 @@ public:
     using DRW_Header::parseCode;
 };
 
+static bool containsUniqueBits(const dwgBufferW& body, const dwgBufferW& expected) {
+    const auto bit = [](const std::vector<std::uint8_t>& bytes, std::size_t i) {
+        return (bytes[i / 8u] >> (7u - i % 8u)) & 1u;
+    };
+    unsigned matches = 0;
+    for (std::size_t pos = 0; pos + expected.bitCount() <= body.bitCount(); ++pos) {
+        std::size_t i = 0;
+        while (i < expected.bitCount()
+               && bit(body.data(), pos + i) == bit(expected.data(), i)) ++i;
+        if (i == expected.bitCount()) ++matches;
+    }
+    return matches == 1u;
+}
+
 // ODA header variables: four BL pairs, with three reserved BLs after
 // TDUPDATE in R2004+. The expected integers are independent of split().
 static bool dateWireControl(DRW::Version version) {
@@ -42,24 +56,16 @@ static bool dateWireControl(DRW::Version version) {
     expected.putBitLong(3);
     expected.putBitLong(64800000);
 
-    const auto bit = [](const std::vector<std::uint8_t>& bytes, std::size_t i) {
-        return (bytes[i / 8u] >> (7u - i % 8u)) & 1u;
-    };
-    unsigned matches = 0;
-    for (std::size_t pos = 0; pos + expected.bitCount() <= body.bitCount(); ++pos) {
-        std::size_t i = 0;
-        while (i < expected.bitCount()
-               && bit(body.data(), pos + i) == bit(expected.data(), i)) ++i;
-        if (i == expected.bitCount()) ++matches;
-    }
-    return matches == 1u;
+    return containsUniqueBits(body, expected);
 }
 
-static bool dateDxfControl(DRW::Version version, bool binary) {
-    constexpr std::array<const char*, 4> keys{{
-        "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER"
+static bool headerDxfControl(DRW::Version version, bool binary) {
+    constexpr std::array<const char*, 6> keys{{
+        "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER", "DIMTFAC", "DIMGAP"
     }};
-    constexpr std::array<double, 4> values{{2451545.25, 2451546.5, 17.125, 3.75}};
+    constexpr std::array<double, 6> values{{
+        2451545.25, 2451546.5, 17.125, 3.75, 1.375, 0.3125
+    }};
     DRW_Header source;
     for (std::size_t i = 0; i < keys.size(); ++i)
         source.addDouble(keys[i], values[i], 40);
@@ -100,11 +106,25 @@ static bool dateDxfControl(DRW::Version version, bool binary) {
     return true;
 }
 
+// ODA section 9 places DIMTFAC immediately before DIMGAP in the
+// dimension header sequence. The asymmetric values detect a swapped field.
+static bool dimensionWireControl(DRW::Version version) {
+    HeaderProbe source;
+    source.addDouble("DIMTFAC", 1.375, 40);
+    source.addDouble("DIMGAP", 0.3125, 40);
+    dwgBufferW body, handles, strings, expected;
+    if (!source.encodeDwg(version, &body, &handles, &strings)) return false;
+    expected.putBitDouble(1.375);
+    expected.putBitDouble(0.3125);
+    return containsUniqueBits(body, expected);
+}
+
 int main() {
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
-        if (!dateDxfControl(version, false) || !dateDxfControl(version, true)) {
-            std::cerr << "date DXF projection failed " << static_cast<int>(version) << '\n';
+        if (!headerDxfControl(version, false) || !headerDxfControl(version, true)
+            || !dimensionWireControl(version)) {
+            std::cerr << "header projection failed " << static_cast<int>(version) << '\n';
             return 1;
         }
         if (!dateWireControl(version)) {
