@@ -1839,16 +1839,35 @@ bool DRW_LayerIndex::parseCode(
         m_dxfTimestampSeen = true;
         return true;
     }
-    case 90:
-        if (m_dxfPendingEntry && !m_dxfPendingName.empty())
+    case 90: {
+        const int count = reader->getInt32();
+        if (count < 0)
             return false;
+        // Autodesk writes the IDBUFFER count after the name and handle.
+        if (m_dxfPendingEntry && m_dxfPendingIndex == -1
+            && m_dxfPendingName.empty() && !entries.empty()
+            && entries.back().indexLong == -1) {
+            entries.back().indexLong = count;
+            m_dxfPendingEntry = false;
+            return true;
+        }
+        if (m_dxfPendingEntry)
+            return false;
+        // Also accept the historical count/name/handle ordering.
         m_dxfPendingEntry = true;
-        m_dxfPendingIndex = reader->getInt32();
+        m_dxfPendingIndex = count;
         m_dxfPendingName.clear();
         return true;
+    }
     case 8:
-        if (!m_dxfPendingEntry)
+        if (!m_dxfPendingEntry) {
+            m_dxfPendingEntry = true;
+            m_dxfPendingIndex = -1;
+        } else if (!m_dxfPendingName.empty()
+                   || (m_dxfPendingIndex == -1 && !entries.empty()
+                       && entries.back().indexLong == -1)) {
             return false;
+        }
         if (!replaceDxfRetainedStringField(
                 reader, m_dxfRetainedPendingNameBytes, m_dxfPendingName,
                 reader->getUtf8String()))
@@ -1880,7 +1899,7 @@ bool DRW_LayerIndex::parseCode(
         entries.push_back(std::move(entry));
         m_dxfRetainedEntryNameBytes += m_dxfRetainedPendingNameBytes;
         m_dxfRetainedPendingNameBytes = 0u;
-        m_dxfPendingEntry = false;
+        m_dxfPendingEntry = m_dxfPendingIndex == -1;
         m_dxfPendingName.clear();
         return true;
     }
@@ -1890,7 +1909,7 @@ bool DRW_LayerIndex::parseCode(
 }
 
 bool DRW_LayerIndex::finalizeDxf() {
-    return !m_dxfPendingEntry || m_dxfPendingName.empty();
+    return !m_dxfPendingEntry;
 }
 
 bool DRW_SpatialIndex::parseCode(

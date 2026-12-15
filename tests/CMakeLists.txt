@@ -2692,6 +2692,17 @@ libdxfrw_add_test(NAME libdxfrw_dxf_idbuffer_reference_domain
     LABELS "dxf;fast;generated;idbuffer"
     TIMEOUT 30)
 
+add_executable(libdxfrw_dxf_layer_index_reference_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_layer_index_reference_tests.cpp)
+target_compile_features(libdxfrw_dxf_layer_index_reference_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dxf_layer_index_reference_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dxf_layer_index_reference_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dxf_layer_index_reference_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dxf_layer_index_reference_order
+    COMMAND libdxfrw_dxf_layer_index_reference_tests
+    LABELS "dxf;fast;generated;layer-index"
+    TIMEOUT 30)
+
 add_executable(libdxfrw_dwg_xrecord_verified_source_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_verified_source_tests.cpp
     ${_libdxfrw_test_adapter_source})

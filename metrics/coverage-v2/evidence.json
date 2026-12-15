@@ -2280,5 +2280,49 @@
         "owner": "src/objects/drw_objects_layout.cpp"
       }
     }
+  },
+  "core:OBJECT:LAYER_INDEX": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dxf_layer_index_reference_tests.cpp",
+          "docs/research/pr106-layer-index-dxf-order.md"
+        ],
+        "reason": "Generated ASCII and binary controls check name, hard-owner reference and IDBUFFER count ordering, legacy ordering, incomplete entries and retry. Independent producer and graph closure remain open."
+      }
+    }
+  },
+  "oda:20.4.83:LAYER_INDEX": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dxf_layer_index_reference_tests.cpp",
+          "docs/research/pr106-layer-index-dxf-order.md"
+        ],
+        "reason": "Generated ASCII and binary controls check name, hard-owner reference and IDBUFFER count ordering, legacy ordering, incomplete entries and retry. Independent producer and graph closure remain open."
+      }
+    }
   }
 }
