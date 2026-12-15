@@ -1547,6 +1547,42 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeInt32(99, 29)
             && writer->writeInt32(1071, ent->m_eed1071);
     };
+    const auto writeTwoPointParameterPrefix = [&]() {
+        bool result = writeBlockElementPrefix()
+            && writer->writeString(100, "AcDbBlockParameter")
+            && writer->writeInt16(280,
+                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
+            && writer->writeInt16(281,
+                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0))
+            && writer->writeString(100, "AcDbBlock2PtParameter")
+            && writer->writeDouble(1010, ent->m_firstPoint.x)
+            && writer->writeDouble(1020, ent->m_firstPoint.y)
+            && writer->writeDouble(1030, ent->m_firstPoint.z)
+            && writer->writeDouble(1011, ent->m_secondPoint.x)
+            && writer->writeDouble(1021, ent->m_secondPoint.y)
+            && writer->writeDouble(1031, ent->m_secondPoint.z)
+            && writer->writeInt16(170, 4);
+        for (const std::int32_t stateValue : ent->m_propertyStates)
+            result = result && writer->writeInt32(91, stateValue);
+        for (std::size_t property = 0u;
+             property < ent->m_twoPointPropertyCodes.size() && result;
+             ++property) {
+            const auto& codes = ent->m_twoPointPropertyCodes[property];
+            const auto& names = ent->m_twoPointPropertyNames[property];
+            const int countCode = 171 + static_cast<int>(property);
+            const int connectionCode = 92 + static_cast<int>(property);
+            const int connectionNameCode = 301 + static_cast<int>(property);
+            result = writer->writeInt16(countCode,
+                static_cast<std::int16_t>(codes.size()));
+            for (std::size_t index = 0u;
+                 index < codes.size() && result; ++index) {
+                result = writer->writeInt32(connectionCode, codes[index])
+                    && writer->writeUtf8String(
+                        connectionNameCode, names[index]);
+            }
+        }
+        return result;
+    };
     const auto writeActionPrefix = [&]() {
         bool prefixWritten = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockAction")
@@ -1611,39 +1647,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeDouble(1022, ent->m_basePoint.y)
             && writer->writeDouble(1032, ent->m_basePoint.z);
     } else if (written && alignmentParameter) {
-        written = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockParameter")
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
-            && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0))
-            && writer->writeString(100, "AcDbBlock2PtParameter")
-            && writer->writeDouble(1010, ent->m_firstPoint.x)
-            && writer->writeDouble(1020, ent->m_firstPoint.y)
-            && writer->writeDouble(1030, ent->m_firstPoint.z)
-            && writer->writeDouble(1011, ent->m_secondPoint.x)
-            && writer->writeDouble(1021, ent->m_secondPoint.y)
-            && writer->writeDouble(1031, ent->m_secondPoint.z)
-            && writer->writeInt16(170, 4);
-        for (const std::int32_t stateValue : ent->m_propertyStates)
-            written = written && writer->writeInt32(91, stateValue);
-        for (std::size_t property = 0u;
-             property < ent->m_twoPointPropertyCodes.size() && written;
-             ++property) {
-            const auto& codes = ent->m_twoPointPropertyCodes[property];
-            const auto& names = ent->m_twoPointPropertyNames[property];
-            const int countCode = 171 + static_cast<int>(property);
-            const int connectionCode = 92 + static_cast<int>(property);
-            const int connectionNameCode = 301 + static_cast<int>(property);
-            written = writer->writeInt16(countCode,
-                static_cast<std::int16_t>(codes.size()));
-            for (std::size_t index = 0u;
-                 index < codes.size() && written; ++index) {
-                written = writer->writeInt32(connectionCode, codes[index])
-                    && writer->writeUtf8String(
-                        connectionNameCode, names[index]);
-            }
-        }
+        written = writeTwoPointParameterPrefix();
         written = written
             && writer->writeInt16(177, ent->m_parameterBaseLocation)
             && writer->writeString(100,
@@ -1779,38 +1783,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_lookupFlag280 ? 1 : 0));
     } else if (written && twoPointParameter) {
-        written = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockParameter")
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
-            && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0))
-            && writer->writeString(100, "AcDbBlock2PtParameter")
-            && writer->writeDouble(1010, ent->m_firstPoint.x)
-            && writer->writeDouble(1020, ent->m_firstPoint.y)
-            && writer->writeDouble(1030, ent->m_firstPoint.z)
-            && writer->writeDouble(1011, ent->m_secondPoint.x)
-            && writer->writeDouble(1021, ent->m_secondPoint.y)
-            && writer->writeDouble(1031, ent->m_secondPoint.z)
-            && writer->writeInt16(170, 4);
-        for (const std::int32_t stateValue : ent->m_propertyStates)
-            written = written && writer->writeInt32(91, stateValue);
-        for (std::size_t property = 0u;
-             property < ent->m_twoPointPropertyCodes.size() && written;
-             ++property) {
-            const auto& codes = ent->m_twoPointPropertyCodes[property];
-            const auto& names = ent->m_twoPointPropertyNames[property];
-            written = writer->writeInt16(
-                171 + static_cast<int>(property),
-                static_cast<std::int16_t>(codes.size()));
-            for (std::size_t index = 0u;
-                 index < codes.size() && written; ++index) {
-                written = writer->writeInt32(
-                        92 + static_cast<int>(property), codes[index])
-                    && writer->writeUtf8String(
-                        301 + static_cast<int>(property), names[index]);
-            }
-        }
+        written = writeTwoPointParameterPrefix();
         written = written
             && writer->writeInt16(177, ent->m_parameterBaseLocation);
         if (written && flipParameter) {
