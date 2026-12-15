@@ -18,7 +18,7 @@ using drw_detail::canonicalDwgCmcColor;
 using drw_detail::captureRawBits;
 using drw_detail::currentObjectDwgBit;
 using drw_detail::hasDwgHandleReferenceRole;
-using drw_detail::hasLegacyPlotViewName;
+using drw_detail::readDwgPlotSettingsPrefix;
 using drw_detail::kMaxCadValueBytes;
 using drw_detail::makeObjectSubrecordRange;
 using drw_detail::makeRefW;
@@ -267,36 +267,7 @@ bool DRW_Layout::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
                                             bodyEnd, stringEnd, value);
     };
 
-    UTF8STRING parsedPageSetupName;
-    UTF8STRING parsedPrinterConfig;
-    std::int32_t parsedPlotLayoutFlags = 0;
-    double parsedMarginLeft = 0.0;
-    double parsedMarginBottom = 0.0;
-    double parsedMarginRight = 0.0;
-    double parsedMarginTop = 0.0;
-    double parsedPaperWidth = 0.0;
-    double parsedPaperHeight = 0.0;
-    UTF8STRING parsedPaperSize;
-    double parsedPlotOriginX = 0.0;
-    double parsedPlotOriginY = 0.0;
-    std::int32_t parsedPaperUnits = 0;
-    std::int32_t parsedPlotRotation = 0;
-    std::int32_t parsedPlotType = 0;
-    double parsedWindowMinX = 0.0;
-    double parsedWindowMinY = 0.0;
-    double parsedWindowMaxX = 0.0;
-    double parsedWindowMaxY = 0.0;
-    UTF8STRING parsedPlotViewName;
-    double parsedRealWorldUnits = 0.0;
-    double parsedDrawingUnits = 0.0;
-    UTF8STRING parsedCurrentStyleSheet;
-    std::int32_t parsedScaleType = 0;
-    double parsedScaleFactor = 0.0;
-    double parsedPaperImageOriginX = 0.0;
-    double parsedPaperImageOriginY = 0.0;
-    std::int32_t parsedShadePlotMode = 0;
-    std::int32_t parsedShadePlotResLevel = 0;
-    std::int32_t parsedShadePlotCustomDPI = 0;
+    DRW_PlotSettings parsedPlot;
     UTF8STRING parsedName;
     std::int32_t parsedTabOrder = 0;
     std::int32_t parsedLayoutFlags = 0;
@@ -317,38 +288,9 @@ bool DRW_Layout::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     // ODA §20.4.84: LAYOUT body embeds the PLOTSETTINGS prefix inline,
     // then layout-specific fields, then a common handle tail.
 
-    // --- PLOTSETTINGS prefix ---
-    if (!readText(parsedPageSetupName) || !readText(parsedPrinterConfig)
-        || !readShort(parsedPlotLayoutFlags)
-        || !readDouble(parsedMarginLeft) || !readDouble(parsedMarginBottom)
-        || !readDouble(parsedMarginRight) || !readDouble(parsedMarginTop)
-        || !readDouble(parsedPaperWidth) || !readDouble(parsedPaperHeight)
-        || !readText(parsedPaperSize) || !readDouble(parsedPlotOriginX)
-        || !readDouble(parsedPlotOriginY) || !readShort(parsedPaperUnits)
-        || !readShort(parsedPlotRotation) || !readShort(parsedPlotType)
-        || !readDouble(parsedWindowMinX) || !readDouble(parsedWindowMinY)
-        || !readDouble(parsedWindowMaxX) || !readDouble(parsedWindowMaxY))
+    if (!readDwgPlotSettingsPrefix(parsedPlot, version, bodyBuf, bodySBuf,
+                                   bodyEnd, stringEnd))
         return fail();
-
-    if (hasLegacyPlotViewName(version)) {
-        // R13-R2000: plotViewName precedes scale fields.
-        if (!readText(parsedPlotViewName))
-            return fail();
-    }
-
-    if (!readDouble(parsedRealWorldUnits) || !readDouble(parsedDrawingUnits)
-        || !readText(parsedCurrentStyleSheet)
-        || !readShort(parsedScaleType) || !readDouble(parsedScaleFactor)
-        || !readDouble(parsedPaperImageOriginX)
-        || !readDouble(parsedPaperImageOriginY))
-        return fail();
-
-    if (version >= DRW::AC1018) { // R2004+
-        if (!readShort(parsedShadePlotMode)
-            || !readShort(parsedShadePlotResLevel)
-            || !readShort(parsedShadePlotCustomDPI))
-            return fail();
-    }
 
     // --- LAYOUT-specific fields ---
     if (!readText(parsedName) || !readLong(parsedTabOrder)
@@ -459,36 +401,36 @@ bool DRW_Layout::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
 
     if (!hBuf->isGood())
         return fail();
-    pageSetupName = std::move(parsedPageSetupName);
-    printerConfig = std::move(parsedPrinterConfig);
-    plotLayoutFlags = parsedPlotLayoutFlags;
-    marginLeft = parsedMarginLeft;
-    marginBottom = parsedMarginBottom;
-    marginRight = parsedMarginRight;
-    marginTop = parsedMarginTop;
-    paperWidth = parsedPaperWidth;
-    paperHeight = parsedPaperHeight;
-    paperSize = std::move(parsedPaperSize);
-    plotOriginX = parsedPlotOriginX;
-    plotOriginY = parsedPlotOriginY;
-    paperUnits = parsedPaperUnits;
-    plotRotation = parsedPlotRotation;
-    plotType = parsedPlotType;
-    windowMinX = parsedWindowMinX;
-    windowMinY = parsedWindowMinY;
-    windowMaxX = parsedWindowMaxX;
-    windowMaxY = parsedWindowMaxY;
-    plotViewName = std::move(parsedPlotViewName);
-    realWorldUnits = parsedRealWorldUnits;
-    drawingUnits = parsedDrawingUnits;
-    currentStyleSheet = std::move(parsedCurrentStyleSheet);
-    scaleType = parsedScaleType;
-    scaleFactor = parsedScaleFactor;
-    paperImageOriginX = parsedPaperImageOriginX;
-    paperImageOriginY = parsedPaperImageOriginY;
-    shadePlotMode = parsedShadePlotMode;
-    shadePlotResLevel = parsedShadePlotResLevel;
-    shadePlotCustomDPI = parsedShadePlotCustomDPI;
+    pageSetupName = std::move(parsedPlot.pageSetupName);
+    printerConfig = std::move(parsedPlot.printerConfig);
+    plotLayoutFlags = parsedPlot.plotLayoutFlags;
+    marginLeft = parsedPlot.marginLeft;
+    marginBottom = parsedPlot.marginBottom;
+    marginRight = parsedPlot.marginRight;
+    marginTop = parsedPlot.marginTop;
+    paperWidth = parsedPlot.paperWidth;
+    paperHeight = parsedPlot.paperHeight;
+    paperSize = std::move(parsedPlot.paperSize);
+    plotOriginX = parsedPlot.plotOriginX;
+    plotOriginY = parsedPlot.plotOriginY;
+    paperUnits = parsedPlot.paperUnits;
+    plotRotation = parsedPlot.plotRotation;
+    plotType = parsedPlot.plotType;
+    windowMinX = parsedPlot.windowMinX;
+    windowMinY = parsedPlot.windowMinY;
+    windowMaxX = parsedPlot.windowMaxX;
+    windowMaxY = parsedPlot.windowMaxY;
+    plotViewName = std::move(parsedPlot.plotViewName);
+    realWorldUnits = parsedPlot.realWorldUnits;
+    drawingUnits = parsedPlot.drawingUnits;
+    currentStyleSheet = std::move(parsedPlot.currentStyleSheet);
+    scaleType = parsedPlot.scaleType;
+    scaleFactor = parsedPlot.scaleFactor;
+    paperImageOriginX = parsedPlot.paperImageOriginX;
+    paperImageOriginY = parsedPlot.paperImageOriginY;
+    shadePlotMode = parsedPlot.shadePlotMode;
+    shadePlotResLevel = parsedPlot.shadePlotResLevel;
+    shadePlotCustomDPI = parsedPlot.shadePlotCustomDPI;
     name = std::move(parsedName);
     tabOrder = parsedTabOrder;
     layoutFlags = parsedLayoutFlags;

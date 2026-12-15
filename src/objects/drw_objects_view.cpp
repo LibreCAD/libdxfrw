@@ -18,6 +18,7 @@ using drw_detail::colorBookEntryName;
 using drw_detail::countFitsObjectBody;
 using drw_detail::currentObjectDwgBit;
 using drw_detail::hasLegacyPlotViewName;
+using drw_detail::readDwgPlotSettingsPrefix;
 using drw_detail::hasOnlyByteAlignmentRemaining;
 using drw_detail::isDefaultAmbientColorProjection;
 using drw_detail::objectBodyFitsSize;
@@ -391,6 +392,71 @@ bool DRW_PlotSettings::parseCode(int code, const std::unique_ptr<dxfReader>& rea
     return true;
 }
 
+// LAYOUT embeds the same bounded PLOTSETTINGS body before its own fields.
+bool drw_detail::readDwgPlotSettingsPrefix(
+        DRW_PlotSettings& plot, DRW::Version version, dwgBuffer* body,
+        dwgBuffer* strings, std::uint32_t bodyEnd, std::uint32_t stringEnd) {
+    const auto readText = [version, body, strings,
+                           bodyEnd, stringEnd](UTF8STRING& value) {
+        return readVariableTextWithinBounds(body, strings, version,
+                                            bodyEnd, stringEnd, value);
+    };
+    const auto readShort = [body, version, bodyEnd](int& value) {
+        std::int32_t parsedValue = 0;
+        if (!readBitShortWithinBody(body, version, bodyEnd, parsedValue))
+            return false;
+        value = parsedValue;
+        return true;
+    };
+    const auto readDouble = [body, version, bodyEnd](double& value) {
+        return readBitDoubleWithinBody(body, version, bodyEnd, value)
+            && std::isfinite(value);
+    };
+
+    if (!readText(plot.pageSetupName) // printer_cfg_file (1)
+        || !readText(plot.printerConfig) // paper_size (2)
+        || !readShort(plot.plotLayoutFlags)
+        || !readDouble(plot.marginLeft)
+        || !readDouble(plot.marginBottom)
+        || !readDouble(plot.marginRight)
+        || !readDouble(plot.marginTop)
+        || !readDouble(plot.paperWidth)
+        || !readDouble(plot.paperHeight)
+        || !readText(plot.paperSize) // canonical_media_name
+        || !readDouble(plot.plotOriginX)
+        || !readDouble(plot.plotOriginY)
+        || !readShort(plot.paperUnits)
+        || !readShort(plot.plotRotation)
+        || !readShort(plot.plotType)
+        || !readDouble(plot.windowMinX)
+        || !readDouble(plot.windowMinY)
+        || !readDouble(plot.windowMaxX)
+        || !readDouble(plot.windowMaxY))
+        return false;
+
+    if (hasLegacyPlotViewName(version)
+        && !readText(plot.plotViewName)) { // R13-R2000: plotview_name
+        return false;
+    }
+
+    if (!readDouble(plot.realWorldUnits) // paper_units (142)
+        || !readDouble(plot.drawingUnits) // drawing_units (143)
+        || !readText(plot.currentStyleSheet) // stylesheet (7)
+        || !readShort(plot.scaleType)
+        || !readDouble(plot.scaleFactor)
+        || !readDouble(plot.paperImageOriginX)
+        || !readDouble(plot.paperImageOriginY))
+        return false;
+
+    if (version >= DRW::AC1018 // R2004+
+        && (!readShort(plot.shadePlotMode)
+            || !readShort(plot.shadePlotResLevel)
+            || !readShort(plot.shadePlotCustomDPI)))
+        return false;
+
+    return true;
+}
+
 bool DRW_PlotSettings::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
     const auto fail = [this, buf]() {
@@ -429,62 +495,8 @@ bool DRW_PlotSettings::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
     if (!resolveR2007StreamBounds(version, bodyStringBuff, parsed.objSize, bodyEnd, stringEnd))
         return fail();
 
-    const auto readText = [version, bodyBuf, bodySBuf,
-                           bodyEnd, stringEnd](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodySBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-    const auto readShort = [bodyBuf, version, bodyEnd](int& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitShortWithinBody(bodyBuf, version, bodyEnd, parsedValue))
-            return false;
-        value = parsedValue;
-        return true;
-    };
-    const auto readDouble = [bodyBuf, version, bodyEnd](double& value) {
-        return readBitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && std::isfinite(value);
-    };
-
-    if (!readText(parsed.pageSetupName) // printer_cfg_file (1)
-        || !readText(parsed.printerConfig) // paper_size (2)
-        || !readShort(parsed.plotLayoutFlags)
-        || !readDouble(parsed.marginLeft)
-        || !readDouble(parsed.marginBottom)
-        || !readDouble(parsed.marginRight)
-        || !readDouble(parsed.marginTop)
-        || !readDouble(parsed.paperWidth)
-        || !readDouble(parsed.paperHeight)
-        || !readText(parsed.paperSize) // canonical_media_name
-        || !readDouble(parsed.plotOriginX)
-        || !readDouble(parsed.plotOriginY)
-        || !readShort(parsed.paperUnits)
-        || !readShort(parsed.plotRotation)
-        || !readShort(parsed.plotType)
-        || !readDouble(parsed.windowMinX)
-        || !readDouble(parsed.windowMinY)
-        || !readDouble(parsed.windowMaxX)
-        || !readDouble(parsed.windowMaxY))
-        return fail();
-
-    if (hasLegacyPlotViewName(version)
-        && !readText(parsed.plotViewName)) { // R13-R2000: plotview_name
-        return fail();
-    }
-
-    if (!readDouble(parsed.realWorldUnits) // paper_units (142)
-        || !readDouble(parsed.drawingUnits) // drawing_units (143)
-        || !readText(parsed.currentStyleSheet) // stylesheet (7)
-        || !readShort(parsed.scaleType)
-        || !readDouble(parsed.scaleFactor)
-        || !readDouble(parsed.paperImageOriginX)
-        || !readDouble(parsed.paperImageOriginY))
-        return fail();
-
-    if (version >= DRW::AC1018 // R2004+
-        && (!readShort(parsed.shadePlotMode)
-            || !readShort(parsed.shadePlotResLevel)
-            || !readShort(parsed.shadePlotCustomDPI)))
+    if (!readDwgPlotSettingsPrefix(parsed, version, bodyBuf, bodySBuf,
+                                  bodyEnd, stringEnd))
         return fail();
 
     const std::uint64_t bodyBitOffset =

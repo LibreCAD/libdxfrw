@@ -289,6 +289,10 @@ bool isDefaultAmbientColorProjection(
 
 bool hasLegacyPlotViewName(DRW::Version version);
 
+bool readDwgPlotSettingsPrefix(DRW_PlotSettings& plot, DRW::Version version,
+                               dwgBuffer* body, dwgBuffer* strings,
+                               std::uint32_t bodyEnd, std::uint32_t stringEnd);
+
 bool hasGeoDataCivilTail(DRW::Version version) noexcept;
 
 bool validUnsignedBitShort(int value);
