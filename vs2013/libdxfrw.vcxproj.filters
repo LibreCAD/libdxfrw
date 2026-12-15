@@ -146,6 +146,9 @@
     <ClCompile Include="..\src\dxf\libdxfrw_text.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\dxf\libdxfrw_point_cloud.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\dxf\libdxfrw_surface.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

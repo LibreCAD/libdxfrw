@@ -85,6 +85,24 @@
 
 
 
+bool dxfRW::reserveDxfObjectRecordHandle(std::uint32_t source,
+                                         std::uint32_t& emitted) {
+    if (source == 0u)
+        return allocateDxfHandle(emitted);
+    return reserveHandle(emitted) || failDxfWrite();
+}
+
+bool dxfRW::commitDxfObjectRecord(DxfWriterRecordScope& record,
+                                  RecordStateScope& state,
+                                  std::uint32_t source, std::uint32_t emitted) {
+    if (writer->hasWriteError() || !preflightDxfWrite()
+        || (source != 0u && !bindDxfWriteSourceObjectHandle(source, emitted))
+        || !record.commit())
+        return failDxfWrite();
+    state.commit();
+    return true;
+}
+
 namespace {
 class LightListResolverScope final {
 public:
@@ -881,12 +899,8 @@ bool dxfRW::writeWipeoutVariables(DRW_WipeoutVariables *ent) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "WIPEOUTVARIABLES");
     writer->writeString(5, toHexStr(emittedHandle));
@@ -898,13 +912,7 @@ bool dxfRW::writeWipeoutVariables(DRW_WipeoutVariables *ent) {
     writer->writeInt16(70, ent->m_displayFrame);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writeMaterial(DRW_Material *ent) {
@@ -988,12 +996,8 @@ bool dxfRW::writeBackground(DRW_Background *ent, const char *recordName) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, recordName);
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1343,12 +1347,8 @@ bool dxfRW::writeSunStudy(DRW_SunStudy *ent) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "SUNSTUDY");
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1399,13 +1399,7 @@ bool dxfRW::writeSunStudy(DRW_SunStudy *ent) {
         writer->writeString(343, toHexStr(textStyleHandle));
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writeMotionPath(DRW_MotionPath *ent) {
@@ -1439,12 +1433,8 @@ bool dxfRW::writeMotionPath(DRW_MotionPath *ent) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "MOTIONPATH");
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1463,13 +1453,7 @@ bool dxfRW::writeMotionPath(DRW_MotionPath *ent) {
     writer->writeBool(290, ent->m_cornerDeceleration);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writeCurvePath(DRW_CurvePath *ent) {
@@ -1489,12 +1473,8 @@ bool dxfRW::writeCurvePath(DRW_CurvePath *ent) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "ACDBCURVEPATH");
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1508,13 +1488,7 @@ bool dxfRW::writeCurvePath(DRW_CurvePath *ent) {
     writer->writeString(340, toHexStr(entityHandle));
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writePointPath(DRW_PointPath *ent) {
@@ -1526,12 +1500,8 @@ bool dxfRW::writePointPath(DRW_PointPath *ent) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "ACDBPOINTPATH");
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1545,13 +1515,7 @@ bool dxfRW::writePointPath(DRW_PointPath *ent) {
     writer->writeDouble(30, ent->m_point.z);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writeObjectPtr(DRW_ObjectPtr *ent) {
@@ -1563,12 +1527,8 @@ bool dxfRW::writeObjectPtr(DRW_ObjectPtr *ent) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "OBJECTPTR");
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1578,13 +1538,7 @@ bool dxfRW::writeObjectPtr(DRW_ObjectPtr *ent) {
     writer->writeString(100, "AcDbObjectPtr");
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writePartialViewingIndex(DRW_PartialViewingIndex *ent) {
@@ -1677,13 +1631,7 @@ bool dxfRW::writePartialViewingIndex(DRW_PartialViewingIndex *ent) {
     }
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writeRenderSettings(DRW_RenderSettings *ent,
@@ -1714,12 +1662,8 @@ bool dxfRW::writeRenderSettings(DRW_RenderSettings *ent,
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, recordName);
     writer->writeString(5, toHexStr(emittedHandle));
@@ -1773,13 +1717,7 @@ bool dxfRW::writeRenderSettings(DRW_RenderSettings *ent,
     }
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }
 
 bool dxfRW::writeSection(DRW_Section *ent, const char *recordName) {
@@ -2009,12 +1947,8 @@ bool dxfRW::writeDbColor(DRW_DbColor *ent, const char *recordName) {
     if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
     RecordStateScope state(*this, ent);
-    if (sourceHandle == 0u) {
-        if (!allocateDxfHandle(emittedHandle))
-            return false;
-    } else if (!reserveHandle(emittedHandle)) {
-        return failDxfWrite();
-    }
+    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
+        return false;
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, recordName);
     writer->writeString(5, toHexStr(emittedHandle));
@@ -2034,11 +1968,5 @@ bool dxfRW::writeDbColor(DRW_DbColor *ent, const char *recordName) {
     }
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
 }

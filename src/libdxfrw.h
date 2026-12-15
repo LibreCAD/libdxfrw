@@ -2371,6 +2371,9 @@ private:
     using DxfStagedRangeVerifier =
         std::function<bool(std::streamoff, std::string_view)>;
     DxfStagedRangeVerifier m_dxfStagedRangeVerifier;
+    bool reserveDxfObjectRecordHandle(std::uint32_t source, std::uint32_t& emitted);
+    bool commitDxfObjectRecord(DxfWriterRecordScope& record, RecordStateScope& state,
+                               std::uint32_t source, std::uint32_t emitted);
     bool verifyDxfStagedOutputRange(std::streamoff offset,
                                     std::string_view bytes);
     template <class Inspector>
