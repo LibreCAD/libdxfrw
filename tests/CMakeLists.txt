@@ -400,6 +400,16 @@ libdxfrw_add_test(NAME libdxfrw_dwg_basic_geometry_file_roundtrip
     LABELS "dwg;basic-geometry;generated;independent-output"
     TIMEOUT 60)
 
+foreach(version AC1015 AC1018)
+    libdxfrw_add_test(NAME libdxfrw_dwg_lwpolyline_width_${version}
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_lwpolyline_width_witness.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+            --version ${version} ${_basic_geometry_oracle}
+        LABELS "dwg;lwpolyline;source-witness;variable-width"
+        TIMEOUT 60)
+endforeach()
+
 set(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR "" CACHE PATH
     "Directory containing pinned ACadSharp basic geometry DWG/DXF pairs")
 if(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR)

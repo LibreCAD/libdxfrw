@@ -156,7 +156,8 @@ def compare_polylines(reader, dwgread, path, count):
         points = obj["points"]
         bulges = obj.get("bulges") or []
         ids = obj.get("vertexids") or []
-        if obj.get("widths") or len(bulges) > len(points) or len(ids) > len(points):
+        widths = obj.get("widths") or []
+        if any(len(values) > len(points) for values in (bulges, ids, widths)):
             raise ValueError(f"{path}: unreviewed vertex attributes")
         # DWG flag bits 512/256 correspond to DXF closed/linetype generation.
         flags = int(bool(obj["flag"] & 512)) | (128 if obj["flag"] & 256 else 0)
@@ -164,7 +165,9 @@ def compare_polylines(reader, dwgread, path, count):
                obj.get("const_width", 0), *obj.get("extrusion", (0, 0, 1)),
                len(points), len(points)]
         for i, (x, y) in enumerate(points):
-            row.extend((x, y, 0, 0, bulges[i] if i < len(bulges) else 0,
+            width = widths[i] if i < len(widths) else {}
+            row.extend((x, y, width.get("start", 0), width.get("end", 0),
+                        bulges[i] if i < len(bulges) else 0,
                         ids[i] if i < len(ids) else 0))
         expected.append(tuple(row))
     # Reader callback order follows block traversal; retain each vertex order.

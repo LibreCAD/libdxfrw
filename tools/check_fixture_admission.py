@@ -25,7 +25,7 @@ from pathlib import Path, PurePosixPath
 DRAWING_EXTENSIONS = {".dwg", ".dxf"}
 ARCHIVE_EXTENSIONS = {".7z", ".gz", ".rar", ".tar", ".tgz", ".zip"}
 TEXT_METADATA_EXTENSIONS = {".cmake", ".json", ".md", ".py", ".txt", ".yaml", ".yml"}
-SOURCE_EXTENSIONS = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}
+SOURCE_EXTENSIONS = {".c", ".cc", ".cpp", ".cs", ".cxx", ".h", ".hh", ".hpp", ".hxx"}
 DWG_MAGIC = re.compile(rb"^AC10[0-9A-Z]{2}")
 DXF_MARKERS = (b"SECTION", b"ENTITIES", b"HEADER", b"EOF")
 
@@ -266,6 +266,8 @@ def self_test() -> None:
     assert is_drawing_candidate(Path("source-files.am"), b"AC1021")[0]
     assert not is_drawing_candidate(Path("x.txt"), b"ordinary source text")[0]
     assert not is_drawing_candidate(Path("x.cpp"), b'const char* x = "AC1021 SECTION HEADER";')[0]
+    assert not is_drawing_candidate(Path("x.cs"), b'doc.Header = doc.Entities;')[0]
+    assert is_drawing_candidate(Path("x.cs"), b'const string x = "\\x41\\x43\\x31\\x30\\x32\\x31\\x00SECTION";')[0]
     assert is_drawing_candidate(Path("x.cpp"), b'const unsigned char x[] = "\\x41\\x43\\x31\\x30\\x32\\x31\\x00SECTION";')[0]
     row = {
         "id": "local-1", "path": "tests/generated/x.dxf", "originKind": "localFromScratch",
