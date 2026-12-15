@@ -51,6 +51,95 @@ std::int32_t visualStyleLong(double value) {
     return static_cast<std::int32_t>(value);
 }
 
+// The two view style records use the same bounded primitive readers. The
+// record bodies still define their own field order and handle roles.
+struct ViewStyleDwgReader {
+    DRW::Version version;
+    dwgBuffer *buf;
+    dwgBuffer *sBuf;
+    std::uint32_t bodyEnd;
+    std::uint32_t stringEnd;
+    dwgBuffer& hBuff;
+    std::uint32_t handle;
+    std::uint64_t handleEndBit;
+
+    bool readText(UTF8STRING& value) const {
+        return readVariableTextWithinBounds(buf, sBuf, version, bodyEnd,
+                                            stringEnd, value);
+    }
+
+    bool readShort(std::uint16_t& value) const {
+        std::int32_t parsedValue = 0;
+        if (!readBitShortWithinBody(buf, version, bodyEnd, parsedValue))
+            return false;
+        value = static_cast<std::uint16_t>(parsedValue);
+        return true;
+    }
+
+    bool readLong(std::uint32_t& value) const {
+        std::int32_t parsedValue = 0;
+        if (!readBitLongWithinBody(buf, version, bodyEnd, parsedValue))
+            return false;
+        value = static_cast<std::uint32_t>(parsedValue);
+        return true;
+    }
+
+    bool readSignedLong(std::int32_t& value) const {
+        return readBitLongWithinBody(buf, version, bodyEnd, value);
+    }
+
+    bool readDouble(double& value) const {
+        return readBitDoubleWithinBody(buf, version, bodyEnd, value)
+            && std::isfinite(value);
+    }
+
+    bool readFlag(bool& value) const {
+        return readBitWithinBody(buf, version, bodyEnd, value);
+    }
+
+    bool readRaw(std::uint8_t& value) const {
+        return readRawCharWithinBody(buf, version, bodyEnd, value);
+    }
+
+    bool readColor(int& value, DRW_DwgCmcColorMetadata& metadata) const {
+        std::uint32_t parsedValue = 0;
+        std::int32_t rgb24 = -1;
+        bool hasRgb = false;
+        std::uint8_t method = 0;
+        std::uint8_t flags = 0;
+        std::uint16_t rawIndex = 0;
+        UTF8STRING colorName;
+        UTF8STRING bookName;
+        if (!readCmColorWithinBounds(buf, sBuf, version, bodyEnd, stringEnd,
+                                     parsedValue, &rgb24, &colorName,
+                                     &bookName, &hasRgb, &method, &flags,
+                                     &rawIndex))
+            return false;
+        value = static_cast<int>(parsedValue);
+        metadata = {};
+        if (version >= DRW::AC1018) {
+            metadata.present = true;
+            metadata.method = method;
+            metadata.flags = flags;
+            metadata.rawIndex = rawIndex;
+            metadata.rgb24 = hasRgb ? rgb24 : -1;
+            metadata.hasRgb = hasRgb;
+            metadata.colorName = std::move(colorName);
+            metadata.bookName = std::move(bookName);
+        }
+        return true;
+    }
+
+    bool readHandle(std::uint32_t& value) const {
+        dwgHandle parsedHandle;
+        if (!readBoundedObjectHandle(hBuff, handle, false, parsedHandle,
+                                     handleEndBit))
+            return false;
+        value = parsedHandle.ref;
+        return true;
+    }
+};
+
 } // namespace
 
 void DRW_DetailViewStyle::reset() {
@@ -288,114 +377,46 @@ bool DRW_DetailViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::ui
                                     &parsedXDictHandle, handleEndBit))
         return fail();
 
-    const auto readText = [version, buf, sBuf, bodyEnd, stringEnd](
-                              UTF8STRING& value) {
-        return readVariableTextWithinBounds(buf, sBuf, version, bodyEnd,
-                                            stringEnd, value);
-    };
-    const auto readShort = [version, buf, bodyEnd](std::uint16_t& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitShortWithinBody(buf, version, bodyEnd, parsedValue))
-            return false;
-        value = static_cast<std::uint16_t>(parsedValue);
-        return true;
-    };
-    const auto readLong = [version, buf, bodyEnd](std::uint32_t& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitLongWithinBody(buf, version, bodyEnd, parsedValue))
-            return false;
-        value = static_cast<std::uint32_t>(parsedValue);
-        return true;
-    };
-    const auto readSignedLong = [version, buf, bodyEnd](std::int32_t& value) {
-        return readBitLongWithinBody(buf, version, bodyEnd, value);
-    };
-    const auto readDouble = [version, buf, bodyEnd](double& value) {
-        return readBitDoubleWithinBody(buf, version, bodyEnd, value)
-            && std::isfinite(value);
-    };
-    const auto readFlag = [version, buf, bodyEnd](bool& value) {
-        return readBitWithinBody(buf, version, bodyEnd, value);
-    };
-    const auto readRaw = [version, buf, bodyEnd](std::uint8_t& value) {
-        return readRawCharWithinBody(buf, version, bodyEnd, value);
-    };
-    const auto readColor = [version, buf, sBuf, bodyEnd, stringEnd](
-                               int& value,
-                               DRW_DwgCmcColorMetadata& metadata) {
-        std::uint32_t parsedValue = 0;
-        std::int32_t rgb24 = -1;
-        bool hasRgb = false;
-        std::uint8_t method = 0;
-        std::uint8_t flags = 0;
-        std::uint16_t rawIndex = 0;
-        UTF8STRING colorName;
-        UTF8STRING bookName;
-        if (!readCmColorWithinBounds(buf, sBuf, version, bodyEnd, stringEnd,
-                                     parsedValue, &rgb24, &colorName,
-                                     &bookName, &hasRgb, &method, &flags,
-                                     &rawIndex))
-            return false;
-        value = static_cast<int>(parsedValue);
-        metadata = {};
-        if (version >= DRW::AC1018) {
-            metadata.present = true;
-            metadata.method = method;
-            metadata.flags = flags;
-            metadata.rawIndex = rawIndex;
-            metadata.rgb24 = hasRgb ? rgb24 : -1;
-            metadata.hasRgb = hasRgb;
-            metadata.colorName = std::move(colorName);
-            metadata.bookName = std::move(bookName);
-        }
-        return true;
-    };
-    const auto readHandle = [this, &hBuff, handleEndBit](std::uint32_t& value) {
-        dwgHandle parsedHandle;
-        if (!readBoundedObjectHandle(hBuff, handle, false, parsedHandle,
-                                     handleEndBit))
-            return false;
-        value = parsedHandle.ref;
-        return true;
-    };
+    const ViewStyleDwgReader reader{version, buf, sBuf, bodyEnd, stringEnd,
+                                    hBuff, handle, handleEndBit};
 
-    if (!readShort(m_modelDoc.m_modelDocClassVersion)
-        || !readText(m_modelDoc.m_description)
-        || !readFlag(m_modelDoc.m_modifiedForRecompute))
+    if (!reader.readShort(m_modelDoc.m_modelDocClassVersion)
+        || !reader.readText(m_modelDoc.m_description)
+        || !reader.readFlag(m_modelDoc.m_modifiedForRecompute))
         return fail();
     if (version >= DRW::AC1032) {
-        if (!readText(m_modelDoc.m_displayName)
-            || !readLong(m_modelDoc.m_viewStyleFlags))
+        if (!reader.readText(m_modelDoc.m_displayName)
+            || !reader.readLong(m_modelDoc.m_viewStyleFlags))
             return fail();
     }
 
-    if (!readShort(m_classVersion) || !readLong(m_flags)
-        || !readHandle(m_identifierStyleHandle)
-        || !readColor(m_identifierColor, m_colorCmc[0])
-        || !readDouble(m_identifierHeight)
-        || !readText(m_identifierExcludeCharacters)
-        || !readDouble(m_identifierOffset)
-        || !readRaw(m_identifierPlacement)
-        || !readHandle(m_arrowSymbolHandle)
-        || !readColor(m_arrowSymbolColor, m_colorCmc[1])
-        || !readDouble(m_arrowSymbolSize)
-        || !readHandle(m_boundaryLineTypeHandle)
-        || !readSignedLong(m_boundaryLineWeight)
-        || !readColor(m_boundaryLineColor, m_colorCmc[2])
-        || !readHandle(m_viewLabelTextStyleHandle)
-        || !readColor(m_viewLabelTextColor, m_colorCmc[3])
-        || !readDouble(m_viewLabelTextHeight)
-        || !readLong(m_viewLabelAttachment)
-        || !readDouble(m_viewLabelOffset)
-        || !readLong(m_viewLabelAlignment)
-        || !readText(m_viewLabelPattern)
-        || !readHandle(m_connectionLineTypeHandle)
-        || !readSignedLong(m_connectionLineWeight)
-        || !readColor(m_connectionLineColor, m_colorCmc[4])
-        || !readHandle(m_borderLineTypeHandle)
-        || !readSignedLong(m_borderLineWeight)
-        || !readColor(m_borderLineColor, m_colorCmc[5])
-        || !readRaw(m_modelEdge))
+    if (!reader.readShort(m_classVersion) || !reader.readLong(m_flags)
+        || !reader.readHandle(m_identifierStyleHandle)
+        || !reader.readColor(m_identifierColor, m_colorCmc[0])
+        || !reader.readDouble(m_identifierHeight)
+        || !reader.readText(m_identifierExcludeCharacters)
+        || !reader.readDouble(m_identifierOffset)
+        || !reader.readRaw(m_identifierPlacement)
+        || !reader.readHandle(m_arrowSymbolHandle)
+        || !reader.readColor(m_arrowSymbolColor, m_colorCmc[1])
+        || !reader.readDouble(m_arrowSymbolSize)
+        || !reader.readHandle(m_boundaryLineTypeHandle)
+        || !reader.readSignedLong(m_boundaryLineWeight)
+        || !reader.readColor(m_boundaryLineColor, m_colorCmc[2])
+        || !reader.readHandle(m_viewLabelTextStyleHandle)
+        || !reader.readColor(m_viewLabelTextColor, m_colorCmc[3])
+        || !reader.readDouble(m_viewLabelTextHeight)
+        || !reader.readLong(m_viewLabelAttachment)
+        || !reader.readDouble(m_viewLabelOffset)
+        || !reader.readLong(m_viewLabelAlignment)
+        || !reader.readText(m_viewLabelPattern)
+        || !reader.readHandle(m_connectionLineTypeHandle)
+        || !reader.readSignedLong(m_connectionLineWeight)
+        || !reader.readColor(m_connectionLineColor, m_colorCmc[4])
+        || !reader.readHandle(m_borderLineTypeHandle)
+        || !reader.readSignedLong(m_borderLineWeight)
+        || !reader.readColor(m_borderLineColor, m_colorCmc[5])
+        || !reader.readRaw(m_modelEdge))
         return fail();
     if (!buf->isGood() || !sBuf->isGood() || !hBuff.isGood()
         || !bodyFits())
@@ -679,125 +700,60 @@ bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::u
                                     &parsedXDictHandle, handleEndBit))
         return fail();
 
-    const auto readText = [version, buf, sBuf, bodyEnd, stringEnd](
-                              UTF8STRING& value) {
-        return readVariableTextWithinBounds(buf, sBuf, version, bodyEnd,
-                                            stringEnd, value);
-    };
-    const auto readShort = [version, buf, bodyEnd](std::uint16_t& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitShortWithinBody(buf, version, bodyEnd, parsedValue))
-            return false;
-        value = static_cast<std::uint16_t>(parsedValue);
-        return true;
-    };
-    const auto readLong = [version, buf, bodyEnd](std::uint32_t& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitLongWithinBody(buf, version, bodyEnd, parsedValue))
-            return false;
-        value = static_cast<std::uint32_t>(parsedValue);
-        return true;
-    };
-    const auto readSignedLong = [version, buf, bodyEnd](std::int32_t& value) {
-        return readBitLongWithinBody(buf, version, bodyEnd, value);
-    };
-    const auto readDouble = [version, buf, bodyEnd](double& value) {
-        return readBitDoubleWithinBody(buf, version, bodyEnd, value)
-            && std::isfinite(value);
-    };
-    const auto readFlag = [version, buf, bodyEnd](bool& value) {
-        return readBitWithinBody(buf, version, bodyEnd, value);
-    };
-    const auto readColor = [version, buf, sBuf, bodyEnd, stringEnd](
-                               int& value,
-                               DRW_DwgCmcColorMetadata& metadata) {
-        std::uint32_t parsedValue = 0;
-        std::int32_t rgb24 = -1;
-        bool hasRgb = false;
-        std::uint8_t method = 0;
-        std::uint8_t flags = 0;
-        std::uint16_t rawIndex = 0;
-        UTF8STRING colorName;
-        UTF8STRING bookName;
-        if (!readCmColorWithinBounds(buf, sBuf, version, bodyEnd, stringEnd,
-                                     parsedValue, &rgb24, &colorName,
-                                     &bookName, &hasRgb, &method, &flags,
-                                     &rawIndex))
-            return false;
-        value = static_cast<int>(parsedValue);
-        metadata = {};
-        if (version >= DRW::AC1018) {
-            metadata.present = true;
-            metadata.method = method;
-            metadata.flags = flags;
-            metadata.rawIndex = rawIndex;
-            metadata.rgb24 = hasRgb ? rgb24 : -1;
-            metadata.hasRgb = hasRgb;
-            metadata.colorName = std::move(colorName);
-            metadata.bookName = std::move(bookName);
-        }
-        return true;
-    };
-    const auto readHandle = [this, &hBuff, handleEndBit](std::uint32_t& value) {
-        dwgHandle parsedHandle;
-        if (!readBoundedObjectHandle(hBuff, handle, false, parsedHandle,
-                                     handleEndBit))
-            return false;
-        value = parsedHandle.ref;
-        return true;
-    };
+    const ViewStyleDwgReader reader{version, buf, sBuf, bodyEnd, stringEnd,
+                                    hBuff, handle, handleEndBit};
 
-    if (!readShort(m_modelDoc.m_modelDocClassVersion)
-        || !readText(m_modelDoc.m_description)
-        || !readFlag(m_modelDoc.m_modifiedForRecompute))
+    if (!reader.readShort(m_modelDoc.m_modelDocClassVersion)
+        || !reader.readText(m_modelDoc.m_description)
+        || !reader.readFlag(m_modelDoc.m_modifiedForRecompute))
         return fail();
     if (version >= DRW::AC1032) {
-        if (!readText(m_modelDoc.m_displayName)
-            || !readLong(m_modelDoc.m_viewStyleFlags))
+        if (!reader.readText(m_modelDoc.m_displayName)
+            || !reader.readLong(m_modelDoc.m_viewStyleFlags))
             return fail();
     }
 
-    if (!readShort(m_classVersion)
-        || !readLong(m_flags)
-        || !readHandle(m_identifierStyleHandle)
-        || !readColor(m_identifierColor, m_colorCmc[0])
-        || !readDouble(m_identifierHeight)
-        || !readHandle(m_arrowStartSymbolHandle)
-        || !readHandle(m_arrowEndSymbolHandle)
-        || !readColor(m_arrowSymbolColor, m_colorCmc[1])
-        || !readDouble(m_arrowSymbolSize)
-        || !readText(m_identifierExcludeCharacters)
-        || !readDouble(m_arrowSymbolExtensionLength)
-        || !readHandle(m_planeLineTypeHandle)
-        || !readSignedLong(m_planeLineWeight)
-        || !readColor(m_planeLineColor, m_colorCmc[2])
-        || !readHandle(m_bendLineTypeHandle)
-        || !readSignedLong(m_bendLineWeight)
-        || !readColor(m_bendLineColor, m_colorCmc[3])
-        || !readDouble(m_bendLineLength)
-        || !readDouble(m_endLineLength)
-        || !readHandle(m_viewLabelTextStyleHandle)
-        || !readColor(m_viewLabelTextColor, m_colorCmc[4])
-        || !readDouble(m_viewLabelTextHeight)
-        || !readLong(m_viewLabelAttachment)
-        || !readDouble(m_viewLabelOffset)
-        || !readLong(m_viewLabelAlignment)
-        || !readText(m_viewLabelPattern)
-        || !readColor(m_hatchColor, m_colorCmc[5])
-        || !readColor(m_hatchBackgroundColor, m_colorCmc[6])
-        || !readText(m_hatchPattern)
-        || !readDouble(m_hatchScale)
-        || !readSignedLong(m_hatchTransparency)
-        || !readFlag(m_unknownB1)
-        || !readFlag(m_unknownB2)
-        || !readSignedLong(m_identifierPosition)
-        || !readDouble(m_identifierOffset)
-        || !readSignedLong(m_arrowPosition)
-        || !readDouble(m_endLineOvershoot))
+    if (!reader.readShort(m_classVersion)
+        || !reader.readLong(m_flags)
+        || !reader.readHandle(m_identifierStyleHandle)
+        || !reader.readColor(m_identifierColor, m_colorCmc[0])
+        || !reader.readDouble(m_identifierHeight)
+        || !reader.readHandle(m_arrowStartSymbolHandle)
+        || !reader.readHandle(m_arrowEndSymbolHandle)
+        || !reader.readColor(m_arrowSymbolColor, m_colorCmc[1])
+        || !reader.readDouble(m_arrowSymbolSize)
+        || !reader.readText(m_identifierExcludeCharacters)
+        || !reader.readDouble(m_arrowSymbolExtensionLength)
+        || !reader.readHandle(m_planeLineTypeHandle)
+        || !reader.readSignedLong(m_planeLineWeight)
+        || !reader.readColor(m_planeLineColor, m_colorCmc[2])
+        || !reader.readHandle(m_bendLineTypeHandle)
+        || !reader.readSignedLong(m_bendLineWeight)
+        || !reader.readColor(m_bendLineColor, m_colorCmc[3])
+        || !reader.readDouble(m_bendLineLength)
+        || !reader.readDouble(m_endLineLength)
+        || !reader.readHandle(m_viewLabelTextStyleHandle)
+        || !reader.readColor(m_viewLabelTextColor, m_colorCmc[4])
+        || !reader.readDouble(m_viewLabelTextHeight)
+        || !reader.readLong(m_viewLabelAttachment)
+        || !reader.readDouble(m_viewLabelOffset)
+        || !reader.readLong(m_viewLabelAlignment)
+        || !reader.readText(m_viewLabelPattern)
+        || !reader.readColor(m_hatchColor, m_colorCmc[5])
+        || !reader.readColor(m_hatchBackgroundColor, m_colorCmc[6])
+        || !reader.readText(m_hatchPattern)
+        || !reader.readDouble(m_hatchScale)
+        || !reader.readSignedLong(m_hatchTransparency)
+        || !reader.readFlag(m_unknownB1)
+        || !reader.readFlag(m_unknownB2)
+        || !reader.readSignedLong(m_identifierPosition)
+        || !reader.readDouble(m_identifierOffset)
+        || !reader.readSignedLong(m_arrowPosition)
+        || !reader.readDouble(m_endLineOvershoot))
         return fail();
 
     std::int32_t hatchAngleCount = 0;
-    if (!readSignedLong(hatchAngleCount))
+    if (!reader.readSignedLong(hatchAngleCount))
         return fail();
     if (hatchAngleCount < 0 || hatchAngleCount > kMaxHatchAngles)
         return fail();
@@ -808,7 +764,7 @@ bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::u
         return fail();
     for (std::int32_t i = 0; i < hatchAngleCount; ++i) {
         double hatchAngle = 0.0;
-        if (!readDouble(hatchAngle))
+        if (!reader.readDouble(hatchAngle))
             return fail();
         m_hatchAngles.push_back(hatchAngle);
     }
