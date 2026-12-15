@@ -1891,6 +1891,9 @@ public:
 protected:
   bool parseDwg(DRW::Version version, dwgBuffer *buf,
                 std::uint32_t bs = 0) override;
+  LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf,
+                               dwgBufferW *strBuf = nullptr,
+                               dwgBufferW *handleBuf = nullptr) const;
 
 public:
   std::int32_t m_rowCount = 0;

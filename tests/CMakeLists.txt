@@ -2712,6 +2712,17 @@ libdxfrw_add_test(NAME libdxfrw_dwg_datatable_ac1018_candidate
     LABELS "dwg;fast;datatable"
     TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_tablegeometry_codec_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_codec_tests.cpp)
+target_compile_features(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_codec
+    COMMAND libdxfrw_dwg_tablegeometry_codec_tests
+    LABELS "dwg;fast;tablegeometry;generated"
+    TIMEOUT 30)
+
 add_executable(libdxfrw_dwg_tablegeometry_ac1018_candidate_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_ac1018_candidate_tests.cpp)
 target_compile_features(libdxfrw_dwg_tablegeometry_ac1018_candidate_tests PRIVATE cxx_std_17)

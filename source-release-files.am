@@ -796,6 +796,7 @@ EXTRA_DIST = \
     tests/dwg_table_roundtrip_xrecord_ac1018_candidate_tests.cpp \
     tests/dwg_tablecontent_ac1018_candidate_tests.cpp \
     tests/dwg_tablegeometry_ac1018_candidate_tests.cpp \
+    tests/dwg_tablegeometry_codec_tests.cpp \
     tests/dwg_tablestyle_ac1018_candidate_tests.cpp \
     tests/dwg_tablestyle_extension_dictionary_ac1018_candidate_tests.cpp \
     tests/dwg_tablestyle_extension_dictionary_reader_lease_tests.cpp \

@@ -1542,6 +1542,98 @@ bool DRW_TableGeometry::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint
     }
 }
 
+// ODA §20.4.103: cell soft pointers are in the handle stream, in row
+// major order. The containing writer must qualify the referenced graph.
+bool DRW_TableGeometry::encodeDwg(
+    DRW::Version version, dwgBufferW *buf, dwgBufferW * /*strBuf*/,
+    dwgBufferW *handleBuf) const {
+    if (buf == nullptr || version < DRW::AC1021 || version > DRW::AC1032
+        || m_rowCount < 0 || m_rowCount > kMaxRows
+        || m_columnCount < 0 || m_columnCount > kMaxColumns
+        || m_cellCount < 0 || m_cellCount > kMaxCells
+        || static_cast<std::int64_t>(m_rowCount) * m_columnCount != m_cellCount
+        || m_cells.size() != static_cast<std::size_t>(m_cellCount)
+        || !dwgSafety::validReactorCount(reactorCount())
+        || reactorHandles.size() != static_cast<std::size_t>(reactorCount())
+        || extensionDictionaryFlag() > 1 || hasDataStorageBinaryData()
+        || (extensionDictionaryFlag() == 1 && xDictHandle != 0u))
+        return false;
+
+    const auto finitePoint = [](const DRW_Coord& p) {
+        return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+    };
+    std::size_t contents = 0u;
+    for (const DRW_TableGeometryCell& cell : m_cells) {
+        if (!std::isfinite(cell.m_widthWithGap)
+            || !std::isfinite(cell.m_heightWithGap)
+            || cell.m_contents.size() > static_cast<std::size_t>(kMaxContentGeometry) - contents)
+            return false;
+        contents += cell.m_contents.size();
+        for (const DRW_TableGeometryContent& c : cell.m_contents) {
+            if (!finitePoint(c.m_topLeft) || !finitePoint(c.m_center)
+                || !std::isfinite(c.m_contentWidth) || !std::isfinite(c.m_contentHeight)
+                || !std::isfinite(c.m_width) || !std::isfinite(c.m_height))
+                return false;
+            if (c.m_hasDwgUnknownValue) {
+                const double value = c.m_dwgUnknownValue;
+                if (!std::isfinite(value))
+                    return false;
+                const bool fits = value >= (std::numeric_limits<std::int32_t>::min)()
+                    && value <= (std::numeric_limits<std::int32_t>::max)()
+                    && std::trunc(value) == value;
+                if (c.m_unknown != (fits ? static_cast<std::int32_t>(value) : 0))
+                    return false;
+            }
+        }
+    }
+
+    try {
+        dwgBufferW body = *buf;
+        const bool separate = handleBuf != nullptr && handleBuf != buf;
+        dwgBufferW handles;
+        if (separate)
+            handles = *handleBuf;
+        dwgBufferW* hb = separate ? &handles : &body;
+        body.putBitLong(m_rowCount);
+        body.putBitLong(m_columnCount);
+        body.putBitLong(m_cellCount);
+        for (const DRW_TableGeometryCell& cell : m_cells) {
+            body.putBitLong(cell.m_flags);
+            body.putBitDouble(cell.m_widthWithGap);
+            body.putBitDouble(cell.m_heightWithGap);
+            body.putBitLong(static_cast<std::int32_t>(cell.m_contents.size()));
+            for (const DRW_TableGeometryContent& c : cell.m_contents) {
+                body.put3BitDouble(c.m_topLeft);
+                body.put3BitDouble(c.m_center);
+                body.putBitDouble(c.m_contentWidth);
+                body.putBitDouble(c.m_contentHeight);
+                body.putBitDouble(c.m_width);
+                body.putBitDouble(c.m_height);
+                body.putBitDouble(c.m_hasDwgUnknownValue
+                    ? c.m_dwgUnknownValue : static_cast<double>(c.m_unknown));
+            }
+        }
+        drw_detail::putCommonObjectHandlePrefix(
+            hb, parentHandle, reactorCount(), extensionDictionaryFlag(),
+            &reactorHandles, xDictHandle);
+        for (const DRW_TableGeometryCell& cell : m_cells) {
+            // The typed null still carries the soft-pointer role expected by
+            // the TABLEGEOMETRY record.
+            dwgHandle ref = makeRefW(cell.m_unknownHandle, DRW::DwgSoftPointer);
+            ref.code = DRW::DwgSoftPointer;
+            hb->putHandle(ref);
+        }
+        if (!body.isGood() || !hb->isGood())
+            return false;
+        buf->swap(body);
+        if (separate)
+            handleBuf->swap(handles);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 bool DRW_DimensionAssociation::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
     const auto fail = [this, buf]() {

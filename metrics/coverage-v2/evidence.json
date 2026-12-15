@@ -2106,5 +2106,133 @@
         "reason": "Generated ASCII and binary controls check explicit null and nonnull IDs; adapter refuses an unclosed target graph."
       }
     }
+  },
+  "core:OBJECT:TABLEGEOMETRY": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "witnesses": [
+          "tests/dwg_tablegeometry_codec_tests.cpp"
+        ],
+        "reason": "Generated bounded object frames check ODA 20.4.103 counts, field order, common links and soft pointers; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "witnesses": [
+          "tests/dwg_tablegeometry_codec_tests.cpp"
+        ],
+        "reason": "Generated codec wire and readback controls cover nested content, exact BD values, typed null and nonnull soft pointers, refusal and retry. Whole-file graph admission remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_raw_delivery.cpp",
+        "witnesses": [
+          "tests/table_geometry_dxf_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary projections check the bounded TABLEGEOMETRY subclass and counts; native qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_content.cpp",
+        "witnesses": [
+          "tests/table_geometry_dxf_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary controls check the restricted planar, zero unknown field and null reference profile; broader graph and native qualification remain open."
+      }
+    }
+  },
+  "oda:20.4.103:TABLEGEOMETRY": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "witnesses": [
+          "tests/dwg_tablegeometry_codec_tests.cpp"
+        ],
+        "reason": "Generated bounded object frames check ODA 20.4.103 counts, field order, common links and soft pointers; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "witnesses": [
+          "tests/dwg_tablegeometry_codec_tests.cpp"
+        ],
+        "reason": "Generated codec wire and readback controls cover nested content, exact BD values, typed null and nonnull soft pointers, refusal and retry. Whole-file graph admission remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_raw_delivery.cpp",
+        "witnesses": [
+          "tests/table_geometry_dxf_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary projections check the bounded TABLEGEOMETRY subclass and counts; native qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_content.cpp",
+        "witnesses": [
+          "tests/table_geometry_dxf_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary controls check the restricted planar, zero unknown field and null reference profile; broader graph and native qualification remain open."
+      }
+    }
   }
 }
