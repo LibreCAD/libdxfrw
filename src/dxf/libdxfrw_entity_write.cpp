@@ -2126,3 +2126,230 @@ bool dxfRW::processMPolygon() {
 
     return setError(DRW::BAD_READ_ENTITIES);
 }
+
+bool dxfRW::writeRawDxfEntity(DRW_RawDxfObject *entity,
+                              std::uint32_t ownerOverride) {
+    const auto rejectRawEntity = [this](const char* detail) {
+        recordOperationDiagnostic(
+            DRW::OperationPhase::Validation,
+            DRW::OperationCause::ValidationFailure,
+            "raw-entity-replay-profile", detail);
+        return failDxfWrite();
+    };
+    if (!preflightDxfWrite() || entity == nullptr
+        || (entity->m_version != DRW::UNKNOWNV
+            && entity->m_version != version))
+        return rejectRawEntity(
+            "raw entity is null or its source DXF version differs from target");
+    const DxfClassifierProfile profile = writer->classifierProfile();
+    if (entity->name.empty() || entity->handle == 0
+        || !validateRawDxfGroups(entity->groups, entity->rawValues,
+                                 entity->hasRawValues, binFile,
+                                 /*allowRecordBoundaries=*/false, profile)
+        || !hasRawDxfSelfHandle(*entity))
+        return rejectRawEntity(
+            "raw entity has invalid identity, name, or group encoding");
+
+    std::size_t ownerGroupIndex = entity->groups.size();
+    std::size_t selfHandleIndex = entity->groups.size();
+    std::size_t ownerGroupCount = 0;
+    std::size_t selfHandleCount = 0;
+    std::uint64_t sourceOwner = 0;
+    std::uint64_t sourceSelf = 0;
+    int applicationDepth = 0;
+    bool inXdata = false;
+    for (std::size_t index = 0; index < entity->groups.size(); ++index) {
+        const DRW_Variant& group = entity->groups[index];
+        if (group.code() == 102) {
+            inXdata = false;
+            const char* marker = group.type() == DRW_Variant::STRING
+                ? group.c_str() : nullptr;
+            if (marker == nullptr)
+                return rejectRawEntity(
+                    "raw entity application-group marker is not text");
+            if (marker[0] == '}' && applicationDepth > 0)
+                --applicationDepth;
+            else if (marker[0] == '{' && marker[1] != '\0')
+                ++applicationDepth;
+            else
+                return rejectRawEntity(
+                    "raw entity application-group delimiters are unbalanced");
+            continue;
+        }
+        // Unknown 102 application groups may assign meanings to handle-like
+        // codes that differ from the standard DXF pointer roles. Do not
+        // rewrite such data without a parsed application-specific contract.
+        if (applicationDepth != 0
+            && isDxfTranslatedHandleCode(group.code()))
+            return rejectRawEntity(
+                "raw entity has an unqualified handle inside application data");
+        if (applicationDepth != 0)
+            continue;
+        if (group.code() == 1001) {
+            inXdata = true;
+            continue;
+        }
+        if (inXdata && group.code() >= 1000 && group.code() <= 1071) {
+            if (group.code() == 1005) {
+                std::uint64_t source = 0;
+                if (group.type() != DRW_Variant::STRING
+                    || group.c_str() == nullptr
+                    || !parseRawDxfHandleLexeme(group.c_str(), source)
+                    || source > std::numeric_limits<std::uint32_t>::max())
+                    return rejectRawEntity(
+                        "raw entity XDATA has an invalid 1005 handle");
+                if (source != 0) {
+                    const std::uint32_t sourceHandle =
+                        static_cast<std::uint32_t>(source);
+                    if (m_writingContext.ambiguousSourceHandles.count(
+                            sourceHandle) != 0)
+                        return rejectRawEntity(
+                            "raw entity XDATA 1005 target is ambiguous");
+                    const std::uint32_t emitted = m_referenceResolver
+                        ? resolveReference(sourceHandle)
+                        : remapObjectHandle(sourceHandle);
+                    if (emitted == 0 || emitted == DRW::NoHandle
+                        || writer->recordHandleCount(emitted) != 1u)
+                        return rejectRawEntity(
+                            "raw entity XDATA 1005 target is not uniquely emitted yet");
+                }
+            }
+            continue;
+        }
+        inXdata = false;
+        if (group.code() == 5) {
+            ++selfHandleCount;
+            selfHandleIndex = index;
+            if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr
+                || !parseRawDxfHandleLexeme(group.c_str(), sourceSelf))
+                return rejectRawEntity(
+                    "raw entity has an invalid self-handle group");
+        } else if (group.code() == 330) {
+            ++ownerGroupCount;
+            ownerGroupIndex = index;
+            if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr
+                || !parseRawDxfHandleLexeme(group.c_str(), sourceOwner))
+                return rejectRawEntity(
+                    "raw entity has an invalid owner-handle group");
+        }
+    }
+    if (selfHandleCount != 1u || selfHandleIndex == entity->groups.size()
+        || sourceSelf != entity->handle || sourceOwner != entity->parentHandle
+        || ownerGroupCount > 1u)
+        return rejectRawEntity(
+            "raw entity self/owner identity is ambiguous or inconsistent");
+    const bool requiresEntityOwner = version > DRW::AC1014;
+    const bool hasOwnerOverride = ownerOverride != DRW::NoHandle;
+    if ((requiresEntityOwner
+         && (ownerGroupCount != 1u || !hasOwnerOverride))
+        || (hasOwnerOverride && ownerGroupCount != 1u)) {
+        return rejectRawEntity(
+            (std::string("raw entity owner is missing or cannot be resolved: groups=")
+             + std::to_string(ownerGroupCount) + " source="
+             + std::to_string(entity->parentHandle) + " output="
+             + std::to_string(ownerOverride)).c_str());
+    }
+    // Retain common material347 and the existing348 carrier with the same remapping as typed
+    // entities. The facade checks its rooted provider and actual output before
+    // publication. This is transport, not native semantics for custom bodies;
+    // every other unqualified translated reference remains refused here.
+    int referenceApplicationDepth = 0;
+    bool referenceInXdata = false, referenceCommonEntity = false;
+    unsigned commonReferenceFields[2] = {0u,0u};
+    for (std::size_t index = 0; index < entity->groups.size(); ++index) {
+        const DRW_Variant& group = entity->groups[index];
+        if (group.code() == 102) {
+            referenceInXdata = false;
+            if (!updateRawDxfApplicationDepth(
+                    group, referenceApplicationDepth))
+                return rejectRawEntity(
+                    "raw entity application-group delimiters are invalid");
+            continue;
+        }
+        if (referenceApplicationDepth != 0) {
+            if (isDxfTranslatedHandleCode(group.code()))
+                return rejectRawEntity(
+                    "raw entity has an unqualified handle inside application data");
+            continue;
+        }
+        if (group.code() == 1001)
+            referenceInXdata = true;
+        else if (referenceInXdata
+                 && (group.code() < 1000 || group.code() > 1071))
+            referenceInXdata = false;
+        if (group.code() == 100) {
+            referenceCommonEntity = group.type() == DRW_Variant::STRING
+                && group.content.s != nullptr && *group.content.s == "AcDbEntity";
+        }
+        if (referenceCommonEntity && (group.code() == 347 || group.code() == 348)) {
+            std::uint64_t target = 0u;
+            if (++commonReferenceFields[group.code()-347] != 1u || version <= DRW::AC1018
+                || group.type() != DRW_Variant::STRING || group.c_str() == nullptr
+                || !parseRawDxfHandleLexeme(group.c_str(), target)
+                || target > std::numeric_limits<std::uint32_t>::max())
+                return rejectRawEntity("raw common material/style reference is ambiguous or invalid");
+            continue;
+        }
+        if (index != selfHandleIndex && index != ownerGroupIndex
+            && isDxfTranslatedHandleCode(group.code())
+            && !(referenceInXdata && group.code() == 1005))
+            return rejectRawEntity(
+                "raw entity contains a handle reference without qualified graph closure");
+    }
+
+    const std::uint32_t sourceHandle = entity->handle;
+    if (m_writingContext.ambiguousSourceHandles.count(sourceHandle) != 0
+        || m_writingContext.writtenSourceEntityHandles.count(sourceHandle) != 0)
+        return rejectRawEntity(
+            "raw entity source handle is ambiguous or already emitted");
+    std::uint32_t emittedHandle = remapObjectHandle(sourceHandle);
+    const auto existing = m_writingContext.sourceHandleToMintedMap.find(
+        sourceHandle);
+    if (existing != m_writingContext.sourceHandleToMintedMap.end())
+        emittedHandle = existing->second;
+    if (emittedHandle == 0 || emittedHandle == DRW::NoHandle)
+        return rejectRawEntity("raw entity output handle is invalid");
+    if (isDxfFixedOutputHandle(emittedHandle))
+        return rejectRawEntity(
+            "raw entity output handle collides with a fixed DXF record");
+
+    RecordStateScope state(*this);
+    DxfWriterRecordScope record(*writer);
+    if (!bindSourceEntityHandle(sourceHandle, emittedHandle))
+        return rejectRawEntity(
+            "raw entity source/output identity binding is ambiguous");
+    const std::size_t mutationCheckpoint = m_dxfWriteMutations.size();
+    if (m_recordStateScopeDepth != 0) {
+        m_dxfWriteMutations.push_back({
+            DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
+            {}, sourceHandle, 0, false});
+    }
+    try {
+        const auto inserted =
+            m_writingContext.writtenSourceEntityHandles.insert(sourceHandle);
+        if (!inserted.second) {
+            m_dxfWriteMutations.resize(mutationCheckpoint);
+            return rejectRawEntity(
+                "raw entity source identity was already recorded as written");
+        }
+    } catch (...) {
+        m_dxfWriteMutations.resize(mutationCheckpoint);
+        throw;
+    }
+    if (!writer->preflightOpaqueText(entity->name,
+            entity->m_version >= DRW::AC1021 && version >= DRW::AC1021)
+        || !writer->writeString(0, entity->name)
+        || !writeRawDxfEntityGroups(
+            entity->groups, entity->rawValues, entity->hasRawValues,
+            entity->m_version, /*remapSourceHandles=*/true,
+            profile == DxfClassifierProfile::LibreCadMasterLegacy, /*sortEntsTableRecord=*/false,
+            hasOwnerOverride ? static_cast<int>(ownerGroupIndex) : -1,
+            ownerOverride, /*remapEntityXdataHandleReferences=*/true,
+            /*stringOverrides=*/nullptr,
+            /*allowMaterialUnsignedColorValues=*/false)
+        || !preflightDxfWrite() || !record.commit())
+        return rejectRawEntity(
+            "raw entity groups could not be committed to the DXF stream");
+    state.commit();
+    return true;
+}

@@ -104,7 +104,6 @@ int dictionaryEntryCode(const DRW_Dictionary::Entry& entry,
                         int defaultCode) noexcept;
 bool dxfAsciiNameEquals(std::string_view left,
                         std::string_view right) noexcept;
-bool updateRawDxfApplicationDepth(const DRW_Variant& value, int& depth);
 bool isDxfHandleReferenceCode(int code);
 bool validateCapturedRawDxfObject(const DRW_RawDxfObject& object,
                                   bool binaryOutput,
@@ -137,7 +136,7 @@ std::string dxfSymbolNameKey(std::string_view value);
 bool insertDxfXdataAppIdsAtomically(
         std::unordered_set<std::string>& required,
         const std::vector<std::string>& appIds);
-bool parseRawDxfHandleLexeme(std::string_view text, std::uint64_t& value);
+bool hasRawDxfSelfHandle(const DRW_RawDxfObject& object);
 bool isDxfFixedOutputHandle(std::uint32_t handle);
 inline bool validDxfObjectHandle(std::uint32_t source, std::uint32_t emitted) {
     return source == 0u || (emitted != 0u && emitted != DRW::NoHandle
@@ -986,6 +985,7 @@ using drw_detail::isValidRawDxfNumericString;
 using drw_detail::matchesLightPreview;
 using drw_detail::normalizedDxfInfiniteLineDirection;
 using drw_detail::parseDxfIntegerString;
+using drw_detail::hasRawDxfSelfHandle;
 using drw_detail::parseRawDxfHandleLexeme;
 using drw_detail::sameDxfTableEntryApplicationData;
 using drw_detail::sameDxfTableVariant;
