@@ -139,6 +139,112 @@ bool objectContextKindFromClassNames(const std::string &recName,
   return false;
 }
 
+template <typename Publish>
+std::optional<bool> publishControlAndPathObject(const DRW_Class& cls, Publish& publish) {
+  const auto& rn = cls.recName;
+  if (rn == "VXCONTROL" ||
+      rn == "VX_CONTROL" ||
+      cls.className == "AcDbVxControl")
+    return publish(DRW_VxControl{}, &DRW_Interface::addVxControl, &cls);
+  if (rn == "VXTABLERECORD" ||
+      rn == "VX_TABLE_RECORD" ||
+      cls.className == "AcDbVxTableRecord")
+    return publish(DRW_VxTableRecord{}, &DRW_Interface::addVxTableRecord, &cls);
+  if (rn == "TVDEVICEPROPERTIES" ||
+      cls.className == "AcDbTvDeviceProperties")
+    return publish(DRW_TvDeviceProperties{}, &DRW_Interface::addTvDeviceProperties, &cls);
+  if (rn == "CSACDOCUMENTOPTIONS")
+    return publish(DRW_CsacDocumentOptions{}, &DRW_Interface::addCsacDocumentOptions, &cls, false);
+  if (rn == "CONTEXTDATAMANAGER" ||
+      cls.className == "AcDbContextDataManager")
+    return publish(DRW_ContextDataManager{}, &DRW_Interface::addContextDataManager, &cls, false);
+  if (rn == "SUNSTUDY" ||
+      rn == "ACDBSUNSTUDY" ||
+      cls.className == "AcDbSunStudy")
+    return publish(DRW_SunStudy{}, &DRW_Interface::addSunStudy, &cls);
+  if (rn == "MOTIONPATH" ||
+      rn == "ACDBMOTIONPATH" ||
+      cls.className == "AcDbMotionPath")
+    return publish(DRW_MotionPath{}, &DRW_Interface::addMotionPath, &cls);
+  if (rn == "CURVEPATH" ||
+      rn == "ACDBCURVEPATH" ||
+      cls.className == "AcDbCurvePath")
+    return publish(DRW_CurvePath{}, &DRW_Interface::addCurvePath, &cls);
+  if (rn == "POINTPATH" ||
+      rn == "ACDBPOINTPATH" ||
+      cls.className == "AcDbPointPath")
+    return publish(DRW_PointPath{}, &DRW_Interface::addPointPath, &cls);
+  if (rn == "OBJECT_PTR" ||
+      rn == "OBJECTPTR" ||
+      rn == "ACDBOBJECTPTR" ||
+      cls.className == "CAseDLPNTableRecord" ||
+      cls.className == "AcDbObjectPtr")
+    return publish(DRW_ObjectPtr{}, &DRW_Interface::addObjectPtr, &cls);
+  if (rn == "PARTIAL_VIEWING_INDEX" ||
+      rn == "PARTIALVIEWINGINDEX" ||
+      rn == "ACDBPARTIALVIEWINGINDEX" ||
+      cls.className == "AcDbPartialViewingIndex")
+    return publish(DRW_PartialViewingIndex{}, &DRW_Interface::addPartialViewingIndex, &cls);
+  return std::nullopt;
+}
+
+template <typename Publish>
+std::optional<bool> publishVariablesObject(const DRW_Class& cls, Publish& publish) {
+  const auto& rn = cls.recName;
+  if (rn == "RASTERVARIABLES" ||
+      cls.className == "AcDbRasterVariables")
+    return publish(DRW_RasterVariables{}, &DRW_Interface::addRasterVariables, &cls);
+  if (rn == "WIPEOUTVARIABLES" ||
+      cls.className == "AcDbWipeoutVariables")
+    return publish(DRW_WipeoutVariables{}, &DRW_Interface::addWipeoutVariables, &cls);
+  return std::nullopt;
+}
+
+template <typename Publish>
+std::optional<bool> publishSectionObject(const DRW_Class& cls, Publish& publish) {
+  const auto& rn = cls.recName;
+  if (rn == "ACDBSECTIONVIEWSTYLE" ||
+      rn == "SECTIONVIEWSTYLE" ||
+      cls.className == "AcDbSectionViewStyle")
+    return publish(DRW_SectionViewStyle{}, &DRW_Interface::addSectionViewStyle, &cls);
+  if (rn == "BREAKDATA" ||
+      cls.className == "AcDbBreakData")
+    return publish(DRW_BreakData{}, &DRW_Interface::addBreakData, &cls);
+  if (rn == "BREAKPOINTREF" ||
+      cls.className == "AcDbBreakPointRef")
+    return publish(DRW_BreakPointRef{}, &DRW_Interface::addBreakPointRef, &cls);
+  if (rn == "GEODATA" ||
+      cls.className == "AcDbGeoData")
+    return publish(DRW_GeoData{}, &DRW_Interface::addGeoData, &cls);
+  return std::nullopt;
+}
+
+template <typename Publish>
+std::optional<bool> publishExternalObject(const DRW_Class& cls, Publish& publish) {
+  const auto& rn = cls.recName;
+  if (rn == "NAVISWORKSMODELDEF" ||
+      cls.className == "AcDbNavisworksModelDef")
+    return publish(DRW_NavisworksModelDef{}, &DRW_Interface::addNavisworksModelDef, &cls);
+  if (rn == "POINTCLOUDCOLORMAP" ||
+      cls.className == "AcDbPointCloudColorMap")
+    return publish(DRW_PointCloudColorMap{}, &DRW_Interface::addPointCloudColorMap, &cls);
+  if (rn == "LIGHTLIST" ||
+      rn == "ACDBLIGHTLIST" ||
+      cls.className == "AcDbLightList")
+    return publish(DRW_LightList{}, &DRW_Interface::addLightList, &cls);
+  if (rn == "LAYERFILTER" ||
+      cls.className == "AcDbLayerFilter")
+    return publish(DRW_LayerFilter{}, &DRW_Interface::addLayerFilter, &cls);
+  if (rn == "DATALINK" ||
+      cls.className == "AcDbDataLink")
+    return publish(DRW_DataLink{}, &DRW_Interface::addDataLink, &cls);
+  if (rn == "GEOMAPIMAGE" ||
+      rn == "ACDBGEOMAPIMAGE" ||
+      cls.className == "AcDbGeomapImage")
+    return publish(DRW_GeoMapImage{}, &DRW_Interface::addGeoMapImage, &cls);
+  return std::nullopt;
+}
+
 } // namespace
 
 bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
@@ -664,65 +770,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            if (rn == "VXCONTROL" || rn == "VX_CONTROL" ||
-                cit->second->className == "AcDbVxControl") {
-              ret = publishTypedObject(DRW_VxControl{}, &DRW_Interface::addVxControl, cit->second);
-              break;
-            }
-            if (rn == "VXTABLERECORD" || rn == "VX_TABLE_RECORD" ||
-                cit->second->className == "AcDbVxTableRecord") {
-              ret = publishTypedObject(DRW_VxTableRecord{}, &DRW_Interface::addVxTableRecord, cit->second);
-              break;
-            }
-            if (rn == "TVDEVICEPROPERTIES" ||
-                cit->second->className == "AcDbTvDeviceProperties") {
-              ret = publishTypedObject(DRW_TvDeviceProperties{},
-                  &DRW_Interface::addTvDeviceProperties, cit->second);
-              break;
-            }
-            if (rn == "CSACDOCUMENTOPTIONS") {
-              ret = publishTypedObject(DRW_CsacDocumentOptions{},
-                  &DRW_Interface::addCsacDocumentOptions, cit->second, false);
-              break;
-            }
-            if (rn == "CONTEXTDATAMANAGER" ||
-                cit->second->className == "AcDbContextDataManager") {
-              ret = publishTypedObject(DRW_ContextDataManager{},
-                  &DRW_Interface::addContextDataManager, cit->second, false);
-              break;
-            }
-            if (rn == "SUNSTUDY" || rn == "ACDBSUNSTUDY" ||
-                cit->second->className == "AcDbSunStudy") {
-              ret = publishTypedObject(DRW_SunStudy{}, &DRW_Interface::addSunStudy, cit->second);
-              break;
-            }
-            if (rn == "MOTIONPATH" || rn == "ACDBMOTIONPATH" ||
-                cit->second->className == "AcDbMotionPath") {
-              ret = publishTypedObject(DRW_MotionPath{}, &DRW_Interface::addMotionPath, cit->second);
-              break;
-            }
-            if (rn == "CURVEPATH" || rn == "ACDBCURVEPATH" ||
-                cit->second->className == "AcDbCurvePath") {
-              ret = publishTypedObject(DRW_CurvePath{}, &DRW_Interface::addCurvePath, cit->second);
-              break;
-            }
-            if (rn == "POINTPATH" || rn == "ACDBPOINTPATH" ||
-                cit->second->className == "AcDbPointPath") {
-              ret = publishTypedObject(DRW_PointPath{}, &DRW_Interface::addPointPath, cit->second);
-              break;
-            }
-            if (rn == "OBJECT_PTR" || rn == "OBJECTPTR" ||
-                rn == "ACDBOBJECTPTR" ||
-                cit->second->className == "CAseDLPNTableRecord" ||
-                cit->second->className == "AcDbObjectPtr") {
-              ret = publishTypedObject(DRW_ObjectPtr{}, &DRW_Interface::addObjectPtr, cit->second);
-              break;
-            }
-            if (rn == "PARTIAL_VIEWING_INDEX" || rn == "PARTIALVIEWINGINDEX" ||
-                rn == "ACDBPARTIALVIEWINGINDEX" ||
-                cit->second->className == "AcDbPartialViewingIndex") {
-              ret = publishTypedObject(DRW_PartialViewingIndex{},
-                  &DRW_Interface::addPartialViewingIndex, cit->second);
+            if (auto result = publishControlAndPathObject(*cit->second, publishTypedObject)) {
+              ret = *result;
               break;
             }
             if (rn == "RENDERSETTINGS" || rn == "ACDBRENDERSETTINGS" ||
@@ -1058,14 +1107,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            if (rn == "RASTERVARIABLES" ||
-                cit->second->className == "AcDbRasterVariables") {
-              ret = publishTypedObject(DRW_RasterVariables{}, &DRW_Interface::addRasterVariables, cit->second);
-              break;
-            }
-            if (rn == "WIPEOUTVARIABLES" ||
-                cit->second->className == "AcDbWipeoutVariables") {
-              ret = publishTypedObject(DRW_WipeoutVariables{}, &DRW_Interface::addWipeoutVariables, cit->second);
+            if (auto result = publishVariablesObject(*cit->second, publishTypedObject)) {
+              ret = *result;
               break;
             }
             if (rn == "SORTENTSTABLE" ||
@@ -1505,23 +1548,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            if (rn == "ACDBSECTIONVIEWSTYLE" || rn == "SECTIONVIEWSTYLE" ||
-                cit->second->className == "AcDbSectionViewStyle") {
-              ret = publishTypedObject(DRW_SectionViewStyle{}, &DRW_Interface::addSectionViewStyle, cit->second);
-              break;
-            }
-            if (rn == "BREAKDATA" ||
-                cit->second->className == "AcDbBreakData") {
-              ret = publishTypedObject(DRW_BreakData{}, &DRW_Interface::addBreakData, cit->second);
-              break;
-            }
-            if (rn == "BREAKPOINTREF" ||
-                cit->second->className == "AcDbBreakPointRef") {
-              ret = publishTypedObject(DRW_BreakPointRef{}, &DRW_Interface::addBreakPointRef, cit->second);
-              break;
-            }
-            if (rn == "GEODATA" || cit->second->className == "AcDbGeoData") {
-              ret = publishTypedObject(DRW_GeoData{}, &DRW_Interface::addGeoData, cit->second);
+            if (auto result = publishSectionObject(*cit->second, publishTypedObject)) {
+              ret = *result;
               break;
             }
             if (rn == "IMAGEDEF_REACTOR" ||
@@ -1805,35 +1833,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            if (rn == "NAVISWORKSMODELDEF" ||
-                cit->second->className == "AcDbNavisworksModelDef") {
-              ret = publishTypedObject(DRW_NavisworksModelDef{},
-                  &DRW_Interface::addNavisworksModelDef, cit->second);
-              break;
-            }
-            if (rn == "POINTCLOUDCOLORMAP" ||
-                cit->second->className == "AcDbPointCloudColorMap") {
-              ret = publishTypedObject(DRW_PointCloudColorMap{},
-                  &DRW_Interface::addPointCloudColorMap, cit->second);
-              break;
-            }
-            if (rn == "LIGHTLIST" || rn == "ACDBLIGHTLIST" ||
-                cit->second->className == "AcDbLightList") {
-              ret = publishTypedObject(DRW_LightList{}, &DRW_Interface::addLightList, cit->second);
-              break;
-            }
-            if (rn == "LAYERFILTER" ||
-                cit->second->className == "AcDbLayerFilter") {
-              ret = publishTypedObject(DRW_LayerFilter{}, &DRW_Interface::addLayerFilter, cit->second);
-              break;
-            }
-            if (rn == "DATALINK" || cit->second->className == "AcDbDataLink") {
-              ret = publishTypedObject(DRW_DataLink{}, &DRW_Interface::addDataLink, cit->second);
-              break;
-            }
-            if (rn == "GEOMAPIMAGE" || rn == "ACDBGEOMAPIMAGE" ||
-                cit->second->className == "AcDbGeomapImage") {
-              ret = publishTypedObject(DRW_GeoMapImage{}, &DRW_Interface::addGeoMapImage, cit->second);
+            if (auto result = publishExternalObject(*cit->second, publishTypedObject)) {
+              ret = *result;
               break;
             }
           }

@@ -1372,13 +1372,9 @@ bool DRW_VxControl::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
     (void)strBuf;
     try {
-        dwgBufferW stagedBody = *buf;
-        const bool separateHandles = handleBuf != nullptr
-            && handleBuf != buf && version > DRW::AC1014;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *handleBuf;
-        dwgBufferW *hb = separateHandles ? &stagedHandles : &stagedBody;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        dwgBufferW& stagedBody = *streams.body();
+        dwgBufferW* const hb = streams.handles();
         if (version > DRW::AC1018) {
             stagedBody.putBitLong(static_cast<std::int32_t>(classVersion));
             stagedBody.putBitLong(static_cast<std::int32_t>(flags));
@@ -1405,9 +1401,7 @@ bool DRW_VxControl::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (!stagedBody.isGood() || !hb->isGood())
             return false;
 
-        buf->swap(stagedBody);
-        if (separateHandles)
-            handleBuf->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -1642,13 +1636,9 @@ bool DRW_TvDeviceProperties::encodeDwg(DRW::Version version,
 
     (void)strBuf;
     try {
-        dwgBufferW stagedBody = *buf;
-        const bool separateHandles = handleBuf != nullptr
-            && handleBuf != buf && version > DRW::AC1014;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *handleBuf;
-        dwgBufferW *hb = separateHandles ? &stagedHandles : &stagedBody;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        dwgBufferW& stagedBody = *streams.body();
+        dwgBufferW* const hb = streams.handles();
         stagedBody.putBitLong(flags);
         stagedBody.putBitShort(static_cast<std::uint16_t>(maxRegenThreads));
         stagedBody.putBitLong(useLutPalette);
@@ -1665,9 +1655,7 @@ bool DRW_TvDeviceProperties::encodeDwg(DRW::Version version,
         if (!stagedBody.isGood() || !hb->isGood())
             return false;
 
-        buf->swap(stagedBody);
-        if (separateHandles)
-            handleBuf->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;

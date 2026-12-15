@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 
 using drw_detail::colorBookEntryName;
 using drw_detail::countFitsObjectBody;
@@ -236,26 +237,11 @@ bool DRW_ImageDef::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || !std::isfinite(up) || !std::isfinite(vp)
         || !dwgSafety::validReactorCount(numReactors) || xDictFlag > 1)
         return false;
-    const bool separateStrings = strBuf != nullptr && strBuf != buf
-        && version > DRW::AC1018;
-    // R2004/R2007 use a detached trailing handle stream even though the
-    // string stream is not detached until R2007. The writer supplies that
-    // buffer from AC1015 onward so objSize stops before the handles.
-    const bool separateHandles = handleBuf != nullptr && handleBuf != buf
-        && version > DRW::AC1014;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *buf;
-        if (separateStrings)
-            stagedStrings = *strBuf;
-        if (separateHandles && (!separateStrings || handleBuf != strBuf))
-            stagedHandles = *handleBuf;
-        dwgBufferW *sb = separateStrings ? &stagedStrings : &stagedBody;
-        dwgBufferW *hb = !separateHandles ? &stagedBody
-            : (separateStrings && handleBuf == strBuf
-                ? &stagedStrings : &stagedHandles);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        dwgBufferW& stagedBody = *streams.body();
+        dwgBufferW* const sb = streams.strings();
+        dwgBufferW* const hb = streams.handles();
 
         stagedBody.putBitLong(static_cast<std::int32_t>(imgVersion));
         stagedBody.putRawDouble(u);
@@ -274,12 +260,7 @@ bool DRW_ImageDef::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (!stagedBody.isGood() || !sb->isGood() || !hb->isGood())
             return false;
 
-        buf->swap(stagedBody);
-        if (separateStrings)
-            strBuf->swap(stagedStrings);
-        if (separateHandles
-            && (!separateStrings || handleBuf != strBuf))
-            handleBuf->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -612,24 +593,11 @@ bool DRW_PlotSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || !std::isfinite(paperImageOriginY))
         return false;
 
-    const bool separateStrings = strBuf != nullptr && strBuf != buf
-        && version > DRW::AC1018;
-    const bool separateHandles = handleBuf != nullptr && handleBuf != buf
-        && version > DRW::AC1014;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *buf;
-        if (separateStrings)
-            stagedStrings = *strBuf;
-        if (separateHandles && (!separateStrings || handleBuf != strBuf))
-            stagedHandles = *handleBuf;
-        dwgBufferW *sb = separateStrings ? &stagedStrings : &stagedBody;
-        dwgBufferW *hb = !separateHandles ? &stagedBody
-            : (separateStrings && handleBuf == strBuf
-                ? &stagedStrings : &stagedHandles);
-
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        dwgBufferW& stagedBody = *streams.body();
+        dwgBufferW* const sb = streams.strings();
+        dwgBufferW* const hb = streams.handles();
         // AcDbPlotSettings data, in the order specified by libreDWG dwg.spec
         // and shared by the prefix embedded in LAYOUT.
         sb->putVariableText(version, pageSetupName);
@@ -681,12 +649,7 @@ bool DRW_PlotSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
         if (!stagedBody.isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        buf->swap(stagedBody);
-        if (separateStrings)
-            strBuf->swap(stagedStrings);
-        if (separateHandles
-            && (!separateStrings || handleBuf != strBuf))
-            handleBuf->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
