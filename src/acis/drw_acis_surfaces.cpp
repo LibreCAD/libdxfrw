@@ -140,6 +140,62 @@ bool acisTorusUnitAxis(const DRW_AcisFace& face,
         && acisNormalizeVector(face.p1, unitAxis);
 }
 
+bool acisTorusRadialFrame(const DRW_AcisFace& face, const DRW_Coord& unitAxis,
+                          double frameTolerance, DRW_Coord& unitMajor,
+                          DRW_Coord& unitMinor) noexcept {
+    const double majorDirectionScale = std::max(
+        std::fabs(face.p2.x),
+        std::max(std::fabs(face.p2.y), std::fabs(face.p2.z)));
+    if (majorDirectionScale == 0.0)
+        return false;
+    const DRW_Coord scaledMajorDirection(
+        face.p2.x / majorDirectionScale,
+        face.p2.y / majorDirectionScale,
+        face.p2.z / majorDirectionScale);
+    const double majorDirectionLength = std::sqrt(
+        scaledMajorDirection.x * scaledMajorDirection.x
+        + scaledMajorDirection.y * scaledMajorDirection.y
+        + scaledMajorDirection.z * scaledMajorDirection.z);
+    if (!std::isfinite(majorDirectionLength)
+        || majorDirectionLength == 0.0)
+        return false;
+    const double axialComponent = scaledMajorDirection.x * unitAxis.x
+        + scaledMajorDirection.y * unitAxis.y
+        + scaledMajorDirection.z * unitAxis.z;
+    if (!std::isfinite(axialComponent)
+        || std::fabs(axialComponent) / majorDirectionLength
+            > frameTolerance)
+        return false;
+
+    const DRW_Coord projectedMajorDirection(
+        scaledMajorDirection.x - axialComponent * unitAxis.x,
+        scaledMajorDirection.y - axialComponent * unitAxis.y,
+        scaledMajorDirection.z - axialComponent * unitAxis.z);
+    const double projectedMajorLength = std::sqrt(
+        projectedMajorDirection.x * projectedMajorDirection.x
+        + projectedMajorDirection.y * projectedMajorDirection.y
+        + projectedMajorDirection.z * projectedMajorDirection.z);
+    if (!std::isfinite(projectedMajorLength)
+        || projectedMajorLength == 0.0)
+        return false;
+    const DRW_Coord candidateMajor(
+        projectedMajorDirection.x / projectedMajorLength,
+        projectedMajorDirection.y / projectedMajorLength,
+        projectedMajorDirection.z / projectedMajorLength);
+    const DRW_Coord candidateMinor(
+        unitAxis.y * candidateMajor.z - unitAxis.z * candidateMajor.y,
+        unitAxis.z * candidateMajor.x - unitAxis.x * candidateMajor.z,
+        unitAxis.x * candidateMajor.y - unitAxis.y * candidateMajor.x);
+    if (!isFinite(candidateMinor)
+        || (candidateMinor.x == 0.0 && candidateMinor.y == 0.0
+            && candidateMinor.z == 0.0))
+        return false;
+
+    unitMajor = candidateMajor;
+    unitMinor = candidateMinor;
+    return true;
+}
+
 bool acisCylinderSurfaceFrame(const DRW_AcisFace& face,
                               DRW_Coord& unitAxis,
                               double& radius) noexcept {
@@ -1512,54 +1568,9 @@ bool drw_evaluateAcisTorusSurface(
     if (!acisTorusUnitAxis(face, unitAxis))
         return false;
 
-    const double majorDirectionScale = std::max(
-        std::fabs(face.p2.x),
-        std::max(std::fabs(face.p2.y), std::fabs(face.p2.z)));
-    if (majorDirectionScale == 0.0)
+    DRW_Coord unitMajor, unitMinor;
+    if (!acisTorusRadialFrame(face, unitAxis, frameTolerance, unitMajor, unitMinor))
         return false;
-    const DRW_Coord scaledMajorDirection(
-        face.p2.x / majorDirectionScale,
-        face.p2.y / majorDirectionScale,
-        face.p2.z / majorDirectionScale);
-    const double majorDirectionLength = std::sqrt(
-        scaledMajorDirection.x * scaledMajorDirection.x
-        + scaledMajorDirection.y * scaledMajorDirection.y
-        + scaledMajorDirection.z * scaledMajorDirection.z);
-    if (!std::isfinite(majorDirectionLength)
-        || majorDirectionLength == 0.0)
-        return false;
-    const double axialComponent = scaledMajorDirection.x * unitAxis.x
-        + scaledMajorDirection.y * unitAxis.y
-        + scaledMajorDirection.z * unitAxis.z;
-    if (!std::isfinite(axialComponent)
-        || std::fabs(axialComponent) / majorDirectionLength
-            > frameTolerance)
-        return false;
-
-    const DRW_Coord projectedMajorDirection(
-        scaledMajorDirection.x - axialComponent * unitAxis.x,
-        scaledMajorDirection.y - axialComponent * unitAxis.y,
-        scaledMajorDirection.z - axialComponent * unitAxis.z);
-    const double projectedMajorLength = std::sqrt(
-        projectedMajorDirection.x * projectedMajorDirection.x
-        + projectedMajorDirection.y * projectedMajorDirection.y
-        + projectedMajorDirection.z * projectedMajorDirection.z);
-    if (!std::isfinite(projectedMajorLength)
-        || projectedMajorLength == 0.0)
-        return false;
-    const DRW_Coord unitMajor(
-        projectedMajorDirection.x / projectedMajorLength,
-        projectedMajorDirection.y / projectedMajorLength,
-        projectedMajorDirection.z / projectedMajorLength);
-    DRW_Coord crossMinor(
-        unitAxis.y * unitMajor.z - unitAxis.z * unitMajor.y,
-        unitAxis.z * unitMajor.x - unitAxis.x * unitMajor.z,
-        unitAxis.x * unitMajor.y - unitAxis.y * unitMajor.x);
-    if (!isFinite(crossMinor)
-        || (crossMinor.x == 0.0 && crossMinor.y == 0.0
-            && crossMinor.z == 0.0))
-        return false;
-    const DRW_Coord unitMinor(crossMinor.x, crossMinor.y, crossMinor.z);
 
     const double cosineU = std::cos(uParameter);
     const double sineU = std::sin(uParameter);
@@ -1621,52 +1632,8 @@ bool drw_evaluateAcisTorusFaceNormal(
     if (!acisTorusUnitAxis(face, unitAxis))
         return false;
 
-    const double majorDirectionScale = std::max(
-        std::fabs(face.p2.x),
-        std::max(std::fabs(face.p2.y), std::fabs(face.p2.z)));
-    if (majorDirectionScale == 0.0)
-        return false;
-    const DRW_Coord scaledMajorDirection(
-        face.p2.x / majorDirectionScale,
-        face.p2.y / majorDirectionScale,
-        face.p2.z / majorDirectionScale);
-    const double majorDirectionLength = std::sqrt(
-        scaledMajorDirection.x * scaledMajorDirection.x
-        + scaledMajorDirection.y * scaledMajorDirection.y
-        + scaledMajorDirection.z * scaledMajorDirection.z);
-    if (!std::isfinite(majorDirectionLength)
-        || majorDirectionLength == 0.0)
-        return false;
-    const double axialComponent = scaledMajorDirection.x * unitAxis.x
-        + scaledMajorDirection.y * unitAxis.y
-        + scaledMajorDirection.z * unitAxis.z;
-    if (!std::isfinite(axialComponent)
-        || std::fabs(axialComponent) / majorDirectionLength
-            > frameTolerance)
-        return false;
-
-    const DRW_Coord projectedMajorDirection(
-        scaledMajorDirection.x - axialComponent * unitAxis.x,
-        scaledMajorDirection.y - axialComponent * unitAxis.y,
-        scaledMajorDirection.z - axialComponent * unitAxis.z);
-    const double projectedMajorLength = std::sqrt(
-        projectedMajorDirection.x * projectedMajorDirection.x
-        + projectedMajorDirection.y * projectedMajorDirection.y
-        + projectedMajorDirection.z * projectedMajorDirection.z);
-    if (!std::isfinite(projectedMajorLength)
-        || projectedMajorLength == 0.0)
-        return false;
-    const DRW_Coord unitMajor(
-        projectedMajorDirection.x / projectedMajorLength,
-        projectedMajorDirection.y / projectedMajorLength,
-        projectedMajorDirection.z / projectedMajorLength);
-    const DRW_Coord unitMinor(
-        unitAxis.y * unitMajor.z - unitAxis.z * unitMajor.y,
-        unitAxis.z * unitMajor.x - unitAxis.x * unitMajor.z,
-        unitAxis.x * unitMajor.y - unitAxis.y * unitMajor.x);
-    if (!isFinite(unitMinor)
-        || (unitMinor.x == 0.0 && unitMinor.y == 0.0
-            && unitMinor.z == 0.0))
+    DRW_Coord unitMajor, unitMinor;
+    if (!acisTorusRadialFrame(face, unitAxis, frameTolerance, unitMajor, unitMinor))
         return false;
 
     const double cosineU = std::cos(uParameter);
