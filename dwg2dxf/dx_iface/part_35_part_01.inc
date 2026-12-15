@@ -659,7 +659,8 @@ bool dx_iface::hasUnchangedDxfAuditedDefaultPlot() const noexcept {
         if (!state.auditedDefaultPlotSource || !state.plotActive
             || !state.defaultPlotSourceActive || !state.active || !cData
             || cData!=state.owner || cData->sourceFormat!=dx_source_format::DXF
-            || cData->sourceVersion!=DRW::AC1027 || state.version!=DRW::AC1027
+            || (cData->sourceVersion!=DRW::AC1027 && cData->sourceVersion!=DRW::AC1032)
+            || state.version!=cData->sourceVersion
             || cData->importGeneration!=state.generation
             || cData->layers.size()<2u || cData->layers.size()>64u
             || cData->layers.size()!=state.rows.size()
@@ -688,7 +689,7 @@ bool dx_iface::hasUnchangedDxfAuditedDefaultPlot() const noexcept {
         if (!root || root->parentHandle || root->m_entries.empty() || root->m_entries.size()>16u
             || !cData->hasNamedObjectDictionary
             || !repeatDictionarySource(*audit->root->input->raw,*root,true)
-            || !mlineDictionaryKeysEqual(*root,cData->namedObjectDictionary,{},DRW::AC1027)) return false;
+            || !mlineDictionaryKeysEqual(*root,cData->namedObjectDictionary,{},cData->sourceVersion)) return false;
         std::unordered_set<std::uint32_t> targets;
         unsigned plotRoots=0u;
         std::size_t childEntries=0u;
@@ -714,7 +715,7 @@ bool dx_iface::hasUnchangedDxfAuditedDefaultPlot() const noexcept {
             if (!source || !live || source->parentHandle!=root->handle
                 || source->m_entries.size()>256u-childEntries
                 || !repeatDictionarySource(*original->second->input->raw,*source,true)
-                || !mlineDictionaryKeysEqual(*source,*live,{},DRW::AC1027)) return false;
+                || !mlineDictionaryKeysEqual(*source,*live,{},cData->sourceVersion)) return false;
             childEntries+=source->m_entries.size();
         }
         if (plotRoots!=1u) return false;
@@ -762,7 +763,7 @@ bool dx_iface::hasUnchangedDxfAuditedDefaultPlot() const noexcept {
             || !number(rawDictionary.groups[7],340,state.plotTarget)
             || !number(rawPlaceholder.groups[0],5,state.plotTarget)
             || !number(rawPlaceholder.groups[1],330,state.plotOwner)
-            || !plotSourceModelsEqual(sourceDictionary,cData->dictionaryWithDefaults.front(),DRW::AC1027)
+            || !plotSourceModelsEqual(sourceDictionary,cData->dictionaryWithDefaults.front(),cData->sourceVersion)
             || !retainedRawDxfObjectsEqual(rawDictionary,cData->rawDictionaryWithDefaults.front())
             || !retainedRawDxfObjectsEqual(rawPlaceholder,cData->rawPlaceholders.front())) return false;
         std::unordered_set<std::uint32_t> layerHandles;
@@ -774,7 +775,7 @@ bool dx_iface::hasUnchangedDxfAuditedDefaultPlot() const noexcept {
                 || !found->second->originBound || !found->second->bodyMatched || !found->second->stateComplete) return false;
             const auto* source=dynamic_cast<const DRW_Layer*>(found->second->input->sourceModel.get());
             std::uint32_t target=0u;bool present=false;
-            if (!source || !layerSourceEqual(*source,layer,DRW::AC1027)
+            if (!source || !layerSourceEqual(*source,layer,cData->sourceVersion)
                 || !layer.getDxfPlotStyleHandle(target,present) || !present || target!=state.plotTarget) return false;
         }
         return true;
@@ -1064,12 +1065,12 @@ bool dx_iface::prepareDxfLayerPlot(DRW::Version version, bool strict) noexcept {
                 return false;
         }
 
-        // Multiple AC1027 layers may share one source-bound default plot
-        // placeholder. Admit only the exact immutable graph checked below;
+        // Multiple layers may share one source-bound default plot placeholder
+        // in AC1027 or AC1032. Admit only the exact immutable graph checked below;
         // the existing staged TABLES/OBJECTS and finalization checks remain
         // mandatory for every selected row and target.
-        if (cData->sourceVersion==DRW::AC1027 && version==DRW::AC1027
-            && cData->layers.size()>1u && state.active
+        if ((cData->sourceVersion==DRW::AC1027 || cData->sourceVersion==DRW::AC1032)
+            && version==cData->sourceVersion && cData->layers.size()>1u && state.active
             && !cData->rawDictionaryWithDefaults.empty()) {
             bool referenced=false;
             for (const auto& layer:cData->layers) {
@@ -1223,7 +1224,7 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
     auto& state=m_dxfLayerMaterialState;
     if(!state.plotActive)return true;
     if(!hasUnchangedDxfLayerPlot()||state.plotObjectsInspected||!dxfW||!cData
-       ||view.version!=DRW::AC1027)return false;
+       ||view.version!=state.version)return false;
     try {
         const auto root=dxfW->remapHandle(cData->namedObjectDictionary.handle);
         const auto dictionary=dxfW->remapHandle(state.plotOwner);

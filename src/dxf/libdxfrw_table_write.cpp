@@ -455,10 +455,10 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
     bool hasMaterial = false;
     std::uint32_t plotStyle = 0u;
     bool hasPlotStyle = false;
-    const auto* sourceBound1027 = dynamic_cast<const DRW_Ac1027BoundLayer*>(ent);
+    const auto* sourceBoundAudited = dynamic_cast<const DRW_Ac1027BoundLayer*>(ent);
     const auto* sourceBound1024 = dynamic_cast<const DRW_Ac1024BoundLayer*>(ent);
-    const bool sourceBound = sourceBound1027 != nullptr || sourceBound1024 != nullptr;
-    const auto sourcePlotStyle = sourceBound1027 ? sourceBound1027->sourcePlotStyle
+    const bool sourceBound = sourceBoundAudited != nullptr || sourceBound1024 != nullptr;
+    const auto sourcePlotStyle = sourceBoundAudited ? sourceBoundAudited->sourcePlotStyle
         : sourceBound1024 ? sourceBound1024->sourcePlotStyle : 0u;
     if (!preflightTableEntry(ent)
         || !ent->validateDxf()
@@ -567,7 +567,8 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
             write(writer->writeInt16(370,
                                      DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight)));
             if (sourceBound) {
-                if ((sourceBound1027 != nullptr && version != DRW::AC1027)
+                if ((sourceBoundAudited != nullptr && version != DRW::AC1027
+                        && version != DRW::AC1032)
                     || (sourceBound1024 != nullptr && version != DRW::AC1024)
                     || !m_requireResolvedBlockOwners
                     || sourcePlotStyle == 0u || sourcePlotStyle == DRW::NoHandle)
