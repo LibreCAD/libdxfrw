@@ -61,6 +61,31 @@ struct RawEntityShell final : public DRW_Entity {
   }
 };
 
+// Route classes whose typed parsers need no additional per-record setup.
+// Surface publication also preserves the validated raw peer.
+template <typename Publish, typename Surface>
+bool publishKnownCustomEntity(const DRW_Class& cls, Publish& publish,
+                              Surface& surface) {
+  const auto& name = cls.recName;
+  if (name == "WIPEOUT") { publish(DRW_Wipeout{}, &DRW_Interface::addWipeout); return true; }
+  if (name == "POINTCLOUD") { publish(DRW_PointCloud{}, &DRW_Interface::addPointCloud); return true; }
+  if (name == "POINTCLOUDEX") { publish(DRW_PointCloudEx{}, &DRW_Interface::addPointCloudEx); return true; }
+  if (name == "NAVISWORKSMODEL" || cls.className == "AcDbNavisworksModel") {
+    publish(DRW_NavisworksModel{}, &DRW_Interface::addNavisworksModel); return true;
+  }
+  if (name == "PLANESURFACE") { surface(DRW_PlaneSurface{}, &cls); return true; }
+  if (name == "EXTRUDEDSURFACE") { surface(DRW_ExtrudedSurface{}, &cls); return true; }
+  if (name == "REVOLVEDSURFACE") { surface(DRW_RevolvedSurface{}, &cls); return true; }
+  if (name == "SWEPTSURFACE") { surface(DRW_SweptSurface{}, &cls); return true; }
+  if (name == "LOFTEDSURFACE") { surface(DRW_LoftedSurface{}, &cls); return true; }
+  if (name == "NURBSURFACE") { surface(DRW_NurbsSurface{}, &cls); return true; }
+  if (name == "MULTILEADER") { publish(DRW_MLeader{}, &DRW_Interface::addMLeader); return true; }
+  if (name == "MPOLYGON" || cls.className == "AcDbMPolygon") {
+    publish(DRW_MPolygon{}, &DRW_Interface::addMPolygon); return true;
+  }
+  return false;
+}
+
 } // namespace
 
 /**
@@ -387,6 +412,258 @@ bool dwgReader::readDwgEntity(dwgBuffer *dbuf, objHandle &obj,
   DwgImmediateEntityOutput output(*this, intfa);
   return readDwgEntityWithOutput(dbuf, obj, intfa, output, frameFailure,
                                  offsetSpace);
+}
+
+// Compound records require a source lease and publish through their owning
+// INSERT or POLYLINE transaction. ATTDEF remains a standalone block entity.
+void dwgReader::readDwgCompoundEntity(
+    int oType, dwgBuffer* dbuf, dwgBuffer& buff, std::uint32_t bs,
+    objHandle& obj, DRW_Interface& intfa, DwgEntityOutput& output,
+    DwgIntegrityAddressSpace offsetSpace,
+    DwgEntityFramePublicationCapture& framePublication, bool& ret,
+    bool& compoundFrameHandled) {
+  switch (oType) {
+      case dwgType::ATTRIB: {
+        auto a = std::make_shared<DRW_Attrib>();
+        bool localRet = true;
+        entryParse(*a, buff, bs, localRet);
+        const std::uint32_t ownerH = a->parentHandle;
+        if (m_activeEntityFrameLease != nullptr) {
+          compoundFrameHandled = true;
+          if (!localRet) {
+            if (ownerH != DRW::NoHandle) {
+              abandonPendingInsertState(ownerH);
+              terminalizeOrphanAttribOwner(ownerH);
+            }
+            ret = false;
+            break;
+          }
+          a->style = findTableName(DRW::STYLE, a->styleH.ref);
+          if (!a->m_r2018OuterAnnotativeData.empty())
+            a->m_r2018OuterAnnotativeAppIdName =
+                findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
+          DRW_DwgFramePublication attribPublication;
+          if (!framePublication.materialize(attribPublication)) {
+            ret = false;
+            break;
+          }
+          const DwgMappedEntityOutcome outcome =
+              stagePendingAttribute(std::move(a), attribPublication, intfa);
+          ret = outcome != DwgMappedEntityOutcome::Rejected;
+          if (!ret)
+            parsedEntityOwnerMismatch = true;
+          if (m_activeMappedEntityOutcome != nullptr)
+            *m_activeMappedEntityOutcome = outcome;
+          break;
+        }
+        // INSERT-owned attributes require a detached HANDLE-map frame.
+        // Direct reader calls have no source ownership to stage, so they
+        // cannot establish a second compound state machine.
+        ret = false;
+        break;
+      }
+      case dwgType::ATTDEF: {
+        auto a = std::make_shared<DRW_Attdef>();
+        bool localRet = true;
+        entryParse(*a, buff, bs, localRet);
+        if (localRet) {
+          a->style = findTableName(DRW::STYLE, a->styleH.ref);
+          if (!a->m_r2018OuterAnnotativeData.empty())
+            a->m_r2018OuterAnnotativeAppIdName =
+                findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
+          // ATTDEF belongs to its BLOCK definition, not to an INSERT's
+          // trailing ATTRIB sequence. Routing it through the latter
+          // turns valid block text into an orphan and drops it at EOF.
+          output.appendValue(*a, &DRW_Interface::addAttDef);
+        } else {
+          DRW_DBG("[attdef parse failed, handle ");
+          DRW_DBG(obj.handle);
+          DRW_DBG("]\n");
+        }
+        ret = localRet;
+        break;
+      }
+      case dwgType::SEQEND: {
+        DRW_SeqEnd sequenceEnd;
+        if (m_activeEntityFrameLease != nullptr) {
+          compoundFrameHandled = true;
+          if (m_consumedSeqEndHandles.find(obj.handle) !=
+                  m_consumedSeqEndHandles.end() ||
+              !entryParse(sequenceEnd, buff, bs, ret)) {
+            if (sequenceEnd.parentHandle != DRW::NoHandle)
+              abandonPendingInsertState(sequenceEnd.parentHandle);
+            ret = false;
+            break;
+          }
+          DRW_DwgFramePublication sequencePublication;
+          if (!framePublication.materialize(sequencePublication)) {
+            ret = false;
+            break;
+          }
+          const DwgMappedEntityOutcome outcome = stagePendingSeqEnd(
+              obj.handle, sequenceEnd.parentHandle, sequencePublication, intfa);
+          ret = outcome != DwgMappedEntityOutcome::Rejected;
+          if (!ret)
+            parsedEntityOwnerMismatch = true;
+          if (!ret) {
+            try {
+              m_invalidSeqEndHandles.insert(obj.handle);
+            } catch (...) {
+              // The frame is already rejected; duplicate suppression
+              // is best effort when tracking it runs out of memory.
+            }
+          }
+          if (m_activeMappedEntityOutcome != nullptr)
+            *m_activeMappedEntityOutcome = outcome;
+          break;
+        }
+        // A SEQEND has no standalone entity meaning. The owning INSERT
+        // or POLYLINE must stage it from a bounded source frame.
+        ret = false;
+        break;
+      }
+      case dwgType::INSERT:
+      case dwgType::MINSERT: {
+        DRW_Insert e;
+        if (m_activeEntityFrameLease != nullptr) {
+          compoundFrameHandled = true;
+          if (!entryParse(e, buff, bs, ret)) {
+            terminalizeOrphanAttribOwner(obj.handle);
+            ret = false;
+            break;
+          }
+          if (m_danglingBlockRecords.find(e.blockRecH.ref) !=
+              m_danglingBlockRecords.end()) {
+            parsedEntityOwnerMismatch = true;
+            m_currentEntityFailurePhase = DwgEntityFailurePhase::Identity;
+            recordErasedBlockReference(obj, e.blockRecH.ref, offsetSpace);
+            terminalizeOrphanAttribOwner(e.handle);
+            ret = false;
+            break;
+          }
+          // Preserve tolerant delivery; diagnostic rows record the selected
+          // source defect independently of the existing typed callback.
+          if (oType == dwgType::MINSERT)
+            diagnoseMInsertBlockReference(e.blockRecH, obj, offsetSpace);
+          e.name = findTableName(DRW::BLOCK_RECORD, e.blockRecH.ref);
+          DRW_DwgFramePublication insertPublication;
+          if (!framePublication.materialize(insertPublication)) {
+            terminalizeOrphanAttribOwner(e.handle);
+            ret = false;
+            break;
+          }
+          const DwgMappedEntityOutcome outcome =
+              version >= DRW::AC1018
+                  ? stageMappedInsertAggregate(std::move(e), insertPublication,
+                                               dbuf, intfa, offsetSpace)
+                  : stageLegacyInsertAggregate(std::move(e), insertPublication,
+                                               dbuf, intfa, offsetSpace);
+          ret = outcome != DwgMappedEntityOutcome::Rejected;
+          if (!ret)
+            parsedEntityOwnerMismatch = true;
+          if (m_activeMappedEntityOutcome != nullptr)
+            *m_activeMappedEntityOutcome = outcome;
+          if (!ret)
+            terminalizeOrphanAttribOwner(obj.handle);
+          break;
+        }
+        // INSERT-family frames are admitted only through the mapped
+        // aggregate. Parse within the frame boundary, but do not publish
+        // or retain source-less ownership state.
+        (void)entryParse(e, buff, bs, ret);
+        ret = false;
+        break;
+      }
+      case dwgType::VERTEX_2D:
+      case dwgType::VERTEX_3D:
+      case dwgType::VERTEX_MESH:
+      case dwgType::VERTEX_PFACE:
+      case dwgType::VERTEX_PFACE_FACE: {
+        DRW_Vertex vertex;
+        if (m_activeEntityFrameLease == nullptr || version < DRW::AC1018) {
+          ret = false;
+          break;
+        }
+        compoundFrameHandled = true;
+        if (!vertex.parseDwg(version, &buff, bs, 0.0) || !buff.isGood()) {
+          ret = false;
+          break;
+        }
+        if (vertex.handle != expectedParsedEntityHandle) {
+          parsedEntityHandleMismatch = true;
+          ret = false;
+          break;
+        }
+        // VERTEX ownership is its containing POLYLINE, rather than the
+        // surrounding BLOCK_RECORD.  It therefore cannot use entryParse's
+        // block-owner check, but still needs the same typed frame capture
+        // before the staged aggregate may claim its source frame.
+        parseAttribs(&vertex);
+        framePublication.publication.setCommonLinkEvidence(
+            drwDwgCommonLinkEvidenceForLinks(
+                vertex.hasDwgCommonLinkTail(), vertex.parentHandle,
+                vertex.reactorHandles, vertex.dwgReactorCount(),
+                vertex.xDictHandle));
+        framePublication.publication.m_parentHandle = vertex.parentHandle;
+        framePublication.publication.m_reactorHandles = vertex.reactorHandles;
+        framePublication.publication.m_xDictHandle = vertex.xDictHandle;
+        framePublication.publication.m_numReactors = vertex.dwgReactorCount();
+        framePublication.publication.m_xDictFlag = vertex.dwgXDictionaryFlag();
+        framePublication.typedViewParsed = true;
+        DRW_DwgFramePublication vertexPublication;
+        if (!framePublication.materialize(vertexPublication)) {
+          ret = false;
+          break;
+        }
+        const DwgMappedEntityOutcome outcome = stagePendingPolylineVertex(
+            std::move(vertex), vertexPublication, intfa);
+        ret = outcome != DwgMappedEntityOutcome::Rejected;
+        if (!ret)
+          parsedEntityOwnerMismatch = true;
+        if (m_activeMappedEntityOutcome != nullptr)
+          *m_activeMappedEntityOutcome = outcome;
+        break;
+      }
+      case dwgType::POLYLINE_2D:
+      case dwgType::POLYLINE_3D:
+      case dwgType::POLYLINE_PFACE:
+      case dwgType::POLYLINE_MESH: {
+        DRW_Polyline e;
+        if (m_activeEntityFrameLease == nullptr) {
+          // A POLYLINE owns VERTEX and SEQEND source frames. Without a
+          // detached parent lease there is no transactional authority
+          // to claim that aggregate, so direct parser entry is refused.
+          ret = false;
+          break;
+        }
+        compoundFrameHandled = true;
+        if (!entryParse(e, buff, bs, ret)) {
+          ret = false;
+          break;
+        }
+        DRW_DwgFramePublication polylinePublication;
+        if (!framePublication.materialize(polylinePublication)) {
+          ret = false;
+          break;
+        }
+        const DwgMappedEntityOutcome outcome =
+            version >= DRW::AC1018
+                ? stageMappedPolylineAggregate(std::move(e),
+                                               polylinePublication, dbuf, intfa,
+                                               offsetSpace)
+                : stageLegacyPolylineChain(std::move(e), polylinePublication,
+                                           dbuf, intfa, offsetSpace);
+        ret = outcome != DwgMappedEntityOutcome::Rejected;
+        if (!ret)
+          parsedEntityOwnerMismatch = true;
+        if (m_activeMappedEntityOutcome != nullptr)
+          *m_activeMappedEntityOutcome = outcome;
+        break;
+      }
+      default:
+        ret = false;
+        break;
+  }
 }
 
 bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
@@ -865,23 +1142,19 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
           m_decodedProxyPrimitives += decoded.emittedPrimitiveCount;
           return true;
         };
-    const auto materializeCurrentFramePublication =
-        [&framePublication](DRW_DwgFramePublication &publication) {
-          if (!framePublication.typedViewParsed &&
-              !framePublication.rawViewIssued)
-            return false;
-          publication = framePublication.publication;
-          publication.m_carrier =
-              framePublication.rawViewIssued
-                  ? (framePublication.rawViewHasTypedPeer
-                         ? DRW_DwgFramePublication::Carrier::TypedAndRaw
-                         : DRW_DwgFramePublication::Carrier::Raw)
-                  : DRW_DwgFramePublication::Carrier::Typed;
-          return true;
-        };
     const auto publishEntity = [&](auto&& entity, auto callback) {
       if (entryParse(entity, buff, bs, ret))
         output.appendValue(entity, callback);
+    };
+    const auto publishDimension = [&](auto&& dimension, auto callback) {
+      if (entryParse(dimension, buff, bs, ret)) {
+        resolveDimensionTableReferences(dimension);
+        output.appendValue(dimension, callback);
+      }
+    };
+    const auto publishExtruded = [&](auto&& entity, auto callback) {
+      if (entryParse(entity, buff, bs, ret))
+        emitWithExtrusion(entity, output, callback);
     };
     const auto publishSurface = [&](auto&& surface, const DRW_Class* cls) {
       if (!entryParse(surface, buff, bs, ret))
@@ -916,257 +1189,30 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         }
         break;
       }
-      case dwgType::ATTRIB: {
-        auto a = std::make_shared<DRW_Attrib>();
-        bool localRet = true;
-        entryParse(*a, buff, bs, localRet);
-        const std::uint32_t ownerH = a->parentHandle;
-        if (m_activeEntityFrameLease != nullptr) {
-          compoundFrameHandled = true;
-          if (!localRet) {
-            if (ownerH != DRW::NoHandle) {
-              abandonPendingInsertState(ownerH);
-              terminalizeOrphanAttribOwner(ownerH);
-            }
-            ret = false;
-            break;
-          }
-          a->style = findTableName(DRW::STYLE, a->styleH.ref);
-          if (!a->m_r2018OuterAnnotativeData.empty())
-            a->m_r2018OuterAnnotativeAppIdName =
-                findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
-          DRW_DwgFramePublication attribPublication;
-          if (!materializeCurrentFramePublication(attribPublication)) {
-            ret = false;
-            break;
-          }
-          const DwgMappedEntityOutcome outcome =
-              stagePendingAttribute(std::move(a), attribPublication, intfa);
-          ret = outcome != DwgMappedEntityOutcome::Rejected;
-          if (!ret)
-            parsedEntityOwnerMismatch = true;
-          if (m_activeMappedEntityOutcome != nullptr)
-            *m_activeMappedEntityOutcome = outcome;
-          break;
-        }
-        // INSERT-owned attributes require a detached HANDLE-map frame.
-        // Direct reader calls have no source ownership to stage, so they
-        // cannot establish a second compound state machine.
-        ret = false;
-        break;
-      }
-      case dwgType::ATTDEF: {
-        auto a = std::make_shared<DRW_Attdef>();
-        bool localRet = true;
-        entryParse(*a, buff, bs, localRet);
-        if (localRet) {
-          a->style = findTableName(DRW::STYLE, a->styleH.ref);
-          if (!a->m_r2018OuterAnnotativeData.empty())
-            a->m_r2018OuterAnnotativeAppIdName =
-                findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
-          // ATTDEF belongs to its BLOCK definition, not to an INSERT's
-          // trailing ATTRIB sequence. Routing it through the latter
-          // turns valid block text into an orphan and drops it at EOF.
-          output.appendValue(*a, &DRW_Interface::addAttDef);
-        } else {
-          DRW_DBG("[attdef parse failed, handle ");
-          DRW_DBG(obj.handle);
-          DRW_DBG("]\n");
-        }
-        ret = localRet;
-        break;
-      }
-      case dwgType::SEQEND: {
-        DRW_SeqEnd sequenceEnd;
-        if (m_activeEntityFrameLease != nullptr) {
-          compoundFrameHandled = true;
-          if (m_consumedSeqEndHandles.find(obj.handle) !=
-                  m_consumedSeqEndHandles.end() ||
-              !entryParse(sequenceEnd, buff, bs, ret)) {
-            if (sequenceEnd.parentHandle != DRW::NoHandle)
-              abandonPendingInsertState(sequenceEnd.parentHandle);
-            ret = false;
-            break;
-          }
-          DRW_DwgFramePublication sequencePublication;
-          if (!materializeCurrentFramePublication(sequencePublication)) {
-            ret = false;
-            break;
-          }
-          const DwgMappedEntityOutcome outcome = stagePendingSeqEnd(
-              obj.handle, sequenceEnd.parentHandle, sequencePublication, intfa);
-          ret = outcome != DwgMappedEntityOutcome::Rejected;
-          if (!ret)
-            parsedEntityOwnerMismatch = true;
-          if (!ret) {
-            try {
-              m_invalidSeqEndHandles.insert(obj.handle);
-            } catch (...) {
-              // The frame is already rejected; duplicate suppression
-              // is best effort when tracking it runs out of memory.
-            }
-          }
-          if (m_activeMappedEntityOutcome != nullptr)
-            *m_activeMappedEntityOutcome = outcome;
-          break;
-        }
-        // A SEQEND has no standalone entity meaning. The owning INSERT
-        // or POLYLINE must stage it from a bounded source frame.
-        ret = false;
-        break;
-      }
+      case dwgType::ATTRIB:
+      case dwgType::ATTDEF:
+      case dwgType::SEQEND:
       case dwgType::INSERT:
-      case dwgType::MINSERT: {
-        DRW_Insert e;
-        if (m_activeEntityFrameLease != nullptr) {
-          compoundFrameHandled = true;
-          if (!entryParse(e, buff, bs, ret)) {
-            terminalizeOrphanAttribOwner(obj.handle);
-            ret = false;
-            break;
-          }
-          if (m_danglingBlockRecords.find(e.blockRecH.ref) !=
-              m_danglingBlockRecords.end()) {
-            parsedEntityOwnerMismatch = true;
-            m_currentEntityFailurePhase = DwgEntityFailurePhase::Identity;
-            recordErasedBlockReference(obj, e.blockRecH.ref, offsetSpace);
-            terminalizeOrphanAttribOwner(e.handle);
-            ret = false;
-            break;
-          }
-          // Preserve tolerant delivery; diagnostic rows record the selected
-          // source defect independently of the existing typed callback.
-          if (oType == dwgType::MINSERT)
-            diagnoseMInsertBlockReference(e.blockRecH, obj, offsetSpace);
-          e.name = findTableName(DRW::BLOCK_RECORD, e.blockRecH.ref);
-          DRW_DwgFramePublication insertPublication;
-          if (!materializeCurrentFramePublication(insertPublication)) {
-            terminalizeOrphanAttribOwner(e.handle);
-            ret = false;
-            break;
-          }
-          const DwgMappedEntityOutcome outcome =
-              version >= DRW::AC1018
-                  ? stageMappedInsertAggregate(std::move(e), insertPublication,
-                                               dbuf, intfa, offsetSpace)
-                  : stageLegacyInsertAggregate(std::move(e), insertPublication,
-                                               dbuf, intfa, offsetSpace);
-          ret = outcome != DwgMappedEntityOutcome::Rejected;
-          if (!ret)
-            parsedEntityOwnerMismatch = true;
-          if (m_activeMappedEntityOutcome != nullptr)
-            *m_activeMappedEntityOutcome = outcome;
-          if (!ret)
-            terminalizeOrphanAttribOwner(obj.handle);
-          break;
-        }
-        // INSERT-family frames are admitted only through the mapped
-        // aggregate. Parse within the frame boundary, but do not publish
-        // or retain source-less ownership state.
-        (void)entryParse(e, buff, bs, ret);
-        ret = false;
-        break;
-      }
+      case dwgType::MINSERT:
       case dwgType::VERTEX_2D:
       case dwgType::VERTEX_3D:
       case dwgType::VERTEX_MESH:
       case dwgType::VERTEX_PFACE:
-      case dwgType::VERTEX_PFACE_FACE: {
-        DRW_Vertex vertex;
-        if (m_activeEntityFrameLease == nullptr || version < DRW::AC1018) {
-          ret = false;
-          break;
-        }
-        compoundFrameHandled = true;
-        if (!vertex.parseDwg(version, &buff, bs, 0.0) || !buff.isGood()) {
-          ret = false;
-          break;
-        }
-        if (vertex.handle != expectedParsedEntityHandle) {
-          parsedEntityHandleMismatch = true;
-          ret = false;
-          break;
-        }
-        // VERTEX ownership is its containing POLYLINE, rather than the
-        // surrounding BLOCK_RECORD.  It therefore cannot use entryParse's
-        // block-owner check, but still needs the same typed frame capture
-        // before the staged aggregate may claim its source frame.
-        parseAttribs(&vertex);
-        framePublication.publication.setCommonLinkEvidence(
-            drwDwgCommonLinkEvidenceForLinks(
-                vertex.hasDwgCommonLinkTail(), vertex.parentHandle,
-                vertex.reactorHandles, vertex.dwgReactorCount(),
-                vertex.xDictHandle));
-        framePublication.publication.m_parentHandle = vertex.parentHandle;
-        framePublication.publication.m_reactorHandles = vertex.reactorHandles;
-        framePublication.publication.m_xDictHandle = vertex.xDictHandle;
-        framePublication.publication.m_numReactors = vertex.dwgReactorCount();
-        framePublication.publication.m_xDictFlag = vertex.dwgXDictionaryFlag();
-        framePublication.typedViewParsed = true;
-        DRW_DwgFramePublication vertexPublication;
-        if (!materializeCurrentFramePublication(vertexPublication)) {
-          ret = false;
-          break;
-        }
-        const DwgMappedEntityOutcome outcome = stagePendingPolylineVertex(
-            std::move(vertex), vertexPublication, intfa);
-        ret = outcome != DwgMappedEntityOutcome::Rejected;
-        if (!ret)
-          parsedEntityOwnerMismatch = true;
-        if (m_activeMappedEntityOutcome != nullptr)
-          *m_activeMappedEntityOutcome = outcome;
-        break;
-      }
+      case dwgType::VERTEX_PFACE_FACE:
       case dwgType::POLYLINE_2D:
       case dwgType::POLYLINE_3D:
       case dwgType::POLYLINE_PFACE:
-      case dwgType::POLYLINE_MESH: {
-        DRW_Polyline e;
-        if (m_activeEntityFrameLease == nullptr) {
-          // A POLYLINE owns VERTEX and SEQEND source frames. Without a
-          // detached parent lease there is no transactional authority
-          // to claim that aggregate, so direct parser entry is refused.
-          ret = false;
-          break;
-        }
-        compoundFrameHandled = true;
-        if (!entryParse(e, buff, bs, ret)) {
-          ret = false;
-          break;
-        }
-        DRW_DwgFramePublication polylinePublication;
-        if (!materializeCurrentFramePublication(polylinePublication)) {
-          ret = false;
-          break;
-        }
-        const DwgMappedEntityOutcome outcome =
-            version >= DRW::AC1018
-                ? stageMappedPolylineAggregate(std::move(e),
-                                               polylinePublication, dbuf, intfa,
-                                               offsetSpace)
-                : stageLegacyPolylineChain(std::move(e), polylinePublication,
-                                           dbuf, intfa, offsetSpace);
-        ret = outcome != DwgMappedEntityOutcome::Rejected;
-        if (!ret)
-          parsedEntityOwnerMismatch = true;
-        if (m_activeMappedEntityOutcome != nullptr)
-          *m_activeMappedEntityOutcome = outcome;
+      case dwgType::POLYLINE_MESH:
+        readDwgCompoundEntity(oType, dbuf, buff, bs, obj, intfa, output,
+                              offsetSpace, framePublication, ret,
+                              compoundFrameHandled);
         break;
-      }
-      case dwgType::ARC: {
-        DRW_Arc e;
-        if (entryParse(e, buff, bs, ret)) {
-          emitWithExtrusion(e, output, &DRW_Interface::addArc);
-        }
+      case dwgType::ARC:
+        publishExtruded(DRW_Arc{}, &DRW_Interface::addArc);
         break;
-      }
-      case dwgType::CIRCLE: {
-        DRW_Circle e;
-        if (entryParse(e, buff, bs, ret)) {
-          emitWithExtrusion(e, output, &DRW_Interface::addCircle);
-        }
+      case dwgType::CIRCLE:
+        publishExtruded(DRW_Circle{}, &DRW_Interface::addCircle);
         break;
-      }
       case dwgType::LINE: {
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
@@ -1183,7 +1229,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
               && m_planarSources.back().source.handle == obj.handle) {
             try {
               DRW_DwgFramePublication publication;
-              if (materializeCurrentFramePublication(publication))
+              if (framePublication.materialize(publication))
                 m_planarSources.back().linePublication = std::move(publication);
             } catch (...) { m_planarSourceFailed = true; }
           }
@@ -1195,14 +1241,9 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         publishEntity(DRW_3DLine{}, &DRW_Interface::add3DLine);
         break;
       }
-      case dwgType::DIM_ORDINATE: {
-        DRW_DimOrdinate e;
-        if (entryParse(e, buff, bs, ret)) {
-          resolveDimensionTableReferences(e);
-          output.appendValue(e, &DRW_Interface::addDimOrdinate);
-        }
+      case dwgType::DIM_ORDINATE:
+        publishDimension(DRW_DimOrdinate{}, &DRW_Interface::addDimOrdinate);
         break;
-      }
       case dwgType::DIM_LINEAR: {
         DRW_DimLinear e;
         if (entryParse(e, buff, bs, ret)) {
@@ -1212,46 +1253,21 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         }
         break;
       }
-      case dwgType::DIM_ALIGNED: {
-        DRW_DimAligned e;
-        if (entryParse(e, buff, bs, ret)) {
-          resolveDimensionTableReferences(e);
-          output.appendValue(e, &DRW_Interface::addDimAlign);
-        }
+      case dwgType::DIM_ALIGNED:
+        publishDimension(DRW_DimAligned{}, &DRW_Interface::addDimAlign);
         break;
-      }
-      case dwgType::DIM_ANGULAR3P: {
-        DRW_DimAngular3p e;
-        if (entryParse(e, buff, bs, ret)) {
-          resolveDimensionTableReferences(e);
-          output.appendValue(e, &DRW_Interface::addDimAngular3P);
-        }
+      case dwgType::DIM_ANGULAR3P:
+        publishDimension(DRW_DimAngular3p{}, &DRW_Interface::addDimAngular3P);
         break;
-      }
-      case dwgType::DIM_ANGULAR: {
-        DRW_DimAngular e;
-        if (entryParse(e, buff, bs, ret)) {
-          resolveDimensionTableReferences(e);
-          output.appendValue(e, &DRW_Interface::addDimAngular);
-        }
+      case dwgType::DIM_ANGULAR:
+        publishDimension(DRW_DimAngular{}, &DRW_Interface::addDimAngular);
         break;
-      }
-      case dwgType::DIM_RADIAL: {
-        DRW_DimRadial e;
-        if (entryParse(e, buff, bs, ret)) {
-          resolveDimensionTableReferences(e);
-          output.appendValue(e, &DRW_Interface::addDimRadial);
-        }
+      case dwgType::DIM_RADIAL:
+        publishDimension(DRW_DimRadial{}, &DRW_Interface::addDimRadial);
         break;
-      }
-      case dwgType::DIM_DIAMETRIC: {
-        DRW_DimDiametric e;
-        if (entryParse(e, buff, bs, ret)) {
-          resolveDimensionTableReferences(e);
-          output.appendValue(e, &DRW_Interface::addDimDiametric);
-        }
+      case dwgType::DIM_DIAMETRIC:
+        publishDimension(DRW_DimDiametric{}, &DRW_Interface::addDimDiametric);
         break;
-      }
       case dwgType::POINT: {
         publishEntity(DRW_Point{}, &DRW_Interface::addPoint);
         break;
@@ -1260,20 +1276,12 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         publishEntity(DRW_3Dface{}, &DRW_Interface::add3dFace);
         break;
       }
-      case dwgType::SOLID: {
-        DRW_Solid e;
-        if (entryParse(e, buff, bs, ret)) {
-          emitWithExtrusion(e, output, &DRW_Interface::addSolid);
-        }
+      case dwgType::SOLID:
+        publishExtruded(DRW_Solid{}, &DRW_Interface::addSolid);
         break;
-      }
-      case dwgType::TRACE: {
-        DRW_Trace e;
-        if (entryParse(e, buff, bs, ret)) {
-          emitWithExtrusion(e, output, &DRW_Interface::addTrace);
-        }
+      case dwgType::TRACE:
+        publishExtruded(DRW_Trace{}, &DRW_Interface::addTrace);
         break;
-      }
       case dwgType::SHAPE: {
         DRW_Shape e;
         if (entryParse(e, buff, bs, ret)) {
@@ -1445,13 +1453,9 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         }
         break;
       }
-      case dwgType::LWPOLYLINE: {
-        DRW_LWPolyline e;
-        if (entryParse(e, buff, bs, ret)) {
-          emitWithExtrusion(e, output, &DRW_Interface::addLWPolyline);
-        }
+      case dwgType::LWPOLYLINE:
+        publishExtruded(DRW_LWPolyline{}, &DRW_Interface::addLWPolyline);
         break;
-      }
       case dwgType::HATCH: {
         publishEntity(DRW_Hatch{}, &DRW_Interface::addHatch);
         break;
@@ -1549,76 +1553,9 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             break;
           }
           if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "WIPEOUT") {
-            publishEntity(DRW_Wipeout{}, &DRW_Interface::addWipeout);
+              publishKnownCustomEntity(*cit->second, publishEntity,
+                                       publishSurface))
             break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "POINTCLOUD") {
-            publishEntity(DRW_PointCloud{}, &DRW_Interface::addPointCloud);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "POINTCLOUDEX") {
-            publishEntity(DRW_PointCloudEx{}, &DRW_Interface::addPointCloudEx);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              (cit->second->recName == "NAVISWORKSMODEL" ||
-               cit->second->className == "AcDbNavisworksModel")) {
-            publishEntity(DRW_NavisworksModel{}, &DRW_Interface::addNavisworksModel);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "PLANESURFACE") {
-            publishSurface(DRW_PlaneSurface{}, cit->second);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "EXTRUDEDSURFACE") {
-            publishSurface(DRW_ExtrudedSurface{}, cit->second);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "REVOLVEDSURFACE") {
-            publishSurface(DRW_RevolvedSurface{}, cit->second);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "SWEPTSURFACE") {
-            publishSurface(DRW_SweptSurface{}, cit->second);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "LOFTEDSURFACE") {
-            publishSurface(DRW_LoftedSurface{}, cit->second);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "NURBSURFACE") {
-            publishSurface(DRW_NurbsSurface{}, cit->second);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              cit->second->recName == "MULTILEADER") {
-            // MULTILEADER (AcDbMLeader, ODA spec §20.4.48).
-            // DRW_MLeader::parseDwg fully decodes the entity: the
-            // embedded MLeaderAnnotContext (roots, leader lines, text/
-            // block content), the entity-level fields, and the handle
-            // stream.  The DXF read path (dxfRW::processMultiLeader)
-            // decodes the same nested CONTEXT_DATA{} block via
-            // DRW_MLeader::parseDxfContextCode (drw_entities.cpp).
-            publishEntity(DRW_MLeader{}, &DRW_Interface::addMLeader);
-            break;
-          }
-          if (cit != classesmap.end() && cit->second &&
-              (cit->second->recName == "MPOLYGON" ||
-               cit->second->className == "AcDbMPolygon")) {
-            // AcDbMPolygon (hatch-derived filled polygon). addMPolygon
-            // defaults to addHatch, so it renders as a filled hatch.
-            publishEntity(DRW_MPolygon{}, &DRW_Interface::addMPolygon);
-            break;
-          }
           if (cit != classesmap.end() && cit->second &&
               (cit->second->recName == "RTEXT" ||
                cit->second->className == "RText" ||
@@ -1710,7 +1647,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                   table->raw->m_typedPayloadValidated = false;
                 }
                 DRW_DwgFramePublication publication;
-                if (!materializeCurrentFramePublication(publication)) {
+                if (!framePublication.materialize(publication)) {
                   terminalizeOrphanAttribOwner(e.handle);
                   ret = false;
                   break;

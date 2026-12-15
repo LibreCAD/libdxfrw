@@ -1765,7 +1765,24 @@ protected:
     bool typedViewParsed = false;
     bool rawViewIssued = false;
     bool rawViewHasTypedPeer = false;
+
+    bool materialize(DRW_DwgFramePublication& result) const {
+      if (!typedViewParsed && !rawViewIssued)
+        return false;
+      result = publication;
+      result.m_carrier = rawViewIssued
+          ? (rawViewHasTypedPeer ? DRW_DwgFramePublication::Carrier::TypedAndRaw
+                                 : DRW_DwgFramePublication::Carrier::Raw)
+          : DRW_DwgFramePublication::Carrier::Typed;
+      return true;
+    }
   };
+  void readDwgCompoundEntity(
+      int oType, dwgBuffer* dbuf, dwgBuffer& buff, std::uint32_t bs,
+      objHandle& obj, DRW_Interface& intfa, DwgEntityOutput& output,
+      DwgIntegrityAddressSpace offsetSpace,
+      DwgEntityFramePublicationCapture& framePublication, bool& ret,
+      bool& compoundFrameHandled);
   DwgEntityFramePublicationCapture *m_activeEntityFrameCapture{nullptr};
   DwgFrameMapLease *m_activeEntityFrameLease{nullptr};
   DwgMappedEntityOutcome *m_activeMappedEntityOutcome{nullptr};
