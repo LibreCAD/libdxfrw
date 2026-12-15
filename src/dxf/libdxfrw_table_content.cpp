@@ -84,12 +84,14 @@
 #include "libdxfrw_detail.h"
 #include "intern/dxftablestylevalidation.h"
 
+namespace {
+constexpr std::size_t maxTableCellAttributes = 10000u;
+}
 
 
 
 
 bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
-    static constexpr std::size_t maxTableCellAttributes = 10000u;
     const auto safeText = [](const UTF8STRING& text) {
         return text.size() <= 16u * 1024u * 1024u
             && isSafeDxfRecordText(text);
@@ -708,212 +710,13 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
         return failDxfWrite();
     }
 
-    const auto writeCustomScope = [this](
-            const DRW_TableContentDxfMetadata::Scope* scope) {
-        const std::int32_t customData = scope ? scope->m_customData : 0;
-        return writer->writeInt32(91, customData)
-            && writer->writeString(301, "CUSTOMDATA")
-            && writer->writeString(1, "DATAMAP_BEGIN")
-            && writer->writeInt32(90, 0)
-            && writer->writeString(309, "DATAMAP_END");
-    };
-    const auto writeContentFormat = [this](
-            const DRW_TableStyleContentFormat& format) {
-        const std::uint32_t sourceTextStyleHandle =
-            format.m_textStyleHandle;
-        std::uint32_t textStyleHandle = 0u;
-        if (sourceTextStyleHandle != 0u) {
-            // A TABLECONTENT text-style pointer is a hard reference to a
-            // STYLE table record. Require that exact source STYLE to have
-            // been emitted, then use its final handle after remapping.
-            const auto sourceStyle =
-                m_sourceTextStyleNamesByHandle.find(sourceTextStyleHandle);
-            const auto emittedStyle =
-                m_writingContext.sourceHandleToWrittenTableMap.find(
-                    sourceTextStyleHandle);
-            if (sourceStyle == m_sourceTextStyleNamesByHandle.end()
-                || emittedStyle
-                    == m_writingContext.sourceHandleToWrittenTableMap.end())
-                return false;
-            textStyleHandle = m_referenceResolver
-                ? resolveReference(sourceTextStyleHandle)
-                : remapObjectHandle(sourceTextStyleHandle);
-            if (textStyleHandle == 0u || textStyleHandle == DRW::NoHandle
-                || textStyleHandle != emittedStyle->second)
-                return false;
-        }
-        return writer->writeString(300, "CONTENTFORMAT")
-            && writer->writeString(1, "CONTENTFORMAT_BEGIN")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(format.m_propertyOverrideFlags))
-            && writer->writeInt32(91,
-                static_cast<std::int32_t>(format.m_propertyFlags))
-            && writer->writeInt32(92, format.m_valueDataType)
-            && writer->writeInt32(93, format.m_valueUnitType)
-            && writer->writeUtf8String(300, format.m_valueFormatString)
-            && writer->writeDouble(40, format.m_rotation)
-            && writer->writeDouble(140, format.m_blockScale)
-            && writer->writeInt32(94, format.m_cellAlignment)
-            && writer->writeInt16(62,
-                static_cast<std::int16_t>(format.m_contentColor))
-            && (format.m_contentColorCmc.m_rgb < 0
-                || writer->writeInt32(420,
-                    format.m_contentColorCmc.m_rgb))
-            && writer->writeString(340, toHexStr(textStyleHandle))
-            && writer->writeDouble(144, format.m_textHeight)
-            && writer->writeString(309, "CONTENTFORMAT_END");
-    };
-    const auto writeStyle = [this, &writeContentFormat](int type,
-            const DRW_TableStyleCellStyle* style) {
-        const bool hasData = style != nullptr && style->m_hasData;
-        if (!writer->writeString(1, "TABLEFORMAT_BEGIN")
-            || !writer->writeInt32(90, type)
-            || !writer->writeInt16(170, hasData ? 1 : 0))
-            return false;
-        if (hasData) {
-            if (!writer->writeInt32(91,
-                    static_cast<std::int32_t>(style->m_propertyOverrideFlags))
-                || !writer->writeInt32(92,
-                    static_cast<std::int32_t>(style->m_mergeFlags))
-                || !writer->writeInt16(62,
-                    static_cast<std::int16_t>(style->m_backgroundColor))
-                || (style->m_backgroundColorCmc.m_method != 0xC8u
-                    && style->m_backgroundColorCmc.m_rgb >= 0
-                    && !writer->writeInt32(420,
-                        style->m_backgroundColorCmc.m_rgb))
-                || !writer->writeInt32(93,
-                    static_cast<std::int32_t>(style->m_contentLayout))
-                || !writeContentFormat(style->m_contentFormat)
-                || !writer->writeInt16(171,
-                    static_cast<std::int16_t>(style->m_marginOverrideFlags)))
-                return false;
-            if (style->m_marginOverrideFlags != 0
-                && (!writer->writeString(301, "MARGIN")
-                    || !writer->writeString(1, "CELLMARGIN_BEGIN")
-                    || !writer->writeDouble(40, style->m_verticalMargin)
-                    || !writer->writeDouble(40, style->m_horizontalMargin)
-                    || !writer->writeDouble(40, style->m_bottomMargin)
-                    || !writer->writeDouble(40, style->m_rightMargin)
-                    || !writer->writeDouble(40,
-                        style->m_marginHorizontalSpacing)
-                    || !writer->writeDouble(40,
-                        style->m_marginVerticalSpacing)
-                    || !writer->writeString(309, "CELLMARGIN_END")))
-                return false;
-            if (!writer->writeInt32(94,
-                    static_cast<std::int32_t>(style->m_borders.size())))
-                return false;
-            for (const DRW_TableStyleBorder& border : style->m_borders) {
-                const std::uint32_t lineTypeHandle =
-                    border.m_lineTypeHandle == 0u ? 0u
-                    : dxfWriteSourceLinetypeTargetHandle(
-                        border.m_lineTypeHandle);
-                if (border.m_lineTypeHandle != 0u
-                    && lineTypeHandle == 0u)
-                    return false;
-                std::string dxfColorName;
-                if (!border.m_colorCmc.m_name.empty()) {
-                    try {
-                        dxfColorName.reserve(
-                            border.m_colorCmc.m_name.size()
-                            + (border.m_colorCmc.m_bookName.empty()
-                                ? 0u
-                                : border.m_colorCmc.m_bookName.size() + 1u));
-                        if (!border.m_colorCmc.m_bookName.empty()) {
-                            dxfColorName.append(
-                                border.m_colorCmc.m_bookName);
-                            dxfColorName.push_back('$');
-                        }
-                        dxfColorName.append(border.m_colorCmc.m_name);
-                    } catch (...) {
-                        return false;
-                    }
-                }
-                if (!writer->writeInt32(95, border.m_edgeFlags)
-                    || !writer->writeString(302, "GRIDFORMAT")
-                    || !writer->writeString(1, "GRIDFORMAT_BEGIN")
-                    || !writer->writeInt32(90,
-                        border.m_propertyOverrideFlags)
-                    || !writer->writeInt32(91, border.m_borderType)
-                    || !writer->writeInt16(62,
-                        static_cast<std::int16_t>(border.m_color))
-                    || (border.m_colorCmc.m_method != 0xC8u
-                        && border.m_colorCmc.m_rgb >= 0
-                        && !writer->writeInt32(420,
-                            border.m_colorCmc.m_rgb))
-                    || (!dxfColorName.empty()
-                        && !writer->writeUtf8String(430, dxfColorName))
-                    || !writer->writeInt32(92, border.m_lineWeight)
-                    || !writer->writeString(340, toHexStr(lineTypeHandle))
-                    || !writer->writeInt32(93, border.m_visible)
-                    || !writer->writeDouble(40,
-                        border.m_doubleLineSpacing)
-                    || !writer->writeString(309, "GRIDFORMAT_END"))
-                    return false;
-            }
-        }
-        return writer->writeString(309, "TABLEFORMAT_END");
-    };
-    const auto writeContent = [this, &writeContentFormat](
-            const DRW_TableCellContent& content,
-            const DRW_TableStyleContentFormat* contentFormat,
-            const std::vector<DRW_TableCellAttribute>& attributes,
-            std::size_t contentIndex) {
-        const auto remapValueHandle = [this](std::uint32_t source) {
-            return remapObjectHandle(source);
-        };
-        std::size_t attributeCount = 0u;
-        for (const DRW_TableCellAttribute& attribute : attributes) {
-            if (attribute.m_contentIndex == contentIndex)
-                ++attributeCount;
-        }
-        if (attributeCount > maxTableCellAttributes || (content.m_type != 1
-                && !(content.m_type == 2 && attributeCount == 0u)
-                && content.m_type != 4))
-            return false;
-        if (!writer->writeString(302, "CONTENT")
-            || !writer->writeString(1, "CELLCONTENT_BEGIN")
-            || !writer->writeInt32(90, content.m_type))
-            return false;
-        bool valueWritten = false;
-        if (content.m_type == 1) {
-            valueWritten = writer->writeString(300, "VALUE")
-                && writeDxfFieldValue(writer.get(), version, content.m_value,
-                                      remapValueHandle);
-        } else {
-            const std::uint32_t blockHandle =
-                remapObjectHandle(content.m_handle);
-            valueWritten = blockHandle != 0u
-                && blockHandle != DRW::NoHandle
-                && writer->writeString(340, toHexStr(blockHandle));
-        }
-        if (!valueWritten || !writer->writeInt32(91,
-                static_cast<std::int32_t>(attributeCount)))
-            return false;
-        for (const DRW_TableCellAttribute& attribute : attributes) {
-            if (attribute.m_contentIndex != contentIndex)
-                continue;
-            const std::uint32_t definitionHandle =
-                remapObjectHandle(attribute.m_attdefHandle);
-            if (definitionHandle == 0u || definitionHandle == DRW::NoHandle
-                || !writer->writeString(330, toHexStr(definitionHandle))
-                || !writer->writeUtf8String(301, attribute.m_text)
-                || !writer->writeInt32(92, attribute.m_index))
-                return false;
-        }
-        return writer->writeString(309, "CELLCONTENT_END")
-            && writer->writeString(1, "FORMATTEDCELLCONTENT_BEGIN")
-            && writer->writeInt16(170, contentFormat ? 1 : 0)
-            && (!contentFormat || writeContentFormat(*contentFormat))
-            && writer->writeString(309, "FORMATTEDCELLCONTENT_END");
-    };
+    const std::size_t columnCount = ent->m_content.m_columns.size();
+    const std::size_t rowCount = ent->m_content.m_rows.size();
     if (multiCellTable) {
         // TABLECONTENT already has a row/column grid in the typed model and
         // decoder. A linked-data cell may also carry its own cached scalar
         // contents; the linked target and content list have separate fields.
         constexpr std::size_t maxWritableCells = 10000u;
-        const std::size_t columnCount = ent->m_content.m_columns.size();
-        const std::size_t rowCount = ent->m_content.m_rows.size();
         if (columnCount == 0u || columnCount > 1000u || rowCount == 0u
             || rowCount > 10000u || rowCount > maxWritableCells / columnCount
             || (ent->m_dxfMetadata
@@ -1212,174 +1015,235 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
                 }
             }
         }
-
-        const std::uint32_t handle = remapObjectHandle(ent->handle);
-        if (handle == 0u || handle == DRW::NoHandle
-            || isDxfFixedOutputHandle(handle) || !reserveHandle(handle))
-            return failDxfWrite();
-
-        const auto columnScope = [ent](std::size_t index)
-                -> const DRW_TableContentDxfMetadata::Scope* {
-            return ent->m_dxfMetadata
-                ? &ent->m_dxfMetadata->m_columns[index] : nullptr;
-        };
-        const auto rowScope = [ent](std::size_t index)
-                -> const DRW_TableContentDxfMetadata::Scope* {
-            return ent->m_dxfMetadata
-                ? &ent->m_dxfMetadata->m_rows[index].m_scope : nullptr;
-        };
-        const auto cellScope = [ent](std::size_t row, std::size_t column)
-                -> const DRW_TableContentDxfMetadata::Cell* {
-            return ent->m_dxfMetadata
-                ? &ent->m_dxfMetadata->m_rows[row].m_cells[column] : nullptr;
-        };
-
-        DxfWriterRecordScope record(*writer);
-        RecordStateScope state(*this, ent);
-        if (!writer->writeString(0, "TABLECONTENT")
-            || !writer->writeString(5, toHexStr(handle))
-            || !writeTableEntryAppData(*ent))
-            return failDxfWrite();
-        writeObjectOwner(ent->parentHandle == DRW::NoHandle
-                ? 0u : ent->parentHandle);
-        if (writer->hasWriteError()
-            || !writer->writeString(100, "AcDbLinkedData")
-            || !writer->writeUtf8String(1, ent->m_content.m_name)
-            || !writer->writeUtf8String(300, ent->m_content.m_description)
-            || !writer->writeString(100, "AcDbLinkedTableData")
-            || !writer->writeInt32(90,
-                static_cast<std::int32_t>(columnCount)))
-            return failDxfWrite();
-
-        for (std::size_t columnIndex = 0u; columnIndex < columnCount;
-             ++columnIndex) {
-            const DRW_TableColumn& column =
-                ent->m_content.m_columns[columnIndex];
-            if (!writer->writeString(300, "COLUMN")
-                || !writer->writeString(1, "LINKEDTABLEDATACOLUMN_BEGIN")
-                || !writer->writeUtf8String(300, column.m_name)
-                || !writeCustomScope(columnScope(columnIndex))
-                || !writer->writeString(309, "LINKEDTABLEDATACOLUMN_END")
-                || !writer->writeString(1,
-                    "FORMATTEDTABLEDATACOLUMN_BEGIN")
-                || !writer->writeString(300, "COLUMNTABLEFORMAT")
-                || !writeStyle(3, columnScope(columnIndex)
-                    ? &columnScope(columnIndex)->m_style : nullptr)
-                || !writer->writeString(309,
-                    "FORMATTEDTABLEDATACOLUMN_END")
-                || !writer->writeString(1, "TABLECOLUMN_BEGIN")
-                || !writer->writeInt32(90, column.m_styleId)
-                || !writer->writeDouble(40, column.m_width)
-                || !writer->writeString(309, "TABLECOLUMN_END"))
-                return failDxfWrite();
-        }
-        if (!writer->writeInt32(91, static_cast<std::int32_t>(rowCount)))
-            return failDxfWrite();
-        for (std::size_t rowIndex = 0u; rowIndex < rowCount; ++rowIndex) {
-            const DRW_TableRow& row = ent->m_content.m_rows[rowIndex];
-            if (!writer->writeString(301, "ROW")
-                || !writer->writeString(1, "LINKEDTABLEDATAROW_BEGIN")
-                || !writer->writeInt32(90,
-                    static_cast<std::int32_t>(row.m_cells.size())))
-                return failDxfWrite();
-            for (std::size_t columnIndex = 0u;
-                 columnIndex < columnCount; ++columnIndex) {
-                const DRW_TableCell& cell = row.m_cells[columnIndex];
-                const auto* detail = cellScope(rowIndex, columnIndex);
-                const std::uint32_t dataLinkHandle = cell.m_hasLinkedData
-                    ? remapObjectHandle(cell.m_dataLinkHandle) : 0u;
-                if ((cell.m_hasLinkedData
-                        && (dataLinkHandle == 0u
-                            || dataLinkHandle == DRW::NoHandle))
-                    || !writer->writeString(300, "CELL")
-                    || !writer->writeString(1,
-                        "LINKEDTABLEDATACELL_BEGIN")
-                    || !writer->writeInt32(90, cell.m_flags)
-                    || !writer->writeUtf8String(300, cell.m_toolTip)
-                    || !writeCustomScope(detail ? &detail->m_scope : nullptr)
-                    || !writer->writeInt32(92,
-                        cell.m_hasLinkedData ? 1 : 0)
-                    || (cell.m_hasLinkedData
-                        && (!writer->writeString(340,
-                                toHexStr(dataLinkHandle))
-                            || !writer->writeInt32(93,
-                                cell.m_linkedDataRowCount)
-                            || !writer->writeInt32(94,
-                                cell.m_linkedDataColumnCount)
-                            || !writer->writeInt32(96,
-                                cell.m_linkedDataUnknown)))
-                    || !writer->writeInt32(95,
-                        static_cast<std::int32_t>(cell.m_contents.size())))
-                    return failDxfWrite();
-                for (std::size_t contentIndex = 0u;
-                     contentIndex < cell.m_contents.size(); ++contentIndex) {
-                    const DRW_TableStyleContentFormat* contentFormat =
-                        detail && detail->m_contentFormats[contentIndex]
-                        ? detail->m_contentFormats[contentIndex].get() : nullptr;
-                    if (!writeContent(cell.m_contents[contentIndex],
-                                      contentFormat, cell.m_attributes,
-                                      contentIndex))
-                        return failDxfWrite();
-                }
-                if (!writer->writeString(309,
-                        "LINKEDTABLEDATACELL_END")
-                    || !writer->writeString(1,
-                        "FORMATTEDTABLEDATACELL_BEGIN")
-                    || !writer->writeString(300, "CELLTABLEFORMAT")
-                    || !writeStyle(1, detail
-                        ? &detail->m_scope.m_style : nullptr)
-                    || !writer->writeString(309,
-                        "FORMATTEDTABLEDATACELL_END")
-                    || !writer->writeString(1, "TABLECELL_BEGIN")
-                    || !writer->writeInt32(90, cell.m_styleId)
-                    || !writer->writeInt32(91,
-                        static_cast<int>(cell.m_geometryFlags))
-                    || !writer->writeString(309, "TABLECELL_END"))
-                    return failDxfWrite();
-            }
-            const auto* rowDetail = rowScope(rowIndex);
-            if (!writeCustomScope(rowScope(rowIndex))
-                || !writer->writeString(309, "LINKEDTABLEDATAROW_END")
-                || !writer->writeString(1,
-                    "FORMATTEDTABLEDATAROW_BEGIN")
-                || !writer->writeString(300, "ROWTABLEFORMAT")
-                || !writeStyle(2, rowDetail ? &rowDetail->m_style : nullptr)
-                || !writer->writeString(309,
-                    "FORMATTEDTABLEDATAROW_END")
-                || !writer->writeString(1, "TABLEROW_BEGIN")
-                || !writer->writeInt32(90, row.m_styleId)
-                || !writer->writeDouble(40, row.m_height)
-                || !writer->writeString(309, "TABLEROW_END"))
-                return failDxfWrite();
-        }
-        if (!writer->writeInt32(92, ent->m_dxfMetadata
-                ? ent->m_dxfMetadata->m_linkedDataUnknown92 : 0)
-            || !writer->writeString(100, "AcDbFormattedTableData")
-            || !writer->writeString(300, "TABLEFORMAT")
-            || !writeStyle(4, ent->m_dxfMetadata
-                ? &ent->m_dxfMetadata->m_tableStyle : nullptr)
-            || !writer->writeInt32(90, 0)
-            || !writer->writeString(100, "AcDbTableContent")
-            || !writer->writeString(340, toHexStr(tableStyleHandle))
-            || writer->hasWriteError())
-            return failDxfWrite();
-        if (!preflightDxfWrite())
-            return failDxfWrite();
-        if (!promoteMintedDxfWriteObjectIdentity(ent->handle, handle)
-            || !bindDxfWriteSourceObjectHandle(ent->handle, handle))
-            return failDxfWrite();
-        if (!record.commit())
-            return failDxfWrite();
-        state.commit();
-        return true;
     }
-    const auto* contentFormats = ent->m_dxfMetadata
-        ? &ent->m_dxfMetadata->m_rows.front().m_cells.front().m_contentFormats
-        : nullptr;
-    const auto columnScope = ent->m_dxfMetadata
-        ? &ent->m_dxfMetadata->m_columns.front() : nullptr;
-    const auto rowScope = ent->m_dxfMetadata
-        ? &ent->m_dxfMetadata->m_rows.front().m_scope : nullptr;
+    // Both profiles emit the same ordered grid after their respective checks.
+    // Preserve the multi-cell reservation after its graph validation.
+    if (multiCellTable && (handle == 0u || handle == DRW::NoHandle
+        || isDxfFixedOutputHandle(handle) || !reserveHandle(handle)))
+        return failDxfWrite();
+
+    return emitValidatedTableContentGrid(ent, handle, tableStyleHandle);
+}
+
+bool dxfRW::emitValidatedTableContentGrid(DRW_TableContentObject *ent,
+        std::uint32_t handle, std::uint32_t tableStyleHandle) {
+    const std::size_t columnCount = ent->m_content.m_columns.size();
+    const std::size_t rowCount = ent->m_content.m_rows.size();
+    const auto writeCustomScope = [this](
+            const DRW_TableContentDxfMetadata::Scope* scope) {
+        const std::int32_t customData = scope ? scope->m_customData : 0;
+        return writer->writeInt32(91, customData)
+            && writer->writeString(301, "CUSTOMDATA")
+            && writer->writeString(1, "DATAMAP_BEGIN")
+            && writer->writeInt32(90, 0)
+            && writer->writeString(309, "DATAMAP_END");
+    };
+    const auto writeContentFormat = [this](
+            const DRW_TableStyleContentFormat& format) {
+        const std::uint32_t sourceTextStyleHandle =
+            format.m_textStyleHandle;
+        std::uint32_t textStyleHandle = 0u;
+        if (sourceTextStyleHandle != 0u) {
+            // A TABLECONTENT text-style pointer is a hard reference to a
+            // STYLE table record. Require that exact source STYLE to have
+            // been emitted, then use its final handle after remapping.
+            const auto sourceStyle =
+                m_sourceTextStyleNamesByHandle.find(sourceTextStyleHandle);
+            const auto emittedStyle =
+                m_writingContext.sourceHandleToWrittenTableMap.find(
+                    sourceTextStyleHandle);
+            if (sourceStyle == m_sourceTextStyleNamesByHandle.end()
+                || emittedStyle
+                    == m_writingContext.sourceHandleToWrittenTableMap.end())
+                return false;
+            textStyleHandle = m_referenceResolver
+                ? resolveReference(sourceTextStyleHandle)
+                : remapObjectHandle(sourceTextStyleHandle);
+            if (textStyleHandle == 0u || textStyleHandle == DRW::NoHandle
+                || textStyleHandle != emittedStyle->second)
+                return false;
+        }
+        return writer->writeString(300, "CONTENTFORMAT")
+            && writer->writeString(1, "CONTENTFORMAT_BEGIN")
+            && writer->writeInt32(90,
+                static_cast<std::int32_t>(format.m_propertyOverrideFlags))
+            && writer->writeInt32(91,
+                static_cast<std::int32_t>(format.m_propertyFlags))
+            && writer->writeInt32(92, format.m_valueDataType)
+            && writer->writeInt32(93, format.m_valueUnitType)
+            && writer->writeUtf8String(300, format.m_valueFormatString)
+            && writer->writeDouble(40, format.m_rotation)
+            && writer->writeDouble(140, format.m_blockScale)
+            && writer->writeInt32(94, format.m_cellAlignment)
+            && writer->writeInt16(62,
+                static_cast<std::int16_t>(format.m_contentColor))
+            && (format.m_contentColorCmc.m_rgb < 0
+                || writer->writeInt32(420,
+                    format.m_contentColorCmc.m_rgb))
+            && writer->writeString(340, toHexStr(textStyleHandle))
+            && writer->writeDouble(144, format.m_textHeight)
+            && writer->writeString(309, "CONTENTFORMAT_END");
+    };
+    const auto writeStyle = [this, &writeContentFormat](int type,
+            const DRW_TableStyleCellStyle* style) {
+        const bool hasData = style != nullptr && style->m_hasData;
+        if (!writer->writeString(1, "TABLEFORMAT_BEGIN")
+            || !writer->writeInt32(90, type)
+            || !writer->writeInt16(170, hasData ? 1 : 0))
+            return false;
+        if (hasData) {
+            if (!writer->writeInt32(91,
+                    static_cast<std::int32_t>(style->m_propertyOverrideFlags))
+                || !writer->writeInt32(92,
+                    static_cast<std::int32_t>(style->m_mergeFlags))
+                || !writer->writeInt16(62,
+                    static_cast<std::int16_t>(style->m_backgroundColor))
+                || (style->m_backgroundColorCmc.m_method != 0xC8u
+                    && style->m_backgroundColorCmc.m_rgb >= 0
+                    && !writer->writeInt32(420,
+                        style->m_backgroundColorCmc.m_rgb))
+                || !writer->writeInt32(93,
+                    static_cast<std::int32_t>(style->m_contentLayout))
+                || !writeContentFormat(style->m_contentFormat)
+                || !writer->writeInt16(171,
+                    static_cast<std::int16_t>(style->m_marginOverrideFlags)))
+                return false;
+            if (style->m_marginOverrideFlags != 0
+                && (!writer->writeString(301, "MARGIN")
+                    || !writer->writeString(1, "CELLMARGIN_BEGIN")
+                    || !writer->writeDouble(40, style->m_verticalMargin)
+                    || !writer->writeDouble(40, style->m_horizontalMargin)
+                    || !writer->writeDouble(40, style->m_bottomMargin)
+                    || !writer->writeDouble(40, style->m_rightMargin)
+                    || !writer->writeDouble(40,
+                        style->m_marginHorizontalSpacing)
+                    || !writer->writeDouble(40,
+                        style->m_marginVerticalSpacing)
+                    || !writer->writeString(309, "CELLMARGIN_END")))
+                return false;
+            if (!writer->writeInt32(94,
+                    static_cast<std::int32_t>(style->m_borders.size())))
+                return false;
+            for (const DRW_TableStyleBorder& border : style->m_borders) {
+                const std::uint32_t lineTypeHandle =
+                    border.m_lineTypeHandle == 0u ? 0u
+                    : dxfWriteSourceLinetypeTargetHandle(
+                        border.m_lineTypeHandle);
+                if (border.m_lineTypeHandle != 0u
+                    && lineTypeHandle == 0u)
+                    return false;
+                std::string dxfColorName;
+                if (!border.m_colorCmc.m_name.empty()) {
+                    try {
+                        dxfColorName.reserve(
+                            border.m_colorCmc.m_name.size()
+                            + (border.m_colorCmc.m_bookName.empty()
+                                ? 0u
+                                : border.m_colorCmc.m_bookName.size() + 1u));
+                        if (!border.m_colorCmc.m_bookName.empty()) {
+                            dxfColorName.append(
+                                border.m_colorCmc.m_bookName);
+                            dxfColorName.push_back('$');
+                        }
+                        dxfColorName.append(border.m_colorCmc.m_name);
+                    } catch (...) {
+                        return false;
+                    }
+                }
+                if (!writer->writeInt32(95, border.m_edgeFlags)
+                    || !writer->writeString(302, "GRIDFORMAT")
+                    || !writer->writeString(1, "GRIDFORMAT_BEGIN")
+                    || !writer->writeInt32(90,
+                        border.m_propertyOverrideFlags)
+                    || !writer->writeInt32(91, border.m_borderType)
+                    || !writer->writeInt16(62,
+                        static_cast<std::int16_t>(border.m_color))
+                    || (border.m_colorCmc.m_method != 0xC8u
+                        && border.m_colorCmc.m_rgb >= 0
+                        && !writer->writeInt32(420,
+                            border.m_colorCmc.m_rgb))
+                    || (!dxfColorName.empty()
+                        && !writer->writeUtf8String(430, dxfColorName))
+                    || !writer->writeInt32(92, border.m_lineWeight)
+                    || !writer->writeString(340, toHexStr(lineTypeHandle))
+                    || !writer->writeInt32(93, border.m_visible)
+                    || !writer->writeDouble(40,
+                        border.m_doubleLineSpacing)
+                    || !writer->writeString(309, "GRIDFORMAT_END"))
+                    return false;
+            }
+        }
+        return writer->writeString(309, "TABLEFORMAT_END");
+    };
+    const auto writeContent = [this, &writeContentFormat](
+            const DRW_TableCellContent& content,
+            const DRW_TableStyleContentFormat* contentFormat,
+            const std::vector<DRW_TableCellAttribute>& attributes,
+            std::size_t contentIndex) {
+        const auto remapValueHandle = [this](std::uint32_t source) {
+            return remapObjectHandle(source);
+        };
+        std::size_t attributeCount = 0u;
+        for (const DRW_TableCellAttribute& attribute : attributes) {
+            if (attribute.m_contentIndex == contentIndex)
+                ++attributeCount;
+        }
+        if (attributeCount > maxTableCellAttributes || (content.m_type != 1
+                && !(content.m_type == 2 && attributeCount == 0u)
+                && content.m_type != 4))
+            return false;
+        if (!writer->writeString(302, "CONTENT")
+            || !writer->writeString(1, "CELLCONTENT_BEGIN")
+            || !writer->writeInt32(90, content.m_type))
+            return false;
+        bool valueWritten = false;
+        if (content.m_type == 1) {
+            valueWritten = writer->writeString(300, "VALUE")
+                && writeDxfFieldValue(writer.get(), version, content.m_value,
+                                      remapValueHandle);
+        } else {
+            const std::uint32_t blockHandle =
+                remapObjectHandle(content.m_handle);
+            valueWritten = blockHandle != 0u
+                && blockHandle != DRW::NoHandle
+                && writer->writeString(340, toHexStr(blockHandle));
+        }
+        if (!valueWritten || !writer->writeInt32(91,
+                static_cast<std::int32_t>(attributeCount)))
+            return false;
+        for (const DRW_TableCellAttribute& attribute : attributes) {
+            if (attribute.m_contentIndex != contentIndex)
+                continue;
+            const std::uint32_t definitionHandle =
+                remapObjectHandle(attribute.m_attdefHandle);
+            if (definitionHandle == 0u || definitionHandle == DRW::NoHandle
+                || !writer->writeString(330, toHexStr(definitionHandle))
+                || !writer->writeUtf8String(301, attribute.m_text)
+                || !writer->writeInt32(92, attribute.m_index))
+                return false;
+        }
+        return writer->writeString(309, "CELLCONTENT_END")
+            && writer->writeString(1, "FORMATTEDCELLCONTENT_BEGIN")
+            && writer->writeInt16(170, contentFormat ? 1 : 0)
+            && (!contentFormat || writeContentFormat(*contentFormat))
+            && writer->writeString(309, "FORMATTEDCELLCONTENT_END");
+    };
+    const auto columnScope = [ent](std::size_t index)
+            -> const DRW_TableContentDxfMetadata::Scope* {
+        return ent->m_dxfMetadata
+            ? &ent->m_dxfMetadata->m_columns[index] : nullptr;
+    };
+    const auto rowScope = [ent](std::size_t index)
+            -> const DRW_TableContentDxfMetadata::Scope* {
+        return ent->m_dxfMetadata
+            ? &ent->m_dxfMetadata->m_rows[index].m_scope : nullptr;
+    };
+    const auto cellScope = [ent](std::size_t row, std::size_t column)
+            -> const DRW_TableContentDxfMetadata::Cell* {
+        return ent->m_dxfMetadata
+            ? &ent->m_dxfMetadata->m_rows[row].m_cells[column] : nullptr;
+    };
+
     DxfWriterRecordScope record(*writer);
     RecordStateScope state(*this, ent);
     if (!writer->writeString(0, "TABLECONTENT")
@@ -1393,93 +1257,129 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
         || !writer->writeUtf8String(1, ent->m_content.m_name)
         || !writer->writeUtf8String(300, ent->m_content.m_description)
         || !writer->writeString(100, "AcDbLinkedTableData")
-        || !writer->writeInt32(90, 1)
-        || !writer->writeString(300, "COLUMN")
-        || !writer->writeString(1, "LINKEDTABLEDATACOLUMN_BEGIN")
-        || !writer->writeUtf8String(300, column.m_name)
-        || !writeCustomScope(columnScope)
-        || !writer->writeString(309, "LINKEDTABLEDATACOLUMN_END")
-        || !writer->writeString(1, "FORMATTEDTABLEDATACOLUMN_BEGIN")
-        || !writer->writeString(300, "COLUMNTABLEFORMAT")
-        || !writeStyle(3, columnScope ? &columnScope->m_style : nullptr)
-        || !writer->writeString(309, "FORMATTEDTABLEDATACOLUMN_END")
-        || !writer->writeString(1, "TABLECOLUMN_BEGIN")
-        || !writer->writeInt32(90, column.m_styleId)
-        || !writer->writeDouble(40, column.m_width)
-        || !writer->writeString(309, "TABLECOLUMN_END")
-        || !writer->writeInt32(91, 1)
-        || !writer->writeString(301, "ROW")
-        || !writer->writeString(1, "LINKEDTABLEDATAROW_BEGIN")
-        || !writer->writeInt32(90, 1)
-        || !writer->writeString(300, "CELL")
-        || !writer->writeString(1, "LINKEDTABLEDATACELL_BEGIN")
-        || !writer->writeInt32(90, cell.m_flags)
-        || !writer->writeUtf8String(300, cell.m_toolTip)
-        || !writeCustomScope(ent->m_dxfMetadata
-                ? &ent->m_dxfMetadata->m_rows.front().m_cells.front().m_scope
-                : nullptr)
-        || !writer->writeInt32(92, cell.m_hasLinkedData ? 1 : 0)) {
+        || !writer->writeInt32(90,
+            static_cast<std::int32_t>(columnCount)))
         return failDxfWrite();
+
+    for (std::size_t columnIndex = 0u; columnIndex < columnCount;
+         ++columnIndex) {
+        const DRW_TableColumn& column =
+            ent->m_content.m_columns[columnIndex];
+        if (!writer->writeString(300, "COLUMN")
+            || !writer->writeString(1, "LINKEDTABLEDATACOLUMN_BEGIN")
+            || !writer->writeUtf8String(300, column.m_name)
+            || !writeCustomScope(columnScope(columnIndex))
+            || !writer->writeString(309, "LINKEDTABLEDATACOLUMN_END")
+            || !writer->writeString(1,
+                "FORMATTEDTABLEDATACOLUMN_BEGIN")
+            || !writer->writeString(300, "COLUMNTABLEFORMAT")
+            || !writeStyle(3, columnScope(columnIndex)
+                ? &columnScope(columnIndex)->m_style : nullptr)
+            || !writer->writeString(309,
+                "FORMATTEDTABLEDATACOLUMN_END")
+            || !writer->writeString(1, "TABLECOLUMN_BEGIN")
+            || !writer->writeInt32(90, column.m_styleId)
+            || !writer->writeDouble(40, column.m_width)
+            || !writer->writeString(309, "TABLECOLUMN_END"))
+            return failDxfWrite();
     }
-    if (cell.m_hasLinkedData
-        && (!writer->writeString(340, toHexStr(dataLinkHandle))
-            || !writer->writeInt32(93, cell.m_linkedDataRowCount)
-            || !writer->writeInt32(94, cell.m_linkedDataColumnCount)
-            || !writer->writeInt32(96, cell.m_linkedDataUnknown))) {
+    if (!writer->writeInt32(91, static_cast<std::int32_t>(rowCount)))
         return failDxfWrite();
-    }
-    if (!writer->writeInt32(95,
-                static_cast<std::int32_t>(cell.m_contents.size())))
-        return failDxfWrite();
-    if (plainScalarContents || blockContentWithAttributes
-        || fieldContentWithReference) {
-        for (std::size_t index = 0; index < cell.m_contents.size(); ++index) {
-            const auto* contentFormat = contentFormats
-                ? (*contentFormats)[index].get() : nullptr;
-            if (!writeContent(cell.m_contents[index], contentFormat,
-                              cell.m_attributes, index))
+    for (std::size_t rowIndex = 0u; rowIndex < rowCount; ++rowIndex) {
+        const DRW_TableRow& row = ent->m_content.m_rows[rowIndex];
+        if (!writer->writeString(301, "ROW")
+            || !writer->writeString(1, "LINKEDTABLEDATAROW_BEGIN")
+            || !writer->writeInt32(90,
+                static_cast<std::int32_t>(row.m_cells.size())))
+            return failDxfWrite();
+        for (std::size_t columnIndex = 0u;
+             columnIndex < columnCount; ++columnIndex) {
+            const DRW_TableCell& cell = row.m_cells[columnIndex];
+            const auto* detail = cellScope(rowIndex, columnIndex);
+            const std::uint32_t dataLinkHandle = cell.m_hasLinkedData
+                ? remapObjectHandle(cell.m_dataLinkHandle) : 0u;
+            if ((cell.m_hasLinkedData
+                    && (dataLinkHandle == 0u
+                        || dataLinkHandle == DRW::NoHandle))
+                || !writer->writeString(300, "CELL")
+                || !writer->writeString(1,
+                    "LINKEDTABLEDATACELL_BEGIN")
+                || !writer->writeInt32(90, cell.m_flags)
+                || !writer->writeUtf8String(300, cell.m_toolTip)
+                || !writeCustomScope(detail ? &detail->m_scope : nullptr)
+                || !writer->writeInt32(92,
+                    cell.m_hasLinkedData ? 1 : 0)
+                || (cell.m_hasLinkedData
+                    && (!writer->writeString(340,
+                            toHexStr(dataLinkHandle))
+                        || !writer->writeInt32(93,
+                            cell.m_linkedDataRowCount)
+                        || !writer->writeInt32(94,
+                            cell.m_linkedDataColumnCount)
+                        || !writer->writeInt32(96,
+                            cell.m_linkedDataUnknown)))
+                || !writer->writeInt32(95,
+                    static_cast<std::int32_t>(cell.m_contents.size())))
+                return failDxfWrite();
+            for (std::size_t contentIndex = 0u;
+                 contentIndex < cell.m_contents.size(); ++contentIndex) {
+                const DRW_TableStyleContentFormat* contentFormat =
+                    detail && detail->m_contentFormats[contentIndex]
+                    ? detail->m_contentFormats[contentIndex].get() : nullptr;
+                if (!writeContent(cell.m_contents[contentIndex],
+                                  contentFormat, cell.m_attributes,
+                                  contentIndex))
+                    return failDxfWrite();
+            }
+            if (!writer->writeString(309,
+                    "LINKEDTABLEDATACELL_END")
+                || !writer->writeString(1,
+                    "FORMATTEDTABLEDATACELL_BEGIN")
+                || !writer->writeString(300, "CELLTABLEFORMAT")
+                || !writeStyle(1, detail
+                    ? &detail->m_scope.m_style : nullptr)
+                || !writer->writeString(309,
+                    "FORMATTEDTABLEDATACELL_END")
+                || !writer->writeString(1, "TABLECELL_BEGIN")
+                || !writer->writeInt32(90, cell.m_styleId)
+                || !writer->writeInt32(91,
+                    static_cast<int>(cell.m_geometryFlags))
+                || !writer->writeString(309, "TABLECELL_END"))
                 return failDxfWrite();
         }
+        const auto* rowDetail = rowScope(rowIndex);
+        if (!writeCustomScope(rowScope(rowIndex))
+            || !writer->writeString(309, "LINKEDTABLEDATAROW_END")
+            || !writer->writeString(1,
+                "FORMATTEDTABLEDATAROW_BEGIN")
+            || !writer->writeString(300, "ROWTABLEFORMAT")
+            || !writeStyle(2, rowDetail ? &rowDetail->m_style : nullptr)
+            || !writer->writeString(309,
+                "FORMATTEDTABLEDATAROW_END")
+            || !writer->writeString(1, "TABLEROW_BEGIN")
+            || !writer->writeInt32(90, row.m_styleId)
+            || !writer->writeDouble(40, row.m_height)
+            || !writer->writeString(309, "TABLEROW_END"))
+            return failDxfWrite();
     }
-    if (!writer->writeString(309, "LINKEDTABLEDATACELL_END")
-        || !writer->writeString(1, "FORMATTEDTABLEDATACELL_BEGIN")
-        || !writer->writeString(300, "CELLTABLEFORMAT")
-        || !writeStyle(1, ent->m_dxfMetadata
-            ? &ent->m_dxfMetadata->m_rows.front().m_cells.front()
-                .m_scope.m_style
-            : nullptr)
-        || !writer->writeString(309, "FORMATTEDTABLEDATACELL_END")
-        || !writer->writeString(1, "TABLECELL_BEGIN")
-        || !writer->writeInt32(90, cell.m_styleId)
-        || !writer->writeInt32(91, static_cast<int>(cell.m_geometryFlags))
-        || !writer->writeString(309, "TABLECELL_END")
-        || !writeCustomScope(rowScope)
-        || !writer->writeString(309, "LINKEDTABLEDATAROW_END")
-        || !writer->writeString(1, "FORMATTEDTABLEDATAROW_BEGIN")
-        || !writer->writeString(300, "ROWTABLEFORMAT")
-        || !writeStyle(2, rowScope ? &rowScope->m_style : nullptr)
-        || !writer->writeString(309, "FORMATTEDTABLEDATAROW_END")
-        || !writer->writeString(1, "TABLEROW_BEGIN")
-        || !writer->writeInt32(90, row.m_styleId)
-        || !writer->writeDouble(40, row.m_height)
-        || !writer->writeString(309, "TABLEROW_END")
-        || !writer->writeInt32(92, ent->m_dxfMetadata
-                ? ent->m_dxfMetadata->m_linkedDataUnknown92 : 0)
+    if (!writer->writeInt32(92, ent->m_dxfMetadata
+            ? ent->m_dxfMetadata->m_linkedDataUnknown92 : 0)
         || !writer->writeString(100, "AcDbFormattedTableData")
         || !writer->writeString(300, "TABLEFORMAT")
         || !writeStyle(4, ent->m_dxfMetadata
             ? &ent->m_dxfMetadata->m_tableStyle : nullptr)
         || !writer->writeInt32(90, 0)
         || !writer->writeString(100, "AcDbTableContent")
-        || !writer->writeString(340, toHexStr(tableStyleHandle))) {
+        || !writer->writeString(340, toHexStr(tableStyleHandle))
+        || writer->hasWriteError())
         return failDxfWrite();
-    }
-    if (writer->hasWriteError() || !preflightDxfWrite()
-        || !promoteMintedDxfWriteObjectIdentity(ent->handle, handle)
-        || !bindDxfWriteSourceObjectHandle(ent->handle, handle)
-        || !record.commit()) {
+    if (!preflightDxfWrite())
         return failDxfWrite();
-    }
+    if (!promoteMintedDxfWriteObjectIdentity(ent->handle, handle)
+        || !bindDxfWriteSourceObjectHandle(ent->handle, handle))
+        return failDxfWrite();
+    if (!record.commit())
+        return failDxfWrite();
     state.commit();
     return true;
 }

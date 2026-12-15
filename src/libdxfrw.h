@@ -1669,6 +1669,9 @@ public:
     }
 
 private:
+    bool emitValidatedTableContentGrid(DRW_TableContentObject *ent,
+                                       std::uint32_t handle,
+                                       std::uint32_t tableStyleHandle);
     bool readBufferImpl(DRW_Interface *interface_, bool ext,
                         const std::string& content, bool detectBinary);
     static constexpr std::size_t kMaxDxfClassEntries = 65536u;
