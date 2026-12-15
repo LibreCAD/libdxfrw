@@ -736,6 +736,37 @@ dwgReader::stagePendingInsert(DRW_Insert &&insert,
   return tryCommitPendingInsert(inserted->first, intfa);
 }
 
+bool dwgReader::stageDeclaredCompoundChild(
+    dwgBuffer *dbuf, std::uint32_t handle, DRW_Interface &intfa,
+    DwgIntegrityAddressSpace offsetSpace) {
+  const auto sourceIt = ObjectMap.find(handle);
+  if (sourceIt == ObjectMap.end())
+    return true;
+  DwgFrameClassification classification;
+  if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification))
+    return false;
+  DwgFrameMapLease lease;
+  if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
+    return false;
+  lease.classification.emplace(std::move(classification));
+
+  DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
+  m_activeEntityFrameLease = nullptr;
+  bool frameFailure = false;
+  bool read = false;
+  try {
+    read = readMappedDwgEntity(dbuf, lease, intfa, &frameFailure, offsetSpace);
+  } catch (...) {
+    frameFailure = true;
+  }
+  m_activeEntityFrameLease = previousLease;
+  if (read && !frameFailure)
+    return true;
+  if (lease.isDetached())
+    (void)restoreDwgSourceFrame(lease);
+  return false;
+}
+
 dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
     DRW_Insert &&insert, const DRW_DwgFramePublication &publication,
     dwgBuffer *dbuf, DRW_Interface &intfa,
@@ -810,54 +841,14 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
       return discoveredHandles.empty() ? parentOutcome : reject();
     }
 
-    const auto stageMappedChild = [this, dbuf, &intfa,
-                                   offsetSpace](DwgFrameMapLease &lease) {
-      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
-      m_activeEntityFrameLease = nullptr;
-      bool frameFailure = false;
-      bool read = false;
-      try {
-        read =
-            readMappedDwgEntity(dbuf, lease, intfa, &frameFailure, offsetSpace);
-      } catch (...) {
-        read = false;
-        frameFailure = true;
-      }
-      m_activeEntityFrameLease = previousLease;
-      return read && !frameFailure;
-    };
-    const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
-      if (lease.isDetached())
-        (void)restoreDwgSourceFrame(lease);
-    };
-    const auto stageDeclaredChild =
-        [this, dbuf, &stageMappedChild,
-         &restoreUnstagedLease](std::uint32_t handle) {
-          const auto sourceIt = ObjectMap.find(handle);
-          if (sourceIt == ObjectMap.end())
-            return true;
-          DwgFrameClassification classification;
-          if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification)) {
-            return false;
-          }
-          DwgFrameMapLease lease;
-          if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
-            return false;
-          lease.classification.emplace(std::move(classification));
-          if (stageMappedChild(lease))
-            return true;
-          restoreUnstagedLease(lease);
-          return false;
-        };
-
     // The INSERT handle list defines ATTRIB order. The set above is only
     // for duplicate detection; iterating it would reorder the callback.
     for (const std::uint32_t declared : declaredAttributeHandles) {
-      if (!stageDeclaredChild(declared))
+      if (!stageDeclaredCompoundChild(dbuf, declared, intfa, offsetSpace))
         return reject();
     }
     if (sequenceHandle != DRW::NoHandle &&
-        !stageDeclaredChild(sequenceHandle)) {
+        !stageDeclaredCompoundChild(dbuf, sequenceHandle, intfa, offsetSpace)) {
       return reject();
     }
 
@@ -1234,51 +1225,11 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedPolylineAggregate(
       return discoveredHandles.empty() ? parentOutcome : reject();
     }
 
-    const auto stageMappedChild = [this, dbuf, &intfa,
-                                   offsetSpace](DwgFrameMapLease &lease) {
-      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
-      m_activeEntityFrameLease = nullptr;
-      bool frameFailure = false;
-      bool read = false;
-      try {
-        read =
-            readMappedDwgEntity(dbuf, lease, intfa, &frameFailure, offsetSpace);
-      } catch (...) {
-        read = false;
-        frameFailure = true;
-      }
-      m_activeEntityFrameLease = previousLease;
-      return read && !frameFailure;
-    };
-    const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
-      if (lease.isDetached())
-        (void)restoreDwgSourceFrame(lease);
-    };
-    const auto stageDeclaredChild =
-        [this, dbuf, &stageMappedChild,
-         &restoreUnstagedLease](std::uint32_t handle) {
-          const auto sourceIt = ObjectMap.find(handle);
-          if (sourceIt == ObjectMap.end())
-            return true;
-          DwgFrameClassification classification;
-          if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification)) {
-            return false;
-          }
-          DwgFrameMapLease lease;
-          if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
-            return false;
-          lease.classification.emplace(std::move(classification));
-          if (stageMappedChild(lease))
-            return true;
-          restoreUnstagedLease(lease);
-          return false;
-        };
-
     for (const std::uint32_t declared : declaredVertexHandles) {
-      if (!stageDeclaredChild(declared))
+      if (!stageDeclaredCompoundChild(dbuf, declared, intfa, offsetSpace))
         return reject();
     }
-    if (!stageDeclaredChild(sequenceHandle))
+    if (!stageDeclaredCompoundChild(dbuf, sequenceHandle, intfa, offsetSpace))
       return reject();
 
     if (m_pendingPolylineStates.find(polylineHandle) ==

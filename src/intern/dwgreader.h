@@ -1289,6 +1289,9 @@ protected:
                      DRW_Interface &intfa,
                      std::shared_ptr<LegacyTableDelivery> table = nullptr,
                      bool deferCommit = false);
+  [[nodiscard]] bool stageDeclaredCompoundChild(
+      dwgBuffer *dbuf, std::uint32_t handle, DRW_Interface &intfa,
+      DwgIntegrityAddressSpace offsetSpace);
   [[nodiscard]] DwgMappedEntityOutcome
   stageMappedInsertAggregate(DRW_Insert &&insert,
                              const DRW_DwgFramePublication &publication,
