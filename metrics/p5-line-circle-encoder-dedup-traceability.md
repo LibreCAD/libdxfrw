@@ -1,0 +1,30 @@
+# P5.4 LINE and CIRCLE encoder allocation-control traceability
+
+## Scope and retained profiles
+
+The source comparison baseline is `28bb02966`. The 122-line allocation/retry/alias sequences in `testLineDwgEncodeAllocationRollback` and `testCircleDwgEncodeAllocationRollback` were byte-identical after substituting only their probe types, expected DWG type codes and labels. They now call `checkLineCircleDwgEncodeAllocationRollback` with the original codec, fixture and version. Replacing the helper calls with the respective original sequences and removing the helper reconstructs both source fragments byte-for-byte. The split manifest verifier preserves 449 other function bodies.
+
+| Retained test and source fragment | Version profiles | Original and retained fixture distinction | Expected DWG type |
+|---|---|---|---:|
+| `testLineDwgEncodeAllocationRollback`, `dwg_object_vectors_part_14.inc` | AC1021 and AC1024 | Version-specific `0xAD10`/`0xAD20` handles, start/end points, common owner/reactor/dictionary, extrusion and thickness | 19 |
+| `testCircleDwgEncodeAllocationRollback`, `dwg_object_vectors_part_15.inc` | AC1021 and AC1024 | Version-specific `0xAE10`/`0xAE20` handles, 3D center and radius, common owner/reactor/dictionary, extrusion and thickness | 18 |
+
+Each profile retains its codec creation and fixture setup before the helper call. The helper performs the same seeded clean encoding and failure countdown loop (up to 512 offsets). It retains both original assertion sites per version: the first requires a valid clean encode, at least one injected failure, an eventual failure-free offset, and exact rollback/retry checks for body/string/handle bytes, bit counts, handle occurrence count and object type. That assertion is still evaluated **before** the all-stream alias control. The second retains clean alias encoding, injected-failure non-publication and empty state/type checks, and exact alias retry bytes, bits, handle occurrence count and type. Labels, diagnostic output, loop order and cleanup remain unchanged.
+
+The nearby `checkEntityDwgEncodeAllocationRollback` helper is intentionally not used here: it performs the alias control before the first assertion, while these two original controls asserted before entering the alias control. This consolidation preserves the original ordering instead of changing all other helper callers or the LINE/CIRCLE controls.
+
+## Validation and mutation
+
+The isolated pre-change LINE and CIRCLE allocation CTests both passed, and both passed again after the consolidation. In the isolated `/private/tmp/pr106-mline-fixture-dedup` copy, `DRW_Line::encodeDwg` was changed only in its writer body: its `std::bad_alloc` catch swapped the staged body into the caller before returning failure. No `parseDwg` body or DWG reader was modified. The retained LINE rollback assertion failed for both AC1021 and AC1024; the CIRCLE control passed. Restoring the writer byte-for-byte, removing the isolated compiled writer object to force rebuilding, and rerunning both CTests passed. The mutant CTest log SHA-256 is `5159261e947bf71d710d6edeb4a3606ebeb167f7f88e46f61d87406d107dcb26`; the restored log SHA-256 is `95e25d802efc42341dd0fcf996f2cd0165625d6282bde6d5dff4480f52a58957`. These logs are temporary local artifacts and may not persist. This mutation demonstrates the LINE rollback assertion in both versions; it does not independently mutate CIRCLE or prove every alias failure mode.
+
+With unrelated worktree content held constant, the ten-line normalized duplicate-window count across tracked tests changed from 18,654 out of 473,997 normalized lines to 18,583 out of 473,894. These are local comparative figures, not immutable baseline totals.
+
+The registered LINE and CIRCLE CTests passed 2/2 in the worktree's normal and ASan/UBSan builds, run sequentially. The normal cases took 0.13 s and 0.01 s; the ASan/UBSan cases took 0.93 s and 0.05 s respectively.
+
+## Follow-up: CIRCLE seeded and aliased assertion controls
+
+A small independent scratch harness was assembled from the current exact allocator, `TestContext`, `CircleCodecProbe`, `checkLineCircleDwgEncodeAllocationRollback` and CIRCLE fixture bodies. It was compiled at `-O0 -std=c++17` with warnings as errors against an isolated normal core; its clean AC1021 and AC1024 controls passed. In one scratch-only mutation, after the fixture observed an allocation refusal and disarmed the injector, it appended a bit to the seeded body stream immediately before the retained rollback check. The CIRCLE rollback assertion failed independently in both versions. In a second mutation, after observing all-stream alias refusal, the fixture appended a bit to the alias buffer immediately before the retained alias-state check. The alias assertion failed in both versions. The scratch logs explicitly record the observed refusal and the version-specific retained assertion failures. Restoring the helper byte-for-byte, rebuilding and rerunning returned the clean harness to passing with baseline-identical output.
+
+These are controlled **test-fixture buffer corruptions**, not mutations of the production CIRCLE writer. They establish sensitivity of the retained seeded rollback and alias assertions to those representative faults in both versions; they do not establish every allocation offset, every stream, or a production CIRCLE writer fault. No production writer, parser or reader was modified. The combined scratch diff SHA-256 is `87f7d7fcf3ba671b6fdf7c1ca19e692b522d1cb4add6e140c91f2f6f49aecb12`; seeded and alias mutant logs hash to `ed8b14855b5224d18a41ee9fdc4bcf7221f0fbed60d8dda5f978d31d60f2fc97` and `25abcfb41e9e263c313b4a0ba02680eaeb86a498ae67393db096e1f6d8afe04c`. Scratch artifacts may disappear.
+
+The registered LINE and CIRCLE CTests were rerun from the existing normal and ASan/UBSan object-vector executables and passed 2/2 in each configuration. Those executables and linked core archives were not rebuilt for this evidence-only follow-up; the object-vector split inputs were older than the executables at the check.

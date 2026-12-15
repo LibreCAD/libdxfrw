@@ -1,0 +1,6 @@
+source: tests/dwg_ac1014_output_external_tests.cpp
+baseline: 25d37e3e752fc0d010e0adc6006a52ce6912e9f6
+prelude: 1
+limit: 2500
+tests/split/dwg_ac1014_output_external_part_00.inc: 2-2190
+tests/split/dwg_ac1014_output_external_part_01.inc: 2191-2804

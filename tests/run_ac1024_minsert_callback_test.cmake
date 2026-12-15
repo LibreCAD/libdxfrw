@@ -1,0 +1,12 @@
+# Recheck the external source at test time as well as at configure time.
+if(NOT EXISTS "${SOURCE}")
+    message(FATAL_ERROR "Missing external AC1024 MINSERT witness")
+endif()
+file(SHA256 "${SOURCE}" source_sha256)
+if(NOT source_sha256 STREQUAL EXPECTED_SHA256)
+    message(FATAL_ERROR "External AC1024 MINSERT witness digest changed")
+endif()
+execute_process(COMMAND "${TEST_EXECUTABLE}" "${SOURCE}" RESULT_VARIABLE result)
+if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "MINSERT callback regression failed: ${result}")
+endif()

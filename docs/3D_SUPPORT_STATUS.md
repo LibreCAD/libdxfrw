@@ -190,9 +190,7 @@ above is recorded as unqualified, not that all route implementations are
 identical. Version-specific support promotion requires an exact class/version
 identity, an independent semantic witness, passing negative/boundary tests,
 and (for consumer-visible display/edit claims) a separate LibreCAD callback
-review. The implementation detail and evidence log are in
-[DWG_DXF_3D_SUPPORT_PLAN.md](../DWG_DXF_3D_SUPPORT_PLAN.md), especially S3,
-S5, S6, and S7.
+review.
 
 Primary layout references: [ODA Open Design Specification for DWG v5.4.1,
 §§20.4.40–20.4.41 and §24](https://www.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf);

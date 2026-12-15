@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "lc3_compat_check.cpp"
+#include "libdwgr.h"
+
+#include <iomanip>
+#include <iostream>
+#include <string>
+
+namespace {
+struct ClassCapture final : LC3CompatCheck {
+    explicit ClassCapture(bool layers) : layersOnly(layers) {}
+    bool layersOnly;
+
+    static void hex(const std::string& value) {
+        std::cout << '\t';
+        for (unsigned char byte : value)
+            std::cout << std::hex << std::setw(2) << std::setfill('0') << int(byte);
+        std::cout << std::dec;
+    }
+
+    void addDwgClassCoverageReport(const DRW_DwgClassCoverageReport& report) override {
+        if (layersOnly)
+            return;
+        std::cout << "status\t" << int(report.m_status) << '\t' << report.m_complete << '\n';
+        for (const auto& entry : report.m_entries) {
+            std::cout << entry.m_streamOrdinal << '\t' << entry.m_classNumber;
+            hex(entry.m_recordName);
+            hex(entry.m_className);
+            hex(entry.m_appName);
+            std::cout << '\t' << entry.m_proxyFlag << '\t' << entry.m_instanceCount
+                      << '\t' << entry.m_wasAProxyFlag << '\t' << entry.m_entityFlagRaw
+                      << '\t' << entry.m_dwgVersion << '\t' << entry.m_maintenanceVersion
+                      << '\t' << int(entry.m_state) << '\n';
+        }
+    }
+
+    void addLayer(const DRW_Layer& entry) override {
+        if (!layersOnly)
+            return;
+        std::cout << entry.handle;
+        hex(entry.name);
+        std::cout << '\t' << entry.flags << '\t' << entry.color << '\t' << entry.color24
+                  << '\t' << unsigned(entry.colorDwgMethod()) << '\t' << entry.plotF
+                  << '\t' << int(entry.lWeight) << '\t' << entry.parentHandle
+                  << '\t' << entry.xrefBlockHandle.ref << '\t' << entry.lTypeH.ref
+                  << '\t' << entry.plotStyleHandle.ref << '\t' << entry.materialHandle.ref
+                  << '\n';
+    }
+};
+}
+
+int main(int argc, char** argv) {
+    const bool layers = argc == 3 && std::string(argv[1]) == "--layers";
+    if (argc != 2 && !layers)
+        return 2;
+    ClassCapture capture(layers);
+    dwgR reader(argv[layers ? 2 : 1]);
+    return reader.read(&capture, false) ? 0 : 1;
+}

@@ -1,0 +1,15 @@
+# Binary-DXF LWPOLYLINE width guard follow-up
+
+The historical `libdxfrw_dxf_binary_group_width_guard` failure was reproduced with a copied Release fixture executable. Its primitive writer-width checks passed, but all seven generated LWPOLYLINE profiles failed the independent scanner's exact-EOF assertion. An independent scratch byte walker identified the same cause in AC1014, AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032: it first read the LWPOLYLINE group 90 as four bytes with value 3 and group 70 as two bytes with value 1, then the old scanner consumed the generated DICTIONARY group 281 as two bytes. The next group became misaligned. A contextual one-byte DICTIONARY/XRECORD scan reached exact EOF in all seven output files. The in-tree binary reader and writer use that contextual byte-width distinction; this is not an independent producer qualification.
+
+The test-owned observer now consumes a single byte for DICTIONARY 280/281 and XRECORD 280–289 while preserving ordinary two-byte group-280 handling elsewhere. It retains the exact LWPOLYLINE values, following LINE and exact-EOF checks, and requires at least one DICTIONARY byte to have been traversed. The shared fixture lexical helper and production parser, reader and writer were not changed. The manifest explicitly marks the two altered observer/test functions as refactored.
+
+The registered fixture test also creates three malformed copies for each version: an extra LWPOLYLINE group-70 byte, a missing group-90 byte and an extra DICTIONARY byte. Each must be rejected by the independent observer. A scratch program copied the exact observer and test lexical helpers, scanned all seven generated profiles and rejected all 21 mutations. These are input-framing controls, not mutations of production serialization or proof for every DXF group.
+
+The original failing log, independent walker source/log and copied scanner source/log have SHA-256 `bfb9441e8ae17c00213a28139b6650ac462e2ec67e7b92cb3db24c6972d89a94`, `0a97066d9ddcf4d8669b040b4a290c7d1e75fd7c4795802fe44637494cedb292`, `94634b4431ec180e17454fc2a6d82ec0ac1e8227c6e0fbab25a1d3240bf6744d`, `8321cab46791f9d983f76632352e722e1919b18ea124737c8cb17047d081f043`, and `bec6753b71c79c56717d3bd6dac3114b1c598a31cbd5e0ac632d0488f2334aa2`. Scratch artifacts may disappear.
+
+The fixture split verifier passed, preserving 1,124 other function bodies with the two changed test functions explicitly refactored.
+
+A separate scratch framing-only control inserted an XRECORD with a one-byte group 280 immediately before the generated EOF in each of the seven files. The observer reached exact EOF; inserting a second value byte made it reject each file. This exercises the additional XRECORD width branch as token framing, not a complete or semantically valid XRECORD object. The control source and log hash to `6d7cca77b8c9d4d315fc92fc1c76aaaa4eac0cf1f7686ee4120b7c5a0a9e696c` and `3186cfc83f54d51f8430b57f4be70acc74d4b85ee5348714f3b074f5063be86b`.
+
+The registered `libdxfrw_dxf_binary_group_width_guard` CTest passed after rebuilding in Release (0.26 s) and ASan/UBSan (2.03 s).

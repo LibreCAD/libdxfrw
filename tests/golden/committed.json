@@ -1,0 +1,2260 @@
+{
+ "__writer_controls__": {
+  "rewrite-2000": {
+   "rc": 0,
+   "sha": "7c944b447c9ca6d3e5757e2b"
+  },
+  "rewrite-2004": {
+   "rc": 0,
+   "sha": "234577186f1c9154ba735417"
+  },
+  "rewrite-2007": {
+   "rc": 0,
+   "sha": "40fe16271773b4af91683399"
+  },
+  "rewrite-2010": {
+   "rc": 0,
+   "sha": "08ac009e7830de33b6c98162"
+  },
+  "rewrite-2013": {
+   "rc": 0,
+   "sha": "58fb8842c61e481b5d3b86f6"
+  },
+  "rewrite-2018": {
+   "rc": 0,
+   "sha": "8dc83aac60966423f7737bf5"
+  }
+ },
+ "dwg/generated-dictionary-zero-ac1015.dwg": {
+  "-R12": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "889736c3e57e925537d05f79",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "889736c3e57e925537d05f79",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "ff99639605aca2a8109d78b5",
+   "rc": 1
+  },
+  "default": {
+   "diag": "889736c3e57e925537d05f79",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "889736c3e57e925537d05f79",
+   "rc": 1
+  }
+ },
+ "dwg/large_radial.dwg": {
+  "-R12": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "022062a3417e2508fcd52b4d",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "4a12071bc38e279be2b313f4",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "4a12071bc38e279be2b313f4",
+   "rc": 1
+  },
+  "default": {
+   "diag": "4a12071bc38e279be2b313f4",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "4a12071bc38e279be2b313f4",
+   "rc": 1
+  }
+ },
+ "dwg/librecad-layer-flags-ac1012.dwg": {
+  "-R12": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "default": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "890281311f876a53e07bf84b",
+   "rc": 1
+  }
+ },
+ "dwg/librecad-layer-flags-ac1014.dwg": {
+  "-R12": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "a6de7b9c870bfd98ff7087d6",
+   "rc": 1
+  },
+  "default": {
+   "diag": "9a3cf9bc8010a5f765b17359",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "9a3cf9bc8010a5f765b17359",
+   "rc": 1
+  }
+ },
+ "dwg/librecad_ordinary_enc_AC1021.dwg": {
+  "-R12": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "default": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "8855e654f1771c3465639161",
+   "rc": 1
+  }
+ },
+ "dwg/mpolygon_solid.dwg": {
+  "-R12": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "c24ea55b6e43b1add52a1a31",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "7d0876df360e32b8ef25233a",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "7d0876df360e32b8ef25233a",
+   "rc": 1
+  },
+  "default": {
+   "diag": "7d0876df360e32b8ef25233a",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "7d0876df360e32b8ef25233a",
+   "rc": 1
+  }
+ },
+ "dwg/ordinary_enc_AC1015.dwg": {
+  "-R12": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "default": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "6d93496b69224c0d9baa1c73",
+   "rc": 1
+  }
+ },
+ "dwg/ordinary_enc_AC1018.dwg": {
+  "-R12": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "default": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "5df373144690fe23a2e860b1",
+   "rc": 1
+  }
+ },
+ "dwg/ordinary_enc_AC1021.dwg": {
+  "-R12": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "default": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "f39ca1947ed26892f8b11dbd",
+   "rc": 1
+  }
+ },
+ "dwg/ordinary_enc_AC1027.dwg": {
+  "-R12": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "default": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "570470895d596b07bc848a5d",
+   "rc": 1
+  }
+ },
+ "dwg/ordinary_enc_ac1027_ansi932.dwg": {
+  "-R12": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "default": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "4501ab42e791c050df462b4e",
+   "rc": 1
+  }
+ },
+ "dwg/rtext_arctext.dwg": {
+  "-R12": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "4e968fd0409100db4cb9feef",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "67076eb65aae0ee105b8b02d",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "67076eb65aae0ee105b8b02d",
+   "rc": 1
+  },
+  "default": {
+   "diag": "67076eb65aae0ee105b8b02d",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "67076eb65aae0ee105b8b02d",
+   "rc": 1
+  }
+ },
+ "dxf/ac1015_2d_polyline_ocs_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "8dc0dd4bcbafb1d0cd686412"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "695de2bdf7ec03d7b39c26fa"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "5a5f04bb4183f2ac3292b009"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "612a92798c25db52fc79235f"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "5b995f3867c9e741d9d29c8e"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "23605baaf9f8b571bef02bfc"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "769c862a6b45e179a05c2971"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "4f7a38664f108cce85a7a6b5"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "c07bd7bb58f4594db7a7e360"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "6039206d56f191fc6641213b"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "eeae29473f8c891274f3f466"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "a1e4a170bb7148d0e04e0300"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "01ab966335f31f14514177a3"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "e50d19fa5f89aac7133ba71b"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "4c52a11a10601ea9be65df97"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "2f3d19da33a8ced14cdf76fd"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "9fc09ea98dfecc624748dec7"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "57b6a4ba1c2d2c60c00ac0e4"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "8dc0dd4bcbafb1d0cd686412"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "695de2bdf7ec03d7b39c26fa"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "5a5f04bb4183f2ac3292b009"
+  }
+ },
+ "dxf/ac1015_3dface_freecad_control.dxf": {
+  "-R12": {
+   "rc": 0,
+   "sha": "aeaed994c2ffd0891948b356"
+  },
+  "-R12-b": {
+   "rc": 0,
+   "sha": "0e800574c1f9be0effd002fc"
+  },
+  "-R12-rt": {
+   "rc": 0,
+   "sha": "0b20b98e42b619ba3a536abf"
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "0ff5b24ad2322b21de671e18"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "ec943d2b6a7a177e6aa97024"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "053be0149aa23b2b7e404f15"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "31b68b82abd0d38626b382c8"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "684dd764a868775e30f6b438"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "f00c318ce9df5fb55cfcec59"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "839725235356b15e55c505df"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "831b5f2777e40d884688a654"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "f5566ef2e56e8598aa0eccc8"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "32fd2dae2a9ebc19f32c6a03"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "093b707968e03a9ddb4c83c2"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "671afd8ae50eebaf2342e491"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "27a369d8419a2636fdaf11cb"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "94065ad5b66110f41fbec9ea"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "f19de8952c489b4c6fa8e36b"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "65fe93f540ada52ca97e60f0"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "d9c52e1688668291ef912f3a"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "2a602ce6d894176da8a8e9a1"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "0ff5b24ad2322b21de671e18"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "ec943d2b6a7a177e6aa97024"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "053be0149aa23b2b7e404f15"
+  }
+ },
+ "dxf/ac1015_ellipse_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "75bfe7a874ef6b10765074a9"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "7e48f07d0f304c4cecce9114"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "402f84d99a15be95ddbd07dc"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "aca4757ec233a3f05dc23ea1"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "442b11a2745a5bda8eed55e0"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "fbd8d126cd80fbf145466970"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "5af2b0e91d58baa5735106af"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "ca50b03963c160d1025d8df4"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "1b67f6b158c4719d967ce6c3"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "2b8d793375a35c187c87795d"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "042254e22c154e578cdb3d6e"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "4dd082d1bb3e8035ad766ced"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "24126651550864a1e993a27a"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "36a54d442dd60899e32915e9"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "0363212a25f055382b921be5"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "d1211f9f7b6831b2b34cb5f2"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "0a7cf8ab6c09600c5ae5801b"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "f5c5ec2fd2c6a64fac5d4edb"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "75bfe7a874ef6b10765074a9"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "7e48f07d0f304c4cecce9114"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "402f84d99a15be95ddbd07dc"
+  }
+ },
+ "dxf/ac1015_helix_freecad_control.dxf": {
+  "-R12": {
+   "diag": "f23bd376723ef63b5b9e72ac",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "f23bd376723ef63b5b9e72ac",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "133787d47648ce09aa65c67b"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "e145cff49687d6441ea0cca3"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "3e7ee10b345bc3a994fee2ed"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "494a1d20a9f4a99362a957a2"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "55aa03db16430b2f9ab0ce96"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "ff7e5c40306b954a8952bee8"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "a254d788f1637344799ea058"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "e86af9e0d04e9a4147dcd24f"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "96b5c0b29915bbfc46b83723"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "0cf59b66f37ff495941bedd5"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "6bc7b4758e7ab825a770ef78"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "8954962ddcb0b423c225930f"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "68e21b4e295d6eea936b106d"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "4daa67ee7d220b7a79ab6753"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "d5a2c7c1baa464f7c0fdf90d"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "bc6aeaaebe637d39d4a2ef37"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "9768c920991fde25dd0b87fe"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "c228a63a285385dee23ed9f1"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "133787d47648ce09aa65c67b"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "e145cff49687d6441ea0cca3"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "3e7ee10b345bc3a994fee2ed"
+  }
+ },
+ "dxf/ac1015_insert_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "55b05104fad7561e86270aff"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "5727e878d5e4a6ac3c82b6ab"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "1f0e7efde53e0087a1a7717a"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "e064d86c953595cf85c2b756"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "832ea77fcc85dbfe3c236425"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "47b3aeea21986c9994362fe3"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "130bf67c30076d06fdf83158"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "c5af301ffb1d1ad0ff1e0872"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "3fa9c50ce73ad44646b0f82f"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "4851d7c308243e0688d57510"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "a7219e5dc2193ac64815a563"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "374dd8f2153fbbcbfc1afaf5"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "54ab76ad03ce4b5f33621d88"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "481917604515030c20e09766"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "87d8aa0e2e381e2b96ae8d0c"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "3d53cf19a2a370009ff2b8e7"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "76e948db756f0f0a4ca2ebf3"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "3303b5a9c411cceb7675c4e4"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "55b05104fad7561e86270aff"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "5727e878d5e4a6ac3c82b6ab"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "1f0e7efde53e0087a1a7717a"
+  }
+ },
+ "dxf/ac1015_lwpolyline_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "35564856528300d55f8b168a"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "4212cba0be72b755e1cba1b6"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "ecd5c5672f23d3c5c77c8217"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "29a8a97c3771639834033c02"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "57e1a70612e5ed1abcefe7d7"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "cffa0c5b7fced29ed4fb3121"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "1fa5ca0c8064298242ca4482"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "58aacd664447f205769eb55b"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "e0ddea6c43470941d1e8d883"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "3e23ac0a75c6ba939f0aa7df"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "b102e4e9096910c3e5e1a221"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "d0135d2c54e5638d77e5b2a0"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "855070ef432602e3aa0bb822"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "03a5c4596c5543d5b0a95f9c"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "43767566fe2c681e0676b133"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "4b475a6d69c25a52b925a0b3"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "5d1400b696b1f29e60fb8a6e"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "e8b89c93d5201a7c90d62ca0"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "35564856528300d55f8b168a"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "4212cba0be72b755e1cba1b6"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "ecd5c5672f23d3c5c77c8217"
+  }
+ },
+ "dxf/ac1015_minsert_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "43a7016e2f5ec5d14e982f04"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "e42b016a8d2418c5efaee372"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "a5808382fbf8b670d1e85661"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "df91b317f5c2daea1294683e"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "137ba4902eb2535ca73c973c"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "754285c3aa132a67d5f166cf"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "737e1f233f180246f8b8856c"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "9fc37e9dc8e164f305263c0f"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "0eb4221de534fcf2e3acd44b"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "1442e4df26f9c7b152e7658e"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "73576045f63cf28673f8083f"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "7a2caa7bbba6d15eda70cdb0"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "895f2e8629d69c384a8b6ccf"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "a7e567b7dfa4301b07df025d"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "dfb23be9bbe4100e1de4dc8b"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "acb717b2719540cd6c69fb3a"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "bddf33496000a79aa0a17b24"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "04e6492a12db4e3836e29d15"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "43a7016e2f5ec5d14e982f04"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "e42b016a8d2418c5efaee372"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "a5808382fbf8b670d1e85661"
+  }
+ },
+ "dxf/ac1015_nonplanar_spline_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "64816c9a932c8bd8b72a6f0e"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "db368f1e74208d9f52503c0c"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "c423cf687b9ec0b598277269"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "879a7e3b550649434b0ade86"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "f18297bca557e0e4eee6a2d2"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "c48bacae952d16d5ff875c7b"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "8bf7f9b5367a108ca89338eb"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "ec90a88d9594bc69ac8efcf8"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "c46ce80f93407b4dedefd24e"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "246e3fb67e99019a64482317"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "85ca4256f52410353874213d"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "d5af334d7b8c195aca70d1c7"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "c47dae400ab14e3258186704"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "5349eae29098f97947124b0d"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "e1e8b08daa3703285c5ecf69"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "2f4a17876aec7045e1f99e1f"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "9d496d75ef67bb580590010e"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "ae4ea8cd26f7db5548496ea9"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "64816c9a932c8bd8b72a6f0e"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "db368f1e74208d9f52503c0c"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "c423cf687b9ec0b598277269"
+  }
+ },
+ "dxf/ac1015_solid_freecad_control.dxf": {
+  "-R12": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "55b2ba3113870633b61ec37c",
+   "rc": 1
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "689b2a6f8265c6c52cc10b7b"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "d611c6a0d90ca8ef4c5d7d4d"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "a116cf6fc2e37b92257b964c"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "90d102f5b10b79503c01bd13"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "dfbad3fa2cbad6cb0390788a"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "4a2a0874b04bf72ed36e08bc"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "a890288f9a6a978b6c3eba36"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "6f7a78dfa0306c748e5856e2"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "ea7f716009389ccc2bed3c8e"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "047b781871b8d06a7015cae8"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "0775b4a478407c40136f9be4"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "c73375eb1cd41a02933ead47"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "3f4e64271fb116141756e5b5"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "4c4fdeaefcab654987289ce2"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "0cb563768ef8b105ade004f6"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "12328fc7c67d27dac20418cd"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "eb80812e8bd66ddcfb61d26f"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "2b16144ba0f07da2429dc659"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "689b2a6f8265c6c52cc10b7b"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "d611c6a0d90ca8ef4c5d7d4d"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "a116cf6fc2e37b92257b964c"
+  }
+ },
+ "dxf/big5_hkscs.dxf": {
+  "-R12": {
+   "rc": 0,
+   "sha": "471b7653f08de499378cdbc1"
+  },
+  "-R12-b": {
+   "rc": 0,
+   "sha": "47430e7c94c005bf2c1100d3"
+  },
+  "-R12-rt": {
+   "rc": 0,
+   "sha": "b4e842fac68a53fff588266c"
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "fc29302192f660fa9bd5eb58"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "9d9a39164a32b02c12fb0e11"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "3ce2511012b77c8406416861"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "4617b864e9871079ab5f7097"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "a869c2ae5dcdd24c8239f2b5"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "8d472c16859b4ea387b68724"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "fa403fb3aad4d47921eca912"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "2ae2a070e627e23f9fb3064e"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "088a00b7a05e202ae2e54071"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "18efe289b13426c10a366450"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "8dc163b50a345d8777e118e9"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "9b711683405f4d70a6330704"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "64455a191f713d50f96bc254"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "6af1ec4a611b4bd9eb7b3daa"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "6cdff9557d4358d81471ec72"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "16a9033519dc5cbbdc2fc877"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "571fe988f088d0589b57e775"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "f22d606cac8f8025eb88b3a5"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "471b7653f08de499378cdbc1"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "47430e7c94c005bf2c1100d3"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "b4e842fac68a53fff588266c"
+  }
+ },
+ "dxf/big5_traditional.dxf": {
+  "-R12": {
+   "rc": 0,
+   "sha": "fdcf6e3f00e7fa6596ef787b"
+  },
+  "-R12-b": {
+   "rc": 0,
+   "sha": "54a3a8b8d7dfb5b459716bf8"
+  },
+  "-R12-rt": {
+   "rc": 0,
+   "sha": "592836f1cbd4641b860b5b44"
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "74cd6dd607530b43c4f4b388"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "0b9a407e80cf8db1177b8e05"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "c271b683d56c230791bcbfdc"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "ff4a8bc0b01c85a65af5bbb9"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "b9d72cbe8c0b6d2ffd014e2f"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "dbb0a59ac5eeded4e5f524a8"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "8e29be4079fa9d0a1e3324b8"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "f962b2331f7e1c6ac6836767"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "a15f32a7d39b20ef5268f36e"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "86f859c8466dbf7d1646225b"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "adb5b0d2bb64726dddcdb0a9"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "3ddbaff07463694ef7c4dd1f"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "bf99de5036e9978cfd1d7a5c"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "1ed624e31050b26977299f05"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "c0987a77ab58c092be0a98ba"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "ed2d355be3b9a4328ff05ecc"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "2e7345620d0022c532b2171f"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "3199c0571405541b4912ebcc"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "fdcf6e3f00e7fa6596ef787b"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "54a3a8b8d7dfb5b459716bf8"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "592836f1cbd4641b860b5b44"
+  }
+ },
+ "dxf/block_record_preview_r2007.dxf": {
+  "-R12": {
+   "rc": 0,
+   "sha": "553cf47a437cb656cd88680e"
+  },
+  "-R12-b": {
+   "rc": 0,
+   "sha": "1070d0c98c56f2773c618127"
+  },
+  "-R12-rt": {
+   "rc": 0,
+   "sha": "70758267ad55d0fc99b6ccfa"
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "af970fe2818b53d32ab42c05"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "eb44173219e95cd1a039d7cb"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "51f8de82042710ab9f08c6d9"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "a715f32e28b7bd69199149e8"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "f8c8c565206b311338a06b87"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "dc693e0cc3f416e2041f8d31"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "0cd5c93e4d4dff426bcdcb19"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "0526ce209f7e4c1a19e67c6d"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "c2c40e8a4fcbd676954e4bf5"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "377d769f734f2b5fbf5c2a50"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "2b957eacbad028683bac24c5"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "d5c1842041eb19393039e849"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "cb5b1dad489e4b8a66596c9a"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "3cd721e2d223254ed9991ecd"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "7939370e66d008ea856ac3a6"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "6f3909ed48634400383ffaef"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "d15db5d936c204dde08f7aa9"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "dedf4bf1194f1d1adaf53464"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "0cd5c93e4d4dff426bcdcb19"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "0526ce209f7e4c1a19e67c6d"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "c2c40e8a4fcbd676954e4bf5"
+  }
+ },
+ "dxf/classes_raw_entity_r2007.dxf": {
+  "-R12": {
+   "diag": "b9e98dbed4dfb6bdc25048ba",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "b9e98dbed4dfb6bdc25048ba",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "2f9f70563c263b32c90482c2",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "2f9f70563c263b32c90482c2",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "0e2824ff17af8f038a01bdaf",
+   "rc": 1
+  },
+  "default": {
+   "diag": "2f9f70563c263b32c90482c2",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "2f9f70563c263b32c90482c2",
+   "rc": 1
+  }
+ },
+ "dxf/eed_binary_r2007.dxf": {
+  "-R12": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "default": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "d492ce430bbbc17837386a3d",
+   "rc": 1
+  }
+ },
+ "dxf/raw_control_groups_r2007.dxf": {
+  "-R12": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-R12-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2000": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2000-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2004": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2004-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2007": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2007-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2010": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2010-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2013": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2013-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2018": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "-v2018-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "default": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  },
+  "default-b": {
+   "diag": "48ed5b4c0f4e3cb9ddca8c37",
+   "rc": 1
+  }
+ },
+ "dxf/uhc_korean.dxf": {
+  "-R12": {
+   "rc": 0,
+   "sha": "d17b8020edf882a32b77adb0"
+  },
+  "-R12-b": {
+   "rc": 0,
+   "sha": "60a74ec6db96e0b6ccddab6d"
+  },
+  "-R12-rt": {
+   "rc": 0,
+   "sha": "fc7d5715d149a13d240969e0"
+  },
+  "-v2000": {
+   "rc": 0,
+   "sha": "331961b58a3591166942b7ec"
+  },
+  "-v2000-b": {
+   "rc": 0,
+   "sha": "3cd8b3f0017332e51f9c6555"
+  },
+  "-v2000-rt": {
+   "rc": 0,
+   "sha": "e7004b03e45e94b2e6457934"
+  },
+  "-v2004": {
+   "rc": 0,
+   "sha": "0628d68b9ab3c23b3a4d8d91"
+  },
+  "-v2004-b": {
+   "rc": 0,
+   "sha": "562548d13bbc805f9b7f7c70"
+  },
+  "-v2004-rt": {
+   "rc": 0,
+   "sha": "6f468cc746e121fb15766935"
+  },
+  "-v2007": {
+   "rc": 0,
+   "sha": "99ffcec5fe548f861ff687fb"
+  },
+  "-v2007-b": {
+   "rc": 0,
+   "sha": "2beb9b5895c23ad07d592a36"
+  },
+  "-v2007-rt": {
+   "rc": 0,
+   "sha": "fc17875c0a243bd37a8c426d"
+  },
+  "-v2010": {
+   "rc": 0,
+   "sha": "91f3231804d3321d69fa1fce"
+  },
+  "-v2010-b": {
+   "rc": 0,
+   "sha": "03ffbdb4e6f1778644661467"
+  },
+  "-v2010-rt": {
+   "rc": 0,
+   "sha": "ff24d05f1394d3f263778173"
+  },
+  "-v2013": {
+   "rc": 0,
+   "sha": "c42194a8dbe6ff86a2959669"
+  },
+  "-v2013-b": {
+   "rc": 0,
+   "sha": "8117b9e2ea0de09cef8650ba"
+  },
+  "-v2013-rt": {
+   "rc": 0,
+   "sha": "6a11f257ff63bd1dbc8f6db6"
+  },
+  "-v2018": {
+   "rc": 0,
+   "sha": "38755afb80d961ea6b5c26a2"
+  },
+  "-v2018-b": {
+   "rc": 0,
+   "sha": "0760b740b61166a70fe1d254"
+  },
+  "-v2018-rt": {
+   "rc": 0,
+   "sha": "604f492f4a62e0daba946b2a"
+  },
+  "default": {
+   "rc": 0,
+   "sha": "d17b8020edf882a32b77adb0"
+  },
+  "default-b": {
+   "rc": 0,
+   "sha": "60a74ec6db96e0b6ccddab6d"
+  },
+  "default-rt": {
+   "rc": 0,
+   "sha": "fc7d5715d149a13d240969e0"
+  }
+ }
+}

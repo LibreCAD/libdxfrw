@@ -16,12 +16,16 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <string_view>
+#include <string>
 #include "dwgwriter18.h"
+#include "dwgtemplate.h"
 #include "drw_reserve.h"
+#include "dwg_header_time.h"
+#include "../drw_datastorage.h"
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include "dwgwriterlayoutvalidation.h"
+#include "dwgwriter_helpers.h"
 
 // XOR key for the 0x6C-byte encrypted variable header (file offset 0x80).
 // Matches DRW_magicNum18 in dwgreader18.h — kept local to avoid including
@@ -81,12 +85,17 @@ using R2004PhysicalPageReceipt =
     dwgWriterLayoutValidation::R2004PhysicalPage;
 using R2004LayoutReceipt = dwgWriterLayoutValidation::R2004LayoutReceipt;
 
+bool dwgWriter18::writeFileHeaderStub() {
+    std::uint16_t measurement = 0;
+    return dwgTemplate::headerMeasurement(m_header, measurement);
+}
+
 constexpr std::uint32_t kR2004DefaultDataPageSize = 0x7400;
 constexpr std::uint32_t kR2004AppInfoPageSize = 0x80;
 constexpr std::size_t kR2004FileHeaderSize = 0x100;
 constexpr std::uint64_t kR2004PageAlignment = 0x20;
 
-constexpr std::array<std::string_view, 17> kR2004SectionMapOrder = {
+constexpr std::array<const char*, 17> kR2004SectionMapOrder = {
     "AcDb:Security",
     "AcDb:FileDepList",
     "AcDb:AcDsPrototype_1b",
@@ -106,7 +115,7 @@ constexpr std::array<std::string_view, 17> kR2004SectionMapOrder = {
     "AcDb:Signature",
 };
 
-constexpr std::array<std::string_view, 17> kR2004StreamOrder = {
+constexpr std::array<const char*, 17> kR2004StreamOrder = {
     "AcDb:SummaryInfo",
     "AcDb:Preview",
     "AcDb:VBAProject",
@@ -125,16 +134,6 @@ constexpr std::array<std::string_view, 17> kR2004StreamOrder = {
     "AcDb:Header",
     "AcDb:Signature",
 };
-
-template <std::size_t N>
-std::size_t sectionOrderRank(
-        std::string_view name,
-        const std::array<std::string_view, N>& order) {
-    const auto it = std::find(order.cbegin(), order.cend(), name);
-    return it == order.cend()
-        ? order.size()
-        : static_cast<std::size_t>(it - order.cbegin());
-}
 
 static std::uint32_t dataPageSizeFor(const std::string& name) {
     // ODA's R2004 section table assigns AppInfo its compact 0x80-byte pages;
@@ -145,18 +144,6 @@ static std::uint32_t dataPageSizeFor(const std::string& name) {
 
 static bool validR2004SectionEncoding(std::uint64_t encoding) {
     return encoding == 1 || encoding == 2;
-}
-
-static std::uint16_t headerMeasurement(const DRW_Header* header) {
-    if (header == nullptr)
-        return 0;
-    auto it = header->vars.find("MEASUREMENT");
-    if (it == header->vars.end())
-        it = header->vars.find("$MEASUREMENT");
-    if (it == header->vars.end() || it->second == nullptr
-        || it->second->type() != DRW_Variant::INTEGER)
-        return 0;
-    return static_cast<std::uint16_t>(it->second->i_val() & 1);
 }
 
 static void alignSectionPage(std::vector<std::uint8_t>& page) {
@@ -191,10 +178,9 @@ static std::uint32_t litLen18Bytes(std::uint32_t n) {
 }
 
 // Compress a system section as an R2004-LZ77 *literal-only* stream: one initial
-// literal run covering the whole input, no back-references. The decompressor's
-// output window fills on that run, so its opcode loop never executes and no
-// terminator is needed (matches dwgCompressor::decompress18 and libreDWG's
-// decompress_R2004_section, which both loop while output < decompSize).
+// literal run followed by the required 0x11 end-of-stream opcode (ODA 4.7).
+// Existing tolerant readers may stop once their output window is full, but
+// other readers consume the terminating opcode before accepting the page.
 // Conformant readers UNCONDITIONALLY decompress the Section/Data Page Map
 // (libreDWG decode.c:1453); a store-mode page (compType 1) therefore decoded to
 // garbage -> wrong section addresses -> every R2004+ file libdxfrw wrote was
@@ -202,9 +188,10 @@ static std::uint32_t litLen18Bytes(std::uint32_t n) {
 static std::vector<std::uint8_t> compressSysSection(const std::uint8_t* data,
                                                     std::uint32_t n) {
     std::vector<std::uint8_t> out;
-    out.reserve(n + 6);
+    out.reserve(n + 7);
     putLitLen18(out, n);
     out.insert(out.end(), data, data + n);
+    out.push_back(0x11u);
     return out;
 }
 
@@ -353,42 +340,13 @@ static std::uint16_t auxHeaderRawVersion(DRW::Version version) {
     }
 }
 
-static double headerDoubleVar(const DRW_Header *header, const std::string& key) {
-    if (header == nullptr)
-        return 0.0;
-    auto it = header->vars.find(key);
-    if (it == header->vars.end() || it->second == nullptr
-        || it->second->type() != DRW_Variant::DOUBLE) {
-        return 0.0;
-    }
-    return it->second->d_val();
-}
-
-static void splitAuxDate(double stored, std::int32_t& day, std::int32_t& msec) {
-    // Canonical DWG aux-header date encoding: `stored` is julianDay + msec/86_400_000.
-    constexpr double kMsecPerDay = 86400000.0;
-    const double dayFloor = std::floor(stored);
-    day = static_cast<std::int32_t>(dayFloor);
-    const double frac = stored - dayFloor;
-    msec = static_cast<std::int32_t>(std::lround(frac * kMsecPerDay));
-    if (msec >= static_cast<std::int32_t>(kMsecPerDay)) {
-        day += 1;
-        msec = 0;
-    }
-}
-
-static void putAuxDate(std::vector<std::uint8_t>& v, double stored) {
-    std::int32_t day = 0;
-    std::int32_t msec = 0;
-    splitAuxDate(stored, day, msec);
-    putRL(v, static_cast<std::uint32_t>(day));
-    putRL(v, static_cast<std::uint32_t>(msec));
-}
-
 static std::vector<std::uint8_t> buildAuxHeaderContent(DRW::Version version,
                                                  const DRW_Header *header) {
     std::vector<std::uint8_t> v;
     const std::uint16_t rawVersion = auxHeaderRawVersion(version);
+    // New AC1027 drawings use the source-witnessed maintenance release 8.
+    // Keep the redundant AuxHeader copies consistent with file-header 0x0b.
+    const std::uint16_t maintenance = version == DRW::AC1027 ? 8u : 0u;
     if (rawVersion == 0)
         return v;
 
@@ -396,16 +354,16 @@ static std::vector<std::uint8_t> buildAuxHeaderContent(DRW::Version version,
     v.push_back(0x77);
     v.push_back(0x01);
     putRS(v, rawVersion);
-    putRS(v, 0);                       // maintenance version
+    putRS(v, maintenance);             // maintenance release version
     putRL(v, 1);                       // number of saves
     putRL(v, static_cast<std::uint32_t>(-1));
     putRS(v, 1);                       // saves part 1
     putRS(v, 0);                       // saves part 2
     putRL(v, 0);
     putRS(v, rawVersion);
-    putRS(v, 0);
+    putRS(v, maintenance);
     putRS(v, rawVersion);
-    putRS(v, 0);
+    putRS(v, maintenance);
     putRS(v, 0x0005);
     putRS(v, 0x0893);
     putRS(v, 0x0005);
@@ -415,8 +373,11 @@ static std::vector<std::uint8_t> buildAuxHeaderContent(DRW::Version version,
     for (int i = 0; i < 5; ++i)
         putRL(v, 0);
 
-    putAuxDate(v, headerDoubleVar(header, "TDCREATE"));
-    putAuxDate(v, headerDoubleVar(header, "TDUPDATE"));
+    if (!drw_detail::putAuxDate(
+            v, drw_detail::headerDoubleVar(header, "TDCREATE"), putRL)
+        || !drw_detail::putAuxDate(
+            v, drw_detail::headerDoubleVar(header, "TDUPDATE"), putRL))
+        return {};
 
     const std::uint32_t handSeed = header ? header->getHandSeed() : 0;
     putRL(v, handSeed <= 0x7fffffffu ? handSeed : static_cast<std::uint32_t>(-1));
@@ -449,13 +410,18 @@ static std::vector<std::uint8_t> buildAuxHeaderContent(DRW::Version version,
 static std::vector<std::uint8_t> buildFileHeader(std::uint64_t secPageMapAddr,
                                            std::uint32_t secMapId,
                                            std::uint64_t lastPageEndAddr,
+                                           std::uint64_t secondHeaderAddr,
                                            std::uint32_t numPages,
                                            const char* verStr,
                                            std::uint16_t codePage) {
     std::vector<std::uint8_t> hdr(kR2004FileHeaderSize, 0);
 
     std::memcpy(hdr.data(), verStr, 6);
-    // Byte 11: maintenance version = 0 (already 0).
+    // Byte 11 is the format maintenance release, distinct from the
+    // application-maintenance value at byte 18. AC1027 release 8 matches
+    // the bounded source profile and the redundant AuxHeader copies.
+    if (std::strcmp(verStr, "AC1027") == 0)
+        hdr[11] = 8;
     // Byte 12: 0x00 (already 0).
     // Bytes 13-16: preview image position = 0 (no preview).
     // Bytes 17-18: app version / maintenance = 0. R2013 files use an
@@ -499,7 +465,7 @@ static std::vector<std::uint8_t> buildFileHeader(std::uint64_t secPageMapAddr,
     vrl(36, 1);  // unknown long (1)
     vrl(40, numPages);  // last section page Id = last page in Section Page Map
     vrll(44, lastPageEndAddr - 0x100);  // last section page end addr (relative: - 0x100)
-    vrll(52, 0);         // start of second header = 0
+    vrll(52, secondHeaderAddr);
     vrl(60, 0);          // @0x3c numgaps = 0
     // @0x40 numsections: libreDWG checks (pages-in-map == numgaps + numsections);
     // with no gaps this is the TOTAL page count (data pages + DSM + SPM), == numPages.
@@ -535,8 +501,23 @@ static std::vector<std::uint8_t> buildFileHeader(std::uint64_t secPageMapAddr,
 // --- dwgWriter18::objectBaseOffset -------------------------------------------
 
 bool dwgWriter18::writeDwgObjects() {
+    if (m_dwgTableRecordsComplete)
+        return true;
+    // The base writer checkpoints after this prefix. Roll back the prefix as
+    // well if it fails or unwinds, and never append it twice on a retry.
+    if (m_buf.bitPos() != 0u)
+        return false;
+    struct PrefixGuard {
+        dwgBufferW& buffer;
+        std::size_t start;
+        bool committed{false};
+        ~PrefixGuard() { if (!committed) buffer.truncate(start); }
+    } guard{m_buf, m_buf.size()};
     m_buf.putRawLong32(0x0dca);
-    return dwgWriter15::writeDwgObjects();
+    if (!dwgWriter15::writeDwgObjects())
+        return false;
+    guard.committed = true;
+    return true;
 }
 
 bool dwgWriter18::objectBaseOffset(std::uint32_t& offset) const {
@@ -555,12 +536,13 @@ bool dwgWriter18::objectBaseOffset(std::uint32_t& offset) const {
 }
 
 bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
+    if (defaultDwgMaterialGraphActive()) { latchDefaultDwgMaterialConflict(); return false; }
     // Data-section payloads are encoded for their source DWG version. There
     // is no typed converter for either opaque section, so accepting a
     // mismatched (or unknown) source version would create invalid replay.
     const bool supportedName = section.m_name == "AcDb:AcDsPrototype_1b"
         || section.m_name == "AcDb:VBAProject";
-    const bool standardName = sectionOrderRank(
+    const bool standardName = drw_detail::sectionOrderRank(
         section.m_name, kR2004SectionMapOrder) < kR2004SectionMapOrder.size();
     const bool opaqueName = !section.m_name.empty() && !standardName;
     const bool prototypeAllowed = section.m_name == "AcDb:AcDsPrototype_1b"
@@ -574,12 +556,25 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
     if ((section.m_encoding != 1 && section.m_encoding != 2
          && section.m_encoding != 4)
         || section.m_encrypted != 0
+        || section.m_data.size() > dwgSafety::MaxBufferSize
         || section.m_maxSize > dwgSafety::MaxBufferSize
         || (section.m_maxSize != 0
             && section.m_maxSize > dwgSafety::MaxPageCap))
         return false;
     if (section.m_data.size() > UINT32_MAX)
         return false;
+    if (section.m_name == "AcDb:AcDsPrototype_1b"
+        && !section.m_data.empty()) {
+        try {
+            const DRW_DataStorageSection parsed =
+                DRW_parseDataStorage(section.m_data, m_version, false);
+            if (parsed.parseFailed || !parsed.structurallyValid
+                || !parsed.replayAllowed)
+                return false;
+        } catch (...) {
+            return false;
+        }
+    }
     for (const DRW_RawDwgSection& existing : m_rawDwgSections) {
         if (existing.m_name == section.m_name)
             return false;
@@ -605,7 +600,7 @@ bool dwgWriter18::writeDwgClasses() {
     m_buf.putBitShort(maxDwgClassNumber());
     m_buf.putRawChar8(0);  // rc1
     m_buf.putRawChar8(0);  // rc2
-    m_buf.putBit(0);       // flag
+    m_buf.putBit(1);       // ODA 10.2: CLASSES header flag is true
 
     if (!emitDwgClassDefinitions(
             [this](const DwgClassDefinition& definition) {
@@ -681,6 +676,30 @@ std::vector<std::uint8_t> dwgWriter18::buildAppInfoContent(DRW::Version version)
 
 bool dwgWriter18::finalize() {
     if (objectWriteFailed() || m_stream == nullptr || !m_stream->good())
+        return false;
+
+    DRW_DataStorageSection parsedDataStorage;
+    const DRW_DataStorageSection* dataStorage = nullptr;
+    const std::uint8_t* dataStorageBytes = nullptr;
+    std::size_t dataStorageByteLength = 0;
+    for (const DRW_RawDwgSection& section : m_rawDwgSections) {
+        if (section.m_name != "AcDb:AcDsPrototype_1b")
+            continue;
+        if (!section.m_data.empty()) {
+            try {
+                parsedDataStorage = DRW_parseDataStorage(
+                    section.m_data, section.m_version, false);
+            } catch (...) {
+                return false;
+            }
+            dataStorage = &parsedDataStorage;
+            dataStorageBytes = section.m_data.data();
+            dataStorageByteLength = section.m_data.size();
+        }
+        break;
+    }
+    if (!validatePendingModelerDataStorageReplay(
+            dataStorage, dataStorageBytes, dataStorageByteLength))
         return false;
 
     // Extract section ranges from the inherited m_buf accumulator.
@@ -823,6 +842,8 @@ bool dwgWriter18::finalize() {
     const std::vector<std::uint8_t> auxHeaderData =
         (m_version >= DRW::AC1018) ? buildAuxHeaderContent(m_version, m_header)
                                    : std::vector<std::uint8_t>();
+    if (m_version >= DRW::AC1018 && auxHeaderData.empty())
+        return false;
     const bool hasAuxHeader = !auxHeaderData.empty();
 
     if (hasAuxHeader) {
@@ -843,18 +864,15 @@ bool dwgWriter18::finalize() {
             return false;
     }
 
-    // R2007+ requires the Template section. It carries MEASUREMENT, which is
+    // R2004+ requires the Template section. It carries MEASUREMENT, which is
     // intentionally absent from AcDb:Header.
-    if (m_version >= DRW::AC1021) {
-        const std::uint16_t measurement = headerMeasurement(m_header);
-        const std::uint8_t templateData[] = {
-            1, 0,
-            0, 0,
-            static_cast<std::uint8_t>(measurement & 0xffu),
-            static_cast<std::uint8_t>(measurement >> 8),
-        };
-        if (!appendDataSection("AcDb:Template", templateData,
-                               static_cast<std::uint32_t>(sizeof(templateData))))
+    if (m_version >= DRW::AC1018) {
+        std::uint16_t measurement = 0;
+        if (!dwgTemplate::headerMeasurement(m_header, measurement))
+            return false;
+        const auto templateData = dwgTemplate::emptyDescription(measurement);
+        if (!appendDataSection("AcDb:Template", templateData.data(),
+                               static_cast<std::uint32_t>(templateData.size())))
             return false;
     }
 
@@ -864,13 +882,13 @@ bool dwgWriter18::finalize() {
     std::vector<DataSectionDesc> streamSections = sectionDescs;
     std::sort(sectionDescs.begin(), sectionDescs.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return sectionOrderRank(lhs.name, kR2004SectionMapOrder)
-                      < sectionOrderRank(rhs.name, kR2004SectionMapOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, kR2004SectionMapOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, kR2004SectionMapOrder);
               });
     std::sort(streamSections.begin(), streamSections.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return sectionOrderRank(lhs.name, kR2004StreamOrder)
-                      < sectionOrderRank(rhs.name, kR2004StreamOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, kR2004StreamOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, kR2004StreamOrder);
               });
 
     for (DataSectionDesc& section : streamSections) {
@@ -943,7 +961,8 @@ bool dwgWriter18::finalize() {
     // left the file undecodable past the page map. (write-review pass-2 #3 / plan 3.2)
     // The SPM size is self-referential; compute it analytically — the self-entry
     // grows the content by exactly one 8-byte (number,size) pair and the
-    // compressed sys-page size is deterministic (20-byte header + lit-len + content).
+    // compressed sys-page size is deterministic (20-byte header + lit-len +
+    // content + end opcode).
     std::vector<std::uint32_t> pageSizes;
     pageSizes.reserve(dataPages.size() + 2);
     for (const std::vector<std::uint8_t>& page : dataPages)
@@ -952,7 +971,7 @@ bool dwgWriter18::finalize() {
     const std::uint32_t spmContentSize =
         static_cast<std::uint32_t>((pageSizes.size() + 1) * 8);  // +1: SPM self-entry
     const std::uint32_t spmPageSizePredicted =
-        20 + litLen18Bytes(spmContentSize) + spmContentSize;
+        20 + litLen18Bytes(spmContentSize) + spmContentSize + 1u;
     pageSizes.push_back(spmPageSizePredicted);                        // SPM self-page
     auto spmData = buildSectionPageMapContent(pageSizes);
     auto spmPage = buildSysPage(0x41630e3b, spmData.data(),
@@ -976,8 +995,10 @@ bool dwgWriter18::finalize() {
     if (!dwgSafety::add(addrSPM, static_cast<std::uint64_t>(spmPage.size()),
                         lastPageEndAddr))
         return false;
+    // ODA v5.4.1 section 4.1 requires the encrypted file-header data to be
+    // repeated at EOF for the R2004 container, including AC1018 and AC1024.
     auto fileHdr = buildFileHeader(addrSPM, dataSectionMapPageId,
-                                   lastPageEndAddr,
+                                   lastPageEndAddr, lastPageEndAddr,
                                    static_cast<std::uint32_t>(pageSizes.size()),  // total pages (incl SPM)
                                    fileHeaderVersion(), fileCodePageId());
     R2004LayoutReceipt receipt;
@@ -1030,6 +1051,11 @@ bool dwgWriter18::finalize() {
     if (receiptAddress > std::numeric_limits<std::size_t>::max())
         return false;
     receipt.actualFileSize = receiptAddress;
+    if (!dwgSafety::add(receipt.actualFileSize, 0x6cu,
+                        receipt.actualFileSize))
+        return false;
+    if (receipt.actualFileSize > std::numeric_limits<std::size_t>::max())
+        return false;
     std::vector<std::uint8_t> assembled;
     try {
         assembled.reserve(static_cast<std::size_t>(receipt.actualFileSize));
@@ -1038,6 +1064,8 @@ bool dwgWriter18::finalize() {
             assembled.insert(assembled.end(), page.cbegin(), page.cend());
         assembled.insert(assembled.end(), dsmPage.cbegin(), dsmPage.cend());
         assembled.insert(assembled.end(), spmPage.cbegin(), spmPage.cend());
+        assembled.insert(assembled.end(), fileHdr.cbegin() + 0x80,
+                         fileHdr.cbegin() + 0xec);
     } catch (...) {
         return false;
     }
@@ -1054,18 +1082,21 @@ bool dwgWriter18::finalize() {
     validationSnapshot.pageSizes = std::move(pageSizes);
     validationSnapshot.fileHeader = std::move(fileHdr);
     validationSnapshot.assembled = std::move(assembled);
+#ifdef DWG_LAYOUT_VALIDATION_TESTS
     dwgWriterLayoutValidation::Snapshot validationVariant{
         std::move(validationSnapshot)};
-#ifdef DWG_LAYOUT_VALIDATION_TESTS
     if (!dwgWriterLayoutValidation::reserveTestMutationCapacity(
             validationVariant))
         return false;
     dwgWriterLayoutValidation::notifyTestSnapshot(validationVariant);
-#endif
     const auto* validated = std::get_if<
         dwgWriterLayoutValidation::R2004Snapshot>(&validationVariant);
-    if (validated == nullptr
-        || !dwgWriterLayoutValidation::validate(*validated))
+    if (validated == nullptr)
+        return false;
+#else
+    const auto* validated = &validationSnapshot;
+#endif
+    if (!dwgWriterLayoutValidation::validate(*validated))
         return false;
 
     m_stream->write(reinterpret_cast<const char*>(validated->assembled.data()),

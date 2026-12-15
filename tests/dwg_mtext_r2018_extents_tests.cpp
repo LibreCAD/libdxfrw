@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "libdwgr.h"
+#include "entities/drw_entities_detail.h"
+#include "intern/dwgbuffer.h"
+#include "intern/dwgbufferw.h"
+#include "lc3_compat_check.cpp"
+
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+
+namespace {
+DRW_MText sample() {
+    DRW_MText t;
+    t.text = "asymmetric extents";
+    t.height = 2.5;
+    t.widthscale = 42.0;
+    t.m_r2018IsNotAnnotative = true;
+    t.m_r2018Version = 1;
+    t.m_r2018DefaultFlag = true;
+    t.m_r2018Attachment = 4;
+    t.m_r2018XAxisDir = {1, 0, 0};
+    t.m_r2018InsertionPoint = {11, 12, 13};
+    t.m_r2018RectWidth = 42;
+    t.m_r2018RectHeight = 19;
+    t.m_r2018ExtentsWidth = 37;
+    t.m_r2018ExtentsHeight = 9;
+    t.m_r2018ColumnType = 2;
+    t.m_r2018ColumnCount = 2;
+    t.m_r2018ColumnWidth = 16;
+    t.m_r2018ColumnGutter = 3;
+    t.m_r2018ColumnHeights = {7, 8};
+    return t;
+}
+
+bool wireOrder() {
+    const auto source = sample();
+    dwgBufferW output;
+    if (!drw_detail::writeR2018MTextContext(output, source)) return false;
+    output.putBitLong(1234); // field after the context
+    const auto& bytes = output.data();
+    dwgBuffer input(bytes.data(), bytes.size());
+    const auto direction = [&] (double x, double y, double z) {
+        const auto p = input.get3BitDouble();
+        return p.x == x && p.y == y && p.z == z;
+    };
+    return input.getBit() == 1 && input.getBitShort() == 1
+        && input.getBit() == 1 && input.getBitLong() == 4
+        && direction(1, 0, 0) && direction(11, 12, 13)
+        && input.getBitDouble() == 42 && input.getBitDouble() == 19
+        && input.getBitDouble() == 37 && input.getBitDouble() == 9
+        && input.getBitShort() == 2 && input.getBitLong() == 2
+        && input.getBitDouble() == 16 && input.getBitDouble() == 3
+        && input.getBit() == 0 && input.getBit() == 0
+        && input.getBitDouble() == 7 && input.getBitDouble() == 8
+        && input.getBitLong() == 1234 && input.isGood();
+}
+
+class Author final : public LC3CompatCheck {
+public:
+    explicit Author(dwgRW& writer) : writer_(writer) {}
+    void writeEntities() override {
+        auto t = sample();
+        DRW_Line line;
+        line.basePoint = {21, 22, 23};
+        line.secPoint = {31, 32, 33};
+        ok = writer_.writeMText(&t) && writer_.writeLine(&line);
+    }
+    bool finalizeDwgWrite() override { return ok; }
+    bool ok = false;
+private:
+    dwgRW& writer_;
+};
+
+class Reader final : public LC3CompatCheck {
+public:
+    void addMText(const DRW_MText& t) override {
+        ++texts;
+        correct = t.text == "asymmetric extents"
+            && t.m_r2018IsNotAnnotative && t.m_r2018Attachment == 4
+            && t.m_r2018XAxisDir.x == 1 && t.m_r2018InsertionPoint.z == 13
+            && t.m_r2018RectWidth == 42 && t.m_r2018RectHeight == 19
+            && t.m_r2018ExtentsWidth == 37 && t.m_r2018ExtentsHeight == 9
+            && t.m_r2018ColumnType == 2 && t.m_r2018ColumnCount == 2
+            && t.m_r2018ColumnHeights == std::vector<double>({7, 8});
+        if (!correct)
+            std::cerr << "extents read: width=" << t.m_r2018ExtentsWidth
+                      << " height=" << t.m_r2018ExtentsHeight << '\n';
+    }
+    void addLine(const DRW_Line& line) override {
+        if (line.basePoint.x == 21 && line.secPoint.z == 33) ++lines;
+    }
+    int texts = 0;
+    int lines = 0;
+    bool correct = false;
+};
+}
+
+int main() {
+    if (!wireOrder()) { std::cerr << "R2018 context wire order failed\n"; return 1; }
+    const auto path = std::filesystem::temp_directory_path()
+        / ("mtext-extents-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()) + ".dwg");
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() { std::error_code e; std::filesystem::remove(path, e); }
+    } cleanup{path};
+    dwgRW writer(path.string().c_str());
+    Author author(writer);
+    if (!writer.write(&author, DRW::AC1032, true) || !author.ok) return 1;
+    dwgRW reader(path.string().c_str());
+    Reader capture;
+    return reader.read(&capture, false) && capture.texts == 1
+        && capture.lines == 1 && capture.correct ? 0 : 1;
+}

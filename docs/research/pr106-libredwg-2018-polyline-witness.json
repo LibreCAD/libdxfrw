@@ -1,0 +1,19 @@
+{
+  "source": "https://github.com/LibreDWG/libredwg",
+  "revision": "4acf33f7598dece15d3d161ddb17e7b5b0a534ea",
+  "limits": "The upstream Polyline property dump is not independently authenticated and rounds and truncates coordinates. Dynblocks is compared with LibreDWG as an unordered set of records with ordered vertices. Per-vertex widths, producer provenance, graph and native output remain unqualified.",
+  "files": [
+    {
+      "file": "2018/Polyline.dwg",
+      "sha256": "999c517db6da368fa6d92c38c2d659593bcc3766451a05800556d39ffb2f15f8"
+    },
+    {
+      "file": "2018/Polyline.txt",
+      "sha256": "f87c1f2beddd2fba41736c8b63c2d0bea32cf1a890c850c8e29cf0bb6e69369f"
+    },
+    {
+      "file": "2018/Dynblocks.dwg",
+      "sha256": "95cc558d02a2596d13ce2a8da30e22c734a5fba7e0ba990fcf203955674c7f88"
+    }
+  ]
+}

@@ -30,8 +30,8 @@ class dwgBuffer;
 class DRW_Class {
 public:
 
-    [[nodiscard]] bool write(dxfWriter *writer, DRW::Version ver) const;
-    [[nodiscard]] bool parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *strBuf);
+    LIBDXFRW_NODISCARD bool write(dxfWriter *writer, DRW::Version ver) const;
+    LIBDXFRW_NODISCARD bool parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *strBuf);
 
 private:
     void toDwgType();
