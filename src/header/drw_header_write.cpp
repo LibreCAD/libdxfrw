@@ -409,6 +409,34 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
     int dimfrac = 0;
     int dimatfit = 3;
     int dimtmove = 0;
+    const auto writeHeaderDouble = [this, &writer](const char* name, double fallback, int code = 40) {
+        double value;
+        writer->writeString(9, name);
+        writer->writeDouble(code, getDouble(name, &value) ? value : fallback);
+    };
+    const auto writeHeaderInt = [this, &writer](const char* name, int fallback, int code = 70) {
+        int value;
+        writer->writeString(9, name);
+        writer->writeInt16(code, getInt(name, &value) ? value : fallback);
+    };
+    const auto writeHeaderCoord = [this, &writer](const char* name, DRW_Coord point,
+                                                   bool includeZ = true) {
+        writer->writeString(9, name);
+        (void)getCoord(name, &point);
+        writer->writeDouble(10, point.x);
+        writer->writeDouble(20, point.y);
+        if (includeZ)
+            writer->writeDouble(30, point.z);
+    };
+    const auto writeHeaderText = [this, &writer](const char* name, int code,
+                                                  std::string_view fallback) {
+        std::string value;
+        writer->writeString(9, name);
+        if (getStr(name, &value))
+            writer->writeUtf8String(code, value);
+        else
+            writer->writeString(code, fallback);
+    };
     const auto writeModernBoolean = [&](const char* name, bool defaultValue) {
         if (ver <= DRW::AC1014)
             return;
@@ -531,83 +559,18 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
         writer->writeString(9, kDxfRequiredVersions);
         writer->writeInt64(160, requiredVersions->second->i64_val());
     }
-    writer->writeString(9, "$INSBASE");
-    if (getCoord("$INSBASE", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
-    writer->writeString(9, "$EXTMIN");
-    if (getCoord("$EXTMIN", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 1.0000000000000000E+020);
-        writer->writeDouble(20, 1.0000000000000000E+020);
-        writer->writeDouble(30, 1.0000000000000000E+020);
-    }
-    writer->writeString(9, "$EXTMAX");
-    if (getCoord("$EXTMAX", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, -1.0000000000000000E+020);
-        writer->writeDouble(20, -1.0000000000000000E+020);
-        writer->writeDouble(30, -1.0000000000000000E+020);
-    }
-    writer->writeString(9, "$LIMMIN");
-    if (getCoord("$LIMMIN", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-    }
-    writer->writeString(9, "$LIMMAX");
-    if (getCoord("$LIMMAX", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-    } else {
-        writer->writeDouble(10, 420.0);
-        writer->writeDouble(20, 297.0);
-    }
-    writer->writeString(9, "$ORTHOMODE");
-    if (getInt("$ORTHOMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$REGENMODE");
-    if (getInt("$REGENMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$FILLMODE");
-    if (getInt("$FILLMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$QTEXTMODE");
-    if (getInt("$QTEXTMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$MIRRTEXT");
-    if (getInt("$MIRRTEXT", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
+    writeHeaderCoord("$INSBASE", {0.0, 0.0, 0.0});
+    writeHeaderCoord("$EXTMIN", {1.0000000000000000E+020, 1.0000000000000000E+020, 1.0000000000000000E+020});
+    writeHeaderCoord("$EXTMAX", {-1.0000000000000000E+020, -1.0000000000000000E+020, -1.0000000000000000E+020});
+    writeHeaderCoord("$LIMMIN", {0.0, 0.0}, false);
+    writeHeaderCoord("$LIMMAX", {420.0, 297.0}, false);
+    writeHeaderInt("$ORTHOMODE", 0);
+    writeHeaderInt("$REGENMODE", 1);
+    writeHeaderInt("$FILLMODE", 1);
+    writeHeaderInt("$QTEXTMODE", 0);
+    writeHeaderInt("$MIRRTEXT", 0);
     if (ver == DRW::AC1009){
-        writer->writeString(9, "$DRAGMODE");
-        if (getInt("$DRAGMODE", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 2);
+        writeHeaderInt("$DRAGMODE", 2);
     }
     writer->writeString(9, "$LTSCALE");
     if (getDouble("$LTSCALE", &varDouble)) {
@@ -621,27 +584,11 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
         writer->writeDouble(40, 1.0);
     }
     if (ver == DRW::AC1009){
-        writer->writeString(9, "$OSMODE");
-        if (getInt("$OSMODE", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
+        writeHeaderInt("$OSMODE", 0);
     }
-    writer->writeString(9, "$ATTMODE");
-    if (getInt("$ATTMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$TEXTSIZE");
-    if (getDouble("$TEXTSIZE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 2.5);
-    writer->writeString(9, "$TRACEWID");
-    if (getDouble("$TRACEWID", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 15.68);
+    writeHeaderInt("$ATTMODE", 0);
+    writeHeaderDouble("$TEXTSIZE", 2.5);
+    writeHeaderDouble("$TRACEWID", 15.68);
     writer->writeString(9, "$TEXTSTYLE");
     if (getStr("$TEXTSTYLE", &varStr))
         if (ver == DRW::AC1009)
@@ -666,129 +613,33 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(6, varStr);
     else
         writer->writeString(6, "BYLAYER");
-    writer->writeString(9, "$CECOLOR");
-    if (getInt("$CECOLOR", &varInt))
-        writer->writeInt16(62, varInt);
-    else
-        writer->writeInt16(62, 256);
+    writeHeaderInt("$CECOLOR", 256, 62);
     if (ver > DRW::AC1009){
-        writer->writeString(9, "$CELTSCALE");
-        if (getDouble("$CELTSCALE", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 1.0);
-        writer->writeString(9, "$DISPSILH");
-        if (getInt("$DISPSILH", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$PELLIPSE");
-        if (getInt("$PELLIPSE", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
+        writeHeaderDouble("$CELTSCALE", 1.0);
+        writeHeaderInt("$DISPSILH", 0);
+        writeHeaderInt("$PELLIPSE", 0);
     }
 
-    writer->writeString(9, "$DIMSCALE");
-    if (getDouble("$DIMSCALE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 2.5);
-    writer->writeString(9, "$DIMASZ");
-    if (getDouble("$DIMASZ", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 2.5);
-    writer->writeString(9, "$DIMEXO");
-    if (getDouble("$DIMEXO", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.625);
-    writer->writeString(9, "$DIMDLI");
-    if (getDouble("$DIMDLI", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 3.75);
-    writer->writeString(9, "$DIMRND");
-    if (getDouble("$DIMRND", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$DIMDLE");
-    if (getDouble("$DIMDLE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$DIMEXE");
-    if (getDouble("$DIMEXE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 1.25);
-    writer->writeString(9, "$DIMTP");
-    if (getDouble("$DIMTP", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$DIMTM");
-    if (getDouble("$DIMTM", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$DIMTXT");
-    if (getDouble("$DIMTXT", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 2.5);
-    writer->writeString(9, "$DIMCEN");
-    if (getDouble("$DIMCEN", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 2.5);
-    writer->writeString(9, "$DIMTSZ");
-    if (getDouble("$DIMTSZ", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$DIMTOL");
-    if (getInt("$DIMTOL", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMLIM");
-    if (getInt("$DIMLIM", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMTIH");
-    if (getInt("$DIMTIH", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMTOH");
-    if (getInt("$DIMTOH", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMSE1");
-    if (getInt("$DIMSE1", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMSE2");
-    if (getInt("$DIMSE2", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMTAD");
-    if (getInt("$DIMTAD", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$DIMZIN");
-    if (getInt("$DIMZIN", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 8);
+    writeHeaderDouble("$DIMSCALE", 2.5);
+    writeHeaderDouble("$DIMASZ", 2.5);
+    writeHeaderDouble("$DIMEXO", 0.625);
+    writeHeaderDouble("$DIMDLI", 3.75);
+    writeHeaderDouble("$DIMRND", 0.0);
+    writeHeaderDouble("$DIMDLE", 0.0);
+    writeHeaderDouble("$DIMEXE", 1.25);
+    writeHeaderDouble("$DIMTP", 0.0);
+    writeHeaderDouble("$DIMTM", 0.0);
+    writeHeaderDouble("$DIMTXT", 2.5);
+    writeHeaderDouble("$DIMCEN", 2.5);
+    writeHeaderDouble("$DIMTSZ", 0.0);
+    writeHeaderInt("$DIMTOL", 0);
+    writeHeaderInt("$DIMLIM", 0);
+    writeHeaderInt("$DIMTIH", 0);
+    writeHeaderInt("$DIMTOH", 0);
+    writeHeaderInt("$DIMSE1", 0);
+    writeHeaderInt("$DIMSE2", 0);
+    writeHeaderInt("$DIMTAD", 1);
+    writeHeaderInt("$DIMZIN", 8);
     writer->writeString(9, "$DIMBLK");
     if (getStr("$DIMBLK", &varStr))
         if (ver == DRW::AC1009)
@@ -797,16 +648,8 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(1, varStr);
     else
         writer->writeString(1, "");
-    writer->writeString(9, "$DIMASO");
-    if (getInt("$DIMASO", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$DIMSHO");
-    if (getInt("$DIMSHO", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
+    writeHeaderInt("$DIMASO", 1);
+    writeHeaderInt("$DIMSHO", 1);
     writer->writeString(9, "$DIMPOST");
     if (getStr("$DIMPOST", &varStr))
         if (ver == DRW::AC1009)
@@ -823,51 +666,15 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(1, varStr);
     else
         writer->writeString(1, "");
-    writer->writeString(9, "$DIMALT");
-    if (getInt("$DIMALT", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMALTD");
-    if (getInt("$DIMALTD", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 3);
-    writer->writeString(9, "$DIMALTF");
-    if (getDouble("$DIMALTF", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.03937);
-    writer->writeString(9, "$DIMLFAC");
-    if (getDouble("$DIMLFAC", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 1.0);
-    writer->writeString(9, "$DIMTOFL");
-    if (getInt("$DIMTOFL", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$DIMTVP");
-    if (getDouble("$DIMTVP", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$DIMTIX");
-    if (getInt("$DIMTIX", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMSOXD");
-    if (getInt("$DIMSOXD", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMSAH");
-    if (getInt("$DIMSAH", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
+    writeHeaderInt("$DIMALT", 0);
+    writeHeaderInt("$DIMALTD", 3);
+    writeHeaderDouble("$DIMALTF", 0.03937);
+    writeHeaderDouble("$DIMLFAC", 1.0);
+    writeHeaderInt("$DIMTOFL", 1);
+    writeHeaderDouble("$DIMTVP", 0.0);
+    writeHeaderInt("$DIMTIX", 0);
+    writeHeaderInt("$DIMSOXD", 0);
+    writeHeaderInt("$DIMSAH", 0);
     writer->writeString(9, "$DIMBLK1");
     if (getStr("$DIMBLK1", &varStr))
         if (ver == DRW::AC1009)
@@ -892,255 +699,71 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(2, varStr);
     else
         writer->writeString(2, "STANDARD");
-    writer->writeString(9, "$DIMCLRD");
-    if (getInt("$DIMCLRD", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMCLRE");
-    if (getInt("$DIMCLRE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMCLRT");
-    if (getInt("$DIMCLRT", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$DIMTFAC");
-    if (getDouble("$DIMTFAC", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 1.0);
-    writer->writeString(9, "$DIMGAP");
-    if (getDouble("$DIMGAP", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.625);
+    writeHeaderInt("$DIMCLRD", 0);
+    writeHeaderInt("$DIMCLRE", 0);
+    writeHeaderInt("$DIMCLRT", 0);
+    writeHeaderDouble("$DIMTFAC", 1.0);
+    writeHeaderDouble("$DIMGAP", 0.625);
     //post r12 dim vars
     if (ver > DRW::AC1009) {
-        writer->writeString(9, "$DIMJUST");
-        if (getInt("$DIMJUST", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMSD1");
-        if (getInt("$DIMSD1", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMSD2");
-        if (getInt("$DIMSD2", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMTOLJ");
-        if (getInt("$DIMTOLJ", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMTZIN");
-        if (getInt("$DIMTZIN", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 8);
-        writer->writeString(9, "$DIMALTZ");
-        if (getInt("$DIMALTZ", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMALTTZ");
-        if (getInt("$DIMALTTZ", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMUPT");
-        if (getInt("$DIMUPT", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$DIMDEC");
-        if (getInt("$DIMDEC", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 2);
-        writer->writeString(9, "$DIMTDEC");
-        if (getInt("$DIMTDEC", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 2);
-        writer->writeString(9, "$DIMALTU");
-        if (getInt("$DIMALTU", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 2);
-        writer->writeString(9, "$DIMALTTD");
-        if (getInt("$DIMALTTD", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 3);
-        writer->writeString(9, "$DIMTXSTY");
-        if (getStr("$DIMTXSTY", &varStr))
-            writer->writeUtf8String(7, varStr);
-        else
-            writer->writeString(7, "STANDARD");
-        writer->writeString(9, "$DIMAUNIT");
-        if (getInt("$DIMAUNIT", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
+        writeHeaderInt("$DIMJUST", 0);
+        writeHeaderInt("$DIMSD1", 0);
+        writeHeaderInt("$DIMSD2", 0);
+        writeHeaderInt("$DIMTOLJ", 0);
+        writeHeaderInt("$DIMTZIN", 8);
+        writeHeaderInt("$DIMALTZ", 0);
+        writeHeaderInt("$DIMALTTZ", 0);
+        writeHeaderInt("$DIMUPT", 0);
+        writeHeaderInt("$DIMDEC", 2);
+        writeHeaderInt("$DIMTDEC", 2);
+        writeHeaderInt("$DIMALTU", 2);
+        writeHeaderInt("$DIMALTTD", 3);
+        writeHeaderText("$DIMTXSTY", 7, "STANDARD");
+        writeHeaderInt("$DIMAUNIT", 0);
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$DIMADEC");
-            if (getInt("$DIMADEC", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 0);
-            writer->writeString(9, "$DIMALTRND");
-            if (getDouble("$DIMALTRND", &varDouble))
-                writer->writeDouble(40, varDouble);
-            else
-                writer->writeDouble(40, 0.0);
-            writer->writeString(9, "$DIMAZIN");
-            if (getInt("$DIMAZIN", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 0);
-            writer->writeString(9, "$DIMDSEP");
-            if (getInt("$DIMDSEP", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 44);
+            writeHeaderInt("$DIMADEC", 0);
+            writeHeaderDouble("$DIMALTRND", 0.0);
+            writeHeaderInt("$DIMAZIN", 0);
+            writeHeaderInt("$DIMDSEP", 44);
             writer->writeString(9, "$DIMATFIT");
             writer->writeInt16(70, dimatfit);
             writer->writeString(9, "$DIMFRAC");
             writer->writeInt16(70, dimfrac);
-            writer->writeString(9, "$DIMLDRBLK");
-            if (getStr("$DIMLDRBLK", &varStr))
-                writer->writeUtf8String(1, varStr);
-            else
-                writer->writeString(1, "STANDARD");
+            writeHeaderText("$DIMLDRBLK", 1, "STANDARD");
             writer->writeString(9, "$DIMLUNIT");
             writer->writeInt16(70, dimlunit);
-            writer->writeString(9, "$DIMLWD");
-            if (getInt("$DIMLWD", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, -2);
-            writer->writeString(9, "$DIMLWE");
-            if (getInt("$DIMLWE", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, -2);
+            writeHeaderInt("$DIMLWD", -2);
+            writeHeaderInt("$DIMLWE", -2);
             writer->writeString(9, "$DIMTMOVE");
             writer->writeInt16(70, dimtmove);
         }
 
         if (ver > DRW::AC1018) {// and post v2004 dim vars
-            writer->writeString(9, "$DIMFXL");
-            if (getDouble("$DIMFXL", &varDouble))
-                writer->writeDouble(40, varDouble);
-            else
-                writer->writeDouble(40, 1.0);
-            writer->writeString(9, "$DIMFXLON");
-            if (getInt("$DIMFXLON", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 0);
-            writer->writeString(9, "$DIMJOGANG");
-            if (getDouble("$DIMJOGANG", &varDouble))
-                writer->writeDouble(40, varDouble);
-            else
-                writer->writeDouble(40, 0.7854);
-            writer->writeString(9, "$DIMTFILL");
-            if (getInt("$DIMTFILL", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 0);
-            writer->writeString(9, "$DIMTFILLCLR");
-            if (getInt("$DIMTFILLCLR", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 0);
-            writer->writeString(9, "$DIMARCSYM");
-            if (getInt("$DIMARCSYM", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 0);
-            writer->writeString(9, "$DIMLTYPE");
-            if (getStr("$DIMLTYPE", &varStr))
-                writer->writeUtf8String(6, varStr);
-            else
-                writer->writeString(6, "");
-            writer->writeString(9, "$DIMLTEX1");
-            if (getStr("$DIMLTEX1", &varStr))
-                writer->writeUtf8String(6, varStr);
-            else
-                writer->writeString(6, "");
-            writer->writeString(9, "$DIMLTEX2");
-            if (getStr("$DIMLTEX2", &varStr))
-                writer->writeUtf8String(6, varStr);
-            else
-                writer->writeString(6, "");
+            writeHeaderDouble("$DIMFXL", 1.0);
+            writeHeaderInt("$DIMFXLON", 0);
+            writeHeaderDouble("$DIMJOGANG", 0.7854);
+            writeHeaderInt("$DIMTFILL", 0);
+            writeHeaderInt("$DIMTFILLCLR", 0);
+            writeHeaderInt("$DIMARCSYM", 0);
+            writeHeaderText("$DIMLTYPE", 6, "");
+            writeHeaderText("$DIMLTEX1", 6, "");
+            writeHeaderText("$DIMLTEX2", 6, "");
             if (ver > DRW::AC1021) {// and post v2007 dim vars
-                writer->writeString(9, "$DIMTXTDIRECTION");
-                if (getInt("$DIMTXTDIRECTION", &varInt))
-                    writer->writeInt16(70, varInt);
-                else
-                    writer->writeInt16(70, 0);
-                writer->writeString(9, "$DIMALTMZF");
-                if (getDouble("$DIMALTMZF", &varDouble))
-                    writer->writeDouble(40, varDouble);
-                else
-                    writer->writeDouble(40, 1.0);
-                writer->writeString(9, "$DIMALTMZS");
-                if (getStr("$DIMALTMZS", &varStr))
-                    writer->writeUtf8String(1, varStr);
-                else
-                    writer->writeString(1, "");
-                writer->writeString(9, "$DIMMZF");
-                if (getDouble("$DIMMZF", &varDouble))
-                    writer->writeDouble(40, varDouble);
-                else
-                    writer->writeDouble(40, 1.0);
-                writer->writeString(9, "$DIMMZS");
-                if (getStr("$DIMMZS", &varStr))
-                    writer->writeUtf8String(1, varStr);
-                else
-                    writer->writeString(1, "");
+                writeHeaderInt("$DIMTXTDIRECTION", 0);
+                writeHeaderDouble("$DIMALTMZF", 1.0);
+                writeHeaderText("$DIMALTMZS", 1, "");
+                writeHeaderDouble("$DIMMZF", 1.0);
+                writeHeaderText("$DIMMZS", 1, "");
             }
         }// end post v2004 dim vars
     }//end post r12 dim vars
 
-    writer->writeString(9, "$LUNITS");
-    if (getInt("$LUNITS", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 2);
-    writer->writeString(9, "$LUPREC");
-    if (getInt("$LUPREC", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 4);
-    writer->writeString(9, "$SKETCHINC");
-    if (getDouble("$SKETCHINC", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 1.0);
-    writer->writeString(9, "$FILLETRAD");
-    if (getDouble("$FILLETRAD", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$AUNITS");
-    if (getInt("$AUNITS", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$AUPREC");
-    if (getInt("$AUPREC", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 2);
+    writeHeaderInt("$LUNITS", 2);
+    writeHeaderInt("$LUPREC", 4);
+    writeHeaderDouble("$SKETCHINC", 1.0);
+    writeHeaderDouble("$FILLETRAD", 0.0);
+    writeHeaderInt("$AUNITS", 0);
+    writeHeaderInt("$AUPREC", 2);
     writer->writeString(9, "$MENU");
     if (getStr("$MENU", &varStr))
         if (ver == DRW::AC1009)
@@ -1149,46 +772,14 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(1, varStr);
     else
         writer->writeString(1, ".");
-    writer->writeString(9, "$TDCREATE");
-    if (getDouble("$TDCREATE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$TDUPDATE");
-    if (getDouble("$TDUPDATE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$TDINDWG");
-    if (getDouble("$TDINDWG", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$TDUSRTIMER");
-    if (getDouble("$TDUSRTIMER", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$ELEVATION");
-    if (getDouble("$ELEVATION", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$PELEVATION");
-    if (getDouble("$PELEVATION", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$THICKNESS");
-    if (getDouble("$THICKNESS", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$LIMCHECK");
-    if (getInt("$LIMCHECK", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
+    writeHeaderDouble("$TDCREATE", 0.0);
+    writeHeaderDouble("$TDUPDATE", 0.0);
+    writeHeaderDouble("$TDINDWG", 0.0);
+    writeHeaderDouble("$TDUSRTIMER", 0.0);
+    writeHeaderDouble("$ELEVATION", 0.0);
+    writeHeaderDouble("$PELEVATION", 0.0);
+    writeHeaderDouble("$THICKNESS", 0.0);
+    writeHeaderInt("$LIMCHECK", 0);
     if (ver < DRW::AC1015) {
         if (ver > DRW::AC1009) {
             writer->writeString(9, "$DIMUNIT");
@@ -1196,33 +787,13 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeString(9, "$DIMFIT");
             writer->writeInt16(70, legacyDimfit);
         }
-        writer->writeString(9, "$BLIPMODE");
-        if (getInt("$BLIPMODE", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
+        writeHeaderInt("$BLIPMODE", 0);
     }
-    writer->writeString(9, "$CHAMFERA");
-    if (getDouble("$CHAMFERA", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$CHAMFERB");
-    if (getDouble("$CHAMFERB", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
+    writeHeaderDouble("$CHAMFERA", 0.0);
+    writeHeaderDouble("$CHAMFERB", 0.0);
     if (ver > DRW::AC1009) {
-        writer->writeString(9, "$CHAMFERC");
-        if (getDouble("$CHAMFERC", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
-        writer->writeString(9, "$CHAMFERD");
-        if (getDouble("$CHAMFERD", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
+        writeHeaderDouble("$CHAMFERC", 0.0);
+        writeHeaderDouble("$CHAMFERD", 0.0);
     }
     writer->writeString(9, "$SKPOLY");
     if (getInt("$SKPOLY", &varInt)) {
@@ -1235,11 +806,7 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
         writer->writeInt16(70, varInt);
     } else
         writer->writeInt16(70, 1);
-    writer->writeString(9, "$ANGBASE");
-    if (getDouble("$ANGBASE", &varDouble))
-        writer->writeDouble(50, varDouble);
-    else
-        writer->writeDouble(50, 0.0);
+    writeHeaderDouble("$ANGBASE", 0.0, 50);
     writer->writeString(9, "$ANGDIR");
     if (getInt("$ANGDIR", &varInt)) {
         writer->writeInt16(70, varInt);
@@ -1250,16 +817,8 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
         writer->writeInt16(70, varInt);
     } else
         writer->writeInt16(70, 34);
-    writer->writeString(9, "$PDSIZE");
-    if (getDouble("$PDSIZE", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$PLINEWID");
-    if (getDouble("$PLINEWID", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
+    writeHeaderDouble("$PDSIZE", 0.0);
+    writeHeaderDouble("$PLINEWID", 0.0);
     if (ver < DRW::AC1012) {
         writer->writeString(9, "$COORDS");
         if (getInt("$COORDS", &varInt)) {
@@ -1350,11 +909,7 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
     } else
         writer->writeInt16(70, 6);
     if (ver > DRW::AC1014) {
-        writer->writeString(9, "$UCSBASE");
-        if (getStr("$UCSBASE", &varStr))
-            writer->writeUtf8String(2, varStr);
-        else
-            writer->writeString(2, "");
+        writeHeaderText("$UCSBASE", 2, "");
     }
     writer->writeString(9, "$UCSNAME");
     if (getStr("$UCSNAME", &varStr))
@@ -1364,112 +919,19 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(2, varStr);
     else
         writer->writeString(2, "");
-    writer->writeString(9, "$UCSORG");
-    if (getCoord("$UCSORG", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
-    writer->writeString(9, "$UCSXDIR");
-    if (getCoord("$UCSXDIR", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 1.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
-    writer->writeString(9, "$UCSYDIR");
-    if (getCoord("$UCSYDIR", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 1.0);
-        writer->writeDouble(30, 0.0);
-    }
+    writeHeaderCoord("$UCSORG", {0.0, 0.0, 0.0});
+    writeHeaderCoord("$UCSXDIR", {1.0, 0.0, 0.0});
+    writeHeaderCoord("$UCSYDIR", {0.0, 1.0, 0.0});
     if (ver > DRW::AC1014) { // R2000+ orthographic UCS variables
-        writer->writeString(9, "$UCSORTHOREF");
-        if (getStr("$UCSORTHOREF", &varStr))
-            writer->writeUtf8String(2, varStr);
-        else
-            writer->writeString(2, "");
-        writer->writeString(9, "$UCSORTHOVIEW");
-        if (getInt("$UCSORTHOVIEW", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$UCSORGTOP");
-        if (getCoord("$UCSORGTOP", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$UCSORGBOTTOM");
-        if (getCoord("$UCSORGBOTTOM", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$UCSORGLEFT");
-        if (getCoord("$UCSORGLEFT", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$UCSORGRIGHT");
-        if (getCoord("$UCSORGRIGHT", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$UCSORGFRONT");
-        if (getCoord("$UCSORGFRONT", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$UCSORGBACK");
-        if (getCoord("$UCSORGBACK", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$PUCSBASE");
-        if (getStr("$PUCSBASE", &varStr))
-            writer->writeUtf8String(2, varStr);
-        else
-            writer->writeString(2, "");
+        writeHeaderText("$UCSORTHOREF", 2, "");
+        writeHeaderInt("$UCSORTHOVIEW", 0);
+        writeHeaderCoord("$UCSORGTOP", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$UCSORGBOTTOM", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$UCSORGLEFT", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$UCSORGRIGHT", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$UCSORGFRONT", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$UCSORGBACK", {0.0, 0.0, 0.0});
+        writeHeaderText("$PUCSBASE", 2, "");
     }
     writer->writeString(9, "$PUCSNAME");
     if (getStr("$PUCSNAME", &varStr))
@@ -1479,236 +941,44 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeUtf8String(2, varStr);
     else
         writer->writeString(2, "");
-    writer->writeString(9, "$PUCSORG");
-    if (getCoord("$PUCSORG", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
-    writer->writeString(9, "$PUCSXDIR");
-    if (getCoord("$PUCSXDIR", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 1.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
-    writer->writeString(9, "$PUCSYDIR");
-    if (getCoord("$PUCSYDIR", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 1.0);
-        writer->writeDouble(30, 0.0);
-    }
+    writeHeaderCoord("$PUCSORG", {0.0, 0.0, 0.0});
+    writeHeaderCoord("$PUCSXDIR", {1.0, 0.0, 0.0});
+    writeHeaderCoord("$PUCSYDIR", {0.0, 1.0, 0.0});
     if (ver > DRW::AC1014) { // R2000+ orthographic paper-space UCS variables
-        writer->writeString(9, "$PUCSORTHOREF");
-        if (getStr("$PUCSORTHOREF", &varStr))
-            writer->writeUtf8String(2, varStr);
-        else
-            writer->writeString(2, "");
-        writer->writeString(9, "$PUCSORTHOVIEW");
-        if (getInt("$PUCSORTHOVIEW", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$PUCSORGTOP");
-        if (getCoord("$PUCSORGTOP", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$PUCSORGBOTTOM");
-        if (getCoord("$PUCSORGBOTTOM", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$PUCSORGLEFT");
-        if (getCoord("$PUCSORGLEFT", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$PUCSORGRIGHT");
-        if (getCoord("$PUCSORGRIGHT", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$PUCSORGFRONT");
-        if (getCoord("$PUCSORGFRONT", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
-        writer->writeString(9, "$PUCSORGBACK");
-        if (getCoord("$PUCSORGBACK", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
+        writeHeaderText("$PUCSORTHOREF", 2, "");
+        writeHeaderInt("$PUCSORTHOVIEW", 0);
+        writeHeaderCoord("$PUCSORGTOP", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$PUCSORGBOTTOM", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$PUCSORGLEFT", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$PUCSORGRIGHT", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$PUCSORGFRONT", {0.0, 0.0, 0.0});
+        writeHeaderCoord("$PUCSORGBACK", {0.0, 0.0, 0.0});
     }
 
-    writer->writeString(9, "$USERI1");
-    if (getInt("$USERI1", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$USERI2");
-    if (getInt("$USERI2", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$USERI3");
-    if (getInt("$USERI3", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$USERI4");
-    if (getInt("$USERI4", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$USERI5");
-    if (getInt("$USERI5", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$USERR1");
-    if (getDouble("$USERR1", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$USERR2");
-    if (getDouble("$USERR2", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$USERR3");
-    if (getDouble("$USERR3", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$USERR4");
-    if (getDouble("$USERR4", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$USERR5");
-    if (getDouble("$USERR5", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.0);
-    writer->writeString(9, "$WORLDVIEW");
-    if (getInt("$WORLDVIEW", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$SHADEDGE");
-    if (getInt("$SHADEDGE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 3);
-    writer->writeString(9, "$SHADEDIF");
-    if (getInt("$SHADEDIF", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 70);
-    writer->writeString(9, "$ISOLINES");
-    if (getInt("$ISOLINES", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 4);
-    writer->writeString(9, "$FACETRES");
-    if (getDouble("$FACETRES", &varDouble))
-        writer->writeDouble(40, varDouble);
-    else
-        writer->writeDouble(40, 0.5);
-    writer->writeString(9, "$TEXTQLTY");
-    if (getInt("$TEXTQLTY", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 50);
-    writer->writeString(9, "$TILEMODE");
-    if (getInt("$TILEMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$MAXACTVP");
-    if (getInt("$MAXACTVP", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 64);
+    writeHeaderInt("$USERI1", 0);
+    writeHeaderInt("$USERI2", 0);
+    writeHeaderInt("$USERI3", 0);
+    writeHeaderInt("$USERI4", 0);
+    writeHeaderInt("$USERI5", 0);
+    writeHeaderDouble("$USERR1", 0.0);
+    writeHeaderDouble("$USERR2", 0.0);
+    writeHeaderDouble("$USERR3", 0.0);
+    writeHeaderDouble("$USERR4", 0.0);
+    writeHeaderDouble("$USERR5", 0.0);
+    writeHeaderInt("$WORLDVIEW", 1);
+    writeHeaderInt("$SHADEDGE", 3);
+    writeHeaderInt("$SHADEDIF", 70);
+    writeHeaderInt("$ISOLINES", 4);
+    writeHeaderDouble("$FACETRES", 0.5);
+    writeHeaderInt("$TEXTQLTY", 50);
+    writeHeaderInt("$TILEMODE", 1);
+    writeHeaderInt("$MAXACTVP", 64);
     if (ver > DRW::AC1009) { //begin post r12 PUCS vars
-        writer->writeString(9, "$PINSBASE");
-        if (getCoord("$PINSBASE", &varCoord)) {
-            writer->writeDouble(10, varCoord.x);
-            writer->writeDouble(20, varCoord.y);
-            writer->writeDouble(30, varCoord.z);
-        } else {
-            writer->writeDouble(10, 0.0);
-            writer->writeDouble(20, 0.0);
-            writer->writeDouble(30, 0.0);
-        }
+        writeHeaderCoord("$PINSBASE", {0.0, 0.0, 0.0});
     }
-    writer->writeString(9, "$PLIMCHECK");
-    if (getInt("$PLIMCHECK", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$PEXTMIN");
-    if (getCoord("$PEXTMIN", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
-    writer->writeString(9, "$PEXTMAX");
-    if (getCoord("$PEXTMAX", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-        writer->writeDouble(30, varCoord.z);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-        writer->writeDouble(30, 0.0);
-    }
+    writeHeaderInt("$PLIMCHECK", 0);
+    writeHeaderCoord("$PEXTMIN", {0.0, 0.0, 0.0});
+    writeHeaderCoord("$PEXTMAX", {0.0, 0.0, 0.0});
 
 /* RLZ: moved to active VPORT, but can write in header if present*/
     if (getInt("$GRIDMODE", &varInt)) {
@@ -1731,63 +1001,17 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
     }
 /* RLZ: moved to active VPORT, but can write in header if present*/
 
-    writer->writeString(9, "$PLIMMIN");
-    if (getCoord("$PLIMMIN", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-    } else {
-        writer->writeDouble(10, 0.0);
-        writer->writeDouble(20, 0.0);
-    }
-    writer->writeString(9, "$PLIMMAX");
-    if (getCoord("$PLIMMAX", &varCoord)) {
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-    } else {
-        writer->writeDouble(10, 297.0);
-        writer->writeDouble(20, 210.0);
-    }
-    writer->writeString(9, "$UNITMODE");
-    if (getInt("$UNITMODE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$VISRETAIN");
-    if (getInt("$VISRETAIN", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
-    writer->writeString(9, "$PLINEGEN");
-    if (getInt("$PLINEGEN", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$PSLTSCALE");
-    if (getInt("$PSLTSCALE", &varInt))
-        writer->writeInt16(70, varInt);
-    else
-        writer->writeInt16(70, 1);
+    writeHeaderCoord("$PLIMMIN", {0.0, 0.0}, false);
+    writeHeaderCoord("$PLIMMAX", {297.0, 210.0}, false);
+    writeHeaderInt("$UNITMODE", 0);
+    writeHeaderInt("$VISRETAIN", 1);
+    writeHeaderInt("$PLINEGEN", 0);
+    writeHeaderInt("$PSLTSCALE", 1);
     if (ver > DRW::AC1009){//start port r12 vars
-        writer->writeString(9, "$TREEDEPTH");
-        if (getInt("$TREEDEPTH", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 3020);
-        writer->writeString(9, "$CMLSTYLE");
-        if (getStr("$CMLSTYLE", &varStr))
-            writer->writeUtf8String(2, varStr);
-        else
-            writer->writeString(2, "Standard");
-        writer->writeString(9, "$CMLJUST");
-        if (getInt("$CMLJUST", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 0);
-        writer->writeString(9, "$CMLSCALE");
-        if (getDouble("$CMLSCALE", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 20.0);
+        writeHeaderInt("$TREEDEPTH", 3020);
+        writeHeaderText("$CMLSTYLE", 2, "Standard");
+        writeHeaderInt("$CMLJUST", 0);
+        writeHeaderDouble("$CMLSCALE", 20.0);
         writer->writeString(9, "$PROXYGRAPHICS");
         if (getInt("$PROXYGRAPHICS", &varInt) || getInt("$PROXIGRAPHICS", &varInt))
             writer->writeInt16(70, varInt);
@@ -1801,21 +1025,9 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeInt16(70, measurementValue);
         }
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$CELWEIGHT");
-            if (getInt("$CELWEIGHT", &varInt))
-                writer->writeInt16(370, varInt);
-            else
-                writer->writeInt16(370, -1);
-            writer->writeString(9, "$ENDCAPS");
-            if (getInt("$ENDCAPS", &varInt))
-                writer->writeInt16(280, varInt);
-            else
-                writer->writeInt16(280, 0);
-            writer->writeString(9, "$JOINSTYLE");
-            if (getInt("$JOINSTYLE", &varInt))
-                writer->writeInt16(280, varInt);
-            else
-                writer->writeInt16(280, 0);
+            writeHeaderInt("$CELWEIGHT", -1, 370);
+            writeHeaderInt("$ENDCAPS", 0, 280);
+            writeHeaderInt("$JOINSTYLE", 0, 280);
         }
         writeModernBoolean("$LWDISPLAY", false);
         if (ver > DRW::AC1014 && hasInsunits) {
@@ -1823,26 +1035,14 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeInt16(70, insunits);
         }
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$HYPERLINKBASE");
-            if (getStr("$HYPERLINKBASE", &varStr))
-                writer->writeUtf8String(1, varStr);
-            else
-                writer->writeString(1, "");
+            writeHeaderText("$HYPERLINKBASE", 1, "");
         }
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$STYLESHEET");
-            if (getStr("$STYLESHEET", &varStr))
-                writer->writeUtf8String(1, varStr);
-            else
-                writer->writeString(1, "");
+            writeHeaderText("$STYLESHEET", 1, "");
         }
         writeModernBoolean("$XEDIT", true);
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$CEPSNTYPE");
-            if (getInt("$CEPSNTYPE", &varInt))
-                writer->writeInt16(380, varInt);
-            else
-                writer->writeInt16(380, 0);
+            writeHeaderInt("$CEPSNTYPE", 0, 380);
         }
         bool hasPlotStyleHandle = false;
         std::uint64_t plotStyleHandle = 0;
@@ -1858,55 +1058,23 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
         writeModernBoolean("$PSTYLEMODE", true);
         if (ver > DRW::AC1014) {
             static const std::string nullGuid = "{00000000-0000-0000-0000-000000000000}";
-            writer->writeString(9, "$FINGERPRINTGUID");
-            if (getStr("$FINGERPRINTGUID", &varStr))
-                writer->writeUtf8String(2, varStr);
-            else
-                writer->writeString(2, nullGuid);
-            writer->writeString(9, "$VERSIONGUID");
-            if (getStr("$VERSIONGUID", &varStr))
-                writer->writeUtf8String(2, varStr);
-            else
-                writer->writeString(2, nullGuid);
+            writeHeaderText("$FINGERPRINTGUID", 2, nullGuid);
+            writeHeaderText("$VERSIONGUID", 2, nullGuid);
         }
         writeModernBoolean("$EXTNAMES", true);
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$PSVPSCALE");
-            if (getDouble("$PSVPSCALE", &varDouble))
-                writer->writeDouble(40, varDouble);
-            else
-                writer->writeDouble(40, 0.0);
+            writeHeaderDouble("$PSVPSCALE", 0.0);
         }
         if (ver > DRW::AC1014) {
-            writer->writeString(9, "$TSTACKALIGN");
-            if (getInt("$TSTACKALIGN", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 1);
-            writer->writeString(9, "$TSTACKSIZE");
-            if (getInt("$TSTACKSIZE", &varInt))
-                writer->writeInt16(70, varInt);
-            else
-                writer->writeInt16(70, 70);
+            writeHeaderInt("$TSTACKALIGN", 1);
+            writeHeaderInt("$TSTACKSIZE", 70);
         }
         writeModernBoolean("$OLESTARTUP", false);
     }
     if (ver > DRW::AC1015) {// and post v2004 vars
-        writer->writeString(9, "$SORTENTS");
-        if (getInt("$SORTENTS", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 127);
-        writer->writeString(9, "$INDEXCTL");
-        if (getInt("$INDEXCTL", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 0);
-        writer->writeString(9, "$HIDETEXT");
-        if (getInt("$HIDETEXT", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
+        writeHeaderInt("$SORTENTS", 127, 280);
+        writeHeaderInt("$INDEXCTL", 0, 280);
+        writeHeaderInt("$HIDETEXT", 1, 280);
         writer->writeString(9, "$XCLIPFRAME"); //RLZ bool flag, verify in bin version
         if (ver > DRW::AC1021) {
             if (getInt("$XCLIPFRAME", &varInt))
@@ -1919,11 +1087,7 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             else
                 writer->writeBool(290, false);
         }
-        writer->writeString(9, "$HALOGAP");
-        if (getInt("$HALOGAP", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 0);
+        writeHeaderInt("$HALOGAP", 0, 280);
         writer->writeString(9, "$OBSCOLOR");
         if (getInt("$OBSCOLOR", &varInt) || getInt("$OBSCUREDCOLOR", &varInt))
             writer->writeInt16(70, varInt);
@@ -1934,26 +1098,10 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeInt16(280, varInt);
         else
             writer->writeInt16(280, 0);
-        writer->writeString(9, "$INTERSECTIONDISPLAY");
-        if (getInt("$INTERSECTIONDISPLAY", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 0);
-        writer->writeString(9, "$INTERSECTIONCOLOR");
-        if (getInt("$INTERSECTIONCOLOR", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 257);
-        writer->writeString(9, "$DIMASSOC");
-        if (getInt("$DIMASSOC", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
-        writer->writeString(9, "$PROJECTNAME");
-        if (getStr("$PROJECTNAME", &varStr))
-            writer->writeUtf8String(1, varStr);
-        else
-            writer->writeString(1, "");
+        writeHeaderInt("$INTERSECTIONDISPLAY", 0, 280);
+        writeHeaderInt("$INTERSECTIONCOLOR", 257);
+        writeHeaderInt("$DIMASSOC", 1, 280);
+        writeHeaderText("$PROJECTNAME", 1, "");
     }
     if (ver > DRW::AC1018) {// and post v2007 vars
         writer->writeString(9, "$CAMERADISPLAY"); //RLZ bool flag, verify in bin version
@@ -1961,144 +1109,40 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
             writer->writeBool(290, varInt != 0);
         else
             writer->writeBool(290, false);
-        writer->writeString(9, "$LENSLENGTH");
-        if (getDouble("$LENSLENGTH", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 50.0);
-        writer->writeString(9, "$CAMERAHEIGHT");
-        if (getDouble("$CAMERAHEIGHT", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
-        writer->writeString(9, "$STEPSPERSEC");
-        if (getDouble("$STEPSPERSEC", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 2.0);
-        writer->writeString(9, "$STEPSIZE");
-        if (getDouble("$STEPSIZE", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 50.0);
-        writer->writeString(9, "$3DDWFPREC");
-        if (getDouble("$3DDWFPREC", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 2.0);
-        writer->writeString(9, "$PSOLWIDTH");
-        if (getDouble("$PSOLWIDTH", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 5.0);
-        writer->writeString(9, "$PSOLHEIGHT");
-        if (getDouble("$PSOLHEIGHT", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 80.0);
-        writer->writeString(9, "$LOFTANG1");
-        if (getDouble("$LOFTANG1", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, M_PI_2);
-        writer->writeString(9, "$LOFTANG2");
-        if (getDouble("$LOFTANG2", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, M_PI_2);
-        writer->writeString(9, "$LOFTMAG1");
-        if (getDouble("$LOFTMAG1", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
-        writer->writeString(9, "$LOFTMAG2");
-        if (getDouble("$LOFTMAG2", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
-        writer->writeString(9, "$LOFTPARAM");
-        if (getInt("$LOFTPARAM", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 7);
-        writer->writeString(9, "$LOFTNORMALS");
-        if (getInt("$LOFTNORMALS", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
-        writer->writeString(9, "$LATITUDE");
-        if (getDouble("$LATITUDE", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 1.0);
-        writer->writeString(9, "$LONGITUDE");
-        if (getDouble("$LONGITUDE", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 1.0);
-        writer->writeString(9, "$NORTHDIRECTION");
-        if (getDouble("$NORTHDIRECTION", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
-        writer->writeString(9, "$TIMEZONE");
-        if (getInt("$TIMEZONE", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, -8000);
-        writer->writeString(9, "$LIGHTGLYPHDISPLAY");
-        if (getInt("$LIGHTGLYPHDISPLAY", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
-        writer->writeString(9, "$TILEMODELIGHTSYNCH");
-        if (getInt("$TILEMODELIGHTSYNCH", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
+        writeHeaderDouble("$LENSLENGTH", 50.0);
+        writeHeaderDouble("$CAMERAHEIGHT", 0.0);
+        writeHeaderDouble("$STEPSPERSEC", 2.0);
+        writeHeaderDouble("$STEPSIZE", 50.0);
+        writeHeaderDouble("$3DDWFPREC", 2.0);
+        writeHeaderDouble("$PSOLWIDTH", 5.0);
+        writeHeaderDouble("$PSOLHEIGHT", 80.0);
+        writeHeaderDouble("$LOFTANG1", M_PI_2);
+        writeHeaderDouble("$LOFTANG2", M_PI_2);
+        writeHeaderDouble("$LOFTMAG1", 0.0);
+        writeHeaderDouble("$LOFTMAG2", 0.0);
+        writeHeaderInt("$LOFTPARAM", 7);
+        writeHeaderInt("$LOFTNORMALS", 1, 280);
+        writeHeaderDouble("$LATITUDE", 1.0);
+        writeHeaderDouble("$LONGITUDE", 1.0);
+        writeHeaderDouble("$NORTHDIRECTION", 0.0);
+        writeHeaderInt("$TIMEZONE", -8000);
+        writeHeaderInt("$LIGHTGLYPHDISPLAY", 1, 280);
+        writeHeaderInt("$TILEMODELIGHTSYNCH", 1, 280);
     //$CMATERIAL is a handle
-        writer->writeString(9, "$SOLIDHIST");
-        if (getInt("$SOLIDHIST", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
-        writer->writeString(9, "$SHOWHIST");
-        if (getInt("$SHOWHIST", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 1);
-        writer->writeString(9, "$DWFFRAME");
-        if (getInt("$DWFFRAME", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 2);
-        writer->writeString(9, "$DGNFRAME");
-        if (getInt("$DGNFRAME", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 0);
+        writeHeaderInt("$SOLIDHIST", 1, 280);
+        writeHeaderInt("$SHOWHIST", 1, 280);
+        writeHeaderInt("$DWFFRAME", 2, 280);
+        writeHeaderInt("$DGNFRAME", 0, 280);
         writer->writeString(9, "$REALWORLDSCALE"); //RLZ bool flag, verify in bin version
         if (getInt("$REALWORLDSCALE", &varInt))
             writer->writeBool(290, varInt != 0);
         else
             writer->writeBool(290, true);
-        writer->writeString(9, "$INTERFERECOLOR");
-        if (getInt("$INTERFERECOLOR", &varInt))
-            writer->writeInt16(62, varInt);
-        else
-            writer->writeInt16(62, 1);
+        writeHeaderInt("$INTERFERECOLOR", 1, 62);
         //$INTERFEREOBJVS is a handle
         //$INTERFEREVPVS is a handle
-        writer->writeString(9, "$CSHADOW");
-        if (getInt("$CSHADOW", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 0);
-        writer->writeString(9, "$SHADOWPLANELOCATION");
-        if (getDouble("$SHADOWPLANELOCATION", &varDouble))
-            writer->writeDouble(40, varDouble);
-        else
-            writer->writeDouble(40, 0.0);
+        writeHeaderInt("$CSHADOW", 0, 280);
+        writeHeaderDouble("$SHADOWPLANELOCATION", 0.0);
     }
 
     std::vector<std::pair<std::string_view, const DRW_Variant*>>
