@@ -124,6 +124,7 @@
     <ClCompile Include="..\src\dxf\libdxfrw_text.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_point_cloud.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_surface.cpp" />
+    <ClCompile Include="..\src\dxf\libdxfrw_table_sections.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_handle_write.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_entity_write.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_dimension_write.cpp" />

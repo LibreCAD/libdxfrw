@@ -152,6 +152,9 @@
     <ClCompile Include="..\src\dxf\libdxfrw_surface.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\dxf\libdxfrw_table_sections.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\dxf\libdxfrw_handle_write.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
