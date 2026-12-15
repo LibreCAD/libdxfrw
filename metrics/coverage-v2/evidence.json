@@ -299,19 +299,44 @@
       }
     }
   },
+  "oda:20.4.3:TEXT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mline.cpp",
+        "witnesses": [
+          "tests/dwg_text_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Pinned ACadSharp TEXT fields match separately saved DXF and LibreDWG. Style references, graph and native CAD qualification remain open."
+      }
+    }
+  },
   "oda:20.4.46:MTEXT": {
     "operations": {
       "dwg_decode": {
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "owner": "src/entities/drw_entities_mtext_hatch.cpp",
         "witnesses": [
-          "tests/dwg_mtext_r2018_extents_tests.cpp"
+          "tests/dwg_mtext_r2018_extents_tests.cpp",
+          "tests/dwg_text_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "ODA 20.4.46 asymmetric redundant extents, column and following LINE controls; native AC1032 producer qualification remains open."
+        "reason": "Pinned ACadSharp MTEXT primary fields match separately saved DXF and LibreDWG. ODA 20.4.46 asymmetric redundant extents, column and following LINE controls cover AC1032; native CAD and graph qualification remain open."
       },
       "dwg_encode": {
         "state": "partial",

@@ -825,6 +825,7 @@ tests/dwg_tablestyle_xrecord_full_bundle_tests.cpp
 tests/dwg_tablestyle_xrecord_reader_binding_tests.cpp
 tests/dwg_text_alignment_elevation_tests.cpp
 tests/dwg_text_style_resolution_tests.cpp
+tests/dwg_text_witness.py
 tests/dwg_tilted_mline_callback_tests.cpp
 tests/dwg_vertex_tangent_units_tests.cpp
 tests/dwg_view_angle_units_tests.cpp

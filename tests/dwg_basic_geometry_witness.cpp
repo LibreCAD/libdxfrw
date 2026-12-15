@@ -7,6 +7,31 @@
 
 namespace {
 struct GeometryCapture final : LC3CompatCheck {
+    static void hexText(const std::string& text) {
+        std::cout << ' ';
+        if (text.empty())
+            std::cout << '-';
+        for (unsigned char c : text)
+            std::cout << std::hex << std::setw(2) << std::setfill('0') << int(c);
+        std::cout << std::dec;
+    }
+
+    void addText(const DRW_Text& p) override {
+        std::cout << "T"; coord(p.basePoint); coord(p.secPoint); coord(p.extPoint);
+        std::cout << ' ' << p.thickness << ' ' << p.height << ' ' << p.widthscale
+                  << ' ' << p.angle << ' ' << p.oblique << ' ' << p.textgen
+                  << ' ' << int(p.alignH) << ' ' << int(p.alignV);
+        hexText(p.text); std::cout << '\n';
+    }
+
+    void addMText(const DRW_MText& p) override {
+        std::cout << "M"; coord(p.basePoint); coord(p.extPoint); coord(p.secPoint);
+        std::cout << ' ' << p.widthscale << ' ' << p.m_definedHeight << ' ' << p.height
+                  << ' ' << p.textgen << ' ' << int(p.alignH) << ' ' << p.linespacingStyle
+                  << ' ' << p.interlin << ' ' << p.m_backgroundFlags;
+        hexText(p.text); std::cout << '\n';
+    }
+
     static void coord(const DRW_Coord& p) {
         std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
     }

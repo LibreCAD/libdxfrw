@@ -32,3 +32,14 @@ If `dwgread` is on the path, CMake includes its comparison. Set
 `LIBDXFRW_BASIC_GEOMETRY_DWGREAD` to select a specific executable.
 
 Run the generated writer control with `ctest --test-dir build -R libdxfrw_dwg_basic_geometry_file_roundtrip --output-on-failure`.
+
+## Text source witnesses
+
+The same pinned pairs also match 29 TEXT and 36 MTEXT records per version
+against DXF and, when available, LibreDWG. The check compares text, placement,
+extrusion, size, rotation and alignment for TEXT; MTEXT checks the primary
+placement, direction, dimensions, attachment, flow, spacing and background
+flags. It normalizes DXF caret newlines, paragraph markers and Unicode escapes.
+R2018 embedded context fields are excluded from the primary DXF fields.
+Style references, rendering, graph closure and native CAD qualification remain
+open. Run `ctest --test-dir build -R '^libdxfrw_dwg_text_witness_' --output-on-failure`.

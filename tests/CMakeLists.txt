@@ -418,6 +418,16 @@ if(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR)
                 ${_basic_geometry_oracle}
             LABELS "dwg;basic-geometry;source-witness"
             TIMEOUT 60)
+        libdxfrw_add_test(NAME libdxfrw_dwg_text_witness_${version}
+            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_text_witness.py
+                --reader $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+                --version ${version}
+                --dwg ${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dwg
+                --dxf ${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dxf
+                ${_basic_geometry_oracle}
+            LABELS "dwg;text;source-witness"
+            TIMEOUT 60)
     endforeach()
 endif()
 
