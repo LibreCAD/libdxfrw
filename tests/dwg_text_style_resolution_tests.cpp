@@ -208,7 +208,7 @@ public:
         if (!out.writeAttdef(&attr)) return;
         if (revision >= DRW::AC1032) {
             DRW_Attdef nested;
-            nested.tag = "NESTED_STYLE"; nested.text = "value"; nested.height = 2.;
+            nested.tag = "NESTED_STYLE"; nested.text = "value"; nested.prompt = "nested prompt"; nested.height = 2.;
             nested.attVersion = 1; nested.m_attributeType = 4; nested.attribFlags = 2;
             nested.mtext = std::make_unique<DRW_MText>();
             nested.mtext->text = "nested style"; nested.mtext->height = 1.;
@@ -302,9 +302,10 @@ public:
             ++validMTexts;
     }
     void addAttDef(const DRW_Attdef& value) override {
-        if (value.tag == "STYLE_CONTROL" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
+        if (value.tag == "STYLE_CONTROL" && value.prompt == "prompt"
+            && value.text == "value" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
             ++validAttdefs;
-        if (value.tag == "NESTED_STYLE" && value.mtext
+        if (value.tag == "NESTED_STYLE" && value.prompt == "nested prompt" && value.mtext
             && value.mtext->styleH.ref == DRW::DwgStandardTextStyleHandle)
             ++validNestedAttdefs;
     }

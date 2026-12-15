@@ -709,7 +709,12 @@ void DRW_Attrib::resetAttribDwgState() {
     m_dxfLegacyAttributeHeader = {};
 }
 
-bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
+    // ATTDEF uses the same body with a distinct multiline type and a prompt.
+    auto* definition = dynamic_cast<DRW_Attdef*>(this);
+    UTF8STRING* definitionPrompt = definition ? &definition->prompt : nullptr;
+    if (definitionPrompt)
+        definitionPrompt->clear();
     resetAttribDwgState();
     dwgBuffer *sourceBuf = buf;
     auto fail = [this, sourceBuf]() {
@@ -731,7 +736,10 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     bool ret = DRW_Entity::parseDwg(version, buf, sBuf, bs);
     if (!ret)
         return fail();
-    DRW_DBG("\n***************************** parsing attrib *********************************************\n");
+    if (definitionPrompt)
+        DRW_DBG("\n***************************** parsing attdef *********************************************\n");
+    else
+        DRW_DBG("\n***************************** parsing attrib *********************************************\n");
 
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     std::uint64_t stringStartBit = bodyEndBit;
@@ -758,7 +766,8 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     if (version >= DRW::AC1032) {
         if (!readBoundedRawChar8(*buf, bodyEndBit, parsedAttributeType))
             return fail();
-        if (parsedAttributeType != 1 && parsedAttributeType != 2)
+        if (parsedAttributeType != 1
+            && parsedAttributeType != (definitionPrompt ? 4 : 2))
             return fail();
     }
 
@@ -770,7 +779,8 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         if (!parseEmbeddedMTextDwg(version, buf, sBuf, *parsedMText,
                                    embeddedMTextHandles, bodyEndBit,
                                    stringEndBit)) {
-            DRW_DBG("R2018 multi-line ATTRIB payload failed\n");
+            if (!definitionPrompt)
+                DRW_DBG("R2018 multi-line ATTRIB payload failed\n");
             return fail();
         }
         hasEmbeddedMText = true;
@@ -818,18 +828,9 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     std::uint16_t parsedFieldLength = 0;
     std::uint8_t parsedAttribFlags = 0;
     bool parsedLockPosition = false;
-    if (hasEmbeddedMText) {
-        // Preserve the host BS as read. The ODA document describes it as an
-        // unknown zero-valued field in the multiline branch, while existing
-        // R2018 producers also emit nonzero values here.
-        if (!readBoundedBitShort(*buf, bodyEndBit, parsedFieldLength)
-            || !readBoundedRawChar8(*buf, bodyEndBit, parsedAttribFlags))
-            return fail();
-    } else if (!readBoundedBitShort(*buf, bodyEndBit, parsedFieldLength)
-               || !readBoundedRawChar8(*buf, bodyEndBit,
-                                       parsedAttribFlags)) {
+    if (!readBoundedBitShort(*buf, bodyEndBit, parsedFieldLength)
+        || !readBoundedRawChar8(*buf, bodyEndBit, parsedAttribFlags))
         return fail();
-    }
 
     // lockPosition (DXF 280) appears since R2007 (AC1021) per ODA §20.4.x /
     // ACadSharp.  Read gate lowered AC1024->AC1021 so R2007/8/9 imports keep
@@ -840,6 +841,12 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         if (!readBoundedBit(*buf, bodyEndBit, parsedLockPosition))
             return fail();
     }
+
+    UTF8STRING parsedPrompt;
+    if (definitionPrompt
+        && (version <= DRW::AC1018 || stringStartBit < stringEndBit)
+        && !readBoundedVariableText(*sBuf, stringEndBit, version, parsedPrompt))
+        return fail();
 
     if (!buf->isGood() || !sBuf->isGood())
         return fail();
@@ -904,8 +911,12 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     m_fieldLength = parsedFieldLength;
     attribFlags = parsedAttribFlags;
     lockPosition = parsedLockPosition;
+    if (definitionPrompt)
+        *definitionPrompt = std::move(parsedPrompt);
     styleH = parsedStyleH;
-    DRW_DBG("text style Handle: "); DRW_DBGHL(styleH.code, styleH.size, styleH.ref); DRW_DBG("\n");
+    if (!definitionPrompt) {
+        DRW_DBG("text style Handle: "); DRW_DBGHL(styleH.code, styleH.size, styleH.ref); DRW_DBG("\n");
+    }
     return true;
 }
 
@@ -1092,201 +1103,10 @@ void DRW_Attdef::resetDwgState() {
     m_dxfRetainedPromptBytes = 0u;
 }
 
-bool DRW_Attdef::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    // ATTDEF mirrors ATTRIB layout but adds a prompt string after the tag.
-    // Implementation duplicates ATTRIB::parseDwg in order to inject the
-    // prompt read at the correct offset; refactor opportunity if a third
-    // sibling appears.
-    resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
-    buf = &bodyProbe;
-    dwgBuffer sBuff = bodyProbe.forkIndependent();
-    dwgBuffer *sBuf = &bodyProbe;
-    if (version > DRW::AC1018) {
-        sBuf = &sBuff;
-    }
-    bool ret = DRW_Entity::parseDwg(version, buf, sBuf, bs);
-    if (!ret)
-        return fail();
-    DRW_DBG("\n***************************** parsing attdef *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint64_t stringStartBit = bodyEndBit;
-    std::uint64_t stringEndBit = bodyEndBit;
-    if (version > DRW::AC1018
-        && (!buf->getR2007StringStreamBounds(objSize, stringStartBit,
-                                             stringEndBit)
-            || currentDwgBit(sBuf) > stringEndBit))
-        return fail();
-
-    DwgTextBodyData parsedText;
-    if (!readBoundedDwgTextBody(version, *buf, *sBuf, bodyEndBit,
-                                stringStartBit, stringEndBit, parsedText))
-        return fail();
-
-    std::uint8_t parsedAttVersion = 0;
-    std::uint8_t parsedAttributeType = 1;
-    if (version >= DRW::AC1024) {
-        if (!readBoundedRawChar8(*buf, bodyEndBit, parsedAttVersion))
-            return fail();
-    }
-    if (version >= DRW::AC1032) {
-        if (!readBoundedRawChar8(*buf, bodyEndBit, parsedAttributeType))
-            return fail();
-        if (parsedAttributeType != 1 && parsedAttributeType != 4)
-            return fail();
-    }
-
-    bool hasEmbeddedMText = false;
-    EmbeddedMTextHandleInfo embeddedMTextHandles;
-    std::unique_ptr<DRW_MText> parsedMText;
-    if (version >= DRW::AC1032 && parsedAttributeType != 1) {
-        parsedMText = std::make_unique<DRW_MText>();
-        if (!parseEmbeddedMTextDwg(version, buf, sBuf, *parsedMText,
-                                   embeddedMTextHandles, bodyEndBit,
-                                   stringEndBit)) {
-            return fail();
-        }
-        hasEmbeddedMText = true;
-    }
-
-    std::vector<std::uint8_t> parsedOuterAnnotativeData;
-    std::uint16_t parsedOuterAnnotativeUnknown = 0;
-    if (hasEmbeddedMText) {
-        dwgBuffer outerDataProbe = buf->forkIndependent();
-        std::uint16_t annotativeSize = 0;
-        if (!readBoundedBitShort(outerDataProbe, bodyEndBit, annotativeSize))
-            return fail();
-        const std::uint64_t outerDataStartBit = currentDwgBit(&outerDataProbe);
-        const std::uint64_t remainingBodyBits =
-            outerDataStartBit <= bodyEndBit ? bodyEndBit - outerDataStartBit : 0;
-        constexpr std::uint64_t minimumParentTailBits = 13u;
-        if (annotativeSize > 0
-            && (remainingBodyBits < minimumParentTailBits
-                || annotativeSize
-                    > (remainingBodyBits - minimumParentTailBits) / 8u))
-            return fail();
-        if (!DRW::reserve(parsedOuterAnnotativeData, annotativeSize))
-            return fail();
-        for (std::uint16_t index = 0; index < annotativeSize; ++index) {
-            std::uint8_t byte = 0;
-            if (!readBoundedRawChar8(outerDataProbe, bodyEndBit, byte))
-                return fail();
-            parsedOuterAnnotativeData.push_back(byte);
-        }
-        if (annotativeSize > 0
-            && !readBoundedBitShort(outerDataProbe, bodyEndBit,
-                                     parsedOuterAnnotativeUnknown))
-            return fail();
-        *buf = outerDataProbe;
-    }
-
-    UTF8STRING parsedTag;
-    if (version <= DRW::AC1018 || stringStartBit < stringEndBit) {
-        if (!readBoundedVariableText(*sBuf, stringEndBit, version,
-                                     parsedTag))
-            return fail();
-    }
-
-    std::uint16_t parsedFieldLength = 0;
-    std::uint8_t parsedAttribFlags = 0;
-    bool parsedLockPosition = false;
-    if (hasEmbeddedMText) {
-        if (!readBoundedBitShort(*buf, bodyEndBit, parsedFieldLength)
-            || !readBoundedRawChar8(*buf, bodyEndBit, parsedAttribFlags))
-            return fail();
-    } else if (!readBoundedBitShort(*buf, bodyEndBit, parsedFieldLength)
-               || !readBoundedRawChar8(*buf, bodyEndBit,
-                                       parsedAttribFlags)) {
-        return fail();
-    }
-
-    // lockPosition (DXF 280) is a bit in R2007+ DWG data.
-    if (version >= DRW::AC1021) {
-        if (!readBoundedBit(*buf, bodyEndBit, parsedLockPosition))
-            return fail();
-    }
-
-    // ATTDEF prompt follows attrib body
-    UTF8STRING parsedPrompt;
-    if (version <= DRW::AC1018 || stringStartBit < stringEndBit) {
-        if (!readBoundedVariableText(*sBuf, stringEndBit, version,
-                                     parsedPrompt))
-            return fail();
-    }
-
-    if (!buf->isGood() || !sBuf->isGood())
-        return fail();
-
-    // The parent ATTDEF handle stream precedes the embedded MTEXT handles.
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
-                               handleEndBit))
-        return fail();
-    dwgBuffer handleProbe = buf->forkIndependent();
-    ret = DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
-                                        handleEndBit);
-    if (!ret)
-        return fail();
-
-    if (hasEmbeddedMText) {
-        if (!consumeEmbeddedMTextHandles(version, &handleProbe,
-                                            embeddedMTextHandles,
-                                            parsedMText.get(), handleEndBit))
-            return fail();
-    }
-
-    dwgHandle parsedOuterAnnotativeApp;
-    if (!parsedOuterAnnotativeData.empty()) {
-        if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                                  parsedOuterAnnotativeApp)
-            || parsedOuterAnnotativeApp.code != DRW::DwgHardPointer
-            || parsedOuterAnnotativeApp.ref == 0)
-            return fail();
-    }
-
-    dwgHandle parsedStyleH;
-    if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH)
-        || !handleProbe.isGood() || !sBuf->isGood()
-        || currentDwgBit(buf) > bodyEndBit
-        || currentDwgBit(sBuf) > stringEndBit)
-        return fail();
-
-    *sourceBuf = handleProbe;
-    basePoint = parsedText.basePoint;
-    secPoint = parsedText.secPoint;
-    extPoint = parsedText.extPoint;
-    thickness = parsedText.thickness;
-    oblique = parsedText.oblique;
-    angle = parsedText.angle;
-    height = parsedText.height;
-    widthscale = parsedText.widthscale;
-    text = std::move(parsedText.text);
-    textgen = parsedText.textgen;
-    alignH = parsedText.alignH;
-    alignV = parsedText.alignV;
-    attVersion = parsedAttVersion;
-    m_attributeType = parsedAttributeType;
-    m_r2018OuterAnnotativeData = std::move(parsedOuterAnnotativeData);
-    m_r2018OuterAnnotativeUnknown = parsedOuterAnnotativeUnknown;
-    m_r2018OuterAnnotativeAppHandle = parsedOuterAnnotativeApp.ref;
-    mtext = std::move(parsedMText);
-    tag = std::move(parsedTag);
-    m_fieldLength = parsedFieldLength;
-    attribFlags = parsedAttribFlags;
-    lockPosition = parsedLockPosition;
-    prompt = std::move(parsedPrompt);
-    styleH = parsedStyleH;
-    return true;
+bool DRW_Attdef::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
+    prompt.clear();
+    m_dxfRetainedPromptBytes = 0u;
+    return DRW_Attrib::parseDwg(version, buf, bs);
 }
 
 bool DRW_Attdef::encodeDwg(DRW::Version version, dwgBufferW *buf,
