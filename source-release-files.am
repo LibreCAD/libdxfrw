@@ -841,6 +841,7 @@ EXTRA_DIST = \
     tests/dxf_idbuffer_reference_oracle.py \
     tests/dxf_idbuffer_reference_tests.cpp \
     tests/dxf_layer_color_order_tests.cpp \
+    tests/dxf_layer_index_reference_oracle.py \
     tests/dxf_layer_index_reference_tests.cpp \
     tests/dxf_legacy_extrusion_conversion_tests.cpp \
     tests/dxf_legacy_extrusion_ezdxf.py \

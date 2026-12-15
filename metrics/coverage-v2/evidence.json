@@ -2462,9 +2462,10 @@
         ],
         "owner": "src/dxf/libdxfrw_object_write.cpp",
         "witnesses": [
-          "tests/dxf_layer_index_reference_tests.cpp"
+          "tests/dxf_layer_index_reference_tests.cpp",
+          "tests/dxf_layer_index_reference_oracle.py"
         ],
-        "reason": "Generated ASCII and binary typed output checks exact field order, timestamp, reference remapping, invalid input and retry. Document graph admission and independent producer qualification remain open."
+        "reason": "Generated ASCII and binary typed output checks field order, timestamp, reference remapping, invalid input and retry. Pinned ezdxf independently checks all tags in six versions using generic tag storage. Document graph admission and independent producer qualification remain open."
       }
     }
   },
@@ -2537,9 +2538,10 @@
         ],
         "owner": "src/dxf/libdxfrw_object_write.cpp",
         "witnesses": [
-          "tests/dxf_layer_index_reference_tests.cpp"
+          "tests/dxf_layer_index_reference_tests.cpp",
+          "tests/dxf_layer_index_reference_oracle.py"
         ],
-        "reason": "Generated ASCII and binary typed output checks exact field order, timestamp, reference remapping, invalid input and retry. Document graph admission and independent producer qualification remain open."
+        "reason": "Generated ASCII and binary typed output checks field order, timestamp, reference remapping, invalid input and retry. Pinned ezdxf independently checks all tags in six versions using generic tag storage. Document graph admission and independent producer qualification remain open."
       }
     }
   }

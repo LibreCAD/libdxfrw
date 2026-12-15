@@ -4538,6 +4538,11 @@ libdxfrw_add_test(NAME libdxfrw_field_retained_owner_budget
     TIMEOUT 30)
 
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_layer_index_output
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_layer_index_reference_oracle.py $<TARGET_FILE:libdxfrw_dxf_layer_index_reference_tests>
+    LABELS "advisory;independent;dxf;layer-index;generated"
+    TIMEOUT 30)
+
 libdxfrw_add_test(NAME libdxfrw_independent_idbuffer_output
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_idbuffer_reference_oracle.py $<TARGET_FILE:libdxfrw_dxf_idbuffer_reference_tests>
     LABELS "advisory;independent;dxf;idbuffer;generated"

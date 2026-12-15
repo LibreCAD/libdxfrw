@@ -29,3 +29,9 @@ all entries and timestamp precision before writing. Generated controls cover
 ASCII and binary output, six versions, millisecond boundaries, handle
 remapping, invalid input and retry. The caller supplies the CLASS record.
 Document graph admission and independent producer qualification remain open.
+
+The optional pinned ezdxf 1.4.4 control independently reads all 12 generated
+ASCII and binary outputs and compares the complete ordered tag sequence,
+including timestamp and both IDBUFFER references. ezdxf retains LAYER_INDEX
+as generic tags; this is wire framing evidence, not native producer or
+document graph qualification.
