@@ -737,6 +737,8 @@ EXTRA_DIST = \
     tests/dwg_class_section_wire_tests.cpp \
     tests/dwg_class_source_tests.cpp \
     tests/dwg_class_wire_tests.cpp \
+    tests/dwg_class_witness.cpp \
+    tests/dwg_class_witness.py \
     tests/dwg_datatable_ac1018_candidate_tests.cpp \
     tests/dwg_default_material_libredwg.py \
     tests/dwg_default_material_optin_tests.cpp \
