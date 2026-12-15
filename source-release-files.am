@@ -37,6 +37,7 @@ EXTRA_DIST = \
     docs/research/pr106-dictionaryvar-libredwg-witness.json \
     docs/research/pr106-layer-index-dxf-order.md \
     docs/research/pr106-object-ptr-identity.md \
+    docs/research/pr106-plotsettings-libredwg-witness.json \
     docs/research/pr106-scale-libredwg-witness.json \
     docs/research/pr106-sortents-libredwg-witness.json \
     docs/research/pr106-tablegeometry-ac1021-witness.md \
@@ -812,6 +813,8 @@ EXTRA_DIST = \
     tests/dwg_physical_source_consumer.cpp \
     tests/dwg_physical_source_file_retry.cmake \
     tests/dwg_physical_source_file_retry.cpp \
+    tests/dwg_plotsettings_oracle_dump.cpp \
+    tests/dwg_plotsettings_reference.py \
     tests/dwg_plotstyle_nod_admission_tests.cpp \
     tests/dwg_pointcloudex_cropped_fields_tests.cpp \
     tests/dwg_polyline_1018_1024_membership_tests.cpp \

@@ -3569,5 +3569,23 @@
         "reason": "Generated empty and eight local AC1024 files agree with LibreDWG on identity, ownership and ordered sort/entity handles. Other versions, native output and graph closure remain unqualified."
       }
     }
+  },
+  "core:OBJECT:PLOTSETTINGS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "witnesses": [
+          "tests/dwg_plotsettings_reference.py",
+          "tests/dwg_plotsettings_oracle_dump.cpp",
+          "docs/research/pr106-plotsettings-libredwg-witness.json"
+        ],
+        "reason": "Two pinned local AC1021 records match LibreDWG on scoped fields. Both handle values are null; other versions, nonnull links, graph closure and native output remain unqualified."
+      }
+    }
   }
 }
