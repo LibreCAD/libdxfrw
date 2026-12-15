@@ -16,6 +16,23 @@
 
 using drw_detail::isSpaceBlockRecordName;
 
+void drw_detail::stampRawClass(DRW_UnsupportedObject &raw, const DRW_Class *cls) {
+  raw.m_isCustomClass = cls != nullptr;
+  if (cls == nullptr)
+    return;
+  raw.m_hasClassDefinition = true;
+  raw.m_classProxyFlag = static_cast<std::uint16_t>(cls->proxyFlag);
+  raw.m_classAppName = cls->appName;
+  raw.m_classWasProxy = cls->wasaProxyFlag != 0;
+  raw.m_classEntityFlagRaw = cls->entityFlagRaw;
+  raw.m_classDwgVersion = cls->dwgVersion;
+  raw.m_classMaintenanceVersion = cls->maintenanceVersion;
+  raw.m_classUnknown1 = cls->unknown1;
+  raw.m_classUnknown2 = cls->unknown2;
+  raw.m_recordName = cls->recName;
+  raw.m_className = cls->className;
+}
+
 bool dwgReader::restoreStagedFrame(DwgStagedFrame &frame) {
   if (!frame.lease.has_value()) {
     if (frame.publication.has_value())

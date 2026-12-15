@@ -752,21 +752,8 @@ DRW_UnsupportedObject dwgReader::makeDwgRawEntity(
   raw.m_objectOffset = obj.loc;
   raw.m_objectSize = static_cast<std::uint32_t>(size);
   raw.m_isEntity = true;
-  raw.m_isCustomClass = cls != nullptr;
   raw.m_hasDataStorage = hasDataStorage;
-  if (cls != nullptr) {
-    raw.m_hasClassDefinition = true;
-    raw.m_classProxyFlag = static_cast<std::uint16_t>(cls->proxyFlag);
-    raw.m_classAppName = cls->appName;
-    raw.m_classWasProxy = cls->wasaProxyFlag != 0;
-    raw.m_classEntityFlagRaw = cls->entityFlagRaw;
-    raw.m_classDwgVersion = cls->dwgVersion;
-    raw.m_classMaintenanceVersion = cls->maintenanceVersion;
-    raw.m_classUnknown1 = cls->unknown1;
-    raw.m_classUnknown2 = cls->unknown2;
-    raw.m_recordName = cls->recName;
-    raw.m_className = cls->className;
-  }
+  drw_detail::stampRawClass(raw, cls);
   raw.m_rawBytes = rawFrame != nullptr ? *rawFrame : tmpByteStr;
   if (m_activeEntityFrameCapture != nullptr &&
       m_activeEntityFrameCapture->publication.m_handle == obj.handle) {

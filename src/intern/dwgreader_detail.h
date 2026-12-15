@@ -88,6 +88,8 @@ struct RawObjectShell final : public DRW_TableEntry {
 
 bool isSpaceBlockRecordName(const std::string &name);
 
+void stampRawClass(DRW_UnsupportedObject &raw, const DRW_Class *cls);
+
 DRW_DwgFramePublication
 makeTypedEntityFramePublication(DRW::Version version, const objHandle &object,
                                 int type, const DRW_Entity &entity);
