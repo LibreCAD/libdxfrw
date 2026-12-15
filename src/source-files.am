@@ -194,6 +194,7 @@ dist_noinst_HEADERS = \
     intern/dwgappinfo.h \
     intern/dwgreader.h \
     intern/dwgreader_detail.h \
+    intern/dwgreader_ownership_detail.h \
     intern/dwgreader15.h \
     intern/dwgreader18.h \
     intern/dwgreader21.h \

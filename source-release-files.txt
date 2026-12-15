@@ -471,6 +471,7 @@ src/intern/dwgreader_entities.cpp
 src/intern/dwgreader_object_dispatch.cpp
 src/intern/dwgreader_objects.cpp
 src/intern/dwgreader_output.cpp
+src/intern/dwgreader_ownership_detail.h
 src/intern/dwgreader_record.cpp
 src/intern/dwgreader_stage.cpp
 src/intern/dwgreader_tables.cpp
