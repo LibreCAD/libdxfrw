@@ -1325,8 +1325,8 @@ bool makeLayerIndexDispatchFrame(DRW::Version version, std::uint8_t role,
     handles.putFixedHandle(DRW::DwgSoftPointer, 1u, 0xCu);
     if (version == DRW::AC1015) handles.putFixedHandle(DRW::DwgHardOwnership, 0u, 0u);
     if (prependEntry) {
-        if (prependWide) handles.putFixedHandle(DRW::DwgSoftPointer, 5u, UINT64_C(0x100000456));
-        else handles.putFixedHandle(DRW::DwgSoftPointer, 2u, 0x456u);
+        if (prependWide) handles.putFixedHandle(DRW::DwgHardPointer, 5u, UINT64_C(0x100000456));
+        else handles.putFixedHandle(DRW::DwgHardPointer, 2u, 0x456u);
     }
     if (truncateTarget) {
         handles.putRawChar8(static_cast<std::uint8_t>((role << 4u) | width));
@@ -1348,17 +1348,18 @@ public:
 
 void testLayerIndexReferenceDispatch(TestContext& t) {
     struct Item { std::uint8_t role, width; std::uint64_t value; bool representable; };
-    const std::array<Item, 11> items{{
-        {4u, 2u, 0x123u, true}, {3u, 2u, 0x123u, true},
-        {0u, 0u, 0u, true}, {4u, 0u, 0u, true},
-        {6u, 0u, 0u, true}, {8u, 0u, 0u, true},
-        {4u, 4u, UINT64_C(0xffffffff), true},
-        {4u, 8u, 0x123u, true}, {4u, 5u, UINT64_C(0x100000123), false},
-        {4u, 5u, UINT64_C(0x100000000), false}, {4u, 8u, UINT64_MAX, false}}};
+    const std::array<Item, 12> items{{
+        {5u, 2u, 0x123u, true}, {3u, 2u, 0x123u, false},
+        {0u, 0u, 0u, true}, {4u, 0u, 0u, false},
+        {6u, 0u, 0u, false}, {8u, 0u, 0u, false},
+        {5u, 4u, UINT64_C(0xffffffff), true},
+        {5u, 8u, 0x123u, true}, {5u, 5u, UINT64_C(0x100000123), false},
+        {5u, 5u, UINT64_C(0x100000000), false}, {5u, 8u, UINT64_MAX, false},
+        {4u, 2u, 0x123u, false}}};
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         std::vector<std::uint8_t> good, sentinel;
-        const bool built = makeLayerIndexDispatchFrame(version, 4u, 2u, 0x123u, good)
+        const bool built = makeLayerIndexDispatchFrame(version, DRW::DwgHardPointer, 2u, 0x123u, good)
             && makeGroupRoleDispatchFrame(version, 0xA651u, 5u, false, sentinel);
         t.expect(built, "LAYER_INDEX reference controls build"); if (!built) continue;
         GeneratedObjectDispatchReader reader(good, version); reader.addLayerIndexClass();
@@ -1410,9 +1411,9 @@ void testLayerIndexReferenceDispatch(TestContext& t) {
         }
         if (version == DRW::AC1018 || version == DRW::AC1021) {
             std::vector<std::uint8_t> typedEed, wideEed;
-            const bool made = makeLayerIndexDispatchFrame(version, 4u, 2u, 0x123u,
+            const bool made = makeLayerIndexDispatchFrame(version, DRW::DwgHardPointer, 2u, 0x123u,
                                   typedEed, false, false, false, true)
-                && makeLayerIndexDispatchFrame(version, 4u, 5u, UINT64_C(0x100000123),
+                && makeLayerIndexDispatchFrame(version, DRW::DwgHardPointer, 5u, UINT64_C(0x100000123),
                                   wideEed, false, false, false, true);
             GeneratedObjectDispatchSink typed, rawOnly;
             const bool typedRead = made && run(typedEed, typed);
@@ -1431,7 +1432,7 @@ void testLayerIndexReferenceDispatch(TestContext& t) {
                      "LAYER_INDEX keeps typed EED resolution and raw-only exact EED source");
         }
         std::vector<std::uint8_t> lateWide;
-        const bool lateBuilt = makeLayerIndexDispatchFrame(version, 4u, 5u,
+        const bool lateBuilt = makeLayerIndexDispatchFrame(version, DRW::DwgHardPointer, 5u,
             UINT64_C(0x100000123), lateWide, true);
         GeneratedObjectDispatchSink lateSink;
         t.expect(lateBuilt && run(lateWide, lateSink) && reader.failures() == 0u
@@ -1439,7 +1440,7 @@ void testLayerIndexReferenceDispatch(TestContext& t) {
                      && lateSink.layerIndexes.empty() && lateSink.groups == std::vector<std::uint32_t>{0xA651u},
                  "LAYER_INDEX late wide reference never publishes earlier entries");
         std::vector<std::uint8_t> wrongIdentity;
-        const bool wrongBuilt = makeLayerIndexDispatchFrame(version, 4u, 5u,
+        const bool wrongBuilt = makeLayerIndexDispatchFrame(version, DRW::DwgHardPointer, 5u,
             UINT64_C(0x100000123), wrongIdentity, false, false, false, false, 0xA652u);
         GeneratedObjectDispatchSink wrongSink;
         if (wrongBuilt) (void)run(wrongIdentity, wrongSink);
@@ -1457,7 +1458,7 @@ void testLayerIndexReferenceDispatch(TestContext& t) {
                  "wide LAYER_INDEX with invalid frame CRC is not published raw");
         for (const bool firstWide : {false, true}) {
             std::vector<std::uint8_t> broken;
-            const bool made = makeLayerIndexDispatchFrame(version, 4u, 5u, 0u,
+            const bool made = makeLayerIndexDispatchFrame(version, DRW::DwgHardPointer, 5u, 0u,
                 broken, true, true, firstWide);
             GeneratedObjectDispatchSink failed;
             t.expect(made && run(broken, failed) && reader.failures() == 1u
