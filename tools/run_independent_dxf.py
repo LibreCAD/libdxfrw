@@ -438,6 +438,32 @@ def raw_observations(data, doc):
             "tableOwnerMismatches": table_owners}
 
 
+def plot_style_graph(ezdxf, path, data):
+    # Compare graph roles rather than numeric handles, which may be remapped.
+    doc = ordinary_load(ezdxf, path, data)
+    root = doc.rootdict
+    dictionary = root.get("ACAD_PLOTSTYLENAME")
+    if dictionary is None or dictionary.dxftype() != "ACDBDICTIONARYWDFLT":
+        raise ValueError("missing plot-style dictionary")
+    normal = dictionary.get("Normal")
+    if (normal is None or normal.dxftype() != "ACDBPLACEHOLDER"
+            or dictionary.dxf.owner.upper() != root.dxf.handle.upper()
+            or normal.dxf.owner.upper() != dictionary.dxf.handle.upper()
+            or dictionary.dxf.get("default", "").upper() != normal.dxf.handle.upper()):
+        raise ValueError("plot-style dictionary or default ownership is invalid")
+    layers = {}
+    for layer in doc.layers:
+        name = layer.dxf.name
+        if name in layers:
+            raise ValueError("duplicate layer in plot-style graph")
+        target = layer.dxf.get("plotstyle_handle", "").upper()
+        if target != normal.dxf.handle.upper():
+            raise ValueError("layer does not reference the Normal plot style")
+        layers[name] = "Normal"
+    return {"dictionaryOwner": "root", "default": "Normal",
+            "normalOwner": "dictionary", "layers": layers}
+
+
 def project(ezdxf, path, family, data):
     # Ordinary read only. Capture every compared value before audit is called.
     doc = ordinary_load(ezdxf, path, data)
@@ -557,7 +583,7 @@ def run_case(ezdxf, converter, directory, family, input_binary, output_binary, t
                                     (" source.dxf", " output.dxf", " repeated.dxf"))
     record = {"case": name, "family": family, "qualificationEligible": False,
               "status": "failed", "ordinaryRead": {},
-              "scope": "ordered modelspace sentinel fields and owner edges only"}
+              "scope": "ordered modelspace sentinel fields, owner edges and layer default plot-style graph"}
     stage = "generation"
     try:
         generate(ezdxf, family, source, input_binary)
@@ -584,6 +610,7 @@ def run_case(ezdxf, converter, directory, family, input_binary, output_binary, t
                            for code, _ in entity["tags"])):
                 raise ValueError("generated implicit-unit spline degree/flags/counts are invalid")
         stage = "input-audit-eligibility"
+        record["inputPlotStyleGraph"] = plot_style_graph(ezdxf, source, before_bytes)
         record["inputAudit"] = audit(ezdxf, source, before_bytes)
         if any(record["inputAudit"].values()):
             record["inputEligibility"] = "generator-or-oracle-ineligible"
@@ -609,6 +636,9 @@ def run_case(ezdxf, converter, directory, family, input_binary, output_binary, t
             raise ValueError("output encoding differs from requested route")
         stage = "comparison"
         record["mismatches"] = differences(mapped(before, before_map), mapped(after, after_map))
+        record["outputPlotStyleGraph"] = plot_style_graph(ezdxf, destination, after_bytes)
+        if record["outputPlotStyleGraph"] != record["inputPlotStyleGraph"]:
+            record["mismatches"].append("plotStyleGraph")
         record["status"] = "mismatch" if record["mismatches"] or after_violations else "scope-match"
         stage = "repeat-conversion"
         command = [str(converter), str(destination), "-o", str(repeated)]
@@ -630,6 +660,9 @@ def run_case(ezdxf, converter, directory, family, input_binary, output_binary, t
         if final_raw["binary"] != output_binary:
             raise ValueError("repeated output encoding differs from requested route")
         record["repeatMismatches"] = differences(mapped(before, before_map), mapped(final, final_map))
+        record["repeatedPlotStyleGraph"] = plot_style_graph(ezdxf, repeated, final_bytes)
+        if record["repeatedPlotStyleGraph"] != record["inputPlotStyleGraph"]:
+            record["repeatMismatches"].append("plotStyleGraph")
         if record["repeatMismatches"] or final_violations:
             record["status"] = "mismatch"
         # Repairs/errors are recorded separately and never used to repair a comparison.
