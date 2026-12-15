@@ -1526,25 +1526,6 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            // recName is the DXF CLASSES section record name (code 1),
-            // not the C++ className (code 2 = "AcDbColor").  Match the
-            // DXF spelling "DBCOLOR" — same convention as MLEADERSTYLE
-            // above.  Populate dbColorMap so entity-side resolution in
-            // entryParse (dwgreader.h) can patch color24 + colorName
-            // onto entities referencing this DBCOLOR via the ENC flag
-            // 0x40 handle.
-            if (rn == "DBCOLOR" || cit->second->className == "AcDbColor") {
-              DRW_DbColor e;
-              ret = parseDbColorEntry(e);
-              if (ret) {
-                std::string formatted =
-                    e.bookName.empty() ? e.name : (e.bookName + "$" + e.name);
-                dbColorMap[obj.handle] = {e.rgb, formatted};
-                intfa.addDbColor(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
-              break;
-            }
             // PLOTSETTINGS — plot configuration object (paper size,
             // margins, plotter name, etc.). DXF dispatches via
             // DXF writer; the DWG path used to drop these into

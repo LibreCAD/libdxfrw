@@ -646,28 +646,9 @@ bool dwgWriter15::emitMaterialObject(
 
 bool dwgWriter15::writeMaterial(const DRW_Material& material) {
     if (defaultDwgMaterialGraphActive()) { m_defaultMaterialConflict = true; return false; }
-    DRW_Material object = material;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerMaterialObjectClass(object.handle))
-        return false;
-
-    if (!emitMaterialObject(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(material, DRW::UNKNOWNV,
+                            &dwgWriter::registerMaterialObjectClass,
+                            &dwgWriter15::emitMaterialObject);
 }
 
 bool dwgWriter15::emitLightListObject(

@@ -97,28 +97,9 @@ bool dwgWriter15::writeGeoData(const DRW_GeoData& geoData) {
             || geoData.m_verticalUnits < 0 || geoData.m_verticalUnits > 24))
         return false;
 
-    DRW_GeoData object = geoData;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerGeoDataObjectClass(object.handle))
-        return false;
-
-    if (!emitGeoDataObject(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(geoData, DRW::AC1015,
+                            &dwgWriter::registerGeoDataObjectClass,
+                            &dwgWriter15::emitGeoDataObject);
 }
 
 // SPATIAL_FILTER (AcDbSpatialFilter, custom class 507) — class registration
@@ -158,28 +139,9 @@ bool dwgWriter15::writeSpatialFilter(const DRW_SpatialFilter& filter) {
         || filter.extensionDictionaryFlag() > 1)
         return false;
 
-    DRW_SpatialFilter object = filter;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerSpatialFilterObjectClass(object.handle))
-        return false;
-
-    if (!emitSpatialFilterObject(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(filter, DRW::AC1015,
+                            &dwgWriter::registerSpatialFilterObjectClass,
+                            &dwgWriter15::emitSpatialFilterObject);
 }
 
 // SCALE (AcDbScale, custom class 508) — class registration required.  The
