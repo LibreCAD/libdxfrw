@@ -2586,5 +2586,125 @@
         "reason": "Generated ASCII and binary output checks the Autodesk record identity, reactor order and owner with pinned ezdxf. A published DXF confirms class metadata only; native instance and graph qualification remain open."
       }
     }
+  },
+  "core:OBJECT:LAYER": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "dwg2dxf/dx_iface/part_35_part_01.inc",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.54:LAYER": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "dwg2dxf/dx_iface/part_35_part_01.inc",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      }
+    }
+  },
+  "core:OBJECT:DICTIONARYWDFLT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "dwg2dxf/dx_iface/part_35_part_01.inc",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.45:DICTIONARYWDFLT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "dwg2dxf/dx_iface/part_35_part_01.inc",
+        "witnesses": [
+          "tools/run_independent_dxf.py",
+          "tests/CMakeLists.txt"
+        ],
+        "reason": "Independent generated AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      }
+    }
   }
 }
