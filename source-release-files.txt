@@ -348,6 +348,7 @@ src/drw_objects_part_4.h
 src/dwg/libdwgr_detail.h
 src/dwg/libdwgr_entity_forwarders.cpp
 src/dwg/libdwgr_objects.cpp
+src/dwg/libdwgr_preamble.h
 src/dwg/libdwgr_read.cpp
 src/dwg/libdwgr_write.cpp
 src/dxf/dynamic_block_decode.h
@@ -490,6 +491,7 @@ src/intern/dwgwriter15_entities.cpp
 src/intern/dwgwriter15_frames.cpp
 src/intern/dwgwriter15_header.cpp
 src/intern/dwgwriter15_objects.cpp
+src/intern/dwgwriter15_preamble.h
 src/intern/dwgwriter15_tables.cpp
 src/intern/dwgwriter18.cpp
 src/intern/dwgwriter18.h
@@ -718,6 +720,8 @@ tests/dwg_appinfo_profile_tests.cpp
 tests/dwg_basic_geometry_wire_layout_tests.cpp
 tests/dwg_basic_geometry_witness.cpp
 tests/dwg_basic_geometry_witness.py
+tests/dwg_basic_geometry_writer.cpp
+tests/dwg_basic_geometry_writer.py
 tests/dwg_block_preview_delivery_tests.cpp
 tests/dwg_block_record_count_security_tests.cpp
 tests/dwg_cell_style_map_count_security_tests.cpp

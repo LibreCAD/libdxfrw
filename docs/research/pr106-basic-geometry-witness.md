@@ -12,9 +12,11 @@ radius, thickness, extrusion and applicable angles within 1e-9. The four
 versions share the same geometry. These samples have default thickness and
 extrusion; the six-version generated wire controls exercise nondefault values.
 
-The check covers geometry fields in BLOCKS and ENTITIES. It does not compare
-handles, ownership, layers, graph closure or DWG writer output. Native CAD
-producer and consumer qualification remain open.
+The source witness covers geometry fields in BLOCKS and ENTITIES. A separate
+generated whole-file check writes default and explicit geometry in six DWG
+versions, then compares libdxfrw and, when available, LibreDWG readback to
+independent expected values. Neither check compares handles, ownership, layers
+or graph closure. Native CAD producer and consumer qualification remain open.
 
 Save the pinned `sample_ACxxxx.dwg` and `sample_ACxxxx_ascii.dxf` as
 `ACxxxx.dwg` and `ACxxxx.dxf` in one directory. Configure with
@@ -26,3 +28,5 @@ ctest --test-dir build -R '^libdxfrw_dwg_basic_geometry_witness_' --output-on-fa
 
 If `dwgread` is on the path, CMake includes its comparison. Set
 `LIBDXFRW_BASIC_GEOMETRY_DWGREAD` to select a specific executable.
+
+Run the generated writer control with `ctest --test-dir build -R libdxfrw_dwg_basic_geometry_file_roundtrip --output-on-failure`.

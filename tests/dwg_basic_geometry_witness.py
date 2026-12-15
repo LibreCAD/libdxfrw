@@ -105,8 +105,8 @@ def libredwg_geometry(reader, path):
     return result
 
 
-def compare(actual, reference, label):
-    for kind, count in COUNTS.items():
+def compare(actual, reference, label, counts=COUNTS):
+    for kind, count in counts.items():
         if len(actual[kind]) != count or len(reference[kind]) != count:
             raise ValueError(f"{label} {kind}: expected {count}, got "
                              f"{len(actual[kind])}/{len(reference[kind])}")

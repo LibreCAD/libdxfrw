@@ -380,14 +380,29 @@ target_compile_options(libdxfrw_dwg_basic_geometry_witness PRIVATE ${LIBDXFRW_WA
 target_include_directories(libdxfrw_dwg_basic_geometry_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_basic_geometry_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_dwg_basic_geometry_writer
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_basic_geometry_writer.cpp)
+target_compile_features(libdxfrw_dwg_basic_geometry_writer PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_basic_geometry_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_basic_geometry_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_basic_geometry_writer PRIVATE dxfrw)
+find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
+set(_basic_geometry_oracle)
+if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+    list(APPEND _basic_geometry_oracle --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})
+endif()
+libdxfrw_add_test(NAME libdxfrw_dwg_basic_geometry_file_roundtrip
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_basic_geometry_writer.py
+        --writer $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+        --reader $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+        ${_basic_geometry_oracle}
+    LABELS "dwg;basic-geometry;generated;independent-output"
+    TIMEOUT 60)
+
 set(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR "" CACHE PATH
     "Directory containing pinned ACadSharp basic geometry DWG/DXF pairs")
 if(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR)
-    find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
-    set(_basic_geometry_oracle)
-    if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
-        list(APPEND _basic_geometry_oracle --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})
-    endif()
     foreach(version AC1021 AC1024 AC1027 AC1032)
         if(NOT EXISTS "${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dwg"
            OR NOT EXISTS "${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dxf")

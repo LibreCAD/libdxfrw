@@ -107,9 +107,11 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
-          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
         ],
-        "reason": "Six-version generated ODA field scan and round trip, including truncated-input retry; independent DWG output and graph qualification remain open."
+        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
       }
     }
   },
@@ -147,9 +149,11 @@
         ],
         "owner": "src/entities/drw_entities_common_writer.cpp",
         "witnesses": [
-          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
         ],
-        "reason": "ODA section 20.4.31 field order, default and nondefault thickness, extrusion and axis angle; generated body readback, writer scan and truncated-input retry. Native producer and graph qualification remain open."
+        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
       }
     }
   },
@@ -187,9 +191,11 @@
         ],
         "owner": "src/entities/drw_entities_common_writer.cpp",
         "witnesses": [
-          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
         ],
-        "reason": "ODA section 20.4.21 field order, zero and nonzero Z, thickness and extrusion; generated body readback, writer scan and truncated-input retry. Native producer and graph qualification remain open."
+        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
       }
     }
   },
@@ -229,9 +235,11 @@
         ],
         "owner": "src/entities/drw_entities_common_writer.cpp",
         "witnesses": [
-          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
         ],
-        "reason": "Six-version generated ODA field scan and round trip, including truncated-input retry; independent DWG output and graph qualification remain open."
+        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
       }
     }
   },
