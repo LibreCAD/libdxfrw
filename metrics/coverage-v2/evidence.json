@@ -3587,5 +3587,23 @@
         "reason": "Two pinned local AC1021 records match LibreDWG on scoped fields. Both handle values are null; other versions, nonnull links, graph closure and native output remain unqualified."
       }
     }
+  },
+  "core:OBJECT:LAYOUT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_layout_reference.py",
+          "tests/dwg_layout_oracle_dump.cpp",
+          "docs/research/pr106-layout-libredwg-witness.json"
+        ],
+        "reason": "Twenty-two records in nine pinned local AC1024 files match LibreDWG on layout fields and ordered handle values. Other versions, graph closure and native output remain unqualified."
+      }
+    }
   }
 }

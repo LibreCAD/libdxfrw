@@ -34,6 +34,7 @@ docs/UPGRADE_SUPPORT.md
 docs/research/pr106-ac1024-class-witness.md
 docs/research/pr106-dictionaryvar-libredwg-witness.json
 docs/research/pr106-layer-index-dxf-order.md
+docs/research/pr106-layout-libredwg-witness.json
 docs/research/pr106-object-ptr-identity.md
 docs/research/pr106-plotsettings-libredwg-witness.json
 docs/research/pr106-scale-libredwg-witness.json
@@ -782,6 +783,8 @@ tests/dwg_layer_index_reference_tests.cpp
 tests/dwg_layer_witness.py
 tests/dwg_layer_writer.cpp
 tests/dwg_layer_writer.py
+tests/dwg_layout_oracle_dump.cpp
+tests/dwg_layout_reference.py
 tests/dwg_legacy_block_content_chain_libredwg.py
 tests/dwg_legacy_block_content_chain_tests.cpp
 tests/dwg_legacy_extrusion_oda_ezdxf.py

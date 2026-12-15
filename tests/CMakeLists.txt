@@ -8828,3 +8828,26 @@ if(Python3_Interpreter_FOUND)
             LABELS "dwg;plotsettings;external" TIMEOUT 120)
     endif()
 endif()
+
+add_executable(libdxfrw_dwg_layout_oracle_dump
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layout_oracle_dump.cpp)
+target_compile_features(libdxfrw_dwg_layout_oracle_dump PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_layout_oracle_dump PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_layout_oracle_dump PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_layout_oracle_dump PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_layout_comparator
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layout_reference.py --self-test
+        LABELS "dwg;layout;fast" TIMEOUT 30)
+    if(LIBDXFRW_DWGREAD_EXECUTABLE AND LIBDXFRW_DWG_SOURCE_FIXTURE_DIR)
+        libdxfrw_add_test(NAME libdxfrw_dwg_layout_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layout_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_layout_oracle_dump>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                --dir ${LIBDXFRW_DWG_SOURCE_FIXTURE_DIR}
+            LABELS "dwg;layout;external" TIMEOUT 120)
+    endif()
+endif()
