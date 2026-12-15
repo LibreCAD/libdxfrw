@@ -367,6 +367,72 @@ bool dxfRW::writeSortEntsTable(DRW_SortEntsTable *ent) {
     return true;
 }
 
+// LAYER_INDEX: Autodesk orders each layer name, IDBUFFER reference and count
+// as 8/360/90. Resolve all references and validate the timestamp before writing.
+bool dxfRW::writeLayerIndex(DRW_LayerIndex *ent) {
+    if (version < DRW::AC1015 || !preflightTableEntry(ent)
+        || ent->handle == 0u || ent->handle == DRW::NoHandle
+        || ent->parentHandle == 0u || ent->parentHandle == DRW::NoHandle
+        || ent->parentHandle > std::numeric_limits<std::uint32_t>::max()
+        || ent->entries.size() > DRW_LayerIndex::kMaxEntries
+        || ent->timestamp2 >= 86400000u)
+        return failDxfWrite();
+
+    const double timestamp = static_cast<double>(ent->timestamp1)
+        + static_cast<double>(ent->timestamp2) / 86400000.0;
+    const double days = std::floor(timestamp);
+    if (days != static_cast<double>(ent->timestamp1)
+        || std::round((timestamp - days) * 86400000.0)
+            != static_cast<double>(ent->timestamp2))
+        return failDxfWrite();
+
+    const std::uint32_t handle = remapObjectHandle(ent->handle);
+    if (handle == 0u || handle == DRW::NoHandle || isDxfFixedOutputHandle(handle))
+        return failDxfWrite();
+    try {
+        std::vector<std::uint32_t> references;
+        references.reserve(ent->entries.size());
+        for (const auto& entry : ent->entries) {
+            if (entry.indexLong < 0 || entry.name.empty() || !isSafeDxfRecordText(entry.name)
+                || entry.entryHandle == 0u || entry.entryHandle == DRW::NoHandle)
+                return failDxfWrite();
+            const auto target = m_referenceResolver ? resolveReference(entry.entryHandle)
+                                                   : remapObjectHandle(entry.entryHandle);
+            if (target == 0u || target == DRW::NoHandle)
+                return failDxfWrite();
+            references.push_back(target);
+        }
+        if (!reserveHandle(handle))
+            return failDxfWrite();
+        RecordStateScope state(*this, ent);
+        DxfWriterRecordScope record(*writer);
+        if (!writer->writeString(0, "LAYER_INDEX")
+            || !writer->writeString(5, toHexStr(handle))
+            || !writeTableEntryAppData(*ent))
+            return failDxfWrite();
+        writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
+        if (!writer->writeString(100, "AcDbIndex")
+            || !writer->writeDouble(40, timestamp)
+            || !writer->writeString(100, "AcDbLayerIndex"))
+            return failDxfWrite();
+        for (std::size_t i = 0; i < ent->entries.size(); ++i) {
+            const auto& entry = ent->entries[i];
+            if (!writer->writeUtf8String(8, entry.name)
+                || !writer->writeString(360, toHexStr(references[i]))
+                || !writer->writeInt32(90, entry.indexLong))
+                return failDxfWrite();
+        }
+        if ((!ent->extData.empty() && !writeExtData(ent->extData))
+            || !preflightDxfWrite() || !bindDxfWriteSourceObjectHandle(ent->handle, handle)
+            || !record.commit())
+            return failDxfWrite();
+        state.commit();
+        return true;
+    } catch (...) {
+        return failDxfWrite();
+    }
+}
+
 bool dxfRW::writeField(DRW_Field *ent) {
     if (version < LIBDXFRW_DXF_FIELD_MINIMUM_VERSION)
         return leaveOutUnsupportedDxfWrite("FIELD");

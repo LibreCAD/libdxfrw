@@ -23,3 +23,9 @@ and Python are available, the independent control checks the object identity,
 soft owner, timestamp, ordered names and counts, and hard-pointer roles.
 These generated references do not establish a native producer witness or
 resolve the referenced IDBUFFER objects in a complete drawing.
+
+The typed DXF writer emits the canonical 8/360/90 order and validates
+all entries and timestamp precision before writing. Generated controls cover
+ASCII and binary output, six versions, millisecond boundaries, handle
+remapping, invalid input and retry. The caller supplies the CLASS record.
+Document graph admission and independent producer qualification remain open.

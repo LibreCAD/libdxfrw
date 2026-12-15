@@ -2336,6 +2336,23 @@
           "tests/dwg_layer_index_reference.py"
         ],
         "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_object_write.cpp",
+        "witnesses": [
+          "tests/dxf_layer_index_reference_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary typed output checks exact field order, timestamp, reference remapping, invalid input and retry. Document graph admission and independent producer qualification remain open."
       }
     }
   },
@@ -2394,6 +2411,23 @@
           "tests/dwg_layer_index_reference.py"
         ],
         "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_object_write.cpp",
+        "witnesses": [
+          "tests/dxf_layer_index_reference_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary typed output checks exact field order, timestamp, reference remapping, invalid input and retry. Document graph admission and independent producer qualification remain open."
       }
     }
   }
