@@ -77,6 +77,7 @@ libdxfrw_la_SOURCES = \
     dxf/libdxfrw_table_write.cpp \
     dxf/libdxfrw_block_write.cpp \
     dxf/libdxfrw_dimension.cpp \
+    dxf/libdxfrw_table_style.cpp \
     dxf/libdxfrw_text.cpp \
     dxf/libdxfrw_surface.cpp \
     dxf/libdxfrw_handle_write.cpp \

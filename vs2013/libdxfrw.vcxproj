@@ -120,6 +120,7 @@
     <ClCompile Include="..\src\dxf\libdxfrw_table_write.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_block_write.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_dimension.cpp" />
+    <ClCompile Include="..\src\dxf\libdxfrw_table_style.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_text.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_surface.cpp" />
     <ClCompile Include="..\src\dxf\libdxfrw_handle_write.cpp" />

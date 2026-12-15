@@ -43,6 +43,7 @@ SOURCES       = src/dxf/libdxfrw_helpers.cpp \
 		src/dxf/libdxfrw_table_write.cpp \
 		src/dxf/libdxfrw_block_write.cpp \
 		src/dxf/libdxfrw_dimension.cpp \
+		src/dxf/libdxfrw_table_style.cpp \
 		src/dxf/libdxfrw_text.cpp \
 		src/dxf/libdxfrw_surface.cpp \
 		src/dxf/libdxfrw_handle_write.cpp \

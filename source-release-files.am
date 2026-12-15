@@ -369,6 +369,7 @@ EXTRA_DIST = \
     src/dxf/libdxfrw_setup.cpp \
     src/dxf/libdxfrw_surface.cpp \
     src/dxf/libdxfrw_table_content.cpp \
+    src/dxf/libdxfrw_table_style.cpp \
     src/dxf/libdxfrw_table_write.cpp \
     src/dxf/libdxfrw_tail.cpp \
     src/dxf/libdxfrw_text.cpp \

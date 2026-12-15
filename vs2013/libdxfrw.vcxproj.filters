@@ -140,6 +140,9 @@
     <ClCompile Include="..\src\dxf\libdxfrw_dimension.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\dxf\libdxfrw_table_style.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\dxf\libdxfrw_text.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

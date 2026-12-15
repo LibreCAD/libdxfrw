@@ -91,6 +91,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_table_write.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_block_write.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_dimension.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_table_style.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_text.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_surface.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_handle_write.cpp"
