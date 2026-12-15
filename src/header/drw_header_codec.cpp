@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -877,6 +878,20 @@ bool DRW_Header::parseDwgBodyForReader(
         hBbuf->setBitPos(endBitPos&7);
     }
 
+    // Preserve source hard-pointer identities for graph-aware projection.
+    // Invalid roles and wide references remain visible and cannot be written.
+    const auto readHeaderReference = [&](const char* name, int code) {
+        const dwgHandle ref = hBbuf->getHandle();
+        if (ref.ref64 == 0u && (ref.code == 0u || ref.code == 5u))
+            return;
+        std::array<char, 16> hex{};
+        const auto converted = std::to_chars(
+            hex.data(), hex.data() + hex.size(), ref.ref64, 16);
+        const std::string value = ref.code == 5u && converted.ec == std::errc{}
+            ? std::string(hex.data(), converted.ptr) : "-1";
+        storeVar(name, new DRW_Variant(code, value));
+    };
+
     const auto readHeaderCmColor = [&](const char* key, int code) {
         std::int32_t rgb24 = -1;
         bool hasRgbColor = false;
@@ -1393,8 +1408,7 @@ bool DRW_Header::parseDwgBodyForReader(
         std::uint16_t cepsntype = buf->getBitShort();
         storeVar("CEPSNTYPE", new DRW_Variant(380, cepsntype));
         if (cepsntype == 3){
-            CONTROL = hBbuf->getHandle();
-            DRW_DBG("\nCPSNID HANDLE: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
+            readHeaderReference("$CEPSNID", 390);
         }
         if (version < DRW::AC1021) {//2004-
             storeVar("FINGERPRINTGUID", new DRW_Variant(2, buf->getCP8Text()));
@@ -1457,12 +1471,9 @@ bool DRW_Header::parseDwgBodyForReader(
         DRW_DBG("\nUnknown 2007+ BIT: "); DRW_DBG(buf->getBit());
         if (!readHeaderCmColor("INTERFERECOLOR", 62))
             return false;
-        CONTROL = hBbuf->getHandle();
-        DRW_DBG("\nINTERFEREOBJVS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
-        CONTROL = hBbuf->getHandle();
-        DRW_DBG("\nINTERFEREVPVS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
-        CONTROL = hBbuf->getHandle();
-        DRW_DBG("\nDRAGVS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
+        readHeaderReference("$INTERFEREOBJVS", 345);
+        readHeaderReference("$INTERFEREVPVS", 346);
+        readHeaderReference("$DRAGVS", 349);
         storeVar("CSHADOW", new DRW_Variant(280, buf->getRawChar8()));
         DRW_DBG("\nUnknown 2007+ double2: "); DRW_DBG(buf->getBitDouble());
     }
@@ -1805,6 +1816,24 @@ bool DRW_Header::encodeDwgForWriterMaterial(
         || !encodeDwgHeaderFlags(encodedHeaderFlags)
         || !m_dxfRequiredVersionsWellFormed)
         return false;
+
+    // A nonnull plot-style ID requires a qualified PLACEHOLDER graph.
+    std::uint64_t plotStyle = 0u;
+    bool hasPlotStyle = false;
+    if (!m_dxfPlotStyleIdWellFormed
+        || !getDxfPlotStyleIdHandle(plotStyle, hasPlotStyle)
+        || (hasPlotStyle && plotStyle != 0u))
+        return false;
+
+    // The DWG writer does not yet emit a qualified VISUALSTYLE graph.
+    // Refuse nonnull references before modifying any output stream.
+    for (const char* name : {"$INTERFEREOBJVS", "$INTERFEREVPVS", "$DRAGVS"}) {
+        std::uint32_t handle = 0u;
+        bool present = false;
+        if (!getDxfVisualStyleReferenceHandle(name, handle, present)
+            || (present && (version < DRW::AC1021 || handle != 0u)))
+            return false;
+    }
 
     // ODA defines REQUIREDVERSIONS as read only. We cannot establish the
     // feature requirements of a newly written drawing, so only its default

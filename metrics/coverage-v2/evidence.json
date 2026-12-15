@@ -1850,5 +1850,261 @@
         "reason": "VPORT groups 40 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
       }
     }
+  },
+  "header:$INTERFEREOBJVS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ODA section 9 hard-pointer slot retained as source identity; generated distinct, wide and wrong-role controls. Target graph qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Null is encodable; nonnull, malformed and downlevel references refuse before stream mutation. A qualified DWG VisualStyle graph remains unimplemented."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated DWG references project to ASCII and binary HEADER groups; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated DWG references project to ASCII and binary HEADER groups. Adapter graph closure and independent consumer qualification remain open."
+      }
+    }
+  },
+  "header:$INTERFEREVPVS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ODA section 9 hard-pointer slot retained as source identity; generated distinct, wide and wrong-role controls. Target graph qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Null is encodable; nonnull, malformed and downlevel references refuse before stream mutation. A qualified DWG VisualStyle graph remains unimplemented."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated DWG references project to ASCII and binary HEADER groups; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated DWG references project to ASCII and binary HEADER groups. Adapter graph closure and independent consumer qualification remain open."
+      }
+    }
+  },
+  "header:$DRAGVS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ODA section 9 hard-pointer slot retained as source identity; generated distinct, wide and wrong-role controls. Target graph qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Null is encodable; nonnull, malformed and downlevel references refuse before stream mutation. A qualified DWG VisualStyle graph remains unimplemented."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated DWG references project to ASCII and binary HEADER groups; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated DWG references project to ASCII and binary HEADER groups. Adapter graph closure and independent consumer qualification remain open."
+      }
+    }
+  },
+  "header:$CEPSNID": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Conditional ODA section 9 hard-pointer identity retained for CEPSNTYPE 3; generated nonnull control. Target graph qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Null is encodable; nonnull plot-style IDs refuse before stream mutation. A qualified PLACEHOLDER graph remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dxf_fixture_part_12.inc"
+        ],
+        "reason": "Generated ASCII and binary controls retain explicit null and nonnull IDs and reject malformed input; graph closure remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/split/dxf_fixture_part_12.inc"
+        ],
+        "reason": "Generated ASCII and binary controls check explicit null and nonnull IDs; adapter refuses an unclosed target graph."
+      }
+    }
   }
 }
