@@ -24,5 +24,6 @@ only hashes and byte observations are recorded here.
 
 A literal wire control exercises dictionary and XRECORD records in
 `libdxfrw_dxf_idbuffer_reference_order`. Generated IDBUFFER ASCII and binary
-files are also read independently with ezdxf 1.4.5; this checks the generated
-record and surrounding file framing, not native CAD producer qualification.
+files are also read independently with ezdxf 1.4.5 and the optional pinned
+ezdxf 1.4.4 CTest. This checks generated records and surrounding file framing,
+not native CAD producer qualification.
