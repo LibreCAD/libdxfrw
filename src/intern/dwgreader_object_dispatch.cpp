@@ -828,12 +828,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             if (auto kind = renderSettingsKind(*cit->second)) {
               DRW_RenderSettings settings;
               settings.m_kind = *kind;
-              ret = parseTableEntry(settings);
-              if (ret) {
-                intfa.addRenderSettings(settings);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (dwgReaderDetail::isR14RenderRawOnlyProfile(
-                             version, cit->second)) {
+              ret = publishTypedObject(settings, &DRW_Interface::addRenderSettings, cit->second);
+              if (!ret && dwgReaderDetail::isR14RenderRawOnlyProfile(
+                              version, cit->second)) {
                 // The frame, CRC, common prologue and handle were validated
                 // independently before the typed parser ran. These R14
                 // bodies are not established; retain the original bytes only
@@ -854,33 +851,21 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             if (auto kind = backgroundKind(*cit->second)) {
               DRW_Background e;
               e.m_kind = *kind;
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addBackground(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              ret = publishTypedObject(e, &DRW_Interface::addBackground, cit->second);
               break;
             }
             if (rn == "SECTION_MANAGER" || rn == "SECTIONMANAGER" ||
                 cit->second->className == "AcDbSectionManager") {
               DRW_Section e;
               e.m_kind = DRW_Section::Manager;
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addSection(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              ret = publishTypedObject(e, &DRW_Interface::addSection, cit->second);
               break;
             }
             if (rn == "SECTION_SETTINGS" || rn == "SECTIONSETTINGS" ||
                 cit->second->className == "AcDbSectionSettings") {
               DRW_Section e;
               e.m_kind = DRW_Section::Settings;
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addSection(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              ret = publishTypedObject(e, &DRW_Interface::addSection, cit->second);
               break;
             }
             if (rn == "DICTIONARYVAR" ||
@@ -1290,11 +1275,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "DIMASSOC" || cit->second->className == "AcDbDimAssoc") {
               DRW_DimensionAssociation e;
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addDimensionAssociation(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (version <= DRW::AC1018 && buff.isGood()) {
+              ret = publishTypedObject(e, &DRW_Interface::addDimensionAssociation, cit->second);
+              if (!ret && version <= DRW::AC1018 && buff.isGood()) {
                 // DIMASSOC first appears in legacy files, while
                 // this typed body starts at R2007. Keep the older
                 // bounded frame raw until a legacy decoder exists.
@@ -1444,11 +1426,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               // remaining classes run the shared prefix (or nothing) and
               // are preserved byte-for-byte by the raw shelf below.
               DRW_AcShHistoryObject e(rn);
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addAcShHistoryObject(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else {
+              ret = publishTypedObject(e, &DRW_Interface::addAcShHistoryObject, cit->second);
+              if (!ret) {
                 // A failed typed history-body decode is still useful as an
                 // opaque, version-bound source frame. Keep ret=false so the
                 // parser failure visible. AC1024 LOFT and REVOLVE frames
@@ -1491,11 +1470,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               // the existing typed body parser and keep its raw companion for
               // source correlation.
               DRW_BlockRepresentationData e;
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addBlockRepresentationData(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else {
+              ret = publishTypedObject(e, &DRW_Interface::addBlockRepresentationData, cit->second);
+              if (!ret) {
                 intfa.addUnsupportedObject(
                     makeRawObject(oType, cit->second, false));
               }
@@ -1513,11 +1489,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               // shelf below.  parseDwg
               // graceful-degrades so a drift never drops the object.
               DRW_DynamicBlockObject e(rn);
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addDynamicBlockObject(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else {
+              ret = publishTypedObject(e, &DRW_Interface::addDynamicBlockObject, cit->second);
+              if (!ret) {
                 // Preserve the bounded source frame for opaque consumers even
                 // when a class-specific dynamic-block decoder cannot complete.
                 // The failed typed parse remains visible to strict readers.
@@ -1816,11 +1789,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                          cit->second->className == "AcDbPointCloudDefReactor") {
                 e.m_kind = DRW_PointCloudDef::Reactor;
               }
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addPointCloudDef(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              ret = publishTypedObject(e, &DRW_Interface::addPointCloudDef, cit->second);
               break;
             }
             if (auto result = publishExternalObject(*cit->second, publishTypedObject)) {

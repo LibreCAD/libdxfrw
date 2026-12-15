@@ -88,6 +88,59 @@ bool publishKnownCustomEntity(const DRW_Class& cls, Publish& publish,
 
 } // namespace
 
+class dwgReader::ProxyOutputSink final : public DRW_ProxyGraphicSink {
+public:
+  ProxyOutputSink(DwgEntityOutput &output,
+                  std::uint32_t sourceHostHandle) noexcept
+      : m_output(output), m_sourceHostHandle(sourceHostHandle) {}
+
+  bool addArc(const DRW_Arc &value) override {
+    return append(value, &DRW_Interface::addArc);
+  }
+  bool addCircle(const DRW_Circle &value) override {
+    return append(value, &DRW_Interface::addCircle);
+  }
+  bool addEllipse(const DRW_Ellipse &value) override {
+    return append(value, &DRW_Interface::addEllipse);
+  }
+  bool addLWPolyline(const DRW_LWPolyline &value) override {
+    return append(value, &DRW_Interface::addLWPolyline);
+  }
+  bool addMesh(const DRW_Mesh &value) override {
+    return append(value, &DRW_Interface::addMesh);
+  }
+  bool addPolyline(const DRW_Polyline &value) override {
+    return append(value, &DRW_Interface::addPolyline);
+  }
+  bool addText(const DRW_Text &value) override {
+    return append(value, &DRW_Interface::addText);
+  }
+
+  bool setSubentityMarker(std::uint32_t marker) override {
+    try {
+      return m_output.appendProxySubentityMarker(m_sourceHostHandle,
+                                                 marker);
+    } catch (...) {
+      return false;
+    }
+  }
+
+private:
+  template <typename Value, typename Callback>
+  bool append(const Value &value, Callback callback) {
+    try {
+      m_output.appendValue(value, callback);
+      return true;
+    } catch (...) {
+      return false;
+    }
+  }
+
+  DwgEntityOutput &m_output;
+  std::uint32_t m_sourceHostHandle;
+};
+
+
 /**
  * Reads a dwg drawing entity (dwg object entity) given its offset in the file
  */
@@ -666,6 +719,309 @@ void dwgReader::readDwgCompoundEntity(
   }
 }
 
+DRW_UnsupportedObject dwgReader::makeDwgRawEntity(
+    const objHandle &obj, std::uint32_t bs, std::size_t size,
+    const std::vector<std::uint8_t> &tmpByteStr,
+    int rawType, const DRW_Class *cls, bool hasDataStorage, std::uint32_t parentHandle,
+    const DRW_Entity *commonEntity, bool typedPeer,
+    const std::vector<std::uint8_t> *rawFrame) {
+  DRW_UnsupportedObject raw;
+  raw.m_version = version;
+  raw.m_objectType = rawType;
+  raw.m_handle = obj.handle;
+  // A BLOCK_RECORD walk can establish reachability without proving the
+  // entity's common owner link. Keep those facts separate below.
+  raw.m_parentHandle = DRW::NoHandle;
+  if (commonEntity != nullptr) {
+    raw.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
+        commonEntity->hasDwgCommonLinkTail(), commonEntity->parentHandle,
+        commonEntity->reactorHandles, commonEntity->dwgReactorCount(),
+        commonEntity->xDictHandle));
+    if (raw.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Unknown) {
+      raw.m_parentHandle = commonEntity->parentHandle;
+      raw.m_reactorHandles = commonEntity->reactorHandles;
+      raw.m_xDictHandle = commonEntity->xDictHandle;
+      raw.m_numReactors = commonEntity->dwgReactorCount();
+      raw.m_xDictFlag = commonEntity->dwgXDictionaryFlag();
+    }
+  }
+  raw.m_blockOwnerHandle = rawBlockEntityOwner != DRW::NoHandle
+                               ? rawBlockEntityOwner
+                               : parentHandle;
+  raw.m_bodyBitSize = bs;
+  raw.m_objectOffset = obj.loc;
+  raw.m_objectSize = static_cast<std::uint32_t>(size);
+  raw.m_isEntity = true;
+  raw.m_isCustomClass = cls != nullptr;
+  raw.m_hasDataStorage = hasDataStorage;
+  if (cls != nullptr) {
+    raw.m_hasClassDefinition = true;
+    raw.m_classProxyFlag = static_cast<std::uint16_t>(cls->proxyFlag);
+    raw.m_classAppName = cls->appName;
+    raw.m_classWasProxy = cls->wasaProxyFlag != 0;
+    raw.m_classEntityFlagRaw = cls->entityFlagRaw;
+    raw.m_classDwgVersion = cls->dwgVersion;
+    raw.m_classMaintenanceVersion = cls->maintenanceVersion;
+    raw.m_classUnknown1 = cls->unknown1;
+    raw.m_classUnknown2 = cls->unknown2;
+    raw.m_recordName = cls->recName;
+    raw.m_className = cls->className;
+  }
+  raw.m_rawBytes = rawFrame != nullptr ? *rawFrame : tmpByteStr;
+  if (m_activeEntityFrameCapture != nullptr &&
+      m_activeEntityFrameCapture->publication.m_handle == obj.handle) {
+    DRW_DwgFramePublication &publication =
+        m_activeEntityFrameCapture->publication;
+    publication.setCommonLinkEvidence(raw.m_commonLinkEvidence);
+    publication.m_parentHandle = raw.m_parentHandle;
+    publication.m_reactorHandles = raw.m_reactorHandles;
+    publication.m_xDictHandle = raw.m_xDictHandle;
+    publication.m_numReactors = raw.m_numReactors;
+    publication.m_xDictFlag = raw.m_xDictFlag;
+    m_activeEntityFrameCapture->rawViewIssued = true;
+    m_activeEntityFrameCapture->rawViewHasTypedPeer =
+        m_activeEntityFrameCapture->rawViewHasTypedPeer || typedPeer;
+  }
+  return raw;
+}
+
+bool dwgReader::deferDwgEntityObject(const objHandle &candidate, bool &ret) {
+  if (m_activeEntityFrameLease != nullptr) {
+    DwgFrameMapLease &activeLease = *m_activeEntityFrameLease;
+    if (!activeLease.isDetached() ||
+        activeLease.object.handle != candidate.handle ||
+        activeLease.source.handle != candidate.handle) {
+      ret = false;
+      return reportDwgFrameTransitionFailure(activeLease.source,
+                                             activeLease.object.loc, true);
+    }
+    if (!deferDetachedDwgSourceFrame(activeLease, objObjectMap)) {
+      DRW_DBG("duplicate deferred object handle: ");
+      DRW_DBGH(candidate.handle);
+      DRW_DBG("\n");
+      ret = false;
+      return false;
+    }
+    if (m_activeMappedEntityOutcome != nullptr) {
+      *m_activeMappedEntityOutcome = DwgMappedEntityOutcome::DeferredObject;
+    }
+    return true;
+  }
+  DwgSourceFrameLease lease;
+  lease.object = candidate;
+  lease.source = sourceFrameId(candidate);
+  lease.hasCoverage =
+      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::NotAvailable;
+  if (!deferDwgSourceFrame(lease, objObjectMap)) {
+    DRW_DBG("duplicate deferred object handle: ");
+    DRW_DBGH(candidate.handle);
+    DRW_DBG("\n");
+    ret = false;
+    return false;
+  }
+  return true;
+}
+
+bool dwgReader::validateDwgEntityOwner(
+    dwgBuffer &buff, std::uint32_t bs, std::int16_t oType, objHandle &obj,
+    bool *frameFailure, DwgIntegrityAddressSpace offsetSpace) {
+  if (expectedBlockEntityOwner != DRW::NoHandle || ownerlessSpaceWalk ||
+      (rejectOwnedEntityInSweep && version > DRW::AC1015)) {
+    ProxyHostEntity ownerProbe;
+    dwgBuffer ownerBuffer = buff.forkIndependent();
+    const bool compoundChild =
+        oType == dwgType::ATTRIB || oType == dwgType::SEQEND ||
+        oType == dwgType::VERTEX_2D || oType == dwgType::VERTEX_3D ||
+        oType == dwgType::VERTEX_MESH || oType == dwgType::VERTEX_PFACE ||
+        oType == dwgType::VERTEX_PFACE_FACE;
+    if (!compoundChild) {
+      const bool parsedCommon =
+          ownerProbe.parseDwg(version, &ownerBuffer, bs);
+      // R2004 has no independent handle-stream offset after an opaque
+      // entity body. Later versions expose the boundary through the
+      // object-size/string-stream metadata and can be checked exactly.
+      const bool parsedHandles =
+          parsedCommon && version > DRW::AC1018 &&
+          ownerProbe.parseDwgEntHandle(version, &ownerBuffer) &&
+          ownerBuffer.isGood();
+      const DwgEntityFailurePhase ownerProbeFailurePhase =
+          !parsedCommon ? DwgEntityFailurePhase::TypedBody
+                        : (version > DRW::AC1018 && !parsedHandles
+                               ? DwgEntityFailurePhase::CommonHandles
+                               : DwgEntityFailurePhase::Identity);
+      if (ownerlessSpaceWalk) {
+        const bool ownerMismatch = ownerProbe.hasOwnerHandle();
+        const bool identityMismatch =
+            expectedParsedEntityHandle != DRW::NoHandle &&
+            ownerProbe.handle != expectedParsedEntityHandle;
+        if (identityMismatch)
+          parsedEntityHandleMismatch = true;
+        if (identityMismatch || ownerMismatch) {
+          parsedEntityOwnerMismatch = ownerMismatch;
+          m_currentEntityFailurePhase = ownerProbeFailurePhase;
+          recordObjectFrameFailure(obj, offsetSpace);
+          recordEntityFailure(obj, oType, m_currentEntityFailurePhase,
+                              DRW::NoHandle, identityMismatch,
+                              ownerMismatch);
+          if (frameFailure)
+            *frameFailure = true;
+          return false;
+        }
+      } else if (expectedBlockEntityOwner != DRW::NoHandle) {
+        const bool ownerMismatch =
+            !ownerProbe.hasOwnerHandle() ||
+            (version > DRW::AC1018 &&
+             (!parsedHandles ||
+              ownerProbe.parentHandle != expectedBlockEntityOwner));
+        const bool identityMismatch =
+            expectedParsedEntityHandle != DRW::NoHandle &&
+            ownerProbe.handle != expectedParsedEntityHandle;
+        if (!parsedCommon || identityMismatch || ownerMismatch) {
+          parsedEntityOwnerMismatch = true;
+          m_currentEntityFailurePhase = ownerProbeFailurePhase;
+          recordObjectFrameFailure(obj, offsetSpace);
+          recordEntityFailure(obj, oType, m_currentEntityFailurePhase,
+                              DRW::NoHandle, identityMismatch,
+                              ownerMismatch);
+          if (frameFailure)
+            *frameFailure = true;
+          return false;
+        }
+      } else if (parsedCommon && ownerProbe.hasOwnerHandle()) {
+        if (rejectOwnedEntityInSweep && ownerProbe.hasOwnerHandle()) {
+          // A non-null owner is only safe to publish from the
+          // corresponding BLOCK_RECORD walk. The ownership list is
+          // authoritative for R2004+; a stale or missing block
+          // record must not turn an owned entity into a top-level
+          // callback during the recovery sweep.
+          std::uint32_t owner = DRW::NoHandle;
+          bool ownerKnown = false;
+          if (version > DRW::AC1018) {
+            ownerKnown = parsedHandles;
+            owner = ownerProbe.parentHandle;
+          } else {
+            dwgBuffer handleBuffer = buff.forkIndependent();
+            ownerKnown = ownerProbe.readLegacyOwnerHandle(handleBuffer, owner);
+          }
+          const bool missingOwnerRecord = ownerKnown &&
+              blockRecordmap.find(owner) == blockRecordmap.end();
+          if (missingOwnerRecord) {
+            if (m_orphanedEntityRejections !=
+                std::numeric_limits<std::uint64_t>::max())
+              ++m_orphanedEntityRejections;
+            recordOrphanedEntity(obj, owner, offsetSpace);
+          } else {
+            parsedEntityOwnerMismatch = true;
+          }
+          m_currentEntityFailurePhase = DwgEntityFailurePhase::Identity;
+          recordEntityFailure(obj, oType, m_currentEntityFailurePhase,
+                              DRW::NoHandle, parsedEntityHandleMismatch,
+                              parsedEntityOwnerMismatch,
+                              missingOwnerRecord
+                                  ? owner
+                                  : static_cast<std::uint32_t>(DRW::NoHandle));
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
+bool dwgReader::decodeProxyGraphics(const DRW_Entity &host, DwgEntityOutput &output,
+                                    std::size_t carrierAndReceiptEventCount) {
+  if (host.proxyGraphics.empty())
+    return true;
+
+  const DRW_ProxyGraphicDecodeResult preflight =
+      DRW_ProxyGraphicDecoder::inspect(host.proxyGraphics);
+  switch (preflight.stopReason) {
+  case DRW_ProxyGraphicStopReason::Complete:
+  case DRW_ProxyGraphicStopReason::ShortHeader:
+  case DRW_ProxyGraphicStopReason::InvalidChunkSize:
+  case DRW_ProxyGraphicStopReason::TruncatedChunk:
+    break;
+  default:
+    return false;
+  }
+
+  if (m_activeBlockTransaction != nullptr) {
+    const std::size_t requiredEventCount =
+        preflight.recognizedPrimitiveChunkCount +
+        preflight.subentityMarkerCount +
+        carrierAndReceiptEventCount;
+    // The block walker has already reserved the standard
+    // semantic-event plus receipt budget for this source.
+    if (requiredEventCount > 3u &&
+        !m_activeBlockTransaction->reserveAdmission(
+            0u, requiredEventCount - 3u, 0u)) {
+      return false;
+    }
+  }
+
+  ProxyOutputSink sink(output, host.handle);
+  const DRW_ProxyGraphicDecodeResult decoded =
+      DRW_ProxyGraphicDecoder::decode(host.proxyGraphics, version, sink,
+                                      host, m_layerNameOrder,
+                                      m_ltypeNameOrder);
+  if (decoded.unresolvedResourceReferenceCount != 0u) {
+    DRW_DBG("proxy graphics unresolved layer/linetype references=");
+    DRW_DBG(decoded.unresolvedResourceReferenceCount);
+    DRW_DBG("; retained the record with rendering fallback\n");
+  }
+  if (decoded.unhandledSubentityMarkerCount != 0u) {
+    DRW_DBG("proxy graphics unhandled subentity markers=");
+    DRW_DBG(decoded.unhandledSubentityMarkerCount);
+    DRW_DBG("\n");
+    return false;
+  }
+  switch (decoded.stopReason) {
+  case DRW_ProxyGraphicStopReason::Complete:
+  case DRW_ProxyGraphicStopReason::ShortHeader:
+  case DRW_ProxyGraphicStopReason::InvalidChunkSize:
+  case DRW_ProxyGraphicStopReason::TruncatedChunk:
+    break;
+  default:
+    return false;
+  }
+  if (decoded.emittedPrimitiveCount >
+      preflight.recognizedPrimitiveChunkCount) {
+    return false;
+  }
+  if (decoded.emittedPrimitiveCount >
+      std::numeric_limits<std::size_t>::max() -
+          m_decodedProxyPrimitives) {
+    return false;
+  }
+  m_decodedProxyPrimitives += decoded.emittedPrimitiveCount;
+  return true;
+}
+
+void dwgReader::publishDwgLine(
+    DRW_Line &e, const DwgObjectFrame &frame, const objHandle &obj,
+    DwgEntityFramePublicationCapture &framePublication, DwgEntityOutput &output,
+    DwgIntegrityAddressSpace offsetSpace) {
+  // Revisit only the CRC-checked frame already parsed into this LINE;
+  // a fresh cursor preserves parser/callback and tolerant EED behavior.
+  if (version == DRW::AC1024 && !e.extData.empty())
+    diagnoseSingleLineEedAppId(frame, obj, offsetSpace);
+  stagePlanarSource(obj, frame, e);
+  // Capture the already materialized typed publication for the
+  // converter's independent source check. This evidence does not
+  // change ordinary entity admission.
+  if (!m_planarSourceFailed && !m_planarSources.empty()
+      && m_planarSources.back().kind == DRW_DwgAc1024PlanarSource::Kind::Line
+      && m_planarSources.back().source.handle == obj.handle) {
+    try {
+      DRW_DwgFramePublication publication;
+      if (framePublication.materialize(publication))
+        m_planarSources.back().linePublication = std::move(publication);
+    } catch (...) { m_planarSourceFailed = true; }
+  }
+  output.appendValue(e, &DRW_Interface::addLine);
+}
+
 bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                                         DRW_Interface &intfa,
                                         DwgEntityOutput &output,
@@ -719,102 +1075,12 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                              std::uint32_t parentHandle = DRW::NoHandle,
                              const DRW_Entity *commonEntity = nullptr,
                              bool typedPeer = true,
-                             const std::vector<std::uint8_t> *rawFrame =
-                                 nullptr) {
-      DRW_UnsupportedObject raw;
-      raw.m_version = version;
-      raw.m_objectType = rawType;
-      raw.m_handle = obj.handle;
-      // A BLOCK_RECORD walk can establish reachability without proving the
-      // entity's common owner link. Keep those facts separate below.
-      raw.m_parentHandle = DRW::NoHandle;
-      if (commonEntity != nullptr) {
-        raw.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-            commonEntity->hasDwgCommonLinkTail(), commonEntity->parentHandle,
-            commonEntity->reactorHandles, commonEntity->dwgReactorCount(),
-            commonEntity->xDictHandle));
-        if (raw.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Unknown) {
-          raw.m_parentHandle = commonEntity->parentHandle;
-          raw.m_reactorHandles = commonEntity->reactorHandles;
-          raw.m_xDictHandle = commonEntity->xDictHandle;
-          raw.m_numReactors = commonEntity->dwgReactorCount();
-          raw.m_xDictFlag = commonEntity->dwgXDictionaryFlag();
-        }
-      }
-      raw.m_blockOwnerHandle = rawBlockEntityOwner != DRW::NoHandle
-                                   ? rawBlockEntityOwner
-                                   : parentHandle;
-      raw.m_bodyBitSize = bs;
-      raw.m_objectOffset = obj.loc;
-      raw.m_objectSize = static_cast<std::uint32_t>(size);
-      raw.m_isEntity = true;
-      raw.m_isCustomClass = cls != nullptr;
-      raw.m_hasDataStorage = hasDataStorage;
-      if (cls != nullptr) {
-        raw.m_hasClassDefinition = true;
-        raw.m_classProxyFlag = static_cast<std::uint16_t>(cls->proxyFlag);
-        raw.m_classAppName = cls->appName;
-        raw.m_classWasProxy = cls->wasaProxyFlag != 0;
-        raw.m_classEntityFlagRaw = cls->entityFlagRaw;
-        raw.m_classDwgVersion = cls->dwgVersion;
-        raw.m_classMaintenanceVersion = cls->maintenanceVersion;
-        raw.m_classUnknown1 = cls->unknown1;
-        raw.m_classUnknown2 = cls->unknown2;
-        raw.m_recordName = cls->recName;
-        raw.m_className = cls->className;
-      }
-      raw.m_rawBytes = rawFrame != nullptr ? *rawFrame : tmpByteStr;
-      if (m_activeEntityFrameCapture != nullptr &&
-          m_activeEntityFrameCapture->publication.m_handle == obj.handle) {
-        DRW_DwgFramePublication &publication =
-            m_activeEntityFrameCapture->publication;
-        publication.setCommonLinkEvidence(raw.m_commonLinkEvidence);
-        publication.m_parentHandle = raw.m_parentHandle;
-        publication.m_reactorHandles = raw.m_reactorHandles;
-        publication.m_xDictHandle = raw.m_xDictHandle;
-        publication.m_numReactors = raw.m_numReactors;
-        publication.m_xDictFlag = raw.m_xDictFlag;
-        m_activeEntityFrameCapture->rawViewIssued = true;
-        m_activeEntityFrameCapture->rawViewHasTypedPeer =
-            m_activeEntityFrameCapture->rawViewHasTypedPeer || typedPeer;
-      }
-      return raw;
+                             const std::vector<std::uint8_t> *rawFrame = nullptr) {
+      return makeDwgRawEntity(obj, bs, size, tmpByteStr, rawType, cls, hasDataStorage,
+                              parentHandle, commonEntity, typedPeer, rawFrame);
     };
     auto deferObject = [&](const objHandle &candidate) {
-      if (m_activeEntityFrameLease != nullptr) {
-        DwgFrameMapLease &activeLease = *m_activeEntityFrameLease;
-        if (!activeLease.isDetached() ||
-            activeLease.object.handle != candidate.handle ||
-            activeLease.source.handle != candidate.handle) {
-          ret = false;
-          return reportDwgFrameTransitionFailure(activeLease.source,
-                                                 activeLease.object.loc, true);
-        }
-        if (!deferDetachedDwgSourceFrame(activeLease, objObjectMap)) {
-          DRW_DBG("duplicate deferred object handle: ");
-          DRW_DBGH(candidate.handle);
-          DRW_DBG("\n");
-          ret = false;
-          return false;
-        }
-        if (m_activeMappedEntityOutcome != nullptr) {
-          *m_activeMappedEntityOutcome = DwgMappedEntityOutcome::DeferredObject;
-        }
-        return true;
-      }
-      DwgSourceFrameLease lease;
-      lease.object = candidate;
-      lease.source = sourceFrameId(candidate);
-      lease.hasCoverage =
-          m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::NotAvailable;
-      if (!deferDwgSourceFrame(lease, objObjectMap)) {
-        DRW_DBG("duplicate deferred object handle: ");
-        DRW_DBGH(candidate.handle);
-        DRW_DBG("\n");
-        ret = false;
-        return false;
-      }
-      return true;
+      return deferDwgEntityObject(candidate, ret);
     };
     // WIPEOUT and DBCOLOR use fixed DWG types above 499. Other values in
     // that range are file-local CLASSES ordinals and must be resolved before
@@ -877,106 +1143,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
     // handle stream on an independent cursor. This keeps a valid raw body
     // lossless without publishing it under the wrong BLOCK_RECORD or outside
     // its owner block.
-    if (expectedBlockEntityOwner != DRW::NoHandle || ownerlessSpaceWalk ||
-        (rejectOwnedEntityInSweep && version > DRW::AC1015)) {
-      ProxyHostEntity ownerProbe;
-      dwgBuffer ownerBuffer = buff.forkIndependent();
-      const bool compoundChild =
-          oType == dwgType::ATTRIB || oType == dwgType::SEQEND ||
-          oType == dwgType::VERTEX_2D || oType == dwgType::VERTEX_3D ||
-          oType == dwgType::VERTEX_MESH || oType == dwgType::VERTEX_PFACE ||
-          oType == dwgType::VERTEX_PFACE_FACE;
-      if (!compoundChild) {
-        const bool parsedCommon =
-            ownerProbe.parseDwg(version, &ownerBuffer, bs);
-        // R2004 has no independent handle-stream offset after an opaque
-        // entity body. Later versions expose the boundary through the
-        // object-size/string-stream metadata and can be checked exactly.
-        const bool parsedHandles =
-            parsedCommon && version > DRW::AC1018 &&
-            ownerProbe.parseDwgEntHandle(version, &ownerBuffer) &&
-            ownerBuffer.isGood();
-        const DwgEntityFailurePhase ownerProbeFailurePhase =
-            !parsedCommon ? DwgEntityFailurePhase::TypedBody
-                          : (version > DRW::AC1018 && !parsedHandles
-                                 ? DwgEntityFailurePhase::CommonHandles
-                                 : DwgEntityFailurePhase::Identity);
-        if (ownerlessSpaceWalk) {
-          const bool ownerMismatch = ownerProbe.hasOwnerHandle();
-          const bool identityMismatch =
-              expectedParsedEntityHandle != DRW::NoHandle &&
-              ownerProbe.handle != expectedParsedEntityHandle;
-          if (identityMismatch)
-            parsedEntityHandleMismatch = true;
-          if (identityMismatch || ownerMismatch) {
-            parsedEntityOwnerMismatch = ownerMismatch;
-            m_currentEntityFailurePhase = ownerProbeFailurePhase;
-            recordObjectFrameFailure(obj, offsetSpace);
-            recordEntityFailure(obj, oType, m_currentEntityFailurePhase,
-                                DRW::NoHandle, identityMismatch,
-                                ownerMismatch);
-            if (frameFailure)
-              *frameFailure = true;
-            return false;
-          }
-        } else if (expectedBlockEntityOwner != DRW::NoHandle) {
-          const bool ownerMismatch =
-              !ownerProbe.hasOwnerHandle() ||
-              (version > DRW::AC1018 &&
-               (!parsedHandles ||
-                ownerProbe.parentHandle != expectedBlockEntityOwner));
-          const bool identityMismatch =
-              expectedParsedEntityHandle != DRW::NoHandle &&
-              ownerProbe.handle != expectedParsedEntityHandle;
-          if (!parsedCommon || identityMismatch || ownerMismatch) {
-            parsedEntityOwnerMismatch = true;
-            m_currentEntityFailurePhase = ownerProbeFailurePhase;
-            recordObjectFrameFailure(obj, offsetSpace);
-            recordEntityFailure(obj, oType, m_currentEntityFailurePhase,
-                                DRW::NoHandle, identityMismatch,
-                                ownerMismatch);
-            if (frameFailure)
-              *frameFailure = true;
-            return false;
-          }
-        } else if (parsedCommon && ownerProbe.hasOwnerHandle()) {
-          if (rejectOwnedEntityInSweep && ownerProbe.hasOwnerHandle()) {
-            // A non-null owner is only safe to publish from the
-            // corresponding BLOCK_RECORD walk. The ownership list is
-            // authoritative for R2004+; a stale or missing block
-            // record must not turn an owned entity into a top-level
-            // callback during the recovery sweep.
-            std::uint32_t owner = DRW::NoHandle;
-            bool ownerKnown = false;
-            if (version > DRW::AC1018) {
-              ownerKnown = parsedHandles;
-              owner = ownerProbe.parentHandle;
-            } else {
-              dwgBuffer handleBuffer = buff.forkIndependent();
-              ownerKnown = ownerProbe.readLegacyOwnerHandle(handleBuffer, owner);
-            }
-            const bool missingOwnerRecord = ownerKnown &&
-                blockRecordmap.find(owner) == blockRecordmap.end();
-            if (missingOwnerRecord) {
-              if (m_orphanedEntityRejections !=
-                  std::numeric_limits<std::uint64_t>::max())
-                ++m_orphanedEntityRejections;
-              recordOrphanedEntity(obj, owner, offsetSpace);
-            } else {
-              parsedEntityOwnerMismatch = true;
-            }
-            m_currentEntityFailurePhase = DwgEntityFailurePhase::Identity;
-            recordEntityFailure(obj, oType, m_currentEntityFailurePhase,
-                                DRW::NoHandle, parsedEntityHandleMismatch,
-                                parsedEntityOwnerMismatch,
-                                missingOwnerRecord
-                                    ? owner
-                                    : static_cast<std::uint32_t>(DRW::NoHandle));
-            return false;
-          }
-        }
-      }
-    }
+    if (!validateDwgEntityOwner(buff, bs, oType, obj, frameFailure, offsetSpace))
+      return false;
 
     DwgEntityFramePublicationCapture framePublication;
     framePublication.publication.m_version = version;
@@ -997,151 +1165,6 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
     bool framePublicationPublished = false;
     bool compoundFrameHandled = false;
     bool incompleteEntity = false;
-    class ProxyOutputSink final : public DRW_ProxyGraphicSink {
-    public:
-      ProxyOutputSink(DwgEntityOutput &output,
-                      std::uint32_t sourceHostHandle) noexcept
-          : m_output(output), m_sourceHostHandle(sourceHostHandle) {}
-
-      bool addArc(const DRW_Arc &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addArc);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-      bool addCircle(const DRW_Circle &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addCircle);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-      bool addEllipse(const DRW_Ellipse &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addEllipse);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-      bool addLWPolyline(const DRW_LWPolyline &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addLWPolyline);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-      bool addMesh(const DRW_Mesh &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addMesh);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-      bool addPolyline(const DRW_Polyline &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addPolyline);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-      bool addText(const DRW_Text &value) override {
-        try {
-          m_output.appendValue(value, &DRW_Interface::addText);
-          return true;
-        } catch (...) {
-          return false;
-        }
-      }
-
-      bool setSubentityMarker(std::uint32_t marker) override {
-        try {
-          return m_output.appendProxySubentityMarker(m_sourceHostHandle,
-                                                     marker);
-        } catch (...) {
-          return false;
-        }
-      }
-
-    private:
-      DwgEntityOutput &m_output;
-      std::uint32_t m_sourceHostHandle;
-    };
-    const auto decodeProxyGraphics =
-        [this, &output](const DRW_Entity &host,
-                        std::size_t carrierAndReceiptEventCount) {
-          if (host.proxyGraphics.empty())
-            return true;
-
-          const DRW_ProxyGraphicDecodeResult preflight =
-              DRW_ProxyGraphicDecoder::inspect(host.proxyGraphics);
-          switch (preflight.stopReason) {
-          case DRW_ProxyGraphicStopReason::Complete:
-          case DRW_ProxyGraphicStopReason::ShortHeader:
-          case DRW_ProxyGraphicStopReason::InvalidChunkSize:
-          case DRW_ProxyGraphicStopReason::TruncatedChunk:
-            break;
-          default:
-            return false;
-          }
-
-          if (m_activeBlockTransaction != nullptr) {
-            const std::size_t requiredEventCount =
-                preflight.recognizedPrimitiveChunkCount +
-                preflight.subentityMarkerCount +
-                carrierAndReceiptEventCount;
-            // The block walker has already reserved the standard
-            // semantic-event plus receipt budget for this source.
-            if (requiredEventCount > 3u &&
-                !m_activeBlockTransaction->reserveAdmission(
-                    0u, requiredEventCount - 3u, 0u)) {
-              return false;
-            }
-          }
-
-          ProxyOutputSink sink(output, host.handle);
-          const DRW_ProxyGraphicDecodeResult decoded =
-              DRW_ProxyGraphicDecoder::decode(host.proxyGraphics, version, sink,
-                                              host, m_layerNameOrder,
-                                              m_ltypeNameOrder);
-          if (decoded.unresolvedResourceReferenceCount != 0u) {
-            DRW_DBG("proxy graphics unresolved layer/linetype references=");
-            DRW_DBG(decoded.unresolvedResourceReferenceCount);
-            DRW_DBG("; retained the record with rendering fallback\n");
-          }
-          if (decoded.unhandledSubentityMarkerCount != 0u) {
-            DRW_DBG("proxy graphics unhandled subentity markers=");
-            DRW_DBG(decoded.unhandledSubentityMarkerCount);
-            DRW_DBG("\n");
-            return false;
-          }
-          switch (decoded.stopReason) {
-          case DRW_ProxyGraphicStopReason::Complete:
-          case DRW_ProxyGraphicStopReason::ShortHeader:
-          case DRW_ProxyGraphicStopReason::InvalidChunkSize:
-          case DRW_ProxyGraphicStopReason::TruncatedChunk:
-            break;
-          default:
-            return false;
-          }
-          if (decoded.emittedPrimitiveCount >
-              preflight.recognizedPrimitiveChunkCount) {
-            return false;
-          }
-          if (decoded.emittedPrimitiveCount >
-              std::numeric_limits<std::size_t>::max() -
-                  m_decodedProxyPrimitives) {
-            return false;
-          }
-          m_decodedProxyPrimitives += decoded.emittedPrimitiveCount;
-          return true;
-        };
     const auto publishEntity = [&](auto&& entity, auto callback) {
       if (entryParse(entity, buff, bs, ret))
         output.appendValue(entity, callback);
@@ -1215,26 +1238,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       case dwgType::LINE: {
         DRW_Line e;
-        if (entryParse(e, buff, bs, ret)) {
-          // Revisit only the CRC-checked frame already parsed into this LINE;
-          // a fresh cursor preserves parser/callback and tolerant EED behavior.
-          if (version == DRW::AC1024 && !e.extData.empty())
-            diagnoseSingleLineEedAppId(frame, obj, offsetSpace);
-          stagePlanarSource(obj, frame, e);
-          // Capture the already materialized typed publication for the
-          // converter's independent source check. This evidence does not
-          // change ordinary entity admission.
-          if (!m_planarSourceFailed && !m_planarSources.empty()
-              && m_planarSources.back().kind == DRW_DwgAc1024PlanarSource::Kind::Line
-              && m_planarSources.back().source.handle == obj.handle) {
-            try {
-              DRW_DwgFramePublication publication;
-              if (framePublication.materialize(publication))
-                m_planarSources.back().linePublication = std::move(publication);
-            } catch (...) { m_planarSourceFailed = true; }
-          }
-          output.appendValue(e, &DRW_Interface::addLine);
-        }
+        if (entryParse(e, buff, bs, ret))
+          publishDwgLine(e, frame, obj, framePublication, output, offsetSpace);
         break;
       }
       case dwgType::THREEDLINE: {
@@ -1486,7 +1491,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgObjType::PROXY_ENTITY: {
         DRW_ProxyEntity e;
         if (entryParse(e, buff, bs, ret)) {
-          ret = decodeProxyGraphics(e, 3u);
+          ret = decodeProxyGraphics(e, output, 3u);
           if (ret) {
             output.appendValue(e, &DRW_Interface::addProxyEntity);
             DRW_UnsupportedObject raw =
@@ -1873,7 +1878,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             if (host.parseDwg(version, &proxyBuffer, bs) &&
                 proxyBuffer.isGood()) {
               host.parentHandle = shell.parentHandle;
-              if (!decodeProxyGraphics(host, 2u)) {
+              if (!decodeProxyGraphics(host, output, 2u)) {
                 ret = false;
                 break;
               }
@@ -1927,7 +1932,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             if (host.parseDwg(version, &proxyBuffer, bs) &&
                 proxyBuffer.isGood()) {
               host.parentHandle = rawOwner;
-              if (!decodeProxyGraphics(host, 2u)) {
+              if (!decodeProxyGraphics(host, output, 2u)) {
                 ret = false;
                 break;
               }

@@ -58,6 +58,61 @@ UTF8STRING tableCellText(const DRW_TableCell& cell){
 }
 }
 
+namespace {
+// The legacy spelling marks covered cells; the modern spelling marks anchors.
+// Validate both against the same bounded grid before any bytes are emitted.
+bool validateTableMergeRanges(const DRW_TableContent& content, std::size_t rows,
+                              std::size_t columns, bool legacy) {
+    if (content.m_mergedRanges.empty())
+        return true;
+    try {
+        std::vector<std::uint8_t> occupied(rows * columns, 0u);
+        for (const DRW_TableMergedRange& range : content.m_mergedRanges) {
+            if (range.m_topRow < 0 || range.m_leftColumn < 0
+                || range.m_bottomRow < range.m_topRow
+                || range.m_rightColumn < range.m_leftColumn
+                || static_cast<std::size_t>(range.m_bottomRow) >= rows
+                || static_cast<std::size_t>(range.m_rightColumn) >= columns)
+                return false;
+            const auto top = static_cast<std::size_t>(range.m_topRow);
+            const auto left = static_cast<std::size_t>(range.m_leftColumn);
+            const auto bottom = static_cast<std::size_t>(range.m_bottomRow);
+            const auto right = static_cast<std::size_t>(range.m_rightColumn);
+            const DRW_TableCell& anchor = content.m_rows[top].m_cells[left];
+            if (anchor.m_isMerged == legacy
+                || (legacy && top == bottom && left == right)
+                || anchor.m_mergedWidth != static_cast<int>(right - left + 1u)
+                || anchor.m_mergedHeight != static_cast<int>(bottom - top + 1u))
+                return false;
+            for (std::size_t row = top; row <= bottom; ++row) {
+                for (std::size_t column = left; column <= right; ++column) {
+                    const auto index = row * columns + column;
+                    const DRW_TableCell& cell = content.m_rows[row].m_cells[column];
+                    if (occupied[index] != 0u || (legacy && (row != top || column != left)
+                        && (!cell.m_isMerged || cell.m_mergedWidth != 1
+                            || cell.m_mergedHeight != 1)))
+                        return false;
+                    occupied[index] = 1u;
+                }
+            }
+        }
+        for (std::size_t row = 0; row < rows; ++row) {
+            for (std::size_t column = 0; column < columns; ++column) {
+                const DRW_TableCell& cell = content.m_rows[row].m_cells[column];
+                const bool unit = cell.m_mergedWidth == 1 && cell.m_mergedHeight == 1;
+                if (legacy ? (occupied[row * columns + column] == 0u
+                               && (cell.m_isMerged || !unit))
+                           : (!cell.m_isMerged && !unit))
+                    return false;
+            }
+        }
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+} // namespace
+
 bool dxfRW::preflightDimensionPictureBlock(
     const DRW_Dimension *dimension) {
     // This is only a strict-converter admission check for an explicit DXF
@@ -930,59 +985,11 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
                 legacyCoveredMerge = true;
         }
     }
-    if (legacyCoveredMerge) {
-        // The selected AC1018 spelling uses 173=0 on the spanning anchor and
-        // 173=1 with unit spans on each covered cell. Validate the live model
-        // against every stored rectangle before emitting any record bytes.
-        if (version != DRW::AC1018 || ent->m_content.m_mergedRanges.empty()
-            || ent->m_content.m_mergedRanges.size() > (rows * columns) / 2u)
-            return failDxfWrite();
-        try {
-            std::vector<std::uint8_t> occupancy(rows * columns, 0u);
-            for (const DRW_TableMergedRange& range : ent->m_content.m_mergedRanges) {
-                if (range.m_topRow < 0 || range.m_leftColumn < 0
-                    || range.m_bottomRow < range.m_topRow
-                    || range.m_rightColumn < range.m_leftColumn
-                    || static_cast<std::size_t>(range.m_bottomRow) >= rows
-                    || static_cast<std::size_t>(range.m_rightColumn) >= columns)
-                    return failDxfWrite();
-                const std::size_t top = static_cast<std::size_t>(range.m_topRow);
-                const std::size_t left = static_cast<std::size_t>(range.m_leftColumn);
-                const std::size_t bottom = static_cast<std::size_t>(range.m_bottomRow);
-                const std::size_t right = static_cast<std::size_t>(range.m_rightColumn);
-                if (top == bottom && left == right)
-                    return failDxfWrite();
-                const DRW_TableCell& anchor = ent->m_content.m_rows[top].m_cells[left];
-                if (anchor.m_isMerged
-                    || anchor.m_mergedWidth != static_cast<int>(right - left + 1u)
-                    || anchor.m_mergedHeight != static_cast<int>(bottom - top + 1u))
-                    return failDxfWrite();
-                for (std::size_t row = top; row <= bottom; ++row) {
-                    for (std::size_t column = left; column <= right; ++column) {
-                        const std::size_t index = row * columns + column;
-                        const bool isAnchor = row == top && column == left;
-                        const DRW_TableCell& cell = ent->m_content.m_rows[row].m_cells[column];
-                        if (occupancy[index] != 0u || (!isAnchor
-                            && (!cell.m_isMerged || cell.m_mergedWidth != 1
-                                || cell.m_mergedHeight != 1)))
-                            return failDxfWrite();
-                        occupancy[index] = isAnchor ? 1u : 2u;
-                    }
-                }
-            }
-            for (std::size_t row = 0u; row < rows; ++row) {
-                for (std::size_t column = 0u; column < columns; ++column) {
-                    const DRW_TableCell& cell = ent->m_content.m_rows[row].m_cells[column];
-                    if (occupancy[row * columns + column] == 0u
-                        && (cell.m_isMerged || cell.m_mergedWidth != 1
-                            || cell.m_mergedHeight != 1))
-                        return failDxfWrite();
-                }
-            }
-        } catch (...) {
-            return failDxfWrite();
-        }
-    }
+    if (legacyCoveredMerge
+        && (version != DRW::AC1018 || ent->m_content.m_mergedRanges.empty()
+            || ent->m_content.m_mergedRanges.size() > (rows * columns) / 2u
+            || !validateTableMergeRanges(ent->m_content, rows, columns, true)))
+        return failDxfWrite();
 
     const auto resolveLegacyCellTextStyle = [this](
             const DRW_TableCell& cell, std::string& resolvedName) {
@@ -1264,53 +1271,11 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
             }
         }
     }
-    if (!legacyCoveredMerge) {
-        if (mergedCellCount != ent->m_content.m_mergedRanges.size()
-            || mergedCellCount > rows * columns)
-            return failDxfWrite();
-        // Explicit-anchor ranges must fit the live grid and cannot overlap.
-        // Iterate occupied cells once: overlap fails immediately, bounding the
-        // work and allocation by the already validated grid size.
-        try {
-            std::vector<std::uint8_t> occupancy(mergedCellCount == 0u ? 0u : rows * columns, 0u);
-            for (const DRW_TableMergedRange& range : ent->m_content.m_mergedRanges) {
-                if (range.m_topRow < 0 || range.m_leftColumn < 0
-                    || range.m_bottomRow < range.m_topRow
-                    || range.m_rightColumn < range.m_leftColumn
-                    || static_cast<std::size_t>(range.m_bottomRow) >= rows
-                    || static_cast<std::size_t>(range.m_rightColumn) >= columns)
-                    return failDxfWrite();
-                const std::size_t top = static_cast<std::size_t>(range.m_topRow);
-                const std::size_t left = static_cast<std::size_t>(range.m_leftColumn);
-                const std::size_t bottom = static_cast<std::size_t>(range.m_bottomRow);
-                const std::size_t right = static_cast<std::size_t>(range.m_rightColumn);
-                const DRW_TableCell& anchor = ent->m_content.m_rows[top].m_cells[left];
-                if (!anchor.m_isMerged
-                    || anchor.m_mergedWidth != static_cast<int>(right - left + 1u)
-                    || anchor.m_mergedHeight != static_cast<int>(bottom - top + 1u))
-                    return failDxfWrite();
-                for (std::size_t row = top; row <= bottom; ++row) {
-                    for (std::size_t column = left; column <= right; ++column) {
-                        const std::size_t index = row * columns + column;
-                        if (occupancy[index] != 0u)
-                            return failDxfWrite();
-                        occupancy[index] = 1u;
-                    }
-                }
-            }
-            // Non-anchor spans are emitted as one, so do not silently alter
-            // a retained zero or other non-unit descriptor on merged grids.
-            if (mergedCellCount != 0u) {
-                for (const DRW_TableRow& row : ent->m_content.m_rows)
-                    for (const DRW_TableCell& cell : row.m_cells)
-                        if (!cell.m_isMerged
-                            && (cell.m_mergedWidth != 1 || cell.m_mergedHeight != 1))
-                            return failDxfWrite();
-            }
-        } catch (...) {
-            return failDxfWrite();
-        }
-    }
+    if (!legacyCoveredMerge
+        && (mergedCellCount != ent->m_content.m_mergedRanges.size()
+            || mergedCellCount > rows * columns
+            || !validateTableMergeRanges(ent->m_content, rows, columns, false)))
+        return failDxfWrite();
     for (std::size_t column = 0; column < columns; ++column) {
         const DRW_TableColumn& tableColumn = ent->m_content.m_columns[column];
         // As with row and cell base-style IDs, DXF has no column-ID field.

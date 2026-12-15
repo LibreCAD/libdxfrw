@@ -743,6 +743,19 @@ protected:
                 bool *frameFailure = nullptr,
                 DwgIntegrityAddressSpace offsetSpace =
                     DwgIntegrityAddressSpace::DecodedBuffer);
+  class ProxyOutputSink;
+  DRW_UnsupportedObject makeDwgRawEntity(
+      const objHandle &obj, std::uint32_t bs, std::size_t size,
+      const std::vector<std::uint8_t> &body,
+      int rawType, const DRW_Class *cls, bool hasDataStorage, std::uint32_t parentHandle,
+      const DRW_Entity *commonEntity, bool typedPeer,
+      const std::vector<std::uint8_t> *rawFrame);
+  bool deferDwgEntityObject(const objHandle &candidate, bool &ret);
+  bool validateDwgEntityOwner(dwgBuffer &buff, std::uint32_t bs,
+                              std::int16_t oType, objHandle &obj,
+                              bool *frameFailure, DwgIntegrityAddressSpace offsetSpace);
+  bool decodeProxyGraphics(const DRW_Entity &host, DwgEntityOutput &output,
+                           std::size_t carrierAndReceiptEventCount);
   [[nodiscard]] bool
   readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa,
                           DwgEntityOutput &output, bool *frameFailure = nullptr,
@@ -1783,6 +1796,9 @@ protected:
       DwgIntegrityAddressSpace offsetSpace,
       DwgEntityFramePublicationCapture& framePublication, bool& ret,
       bool& compoundFrameHandled);
+  void publishDwgLine(DRW_Line &line, const DwgObjectFrame &frame,
+                      const objHandle &obj, DwgEntityFramePublicationCapture &capture,
+                      DwgEntityOutput &output, DwgIntegrityAddressSpace offsetSpace);
   DwgEntityFramePublicationCapture *m_activeEntityFrameCapture{nullptr};
   DwgFrameMapLease *m_activeEntityFrameLease{nullptr};
   DwgMappedEntityOutcome *m_activeMappedEntityOutcome{nullptr};
