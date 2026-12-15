@@ -371,6 +371,7 @@ EXTRA_DIST = \
     src/dxf/libdxfrw_inspection.cpp \
     src/dxf/libdxfrw_object_write.cpp \
     src/dxf/libdxfrw_point_cloud.cpp \
+    src/dxf/libdxfrw_preamble.h \
     src/dxf/libdxfrw_preflight.cpp \
     src/dxf/libdxfrw_raw_delivery.cpp \
     src/dxf/libdxfrw_raw_objects.cpp \

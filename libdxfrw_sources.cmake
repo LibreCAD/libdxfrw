@@ -134,6 +134,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/entities/drw_entities_table_detail_b.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/entities/drw_entities_table_detail_decl.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_detail.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_preamble.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/dynamic_block_decode.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/handle_allocator.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_cptable932.h"
