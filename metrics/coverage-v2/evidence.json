@@ -2255,8 +2255,25 @@
         "witnesses": [
           "tests/dwg_idbuffer_rc_range_tests.cpp"
         ],
-        "reason": "Generated ASCII and binary records check the AcDbIdBuffer subclass, ordered soft pointers, 32-bit bounds, malformed handles and reader retry. Independent DXF producer and output qualification remain open.",
+        "reason": "Generated ASCII and binary records check the AcDbIdBuffer subclass, ordered soft pointers, 32-bit bounds, malformed handles and reader retry. Independent DXF producer and graph qualification remain open.",
         "owner": "src/objects/drw_objects_layout.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_object_write.cpp",
+        "witnesses": [
+          "tests/dxf_idbuffer_reference_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary output checks exact subclass and pointer order, repeated references, remapping, invalid input and retry. Independent DXF producer and document graph qualification remain open."
       }
     }
   },
@@ -2276,8 +2293,25 @@
         "witnesses": [
           "tests/dwg_idbuffer_rc_range_tests.cpp"
         ],
-        "reason": "Generated ASCII and binary records check the AcDbIdBuffer subclass, ordered soft pointers, 32-bit bounds, malformed handles and reader retry. Independent DXF producer and output qualification remain open.",
+        "reason": "Generated ASCII and binary records check the AcDbIdBuffer subclass, ordered soft pointers, 32-bit bounds, malformed handles and reader retry. Independent DXF producer and graph qualification remain open.",
         "owner": "src/objects/drw_objects_layout.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_object_write.cpp",
+        "witnesses": [
+          "tests/dxf_idbuffer_reference_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary output checks exact subclass and pointer order, repeated references, remapping, invalid input and retry. Independent DXF producer and document graph qualification remain open."
       }
     }
   },

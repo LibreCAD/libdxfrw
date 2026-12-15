@@ -367,6 +367,55 @@ bool dxfRW::writeSortEntsTable(DRW_SortEntsTable *ent) {
     return true;
 }
 
+// IDBUFFER uses repeated soft-pointer groups. The DXF subclass has no
+// representation for a nonzero DWG class version.
+bool dxfRW::writeIDBuffer(DRW_IDBuffer *ent) {
+    if (version < DRW::AC1015 || !preflightTableEntry(ent)
+        || ent->handle == 0u || ent->handle == DRW::NoHandle
+        || ent->parentHandle == 0u || ent->parentHandle == DRW::NoHandle
+        || ent->parentHandle > std::numeric_limits<std::uint32_t>::max()
+        || ent->classVersion != 0 || ent->objIds.size() > DRW_IDBuffer::kMaxObjectIds)
+        return failDxfWrite();
+    const auto handle = remapObjectHandle(ent->handle);
+    if (handle == 0u || handle == DRW::NoHandle || isDxfFixedOutputHandle(handle))
+        return failDxfWrite();
+    try {
+        std::vector<std::uint32_t> references;
+        references.reserve(ent->objIds.size());
+        for (const auto source : ent->objIds) {
+            if (source == 0u || source == DRW::NoHandle)
+                return failDxfWrite();
+            const auto target = m_referenceResolver ? resolveReference(source)
+                                                   : remapObjectHandle(source);
+            if (target == 0u || target == DRW::NoHandle)
+                return failDxfWrite();
+            references.push_back(target);
+        }
+        if (!reserveHandle(handle))
+            return failDxfWrite();
+        RecordStateScope state(*this, ent);
+        DxfWriterRecordScope record(*writer);
+        if (!writer->writeString(0, "IDBUFFER")
+            || !writer->writeString(5, toHexStr(handle))
+            || !writeTableEntryAppData(*ent))
+            return failDxfWrite();
+        writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
+        if (!writer->writeString(100, "AcDbIdBuffer"))
+            return failDxfWrite();
+        for (const auto target : references)
+            if (!writer->writeString(330, toHexStr(target)))
+                return failDxfWrite();
+        if ((!ent->extData.empty() && !writeExtData(ent->extData))
+            || !preflightDxfWrite() || !bindDxfWriteSourceObjectHandle(ent->handle, handle)
+            || !record.commit())
+            return failDxfWrite();
+        state.commit();
+        return true;
+    } catch (...) {
+        return failDxfWrite();
+    }
+}
+
 // LAYER_INDEX: Autodesk orders each layer name, IDBUFFER reference and count
 // as 8/360/90. Resolve all references and validate the timestamp before writing.
 bool dxfRW::writeLayerIndex(DRW_LayerIndex *ent) {

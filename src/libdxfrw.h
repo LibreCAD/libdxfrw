@@ -895,6 +895,7 @@ public:
     bool writeGeoData(DRW_GeoData *ent);
     bool writeSpatialFilter(DRW_SpatialFilter *ent);
     bool writeSortEntsTable(DRW_SortEntsTable *ent);
+    bool writeIDBuffer(DRW_IDBuffer *ent);
     bool writeLayerIndex(DRW_LayerIndex *ent);
     bool writeField(DRW_Field *ent);
     bool writeFieldList(DRW_FieldList *ent);
