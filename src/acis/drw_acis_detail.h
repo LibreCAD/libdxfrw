@@ -227,6 +227,17 @@ bool extractAcisWireframeImpl(const DRW_AcisModel& model,
                              int* invalidCurveNodeIndex = nullptr,
                              int* invalidPointNodeIndex = nullptr);
 
+inline bool isStrictAcis21800(const DRW_SabHeader& header) {
+    return header.signature == "ACIS BinaryFile" && header.version == 21800;
+}
+
+std::vector<DRW_Coord> intcurveControlPoints(
+    const std::vector<DRW_SabToken>& tokens, std::size_t start, SabParseBudget& budget);
+bool curveParams(const DRW_SabHeader& header, const DRW_AcisNode& curve,
+                 DRW_AcisEdge& edge, SabParseBudget& budget);
+bool surfaceParams(const DRW_SabHeader& header, const DRW_AcisNode& surface,
+                   DRW_AcisFace& face, SabParseBudget& budget);
+
 bool projectPointToAcisEllipseCurveImpl(
     const DRW_AcisEdge& edge, const DRW_Coord& point,
     double frameTolerance, bool allowNonUnique,

@@ -2073,3 +2073,373 @@ bool drw_evaluateAcisSphereSurface(
     point = candidatePoint;
     return true;
 }
+
+namespace drw_detail {
+namespace {
+class TokenCursor {
+public:
+    TokenCursor(const std::vector<DRW_SabToken>& tokens,
+                std::size_t start, SabParseBudget& budget)
+        : m_tokens(tokens), m_budget(budget),
+          m_i(std::min(start, tokens.size())) {}
+
+    bool nextVec(DRW_Coord& out) {
+        const DRW_SabToken* t = next2(DRW_SabTag::LocationVec, DRW_SabTag::DirectionVec);
+        if (!t) return false;
+        out = t->vec;
+        return true;
+    }
+    bool nextDouble(double& out) {
+        const DRW_SabToken* t = next2(DRW_SabTag::Double, DRW_SabTag::Double);
+        if (!t) return false;
+        out = t->dval;
+        return true;
+    }
+
+private:
+    const std::vector<DRW_SabToken>& m_tokens;
+    SabParseBudget& m_budget;
+    std::size_t m_i = 0;
+    const DRW_SabToken* next2(int a, int b) {
+        while (m_i < m_tokens.size()) {
+            m_budget.accountExtractionWork();
+            const DRW_SabToken& t = m_tokens[m_i++];
+            if (t.tag == a || t.tag == b) return &t;
+        }
+        return nullptr;
+    }
+};
+
+// Exact-field cursor for record layouts whose admitted field order is known.
+// Pointer slots are skipped because graph references are validated separately;
+// other token kinds stop the read instead of being silently scanned past.
+class OrderedTokenCursor {
+public:
+    OrderedTokenCursor(const DRW_SabHeader& header,
+                       const DRW_SabRecord& record,
+                       SabParseBudget& budget)
+        : m_tokens(record.tokens), m_budget(budget),
+          m_i(std::min(semanticTokenStart(header, record),
+                       record.tokens.size())) {
+        // Hand-built records retain semantic offset zero, but may still carry
+        // the public entity-identity marker before their fields.
+        if (m_i == 0u && !m_tokens.empty()
+            && m_tokens.front().tag == DRW_SabTag::EntityType
+            && m_tokens.front().sval == record.type)
+            m_i = 1u;
+    }
+
+    const DRW_SabToken* nextExact(int expectedTag) {
+        const DRW_SabToken* token = nextToken();
+        return token && token->tag == expectedTag ? token : nullptr;
+    }
+
+    const DRW_SabToken* nextVector() {
+        const DRW_SabToken* token = nextToken();
+        return token && (token->tag == DRW_SabTag::LocationVec
+                         || token->tag == DRW_SabTag::DirectionVec)
+            ? token : nullptr;
+    }
+
+    const DRW_SabToken* nextOptionalVector() {
+        skipPointers();
+        if (m_i >= m_tokens.size()
+            || (m_tokens[m_i].tag != DRW_SabTag::LocationVec
+                && m_tokens[m_i].tag != DRW_SabTag::DirectionVec))
+            return nullptr;
+        m_budget.accountExtractionWork();
+        return &m_tokens[m_i++];
+    }
+
+private:
+    const std::vector<DRW_SabToken>& m_tokens;
+    SabParseBudget& m_budget;
+    std::size_t m_i = 0u;
+
+    const DRW_SabToken* nextToken() {
+        skipPointers();
+        if (m_i >= m_tokens.size())
+            return nullptr;
+        m_budget.accountExtractionWork();
+        return &m_tokens[m_i++];
+    }
+
+    void skipPointers() {
+        while (m_i < m_tokens.size()
+               && m_tokens[m_i].tag == DRW_SabTag::Pointer) {
+            m_budget.accountExtractionWork();
+            ++m_i;
+        }
+    }
+};
+
+} // namespace
+
+// Extract the nubs/nurbs B-spline control polygon from an intcurve's subtype
+// tokens (see geometry.ts intcurveControlPoints).
+std::vector<DRW_Coord> intcurveControlPoints(
+    const std::vector<DRW_SabToken>& tokens, std::size_t start,
+    SabParseBudget& budget) {
+    std::vector<DRW_Coord> out;
+    int nubs = -1;
+    for (std::size_t k = std::min(start, tokens.size()); k < tokens.size(); ++k) {
+        budget.accountExtractionWork();
+        if (tokens[k].tag == DRW_SabTag::EntityType
+            && (tokens[k].sval == "nubs" || tokens[k].sval == "nurbs")) {
+            nubs = static_cast<int>(k);
+            break;
+        }
+    }
+    if (nubs < 0) return out;
+    std::size_t i = static_cast<std::size_t>(nubs) + 1;
+    long long numKnots = -1;
+    for (; i < tokens.size(); ++i) {
+        budget.accountExtractionWork();
+        const DRW_SabToken& t = tokens[i];
+        if (t.tag == DRW_SabTag::Double) break;
+        if (t.tag == DRW_SabTag::Int) numKnots = t.ival;
+        if (t.tag == DRW_SabTag::EntityType || t.tag == DRW_SabTag::SubtypeEnd) return out;
+    }
+    if (numKnots < 0) return out;
+    for (long long k = 0; k < numKnots; ++k) {
+        budget.accountExtractionWork();
+        if (i >= tokens.size() || tokens[i].tag != DRW_SabTag::Double) return out;
+        i += 1;
+        if (i < tokens.size() && tokens[i].tag == DRW_SabTag::Int) {
+            budget.accountExtractionWork();
+            i += 1;
+        }
+    }
+    DRW_Coord point;
+    unsigned coordinate = 0;
+    while (i < tokens.size() && tokens[i].tag == DRW_SabTag::Double) {
+        budget.accountExtractionWork();
+        if (coordinate == 0u) {
+            point.x = tokens[i].dval;
+            coordinate = 1u;
+        } else if (coordinate == 1u) {
+            point.y = tokens[i].dval;
+            coordinate = 2u;
+        } else {
+            point.z = tokens[i].dval;
+            budget.accountOutputItems();
+            out.push_back(point);
+            coordinate = 0u;
+        }
+        i += 1;
+    }
+    return out;
+}
+
+// Fill an edge's scalar analytic curve params from its curve node.
+bool curveParams(const DRW_SabHeader& header, const DRW_AcisNode& curve,
+                 DRW_AcisEdge& edge,
+                 SabParseBudget& budget) {
+    const bool strict21800 = isStrictAcis21800(header);
+    if (strict21800
+        && (curve.type == "straight-curve"
+            || curve.type == "ellipse-curve")) {
+        OrderedTokenCursor ordered(header, curve.record, budget);
+        const DRW_SabToken* origin = ordered.nextVector();
+        const DRW_SabToken* direction = ordered.nextVector();
+        if (!origin || !direction)
+            return false;
+
+        if (curve.type == "straight-curve") {
+            if (!isFinite(origin->vec) || !isFinite(direction->vec))
+                return false;
+            edge.curveType = DRW_AcisCurve::Straight;
+            edge.p0 = origin->vec;
+            edge.p1 = direction->vec;
+            edge.hasCurve = true;
+            return true;
+        }
+
+        const DRW_SabToken* majorAxis = ordered.nextVector();
+        const DRW_SabToken* ratio =
+            ordered.nextExact(DRW_SabTag::Double);
+        if (!majorAxis || !ratio || !isFinite(origin->vec)
+            || !isFinite(direction->vec) || !isFinite(majorAxis->vec)
+            || !std::isfinite(ratio->dval))
+            return false;
+        edge.curveType = DRW_AcisCurve::Ellipse;
+        edge.p0 = origin->vec;
+        edge.p1 = direction->vec;
+        edge.p2 = majorAxis->vec;
+        edge.ratio = ratio->dval;
+        edge.hasCurve = true;
+        return true;
+    }
+
+    TokenCursor c(curve.record.tokens,
+                  semanticTokenStart(header, curve.record), budget);
+    if (curve.type == "straight-curve") {
+        DRW_Coord origin, direction;
+        if (c.nextVec(origin) && c.nextVec(direction)) {
+            edge.curveType = DRW_AcisCurve::Straight;
+            edge.p0 = origin;
+            edge.p1 = direction;
+            edge.hasCurve = true;
+        }
+    } else if (curve.type == "ellipse-curve") {
+        DRW_Coord center, normal, majorAxis;
+        double ratio;
+        if (c.nextVec(center) && c.nextVec(normal) && c.nextVec(majorAxis) && c.nextDouble(ratio)) {
+            edge.curveType = DRW_AcisCurve::Ellipse;
+            edge.p0 = center;
+            edge.p1 = normal;
+            edge.p2 = majorAxis;
+            edge.ratio = ratio;
+            edge.hasCurve = true;
+        }
+    }
+    return true;
+}
+
+// Fill a face's analytic surface params from its surface node.
+bool surfaceParams(const DRW_SabHeader& header,
+                   const DRW_AcisNode& surface, DRW_AcisFace& face,
+                   SabParseBudget& budget) {
+    const bool strict21800 = isStrictAcis21800(header);
+    OrderedTokenCursor ordered(header, surface.record, budget);
+    TokenCursor legacy(surface.record.tokens,
+                       semanticTokenStart(header, surface.record), budget);
+    if (surface.type == "plane-surface") {
+        if (!strict21800) {
+            DRW_Coord origin, normal, uDirection;
+            if (legacy.nextVec(origin) && legacy.nextVec(normal)) {
+                face.p0 = origin;
+                face.p1 = normal;
+                if (legacy.nextVec(uDirection)) {
+                    face.p2 = uDirection;
+                    face.hasUDir = true;
+                }
+                face.hasSurface = true;
+            }
+            return true;
+        }
+        const DRW_SabToken* origin =
+            ordered.nextVector();
+        const DRW_SabToken* normal =
+            ordered.nextVector();
+        if (!origin || !normal)
+            return false;
+        if (!isFinite(origin->vec) || !isFinite(normal->vec))
+            return false;
+        face.p0 = origin->vec;
+        face.p1 = normal->vec;
+        const DRW_SabToken* uDirection =
+            ordered.nextOptionalVector();
+        if (uDirection) {
+            if (!isFinite(uDirection->vec))
+                return false;
+            face.p2 = uDirection->vec;
+            face.hasUDir = true;
+        }
+        face.hasSurface = true;
+        return true;
+    } else if (surface.type == "cone-surface") {
+        // The cone record includes version-specific continuation markers;
+        // retain the established scan for this unresolved layout variant.
+        DRW_Coord origin, axis, majorAxis;
+        double ratio, sineAngle, cosineAngle;
+        if (legacy.nextVec(origin) && legacy.nextVec(axis)
+            && legacy.nextVec(majorAxis) && legacy.nextDouble(ratio)
+            && legacy.nextDouble(sineAngle)
+            && legacy.nextDouble(cosineAngle)) {
+            if (strict21800
+                && (!isFinite(origin) || !isFinite(axis)
+                    || !isFinite(majorAxis) || !std::isfinite(ratio)
+                    || !std::isfinite(sineAngle)
+                    || !std::isfinite(cosineAngle)))
+                return false;
+            face.p0 = origin;
+            face.p1 = axis;
+            face.p2 = majorAxis;
+            face.ratio = ratio;
+            face.sineAngle = sineAngle;
+            face.cosineAngle = cosineAngle;
+            face.hasSurface = true;
+        }
+        return true;
+    } else if (surface.type == "torus-surface") {
+        if (!strict21800) {
+            DRW_Coord center, axis;
+            double majorRadius, minorRadius;
+            if (legacy.nextVec(center) && legacy.nextVec(axis)
+                && legacy.nextDouble(majorRadius)
+                && legacy.nextDouble(minorRadius)) {
+                face.p0 = center;
+                face.p1 = axis;
+                face.majorRadius = majorRadius;
+                face.minorRadius = minorRadius;
+                face.hasSurface = true;
+            }
+            return true;
+        }
+        const DRW_SabToken* center =
+            ordered.nextVector();
+        const DRW_SabToken* axis =
+            ordered.nextVector();
+        const DRW_SabToken* majorRadius =
+            ordered.nextExact(DRW_SabTag::Double);
+        const DRW_SabToken* minorRadius =
+            ordered.nextExact(DRW_SabTag::Double);
+        const DRW_SabToken* uDirection =
+            ordered.nextVector();
+        if (!center || !axis || !majorRadius || !minorRadius
+            || !uDirection || !isFinite(center->vec) || !isFinite(axis->vec)
+            || !std::isfinite(majorRadius->dval)
+            || !std::isfinite(minorRadius->dval)
+            || !isFinite(uDirection->vec))
+            return false;
+        face.p0 = center->vec;
+        face.p1 = axis->vec;
+        face.p2 = uDirection->vec;
+        face.hasUDir = true;
+        face.majorRadius = majorRadius->dval;
+        face.minorRadius = minorRadius->dval;
+        face.hasSurface = true;
+        return true;
+    } else if (surface.type == "sphere-surface") {
+        if (strict21800) {
+            const DRW_SabToken* center =
+                ordered.nextVector();
+            const DRW_SabToken* radius = ordered.nextExact(DRW_SabTag::Double);
+            const DRW_SabToken* uDirection =
+                ordered.nextVector();
+            const DRW_SabToken* pole =
+                ordered.nextVector();
+            if (!center || !radius || !uDirection || !pole
+                || !isFinite(center->vec) || !std::isfinite(radius->dval)
+                || !isFinite(uDirection->vec) || !isFinite(pole->vec))
+                return false;
+
+            face.p0 = center->vec;
+            face.p1 = pole->vec;
+            face.p2 = uDirection->vec;
+            face.hasUDir = true;
+            // DRW_AcisFace predates sphere support. Keep its signed radius in the
+            // shared radius slot and document the sphere-specific meaning.
+            face.majorRadius = radius->dval;
+            face.hasSurface = true;
+            return true;
+        }
+        DRW_Coord center, uDirection, pole;
+        double radius;
+        if (legacy.nextVec(center) && legacy.nextDouble(radius)
+            && legacy.nextVec(uDirection) && legacy.nextVec(pole)) {
+            face.p0 = center;
+            face.p1 = pole;
+            face.p2 = uDirection;
+            face.hasUDir = true;
+            face.majorRadius = radius;
+            face.hasSurface = true;
+        }
+        return true;
+    }
+    // Unknown surface records remain raw/unresolved in this diagnostic view.
+    return true;
+}
+
+} // namespace drw_detail
