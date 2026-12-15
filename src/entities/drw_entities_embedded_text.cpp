@@ -924,6 +924,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
                            std::uint32_t bs, dwgBufferW *strBuf,
                            dwgBufferW *handleBuf) {
   (void)bs;
+  const auto* definition = dynamic_cast<const DRW_Attdef*>(this);
   if (buf == nullptr || m_fieldLength < 0 ||
       m_fieldLength > std::numeric_limits<std::uint16_t>::max() ||
       (version >= DRW::AC1024 && version < DRW::AC1032 &&
@@ -933,7 +934,8 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
     return false;
   const std::uint8_t attributeType =
       (m_attributeType == 0) ? 1 : m_attributeType;
-  if (version >= DRW::AC1032 && attributeType != 1 && attributeType != 2)
+  if (version >= DRW::AC1032 && attributeType != 1
+      && attributeType != (definition ? 4 : 2))
     return false;
   const bool hasEmbeddedMText = version >= DRW::AC1032 && attributeType != 1;
   if (hasEmbeddedMText && !mtext)
@@ -987,7 +989,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
           value = original;
       }
     } typeRollback{oType, oType};
-    oType = 2; // ATTRIB class id — see dwgreader.cpp:1148
+    oType = definition ? 3 : 2; // ATTDEF / ATTRIB class id
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -1041,6 +1043,8 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
       buf->putBit(lockPosition ? 1 : 0); // lock position B (R2007a+)
     }
 
+    if (definition)
+      sb->putVariableText(version, definition->prompt);
     if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
 
@@ -1112,158 +1116,7 @@ bool DRW_Attdef::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
 bool DRW_Attdef::encodeDwg(DRW::Version version, dwgBufferW *buf,
                            std::uint32_t bs, dwgBufferW *strBuf,
                            dwgBufferW *handleBuf) {
-  (void)bs;
-  if (buf == nullptr || m_fieldLength < 0 ||
-      m_fieldLength > std::numeric_limits<std::uint16_t>::max() ||
-      (version >= DRW::AC1024 && version < DRW::AC1032 &&
-       (attVersion != 0 || mtext || !m_r2018OuterAnnotativeData.empty() ||
-        m_r2018OuterAnnotativeAppHandle != 0 ||
-        !m_r2018OuterAnnotativeAppIdName.empty())))
-    return false;
-  const std::uint8_t attributeType =
-      (m_attributeType == 0) ? 1 : m_attributeType;
-  if (version >= DRW::AC1032 && attributeType != 1 && attributeType != 4)
-    return false;
-  const bool hasEmbeddedMText = version >= DRW::AC1032 && attributeType != 1;
-  if (hasEmbeddedMText && !mtext)
-    return false;
-  if ((!hasEmbeddedMText && (!m_r2018OuterAnnotativeData.empty() ||
-                             m_r2018OuterAnnotativeUnknown != 0 ||
-                             m_r2018OuterAnnotativeAppHandle != 0 ||
-                             !m_r2018OuterAnnotativeAppIdName.empty())) ||
-      (hasEmbeddedMText && m_r2018OuterAnnotativeData.empty() &&
-       (m_r2018OuterAnnotativeUnknown != 0 ||
-        m_r2018OuterAnnotativeAppHandle != 0 ||
-        !m_r2018OuterAnnotativeAppIdName.empty())) ||
-      m_r2018OuterAnnotativeData.size() >
-          std::numeric_limits<std::uint16_t>::max())
-    return false;
-
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
-  try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    strBuf = strBuf != nullptr ? stringStage : nullptr;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 3; // ATTDEF class id — see dwgreader.cpp:1185
-    if (!encodeDwgCommon(version, buf))
-      return false;
-
-    // TEXT-body section — identical layout to DRW_Attrib::encodeDwg.
-    buf->putRawChar8(0);
-    buf->putRawDouble(basePoint.z);
-    buf->putRawDouble(basePoint.x);
-    buf->putRawDouble(basePoint.y);
-    buf->putDefaultDouble(basePoint.x, secPoint.x);
-    buf->putDefaultDouble(basePoint.y, secPoint.y);
-    buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
-    buf->putThickness(thickness, /*b_R2000_style=*/true);
-    buf->putRawDouble(oblique / ARAD);
-    buf->putRawDouble(angle / ARAD);
-    buf->putRawDouble(height);
-    buf->putRawDouble(widthscale);
-    dwgBufferW *sb = strBuf ? strBuf : buf;
-    sb->putVariableText(version, text);
-    buf->putBitShort(static_cast<std::uint16_t>(textgen));
-    buf->putBitShort(static_cast<std::uint16_t>(alignH));
-    buf->putBitShort(static_cast<std::uint16_t>(alignV));
-
-    if (version >= DRW::AC1024) {
-      buf->putRawChar8(hasEmbeddedMText && attVersion == 0 ? 1 : attVersion);
-    }
-    if (version >= DRW::AC1032) {
-      buf->putRawChar8(attributeType);
-    }
-
-    dwgBufferW embeddedHandles;
-    if (hasEmbeddedMText) {
-      if (!encodeEmbeddedMTextDwg(version, buf, strBuf, &embeddedHandles,
-                                  *mtext))
-        return false;
-      buf->putBitShort(
-          static_cast<std::uint16_t>(m_r2018OuterAnnotativeData.size()));
-      for (std::uint8_t byte : m_r2018OuterAnnotativeData)
-        buf->putRawChar8(byte);
-      if (!m_r2018OuterAnnotativeData.empty())
-        buf->putBitShort(m_r2018OuterAnnotativeUnknown);
-    }
-
-    sb->putVariableText(version, tag);
-    buf->putBitShort(static_cast<std::uint16_t>(m_fieldLength));
-    buf->putRawChar8(attribFlags);
-    if (version >= DRW::AC1021) {
-      buf->putBit(lockPosition ? 1 : 0);
-    }
-
-    // ATTDEF adds prompt between flags and handle stream
-    sb->putVariableText(version, prompt);
-
-    if (!encodeDwgEntHandle(version, buf, handleBuf))
-      return false;
-
-    dwgHandle sH;
-    std::uint32_t sref = (styleH.ref == 0) ? 0x13 : styleH.ref;
-    sH.code = 5;
-    sH.ref = sref;
-    sH.size = 0;
-    if (sref != 0) {
-      std::uint32_t t = sref;
-      while (t != 0) {
-        t >>= 8;
-        ++sH.size;
-      }
-    }
-    dwgBufferW *hb = handleBuf ? handleBuf : buf;
-    appendBitBuffer(hb, embeddedHandles);
-    if (hasEmbeddedMText && !m_r2018OuterAnnotativeData.empty())
-      putHardPointerHandle(hb, m_r2018OuterAnnotativeAppHandle == 0
-                                   ? DRW::DwgAcadAppIdHandle
-                                   : m_r2018OuterAnnotativeAppHandle);
-    hb->putHandle(sH);
-    if (!buf->isGood() || !sb->isGood() || !hb->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
-      return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
-  } catch (const std::bad_alloc &) {
-    return false;
-  }
+  return DRW_Attrib::encodeDwg(version, buf, bs, strBuf, handleBuf);
 }
 
 bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
