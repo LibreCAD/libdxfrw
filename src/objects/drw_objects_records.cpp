@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "intern/dxfretainedfields.h"
 
 using drw_detail::currentObjectDwgBit;
 using drw_detail::objectBodyFitsSize;
@@ -254,62 +255,16 @@ bool DRW_TableEntry::replaceDxfRetainedStringField(
 bool DRW_TableEntry::replaceDxfRetainedStringBytes(
     const std::unique_ptr<dxfReader>& reader, std::size_t& ownerBytes,
     std::size_t newOwnerBytes) {
-    if (reader == nullptr)
-        return false;
-
-    DxfReadRetainedLeaseCheckpoint checkpoint(m_dxfRetainedStringLease);
-    const auto budget = reader->retainedByteBudget();
-    if (ownerBytes != 0u
-        && (m_dxfRetainedStringLease == nullptr
-            || ownerBytes > m_dxfRetainedStringLease->bytes())) {
-        if (budget != nullptr)
-            budget->reject();
-        return false;
-    }
-    if (!retainDxfReadBytes(m_dxfRetainedStringLease, budget, newOwnerBytes))
-        return false;
-    if (ownerBytes != 0u && m_dxfRetainedStringLease != nullptr
-        && !m_dxfRetainedStringLease->resizeTo(
-            m_dxfRetainedStringLease->bytes() - ownerBytes)) {
-        return false;
-    }
-
-    ownerBytes = budget != nullptr ? newOwnerBytes : 0u;
-    checkpoint.commit();
-    return true;
+    return dxfRetained::replaceDxfRetainedStringBytes(
+        reader, m_dxfRetainedStringLease, ownerBytes, newOwnerBytes);
 }
 
 bool DRW_TableEntry::appendDxfRetainedStringField(
     const std::unique_ptr<dxfReader>& reader, std::size_t& ownerBytes,
     std::vector<std::string>& destination, std::string value) {
-    if (reader == nullptr
-        || destination.size()
-            >= static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-        return false;
-    }
-    if (destination.size() == destination.capacity()
-        && !DRW::reserve(destination,
-                         static_cast<int>(destination.size() + 1u))) {
-        return false;
-    }
-
-    const auto budget = reader->retainedByteBudget();
-    const std::size_t valueBytes = value.size();
-    if (budget != nullptr
-        && valueBytes > (std::numeric_limits<std::size_t>::max)()
-            - ownerBytes) {
-        budget->reject();
-        return false;
-    }
-
-    DxfReadRetainedLeaseCheckpoint checkpoint(m_dxfRetainedStringLease);
-    if (!retainDxfReadBytes(m_dxfRetainedStringLease, budget, valueBytes))
-        return false;
-    destination.push_back(std::move(value));
-    if (budget != nullptr)
-        ownerBytes += valueBytes;
-    checkpoint.commit();
-    return true;
+    return dxfRetained::appendDxfRetainedStringField(
+        reader, m_dxfRetainedStringLease, ownerBytes, destination,
+        std::move(value));
 }
 
 bool DRW_TableEntry::retainDxfRetainedStringBytes(

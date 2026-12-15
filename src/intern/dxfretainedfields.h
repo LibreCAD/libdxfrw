@@ -14,8 +14,8 @@
 // Shared retained byte accounting for entity and table record fields.
 namespace dxfRetained {
 static inline bool appendDxfRetainedStringField(
-    std::shared_ptr<DxfReadRetainedLease>& lease,
-    const std::unique_ptr<dxfReader>& reader, std::size_t& ownerBytes,
+    const std::unique_ptr<dxfReader>& reader,
+    std::shared_ptr<DxfReadRetainedLease>& lease, std::size_t& ownerBytes,
     std::vector<std::string>& destination, std::string value) {
     if (reader == nullptr
         || destination.size()
@@ -48,8 +48,8 @@ static inline bool appendDxfRetainedStringField(
 }
 
 static inline bool replaceDxfRetainedStringBytes(
-    std::shared_ptr<DxfReadRetainedLease>& lease,
-    const std::unique_ptr<dxfReader>& reader, std::size_t& ownerBytes,
+    const std::unique_ptr<dxfReader>& reader,
+    std::shared_ptr<DxfReadRetainedLease>& lease, std::size_t& ownerBytes,
     std::size_t newOwnerBytes) {
     if (reader == nullptr)
         return false;
