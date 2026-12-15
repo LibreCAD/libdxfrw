@@ -100,7 +100,8 @@ bool complete(const std::filesystem::path& path,bool binary,const Names& names,i
         &&style.elements[0].linetypeIndex==-1&&style.elements[1].linetypeIndex==-1
         &&style.elements[0].linetypeHandle==0u&&style.elements[1].linetypeHandle==0u;
 }
-bool canonicalFlagsNormalized(const std::filesystem::path& path,bool binary) {
+bool canonicalFlagsPreserved(const std::filesystem::path& path,bool binary,
+                             std::string_view flagged) {
     const std::array<std::pair<std::string,std::string>,3> mandatory{{
         {"ByBlock","14"},{"ByLayer","15"},{"Continuous","16"}}};
     const auto rows=mlineStyleAuthorityControls::records(path,binary);
@@ -115,7 +116,8 @@ bool canonicalFlagsNormalized(const std::filesystem::path& path,bool binary) {
             if(names==std::vector<std::string>{expected.first}) {
                 std::int64_t flag=0;
                 if(row.id!=expected.second||row.owner!="5"||flags.size()!=1u
-                    ||!dx_raster_output::integer(flags.front(),flag)||flag!=0) {
+                    ||!dx_raster_output::integer(flags.front(),flag)
+                    ||flag!=(expected.first==flagged ? 64 : 0)) {
                     std::cerr<<"canonical LTYPE wire mismatch name="<<expected.first<<" id="<<row.id
                         <<" owner="<<row.owner<<" flags="<<(flags.empty()?"<missing>":flags.front())<<'\n';return false;
                 }
@@ -129,7 +131,7 @@ bool canonicalFlagsNormalized(const std::filesystem::path& path,bool binary) {
     for(const auto& expected:selected) {
         unsigned matches=0u;
         for(const auto& value:actual.lineTypes)if(value.name==expected) {
-            if(value.flags!=0){std::cerr<<"canonical LTYPE readback flags name="<<expected<<" flags="<<value.flags<<'\n';return false;}++matches;
+            if(value.flags!=(expected==flagged ? 64 : 0)){std::cerr<<"canonical LTYPE readback flags name="<<expected<<" flags="<<value.flags<<'\n';return false;}++matches;
         }
         if(matches!=1u){std::cerr<<"canonical LTYPE readback row count name="<<expected<<" matches="<<matches<<" names=";
             for(const auto& value:actual.lineTypes)std::cerr<<value.name<<',';std::cerr<<'\n';return false;}
@@ -1233,7 +1235,7 @@ bool run(const std::filesystem::path& dir) {
             const auto style=data.mLineStyles.front();const auto raw=mlineStyleBodyTransactionControls::raw(data);const auto lines=data.lineTypes;
             const bool exported=adapter.fileExport(output.string(),DRW::AC1027,binary,&data,false,true);
             const bool bound=exported&&A::mlineLinetypeProofBound(adapter,sourceHandle);
-            const bool normalized=bound&&mlineLtypeEditControls::canonicalFlagsNormalized(output,binary);
+            const bool normalized=bound&&mlineLtypeEditControls::canonicalFlagsPreserved(output,binary,byLayer ? "ByLayer" : "Continuous");
             const bool decoded=normalized&&mlineLtypeEditControls::complete(output,binary,{{"ByLayer","Continuous"}});
             const bool caller=decoded&&mlineLtypeEditControls::caller(data,style,raw,lines);
             if(!caller)std::cerr<<"canonical LTYPE profile binary="<<binary<<" source="<<sourceHandle
@@ -1251,7 +1253,7 @@ bool run(const std::filesystem::path& dir) {
                 :mlineLtypeEditControls::Names{{"ByLayer","ByLayer"}};
             const auto destination=byLayer?0x102u:0x101u;
             if(!adapter.fileExport(output.string(),DRW::AC1027,binary,&data,false,true)
-                ||!A::mlineLinetypeProofBound(adapter,destination)||!mlineLtypeEditControls::canonicalFlagsNormalized(output,binary)
+                ||!A::mlineLinetypeProofBound(adapter,destination)||!mlineLtypeEditControls::canonicalFlagsPreserved(output,binary,byLayer ? "ByLayer" : "Continuous")
                 ||!mlineLtypeEditControls::complete(output,binary,wanted)
                 ||!mlineLtypeEditControls::caller(data,style,raw,lines))return fail(__LINE__);++canonical;
             data.mLineStyles=typed;data.rawNamedResourceObjects=raws;if(!check())return fail(__LINE__);++retries;
@@ -1280,7 +1282,7 @@ bool run(const std::filesystem::path& dir) {
             const mlineStyleBodyTransactionControls::LtypeNames& names) {
         return mlineStyleAuthorityControls::proof(output,binary,"EFFECTIVE_STYLE",
                 false,false,"AC1027","OLD_ENTITY_NAME",names[0],names[1])
-            &&mlineLtypeEditControls::canonicalFlagsNormalized(output,binary);
+            &&mlineLtypeEditControls::canonicalFlagsPreserved(output,binary,"ByBlock");
     };
     std::size_t byBlockProfiles=0u,byBlockReadbacks=0u;
     std::size_t byBlockRefusals=0u,byBlockRetries=0u;

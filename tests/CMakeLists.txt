@@ -1069,6 +1069,31 @@ libdxfrw_add_test(NAME libdxfrw_no_raw_sections
 
 
 include(${CMAKE_SOURCE_DIR}/cmake/libdxfrwTestAdapter.cmake)
+# These producer drawings are not distributed with the source tree. An
+# explicit directory enables the pinned source evidence lane without changing
+# the default test inputs or silently accepting a different drawing.
+set(LIBDXFRW_DWG_SOURCE_FIXTURE_DIR "" CACHE PATH
+    "Directory containing the pinned title_block-iso.dwg and lineweights.dwg")
+if(LIBDXFRW_DWG_SOURCE_FIXTURE_DIR)
+    set(_title_source "${LIBDXFRW_DWG_SOURCE_FIXTURE_DIR}/title_block-iso.dwg")
+    set(_lineweights_source "${LIBDXFRW_DWG_SOURCE_FIXTURE_DIR}/lineweights.dwg")
+    foreach(_fixture IN ITEMS _title_source _lineweights_source)
+        if(NOT EXISTS "${${_fixture}}")
+            message(FATAL_ERROR "Missing pinned DWG source fixture: ${${_fixture}}")
+        endif()
+        file(SHA256 "${${_fixture}}" _digest)
+        if((_fixture STREQUAL "_title_source" AND NOT _digest STREQUAL
+                "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2")
+            OR (_fixture STREQUAL "_lineweights_source" AND NOT _digest STREQUAL
+                "ad2656f141675aeda06ede347f8921516700b60a0f5ba17af042419be5397b4d"))
+            message(FATAL_ERROR "Wrong SHA-256 for pinned DWG source fixture: ${${_fixture}}")
+        endif()
+    endforeach()
+else()
+    set(_title_source "${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg")
+    set(_lineweights_source "${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1021/lineweights.dwg")
+endif()
+
 add_executable(libdxfrw_dwg_ac1024_dictionary_source_verify_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_dictionary_source_verify_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1024_dictionary_source_verify_tests PRIVATE cxx_std_17)
@@ -1076,7 +1101,7 @@ target_compile_options(libdxfrw_dwg_ac1024_dictionary_source_verify_tests PRIVAT
 target_include_directories(libdxfrw_dwg_ac1024_dictionary_source_verify_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_ac1024_dictionary_source_verify_tests PRIVATE dxfrw)
 libdxfrw_add_test(NAME libdxfrw_dwg_ac1024_dictionary_source_verify
-    COMMAND libdxfrw_dwg_ac1024_dictionary_source_verify_tests ${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg
+    COMMAND libdxfrw_dwg_ac1024_dictionary_source_verify_tests ${_title_source}
     LABELS "fast;dwg;dictionary;source"
     TIMEOUT 30)
 
@@ -1088,7 +1113,7 @@ target_compile_options(libdxfrw_dwg_block_preview_delivery_tests PRIVATE ${LIBDX
 target_include_directories(libdxfrw_dwg_block_preview_delivery_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_block_preview_delivery_tests PRIVATE dxfrw)
 libdxfrw_add_test(NAME libdxfrw_dwg_block_preview_delivery
-    COMMAND libdxfrw_dwg_block_preview_delivery_tests ${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg
+    COMMAND libdxfrw_dwg_block_preview_delivery_tests ${_title_source}
     LABELS "dwg;fast;block"
     TIMEOUT 30)
 
@@ -1110,7 +1135,7 @@ target_compile_options(libdxfrw_dwg_ac1024_empty_sortents_source_verify_tests PR
 target_include_directories(libdxfrw_dwg_ac1024_empty_sortents_source_verify_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_ac1024_empty_sortents_source_verify_tests PRIVATE dxfrw)
 libdxfrw_add_test(NAME libdxfrw_dwg_ac1024_empty_sortents_source_verify
-    COMMAND libdxfrw_dwg_ac1024_empty_sortents_source_verify_tests ${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg
+    COMMAND libdxfrw_dwg_ac1024_empty_sortents_source_verify_tests ${_title_source}
     LABELS "fast;dwg;sortents;source"
     TIMEOUT 30)
 
@@ -1122,12 +1147,12 @@ target_compile_options(libdxfrw_dwg_ac1024_layer_control_source_tests PRIVATE ${
 target_include_directories(libdxfrw_dwg_ac1024_layer_control_source_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_ac1024_layer_control_source_tests PRIVATE dxfrw)
 libdxfrw_add_test(NAME libdxfrw_dwg_ac1024_layer_control_source
-    COMMAND libdxfrw_dwg_ac1024_layer_control_source_tests ${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg ${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1021/lineweights.dwg
+    COMMAND libdxfrw_dwg_ac1024_layer_control_source_tests ${_title_source} ${_lineweights_source}
     LABELS "fast;dwg;layer;control;source"
     TIMEOUT 30)
 
 libdxfrw_add_test(NAME dwg2dxf_ac1024_layer_control_source_session
-    COMMAND libdxfrw_dwg2dxf_adapter_tests --layer-control-source-session ${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg
+    COMMAND libdxfrw_dwg2dxf_adapter_tests --layer-control-source-session ${_title_source}
     LABELS "fast;dwg;layer;control;adapter;source"
     TIMEOUT 45)
 
