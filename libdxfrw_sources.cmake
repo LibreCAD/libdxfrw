@@ -103,6 +103,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_sections.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_table_content.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_object_write.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_associative_objects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_associative_write.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_tail.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_detail.cpp"

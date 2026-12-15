@@ -89,6 +89,7 @@ libdxfrw_la_SOURCES = \
     dxf/libdxfrw_sections.cpp \
     dxf/libdxfrw_table_content.cpp \
     dxf/libdxfrw_object_write.cpp \
+    dxf/libdxfrw_associative_objects.cpp \
     dxf/libdxfrw_associative_write.cpp \
     dxf/libdxfrw_tail.cpp \
     dxf/libdxfrw_detail.cpp \

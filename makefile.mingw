@@ -55,6 +55,7 @@ SOURCES       = src/dxf/libdxfrw_helpers.cpp \
 		src/dxf/libdxfrw_sections.cpp \
 		src/dxf/libdxfrw_table_content.cpp \
 		src/dxf/libdxfrw_object_write.cpp \
+		src/dxf/libdxfrw_associative_objects.cpp \
 		src/dxf/libdxfrw_associative_write.cpp \
 		src/dxf/libdxfrw_tail.cpp \
 		src/dxf/libdxfrw_detail.cpp \

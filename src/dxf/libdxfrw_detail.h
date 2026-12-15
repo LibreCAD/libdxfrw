@@ -139,6 +139,10 @@ bool insertDxfXdataAppIdsAtomically(
         const std::vector<std::string>& appIds);
 bool parseRawDxfHandleLexeme(std::string_view text, std::uint64_t& value);
 bool isDxfFixedOutputHandle(std::uint32_t handle);
+inline bool validDxfObjectHandle(std::uint32_t source, std::uint32_t emitted) {
+    return source == 0u || (emitted != 0u && emitted != DRW::NoHandle
+                           && !isDxfFixedOutputHandle(emitted));
+}
 bool checkedDxfHandleOffset(std::uint32_t base, std::uint32_t delta,
                             std::uint32_t& result) noexcept;
 void writeDxfBinaryChunks(dxfWriter* writer,

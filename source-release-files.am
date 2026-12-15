@@ -349,6 +349,7 @@ EXTRA_DIST = \
     src/dwg/libdwgr_objects.cpp \
     src/dwg/libdwgr_read.cpp \
     src/dwg/libdwgr_write.cpp \
+    src/dxf/libdxfrw_associative_objects.cpp \
     src/dxf/libdxfrw_associative_write.cpp \
     src/dxf/libdxfrw_block_write.cpp \
     src/dxf/libdxfrw_detail.cpp \

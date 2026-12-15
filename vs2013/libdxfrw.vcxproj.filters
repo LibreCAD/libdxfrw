@@ -176,6 +176,9 @@
     <ClCompile Include="..\src\dxf\libdxfrw_object_write.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\dxf\libdxfrw_associative_objects.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\dxf\libdxfrw_associative_write.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
