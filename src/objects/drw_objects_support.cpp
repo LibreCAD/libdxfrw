@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_objects_constraint_detail.h"
 
 namespace drw_detail {
 
@@ -1463,6 +1464,38 @@ bool hasSupportedCadValueFormatFlags(
     return allowObservedRootProfile && value.m_formatFlags == 0x04
         && (value.m_dataType == 8
             || (version == DRW::AC1021 && value.m_dataType == 2));
+}
+
+bool readAssocObjectFrame(AssocObjectFrame& frame, DRW::Version version,
+                          dwgBuffer* body, dwgBuffer* strings, dwgBuffer& handles,
+                          std::uint32_t objectSize, std::uint32_t handleBits,
+                          std::uint32_t self, std::int32_t reactors,
+                          std::uint8_t xdictFlag) {
+    frame.bodyEndKnown = objectBodyDataEnd(version, strings, objectSize, frame.objectDataEnd);
+    frame.bodyEnd = frame.bodyEndKnown ? frame.objectDataEnd : objectSize;
+    frame.stringEnd = objectSize;
+    if (version > DRW::AC1018 && objectSize != 0) {
+        std::uint64_t start = 0, end = 0;
+        if (!strings->getR2007StringStreamBounds(objectSize, start, end)
+            || start > objectSize || end > objectSize || end < start
+            || start > std::numeric_limits<std::uint32_t>::max()
+            || end > std::numeric_limits<std::uint32_t>::max()
+            || currentObjectDwgBit(strings) != start)
+            return false;
+        frame.stringEnd = static_cast<std::uint32_t>(end);
+    }
+    if (version > DRW::AC1018
+        && (!objectBodyFitsSize(currentObjectDwgBit(body), frame.bodyEnd)
+            || !objectBodyFitsSize(currentObjectDwgBit(strings), frame.stringEnd)))
+        return false;
+    if (!objectHandleStreamEndBit(*body, version, objectSize, handleBits, frame.handleEnd))
+        return false;
+    seekObjectHandleStream(version, &handles, objectSize);
+    frame.commonHandlesOk = handles.isGood()
+        && readObjectCommonHandles(&handles, version, self, reactors, xdictFlag,
+                                   &frame.parent, &frame.reactors, &frame.xdict, frame.handleEnd);
+    // Legacy records can carry opaque data before their inline handles.
+    return version <= DRW::AC1018 || frame.commonHandlesOk;
 }
 
 } // namespace drw_detail

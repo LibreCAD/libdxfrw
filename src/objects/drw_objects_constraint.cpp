@@ -81,52 +81,25 @@ bool DRW_AssociativeObject::parseDwgConstraintCandidate(
     if (!ret)
         return fail();
 
-    std::uint32_t objectDataEnd = 0;
-    const bool objectDataEndKnown = objectBodyDataEnd(
-        version, sBuf, objSize, objectDataEnd);
-    const std::uint32_t boundedBodyEnd = objectDataEndKnown
-        ? objectDataEnd : objSize;
-    std::uint32_t stringDataEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!sBuf->getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(sBuf) != stringStartBit)
-            return fail();
-        stringDataEnd = static_cast<std::uint32_t>(stringEndBit);
-    }
-
+    dwgBuffer hBuff = *buf;
+    drw_detail::AssocObjectFrame frame;
+    if (!drw_detail::readAssocObjectFrame(frame, version, buf, sBuf, hBuff,
+                                         objSize, bs, handle, numReactors, xDictFlag))
+        return fail();
+    const auto objectDataEnd = frame.objectDataEnd;
+    const auto objectDataEndKnown = frame.bodyEndKnown;
+    const auto boundedBodyEnd = frame.bodyEnd;
+    const auto stringDataEnd = frame.stringEnd;
+    const auto handleEndBit = frame.handleEnd;
+    const auto commonHandlesOk = frame.commonHandlesOk;
+    const auto parsedParentHandle = frame.parent;
+    const auto parsedXDictHandle = frame.xdict;
+    auto& parsedReactors = frame.reactors;
     const auto bodyFits = [buf, sBuf, boundedBodyEnd, stringDataEnd]() {
         return objectBodyFitsSize(currentObjectDwgBit(buf), boundedBodyEnd)
             && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringDataEnd);
     };
-    if (!bodyFits() && version > DRW::AC1018)
-        return fail();
-
-    dwgBuffer hBuff = *buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, &hBuff, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    const bool commonHandlesOk = hBuff.isGood()
-        && readObjectCommonHandles(&hBuff, version, handle, numReactors, xDictFlag,
-                                   &parsedParentHandle, &parsedReactors,
-                                   &parsedXDictHandle, handleEndBit);
     bool geomEdgeTailIncomplete = false;
-    // AC1018 and earlier associative subclasses may place opaque extension
-    // data before the legacy inline handles. Preserve that raw-shell path;
-    // R2007+ has an addressable object-data boundary and can fail strictly.
-    if (version > DRW::AC1018 && !commonHandlesOk) {
-        return fail();
-    }
     const auto readHandle = [handleEndBit](dwgBuffer *handleBuffer) {
         return readObjectHandleRef(handleBuffer, handleEndBit);
     };

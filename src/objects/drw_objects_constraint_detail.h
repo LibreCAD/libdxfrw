@@ -10,6 +10,25 @@
 class dwgBuffer;
 
 namespace drw_detail {
+// Shared framing for associative objects and their history records.
+struct AssocObjectFrame {
+    std::uint32_t objectDataEnd = 0;
+    std::uint32_t bodyEnd = 0;
+    std::uint32_t stringEnd = 0;
+    std::uint64_t handleEnd = 0;
+    std::uint32_t parent = 0;
+    std::uint32_t xdict = 0;
+    std::vector<std::uint32_t> reactors;
+    bool bodyEndKnown = false;
+    bool commonHandlesOk = false;
+};
+
+bool readAssocObjectFrame(AssocObjectFrame& frame, DRW::Version version,
+                          dwgBuffer* body, dwgBuffer* strings, dwgBuffer& handles,
+                          std::uint32_t objectSize, std::uint32_t handleBits,
+                          std::uint32_t self, std::int32_t reactors,
+                          std::uint8_t xdictFlag);
+
 struct ConstraintNodesContext {
     DRW::Version version;
     std::uint32_t objectDataEnd;
