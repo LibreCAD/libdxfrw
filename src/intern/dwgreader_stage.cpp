@@ -11,11 +11,84 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include <algorithm>
 #include "dwgreader_preamble.h"
 #line 43
 
 using drw_detail::isExpectedAttribute;
 using drw_detail::makeTypedEntityFramePublication;
+
+bool dwgReader::readPreview(std::vector<DRW_DwgPreviewChunk>* output) try {
+  // ODA 5.4.1 §14.2: the file preview is distinct from BLOCK_HEADER previews.
+  // Directory offsets are absolute physical file positions.
+  if (version < DRW::AC1012 || !fileBuf || previewImagePos == 0u)
+    return false;
+  const std::uint64_t pos = previewImagePos;
+  const std::uint64_t fileSize = fileBuf->size();
+  if (pos > fileSize || fileSize - pos < 40u)
+    return false;
+  dwgBuffer cursor = fileBuf->forkIndependent();
+  std::array<std::uint8_t, 16> marker{};
+  if (!cursor.setPosition(pos) || !cursor.getBytes(marker.data(), marker.size())
+      || !std::equal(marker.begin(), marker.end(), dwgSentinels::PREVIEW_BEGIN))
+    return false;
+  const std::uint32_t length = cursor.getRawLong32();
+  const std::uint64_t body = pos + 20u;
+  if (!cursor.isGood() || length == 0u || length > dwgSafety::MaxBufferSize
+      || length > fileSize - body || fileSize - body - length < marker.size())
+    return false;
+  const std::uint8_t count = cursor.getRawChar8();
+  const std::uint64_t directorySize = 1u + 9u * count;
+  if (count == 0u || directorySize > length)
+    return false;
+  struct Entry { std::uint8_t code; std::uint32_t offset; std::uint32_t size; };
+  std::array<Entry, 255> entries{};
+  bool hasImage = false;
+  for (unsigned i = 0; i < count; ++i) {
+    Entry& e = entries[i];
+    e.code = cursor.getRawChar8();
+    e.offset = cursor.getRawLong32();
+    e.size = cursor.getRawLong32();
+    const std::uint64_t limit = body + length;
+    if (!cursor.isGood() || ((e.size != 0u || e.offset != 0u)
+        && (e.offset < body + directorySize || e.offset > limit
+            || e.size > limit - e.offset)))
+      return false;
+    for (unsigned j = 0; j < i; ++j) {
+      const Entry& other = entries[j];
+      if (e.size && other.size && e.offset < std::uint64_t(other.offset) + other.size
+          && other.offset < std::uint64_t(e.offset) + e.size)
+        return false;
+    }
+    // 2 and 3 are the documented bitmap and metafile entries. Code 6
+    // occurs as PNG in the pinned R2013/R2018 witnesses; retain it as bytes.
+    hasImage = hasImage || ((e.code == 2u || e.code == 3u || e.code == 6u)
+                            && e.size != 0u);
+  }
+  if (!hasImage || !cursor.setPosition(body + length)
+      || !cursor.getBytes(marker.data(), marker.size())
+      || !std::equal(marker.begin(), marker.end(), dwgSentinels::PREVIEW_END))
+    return false;
+  if (output) {
+    std::vector<DRW_DwgPreviewChunk> staged;
+    staged.reserve(count);
+    for (unsigned i = 0; i < count; ++i) {
+      const Entry& e = entries[i];
+      DRW_DwgPreviewChunk chunk;
+      chunk.code = e.code;
+      chunk.data.resize(e.size);
+      if (e.size && (!cursor.setPosition(e.offset)
+          || !cursor.getBytes(chunk.data.data(), e.size)))
+        return false;
+      staged.push_back(std::move(chunk));
+    }
+    output->swap(staged);
+  }
+  return true;
+} catch (...) {
+  return false;
+}
+
 
 namespace drw_detail {
 

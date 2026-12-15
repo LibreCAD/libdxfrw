@@ -442,6 +442,13 @@ DwgDataStorageWriterBinding findDwgDataStorageWriterBinding(
 /// Public DWG read/write API.  Renamed from `class dwgR` (read-only)
 /// to `class dwgRW` (read + write) on 2026-05-14 to mirror the
 /// combined `class dxfRW` for DXF.
+/// One file preview directory entry. Code 1 is the preview header; other
+/// codes retain their original image or vendor payload without interpretation.
+struct DRW_DwgPreviewChunk {
+    std::uint8_t code = 0u;
+    std::vector<std::uint8_t> data;
+};
+
 class dwgRW {
 public:
     explicit dwgRW(const char* name);
@@ -899,7 +906,11 @@ public:
     bool registerVxTableRecordObjectClass(DRW_VxTableRecord *object);
     bool writeVxTableRecord(DRW_VxTableRecord *object);
 
+    /// Check for a bounded file preview. BLOCK_HEADER previews are separate.
     bool getPreview();
+    /// Return directory entries in source order, including the header entry.
+    /// On failure the caller's vector is unchanged.
+    bool getPreview(std::vector<DRW_DwgPreviewChunk>& chunks);
     DRW::Version getVersion() const {return version;}
 
     /// Return whether the active target writer can encode the modern
@@ -1009,6 +1020,7 @@ bool testReader();
     friend class dwgReader;
 
 private:
+    bool getPreviewImpl(std::vector<DRW_DwgPreviewChunk>* chunks);
     friend class DwgBlockRecordXrefWireTestAccess;
     friend class DwgCompoundWriteTestAccess;
     friend class DwgWriteFailureTestAccess;
@@ -1221,6 +1233,9 @@ public:
         return implementation.dwgEedLayerByteOrder();
     }
     bool getPreview() { return implementation.getPreview(); }
+    bool getPreview(std::vector<DRW_DwgPreviewChunk>& chunks) {
+        return implementation.getPreview(chunks);
+    }
     DRW::Version getVersion() const { return implementation.getVersion(); }
     DRW::error getError() const { return implementation.getError(); }
     std::string getCodePage() const { return implementation.getCodePage(); }

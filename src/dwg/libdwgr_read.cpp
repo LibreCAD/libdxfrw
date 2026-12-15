@@ -545,8 +545,15 @@ void dwgRW::setDebug(DRW::DebugLevel lvl){
     }
 }
 
-/*reads metadata and loads image preview*/
-bool dwgRW::getPreview(){
+bool dwgRW::getPreview() {
+    return getPreviewImpl(nullptr);
+}
+
+bool dwgRW::getPreview(std::vector<DRW_DwgPreviewChunk>& chunks) {
+    return getPreviewImpl(&chunks);
+}
+
+bool dwgRW::getPreviewImpl(std::vector<DRW_DwgPreviewChunk>* chunks) {
     WholeOperationScope operation(*this);
     if (!operation.admitted())
         return false;
@@ -561,7 +568,7 @@ bool dwgRW::getPreview(){
 
     isOk = reader->readMetaData();
     if (isOk) {
-        isOk = reader->readPreview();
+        isOk = reader->readPreview(chunks);
     } else
         error = DRW::BAD_READ_METADATA;
     if (!isOk && error == DRW::BAD_NONE) {

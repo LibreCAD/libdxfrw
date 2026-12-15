@@ -724,7 +724,7 @@ protected:
   }
 
   [[nodiscard]] virtual bool readMetaData() = 0;
-  [[nodiscard]] virtual bool readPreview() { return false; }
+  [[nodiscard]] bool readPreview(std::vector<DRW_DwgPreviewChunk>* output = nullptr);
   [[nodiscard]] virtual bool readFileHeader() = 0;
   [[nodiscard]] virtual bool readDwgHeader(DRW_Header &hdr) = 0;
   [[nodiscard]] virtual bool readDwgTemplate(DRW_Header&) { return true; }
@@ -1715,7 +1715,7 @@ protected:
   std::vector<DwgFramePhaseSnapshot> m_dwgFramePhaseSnapshots;
 
   // seeker (position) for the beginning sentinel of the image data (R13 to R15)
-  std::uint32_t previewImagePos;
+  std::uint32_t previewImagePos{0u};
 
   // sections map
   std::unordered_map<int, dwgSectionInfo> sections;
