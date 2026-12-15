@@ -2238,5 +2238,47 @@
         "reason": "Generated ASCII and binary controls check the restricted planar, zero unknown field and null reference profile; broader graph and native qualification remain open."
       }
     }
+  },
+  "core:OBJECT:IDBUFFER": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_idbuffer_rc_range_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary records check the AcDbIdBuffer subclass, ordered soft pointers, 32-bit bounds, malformed handles and reader retry. Independent DXF producer and output qualification remain open.",
+        "owner": "src/objects/drw_objects_layout.cpp"
+      }
+    }
+  },
+  "oda:20.4.79:IDBUFFER": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_idbuffer_rc_range_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary records check the AcDbIdBuffer subclass, ordered soft pointers, 32-bit bounds, malformed handles and reader retry. Independent DXF producer and output qualification remain open.",
+        "owner": "src/objects/drw_objects_layout.cpp"
+      }
+    }
   }
 }

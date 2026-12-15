@@ -2687,6 +2687,10 @@ libdxfrw_add_test(NAME libdxfrw_dwg_idbuffer_rc_range
     COMMAND libdxfrw_dwg_idbuffer_rc_range_tests
     LABELS "dwg;fast;generated;idbuffer"
     TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dxf_idbuffer_reference_domain
+    COMMAND libdxfrw_dwg_idbuffer_rc_range_tests --dxf
+    LABELS "dxf;fast;generated;idbuffer"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_xrecord_verified_source_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_verified_source_tests.cpp
