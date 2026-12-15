@@ -28,11 +28,92 @@ struct Adapter:LC3CompatCheck {
  void addVport(const DRW_Vport& v) override {if(v.name=="ANGLECHECK"){got=v;++count;}}
 };
 static bool wire(){DRW_Vport v;v.name="ANGLECHECK";v.snapAngle=30.;v.twistAngle=45.;v.viewDir={1,2,3};v.viewTarget={4,5,6};dwgBufferW b,s,h;if(!v.encodeDwg(DRW::AC1018,&b,&s,&h))return false;dwgBuffer in(b.data().data(),b.size());if(in.getVariableText(DRW::AC1018)!="ANGLECHECK")return false;(void)in.getBit();(void)in.getBitShort();(void)in.getBit();(void)in.getBitDouble();(void)in.getBitDouble();(void)in.get2RawDouble();auto target=in.get3BitDouble();auto direction=in.get3BitDouble();if(target.x!=4.||target.y!=5.||target.z!=6.||direction.x!=1.||direction.y!=2.||direction.z!=3.||std::fabs(in.getBitDouble()-45./ARAD)>1e-12)return false;for(int i=0;i<3;i++)(void)in.getBitDouble();for(int i=0;i<4;i++)(void)in.getBit();(void)in.getRawChar8();(void)in.get2RawDouble();(void)in.get2RawDouble();(void)in.getBit();(void)in.getBitShort();for(int i=0;i<4;i++)(void)in.getBit();(void)in.get2RawDouble();(void)in.getBit();(void)in.getBit();(void)in.getBitShort();if(std::fabs(in.getBitDouble()-30./ARAD)>1e-12)return false;auto after=in.get2RawDouble();return in.isGood()&&after.x==v.snapBase.x&&after.y==v.snapBase.y;}
+// S2: the legacy view variables live in the VPORT table record. Use
+// asymmetric values so swapped coordinates and flag bits cannot cancel out.
+struct VportProjectionControl : LC3CompatCheck {
+    dwgRW* writer = nullptr;
+    DRW_Vport expected, actual;
+    unsigned ports = 0, lines = 0;
+
+    VportProjectionControl() {
+        expected.name = "PROJECTION_CONTROL";
+        expected.height = 37.5;
+        expected.ratio = 1.75;
+        expected.viewDir = {1.0, 2.0, 3.0};
+        expected.viewTarget = {4.0, 5.0, 6.0};
+        expected.center = {7.0, 8.0, 0.0};
+        expected.snapBase = {0.25, 0.5, 0.0};
+        expected.snapSpacing = {0.75, 1.25, 0.0};
+        expected.gridSpacing = {2.0, 3.0, 0.0};
+        expected.snapAngle = 30.0;
+        expected.twistAngle = 45.0;
+        expected.viewMode = 31;
+        expected.circleZoom = 80;
+        expected.fastZoom = 1;
+        expected.ucsIcon = 3;
+        expected.snap = 1;
+        expected.grid = 1;
+        expected.snapStyle = 1;
+        expected.snapIsopair = 2;
+    }
+    void writeVports() override { (void)writer->addVport(&expected); }
+    void writeEntities() override {
+        DRW_Line line;
+        line.basePoint = {1.0, 2.0, 3.0};
+        line.secPoint = {4.0, 5.0, 6.0};
+        (void)writer->writeLine(&line);
+    }
+    void addVport(const DRW_Vport& value) override {
+        if (value.name == expected.name) { actual = value; ++ports; }
+    }
+    void addLine(const DRW_Line&) override { ++lines; }
+
+    bool matches(const DRW_Vport& other) const {
+        const auto coord = [](const DRW_Coord& a, const DRW_Coord& b) {
+            return a.x == b.x && a.y == b.y && a.z == b.z;
+        };
+        return coord(expected.viewDir, other.viewDir)
+            && coord(expected.viewTarget, other.viewTarget)
+            && coord(expected.center, other.center)
+            && coord(expected.snapBase, other.snapBase)
+            && coord(expected.snapSpacing, other.snapSpacing)
+            && coord(expected.gridSpacing, other.gridSpacing)
+            && expected.height == other.height && expected.ratio == other.ratio
+            && std::fabs(expected.snapAngle - other.snapAngle) < 1e-10
+            && std::fabs(expected.twistAngle - other.twistAngle) < 1e-10
+            && expected.viewMode == other.viewMode
+            && expected.circleZoom == other.circleZoom
+            && expected.fastZoom == other.fastZoom && expected.ucsIcon == other.ucsIcon
+            && expected.snap == other.snap && expected.grid == other.grid
+            && expected.snapStyle == other.snapStyle
+            && expected.snapIsopair == other.snapIsopair;
+    }
+};
+
+static bool vportProjection(const std::filesystem::path& directory) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        const auto path = directory / ("projection-" + std::to_string(int(version)) + ".dwg");
+        dwgRW output(path.string().c_str());
+        VportProjectionControl source;
+        source.writer = &output;
+        if (!output.write(&source, version, true)) return false;
+        dwgRW input(path.string().c_str());
+        VportProjectionControl decoded;
+        if (!input.read(&decoded, false) || decoded.ports != 1u
+            || decoded.lines != 1u || !source.matches(decoded.actual)) {
+            std::cerr << "VPORT projection failed for version " << int(version) << '\n';
+            return false;
+        }
+    }
+    return true;
+}
 int main(){
  if(!parseOverflow()){std::cerr<<"overflow/reset failed\n";return 13;}
  if(!wire()){std::cerr<<"wire failed\n";return 1;}
  for(int which=0;which<2;++which)for(double value:{std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::denorm_min(),30.*std::numeric_limits<double>::denorm_min()}){DRW_Vport v;v.name="ANGLECHECK";v.snapAngle=30;v.twistAngle=45;(which?v.snapAngle:v.twistAngle)=value;dwgBufferW b,s,h;b.putRawChar8(0xa5);b.putBit(1);s.putRawChar8(0x5a);h.putRawChar8(0x3c);auto bb=b.data(),ss=s.data(),hh=h.data();auto n=b.bitCount();if(v.encodeDwg(DRW::AC1021,&b,&s,&h)||bb!=b.data()||ss!=s.data()||hh!=h.data()||n!=b.bitCount())return 2;(which?v.snapAngle:v.twistAngle)=30.;if(!v.encodeDwg(DRW::AC1021,&b,&s,&h))return 3;}
  auto dir=std::filesystem::temp_directory_path()/("vport-angles-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directory(dir);struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}} cleanup{dir};
+ if (!vportProjection(dir)) return 14;
  for(auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032})for(bool tilt:{false,true}) {auto p=dir/(std::to_string(int(version))+(tilt?"t":"p")+".dwg");dwgRW out(p.string().c_str());Adapter a;a.out=&out;a.tilt=tilt;if(!out.write(&a,version,true)){std::cerr<<"write "<<int(version)<<"\n";return 4;}dwgRW in(p.string().c_str());Adapter r;if(!in.read(&r,false)||r.count!=1||std::fabs(r.got.snapAngle-30.)>1e-10||std::fabs(r.got.twistAngle-45.)>1e-10||(tilt&&(r.got.viewDir.x!=1||r.got.viewDir.y!=2||r.got.viewDir.z!=3||r.got.viewTarget.x!=4||r.got.viewTarget.y!=5||r.got.viewTarget.z!=6))){std::cerr<<"read "<<int(version)<<"\n";return 5;}}
  auto p=dir/"sentinel.dwg";{std::ofstream f(p);f<<"sentinel";}dwgRW out(p.string().c_str());for(bool active:{false,true})for(bool derived:{false,true})for(bool twist:{false,true}){Adapter bad;bad.out=&out;bad.bad=true;bad.badTwist=twist;bad.derived=derived;bad.active=active;const auto oldHandle=derived?bad.sub.handle:bad.value.handle;const auto oldOwner=derived?bad.sub.parentHandle:bad.value.parentHandle;if(out.write(&bad,DRW::AC1021,true))return 6;if((derived?bad.sub.handle:bad.value.handle)!=oldHandle||(derived?bad.sub.parentHandle:bad.value.parentHandle)!=oldOwner){std::cerr<<"derived="<<derived<<" oldHandle="<<oldHandle<<" newHandle="<<(derived?bad.sub.handle:bad.value.handle)<<" oldOwner="<<oldOwner<<" newOwner="<<(derived?bad.sub.parentHandle:bad.value.parentHandle)<<"\n";return 12;}{std::ifstream f(p);std::string x((std::istreambuf_iterator<char>(f)),{});if(x!="sentinel")return 7;}}Adapter ok;ok.out=&out;if(!out.write(&ok,DRW::AC1021,true))return 8;Adapter custom;custom.out=&out;custom.bad=false;custom.derived=true;if(!out.write(&custom,DRW::AC1021,true))return 9;Adapter duplicate;duplicate.out=&out;duplicate.duplicate=true;if(!out.write(&duplicate,DRW::AC1021,true))return 10;dwgRW in(p.string().c_str());Adapter readback;if(!in.read(&readback,false)||readback.count!=1||std::fabs(readback.got.snapAngle-30.)>1e-10)return 11;
  std::cout<<"VPORT angle controls pass\n";

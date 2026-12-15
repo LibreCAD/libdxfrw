@@ -190,5 +190,77 @@
         "reason": "ODA 20.4.46 asymmetric redundant extents, column and following LINE controls; native AC1032 producer qualification remains open."
       }
     }
+  },
+  "oda:20.4.64:VPORT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Generated whole-file asymmetric VPORT geometry, snap and view flags with following LINE; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Generated whole-file VPORT projection across six writer versions; native consumer qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/vport_table_allocation_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary VPORT readback and allocation retry; legacy HEADER projection remains unverified."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/vport_table_allocation_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary VPORT output and allocation retry; legacy HEADER projection remains unverified."
+      }
+    }
   }
 }
