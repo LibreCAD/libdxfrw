@@ -2023,3 +2023,129 @@ DRW_MLeader::DRW_MLeader(const DRW_MLeader& o)
       styleBlockColorDwgFlags(o.styleBlockColorDwgFlags),
       styleBlockColorDwgIndex(o.styleBlockColorDwgIndex),
       styleBlockColorDwgMetadataPresent(o.styleBlockColorDwgMetadataPresent) {}
+
+bool DRW_Leader::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
+                             dwgBufferW *strBuf, dwgBufferW *handleBuf) {
+    (void)bs; (void)strBuf;
+    // The associated annotation is a hard-pointer edge (ODA §20.4.47), not
+    // optional display metadata. Until the DWG writer can resolve and emit the
+    // target through its document-wide identity map, refuse a non-null source
+    // reference rather than silently serializing AnnotH as null below.
+    if (!validatePayloadFields() || annotHandle != 0u
+        || AnnotH.ref != 0u || AnnotH.ref64 != 0u)
+        return false;
+    return encodeEntityDwgTransaction(
+        oType, buf, nullptr, handleBuf,
+        [this, version](dwgBufferW *body, dwgBufferW *strings,
+                        dwgBufferW *handles) {
+            (void)strings;
+            oType = 45;
+            if (!encodeDwgCommon(version, body))
+                return false;
+
+            body->putBit(0);
+            body->putBitShort(static_cast<std::uint16_t>(flag));
+            body->putBitShort(static_cast<std::int16_t>(leadertype));
+            body->putBitLong(static_cast<std::int32_t>(vertexlist.size()));
+            for (const auto &point : vertexlist)
+                body->put3BitDouble(*point);
+            body->put3BitDouble(origin);
+            body->put3BitDouble(extrusionPoint);
+            body->put3BitDouble(horizdir);
+            body->put3BitDouble(offsetblock);
+            if (leaderHasEndpointProjection(version))
+                body->put3BitDouble(offsettext);
+            if (version < DRW::AC1015)
+                body->putBitDouble(0.0);
+            if (leaderHasTextBox(version)) {
+                body->putBitDouble(textheight);
+                body->putBitDouble(textwidth);
+            }
+            body->putBit(static_cast<std::uint8_t>(hookline));
+            body->putBit(static_cast<std::uint8_t>(arrow));
+            body->putBitShort(0);
+            if (version < DRW::AC1015) {
+                body->putBitDouble(0.0);
+                body->putBit(0);
+                body->putBit(0);
+                body->putBitShort(0);
+                body->putBitShort(static_cast<std::uint16_t>(coloruse));
+                body->putBit(0);
+                body->putBit(0);
+            } else {
+                body->putBit(0);
+                body->putBit(0);
+            }
+
+            if (!encodeDwgEntHandle(version, body, handles))
+                return false;
+            dwgBufferW *const handleOutput =
+                handles != nullptr ? handles : body;
+            putNullableDwgReference(handleOutput, DRW::DwgHardPointer, 0);
+            putNullableDwgReference(handleOutput, DRW::DwgHardPointer,
+                                    dimStyleH.ref == 0u ? 0x15u : dimStyleH.ref);
+            return true;
+        });
+}
+
+DRW_Leader::DRW_Leader(const DRW_Leader& o)
+    : DRW_Entity(o), m_dxfRetainedStyleBytes(o.m_dxfRetainedStyleBytes),
+      style(o.style), arrow(o.arrow), leadertype(o.leadertype),
+      flag(o.flag), hookline(o.hookline), hookflag(o.hookflag),
+      textheight(o.textheight), textwidth(o.textwidth), vertnum(o.vertnum),
+      coloruse(o.coloruse), annotHandle(o.annotHandle), origin(o.origin),
+      extrusionPoint(o.extrusionPoint), horizdir(o.horizdir),
+      offsetblock(o.offsetblock), offsettext(o.offsettext),
+      // The count-seen marker belongs to an in-progress DXF parse. The
+      // advisory declared count remains available in the copied public model.
+      hasVertexCount(false), dimStyleH(o.dimStyleH),
+      AnnotH(o.AnnotH) {
+    eType = DRW::LEADER;
+    m_dxfVertexFieldCounts.fill(0);
+    vertexlist.reserve(o.vertexlist.size());
+    for (const auto& vertex : o.vertexlist)
+        vertexlist.push_back(
+            vertex ? std::make_shared<DRW_Coord>(*vertex) : nullptr);
+    vertexpoint.reset();
+}
+
+DRW_Leader& DRW_Leader::operator=(const DRW_Leader& o) {
+    if (this != &o) {
+        DRW_Entity::operator=(o);
+        m_dxfRetainedStyleBytes = o.m_dxfRetainedStyleBytes;
+        style = o.style;
+        arrow = o.arrow;
+        leadertype = o.leadertype;
+        flag = o.flag;
+        hookline = o.hookline;
+        hookflag = o.hookflag;
+        textheight = o.textheight;
+        textwidth = o.textwidth;
+        vertnum = o.vertnum;
+        coloruse = o.coloruse;
+        annotHandle = o.annotHandle;
+        origin = o.origin;
+        extrusionPoint = o.extrusionPoint;
+        horizdir = o.horizdir;
+        offsetblock = o.offsetblock;
+        offsettext = o.offsettext;
+        // Assignment also starts a fresh DXF parse walk; persisted vertex
+        // coordinates and the declared count remain available for callers.
+        hasVertexCount = false;
+        m_dxfVertexFieldCounts.fill(0);
+        dimStyleH = o.dimStyleH;
+        AnnotH = o.AnnotH;
+        std::vector<std::shared_ptr<DRW_Coord>> copies;
+        copies.reserve(o.vertexlist.size());
+        for (const auto& vertex : o.vertexlist)
+            copies.push_back(
+                vertex ? std::make_shared<DRW_Coord>(*vertex) : nullptr);
+        vertexlist.swap(copies);
+        vertexpoint.reset();
+    }
+    return *this;
+}
+
+DRW_Leader::DRW_Leader(DRW_Leader&&) noexcept = default;
+
+DRW_Leader& DRW_Leader::operator=(DRW_Leader&&) noexcept = default;

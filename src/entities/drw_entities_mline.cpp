@@ -2228,3 +2228,54 @@ DRW_Coord DRW_Hatch::boundaryPointToWcs(
     }
     return transformOcsCoordinate(extPoint, elevatedPoint);
 }
+
+bool DRW_MLine::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
+                           dwgBufferW *strBuf, dwgBufferW *handleBuf) {
+    (void)bs; (void)strBuf;
+    if (!validatePayloadFields())
+        return false;
+    return encodeEntityDwgTransaction(
+        oType, buf, nullptr, handleBuf,
+        [this, version](dwgBufferW *body, dwgBufferW *strings,
+                        dwgBufferW *handles) {
+            (void)strings;
+            oType = 47;
+            if (!encodeDwgCommon(version, body))
+                return false;
+
+            body->putBitDouble(scale);
+            body->putRawChar8(justification);
+            body->put3BitDouble(basePoint);
+            body->putExtrusion(extPoint, false);
+            body->putBitShort(static_cast<std::uint16_t>(openClosed));
+            body->putRawChar8(numLines);
+            body->putBitShort(numVerts);
+
+            for (const auto &vertex : vertlist) {
+                body->put3BitDouble(vertex.position);
+                body->put3BitDouble(vertex.vertexDir);
+                body->put3BitDouble(vertex.miterDir);
+                for (int lineIndex = 0;
+                     lineIndex < static_cast<int>(numLines); ++lineIndex) {
+                    const auto &segments = vertex.segParms[lineIndex];
+                    const auto &fills = vertex.areaFillParms[lineIndex];
+                    body->putBitShort(
+                        static_cast<std::uint16_t>(segments.size()));
+                    for (double segment : segments)
+                        body->putBitDouble(segment);
+                    body->putBitShort(static_cast<std::uint16_t>(fills.size()));
+                    for (double fill : fills)
+                        body->putBitDouble(fill);
+                }
+            }
+
+            if (!encodeDwgEntHandle(version, body, handles))
+                return false;
+            if (version > DRW::AC1014) {
+                dwgBufferW *const handleOutput =
+                    handles != nullptr ? handles : body;
+                putNullableDwgReference(handleOutput, DRW::DwgHardPointer, styleHandle);
+            }
+            return true;
+        });
+}

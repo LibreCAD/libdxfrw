@@ -292,6 +292,7 @@ bool sameStoredDouble(double a, double b);
 void putDwgReference(dwgBufferW *buf, std::uint8_t code,
                      std::uint32_t ref);
 void putHardPointerHandle(dwgBufferW *buf, std::uint32_t ref);
+void putNullableDwgReference(dwgBufferW *buf, std::uint8_t code, std::uint32_t ref);
 bool hasDocumentedTableCadValueUnits(const DRW_CadValue& value);
 bool prepareMTextBackgroundCmc(DRW::Version version, dwgBufferW *body,
                                dwgBufferW *stringBuffer, int colorIndex,
@@ -447,6 +448,7 @@ using drw_detail::proxyEntityEndBit;
 using drw_detail::proxyEntityHasBits;
 using drw_detail::putDwgReference;
 using drw_detail::putHardPointerHandle;
+using drw_detail::putNullableDwgReference;
 using drw_detail::readBounded2Bits;
 using drw_detail::readBounded2RawDouble;
 using drw_detail::readBounded3BitDouble;

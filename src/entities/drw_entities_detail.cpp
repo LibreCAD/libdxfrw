@@ -978,6 +978,10 @@ void putDwgReference(dwgBufferW *buf, std::uint8_t code,
     buf->putHandle(h);
 }
 
+void putNullableDwgReference(dwgBufferW *buf, std::uint8_t code, std::uint32_t ref){
+    putDwgReference(buf, ref == 0u ? 0u : code, ref);
+}
+
 void putHardPointerHandle(dwgBufferW *buf, std::uint32_t ref){
     putDwgReference(buf, DRW::DwgHardPointer, ref);
 }
