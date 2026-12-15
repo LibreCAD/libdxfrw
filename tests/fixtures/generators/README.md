@@ -17,5 +17,7 @@ files with `dwgread -O JSON file.dwg`; the test can repeat that comparison
 when `dwgread` is available at CMake configuration time.
 
 The comparison covers polyline flags, elevation, thickness, normal, vertex
-coordinates, widths and bulges. It does not qualify native CAD output,
-other object types or graph closure.
+coordinates, widths and bulges. Geometry only projections are written to
+six DWG versions and ASCII/binary DXF in the same versions and read back. LibreDWG and,
+when enabled, ezdxf independently check the respective outputs. This does not
+qualify native CAD output, other object types or graph closure.

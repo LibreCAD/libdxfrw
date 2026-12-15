@@ -3693,7 +3693,64 @@
           "tests/dwg_lwpolyline_width_witness.py",
           "tests/fixtures/generators/lwpolyline_width.cs"
         ],
-        "reason": "Six NextGIS publisher-declared AutoCAD 2016 samples match LibreDWG for straight vertices and scoped fields. Pinned AC1032 LibreDWG samples add 606 records, including 173 with nonzero bulges and six with vertex IDs; vertices remain ordered within each record. One property dump matches identity, flags, scalar fields and a rounded coordinate prefix. Authored ACadSharp AC1015/AC1018 fixtures match LibreDWG for variable widths and bulges. Producer provenance of the external corpus, graph and native output remain unqualified."
+        "reason": "Six NextGIS publisher-declared AutoCAD 2016 samples match LibreDWG for straight vertices and scoped fields. Pinned AC1032 LibreDWG samples add 606 records, including 173 with nonzero bulges and six with vertex IDs; vertices remain ordered within each record. One property dump matches identity, flags, scalar fields and a rounded coordinate prefix. Authored ACadSharp AC1015/AC1018 fixtures match LibreDWG for variable widths and bulges. Producer provenance of the external corpus, graph and native output remain unqualified. Geometry-only projections preserve these fields in the tested DWG and DXF outputs."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_lwpolyline_width_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/fixtures/generators/lwpolyline_width.cs"
+        ],
+        "reason": "Geometry-only projections of authored variable-width fixtures match in six DWG versions and LibreDWG readback; graph and native CAD output remain unqualified.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_lwpolyline_width_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/fixtures/generators/lwpolyline_width.cs"
+        ],
+        "reason": "ASCII and binary projections in six DXF versions preserve authored widths and bulges on readback; ezdxf independently checks output when enabled.",
+        "owner": "src/entities/drw_entities_table.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_lwpolyline_width_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/fixtures/generators/lwpolyline_width.cs"
+        ],
+        "reason": "Geometry-only ASCII and binary projections in six DXF versions preserve authored widths and bulges; ezdxf independently checks output when enabled.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
       }
     }
   }
