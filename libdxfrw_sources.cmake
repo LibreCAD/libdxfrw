@@ -64,6 +64,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_associative.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_block.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_constraint.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_constraint_nodes.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_context.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_dictionary.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_dynamic.cpp"
@@ -117,6 +118,7 @@ set(LIBDXFRW_SOURCES
 
 set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_detail.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_constraint_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_detail.h"
