@@ -69,6 +69,34 @@ bool validTableStyleDwgUnitType(DRW::Version version,
             || value == 4 || value == 8);
 }
 
+bool readTableStyleColor(dwgBuffer *buf, dwgBuffer *textBuf,
+                         DRW::Version colorVersion, std::uint32_t bodySize,
+                         std::uint32_t stringSize, int& value,
+                         DRW_TableStyleCmcColor& cmc) {
+    std::uint32_t parsed = 0;
+    std::int32_t rgb = -1;
+    bool hasRgb = false;
+    UTF8STRING name, bookName;
+    std::uint8_t method = 0, flags = 0;
+    std::uint16_t reservedIndex = 0;
+    std::uint32_t packedDwgColor = 0u;
+    if (!readCmColorWithinBounds(buf, textBuf, colorVersion, bodySize,
+                                 stringSize, parsed, &rgb, &name,
+                                 &bookName, &hasRgb, &method, &flags,
+                                 &reservedIndex, &packedDwgColor))
+        return false;
+    value = static_cast<int>(parsed);
+    cmc.m_rgb = hasRgb ? rgb : -1;
+    cmc.m_name = std::move(name);
+    cmc.m_bookName = std::move(bookName);
+    cmc.m_method = method;
+    cmc.m_flags = flags;
+    cmc.m_reservedIndex = reservedIndex;
+    if (method == dwgColor::NONE)
+        cmc.setRawDwgPackedValue(packedDwgColor);
+    return true;
+}
+
 bool readTableStyleContentFormat(DRW::Version version, dwgBuffer *buf,
                                  dwgBuffer *strBuf, dwgBuffer *hdlBuf,
                                  std::uint32_t bodySize,
@@ -103,31 +131,9 @@ bool readTableStyleContentFormat(DRW::Version version, dwgBuffer *buf,
     // index-only and must continue using the file version.
     const DRW::Version colorVersion =
         version < DRW::AC1018 ? DRW::AC1018 : version;
-    const auto readColor = [buf, textBuf, colorVersion, bodySize,
-                            stringSize](int& value,
-                                        DRW_TableStyleCmcColor& cmc) {
-        std::uint32_t parsed = 0;
-        std::int32_t rgb = -1;
-        bool hasRgb = false;
-        UTF8STRING name, bookName;
-        std::uint8_t method = 0, flags = 0;
-        std::uint16_t reservedIndex = 0;
-        std::uint32_t packedDwgColor = 0u;
-        if (!readCmColorWithinBounds(buf, textBuf, colorVersion, bodySize,
-                                     stringSize, parsed, &rgb, &name,
-                                     &bookName, &hasRgb, &method, &flags,
-                                     &reservedIndex, &packedDwgColor))
-            return false;
-        value = static_cast<int>(parsed);
-        cmc.m_rgb = hasRgb ? rgb : -1;
-        cmc.m_name = std::move(name);
-        cmc.m_bookName = std::move(bookName);
-        cmc.m_method = method;
-        cmc.m_flags = flags;
-        cmc.m_reservedIndex = reservedIndex;
-        if (method == dwgColor::NONE)
-            cmc.setRawDwgPackedValue(packedDwgColor);
-        return true;
+    const auto readColor = [&](int& value, DRW_TableStyleCmcColor& cmc) {
+        return readTableStyleColor(buf, textBuf, colorVersion, bodySize,
+                                   stringSize, value, cmc);
     };
     if (!readLong(format.m_propertyOverrideFlags)
         || (format.m_propertyOverrideFlags & ~std::uint32_t{0x7FFFFu}) != 0u
@@ -217,31 +223,9 @@ bool readTableStyleCellStyle(DRW::Version version, dwgBuffer *buf,
     // the later packed CMC form; ordinary legacy objects keep their own form.
     const DRW::Version colorVersion = legacyCellStyleMap && version < DRW::AC1018
         ? DRW::AC1018 : version;
-    const auto readColor = [buf, strBuf, colorVersion, bodySize, stringSize](
-            int& value, DRW_TableStyleCmcColor& cmc) {
-        std::uint32_t parsed = 0;
-        std::int32_t rgb = -1;
-        bool hasRgb = false;
-        UTF8STRING name, bookName;
-        std::uint8_t method = 0, flags = 0;
-        std::uint16_t reservedIndex = 0;
-        std::uint32_t packedDwgColor = 0u;
-        if (!readCmColorWithinBounds(buf, strBuf ? strBuf : buf, colorVersion,
-                                     bodySize, stringSize, parsed, &rgb,
-                                     &name, &bookName, &hasRgb, &method,
-                                     &flags, &reservedIndex,
-                                     &packedDwgColor))
-            return false;
-        value = static_cast<int>(parsed);
-        cmc.m_rgb = hasRgb ? rgb : -1;
-        cmc.m_name = std::move(name);
-        cmc.m_bookName = std::move(bookName);
-        cmc.m_method = method;
-        cmc.m_flags = flags;
-        cmc.m_reservedIndex = reservedIndex;
-        if (method == dwgColor::NONE)
-            cmc.setRawDwgPackedValue(packedDwgColor);
-        return true;
+    const auto readColor = [&](int& value, DRW_TableStyleCmcColor& cmc) {
+        return readTableStyleColor(buf, strBuf ? strBuf : buf, colorVersion, bodySize,
+                                   stringSize, value, cmc);
     };
     std::int32_t parsedType = 0;
     std::int32_t parsedHasData = 0;
@@ -418,31 +402,9 @@ bool readLegacyTableStyleRowStyle(DRW::Version version, dwgBuffer *buf,
     // type-specific exception; ordinary AC1015 CMC fields remain index-only.
     const DRW::Version colorVersion =
         version < DRW::AC1018 ? DRW::AC1018 : version;
-    const auto readColor = [buf, textBuf, colorVersion, bodySize,
-                            stringSize](int& value,
-                                        DRW_TableStyleCmcColor& cmc) {
-        std::uint32_t parsed = 0;
-        std::int32_t rgb = -1;
-        bool hasRgb = false;
-        UTF8STRING name, bookName;
-        std::uint8_t method = 0, flags = 0;
-        std::uint16_t reservedIndex = 0;
-        std::uint32_t packedDwgColor = 0u;
-        if (!readCmColorWithinBounds(buf, textBuf, colorVersion, bodySize,
-                                     stringSize, parsed, &rgb, &name,
-                                     &bookName, &hasRgb, &method, &flags,
-                                     &reservedIndex, &packedDwgColor))
-            return false;
-        value = static_cast<int>(parsed);
-        cmc.m_rgb = hasRgb ? rgb : -1;
-        cmc.m_name = std::move(name);
-        cmc.m_bookName = std::move(bookName);
-        cmc.m_method = method;
-        cmc.m_flags = flags;
-        cmc.m_reservedIndex = reservedIndex;
-        if (method == dwgColor::NONE)
-            cmc.setRawDwgPackedValue(packedDwgColor);
-        return true;
+    const auto readColor = [&](int& value, DRW_TableStyleCmcColor& cmc) {
+        return readTableStyleColor(buf, textBuf, colorVersion, bodySize,
+                                   stringSize, value, cmc);
     };
     if (hdlBuf != nullptr
         && !readObjectHandleRefWithRoleTransactional(

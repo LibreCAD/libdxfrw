@@ -585,838 +585,39 @@ enum class DRW_AcisProjectionCoverage {
     ProjectedSubsetWithKnownGaps
 };
 
-//! Classify known unsupported branches and unresolved projected geometry.
-//! `ProjectedSubsetNoKnownGaps` is deliberately not a claim that the source
-//! body is complete, transformed to WCS, unit-scaled, a valid B-rep, or
-//! accepted by a geometry kernel/consumer. Those remain separate evidence
-//! gates. This inline helper adds no data members or exported ABI symbols.
-inline DRW_AcisProjectionCoverage drw_acisProjectionCoverage(
-    const DRW_AcisBodyProjection& projection) noexcept {
-    if (!projection.bodyGraphProjected || !projection.report.bodyRootSelected)
-        return DRW_AcisProjectionCoverage::NotProjected;
+namespace drw_acis_detail {
 
-    const DRW_AcisProjectionReport& report = projection.report;
-    bool hasKnownGaps = report.unsupportedPatternNodeCount != 0u
-        || report.unsupportedWireNodeCount != 0u
-        || report.unsupportedSubshellNodeCount != 0u
-        || report.unsupportedPCurveNodeCount != 0u
-        || report.unsupportedCurveNodeCount != 0u
-        || report.unsupportedSurfaceNodeCount != 0u
-        || report.verticesWithoutResolvedPoint != 0u
-        || report.edgesWithoutResolvedEndpointPair != 0u
-        || report.edgesWithoutCurveFlag != 0u
-        || report.facesWithoutSurfaceFlag != 0u
-        || report.facesWithoutLoop != 0u;
-    // A projected snapshot is rooted only when its root identity is valid and
-    // present in the retained reachable row. The report count is a
-    // cached copy of that row's size; stale or missing root metadata must not
-    // be classified as a gap-free projection merely because geometry rows
-    // remain populated.
-    bool bodyRootReachable = false;
-    for (int nodeIndex : projection.reachableNodeIndices) {
-        if (nodeIndex < 0)
-            hasKnownGaps = true;
-        if (nodeIndex == projection.bodyNodeIndex)
-            bodyRootReachable = true;
+inline bool containsNodeIndex(const std::vector<int>& indices, int node) noexcept {
+    std::size_t low = 0u, high = indices.size();
+    while (low < high) {
+        const std::size_t middle = low + (high - low) / 2u;
+        if (indices[middle] < node)
+            low = middle + 1u;
+        else
+            high = middle;
     }
-    if (projection.bodyNodeIndex < 0 || !bodyRootReachable
-        || projection.reachableNodeIndices.empty()
-        || report.modelNodeCount != projection.reachableNodeIndices.size()
-        || report.vertexCount != projection.wireframe.vertices.size()
-        || report.edgeCount != projection.wireframe.edges.size()
-        || report.faceCount != projection.wireframe.faces.size()) {
-        hasKnownGaps = true;
+    return low < indices.size() && indices[low] == node;
+}
+
+template <typename Row>
+inline const Row* findProjectionRow(const std::vector<Row>& rows, bool ordered,
+                                    int node) noexcept {
+    if (!ordered || node < 0)
+        return nullptr;
+    std::size_t low = 0u, high = rows.size();
+    while (low < high) {
+        const std::size_t middle = low + (high - low) / 2u;
+        if (rows[middle].nodeIndex < node)
+            low = middle + 1u;
+        else
+            high = middle;
     }
-    // The three owner/first-child chains define the row cardinalities for
-    // rooted lumps, shells, and faces. Cross-check those parent rows against
-    // the separately published geometry rows so truncation or duplicate rows
-    // cannot hide behind internally consistent per-row flags.
-    if (projection.lumpNodeIndices.size()
-        != projection.wireframe.lumps.size()) {
-        hasKnownGaps = true;
-    }
-    const std::size_t maxRows = (std::numeric_limits<std::size_t>::max)();
-    std::size_t shellRowsFromLumps = 0u;
-    for (const DRW_AcisLump& lump : projection.wireframe.lumps) {
-        if (lump.shellNodeIndices.size() > maxRows - shellRowsFromLumps) {
-            hasKnownGaps = true;
-            break;
-        }
-        shellRowsFromLumps += lump.shellNodeIndices.size();
-    }
-    if (shellRowsFromLumps != projection.wireframe.shells.size())
-        hasKnownGaps = true;
-    std::size_t faceRowsFromShells = 0u;
-    for (const DRW_AcisShell& shell : projection.wireframe.shells) {
-        if (shell.faceNodeIndices.size() > maxRows - faceRowsFromShells) {
-            hasKnownGaps = true;
-            break;
-        }
-        faceRowsFromShells += shell.faceNodeIndices.size();
-    }
-    if (faceRowsFromShells != projection.wireframe.faces.size())
-        hasKnownGaps = true;
-    const double maxFiniteValue = (std::numeric_limits<double>::max)();
-    const auto finiteValue = [maxFiniteValue](double value) noexcept {
-        return value >= -maxFiniteValue && value <= maxFiniteValue;
-    };
-    const auto finiteCoord = [&finiteValue](const DRW_Coord& value) noexcept {
-        return finiteValue(value.x) && finiteValue(value.y)
-            && finiteValue(value.z);
-    };
-    const auto finiteNonzeroCoord = [&finiteCoord](
-        const DRW_Coord& value) noexcept {
-        return finiteCoord(value)
-            && (value.x != 0.0 || value.y != 0.0 || value.z != 0.0);
-    };
-    for (const DRW_AcisEdge& edge : projection.wireframe.edges) {
-        if (edge.nodeIndex < 0 || edge.startVertexNodeIndex < 0
-            || edge.endVertexNodeIndex < 0 || edge.curveNodeIndex < 0
-            || !edge.hasStart || !edge.hasEnd || !edge.hasCurve)
-            hasKnownGaps = true;
-        if (!finiteCoord(edge.start) || !finiteCoord(edge.end))
-            hasKnownGaps = true;
-        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Straight
-            && (!finiteCoord(edge.p0) || !finiteNonzeroCoord(edge.p1)))
-            hasKnownGaps = true;
-        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Ellipse) {
-            if (!finiteCoord(edge.p0) || !finiteNonzeroCoord(edge.p1)
-                || !finiteNonzeroCoord(edge.p2)
-                || !finiteValue(edge.ratio) || edge.ratio <= 0.0)
-                hasKnownGaps = true;
-        }
-        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Intcurve) {
-            if (edge.controlPoints.empty())
-                hasKnownGaps = true;
-            for (const DRW_Coord& point : edge.controlPoints) {
-                if (!finiteCoord(point)) {
-                    hasKnownGaps = true;
-                    break;
-                }
-            }
-        }
-        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Unknown)
-            hasKnownGaps = true;
-    }
-    for (const DRW_AcisVertex& vertex : projection.wireframe.vertices) {
-        if (vertex.nodeIndex < 0 || vertex.pointNodeIndex < 0
-            || !vertex.valid || !finiteCoord(vertex.point)) {
-            hasKnownGaps = true;
-        }
-    }
-    if (!projection.hasLumpChainObservation
-        || projection.lumpNodeIndices.empty()
-        || !projection.lumpChainNullTerminated
-        || projection.lumpChainCycleDetected
-        || projection.lumpChainUnclassifiedLinkCount != 0u
-        || projection.firstUnclassifiedLumpLinkSourceNodeIndex != -1
-        || projection.firstRepeatedLumpChainNodeIndex != -1
-        || projection.lumpNodeIndices.size()
-            != projection.lumpNextNodeIndices.size()
-        || !projection.hasLumpUseIndexObservation
-        || !projection.lumpUseIndexCoversParsedLumps
-        || projection.lumpUseIndexUnclassifiedLumpCount != 0u
-        || projection.firstUnclassifiedLumpOwnerNodeIndex != -1
-        || !projection.lumpChainMatchesUseIndex
-        || projection.lumpNodeIndices.size()
-            != projection.lumpUseNodeIndices.size()) {
-        hasKnownGaps = true;
-    }
-    for (std::size_t index = 0u;
-         index < projection.lumpNodeIndices.size(); ++index) {
-        const int expectedNext = index + 1u < projection.lumpNodeIndices.size()
-            ? projection.lumpNodeIndices[index + 1u] : -1;
-        if (projection.lumpNodeIndices[index] < 0
-            || projection.lumpNextNodeIndices.size()
-                != projection.lumpNodeIndices.size()
-            || projection.lumpNextNodeIndices[index] != expectedNext
-            || (index > 0u
-                && projection.lumpUseNodeIndices.size() > index
-                && projection.lumpUseNodeIndices[index - 1u]
-                    >= projection.lumpUseNodeIndices[index])) {
-            hasKnownGaps = true;
-            break;
-        }
-    }
-    if (projection.lumpChainMatchesUseIndex) {
-        if (!projection.lumpUseIndexCoversParsedLumps
-            || projection.lumpUseIndexUnclassifiedLumpCount != 0u
-            || projection.firstUnclassifiedLumpOwnerNodeIndex != -1
-            || projection.lumpNodeIndices.size()
-                != projection.lumpUseNodeIndices.size()) {
-            hasKnownGaps = true;
-        } else {
-            for (int lumpIndex : projection.lumpNodeIndices) {
-                std::size_t low = 0u;
-                std::size_t high = projection.lumpUseNodeIndices.size();
-                while (low < high) {
-                    const std::size_t middle = low + (high - low) / 2u;
-                    if (projection.lumpUseNodeIndices[middle] < lumpIndex)
-                        low = middle + 1u;
-                    else
-                        high = middle;
-                }
-                if (low >= projection.lumpUseNodeIndices.size()
-                    || projection.lumpUseNodeIndices[low] != lumpIndex) {
-                    hasKnownGaps = true;
-                    break;
-                }
-            }
-        }
-    }
-    if (projection.wireframe.lumps.empty()
-        || projection.wireframe.shells.empty())
-        hasKnownGaps = true;
-    for (const DRW_AcisEdge& edge : projection.wireframe.edges) {
-        if (edge.coedgeNodeIndex < 0 || !edge.hasReciprocalCoedgeLink)
-            hasKnownGaps = true;
-        if (edge.hasCoedgePartnerRingObservation) {
-            const std::size_t ringSize =
-                edge.coedgePartnerRingNodeIndices.size();
-            if (!edge.coedgePartnerRingClosed || ringSize == 0u
-                || edge.coedgePartnerRingNextNodeIndices.size() != ringSize
-                || edge.coedgePartnerRingNodeIndices.front()
-                    != edge.coedgeNodeIndex) {
-                hasKnownGaps = true;
-            } else {
-                for (std::size_t index = 0u; index < ringSize; ++index) {
-                    const int expectedTarget = index + 1u < ringSize
-                        ? edge.coedgePartnerRingNodeIndices[index + 1u]
-                        : edge.coedgePartnerRingNodeIndices.front();
-                    if (edge.coedgePartnerRingNextNodeIndices[index]
-                        != expectedTarget) {
-                        hasKnownGaps = true;
-                        break;
-                    }
-                }
-            }
-        } else if (edge.coedgePartnerRingClosed
-                   || !edge.coedgePartnerRingNodeIndices.empty()
-                   || !edge.coedgePartnerRingNextNodeIndices.empty()) {
-            hasKnownGaps = true;
-        }
-        if (edge.hasCoedgeEdgeUseIndexObservation) {
-            if (!edge.coedgePartnerRingMatchesEdgeUseIndex
-                || edge.coedgeEdgeUseNodeIndices.empty()
-                || !edge.coedgeEdgeUseIndexCoversParsedCoedges
-                || edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount != 0u
-                || edge.firstUnclassifiedCoedgeEdgeUseNodeIndex != -1) {
-                hasKnownGaps = true;
-            }
-            for (std::size_t index = 0u;
-                 index < edge.coedgeEdgeUseNodeIndices.size(); ++index) {
-                if (edge.coedgeEdgeUseNodeIndices[index] < 0
-                    || (index > 0u
-                        && edge.coedgeEdgeUseNodeIndices[index - 1u]
-                            >= edge.coedgeEdgeUseNodeIndices[index])) {
-                    hasKnownGaps = true;
-                    break;
-                }
-            }
-            if (edge.coedgePartnerRingMatchesEdgeUseIndex) {
-                if (!edge.coedgeEdgeUseIndexCoversParsedCoedges
-                    || edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount != 0u
-                    || edge.firstUnclassifiedCoedgeEdgeUseNodeIndex != -1
-                    || edge.coedgePartnerRingNodeIndices.size()
-                    != edge.coedgeEdgeUseNodeIndices.size()) {
-                    hasKnownGaps = true;
-                } else {
-                    for (int coedgeIndex :
-                         edge.coedgePartnerRingNodeIndices) {
-                        std::size_t low = 0u;
-                        std::size_t high =
-                            edge.coedgeEdgeUseNodeIndices.size();
-                        while (low < high) {
-                            const std::size_t middle =
-                                low + (high - low) / 2u;
-                            if (edge.coedgeEdgeUseNodeIndices[middle]
-                                < coedgeIndex)
-                                low = middle + 1u;
-                            else
-                                high = middle;
-                        }
-                        if (low >= edge.coedgeEdgeUseNodeIndices.size()
-                            || edge.coedgeEdgeUseNodeIndices[low]
-                                != coedgeIndex) {
-                            hasKnownGaps = true;
-                            break;
-                        }
-                    }
-                }
-            }
-        } else if (edge.coedgePartnerRingMatchesEdgeUseIndex
-                   || edge.coedgeEdgeUseIndexCoversParsedCoedges
-                   || edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount != 0u
-                   || edge.firstUnclassifiedCoedgeEdgeUseNodeIndex != -1
-                   || !edge.coedgeEdgeUseNodeIndices.empty()) {
-            hasKnownGaps = true;
-        }
-    }
-    for (const DRW_AcisFace& face : projection.wireframe.faces) {
-        if (face.shellNodeIndex < 0 || face.surfaceNodeIndex < 0
-            || !face.hasSurface || face.loops.empty()
-            || !face.hasSense || !face.hasDoubleSided
-            || (face.doubleSided && !face.hasContainment)) {
-            hasKnownGaps = true;
-        }
-        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Plane) {
-            if (!finiteCoord(face.p0) || !finiteNonzeroCoord(face.p1))
-                hasKnownGaps = true;
-        }
-        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Sphere) {
-            if (!finiteCoord(face.p0) || !finiteValue(face.majorRadius)
-                || face.majorRadius == 0.0)
-                hasKnownGaps = true;
-        }
-        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Cone) {
-            const bool finiteAngle = finiteValue(face.sineAngle)
-                && finiteValue(face.cosineAngle);
-            if (!finiteCoord(face.p0) || !finiteNonzeroCoord(face.p1)
-                || !finiteNonzeroCoord(face.p2)
-                || !finiteValue(face.ratio) || face.ratio <= 0.0
-                || !finiteAngle
-                || (face.sineAngle == 0.0 && face.cosineAngle == 0.0))
-                hasKnownGaps = true;
-        }
-        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Torus) {
-            if (!finiteCoord(face.p0) || !finiteNonzeroCoord(face.p1)
-                || !finiteValue(face.majorRadius)
-                || !finiteValue(face.minorRadius)
-                || face.majorRadius <= 0.0 || face.minorRadius <= 0.0)
-                hasKnownGaps = true;
-        }
-        if (face.hasLoopUseIndexObservation) {
-            if (!face.faceLoopChainMatchesUseIndex
-                || !face.loopUseIndexCoversParsedLoops
-                || face.loopUseIndexUnclassifiedLoopCount != 0u
-                || face.firstUnclassifiedLoopOwnerNodeIndex != -1
-                || face.loopUseNodeIndices.empty()) {
-                hasKnownGaps = true;
-            }
-            for (std::size_t index = 0u;
-                 index < face.loopUseNodeIndices.size(); ++index) {
-                if (face.loopUseNodeIndices[index] < 0
-                    || (index > 0u
-                        && face.loopUseNodeIndices[index - 1u]
-                            >= face.loopUseNodeIndices[index])) {
-                    hasKnownGaps = true;
-                    break;
-                }
-            }
-            if (face.faceLoopChainMatchesUseIndex) {
-                if (!face.loopUseIndexCoversParsedLoops
-                    || face.loopUseIndexUnclassifiedLoopCount != 0u
-                    || face.firstUnclassifiedLoopOwnerNodeIndex != -1
-                    || face.loops.size() != face.loopUseNodeIndices.size()) {
-                    hasKnownGaps = true;
-                } else {
-                    for (const DRW_AcisFaceLoop& faceLoop : face.loops) {
-                        std::size_t low = 0u;
-                        std::size_t high = face.loopUseNodeIndices.size();
-                        while (low < high) {
-                            const std::size_t middle =
-                                low + (high - low) / 2u;
-                            if (face.loopUseNodeIndices[middle]
-                                < faceLoop.nodeIndex)
-                                low = middle + 1u;
-                            else
-                                high = middle;
-                        }
-                        if (low >= face.loopUseNodeIndices.size()
-                            || face.loopUseNodeIndices[low]
-                                != faceLoop.nodeIndex) {
-                            hasKnownGaps = true;
-                            break;
-                        }
-                    }
-                }
-            }
-        } else if (face.loopUseIndexCoversParsedLoops
-                   || face.loopUseIndexUnclassifiedLoopCount != 0u
-                   || face.firstUnclassifiedLoopOwnerNodeIndex != -1
-                   || face.faceLoopChainMatchesUseIndex
-                   || !face.loopUseNodeIndices.empty()) {
-            hasKnownGaps = true;
-        }
-        if (face.hasLoopChainObservation) {
-            if (face.loops.empty() || !face.loopChainNullTerminated
-                || face.loopChainCycleDetected
-                || face.loopChainUnclassifiedNextLinkCount != 0u
-                || face.firstUnclassifiedLoopNextNodeIndex != -1
-                || face.firstRepeatedLoopChainNodeIndex != -1
-                || face.loopNextNodeIndices.size() != face.loops.size()) {
-                hasKnownGaps = true;
-            }
-            if (face.loopChainCycleDetected
-                != (face.firstRepeatedLoopChainNodeIndex >= 0)) {
-                hasKnownGaps = true;
-            }
-            for (std::size_t index = 0u;
-                 index < face.loopNextNodeIndices.size(); ++index) {
-                const int expectedTarget = index + 1u < face.loops.size()
-                    ? face.loops[index + 1u].nodeIndex : -1;
-                if (index >= face.loops.size()
-                    || face.loopNextNodeIndices[index] != expectedTarget) {
-                    hasKnownGaps = true;
-                    break;
-                }
-            }
-            if (face.faceLoopChainMatchesUseIndex
-                && (!face.loopChainNullTerminated
-                    || face.loopChainCycleDetected
-                    || face.loopChainUnclassifiedNextLinkCount != 0u
-                    || face.firstUnclassifiedLoopNextNodeIndex != -1
-                    || face.firstRepeatedLoopChainNodeIndex != -1
-                    || face.loopNextNodeIndices.size()
-                        != face.loops.size())) {
-                hasKnownGaps = true;
-            }
-        } else if (face.loopChainNullTerminated
-                   || face.loopChainCycleDetected
-                   || face.firstRepeatedLoopChainNodeIndex != -1
-                   || face.loopChainUnclassifiedNextLinkCount != 0u
-                   || face.firstUnclassifiedLoopNextNodeIndex != -1
-                   || !face.loopNextNodeIndices.empty()) {
-            hasKnownGaps = true;
-        }
-        for (const DRW_AcisFaceLoop& loop : face.loops) {
-            if (loop.hasCoedgeRingClosure && !loop.coedgeRingClosed
-                && !loop.coedgeRingOpen)
-                hasKnownGaps = true;
-            if (loop.coedgeRingOpen
-                && (!loop.hasCoedgeRingClosure || loop.coedgeRingClosed))
-                hasKnownGaps = true;
-            if (loop.hasCoedgeRingClosure
-                && !loop.coedgeLinksReciprocal)
-                hasKnownGaps = true;
-            if (loop.coedgeLinksReciprocal
-                && (!loop.hasCoedgeRingClosure
-                    || loop.coedgeRingClosed == loop.coedgeRingOpen))
-                hasKnownGaps = true;
-            if (loop.hasCoedgeUseIndexObservation) {
-                if (!loop.coedgeUseIndexCoversParsedCoedges
-                    || loop.coedgeUseIndexUnclassifiedCoedgeCount != 0u
-                    || loop.firstUnclassifiedCoedgeOwnerNodeIndex != -1
-                    || !loop.coedgeChainMatchesUseIndex
-                    || loop.coedgeUseNodeIndices.empty()) {
-                    hasKnownGaps = true;
-                }
-                for (std::size_t index = 0u;
-                     index < loop.coedgeUseNodeIndices.size(); ++index) {
-                    if (loop.coedgeUseNodeIndices[index] < 0
-                        || (index > 0u
-                            && loop.coedgeUseNodeIndices[index - 1u]
-                                >= loop.coedgeUseNodeIndices[index])) {
-                        hasKnownGaps = true;
-                        break;
-                    }
-                }
-                if (loop.coedgeChainMatchesUseIndex) {
-                    const std::size_t coedgeCount =
-                        loop.coedgeNodeIndices.size();
-                    if (!loop.coedgeUseIndexCoversParsedCoedges
-                        || loop.coedgeUseIndexUnclassifiedCoedgeCount != 0u
-                        || loop.firstUnclassifiedCoedgeOwnerNodeIndex != -1
-                        || coedgeCount == 0u
-                        || coedgeCount != loop.coedgeUseNodeIndices.size()
-                        || coedgeCount != loop.coedgeNextNodeIndices.size()
-                        || coedgeCount != loop.coedgeLoopNodeIndices.size()
-                        || !loop.hasCoedgeRingClosure
-                        || loop.coedgeRingClosed == loop.coedgeRingOpen
-                        || !loop.coedgeLinksReciprocal) {
-                        hasKnownGaps = true;
-                    } else {
-                        for (std::size_t index = 0u;
-                             index < coedgeCount; ++index) {
-                            const int expectedNext = index + 1u < coedgeCount
-                                ? loop.coedgeNodeIndices[index + 1u]
-                                : (loop.coedgeRingClosed
-                                       ? loop.coedgeNodeIndices.front() : -1);
-                            if (loop.coedgeNextNodeIndices[index]
-                                    != expectedNext
-                                || loop.coedgeLoopNodeIndices[index]
-                                    != loop.nodeIndex) {
-                                hasKnownGaps = true;
-                                break;
-                            }
-                            std::size_t low = 0u;
-                            std::size_t high =
-                                loop.coedgeUseNodeIndices.size();
-                            while (low < high) {
-                                const std::size_t middle =
-                                    low + (high - low) / 2u;
-                                if (loop.coedgeUseNodeIndices[middle]
-                                    < loop.coedgeNodeIndices[index])
-                                    low = middle + 1u;
-                                else
-                                    high = middle;
-                            }
-                            if (low >= loop.coedgeUseNodeIndices.size()
-                                || loop.coedgeUseNodeIndices[low]
-                                    != loop.coedgeNodeIndices[index]) {
-                                hasKnownGaps = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-            } else if (loop.coedgeUseIndexCoversParsedCoedges
-                       || loop.coedgeUseIndexUnclassifiedCoedgeCount != 0u
-                       || loop.firstUnclassifiedCoedgeOwnerNodeIndex != -1
-                       || loop.coedgeChainMatchesUseIndex
-                       || !loop.coedgeUseNodeIndices.empty()) {
-                hasKnownGaps = true;
-            }
-            if (loop.coedgeSenseFlags.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeNextNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgePreviousNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgePartnerNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeEdgeNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeEdgeStartVertexNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeEdgeEndVertexNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeOrientedStartVertexNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeOrientedEndVertexNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgeLoopNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()
-                || loop.coedgePCurveNodeIndices.size()
-                    != loop.coedgeNodeIndices.size()) {
-                hasKnownGaps = true;
-                continue;
-            }
-            for (std::size_t index = 0u;
-                 index < loop.coedgeNodeIndices.size(); ++index) {
-                const bool openStart = loop.coedgeRingOpen && index == 0u;
-                const bool openEnd = loop.coedgeRingOpen
-                    && index + 1u == loop.coedgeNodeIndices.size();
-                if (loop.coedgeSenseFlags[index] < 0
-                    || loop.coedgeSenseFlags[index] > 1
-                    || (openEnd
-                        && loop.coedgeNextNodeIndices[index] >= 0)
-                    || (openStart
-                        && loop.coedgePreviousNodeIndices[index] >= 0)
-                    || (loop.coedgeNextNodeIndices[index] < 0 && !openEnd)
-                    || (loop.coedgePreviousNodeIndices[index] < 0
-                        && !openStart)
-                    || loop.coedgePartnerNodeIndices[index] < 0
-                    || loop.coedgeEdgeNodeIndices[index] < 0
-                    || loop.coedgeEdgeStartVertexNodeIndices[index] < 0
-                    || loop.coedgeEdgeEndVertexNodeIndices[index] < 0
-                    || loop.coedgeLoopNodeIndices[index] != loop.nodeIndex) {
-                    hasKnownGaps = true;
-                    break;
-                }
-                const int expectedOrientedStart =
-                    loop.coedgeSenseFlags[index] == 0
-                    ? loop.coedgeEdgeStartVertexNodeIndices[index]
-                    : loop.coedgeSenseFlags[index] == 1
-                        ? loop.coedgeEdgeEndVertexNodeIndices[index] : -1;
-                const int expectedOrientedEnd =
-                    loop.coedgeSenseFlags[index] == 0
-                    ? loop.coedgeEdgeEndVertexNodeIndices[index]
-                    : loop.coedgeSenseFlags[index] == 1
-                        ? loop.coedgeEdgeStartVertexNodeIndices[index] : -1;
-                if (loop.coedgeOrientedStartVertexNodeIndices[index]
-                        != expectedOrientedStart
-                    || loop.coedgeOrientedEndVertexNodeIndices[index]
-                        != expectedOrientedEnd) {
-                    hasKnownGaps = true;
-                    break;
-                }
-            }
-            bool canObserveEndpointChain =
-                !loop.coedgeNodeIndices.empty()
-                && (loop.coedgeRingClosed || loop.coedgeRingOpen)
-                && loop.coedgeLinksReciprocal;
-            for (std::size_t index = 0u;
-                 canObserveEndpointChain
-                     && index < loop.coedgeNodeIndices.size(); ++index) {
-                canObserveEndpointChain =
-                    loop.coedgeSenseFlags[index] >= 0
-                    && loop.coedgeSenseFlags[index] <= 1
-                    && loop.coedgeOrientedStartVertexNodeIndices[index] >= 0
-                    && loop.coedgeOrientedEndVertexNodeIndices[index] >= 0;
-            }
-            if (loop.hasCoedgeEndpointChainObservation
-                != canObserveEndpointChain) {
-                hasKnownGaps = true;
-            } else if (canObserveEndpointChain) {
-                const std::size_t joinCount = loop.coedgeRingClosed
-                    ? loop.coedgeNodeIndices.size()
-                    : loop.coedgeNodeIndices.size() - 1u;
-                std::size_t expectedDiscontinuityCount = 0u;
-                int expectedFirstDiscontinuityNodeIndex = -1;
-                for (std::size_t index = 0u; index < joinCount; ++index) {
-                    const std::size_t nextIndex = (index + 1u)
-                        % loop.coedgeNodeIndices.size();
-                    if (loop.coedgeOrientedEndVertexNodeIndices[index]
-                        != loop.coedgeOrientedStartVertexNodeIndices[nextIndex]) {
-                        ++expectedDiscontinuityCount;
-                        if (expectedFirstDiscontinuityNodeIndex < 0) {
-                            expectedFirstDiscontinuityNodeIndex =
-                                loop.coedgeNodeIndices[index];
-                        }
-                    }
-                }
-                if (expectedDiscontinuityCount != 0u)
-                    hasKnownGaps = true;
-                if (loop.coedgeEndpointDiscontinuityCount
-                        != expectedDiscontinuityCount
-                    || loop.firstCoedgeEndpointDiscontinuityNodeIndex
-                        != expectedFirstDiscontinuityNodeIndex
-                    || loop.coedgeEndpointChainContinuous
-                        != (expectedDiscontinuityCount == 0u)) {
-                    hasKnownGaps = true;
-                }
-            } else if (loop.coedgeEndpointChainContinuous
-                       || loop.coedgeEndpointDiscontinuityCount != 0u
-                       || loop.firstCoedgeEndpointDiscontinuityNodeIndex != -1) {
-                hasKnownGaps = true;
-            }
-        }
-    }
-    for (const DRW_AcisShell& shell : projection.wireframe.shells) {
-        if (shell.nodeIndex < 0 || shell.lumpNodeIndex < 0
-            || !shell.hasFaceChainObservation
-            || shell.faceNodeIndices.empty()
-            || !shell.faceChainNullTerminated
-            || shell.faceChainCycleDetected
-            || shell.faceChainUnclassifiedLinkCount != 0u
-            || shell.firstUnclassifiedFaceLinkSourceNodeIndex != -1
-            || shell.firstRepeatedFaceChainNodeIndex != -1
-            || shell.faceNodeIndices.size()
-                != shell.faceNextNodeIndices.size()
-            || !shell.hasFaceUseIndexObservation
-            || !shell.faceUseIndexCoversParsedFaces
-            || shell.faceUseIndexUnclassifiedFaceCount != 0u
-            || shell.firstUnclassifiedFaceOwnerNodeIndex != -1
-            || !shell.faceChainMatchesUseIndex
-            || shell.faceNodeIndices.size() != shell.faceUseNodeIndices.size()) {
-            hasKnownGaps = true;
-        }
-        for (std::size_t index = 0u;
-             index < shell.faceNodeIndices.size(); ++index) {
-            const int expectedNext = index + 1u < shell.faceNodeIndices.size()
-                ? shell.faceNodeIndices[index + 1u] : -1;
-            if (shell.faceNodeIndices[index] < 0
-                || shell.faceNextNodeIndices.size()
-                    != shell.faceNodeIndices.size()
-                || shell.faceNextNodeIndices[index] != expectedNext
-                || (index > 0u
-                    && shell.faceUseNodeIndices.size() > index
-                    && shell.faceUseNodeIndices[index - 1u]
-                        >= shell.faceUseNodeIndices[index])) {
-                hasKnownGaps = true;
-                break;
-            }
-        }
-        if (shell.faceChainMatchesUseIndex) {
-            if (!shell.faceUseIndexCoversParsedFaces
-                || shell.faceUseIndexUnclassifiedFaceCount != 0u
-                || shell.firstUnclassifiedFaceOwnerNodeIndex != -1
-                || shell.faceNodeIndices.size()
-                    != shell.faceUseNodeIndices.size()) {
-                hasKnownGaps = true;
-            } else {
-                for (int faceIndex : shell.faceNodeIndices) {
-                    std::size_t low = 0u;
-                    std::size_t high = shell.faceUseNodeIndices.size();
-                    while (low < high) {
-                        const std::size_t middle =
-                            low + (high - low) / 2u;
-                        if (shell.faceUseNodeIndices[middle] < faceIndex)
-                            low = middle + 1u;
-                        else
-                            high = middle;
-                    }
-                    if (low >= shell.faceUseNodeIndices.size()
-                        || shell.faceUseNodeIndices[low] != faceIndex) {
-                        hasKnownGaps = true;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    for (const DRW_AcisLump& lump : projection.wireframe.lumps) {
-        if (lump.nodeIndex < 0 || lump.bodyNodeIndex < 0
-            || !lump.hasShellChainObservation
-            || lump.shellNodeIndices.empty()
-            || !lump.shellChainNullTerminated
-            || lump.shellChainCycleDetected
-            || lump.shellChainUnclassifiedLinkCount != 0u
-            || lump.firstUnclassifiedShellLinkSourceNodeIndex != -1
-            || lump.firstRepeatedShellChainNodeIndex != -1
-            || lump.shellNodeIndices.size()
-                != lump.shellNextNodeIndices.size()
-            || !lump.hasShellUseIndexObservation
-            || !lump.shellUseIndexCoversParsedShells
-            || lump.shellUseIndexUnclassifiedShellCount != 0u
-            || lump.firstUnclassifiedShellOwnerNodeIndex != -1
-            || !lump.shellChainMatchesUseIndex
-            || lump.shellNodeIndices.size() != lump.shellUseNodeIndices.size()) {
-            hasKnownGaps = true;
-        }
-        for (std::size_t index = 0u;
-             index < lump.shellNodeIndices.size(); ++index) {
-            const int expectedNext = index + 1u < lump.shellNodeIndices.size()
-                ? lump.shellNodeIndices[index + 1u] : -1;
-            if (lump.shellNodeIndices[index] < 0
-                || lump.shellNextNodeIndices.size()
-                    != lump.shellNodeIndices.size()
-                || lump.shellNextNodeIndices[index] != expectedNext
-                || (index > 0u
-                    && lump.shellUseNodeIndices.size() > index
-                    && lump.shellUseNodeIndices[index - 1u]
-                        >= lump.shellUseNodeIndices[index])) {
-                hasKnownGaps = true;
-                break;
-            }
-        }
-        if (lump.shellChainMatchesUseIndex) {
-            if (!lump.shellUseIndexCoversParsedShells
-                || lump.shellUseIndexUnclassifiedShellCount != 0u
-                || lump.firstUnclassifiedShellOwnerNodeIndex != -1
-                || lump.shellNodeIndices.size()
-                    != lump.shellUseNodeIndices.size()) {
-                hasKnownGaps = true;
-            } else {
-                for (int shellIndex : lump.shellNodeIndices) {
-                    std::size_t low = 0u;
-                    std::size_t high = lump.shellUseNodeIndices.size();
-                    while (low < high) {
-                        const std::size_t middle =
-                            low + (high - low) / 2u;
-                        if (lump.shellUseNodeIndices[middle] < shellIndex)
-                            low = middle + 1u;
-                        else
-                            high = middle;
-                    }
-                    if (low >= lump.shellUseNodeIndices.size()
-                        || lump.shellUseNodeIndices[low] != shellIndex) {
-                        hasKnownGaps = true;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    // Reconcile the identities on the retained child rows with the exact
-    // owner rows that were independently indexed from the parsed model. The
-    // chain/use-index checks above prove each parent's row, but without these
-    // joins a copied or stale child record could still name a different
-    // parent and leave the aggregate counts unchanged.
-    bool lumpRowsOrdered = true;
-    for (std::size_t index = 0u;
-         index < projection.wireframe.lumps.size(); ++index) {
-        const DRW_AcisLump& lump = projection.wireframe.lumps[index];
-        if (lump.nodeIndex < 0
-            || (index > 0u
-                && projection.wireframe.lumps[index - 1u].nodeIndex
-                    >= lump.nodeIndex)) {
-            lumpRowsOrdered = false;
-            hasKnownGaps = true;
-        }
-        if (lump.bodyNodeIndex != projection.bodyNodeIndex)
-            hasKnownGaps = true;
-        if (index >= projection.lumpUseNodeIndices.size()
-            || lump.nodeIndex != projection.lumpUseNodeIndices[index]) {
-            hasKnownGaps = true;
-        }
-    }
-    bool shellRowsOrdered = true;
-    for (std::size_t index = 0u;
-         index < projection.wireframe.shells.size(); ++index) {
-        const DRW_AcisShell& shell = projection.wireframe.shells[index];
-        if (shell.nodeIndex < 0
-            || (index > 0u
-                && projection.wireframe.shells[index - 1u].nodeIndex
-                    >= shell.nodeIndex)) {
-            shellRowsOrdered = false;
-            hasKnownGaps = true;
-        }
-    }
-    const auto findLumpRow = [&projection, lumpRowsOrdered](int nodeIndex)
-        -> const DRW_AcisLump* {
-        if (!lumpRowsOrdered || nodeIndex < 0)
-            return nullptr;
-        std::size_t low = 0u;
-        std::size_t high = projection.wireframe.lumps.size();
-        while (low < high) {
-            const std::size_t middle = low + (high - low) / 2u;
-            if (projection.wireframe.lumps[middle].nodeIndex < nodeIndex)
-                low = middle + 1u;
-            else
-                high = middle;
-        }
-        return low < projection.wireframe.lumps.size()
-                && projection.wireframe.lumps[low].nodeIndex == nodeIndex
-            ? &projection.wireframe.lumps[low] : nullptr;
-    };
-    const auto findShellRow = [&projection, shellRowsOrdered](int nodeIndex)
-        -> const DRW_AcisShell* {
-        if (!shellRowsOrdered || nodeIndex < 0)
-            return nullptr;
-        std::size_t low = 0u;
-        std::size_t high = projection.wireframe.shells.size();
-        while (low < high) {
-            const std::size_t middle = low + (high - low) / 2u;
-            if (projection.wireframe.shells[middle].nodeIndex < nodeIndex)
-                low = middle + 1u;
-            else
-                high = middle;
-        }
-        return low < projection.wireframe.shells.size()
-                && projection.wireframe.shells[low].nodeIndex == nodeIndex
-            ? &projection.wireframe.shells[low] : nullptr;
-    };
-    const auto containsSortedNode = [](const std::vector<int>& indices,
-                                       int nodeIndex) noexcept {
-        if (nodeIndex < 0)
-            return false;
-        std::size_t low = 0u;
-        std::size_t high = indices.size();
-        while (low < high) {
-            const std::size_t middle = low + (high - low) / 2u;
-            if (indices[middle] < nodeIndex)
-                low = middle + 1u;
-            else
-                high = middle;
-        }
-        return low < indices.size() && indices[low] == nodeIndex;
-    };
-    if (lumpRowsOrdered && shellRowsOrdered) {
-        for (const DRW_AcisShell& shell : projection.wireframe.shells) {
-            const DRW_AcisLump* parent = findLumpRow(shell.lumpNodeIndex);
-            if (!parent || !parent->shellChainMatchesUseIndex
-                || !parent->shellUseIndexCoversParsedShells
-                || parent->shellNodeIndices.size()
-                    != parent->shellUseNodeIndices.size()
-                || !containsSortedNode(parent->shellUseNodeIndices,
-                                       shell.nodeIndex)) {
-                hasKnownGaps = true;
-            }
-        }
-        for (const DRW_AcisFace& face : projection.wireframe.faces) {
-            const DRW_AcisShell* parent = findShellRow(face.shellNodeIndex);
-            if (!parent || !parent->faceChainMatchesUseIndex
-                || !parent->faceUseIndexCoversParsedFaces
-                || parent->faceNodeIndices.size()
-                    != parent->faceUseNodeIndices.size()
-                || !containsSortedNode(parent->faceUseNodeIndices,
-                                       face.nodeIndex)) {
-                hasKnownGaps = true;
-            }
-        }
-    }
+    return low < rows.size() && rows[low].nodeIndex == node ? &rows[low] : nullptr;
+}
+
+inline bool projectionGraphHasGaps(const DRW_AcisBodyProjection& projection,
+                                   bool shellRowsOrdered) noexcept {
+    bool hasKnownGaps = false;
     // graphLinks is stored as contiguous source groups with zero-based pointer
     // ordinals. The graph builder admits traversal sources once and appends
     // the non-traversed source rows from a set; confirm the retained census
@@ -1625,7 +826,7 @@ inline DRW_AcisProjectionCoverage drw_acisProjectionCoverage(
         for (std::size_t shellIndex = 0u;
              shellIndex < lump.shellNodeIndices.size(); ++shellIndex) {
             const int shellNodeIndex = lump.shellNodeIndices[shellIndex];
-            const DRW_AcisShell* shell = findShellRow(shellNodeIndex);
+            const DRW_AcisShell* shell = findProjectionRow(projection.wireframe.shells, shellRowsOrdered, shellNodeIndex);
             const std::size_t shellFirst = findGraphLinkGroup(
                 shellNodeIndex, 6u);
             const int expectedNextShell =
@@ -1774,6 +975,745 @@ inline DRW_AcisProjectionCoverage drw_acisProjectionCoverage(
             }
         }
     }
+    return hasKnownGaps;
+}
+
+inline bool projectionOwnershipHasGaps(const DRW_AcisBodyProjection& projection) noexcept {
+    bool hasKnownGaps = false;
+    // Reconcile the identities on the retained child rows with the exact
+    // owner rows that were independently indexed from the parsed model. The
+    // chain/use-index checks above prove each parent's row, but without these
+    // joins a copied or stale child record could still name a different
+    // parent and leave the aggregate counts unchanged.
+    bool lumpRowsOrdered = true;
+    for (std::size_t index = 0u;
+         index < projection.wireframe.lumps.size(); ++index) {
+        const DRW_AcisLump& lump = projection.wireframe.lumps[index];
+        if (lump.nodeIndex < 0
+            || (index > 0u
+                && projection.wireframe.lumps[index - 1u].nodeIndex
+                    >= lump.nodeIndex)) {
+            lumpRowsOrdered = false;
+            hasKnownGaps = true;
+        }
+        if (lump.bodyNodeIndex != projection.bodyNodeIndex)
+            hasKnownGaps = true;
+        if (index >= projection.lumpUseNodeIndices.size()
+            || lump.nodeIndex != projection.lumpUseNodeIndices[index]) {
+            hasKnownGaps = true;
+        }
+    }
+    bool shellRowsOrdered = true;
+    for (std::size_t index = 0u;
+         index < projection.wireframe.shells.size(); ++index) {
+        const DRW_AcisShell& shell = projection.wireframe.shells[index];
+        if (shell.nodeIndex < 0
+            || (index > 0u
+                && projection.wireframe.shells[index - 1u].nodeIndex
+                    >= shell.nodeIndex)) {
+            shellRowsOrdered = false;
+            hasKnownGaps = true;
+        }
+    }
+    const auto findLumpRow = [&projection, lumpRowsOrdered](int node) {
+        return findProjectionRow(projection.wireframe.lumps, lumpRowsOrdered, node);
+    };
+    const auto findShellRow = [&projection, shellRowsOrdered](int node) {
+        return findProjectionRow(projection.wireframe.shells, shellRowsOrdered, node);
+    };
+    const auto containsSortedNode = [](const std::vector<int>& indices, int node) {
+        return node >= 0 && containsNodeIndex(indices, node);
+    };
+    if (lumpRowsOrdered && shellRowsOrdered) {
+        for (const DRW_AcisShell& shell : projection.wireframe.shells) {
+            const DRW_AcisLump* parent = findLumpRow(shell.lumpNodeIndex);
+            if (!parent || !parent->shellChainMatchesUseIndex
+                || !parent->shellUseIndexCoversParsedShells
+                || parent->shellNodeIndices.size()
+                    != parent->shellUseNodeIndices.size()
+                || !containsSortedNode(parent->shellUseNodeIndices,
+                                       shell.nodeIndex)) {
+                hasKnownGaps = true;
+            }
+        }
+        for (const DRW_AcisFace& face : projection.wireframe.faces) {
+            const DRW_AcisShell* parent = findShellRow(face.shellNodeIndex);
+            if (!parent || !parent->faceChainMatchesUseIndex
+                || !parent->faceUseIndexCoversParsedFaces
+                || parent->faceNodeIndices.size()
+                    != parent->faceUseNodeIndices.size()
+                || !containsSortedNode(parent->faceUseNodeIndices,
+                                       face.nodeIndex)) {
+                hasKnownGaps = true;
+            }
+        }
+    }
+    if (projectionGraphHasGaps(projection, shellRowsOrdered))
+        hasKnownGaps = true;
+    return hasKnownGaps;
+}
+
+} // namespace drw_acis_detail
+
+//! Classify known unsupported branches and unresolved projected geometry.
+//! `ProjectedSubsetNoKnownGaps` is deliberately not a claim that the source
+//! body is complete, transformed to WCS, unit-scaled, a valid B-rep, or
+//! accepted by a geometry kernel/consumer. Those remain separate evidence
+//! gates. This inline helper adds no data members or exported ABI symbols.
+inline DRW_AcisProjectionCoverage drw_acisProjectionCoverage(
+    const DRW_AcisBodyProjection& projection) noexcept {
+    if (!projection.bodyGraphProjected || !projection.report.bodyRootSelected)
+        return DRW_AcisProjectionCoverage::NotProjected;
+
+    const DRW_AcisProjectionReport& report = projection.report;
+    bool hasKnownGaps = report.unsupportedPatternNodeCount != 0u
+        || report.unsupportedWireNodeCount != 0u
+        || report.unsupportedSubshellNodeCount != 0u
+        || report.unsupportedPCurveNodeCount != 0u
+        || report.unsupportedCurveNodeCount != 0u
+        || report.unsupportedSurfaceNodeCount != 0u
+        || report.verticesWithoutResolvedPoint != 0u
+        || report.edgesWithoutResolvedEndpointPair != 0u
+        || report.edgesWithoutCurveFlag != 0u
+        || report.facesWithoutSurfaceFlag != 0u
+        || report.facesWithoutLoop != 0u;
+    // A projected snapshot is rooted only when its root identity is valid and
+    // present in the retained reachable row. The report count is a
+    // cached copy of that row's size; stale or missing root metadata must not
+    // be classified as a gap-free projection merely because geometry rows
+    // remain populated.
+    bool bodyRootReachable = false;
+    for (int nodeIndex : projection.reachableNodeIndices) {
+        if (nodeIndex < 0)
+            hasKnownGaps = true;
+        if (nodeIndex == projection.bodyNodeIndex)
+            bodyRootReachable = true;
+    }
+    if (projection.bodyNodeIndex < 0 || !bodyRootReachable
+        || projection.reachableNodeIndices.empty()
+        || report.modelNodeCount != projection.reachableNodeIndices.size()
+        || report.vertexCount != projection.wireframe.vertices.size()
+        || report.edgeCount != projection.wireframe.edges.size()
+        || report.faceCount != projection.wireframe.faces.size()) {
+        hasKnownGaps = true;
+    }
+    // The three owner/first-child chains define the row cardinalities for
+    // rooted lumps, shells, and faces. Cross-check those parent rows against
+    // the separately published geometry rows so truncation or duplicate rows
+    // cannot hide behind internally consistent per-row flags.
+    if (projection.lumpNodeIndices.size()
+        != projection.wireframe.lumps.size()) {
+        hasKnownGaps = true;
+    }
+    const std::size_t maxRows = (std::numeric_limits<std::size_t>::max)();
+    std::size_t shellRowsFromLumps = 0u;
+    for (const DRW_AcisLump& lump : projection.wireframe.lumps) {
+        if (lump.shellNodeIndices.size() > maxRows - shellRowsFromLumps) {
+            hasKnownGaps = true;
+            break;
+        }
+        shellRowsFromLumps += lump.shellNodeIndices.size();
+    }
+    if (shellRowsFromLumps != projection.wireframe.shells.size())
+        hasKnownGaps = true;
+    std::size_t faceRowsFromShells = 0u;
+    for (const DRW_AcisShell& shell : projection.wireframe.shells) {
+        if (shell.faceNodeIndices.size() > maxRows - faceRowsFromShells) {
+            hasKnownGaps = true;
+            break;
+        }
+        faceRowsFromShells += shell.faceNodeIndices.size();
+    }
+    if (faceRowsFromShells != projection.wireframe.faces.size())
+        hasKnownGaps = true;
+    const double maxFiniteValue = (std::numeric_limits<double>::max)();
+    const auto finiteValue = [maxFiniteValue](double value) noexcept {
+        return value >= -maxFiniteValue && value <= maxFiniteValue;
+    };
+    const auto finiteCoord = [&finiteValue](const DRW_Coord& value) noexcept {
+        return finiteValue(value.x) && finiteValue(value.y)
+            && finiteValue(value.z);
+    };
+    const auto finiteNonzeroCoord = [&finiteCoord](
+        const DRW_Coord& value) noexcept {
+        return finiteCoord(value)
+            && (value.x != 0.0 || value.y != 0.0 || value.z != 0.0);
+    };
+    for (const DRW_AcisEdge& edge : projection.wireframe.edges) {
+        if (edge.nodeIndex < 0 || edge.startVertexNodeIndex < 0
+            || edge.endVertexNodeIndex < 0 || edge.curveNodeIndex < 0
+            || !edge.hasStart || !edge.hasEnd || !edge.hasCurve)
+            hasKnownGaps = true;
+        if (!finiteCoord(edge.start) || !finiteCoord(edge.end))
+            hasKnownGaps = true;
+        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Straight
+            && (!finiteCoord(edge.p0) || !finiteNonzeroCoord(edge.p1)))
+            hasKnownGaps = true;
+        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Ellipse) {
+            if (!finiteCoord(edge.p0) || !finiteNonzeroCoord(edge.p1)
+                || !finiteNonzeroCoord(edge.p2)
+                || !finiteValue(edge.ratio) || edge.ratio <= 0.0)
+                hasKnownGaps = true;
+        }
+        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Intcurve) {
+            if (edge.controlPoints.empty())
+                hasKnownGaps = true;
+            for (const DRW_Coord& point : edge.controlPoints) {
+                if (!finiteCoord(point)) {
+                    hasKnownGaps = true;
+                    break;
+                }
+            }
+        }
+        if (edge.hasCurve && edge.curveType == DRW_AcisCurve::Unknown)
+            hasKnownGaps = true;
+    }
+    for (const DRW_AcisVertex& vertex : projection.wireframe.vertices) {
+        if (vertex.nodeIndex < 0 || vertex.pointNodeIndex < 0
+            || !vertex.valid || !finiteCoord(vertex.point)) {
+            hasKnownGaps = true;
+        }
+    }
+    if (!projection.hasLumpChainObservation
+        || projection.lumpNodeIndices.empty()
+        || !projection.lumpChainNullTerminated
+        || projection.lumpChainCycleDetected
+        || projection.lumpChainUnclassifiedLinkCount != 0u
+        || projection.firstUnclassifiedLumpLinkSourceNodeIndex != -1
+        || projection.firstRepeatedLumpChainNodeIndex != -1
+        || projection.lumpNodeIndices.size()
+            != projection.lumpNextNodeIndices.size()
+        || !projection.hasLumpUseIndexObservation
+        || !projection.lumpUseIndexCoversParsedLumps
+        || projection.lumpUseIndexUnclassifiedLumpCount != 0u
+        || projection.firstUnclassifiedLumpOwnerNodeIndex != -1
+        || !projection.lumpChainMatchesUseIndex
+        || projection.lumpNodeIndices.size()
+            != projection.lumpUseNodeIndices.size()) {
+        hasKnownGaps = true;
+    }
+    for (std::size_t index = 0u;
+         index < projection.lumpNodeIndices.size(); ++index) {
+        const int expectedNext = index + 1u < projection.lumpNodeIndices.size()
+            ? projection.lumpNodeIndices[index + 1u] : -1;
+        if (projection.lumpNodeIndices[index] < 0
+            || projection.lumpNextNodeIndices.size()
+                != projection.lumpNodeIndices.size()
+            || projection.lumpNextNodeIndices[index] != expectedNext
+            || (index > 0u
+                && projection.lumpUseNodeIndices.size() > index
+                && projection.lumpUseNodeIndices[index - 1u]
+                    >= projection.lumpUseNodeIndices[index])) {
+            hasKnownGaps = true;
+            break;
+        }
+    }
+    if (projection.lumpChainMatchesUseIndex) {
+        if (!projection.lumpUseIndexCoversParsedLumps
+            || projection.lumpUseIndexUnclassifiedLumpCount != 0u
+            || projection.firstUnclassifiedLumpOwnerNodeIndex != -1
+            || projection.lumpNodeIndices.size()
+                != projection.lumpUseNodeIndices.size()) {
+            hasKnownGaps = true;
+        } else {
+            for (int lumpIndex : projection.lumpNodeIndices) {
+                if (!drw_acis_detail::containsNodeIndex(projection.lumpUseNodeIndices,
+    lumpIndex)) {
+                    hasKnownGaps = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (projection.wireframe.lumps.empty()
+        || projection.wireframe.shells.empty())
+        hasKnownGaps = true;
+    for (const DRW_AcisEdge& edge : projection.wireframe.edges) {
+        if (edge.coedgeNodeIndex < 0 || !edge.hasReciprocalCoedgeLink)
+            hasKnownGaps = true;
+        if (edge.hasCoedgePartnerRingObservation) {
+            const std::size_t ringSize =
+                edge.coedgePartnerRingNodeIndices.size();
+            if (!edge.coedgePartnerRingClosed || ringSize == 0u
+                || edge.coedgePartnerRingNextNodeIndices.size() != ringSize
+                || edge.coedgePartnerRingNodeIndices.front()
+                    != edge.coedgeNodeIndex) {
+                hasKnownGaps = true;
+            } else {
+                for (std::size_t index = 0u; index < ringSize; ++index) {
+                    const int expectedTarget = index + 1u < ringSize
+                        ? edge.coedgePartnerRingNodeIndices[index + 1u]
+                        : edge.coedgePartnerRingNodeIndices.front();
+                    if (edge.coedgePartnerRingNextNodeIndices[index]
+                        != expectedTarget) {
+                        hasKnownGaps = true;
+                        break;
+                    }
+                }
+            }
+        } else if (edge.coedgePartnerRingClosed
+                   || !edge.coedgePartnerRingNodeIndices.empty()
+                   || !edge.coedgePartnerRingNextNodeIndices.empty()) {
+            hasKnownGaps = true;
+        }
+        if (edge.hasCoedgeEdgeUseIndexObservation) {
+            if (!edge.coedgePartnerRingMatchesEdgeUseIndex
+                || edge.coedgeEdgeUseNodeIndices.empty()
+                || !edge.coedgeEdgeUseIndexCoversParsedCoedges
+                || edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount != 0u
+                || edge.firstUnclassifiedCoedgeEdgeUseNodeIndex != -1) {
+                hasKnownGaps = true;
+            }
+            for (std::size_t index = 0u;
+                 index < edge.coedgeEdgeUseNodeIndices.size(); ++index) {
+                if (edge.coedgeEdgeUseNodeIndices[index] < 0
+                    || (index > 0u
+                        && edge.coedgeEdgeUseNodeIndices[index - 1u]
+                            >= edge.coedgeEdgeUseNodeIndices[index])) {
+                    hasKnownGaps = true;
+                    break;
+                }
+            }
+            if (edge.coedgePartnerRingMatchesEdgeUseIndex) {
+                if (!edge.coedgeEdgeUseIndexCoversParsedCoedges
+                    || edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount != 0u
+                    || edge.firstUnclassifiedCoedgeEdgeUseNodeIndex != -1
+                    || edge.coedgePartnerRingNodeIndices.size()
+                    != edge.coedgeEdgeUseNodeIndices.size()) {
+                    hasKnownGaps = true;
+                } else {
+                    for (int coedgeIndex :
+                         edge.coedgePartnerRingNodeIndices) {
+                        if (!drw_acis_detail::containsNodeIndex(edge.coedgeEdgeUseNodeIndices,
+    coedgeIndex)) {
+                            hasKnownGaps = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        } else if (edge.coedgePartnerRingMatchesEdgeUseIndex
+                   || edge.coedgeEdgeUseIndexCoversParsedCoedges
+                   || edge.coedgeEdgeUseIndexUnclassifiedCoedgeCount != 0u
+                   || edge.firstUnclassifiedCoedgeEdgeUseNodeIndex != -1
+                   || !edge.coedgeEdgeUseNodeIndices.empty()) {
+            hasKnownGaps = true;
+        }
+    }
+    for (const DRW_AcisFace& face : projection.wireframe.faces) {
+        if (face.shellNodeIndex < 0 || face.surfaceNodeIndex < 0
+            || !face.hasSurface || face.loops.empty()
+            || !face.hasSense || !face.hasDoubleSided
+            || (face.doubleSided && !face.hasContainment)) {
+            hasKnownGaps = true;
+        }
+        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Plane) {
+            if (!finiteCoord(face.p0) || !finiteNonzeroCoord(face.p1))
+                hasKnownGaps = true;
+        }
+        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Sphere) {
+            if (!finiteCoord(face.p0) || !finiteValue(face.majorRadius)
+                || face.majorRadius == 0.0)
+                hasKnownGaps = true;
+        }
+        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Cone) {
+            const bool finiteAngle = finiteValue(face.sineAngle)
+                && finiteValue(face.cosineAngle);
+            if (!finiteCoord(face.p0) || !finiteNonzeroCoord(face.p1)
+                || !finiteNonzeroCoord(face.p2)
+                || !finiteValue(face.ratio) || face.ratio <= 0.0
+                || !finiteAngle
+                || (face.sineAngle == 0.0 && face.cosineAngle == 0.0))
+                hasKnownGaps = true;
+        }
+        if (face.hasSurface && face.surfaceType == DRW_AcisSurface::Torus) {
+            if (!finiteCoord(face.p0) || !finiteNonzeroCoord(face.p1)
+                || !finiteValue(face.majorRadius)
+                || !finiteValue(face.minorRadius)
+                || face.majorRadius <= 0.0 || face.minorRadius <= 0.0)
+                hasKnownGaps = true;
+        }
+        if (face.hasLoopUseIndexObservation) {
+            if (!face.faceLoopChainMatchesUseIndex
+                || !face.loopUseIndexCoversParsedLoops
+                || face.loopUseIndexUnclassifiedLoopCount != 0u
+                || face.firstUnclassifiedLoopOwnerNodeIndex != -1
+                || face.loopUseNodeIndices.empty()) {
+                hasKnownGaps = true;
+            }
+            for (std::size_t index = 0u;
+                 index < face.loopUseNodeIndices.size(); ++index) {
+                if (face.loopUseNodeIndices[index] < 0
+                    || (index > 0u
+                        && face.loopUseNodeIndices[index - 1u]
+                            >= face.loopUseNodeIndices[index])) {
+                    hasKnownGaps = true;
+                    break;
+                }
+            }
+            if (face.faceLoopChainMatchesUseIndex) {
+                if (!face.loopUseIndexCoversParsedLoops
+                    || face.loopUseIndexUnclassifiedLoopCount != 0u
+                    || face.firstUnclassifiedLoopOwnerNodeIndex != -1
+                    || face.loops.size() != face.loopUseNodeIndices.size()) {
+                    hasKnownGaps = true;
+                } else {
+                    for (const DRW_AcisFaceLoop& faceLoop : face.loops) {
+                        if (!drw_acis_detail::containsNodeIndex(face.loopUseNodeIndices,
+    faceLoop.nodeIndex)) {
+                            hasKnownGaps = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        } else if (face.loopUseIndexCoversParsedLoops
+                   || face.loopUseIndexUnclassifiedLoopCount != 0u
+                   || face.firstUnclassifiedLoopOwnerNodeIndex != -1
+                   || face.faceLoopChainMatchesUseIndex
+                   || !face.loopUseNodeIndices.empty()) {
+            hasKnownGaps = true;
+        }
+        if (face.hasLoopChainObservation) {
+            if (face.loops.empty() || !face.loopChainNullTerminated
+                || face.loopChainCycleDetected
+                || face.loopChainUnclassifiedNextLinkCount != 0u
+                || face.firstUnclassifiedLoopNextNodeIndex != -1
+                || face.firstRepeatedLoopChainNodeIndex != -1
+                || face.loopNextNodeIndices.size() != face.loops.size()) {
+                hasKnownGaps = true;
+            }
+            if (face.loopChainCycleDetected
+                != (face.firstRepeatedLoopChainNodeIndex >= 0)) {
+                hasKnownGaps = true;
+            }
+            for (std::size_t index = 0u;
+                 index < face.loopNextNodeIndices.size(); ++index) {
+                const int expectedTarget = index + 1u < face.loops.size()
+                    ? face.loops[index + 1u].nodeIndex : -1;
+                if (index >= face.loops.size()
+                    || face.loopNextNodeIndices[index] != expectedTarget) {
+                    hasKnownGaps = true;
+                    break;
+                }
+            }
+            if (face.faceLoopChainMatchesUseIndex
+                && (!face.loopChainNullTerminated
+                    || face.loopChainCycleDetected
+                    || face.loopChainUnclassifiedNextLinkCount != 0u
+                    || face.firstUnclassifiedLoopNextNodeIndex != -1
+                    || face.firstRepeatedLoopChainNodeIndex != -1
+                    || face.loopNextNodeIndices.size()
+                        != face.loops.size())) {
+                hasKnownGaps = true;
+            }
+        } else if (face.loopChainNullTerminated
+                   || face.loopChainCycleDetected
+                   || face.firstRepeatedLoopChainNodeIndex != -1
+                   || face.loopChainUnclassifiedNextLinkCount != 0u
+                   || face.firstUnclassifiedLoopNextNodeIndex != -1
+                   || !face.loopNextNodeIndices.empty()) {
+            hasKnownGaps = true;
+        }
+        for (const DRW_AcisFaceLoop& loop : face.loops) {
+            if (loop.hasCoedgeRingClosure && !loop.coedgeRingClosed
+                && !loop.coedgeRingOpen)
+                hasKnownGaps = true;
+            if (loop.coedgeRingOpen
+                && (!loop.hasCoedgeRingClosure || loop.coedgeRingClosed))
+                hasKnownGaps = true;
+            if (loop.hasCoedgeRingClosure
+                && !loop.coedgeLinksReciprocal)
+                hasKnownGaps = true;
+            if (loop.coedgeLinksReciprocal
+                && (!loop.hasCoedgeRingClosure
+                    || loop.coedgeRingClosed == loop.coedgeRingOpen))
+                hasKnownGaps = true;
+            if (loop.hasCoedgeUseIndexObservation) {
+                if (!loop.coedgeUseIndexCoversParsedCoedges
+                    || loop.coedgeUseIndexUnclassifiedCoedgeCount != 0u
+                    || loop.firstUnclassifiedCoedgeOwnerNodeIndex != -1
+                    || !loop.coedgeChainMatchesUseIndex
+                    || loop.coedgeUseNodeIndices.empty()) {
+                    hasKnownGaps = true;
+                }
+                for (std::size_t index = 0u;
+                     index < loop.coedgeUseNodeIndices.size(); ++index) {
+                    if (loop.coedgeUseNodeIndices[index] < 0
+                        || (index > 0u
+                            && loop.coedgeUseNodeIndices[index - 1u]
+                                >= loop.coedgeUseNodeIndices[index])) {
+                        hasKnownGaps = true;
+                        break;
+                    }
+                }
+                if (loop.coedgeChainMatchesUseIndex) {
+                    const std::size_t coedgeCount =
+                        loop.coedgeNodeIndices.size();
+                    if (!loop.coedgeUseIndexCoversParsedCoedges
+                        || loop.coedgeUseIndexUnclassifiedCoedgeCount != 0u
+                        || loop.firstUnclassifiedCoedgeOwnerNodeIndex != -1
+                        || coedgeCount == 0u
+                        || coedgeCount != loop.coedgeUseNodeIndices.size()
+                        || coedgeCount != loop.coedgeNextNodeIndices.size()
+                        || coedgeCount != loop.coedgeLoopNodeIndices.size()
+                        || !loop.hasCoedgeRingClosure
+                        || loop.coedgeRingClosed == loop.coedgeRingOpen
+                        || !loop.coedgeLinksReciprocal) {
+                        hasKnownGaps = true;
+                    } else {
+                        for (std::size_t index = 0u;
+                             index < coedgeCount; ++index) {
+                            const int expectedNext = index + 1u < coedgeCount
+                                ? loop.coedgeNodeIndices[index + 1u]
+                                : (loop.coedgeRingClosed
+                                       ? loop.coedgeNodeIndices.front() : -1);
+                            if (loop.coedgeNextNodeIndices[index]
+                                    != expectedNext
+                                || loop.coedgeLoopNodeIndices[index]
+                                    != loop.nodeIndex) {
+                                hasKnownGaps = true;
+                                break;
+                            }
+                            if (!drw_acis_detail::containsNodeIndex(loop.coedgeUseNodeIndices,
+    loop.coedgeNodeIndices[index])) {
+                                hasKnownGaps = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            } else if (loop.coedgeUseIndexCoversParsedCoedges
+                       || loop.coedgeUseIndexUnclassifiedCoedgeCount != 0u
+                       || loop.firstUnclassifiedCoedgeOwnerNodeIndex != -1
+                       || loop.coedgeChainMatchesUseIndex
+                       || !loop.coedgeUseNodeIndices.empty()) {
+                hasKnownGaps = true;
+            }
+            if (loop.coedgeSenseFlags.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeNextNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgePreviousNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgePartnerNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeEdgeNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeEdgeStartVertexNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeEdgeEndVertexNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeOrientedStartVertexNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeOrientedEndVertexNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgeLoopNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()
+                || loop.coedgePCurveNodeIndices.size()
+                    != loop.coedgeNodeIndices.size()) {
+                hasKnownGaps = true;
+                continue;
+            }
+            for (std::size_t index = 0u;
+                 index < loop.coedgeNodeIndices.size(); ++index) {
+                const bool openStart = loop.coedgeRingOpen && index == 0u;
+                const bool openEnd = loop.coedgeRingOpen
+                    && index + 1u == loop.coedgeNodeIndices.size();
+                if (loop.coedgeSenseFlags[index] < 0
+                    || loop.coedgeSenseFlags[index] > 1
+                    || (openEnd
+                        && loop.coedgeNextNodeIndices[index] >= 0)
+                    || (openStart
+                        && loop.coedgePreviousNodeIndices[index] >= 0)
+                    || (loop.coedgeNextNodeIndices[index] < 0 && !openEnd)
+                    || (loop.coedgePreviousNodeIndices[index] < 0
+                        && !openStart)
+                    || loop.coedgePartnerNodeIndices[index] < 0
+                    || loop.coedgeEdgeNodeIndices[index] < 0
+                    || loop.coedgeEdgeStartVertexNodeIndices[index] < 0
+                    || loop.coedgeEdgeEndVertexNodeIndices[index] < 0
+                    || loop.coedgeLoopNodeIndices[index] != loop.nodeIndex) {
+                    hasKnownGaps = true;
+                    break;
+                }
+                const int expectedOrientedStart =
+                    loop.coedgeSenseFlags[index] == 0
+                    ? loop.coedgeEdgeStartVertexNodeIndices[index]
+                    : loop.coedgeSenseFlags[index] == 1
+                        ? loop.coedgeEdgeEndVertexNodeIndices[index] : -1;
+                const int expectedOrientedEnd =
+                    loop.coedgeSenseFlags[index] == 0
+                    ? loop.coedgeEdgeEndVertexNodeIndices[index]
+                    : loop.coedgeSenseFlags[index] == 1
+                        ? loop.coedgeEdgeStartVertexNodeIndices[index] : -1;
+                if (loop.coedgeOrientedStartVertexNodeIndices[index]
+                        != expectedOrientedStart
+                    || loop.coedgeOrientedEndVertexNodeIndices[index]
+                        != expectedOrientedEnd) {
+                    hasKnownGaps = true;
+                    break;
+                }
+            }
+            bool canObserveEndpointChain =
+                !loop.coedgeNodeIndices.empty()
+                && (loop.coedgeRingClosed || loop.coedgeRingOpen)
+                && loop.coedgeLinksReciprocal;
+            for (std::size_t index = 0u;
+                 canObserveEndpointChain
+                     && index < loop.coedgeNodeIndices.size(); ++index) {
+                canObserveEndpointChain =
+                    loop.coedgeSenseFlags[index] >= 0
+                    && loop.coedgeSenseFlags[index] <= 1
+                    && loop.coedgeOrientedStartVertexNodeIndices[index] >= 0
+                    && loop.coedgeOrientedEndVertexNodeIndices[index] >= 0;
+            }
+            if (loop.hasCoedgeEndpointChainObservation
+                != canObserveEndpointChain) {
+                hasKnownGaps = true;
+            } else if (canObserveEndpointChain) {
+                const std::size_t joinCount = loop.coedgeRingClosed
+                    ? loop.coedgeNodeIndices.size()
+                    : loop.coedgeNodeIndices.size() - 1u;
+                std::size_t expectedDiscontinuityCount = 0u;
+                int expectedFirstDiscontinuityNodeIndex = -1;
+                for (std::size_t index = 0u; index < joinCount; ++index) {
+                    const std::size_t nextIndex = (index + 1u)
+                        % loop.coedgeNodeIndices.size();
+                    if (loop.coedgeOrientedEndVertexNodeIndices[index]
+                        != loop.coedgeOrientedStartVertexNodeIndices[nextIndex]) {
+                        ++expectedDiscontinuityCount;
+                        if (expectedFirstDiscontinuityNodeIndex < 0) {
+                            expectedFirstDiscontinuityNodeIndex =
+                                loop.coedgeNodeIndices[index];
+                        }
+                    }
+                }
+                if (expectedDiscontinuityCount != 0u)
+                    hasKnownGaps = true;
+                if (loop.coedgeEndpointDiscontinuityCount
+                        != expectedDiscontinuityCount
+                    || loop.firstCoedgeEndpointDiscontinuityNodeIndex
+                        != expectedFirstDiscontinuityNodeIndex
+                    || loop.coedgeEndpointChainContinuous
+                        != (expectedDiscontinuityCount == 0u)) {
+                    hasKnownGaps = true;
+                }
+            } else if (loop.coedgeEndpointChainContinuous
+                       || loop.coedgeEndpointDiscontinuityCount != 0u
+                       || loop.firstCoedgeEndpointDiscontinuityNodeIndex != -1) {
+                hasKnownGaps = true;
+            }
+        }
+    }
+    for (const DRW_AcisShell& shell : projection.wireframe.shells) {
+        if (shell.nodeIndex < 0 || shell.lumpNodeIndex < 0
+            || !shell.hasFaceChainObservation
+            || shell.faceNodeIndices.empty()
+            || !shell.faceChainNullTerminated
+            || shell.faceChainCycleDetected
+            || shell.faceChainUnclassifiedLinkCount != 0u
+            || shell.firstUnclassifiedFaceLinkSourceNodeIndex != -1
+            || shell.firstRepeatedFaceChainNodeIndex != -1
+            || shell.faceNodeIndices.size()
+                != shell.faceNextNodeIndices.size()
+            || !shell.hasFaceUseIndexObservation
+            || !shell.faceUseIndexCoversParsedFaces
+            || shell.faceUseIndexUnclassifiedFaceCount != 0u
+            || shell.firstUnclassifiedFaceOwnerNodeIndex != -1
+            || !shell.faceChainMatchesUseIndex
+            || shell.faceNodeIndices.size() != shell.faceUseNodeIndices.size()) {
+            hasKnownGaps = true;
+        }
+        for (std::size_t index = 0u;
+             index < shell.faceNodeIndices.size(); ++index) {
+            const int expectedNext = index + 1u < shell.faceNodeIndices.size()
+                ? shell.faceNodeIndices[index + 1u] : -1;
+            if (shell.faceNodeIndices[index] < 0
+                || shell.faceNextNodeIndices.size()
+                    != shell.faceNodeIndices.size()
+                || shell.faceNextNodeIndices[index] != expectedNext
+                || (index > 0u
+                    && shell.faceUseNodeIndices.size() > index
+                    && shell.faceUseNodeIndices[index - 1u]
+                        >= shell.faceUseNodeIndices[index])) {
+                hasKnownGaps = true;
+                break;
+            }
+        }
+        if (shell.faceChainMatchesUseIndex) {
+            if (!shell.faceUseIndexCoversParsedFaces
+                || shell.faceUseIndexUnclassifiedFaceCount != 0u
+                || shell.firstUnclassifiedFaceOwnerNodeIndex != -1
+                || shell.faceNodeIndices.size()
+                    != shell.faceUseNodeIndices.size()) {
+                hasKnownGaps = true;
+            } else {
+                for (int faceIndex : shell.faceNodeIndices) {
+                    if (!drw_acis_detail::containsNodeIndex(shell.faceUseNodeIndices,
+    faceIndex)) {
+                        hasKnownGaps = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for (const DRW_AcisLump& lump : projection.wireframe.lumps) {
+        if (lump.nodeIndex < 0 || lump.bodyNodeIndex < 0
+            || !lump.hasShellChainObservation
+            || lump.shellNodeIndices.empty()
+            || !lump.shellChainNullTerminated
+            || lump.shellChainCycleDetected
+            || lump.shellChainUnclassifiedLinkCount != 0u
+            || lump.firstUnclassifiedShellLinkSourceNodeIndex != -1
+            || lump.firstRepeatedShellChainNodeIndex != -1
+            || lump.shellNodeIndices.size()
+                != lump.shellNextNodeIndices.size()
+            || !lump.hasShellUseIndexObservation
+            || !lump.shellUseIndexCoversParsedShells
+            || lump.shellUseIndexUnclassifiedShellCount != 0u
+            || lump.firstUnclassifiedShellOwnerNodeIndex != -1
+            || !lump.shellChainMatchesUseIndex
+            || lump.shellNodeIndices.size() != lump.shellUseNodeIndices.size()) {
+            hasKnownGaps = true;
+        }
+        for (std::size_t index = 0u;
+             index < lump.shellNodeIndices.size(); ++index) {
+            const int expectedNext = index + 1u < lump.shellNodeIndices.size()
+                ? lump.shellNodeIndices[index + 1u] : -1;
+            if (lump.shellNodeIndices[index] < 0
+                || lump.shellNextNodeIndices.size()
+                    != lump.shellNodeIndices.size()
+                || lump.shellNextNodeIndices[index] != expectedNext
+                || (index > 0u
+                    && lump.shellUseNodeIndices.size() > index
+                    && lump.shellUseNodeIndices[index - 1u]
+                        >= lump.shellUseNodeIndices[index])) {
+                hasKnownGaps = true;
+                break;
+            }
+        }
+        if (lump.shellChainMatchesUseIndex) {
+            if (!lump.shellUseIndexCoversParsedShells
+                || lump.shellUseIndexUnclassifiedShellCount != 0u
+                || lump.firstUnclassifiedShellOwnerNodeIndex != -1
+                || lump.shellNodeIndices.size()
+                    != lump.shellUseNodeIndices.size()) {
+                hasKnownGaps = true;
+            } else {
+                for (int shellIndex : lump.shellNodeIndices) {
+                    if (!drw_acis_detail::containsNodeIndex(lump.shellUseNodeIndices,
+    shellIndex)) {
+                        hasKnownGaps = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if (drw_acis_detail::projectionOwnershipHasGaps(projection))
+        hasKnownGaps = true;
     return hasKnownGaps
         ? DRW_AcisProjectionCoverage::ProjectedSubsetWithKnownGaps
         : DRW_AcisProjectionCoverage::ProjectedSubsetNoKnownGaps;
