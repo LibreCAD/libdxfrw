@@ -262,5 +262,297 @@
         "reason": "Generated ASCII and binary VPORT output and allocation retry; legacy HEADER projection remains unverified."
       }
     }
+  },
+  "header:$TDCREATE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated six-version HEADER date pairs and following fields; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Explicit BL day and millisecond wire sequence, including versioned reserved fields; native qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER projection controls; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 controls; independent consumer qualification remains open."
+      }
+    }
+  },
+  "header:$TDUPDATE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated six-version HEADER date pairs and following fields; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Explicit BL day and millisecond wire sequence, including versioned reserved fields; native qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER projection controls; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 controls; independent consumer qualification remains open."
+      }
+    }
+  },
+  "header:$TDINDWG": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated six-version HEADER date pairs and following fields; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Explicit BL day and millisecond wire sequence, including versioned reserved fields; native qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER projection controls; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 controls; independent consumer qualification remains open."
+      }
+    }
+  },
+  "header:$TDUSRTIMER": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Generated six-version HEADER date pairs and following fields; independent producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "Explicit BL day and millisecond wire sequence, including versioned reserved fields; native qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER projection controls; independent producer qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp"
+        ],
+        "reason": "ASCII and binary HEADER group 40 controls; independent consumer qualification remains open."
+      }
+    }
   }
 }

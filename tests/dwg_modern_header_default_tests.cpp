@@ -2,6 +2,13 @@
 #include "drw_header.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dxfreader.h"
+#include "intern/dxfwriter.h"
+#include <array>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -10,11 +17,100 @@
 class HeaderProbe final : public DRW_Header {
 public:
     using DRW_Header::encodeDwg;
+    using DRW_Header::parseCode;
 };
+
+// ODA header variables: four BL pairs, with three reserved BLs after
+// TDUPDATE in R2004+. The expected integers are independent of split().
+static bool dateWireControl(DRW::Version version) {
+    HeaderProbe source;
+    source.addDouble("TDCREATE", 2451545.25, 40);
+    source.addDouble("TDUPDATE", 2451546.5, 40);
+    source.addDouble("TDINDWG", 17.125, 40);
+    source.addDouble("TDUSRTIMER", 3.75, 40);
+    dwgBufferW body, handles, strings, expected;
+    if (!source.encodeDwg(version, &body, &handles, &strings))
+        return false;
+    expected.putBitLong(2451545);
+    expected.putBitLong(21600000);
+    expected.putBitLong(2451546);
+    expected.putBitLong(43200000);
+    if (version > DRW::AC1015)
+        for (unsigned i = 0; i < 3; ++i) expected.putBitLong(0);
+    expected.putBitLong(17);
+    expected.putBitLong(10800000);
+    expected.putBitLong(3);
+    expected.putBitLong(64800000);
+
+    const auto bit = [](const std::vector<std::uint8_t>& bytes, std::size_t i) {
+        return (bytes[i / 8u] >> (7u - i % 8u)) & 1u;
+    };
+    unsigned matches = 0;
+    for (std::size_t pos = 0; pos + expected.bitCount() <= body.bitCount(); ++pos) {
+        std::size_t i = 0;
+        while (i < expected.bitCount()
+               && bit(body.data(), pos + i) == bit(expected.data(), i)) ++i;
+        if (i == expected.bitCount()) ++matches;
+    }
+    return matches == 1u;
+}
+
+static bool dateDxfControl(DRW::Version version, bool binary) {
+    constexpr std::array<const char*, 4> keys{{
+        "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER"
+    }};
+    constexpr std::array<double, 4> values{{2451545.25, 2451546.5, 17.125, 3.75}};
+    DRW_Header source;
+    for (std::size_t i = 0; i < keys.size(); ++i)
+        source.addDouble(keys[i], values[i], 40);
+
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    std::unique_ptr<dxfWriter> writer;
+    if (binary) writer.reset(new dxfWriterBinary(&stream));
+    else writer.reset(new dxfWriterAscii(&stream));
+    source.write(writer, version);
+    if (writer->hasWriteError()) return false;
+    stream.seekg(0);
+    std::unique_ptr<dxfReader> reader;
+    if (binary) reader.reset(new dxfReaderBinary(&stream));
+    else reader.reset(new dxfReaderAscii(&stream));
+    HeaderProbe decoded;
+    std::size_t field = keys.size();
+    unsigned seen = 0;
+    int code = 0;
+    while (reader->readRec(&code)) {
+        if (code == 9) {
+            field = keys.size();
+            const std::string name = reader->getString();
+            for (std::size_t i = 0; i < keys.size(); ++i)
+                if (name == std::string("$") + keys[i]) field = i;
+        }
+        if (field == keys.size()) continue;
+        if ((code != 9 && (code != 40 || reader->getDouble() != values[field]))
+            || !decoded.parseCode(code, reader)) return false;
+        if (code == 40) { ++seen; field = keys.size(); }
+    }
+    if (seen != keys.size()) return false;
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        const auto found = decoded.vars.find(std::string("$") + keys[i]);
+        if (found == decoded.vars.end() || found->second == nullptr
+            || found->second->type() != DRW_Variant::DOUBLE
+            || found->second->d_val() != values[i]) return false;
+    }
+    return true;
+}
 
 int main() {
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        if (!dateDxfControl(version, false) || !dateDxfControl(version, true)) {
+            std::cerr << "date DXF projection failed " << static_cast<int>(version) << '\n';
+            return 1;
+        }
+        if (!dateWireControl(version)) {
+            std::cerr << "date wire order failed " << static_cast<int>(version) << '\n';
+            return 1;
+        }
         HeaderProbe header;
         header.addInt("$DIMASO", 1, 70);
         header.addInt("$DIMSHO", 0, 70);
