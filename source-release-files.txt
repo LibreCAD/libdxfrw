@@ -761,6 +761,7 @@ tests/dwg_legacy_model_chain_libredwg.py
 tests/dwg_legacy_model_chain_optin_tests.cpp
 tests/dwg_legacy_polyline_chain_libredwg.py
 tests/dwg_legacy_polyline_chain_tests.cpp
+tests/dwg_line_wire_layout_tests.cpp
 tests/dwg_local_roundtrip_tests.cpp
 tests/dwg_ltype_ac1021_count_tests.cpp
 tests/dwg_ltype_control_byblock_ac1018_candidate_tests.cpp

@@ -89,6 +89,44 @@
       }
     }
   },
+  "oda:20.4.21:LINE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "witnesses": [
+          "tests/dwg_line_wire_layout_tests.cpp"
+        ],
+        "reason": "ODA section 20.4.21 field order, zero and nonzero Z, thickness and extrusion; generated body readback, writer scan and truncated-input retry. Native producer and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_common_writer.cpp",
+        "witnesses": [
+          "tests/dwg_line_wire_layout_tests.cpp"
+        ],
+        "reason": "ODA section 20.4.21 field order, zero and nonzero Z, thickness and extrusion; generated body readback, writer scan and truncated-input retry. Native producer and graph qualification remain open."
+      }
+    }
+  },
   "oda:20.4.20:CIRCLE": {
     "operations": {
       "dwg_decode": {

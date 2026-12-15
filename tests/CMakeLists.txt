@@ -349,6 +349,17 @@ libdxfrw_add_test(NAME libdxfrw_security_ac1021_arc_end_angle_truncation
     TIMEOUT 30)
 
 
+add_executable(libdxfrw_dwg_line_wire_layout_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_line_wire_layout_tests.cpp)
+target_compile_features(libdxfrw_dwg_line_wire_layout_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_line_wire_layout_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_line_wire_layout_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_line_wire_layout_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_line_wire_layout
+    COMMAND libdxfrw_dwg_line_wire_layout_tests
+    LABELS "dwg;fast;generated;line;wire-readback;retry"
+    TIMEOUT 30)
+
 add_executable(libdxfrw_dwg_ac1021_line_extrusion_truncation_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1021_line_extrusion_truncation_security_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1021_line_extrusion_truncation_security_tests PRIVATE cxx_std_17)
