@@ -2016,3 +2016,344 @@ bool DRW_EvaluationGraph::encodeDwg(
         return false;
     }
 }
+
+bool DRW_TableStyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    bool nestedHandled = false;
+    if (!parseDxfR24NestedStyle(code, reader, nestedHandled))
+        return false;
+    if (nestedHandled)
+        return true;
+    constexpr std::uint16_t kDescription = 1u << 0;
+    constexpr std::uint16_t kFlowDirection = 1u << 1;
+    constexpr std::uint16_t kFlags = 1u << 2;
+    constexpr std::uint16_t kHorizontalMargin = 1u << 3;
+    constexpr std::uint16_t kVerticalMargin = 1u << 4;
+    constexpr std::uint16_t kTitleSuppressed = 1u << 5;
+    constexpr std::uint16_t kHeaderSuppressed = 1u << 6;
+    constexpr std::uint16_t kClassVersion = 1u << 7;
+    constexpr std::uint16_t kTextStyleName = 1u << 0;
+    constexpr std::uint16_t kTextHeight = 1u << 1;
+    constexpr std::uint16_t kTextAlignment = 1u << 2;
+    constexpr std::uint16_t kTextColor = 1u << 3;
+    constexpr std::uint16_t kFillColor = 1u << 4;
+    constexpr std::uint16_t kBackgroundEnabled = 1u << 5;
+    static constexpr std::uint16_t kValueDataType = 1u << 6;
+    static constexpr std::uint16_t kValueUnitType = 1u << 7;
+    static constexpr std::uint16_t kRequiredRowFields = kTextStyleName | kTextHeight
+        | kTextAlignment | kTextColor | kFillColor | kBackgroundEnabled;
+    const auto rowComplete = [](
+            const DRW_TableStyleRowStyle& row) {
+        const bool hasDataType = (row.m_dxfFieldsPresent & kValueDataType) != 0;
+        const bool hasUnitType = (row.m_dxfFieldsPresent & kValueUnitType) != 0;
+        return (row.m_dxfFieldsPresent & kRequiredRowFields)
+                == kRequiredRowFields
+            && hasDataType == hasUnitType;
+    };
+    const auto markCoreField = [this](std::uint16_t field) {
+        if ((m_dxfCoreFieldsPresent & field) != 0u) {
+            m_dxfNestedRowsValid = false;
+            return false;
+        }
+        m_dxfCoreFieldsPresent |= field;
+        return true;
+    };
+    const DRW::Version dxfVersion =
+        static_cast<DRW::Version>(reader->getVersion());
+    const auto activeRow = [this]() -> DRW_TableStyleRowStyle* {
+        if (m_dxfCurrentRowStyle < 0
+            || static_cast<std::size_t>(m_dxfCurrentRowStyle)
+                   >= m_rowStyles.size())
+            return nullptr;
+        return &m_rowStyles[static_cast<std::size_t>(m_dxfCurrentRowStyle)];
+    };
+    if (code != 420 && code != 430 && code != 431)
+        m_dxfColorTarget = DxfColorTarget::None;
+
+    switch (code) {
+    case 3: {
+        std::string rawDescription = reader->getRawValue();
+        std::string description = reader->getUtf8String();
+        if (!markCoreField(kDescription))
+            break;
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTableStyleNameBytes, m_name,
+                std::move(description)))
+            return false;
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTableStyleOriginalNameBytes,
+                m_dxfOriginalName, m_name)
+            || !replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTableStyleRawNameBytes,
+                m_dxfOriginalNameRaw, std::move(rawDescription)))
+            return false;
+        m_dxfHasDescriptionBaseline = true;
+        m_dxfSawTableStyleBody = true;
+        break;
+    }
+    case 7: {
+        if (!m_dxfSawTableStyleBody || !m_dxfSawTableStyleHeader)
+            return DRW_TableEntry::parseCode(code, reader);
+        if (const DRW_TableStyleRowStyle* previous = activeRow();
+            previous != nullptr && !rowComplete(*previous))
+            m_dxfNestedRowsValid = false;
+        if (m_rowStyles.size() >= 3u) {
+            m_dxfNestedRowsValid = false;
+            m_dxfCurrentRowStyle = -1;
+            break;
+        }
+        DRW_TableStyleRowStyle row;
+        row.m_borders.resize(6u);
+        for (std::size_t index = 0; index < row.m_borders.size(); ++index)
+            row.m_borders[index].m_edgeFlags = 1 << index;
+        m_rowStyles.push_back(std::move(row));
+        m_dxfCurrentRowStyle = static_cast<int>(m_rowStyles.size() - 1u);
+        DRW_TableStyleRowStyle& current = m_rowStyles.back();
+        if (!replaceDxfRetainedStringField(
+                reader, current.m_dxfRetainedTextStyleNameBytes,
+                current.m_textStyleName, reader->getUtf8String()))
+            return false;
+        current.m_dxfFieldsPresent |= kTextStyleName;
+        m_dxfColorTarget = DxfColorTarget::None;
+        break;
+    }
+    case 70: {
+        const int value = reader->getInt32();
+        m_dxfSawTableStyleBody = true;
+        if (!markCoreField(kFlowDirection) || (value != 0 && value != 1)) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        m_flowDirection = value;
+        break;
+    }
+    case 71: {
+        const int value = reader->getInt32();
+        m_dxfSawTableStyleBody = true;
+        if (!markCoreField(kFlags))
+            break;
+        m_flags = value;
+        break;
+    }
+    case 40:
+    case 41: {
+        const double value = reader->getDouble();
+        m_dxfSawTableStyleBody = true;
+        if (!markCoreField(code == 40 ? kHorizontalMargin : kVerticalMargin)
+            || !std::isfinite(value)) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        (code == 40 ? m_horizontalCellMargin : m_verticalCellMargin) = value;
+        break;
+    }
+    case 280: {
+        const int value = reader->getInt32();
+        // The first group 280 is the class version. The later group 280 is
+        // the title-suppression flag, after the scalar table-style fields.
+        if (m_dxfSawTableStyleBody) {
+            if (!markCoreField(kTitleSuppressed)
+                || (value != 0 && value != 1)) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            m_titleSuppressed = value != 0;
+        } else if (!markCoreField(kClassVersion) || value != 0) {
+            // Autodesk documents 0 as the TABLESTYLE class version. Keep an
+            // unknown/future value in raw DXF, but don't project it as known.
+            m_dxfNestedRowsValid = false;
+        }
+        break;
+    }
+    case 281: {
+        const int value = reader->getInt32();
+        if (!markCoreField(kHeaderSuppressed) || (value != 0 && value != 1)) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        m_headerSuppressed = value != 0;
+        m_dxfSawTableStyleBody = true;
+        m_dxfSawTableStyleHeader = true;
+        break;
+    }
+    case 140: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row == nullptr)
+            return DRW_TableEntry::parseCode(code, reader);
+        const double value = reader->getDouble();
+        if (!std::isfinite(value)
+            || (row->m_dxfFieldsPresent & kTextHeight) != 0u) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        row->m_textHeight = value;
+        row->m_dxfFieldsPresent |= kTextHeight;
+        break;
+    }
+    case 170: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row == nullptr)
+            return DRW_TableEntry::parseCode(code, reader);
+        if ((row->m_dxfFieldsPresent & kTextAlignment) != 0u) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        row->m_textAlignment = reader->getInt32();
+        row->m_dxfFieldsPresent |= kTextAlignment;
+        break;
+    }
+    case 62:
+    case 63: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row == nullptr)
+            return DRW_TableEntry::parseCode(code, reader);
+        const std::uint16_t field = code == 62 ? kTextColor : kFillColor;
+        if ((row->m_dxfFieldsPresent & field) != 0u) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        if (code == 62) {
+            row->m_textColor = reader->getInt32();
+            m_dxfColorTarget = DxfColorTarget::Text;
+        } else {
+            row->m_fillColor = reader->getInt32();
+            m_dxfColorTarget = DxfColorTarget::Fill;
+        }
+        row->m_dxfFieldsPresent |= field;
+        break;
+    }
+    case 283: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row == nullptr)
+            return DRW_TableEntry::parseCode(code, reader);
+        const int value = reader->getInt32();
+        if ((row->m_dxfFieldsPresent & kBackgroundEnabled) != 0u
+            || (value != 0 && value != 1)) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        row->m_hasBackgroundColor = value != 0;
+        row->m_dxfFieldsPresent |= kBackgroundEnabled;
+        break;
+    }
+    case 90:
+    case 91: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row == nullptr)
+            return DRW_TableEntry::parseCode(code, reader);
+        const std::uint16_t field = code == 90 ? kValueDataType : kValueUnitType;
+        if ((row->m_dxfFieldsPresent & field) != 0u) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        const int value = reader->getInt32();
+        if (code == 90) {
+            if (!drw_detail::validTableStyleValueDataType(dxfVersion, value)) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            row->m_valueDataType = value;
+        } else {
+            if (!drw_detail::validTableStyleValueUnitType(dxfVersion, value)) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            row->m_valueUnitType = value;
+        }
+        row->m_dxfFieldsPresent |= field;
+        break;
+    }
+    case 420:
+    case 430:
+    case 431: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row == nullptr || m_dxfColorTarget == DxfColorTarget::None) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        DRW_TableStyleCmcColor* color = nullptr;
+        if (m_dxfColorTarget == DxfColorTarget::Text)
+            color = &row->m_textColorCmc;
+        else if (m_dxfColorTarget == DxfColorTarget::Fill)
+            color = &row->m_fillColorCmc;
+        else if (m_dxfColorTarget == DxfColorTarget::Border
+                 && m_dxfCurrentBorder >= 0
+                 && static_cast<std::size_t>(m_dxfCurrentBorder)
+                        < row->m_borders.size())
+            color = &row->m_borders[
+                static_cast<std::size_t>(m_dxfCurrentBorder)].m_colorCmc;
+        if (color == nullptr) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        if (code == 420) {
+            const int value = reader->getInt32();
+            if (value < 0 || value > 0xFFFFFF || color->m_rgb >= 0) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            color->m_rgb = value;
+            break;
+        }
+        std::size_t& ownerBytes = code == 430
+            ? color->m_dxfRetainedNameBytes
+            : color->m_dxfRetainedBookNameBytes;
+        std::string& destination = code == 430
+            ? color->m_name : color->m_bookName;
+        bool& fieldPresent = code == 430
+            ? color->m_dxfNamePresent : color->m_dxfBookNamePresent;
+        if (fieldPresent) {
+            m_dxfNestedRowsValid = false;
+            break;
+        }
+        if (!replaceDxfRetainedStringField(
+                reader, ownerBytes, destination, reader->getUtf8String()))
+            return false;
+        fieldPresent = true;
+        break;
+    }
+    default: {
+        DRW_TableStyleRowStyle* row = activeRow();
+        if (row != nullptr && code >= 274 && code <= 279) {
+            const std::size_t index = static_cast<std::size_t>(code - 274);
+            const std::uint8_t mask = static_cast<std::uint8_t>(1u << index);
+            if ((row->m_dxfLineWeightMask & mask) != 0u) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            row->m_borders[index].m_lineWeight = reader->getInt32();
+            row->m_dxfLineWeightMask |= mask;
+            break;
+        }
+        if (row != nullptr && code >= 284 && code <= 289) {
+            const std::size_t index = static_cast<std::size_t>(code - 284);
+            const std::uint8_t mask = static_cast<std::uint8_t>(1u << index);
+            const int value = reader->getInt32();
+            if ((row->m_dxfVisibilityMask & mask) != 0u
+                || (value != 0 && value != 1)) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            row->m_borders[index].m_visible = value;
+            row->m_dxfVisibilityMask |= mask;
+            break;
+        }
+        if (row != nullptr && code >= 64 && code <= 69) {
+            const std::size_t index = static_cast<std::size_t>(code - 64);
+            const std::uint8_t mask = static_cast<std::uint8_t>(1u << index);
+            if ((row->m_dxfBorderColorMask & mask) != 0u) {
+                m_dxfNestedRowsValid = false;
+                break;
+            }
+            row->m_borders[index].m_color = reader->getInt32();
+            row->m_dxfBorderColorMask |= mask;
+            m_dxfCurrentBorder = static_cast<int>(index);
+            m_dxfColorTarget = DxfColorTarget::Border;
+            break;
+        }
+        if (code != 420 && code != 430 && code != 431)
+            m_dxfCurrentBorder = -1;
+        return DRW_TableEntry::parseCode(code, reader);
+    }
+    }
+    return true;
+}

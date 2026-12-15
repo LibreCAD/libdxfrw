@@ -2724,7 +2724,7 @@ libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_codec
     TIMEOUT 30)
 
 set(LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR "" CACHE PATH
-    "Directory containing the pinned ACadSharp AC1021.dwg and AC1021.dxf witnesses")
+    "Directory containing pinned ACadSharp TABLEGEOMETRY witness pairs")
 if(LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR)
     libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_source_witness
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
@@ -2746,6 +2746,32 @@ if(LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR)
             LABELS "dwg;tablegeometry;source-witness"
             TIMEOUT 60)
     endif()
+    foreach(version AC1024 AC1027 AC1032)
+        if(EXISTS "${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/${version}.dwg"
+           AND EXISTS "${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/${version}.dxf")
+            libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_source_witness_${version}
+                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_witness.py
+                    --reader $<TARGET_FILE:libdxfrw_dwg_tablegeometry_codec_tests>
+                    --version ${version}
+                    --dwg ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/${version}.dwg
+                    --dxf ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/${version}.dxf
+                LABELS "dwg;tablegeometry;source-witness"
+                TIMEOUT 60)
+            if(LIBDXFRW_DWGREAD_EXECUTABLE)
+                libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_libredwg_witness_${version}
+                    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_witness.py
+                        --reader $<TARGET_FILE:libdxfrw_dwg_tablegeometry_codec_tests>
+                        --version ${version}
+                        --dwg ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/${version}.dwg
+                        --dxf ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/${version}.dxf
+                        --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                    LABELS "dwg;tablegeometry;source-witness"
+                    TIMEOUT 60)
+            endif()
+        endif()
+    endforeach()
 endif()
 
 add_executable(libdxfrw_dwg_tablegeometry_ac1018_candidate_tests

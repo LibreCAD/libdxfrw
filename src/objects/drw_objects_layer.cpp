@@ -83,6 +83,31 @@ bool readBitLongLongWithinBody(dwgBuffer *buf, DRW::Version version,
     return true;
 }
 
+bool resolveDxfLayerHandle(const std::string& text, const dwgHandle& native,
+                           std::uint32_t& handle, bool& present) noexcept {
+    handle = 0u;
+    present = !text.empty() || native.ref != 0u
+        || native.ref64 != 0u;
+    if (native.ref64 != 0u
+        && native.ref64 != native.ref)
+        return false;
+    if (text.empty()) {
+        handle = native.ref;
+        return true;
+    }
+    if (text.size() > 16u)
+        return false;
+    for (const unsigned char c : text) {
+        const unsigned digit = c >= '0' && c <= '9' ? c - '0'
+            : c >= 'A' && c <= 'F' ? c - 'A' + 10u
+            : c >= 'a' && c <= 'f' ? c - 'a' + 10u : 16u;
+        if (digit > 15u || handle > (UINT32_MAX - digit) / 16u)
+            return false;
+        handle = handle * 16u + digit;
+    }
+    return native.ref == 0u || native.ref == handle;
+}
+
 } // namespace
 
 namespace {
@@ -374,52 +399,12 @@ bool DRW_Layer::validatePayloadFields() const {
 
 bool DRW_Layer::getDxfMaterialHandle(std::uint32_t &handle,
                                      bool &present) const noexcept {
-    handle = 0u;
-    present = !handleMaterialS.empty() || materialHandle.ref != 0u
-        || materialHandle.ref64 != 0u;
-    if (materialHandle.ref64 != 0u
-        && materialHandle.ref64 != materialHandle.ref)
-        return false;
-    if (handleMaterialS.empty()) {
-        handle = materialHandle.ref;
-        return true;
-    }
-    if (handleMaterialS.size() > 16u)
-        return false;
-    for (const unsigned char c : handleMaterialS) {
-        const unsigned digit = c >= '0' && c <= '9' ? c - '0'
-            : c >= 'A' && c <= 'F' ? c - 'A' + 10u
-            : c >= 'a' && c <= 'f' ? c - 'a' + 10u : 16u;
-        if (digit > 15u || handle > (UINT32_MAX - digit) / 16u)
-            return false;
-        handle = handle * 16u + digit;
-    }
-    return materialHandle.ref == 0u || materialHandle.ref == handle;
+    return resolveDxfLayerHandle(handleMaterialS, materialHandle, handle, present);
 }
 
 bool DRW_Layer::getDxfPlotStyleHandle(std::uint32_t &handle,
                                       bool &present) const noexcept {
-    handle = 0u;
-    present = !handlePlotS.empty() || plotStyleHandle.ref != 0u
-        || plotStyleHandle.ref64 != 0u;
-    if (plotStyleHandle.ref64 != 0u
-        && plotStyleHandle.ref64 != plotStyleHandle.ref)
-        return false;
-    if (handlePlotS.empty()) {
-        handle = plotStyleHandle.ref;
-        return true;
-    }
-    if (handlePlotS.size() > 16u)
-        return false;
-    for (const unsigned char c : handlePlotS) {
-        const unsigned digit = c >= '0' && c <= '9' ? c - '0'
-            : c >= 'A' && c <= 'F' ? c - 'A' + 10u
-            : c >= 'a' && c <= 'f' ? c - 'a' + 10u : 16u;
-        if (digit > 15u || handle > (UINT32_MAX - digit) / 16u)
-            return false;
-        handle = handle * 16u + digit;
-    }
-    return plotStyleHandle.ref == 0u || plotStyleHandle.ref == handle;
+    return resolveDxfLayerHandle(handlePlotS, plotStyleHandle, handle, present);
 }
 
 bool DRW_Layer::validateDxf() const {

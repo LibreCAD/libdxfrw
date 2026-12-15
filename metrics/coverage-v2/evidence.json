@@ -2124,7 +2124,7 @@
           "tests/dwg_tablegeometry_witness.py",
           "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated frames check ODA field order and links; a pinned AC1021 DWG and separately saved DXF match 41 cells and their content. Other versions and independent output qualification remain open."
+        "reason": "Generated frames check ODA field order and links. Pinned AC1021, AC1024, AC1027 and AC1032 DWG and isolated DXF records agree on 41 cells per version with independent LibreDWG decode. Whole DXF files, nonnull source references and independent output remain unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2190,7 +2190,7 @@
           "tests/dwg_tablegeometry_witness.py",
           "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated frames check ODA field order and links; a pinned AC1021 DWG and separately saved DXF match 41 cells and their content. Other versions and independent output qualification remain open."
+        "reason": "Generated frames check ODA field order and links. Pinned AC1021, AC1024, AC1027 and AC1032 DWG and isolated DXF records agree on 41 cells per version with independent LibreDWG decode. Whole DXF files, nonnull source references and independent output remain unqualified."
       },
       "dwg_encode": {
         "state": "partial",

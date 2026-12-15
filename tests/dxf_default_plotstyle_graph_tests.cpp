@@ -283,7 +283,43 @@ bool checkRawCallerGraph(const std::filesystem::path& path,
 }
 }
 
+bool layerHandleRepresentations() {
+    struct Case {
+        const char* text;
+        std::uint32_t native;
+        std::uint64_t wide;
+        bool ok, present;
+        std::uint32_t value;
+    };
+    const Case cases[] = {
+        {"", 0u, 0u, true, false, 0u},
+        {"0", 0u, 0u, true, true, 0u},
+        {"aBcD", 0xabcdu, 0xabcdu, true, true, 0xabcdu},
+        {"", 0x123u, 0x123u, true, true, 0x123u},
+        {"12", 0x13u, 0x13u, false, true, 0x12u},
+        {"1G", 0u, 0u, false, true, 1u},
+        {"100000000", 0u, 0u, false, true, 0x10000000u},
+        {"00000000000000000", 0u, 0u, false, true, 0u},
+        {"1", 1u, 0x100000001ull, false, true, 0u}
+    };
+    for (const Case& c : cases) {
+        DRW_Layer layer;
+        layer.handleMaterialS = layer.handlePlotS = c.text;
+        layer.materialHandle.ref = layer.plotStyleHandle.ref = c.native;
+        layer.materialHandle.ref64 = layer.plotStyleHandle.ref64 = c.wide;
+        std::uint32_t material = 99u, plot = 99u;
+        bool hasMaterial = false, hasPlot = false;
+        if (layer.getDxfMaterialHandle(material, hasMaterial) != c.ok
+            || layer.getDxfPlotStyleHandle(plot, hasPlot) != c.ok
+            || hasMaterial != c.present || hasPlot != c.present
+            || material != c.value || plot != c.value)
+            return false;
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
+    if (!layerHandleRepresentations()) return 1;
     if (argc != 2 && argc != 3) return 2;
     const auto path = std::filesystem::path(argv[1]);
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,

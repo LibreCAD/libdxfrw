@@ -6,10 +6,17 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import tempfile
 
 SHA256 = {
-    "dwg": "70b5efec9a3c230a9892e810154a760fe72311b1e730fb582f22950135da770a",
-    "dxf": "39ebdd9a48fef7a6240a04e3b5ca6d45ba5bb30b560fb9dadf26774e1af83731",
+    "AC1021": ("70b5efec9a3c230a9892e810154a760fe72311b1e730fb582f22950135da770a",
+               "39ebdd9a48fef7a6240a04e3b5ca6d45ba5bb30b560fb9dadf26774e1af83731"),
+    "AC1024": ("53ecc28e54ff0bbfb022989c47fd1cb16eb07a98825309b66cdf316d900fe4ce",
+               "c97e857047ad4cecd84754ea1a8638e47508e339fd489f1e895ee7332127b372"),
+    "AC1027": ("4c63508dd794d5cdfb56c60aded47928999b02619ea8c2ef435a4b74e60d24d6",
+               "4f26752008643642c37f7bab410b23cfd8b6dd9ee3aaa19746b612ea956b61e6"),
+    "AC1032": ("0e8faaca949c9429c92240082d9ea4d3524aca5baf7c7815ec439245c321b528",
+               "c2934f616ecd7097e773b85e5d6e0548d21ccc635abcc8e7276f7d4a585a7ae2"),
 }
 
 
@@ -56,8 +63,9 @@ def dxf_geometry(record):
     return rows, cols, cells
 
 
-def dwg_geometry(reader, path):
-    output = subprocess.check_output([reader, "--dump-witness", str(path)], text=True)
+def native_geometry(reader, path, dxf=False):
+    mode = "--dump-dxf-witness" if dxf else "--dump-witness"
+    output = subprocess.check_output([reader, mode, str(path)], text=True)
     result = {}
     current = cell = None
     for line in output.splitlines():
@@ -130,17 +138,33 @@ def close(a, b):
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
 
 
+def isolated_dxf_geometry(reader, path, version):
+    # The full producer DXF contains unrelated records outside this reader's
+    # supported profile. Preserve the TABLEGEOMETRY groups in a minimal file.
+    tags = [(0, "SECTION"), (2, "HEADER"), (9, "$ACADVER"), (1, version),
+            (0, "ENDSEC"), (0, "SECTION"), (2, "OBJECTS")]
+    for record in records(path):
+        tags.extend(record)
+    tags.extend([(0, "ENDSEC"), (0, "EOF")])
+    with tempfile.TemporaryDirectory() as directory:
+        isolated = Path(directory) / "geometry.dxf"
+        isolated.write_text("".join(f"{code}\n{value}\n" for code, value in tags))
+        return native_geometry(reader, isolated, dxf=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
     parser.add_argument("--dwg", required=True, type=Path)
     parser.add_argument("--dxf", required=True, type=Path)
     parser.add_argument("--dwgread", help="Optional independent LibreDWG dwgread executable")
+    parser.add_argument("--version", choices=SHA256, default="AC1021")
     args = parser.parse_args()
-    for kind in ("dwg", "dxf"):
-        if hashlib.sha256(getattr(args, kind).read_bytes()).hexdigest() != SHA256[kind]:
+    for kind, digest in zip(("dwg", "dxf"), SHA256[args.version]):
+        if hashlib.sha256(getattr(args, kind).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"{kind} witness SHA-256 mismatch")
-    native = dwg_geometry(args.reader, args.dwg)
+    native = native_geometry(args.reader, args.dwg)
+    compare_native(native, isolated_dxf_geometry(args.reader, args.dxf, args.version))
     if args.dwgread:
         compare_native(native, libredwg_geometry(args.dwgread, args.dwg))
     expected = [dxf_geometry(r) for r in records(args.dxf)]

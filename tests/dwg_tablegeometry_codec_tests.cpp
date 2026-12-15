@@ -2,6 +2,7 @@
 #include "drw_objects.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "libdxfrw.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
@@ -239,11 +240,7 @@ struct WitnessCapture final : LC3CompatCheck {
     }
 };
 
-bool dumpWitness(const char* path) {
-    WitnessCapture capture;
-    dwgR reader(path);
-    if (!reader.read(&capture, false) || reader.getError() != DRW::BAD_NONE)
-        return false;
+bool dumpGeometry(const WitnessCapture& capture) {
     std::cout << std::setprecision(17);
     for (const auto& g : capture.records) {
         std::cout << "G " << g.m_rowCount << ' ' << g.m_columnCount
@@ -258,17 +255,38 @@ bool dumpWitness(const char* path) {
                           << v.m_center.y << ' ' << v.m_center.z << ' '
                           << v.m_contentWidth << ' ' << v.m_contentHeight << ' '
                           << v.m_width << ' ' << v.m_height << ' '
-                          << v.m_dwgUnknownValue << '\n';
+                          << (v.m_hasDwgUnknownValue ? v.m_dwgUnknownValue
+                                                   : static_cast<double>(v.m_unknown))
+                          << '\n';
             }
         }
     }
     return true;
 }
+
+bool dumpWitness(const char* path, bool dxf) {
+    WitnessCapture capture;
+    if (dxf) {
+        dxfRW reader(path);
+        if (!reader.read(&capture, false) || reader.getError() != DRW::BAD_NONE) {
+            std::cerr << "DXF witness read failed: " << reader.getError()
+                      << ", geometry records: " << capture.records.size() << '\n';
+            return false;
+        }
+    } else {
+        dwgR reader(path);
+        if (!reader.read(&capture, false) || reader.getError() != DRW::BAD_NONE)
+            return false;
+    }
+    return dumpGeometry(capture);
+}
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--dump-witness")
-        return dumpWitness(argv[2]) ? 0 : 1;
+        return dumpWitness(argv[2], false) ? 0 : 1;
+    if (argc == 3 && std::string(argv[1]) == "--dump-dxf-witness")
+        return dumpWitness(argv[2], true) ? 0 : 1;
     if (argc != 1) return 2;
     for (DRW::Version version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         if (!roundtrip(version)) {
