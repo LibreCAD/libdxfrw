@@ -603,7 +603,7 @@ private:
   int m_seen10 = 0;
 };
 
-//! OBJECT_PTR (AcDbObjectPtr) object.  It has no type-specific body; only the
+//! OBJECT_PTR (CAseDLPNTableRecord) object.  It has no type-specific body; only the
 //! common object handle stream is present after the standard DWG frame.
 class DRW_ObjectPtr : public DRW_TableEntry {
   SETOBJFRIENDS

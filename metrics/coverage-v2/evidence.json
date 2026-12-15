@@ -2544,5 +2544,47 @@
         "reason": "Generated ASCII and binary typed output checks field order, timestamp, reference remapping, invalid input and retry. Pinned ezdxf independently checks all tags in six versions using generic tag storage. Document graph admission and independent producer qualification remain open."
       }
     }
+  },
+  "core:OBJECT:OBJECT_PTR": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_raw_objects.cpp",
+        "witnesses": [
+          "tests/dxf_object_ptr_reference_tests.cpp",
+          "tests/dxf_object_ptr_reference_oracle.py",
+          "docs/research/pr106-object-ptr-identity.md"
+        ],
+        "reason": "Generated ASCII and binary readback covers the canonical record, owner and class. Native instance and graph qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_object_write.cpp",
+        "witnesses": [
+          "tests/dxf_object_ptr_reference_tests.cpp",
+          "tests/dxf_object_ptr_reference_oracle.py",
+          "docs/research/pr106-object-ptr-identity.md"
+        ],
+        "reason": "Generated ASCII and binary output checks the Autodesk record identity, reactor order and owner with pinned ezdxf. A published DXF confirms class metadata only; native instance and graph qualification remain open."
+      }
+    }
   }
 }

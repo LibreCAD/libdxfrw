@@ -134,7 +134,7 @@ inline constexpr DwgTypedClassRow kDwgTypedClassRows[] = {
     {"CurvePath", DRW_CurvePath::kDwgClassNum, 0x401, "ACTION", "AcDbCurvePath", "CURVEPATH", 0x1F3},
     {"PointPath", DRW_PointPath::kDwgClassNum, 0x401, "ACTION", "AcDbPointPath", "POINTPATH", 0x1F3},
     {"PartialViewingIndex", DRW_PartialViewingIndex::kDwgClassNum, 0x401, "ObjectDBX Classes", "AcDbPartialViewingIndex", "PARTIAL_VIEWING_INDEX", 0x1F3},
-    {"ObjectPtr", DRW_ObjectPtr::kDwgClassNum, 0x401, "ObjectDBX Classes", "AcDbObjectPtr", "OBJECT_PTR", 0x1F3},
+    {"ObjectPtr", DRW_ObjectPtr::kDwgClassNum, 0x401, "\"ASE-LPNTableRecord\"", "CAseDLPNTableRecord", "OBJECT_PTR", 0x1F3},
     {"VisualStyle", DRW_VisualStyle::kDwgClassNum, 0x401, "ObjectDBX Classes", "AcDbVisualStyle", "VISUALSTYLE", 0x1F3},
     {"EvaluationGraph", DRW_EvaluationGraph::kDwgClassNum, 0x481, "ObjectDBX Classes", "AcDbEvalGraph", "ACAD_EVALUATION_GRAPH", 0x1F3},
     {"DimensionAssociation", DRW_DimensionAssociation::kDwgClassNum, 0,
@@ -316,7 +316,7 @@ public:
         registerDwgClass({DRW_PointPath::kDwgClassNum, 0x401, "ACTION",
                           "AcDbPointPath", "POINTPATH", false, 0x1F3});
         registerDwgClass({DRW_ObjectPtr::kDwgClassNum, 0x401,
-                          "ObjectDBX Classes", "AcDbObjectPtr",
+                          "\"ASE-LPNTableRecord\"", "CAseDLPNTableRecord",
                           "OBJECT_PTR", false, 0x1F3});
         registerDwgClass({DRW_PartialViewingIndex::kDwgClassNum, 0x401,
                           "ObjectDBX Classes", "AcDbPartialViewingIndex",

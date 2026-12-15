@@ -853,6 +853,8 @@ tests/dxf_mtext_caret_tests.cpp
 tests/dxf_mtext_legacy_columns_tests.cpp
 tests/dxf_navisworks_model_def_version_allocation_tests.cpp
 tests/dxf_no_raw_sections_tests.cpp
+tests/dxf_object_ptr_reference_oracle.py
+tests/dxf_object_ptr_reference_tests.cpp
 tests/dxf_pointcloud_colormap_version_allocation_tests.cpp
 tests/dxf_pointcloud_def_version_allocation_tests.cpp
 tests/dxf_pointcloud_omitted_fields_tests.cpp

@@ -752,6 +752,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "OBJECT_PTR" || rn == "OBJECTPTR" ||
                 rn == "ACDBOBJECTPTR" ||
+                cit->second->className == "CAseDLPNTableRecord" ||
                 cit->second->className == "AcDbObjectPtr") {
               DRW_ObjectPtr e;
               ret = publishTypedObject(e, &DRW_Interface::addObjectPtr, cit->second);

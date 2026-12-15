@@ -1907,7 +1907,13 @@ void testTypedObjectCommonMetadata(TestContext& t) {
                 t.expect(ended, "common object metadata preserves next-record framing");
                 const auto subclass = std::find_if(tags.begin(), tags.end(),
                     [](const auto& tag) { return tag.rfind("100:", 0) == 0; });
-                t.expect(subclass != tags.end(), "common object keeps first subclass");
+                const bool objectPtr = std::string(family) == "OBJECT_PTR";
+                const auto xdata = std::find(tags.begin(), tags.end(),
+                                             "1001:OBJECT_META_APP");
+                const auto baseEnd = objectPtr ? xdata : subclass;
+                t.expect(objectPtr ? subclass == tags.end() && xdata != tags.end()
+                                   : subclass != tags.end(),
+                         "common object has the expected subclass framing");
                 std::vector<const char*> markers = {"102:{OBJECT_META"};
                 if (includeReferenceData) {
                     markers.push_back("102:{ACAD_REACTORS");
@@ -1915,7 +1921,7 @@ void testTypedObjectCommonMetadata(TestContext& t) {
                 }
                 for (const char* marker : markers) {
                     const auto found = std::find(tags.begin(), tags.end(), marker);
-                    t.expect(found != tags.end() && found < subclass
+                    t.expect(found != tags.end() && found < baseEnd
                                  && std::count(tags.begin(), tags.end(), marker) == 1,
                              "common object group emits once in base scope");
                 }
@@ -1926,7 +1932,7 @@ void testTypedObjectCommonMetadata(TestContext& t) {
                 }
                 for (const char* value : values) {
                     const auto found = std::find(tags.begin(), tags.end(), value);
-                    t.expect(found != tags.end() && found < subclass,
+                    t.expect(found != tags.end() && found < baseEnd,
                              "object common references remap while arbitrary handles do not");
                 }
                 if (includeReferenceData) {
@@ -1934,9 +1940,7 @@ void testTypedObjectCommonMetadata(TestContext& t) {
                         t.expect(std::find(tags.begin(), tags.end(), stale) == tags.end(),
                                  "object common metadata contains no stale reference identity");
                 }
-                const auto xdata = std::find(tags.begin(), tags.end(),
-                                             "1001:OBJECT_META_APP");
-                t.expect(xdata != tags.end() && xdata > subclass
+                t.expect(xdata != tags.end() && (objectPtr || xdata > subclass)
                              && tags.end() - xdata == 3
                              && *(xdata + 1) == "1000:trailing",
                          "object XDATA remains trailing after body");
@@ -1996,7 +2000,7 @@ void testTypedObjectCommonMetadata(TestContext& t) {
     exercise("MOTIONPATH", DRW_MotionPath{}, [](auto& w, auto& e) { return w.writeMotionPath(&e); });
     exercise("CURVEPATH", DRW_CurvePath{}, [](auto& w, auto& e) { return w.writeCurvePath(&e); });
     exercise("POINTPATH", DRW_PointPath{}, [](auto& w, auto& e) { return w.writePointPath(&e); });
-    exercise("OBJECTPTR", DRW_ObjectPtr{}, [](auto& w, auto& e) { return w.writeObjectPtr(&e); });
+    exercise("OBJECT_PTR", DRW_ObjectPtr{}, [](auto& w, auto& e) { return w.writeObjectPtr(&e); });
     exercise("PARTIALVIEWINGINDEX", DRW_PartialViewingIndex{}, [](auto& w, auto& e) { return w.writePartialViewingIndex(&e); });
     exercise("RENDERSETTINGS", DRW_RenderSettings{}, [](auto& w, auto& e) { return w.writeRenderSettings(&e, "RENDERSETTINGS"); });
     exercise("SECTION", DRW_Section{}, [](auto& w, auto& e) { return w.writeSection(&e, "SECTIONMANAGER"); });

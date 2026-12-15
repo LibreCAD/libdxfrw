@@ -1040,7 +1040,7 @@ bool dwgWriter15::writeObjectPtr(const DRW_ObjectPtr& objectPtr) {
     dwgBufferW *hb = nullptr;
     if (!emitRecordPreamble(
             body, m_version,
-            typedDwgClassNum("AcDbObjectPtr", "OBJECT_PTR",
+            typedDwgClassNum("CAseDLPNTableRecord", "OBJECT_PTR",
                              DRW_ObjectPtr::kDwgClassNum),
             object.handle, m_objectStrings, m_objectHandles, sb, hb,
             object.reactorCount(), object.extensionDictionaryFlag(),

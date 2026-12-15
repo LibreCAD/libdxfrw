@@ -13,6 +13,5 @@ order, owner, subclass fields and raw companions checked. Writer controls
 check the canonical spelling. Native producer surface payload qualification
 remains open.
 
-The 2012 Autodesk DXF reference names OBJECT_PTR, while the current object
-model uses AcDbObjectPtr. Confirm the class identity and a producer witness
-before changing that separate object route.
+The separate OBJECT_PTR identity investigation and its producer class
+witness are recorded in [the OBJECT_PTR receipt](pr106-object-ptr-identity.md).

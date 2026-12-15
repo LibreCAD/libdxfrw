@@ -764,7 +764,7 @@ public:
   virtual void addCurvePath(const DRW_CurvePath &data) { (void)data; }
   /** Called for every POINTPATH (AcDbPointPath) object. */
   virtual void addPointPath(const DRW_PointPath &data) { (void)data; }
-  /** Called for every OBJECT_PTR (AcDbObjectPtr) object. */
+  /** Called for every OBJECT_PTR (CAseDLPNTableRecord) object. */
   virtual void addObjectPtr(const DRW_ObjectPtr &data) { (void)data; }
   /** Called for every PARTIAL_VIEWING_INDEX object. */
   virtual void addPartialViewingIndex(const DRW_PartialViewingIndex &data) {

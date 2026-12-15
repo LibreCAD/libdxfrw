@@ -1645,12 +1645,11 @@ bool dxfRW::writeObjectPtr(DRW_ObjectPtr *ent) {
     if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
         return false;
     DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "OBJECTPTR");
+    writer->writeString(0, "OBJECT_PTR");
     writer->writeString(5, toHexStr(emittedHandle));
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
     if (!writeTableEntryAppData(*ent))
         return false;
-    writer->writeString(100, "AcDbObjectPtr");
+    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
     return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);

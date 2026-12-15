@@ -791,6 +791,21 @@ void testWipeoutReferenceRemapping(TestContext& t) {
 }
 
 void testSceneObjectReferenceRemapping(TestContext& t) {
+    DRW_Class objectPtrClass;
+    t.expect(dxfRW::dxfClassForRecordName("OBJECT_PTR", objectPtrClass)
+                 && objectPtrClass.className == "CAseDLPNTableRecord"
+                 && objectPtrClass.appName == "\"ASE-LPNTableRecord\""
+                 && objectPtrClass.proxyFlag == 1
+                 && objectPtrClass.entityFlag == 0,
+             "OBJECT_PTR uses Autodesk class identity");
+    constexpr std::size_t objectPtrRow = dwgTypedClassRowIndex("ObjectPtr");
+    t.expect(std::string(kDwgTypedClassRows[objectPtrRow].className)
+                     == "CAseDLPNTableRecord"
+                 && std::string(kDwgTypedClassRows[objectPtrRow].recordName)
+                     == "OBJECT_PTR"
+                 && std::string(kDwgTypedClassRows[objectPtrRow].appName)
+                     == "\"ASE-LPNTableRecord\"",
+             "DWG OBJECT_PTR uses the same class identity");
     const std::map<std::uint32_t, std::uint32_t> sourceToRemapped = {
         {0x700u, 0xA00u}, {0x701u, 0xA01u}, {0x702u, 0xA02u},
         {0x703u, 0xA03u},
@@ -847,6 +862,8 @@ void testSceneObjectReferenceRemapping(TestContext& t) {
             pointPath.m_point = DRW_Coord{1.0, 2.0, 3.0};
             DRW_ObjectPtr objectPtr;
             objectPtr.handle = 0x70Cu;
+            objectPtr.parentHandle = 0x700u;
+            objectPtr.reactorHandles = {0x701u};
 
             const bool wrote = owner.writeSunStudy(&sunStudy)
                 && owner.writeSunStudy(&generatedSunStudy)
@@ -872,6 +889,8 @@ void testSceneObjectReferenceRemapping(TestContext& t) {
             std::uint32_t curvePathIdentity = 0u;
             std::uint32_t pointPathIdentity = 0u;
             std::uint32_t objectPtrIdentity = 0u;
+            std::vector<int> objectPtrCodes;
+            std::vector<std::uint32_t> objectPtrReferences;
             std::string recordName;
             bool ended = false;
             int code = 0;
@@ -890,8 +909,12 @@ void testSceneObjectReferenceRemapping(TestContext& t) {
                     curvePathIdentity = reader->getHandleString();
                 } else if (recordName == "ACDBPOINTPATH" && code == 5) {
                     pointPathIdentity = reader->getHandleString();
-                } else if (recordName == "OBJECTPTR" && code == 5) {
-                    objectPtrIdentity = reader->getHandleString();
+                } else if (recordName == "OBJECT_PTR") {
+                    objectPtrCodes.push_back(code);
+                    if (code == 5)
+                        objectPtrIdentity = reader->getHandleString();
+                    else if (code == 330)
+                        objectPtrReferences.push_back(reader->getHandleString());
                 } else if ((recordName == "SUNSTUDY"
                             && code >= 340 && code <= 343)
                            || (recordName == "MOTIONPATH" && code == 340)
@@ -923,6 +946,9 @@ void testSceneObjectReferenceRemapping(TestContext& t) {
                          && curvePathIdentity == 0xA0Au
                          && pointPathIdentity == 0xA0Bu
                          && objectPtrIdentity == 0xA0Cu
+                         && objectPtrCodes == std::vector<int>({5, 102, 330, 102, 330})
+                         && objectPtrReferences == std::vector<std::uint32_t>(
+                             {expected(0x701u), expected(0x700u)})
                          && observed["SUNSTUDY"] == sunStudyExpected
                          && observed["MOTIONPATH"] == motionPathExpected
                          && observed["ACDBCURVEPATH"] == curvePathExpected,
@@ -1168,7 +1194,7 @@ void testSceneObjectReferenceRemapping(TestContext& t) {
                 return owner.writePointPath(&entry);
             });
         verifyPathCarrierRollback(
-            binary, "OBJECTPTR", 0x70Cu, 0xA0Cu,
+            binary, "OBJECT_PTR", 0x70Cu, 0xA0Cu,
             [](bool invalid) {
                 DRW_ObjectPtr entry;
                 entry.handle = 0x70Cu;

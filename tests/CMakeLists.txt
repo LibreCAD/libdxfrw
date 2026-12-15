@@ -2692,6 +2692,16 @@ libdxfrw_add_test(NAME libdxfrw_dxf_idbuffer_reference_domain
     LABELS "dxf;fast;generated;idbuffer"
     TIMEOUT 30)
 
+add_executable(libdxfrw_dxf_object_ptr_reference_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_object_ptr_reference_tests.cpp)
+target_link_libraries(libdxfrw_dxf_object_ptr_reference_tests PRIVATE dxfrw)
+target_include_directories(libdxfrw_dxf_object_ptr_reference_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src ${CMAKE_CURRENT_SOURCE_DIR}/../src/intern)
+target_compile_options(libdxfrw_dxf_object_ptr_reference_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+libdxfrw_add_test(NAME libdxfrw_dxf_object_ptr_reference
+    COMMAND libdxfrw_dxf_object_ptr_reference_tests
+    LABELS "fast;dxf;object-ptr;generated" TIMEOUT 30)
+
 add_executable(libdxfrw_dxf_layer_index_reference_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_layer_index_reference_tests.cpp)
 target_compile_features(libdxfrw_dxf_layer_index_reference_tests PRIVATE cxx_std_17)
@@ -4538,6 +4548,11 @@ libdxfrw_add_test(NAME libdxfrw_field_retained_owner_budget
     TIMEOUT 30)
 
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_object_ptr_output
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_object_ptr_reference_oracle.py $<TARGET_FILE:libdxfrw_dxf_object_ptr_reference_tests>
+    LABELS "advisory;independent;dxf;object-ptr;generated"
+    TIMEOUT 40)
+
 libdxfrw_add_test(NAME libdxfrw_independent_layer_index_output
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_layer_index_reference_oracle.py $<TARGET_FILE:libdxfrw_dxf_layer_index_reference_tests>
     LABELS "advisory;independent;dxf;layer-index;generated"
