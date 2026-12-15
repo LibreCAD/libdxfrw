@@ -839,6 +839,74 @@ bool dxfRW::writeInsert(DRW_Insert *ent){
     return true;
 }
 
+namespace {
+bool canWriteLegacyTableCellOverride(DRW::Version version,
+                                     const DRW_TableCell& cell) {
+    constexpr std::uint32_t cellAlignmentFlag = 0x00000001u;
+    constexpr std::uint32_t fillStateFlag = 0x00000002u;
+    constexpr std::uint32_t backgroundColorFlag = 0x00000004u;
+    constexpr std::uint32_t contentColorFlag = 0x00000008u;
+    constexpr std::uint32_t textHeightFlag = 0x00000020u;
+    if (version != DRW::AC1018 || cell.m_type != 1
+        || cell.m_overrideFlags == 0u)
+        return false;
+    // The three four-bit bands select the same four border edges.
+    const auto flags = cell.m_overrideFlags;
+    const int expectedEdgeFlags = static_cast<int>(
+        ((flags >> 6u) | (flags >> 10u) | (flags >> 14u)) & 0x0Fu);
+    if (flags > 0x0000FFFFu
+        || cell.m_edgeFlags != expectedEdgeFlags
+        || cell.m_virtualEdgeFlags != 0
+        || ((cell.m_overrideFlags & cellAlignmentFlag) != 0u
+            ? (cell.m_textAlignment < 1 || cell.m_textAlignment > 9)
+            : cell.m_textAlignment != 0)
+        || ((cell.m_overrideFlags & fillStateFlag) == 0u
+            && cell.m_backgroundEnabled)
+        || ((cell.m_overrideFlags & backgroundColorFlag) != 0u
+            ? (cell.m_fillColorRgb < 0 || cell.m_fillColorRgb > 256
+                || cell.m_fillColorMethod != 0u)
+            : (cell.m_fillColorRgb != -1
+                || cell.m_fillColorMethod != 0u))
+        || ((cell.m_overrideFlags & contentColorFlag) != 0u
+            ? (cell.m_textColorRgb < 0 || cell.m_textColorRgb > 256
+                || cell.m_textColorMethod != 0u)
+            : (cell.m_textColorRgb != -1
+                || cell.m_textColorMethod != 0u))
+        || ((cell.m_overrideFlags & textHeightFlag) != 0u
+            && (!std::isfinite(cell.m_textHeight)
+                || cell.m_textHeight <= 0.0)))
+        return false;
+    for (std::size_t edge = 0u; edge < 4u; ++edge) {
+        const DRW_TableBorder& border = cell.m_borders[edge];
+        const bool hasColor = (cell.m_overrideFlags
+            & (0x40u << edge)) != 0u;
+        const bool hasLineweight = (cell.m_overrideFlags
+            & (0x400u << edge)) != 0u;
+        const bool hasVisibility = (cell.m_overrideFlags
+            & (0x4000u << edge)) != 0u;
+        if (border.m_colorMethod != 0u
+            || (hasColor
+                ? (border.m_colorRgb < 0 || border.m_colorRgb > 32767)
+                : border.m_colorRgb != -1)
+            || (hasLineweight
+                ? !drw_detail::isValidTableLineWeight(border.m_lineWeight)
+                : border.m_lineWeight != 0)
+            || (hasVisibility
+                ? !border.m_hasDxfVisibility
+                : (!border.m_visible || border.m_hasDxfVisibility)))
+            return false;
+    }
+    return std::all_of(cell.m_borders.begin() + 4,
+                       cell.m_borders.end(),
+        [](const DRW_TableBorder& border) {
+            return border.m_lineWeight == 0 && border.m_visible
+                && border.m_colorRgb == -1
+                && border.m_colorMethod == 0u
+                && !border.m_hasDxfVisibility;
+        });
+}
+} // namespace
+
 bool dxfRW::writeTable(DRW_Table *ent){
     return writeTableWithLegacyZeroOverrides(ent, {});
 }
@@ -1013,90 +1081,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
         return true;
     };
 
-    const auto selectedLegacyCellOverride = [this](
-            const DRW_TableCell& cell) {
-        constexpr std::array<std::uint32_t, 4> borderColorFlags = {{
-            0x00000040u, 0x00000080u, 0x00000100u, 0x00000200u
-        }};
-        constexpr std::array<std::uint32_t, 4> borderLineweightFlags = {{
-            0x00000400u, 0x00000800u, 0x00001000u, 0x00002000u
-        }};
-        constexpr std::array<std::uint32_t, 4> borderVisibilityFlags = {{
-            0x00004000u, 0x00008000u, 0x00010000u, 0x00020000u
-        }};
-        constexpr std::uint32_t cellAlignmentFlag = 0x00000001u;
-        constexpr std::uint32_t fillStateFlag = 0x00000002u;
-        constexpr std::uint32_t backgroundColorFlag = 0x00000004u;
-        constexpr std::uint32_t contentColorFlag = 0x00000008u;
-        constexpr std::uint32_t textStyleFlag = 0x00000010u;
-        constexpr std::uint32_t textHeightFlag = 0x00000020u;
-        if (version != DRW::AC1018 || cell.m_type != 1
-            || cell.m_overrideFlags == 0u)
-            return false;
-        std::uint32_t representableFlags = cellAlignmentFlag | fillStateFlag
-            | backgroundColorFlag | contentColorFlag | textStyleFlag
-            | textHeightFlag;
-        int expectedEdgeFlags = 0;
-        for (std::size_t edge = 0u; edge < borderColorFlags.size(); ++edge) {
-            const std::uint32_t edgeFlags = borderColorFlags[edge]
-                | borderLineweightFlags[edge]
-                | borderVisibilityFlags[edge];
-            representableFlags |= edgeFlags;
-            if ((cell.m_overrideFlags & edgeFlags) != 0u)
-                expectedEdgeFlags |= 1 << edge;
-        }
-        if ((cell.m_overrideFlags & ~representableFlags) != 0u
-            || cell.m_overrideFlags > 0x0000FFFFu
-            || cell.m_edgeFlags != expectedEdgeFlags
-            || cell.m_virtualEdgeFlags != 0
-            || ((cell.m_overrideFlags & cellAlignmentFlag) != 0u
-                ? (cell.m_textAlignment < 1 || cell.m_textAlignment > 9)
-                : cell.m_textAlignment != 0)
-            || ((cell.m_overrideFlags & fillStateFlag) == 0u
-                && cell.m_backgroundEnabled)
-            || ((cell.m_overrideFlags & backgroundColorFlag) != 0u
-                ? (cell.m_fillColorRgb < 0 || cell.m_fillColorRgb > 256
-                    || cell.m_fillColorMethod != 0u)
-                : (cell.m_fillColorRgb != -1
-                    || cell.m_fillColorMethod != 0u))
-            || ((cell.m_overrideFlags & contentColorFlag) != 0u
-                ? (cell.m_textColorRgb < 0 || cell.m_textColorRgb > 256
-                    || cell.m_textColorMethod != 0u)
-                : (cell.m_textColorRgb != -1
-                    || cell.m_textColorMethod != 0u))
-            || ((cell.m_overrideFlags & textHeightFlag) != 0u
-                && (!std::isfinite(cell.m_textHeight)
-                    || cell.m_textHeight <= 0.0)))
-            return false;
-        for (std::size_t edge = 0u; edge < borderColorFlags.size(); ++edge) {
-            const DRW_TableBorder& border = cell.m_borders[edge];
-            const bool hasColor = (cell.m_overrideFlags
-                & borderColorFlags[edge]) != 0u;
-            const bool hasLineweight = (cell.m_overrideFlags
-                & borderLineweightFlags[edge]) != 0u;
-            const bool hasVisibility = (cell.m_overrideFlags
-                & borderVisibilityFlags[edge]) != 0u;
-            if (border.m_colorMethod != 0u
-                || (hasColor
-                    ? (border.m_colorRgb < 0 || border.m_colorRgb > 32767)
-                    : border.m_colorRgb != -1)
-                || (hasLineweight
-                    ? !drw_detail::isValidTableLineWeight(border.m_lineWeight)
-                    : border.m_lineWeight != 0)
-                || (hasVisibility
-                    ? !border.m_hasDxfVisibility
-                    : (!border.m_visible || border.m_hasDxfVisibility)))
-                return false;
-        }
-        return std::all_of(cell.m_borders.begin() + 4,
-                           cell.m_borders.end(),
-            [](const DRW_TableBorder& border) {
-                return border.m_lineWeight == 0 && border.m_visible
-                    && border.m_colorRgb == -1
-                    && border.m_colorMethod == 0u
-                    && !border.m_hasDxfVisibility;
-            });
-    };
+
 
     std::vector<std::string> legacyCellTextStyleNames;
     bool hasLegacyCellTextStyleOverride = false;
@@ -1139,7 +1124,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
                 && resolveLegacyCellTextStyle(cell,
                     legacyCellTextStyleNames[rowIndex * columns + columnIndex]);
             const bool selectedLegacyBorder =
-                selectedLegacyCellOverride(cell)
+                canWriteLegacyTableCellOverride(version, cell)
                 && ((cell.m_overrideFlags & 0x10u) == 0u
                     || legacyCellTextStyle);
             // AC1018 alignment/text-height use group 177 bits 0x01/0x20;
@@ -1161,7 +1146,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
                     || legacyCellTextStyle)
                 && ((cell.m_overrideFlags & 0x0Eu) == 0u || textCell)
                 && ((cell.m_overrideFlags & 0x0Eu) == 0u
-                    || selectedLegacyCellOverride(cell));
+                    || canWriteLegacyTableCellOverride(version, cell));
             const bool legacyOverrides = legacyBasicOverrides
                 || selectedLegacyBorder;
             const bool cellContentMatches = cell.m_contents.size() == 1u
@@ -1744,7 +1729,7 @@ bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector
                 0x00004000u, 0x00008000u, 0x00010000u, 0x00020000u
             };
             const bool legacyCellOverride =
-                selectedLegacyCellOverride(*cell);
+                canWriteLegacyTableCellOverride(version, *cell);
             for (std::size_t border = 0; border < 4u; ++border) {
                 const DRW_TableBorder& value = cell->m_borders[border];
                 if ((version >= DRW::AC1021
