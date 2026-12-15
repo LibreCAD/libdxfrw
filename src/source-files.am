@@ -142,7 +142,8 @@ library_include_HEADERS = \
     drw_objects_part_3b.h \
     drw_objects_part_4.h \
     libdwgr.h \
-    libdxfrw.h
+    libdxfrw.h \
+    libdxfrw_private_part.h
 nobase_library_include_HEADERS = \
     intern/dwg_fixed_handles.h \
     intern/dwgutil.h \

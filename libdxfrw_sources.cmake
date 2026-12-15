@@ -267,6 +267,7 @@ set(LIBDXFRW_PUBLIC_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_objects_part_4.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdwgr.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdxfrw.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/libdxfrw_private_part.h"
 )
 
 set(LIBDXFRW_ALL_FILES

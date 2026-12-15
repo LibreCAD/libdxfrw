@@ -556,6 +556,7 @@ EXTRA_DIST = \
     src/intern/sabheader.h \
     src/libdwgr.h \
     src/libdxfrw.h \
+    src/libdxfrw_private_part.h \
     src/main_doc.h \
     src/objects/drw_objects_associative.cpp \
     src/objects/drw_objects_block.cpp \
