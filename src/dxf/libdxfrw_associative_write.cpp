@@ -628,16 +628,413 @@ bool dxfRW::writeEvaluationGraph(DRW_EvaluationGraph *ent,
     return true;
 }
 
+namespace {
+// The caller has validated the record shape and reserved the output identity.
+template <typename Remap, typename Hex>
+bool emitValidatedDynamicBlockBody(dxfWriter* writer, DRW_DynamicBlockObject* ent,
+                                   const Remap& remapObjectHandle, const Hex& toHexStr) {
+    using Kind = DRW_DynamicBlockObject::Kind;
+    const Kind kind = ent->m_kind;
+    static constexpr char purgeSubclassName[] = "AcDbDynamicBlockPurgePreventer";
+    static constexpr char gripSubclassName[] = "AcDbBlockGripExpr";
+    bool written = true;
+    const auto writeCoord = [&](int code, const DRW_Coord& point) {
+        return writer->writeDouble(code, point.x)
+            && writer->writeDouble(code + 10, point.y)
+            && writer->writeDouble(code + 20, point.z);
+    };
+    // All block element subclasses share this ordered DXF prefix. The
+    // schema identifiers are 33/29 even when the source DWG stores 29/2.
+    const auto writeBlockElementPrefix = [&]() {
+        return writer->writeString(100, "AcDbEvalExpr")
+            && writer->writeInt32(90,
+                static_cast<std::int32_t>(ent->m_nodeId))
+            && writer->writeInt32(98, 33)
+            && writer->writeInt32(99, 29)
+            && writer->writeString(100, "AcDbBlockElement")
+            && writer->writeUtf8String(300, ent->m_elementName)
+            && writer->writeInt32(98, 33)
+            && writer->writeInt32(99, 29)
+            && writer->writeInt32(1071, ent->m_eed1071);
+    };
+    const auto writeGripPrefix = [&]() {
+        return writeBlockElementPrefix()
+            && writer->writeString(100, "AcDbBlockGrip")
+            && writer->writeInt32(91, ent->m_gripValue91)
+            && writer->writeInt32(92, ent->m_gripValue92)
+            && writeCoord(1010, ent->m_gripLocation)
+            && writer->writeInt16(280,
+                static_cast<std::int16_t>(ent->m_gripValue280 ? 1 : 0))
+            && writer->writeInt32(93, ent->m_gripValue93);
+    };
+    const auto writeBlockParameterPrefix = [&]() {
+        return writeBlockElementPrefix()
+            && writer->writeString(100, "AcDbBlockParameter")
+            && writer->writeInt16(280,
+                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
+            && writer->writeInt16(281,
+                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0));
+    };
+    const auto writeOnePointParameterPrefix = [&]() {
+        return writeBlockParameterPrefix()
+            && writer->writeString(100, "AcDbBlock1PtParameter")
+            && writeCoord(1010, ent->m_defPoint);
+    };
+    const auto writeTwoPointParameterPrefix = [&]() {
+        bool result = writeBlockParameterPrefix()
+            && writer->writeString(100, "AcDbBlock2PtParameter")
+            && writeCoord(1010, ent->m_firstPoint)
+            && writeCoord(1011, ent->m_secondPoint)
+            && writer->writeInt16(170, 4);
+        for (const std::int32_t stateValue : ent->m_propertyStates)
+            result = result && writer->writeInt32(91, stateValue);
+        for (std::size_t property = 0u;
+             property < ent->m_twoPointPropertyCodes.size() && result;
+             ++property) {
+            const auto& codes = ent->m_twoPointPropertyCodes[property];
+            const auto& names = ent->m_twoPointPropertyNames[property];
+            const int countCode = 171 + static_cast<int>(property);
+            const int connectionCode = 92 + static_cast<int>(property);
+            const int connectionNameCode = 301 + static_cast<int>(property);
+            result = writer->writeInt16(countCode,
+                static_cast<std::int16_t>(codes.size()));
+            for (std::size_t index = 0u;
+                 index < codes.size() && result; ++index) {
+                result = writer->writeInt32(connectionCode, codes[index])
+                    && writer->writeUtf8String(
+                        connectionNameCode, names[index]);
+            }
+        }
+        return result;
+    };
+    const auto writeActionPrefix = [&]() {
+        bool prefixWritten = writeBlockElementPrefix()
+            && writer->writeString(100, "AcDbBlockAction")
+            && writer->writeInt16(70,
+                static_cast<std::int16_t>(ent->m_actionCount));
+        for (const std::int32_t actionIndex : ent->m_actionIndexes)
+            prefixWritten = prefixWritten
+                && writer->writeInt32(91, actionIndex);
+        prefixWritten = prefixWritten
+            && writer->writeInt16(71,
+                static_cast<std::int16_t>(ent->m_dependencyCount));
+        for (const std::uint32_t handle : ent->m_dependencyHandles) {
+            prefixWritten = prefixWritten
+                && writer->writeString(330, toHexStr(
+                    remapObjectHandle(handle)));
+        }
+        return prefixWritten
+            && writeCoord(1010, ent->m_displayLocation);
+    };
+    if (written && (kind == Kind::PurgePreventer)) {
+        written = writer->writeString(100, purgeSubclassName)
+            && writer->writeInt16(70,
+                static_cast<std::int16_t>(ent->m_purgeFlag));
+    } else if (written && (kind == Kind::ParameterDependencyBody)) {
+        written = writer->writeString(100, "AcDbAssocDependencyBody")
+            && writer->writeInt32(90, ent->m_adbVersion)
+            && writer->writeString(100,
+                "AcDbImpAssocDimDependencyBodyBase")
+            && writer->writeInt32(90, ent->m_dimensionBaseVersion)
+            && writer->writeUtf8String(1, ent->m_dependencyName)
+            && writer->writeString(100,
+                "AcDbBlockParameterDependencyBody")
+            && writer->writeInt32(90, ent->m_classVersion);
+    } else if (written && (kind == Kind::EvalExprOnly)) {
+        written = writer->writeString(100, "AcDbEvalExpr")
+            && writer->writeInt32(90,
+                static_cast<std::int32_t>(ent->m_nodeId))
+            && writer->writeInt32(98, 33)
+            && writer->writeInt32(99, 29);
+    } else if (written && (kind == Kind::BasePointParameter)) {
+        written = writeOnePointParameterPrefix()
+            && writer->writeInt32(93, ent->m_parameterValue93)
+            && writer->writeInt16(170, ent->m_parameterValue170)
+            && writer->writeInt16(171, ent->m_parameterValue171)
+            && writer->writeString(100,
+                "AcDbBlockBasepointParameter")
+            && writeCoord(1011, ent->m_point)
+            && writeCoord(1012, ent->m_basePoint);
+    } else if (written && (kind == Kind::AlignmentParameter)) {
+        written = writeTwoPointParameterPrefix();
+        written = written
+            && writer->writeInt16(177, ent->m_parameterBaseLocation)
+            && writer->writeString(100,
+                "AcDbBlockAlignmentParameter")
+            && writer->writeInt16(280,
+                static_cast<std::int16_t>(
+                    ent->m_alignPerpendicular ? 1 : 0));
+    } else if (written && (kind == Kind::FlipAction)) {
+        written = writeActionPrefix()
+            && writer->writeString(100, "AcDbBlockFlipAction");
+        for (std::size_t index = 0u;
+             index < ent->m_connectionCodes.size() && written; ++index) {
+            written = writer->writeInt32(
+                92 + static_cast<int>(index), ent->m_connectionCodes[index]);
+        }
+        for (std::size_t index = 0u;
+             index < ent->m_connectionNames.size() && written; ++index) {
+            written = writer->writeUtf8String(
+                301 + static_cast<int>(index), ent->m_connectionNames[index]);
+        }
+    } else if (written && (kind == Kind::MoveAction)) {
+        written = writeActionPrefix()
+            && writer->writeString(100, "AcDbBlockMoveAction")
+            && writer->writeInt32(92, ent->m_connectionCodes[0])
+            && writer->writeUtf8String(301, ent->m_connectionNames[0])
+            && writer->writeInt32(93, ent->m_connectionCodes[1])
+            && writer->writeUtf8String(302, ent->m_connectionNames[1])
+            && writer->writeDouble(140, ent->m_actionOffsetX)
+            && writer->writeDouble(141, ent->m_actionOffsetY)
+            // LibreDWG's DXF schema emits the fixed Action XY type here.
+            && writer->writeInt16(280, 1);
+    } else if (written && (kind == Kind::ScaleAction)) {
+        written = writeActionPrefix()
+            && writer->writeString(100, "AcDbBlockActionWithBasePt")
+            && writer->writeInt32(92, ent->m_baseConnectionCodes[0])
+            && writer->writeInt32(93, ent->m_baseConnectionCodes[1])
+            && writer->writeUtf8String(301,
+                ent->m_baseConnectionNames[0])
+            && writer->writeUtf8String(302,
+                ent->m_baseConnectionNames[1])
+            && writeCoord(1011, ent->m_scaleOffset)
+            && writer->writeInt16(280,
+                static_cast<std::int16_t>(ent->m_scaleDependent ? 1 : 0))
+            && writeCoord(1012, ent->m_scaleBasePoint)
+            && writer->writeString(100, "AcDbBlockScaleAction")
+            && writer->writeInt32(94, ent->m_scaleConnectionCodes[0])
+            && writer->writeInt32(95, ent->m_scaleConnectionCodes[1])
+            && writer->writeInt32(96, ent->m_scaleConnectionCodes[2])
+            && writer->writeUtf8String(303,
+                ent->m_scaleConnectionNames[0])
+            && writer->writeUtf8String(304,
+                ent->m_scaleConnectionNames[1])
+            && writer->writeUtf8String(305,
+                ent->m_scaleConnectionNames[2]);
+    } else if (written && (kind == Kind::StretchAction)) {
+        written = writeActionPrefix()
+            && writer->writeString(100, "AcDbBlockStretchAction")
+            && writer->writeInt32(92, ent->m_connectionCodes[0])
+            && writer->writeUtf8String(301, ent->m_connectionNames[0])
+            && writer->writeInt32(93, ent->m_connectionCodes[1])
+            && writer->writeUtf8String(302, ent->m_connectionNames[1])
+            && writer->writeInt16(72,
+                static_cast<std::int16_t>(ent->m_stretchPointCount));
+        for (const DRW_Coord& point : ent->m_stretchPoints) {
+            written = written && writer->writeDouble(1011, point.x)
+                && writer->writeDouble(1021, point.y);
+        }
+        written = written && writer->writeInt16(73,
+            static_cast<std::int16_t>(ent->m_handleReferenceCount));
+        for (std::size_t index = 0u;
+             index < ent->m_handleReferenceHandles.size() && written;
+             ++index) {
+            written = writer->writeString(331, toHexStr(
+                    remapObjectHandle(
+                        ent->m_handleReferenceHandles[index])))
+                && writer->writeInt16(74,
+                    static_cast<std::int16_t>(
+                        ent->m_handleReferenceIndexCounts[index]));
+            for (const std::int32_t value :
+                 ent->m_handleReferenceIndexes[index]) {
+                written = written && writer->writeInt32(94, value);
+            }
+        }
+        written = written && writer->writeInt16(75,
+            static_cast<std::int16_t>(ent->m_codeReferenceCount));
+        for (std::size_t index = 0u;
+             index < ent->m_codeReferenceCodes.size() && written; ++index) {
+            written = writer->writeInt32(95,
+                    ent->m_codeReferenceCodes[index])
+                && writer->writeInt16(76,
+                    static_cast<std::int16_t>(
+                        ent->m_codeReferenceIndexCounts[index]));
+            for (const std::int32_t value :
+                 ent->m_codeReferenceIndexes[index]) {
+                written = written && writer->writeInt32(94, value);
+            }
+        }
+        written = written
+            && writer->writeDouble(140, ent->m_actionOffsetX)
+            && writer->writeDouble(141, ent->m_actionOffsetY)
+            && writer->writeInt16(280, 1);
+    } else if (written && (kind == Kind::LookupAction)) {
+        written = writeActionPrefix()
+            && writer->writeString(100, "AcDbBlockLookupAction")
+            && writer->writeInt32(92, ent->m_lookupRowCount)
+            && writer->writeInt32(93, ent->m_lookupColumnCount)
+            && writer->writeUtf8String(301, "");
+        for (const UTF8STRING& expression : ent->m_lookupExpressions)
+            written = written && writer->writeUtf8String(302, expression);
+        for (std::size_t column = 0u;
+             column < ent->m_lookupConnectionCodes.size() && written;
+             ++column) {
+            const auto& codes = ent->m_lookupConnectionCodes[column];
+            const auto& names = ent->m_lookupConnectionNames[column];
+            written = writer->writeUtf8String(303, "")
+                && writer->writeInt32(94, codes[0])
+                && writer->writeInt32(95, codes[1])
+                && writer->writeInt32(96, codes[2])
+                && writer->writeInt16(282,
+                    static_cast<std::int16_t>(
+                        ent->m_lookupEntryFlags282[column] ? 1 : 0))
+                && writer->writeUtf8String(305, names[0])
+                && writer->writeInt16(281,
+                    static_cast<std::int16_t>(
+                        ent->m_lookupEntryFlags281[column] ? 1 : 0))
+                && writer->writeUtf8String(304, names[1]);
+        }
+        written = written
+            && writer->writeInt16(280,
+                static_cast<std::int16_t>(ent->m_lookupFlag280 ? 1 : 0));
+    } else if (written && (kind == Kind::FlipParameter
+                || kind == Kind::LinearParameter
+                || kind == Kind::HorizontalConstraintParameter
+                || kind == Kind::VerticalConstraintParameter)) {
+        written = writeTwoPointParameterPrefix();
+        written = written
+            && writer->writeInt16(177, ent->m_parameterBaseLocation);
+        if (written && (kind == Kind::FlipParameter)) {
+            written = writer->writeString(100, "AcDbBlockFlipParameter")
+                && writer->writeUtf8String(305, ent->m_flipCaption)
+                && writer->writeUtf8String(306, ent->m_flipDescription)
+                && writer->writeUtf8String(307, ent->m_flipBaseStateName)
+                && writer->writeUtf8String(308,
+                    ent->m_flipFlippedStateName)
+                && writeCoord(1012, ent->m_flipCaptionLocation)
+                && writer->writeInt32(96, ent->m_flipValue96)
+                && writer->writeUtf8String(309, ent->m_flipTooltip);
+        } else if (written && (kind == Kind::LinearParameter)) {
+            written = writer->writeString(100, "AcDbBlockLinearParameter")
+                && writer->writeUtf8String(305, ent->m_linearDistanceName)
+                && writer->writeUtf8String(
+                    306, ent->m_linearDistanceDescription)
+                && writer->writeDouble(140, ent->m_linearDistance)
+                && writer->writeUtf8String(
+                    307, ent->m_parameterValueDescription)
+                && writer->writeInt32(96, ent->m_linearValue96)
+                && writer->writeDouble(141, ent->m_linearValue141)
+                && writer->writeDouble(142, ent->m_linearValue142)
+                && writer->writeDouble(143, ent->m_linearValue143)
+                && writer->writeInt16(175,
+                    static_cast<std::int16_t>(
+                        ent->m_linearDeclaredValueCount));
+            for (const double value : ent->m_linearValues)
+                written = written && writer->writeDouble(144, value);
+        } else if (written && (kind == Kind::HorizontalConstraintParameter || kind == Kind::VerticalConstraintParameter)) {
+            written = writer->writeString(100,
+                    "AcDbBlockConstraintParameter")
+                && writer->writeString(330, toHexStr(
+                    remapObjectHandle(ent->m_constraintDependencyHandle)))
+                && writer->writeString(100,
+                    "AcDbBlockLinearConstraintParameter")
+                && writer->writeUtf8String(
+                    305, ent->m_constraintExpressionName)
+                && writer->writeUtf8String(
+                    306, ent->m_constraintExpressionDescription)
+                && writer->writeDouble(140, ent->m_constraintValue)
+                && writer->writeUtf8String(
+                    307, ent->m_parameterValueDescription)
+                && writer->writeInt32(96,
+                    ent->m_constraintValueSetFlags)
+                && writer->writeDouble(128, ent->m_constraintMinimum)
+                && writer->writeDouble(129, ent->m_constraintMaximum)
+                && writer->writeDouble(130, ent->m_constraintIncrement)
+                && writer->writeInt16(175,
+                    static_cast<std::int16_t>(
+                        ent->m_constraintDeclaredValueCount));
+            for (const double value : ent->m_constraintValues)
+                written = written && writer->writeDouble(131, value);
+            written = written && writer->writeString(100,
+                (kind == Kind::HorizontalConstraintParameter)
+                    ? "AcDbBlockHorizontalConstraintParameter"
+                    : "AcDbBlockVerticalConstraintParameter");
+        }
+    } else if (written && (kind == Kind::GripLocationComponent)) {
+        written = writer->writeString(100, "AcDbEvalExpr")
+            && writer->writeInt32(90,
+                static_cast<std::int32_t>(ent->m_nodeId))
+            // AC1024 DWG stores EvalExpr version 29/2, while the DXF
+            // representation uses the schema identifiers 33/29.
+            && writer->writeInt32(98, 33)
+            && writer->writeInt32(99, 29);
+        if (written && (ent->m_valueCode == 40)) {
+            written = writer->writeUtf8String(1, "")
+                && writer->writeInt16(70, ent->m_valueCode)
+                && writer->writeDouble(40, ent->m_valueDouble);
+        }
+        if (written) {
+            written = writer->writeString(100, gripSubclassName)
+                && writer->writeInt32(91, ent->m_gripType)
+                && writer->writeUtf8String(300, ent->m_gripExpr);
+        }
+    } else if (written && (kind == Kind::Grip && ent->m_recordName == "BLOCKVISIBILITYGRIP")) {
+        written = writeGripPrefix()
+            && writer->writeString(100, "AcDbBlockVisibilityGrip");
+    } else if (written && (kind == Kind::Grip && ent->m_recordName != "BLOCKVISIBILITYGRIP")) {
+        const char* gripSubclass = (ent->m_recordName == "BLOCKALIGNMENTGRIP")
+            ? "AcDbBlockAlignmentGrip"
+            : (ent->m_recordName == "BLOCKFLIPGRIP") ? "AcDbBlockFlipGrip" : "AcDbBlockLinearGrip";
+        written = writeGripPrefix()
+            && writer->writeString(100, gripSubclass)
+            && writer->writeDouble(140, ent->m_gripOrientation.x)
+            && writer->writeDouble(141, ent->m_gripOrientation.y)
+            && writer->writeDouble(142, ent->m_gripOrientation.z);
+        if (written && (ent->m_recordName == "BLOCKFLIPGRIP"))
+            written = writer->writeInt32(93, ent->m_gripCombinedState);
+    } else if (written && (kind == Kind::VisibilityParameter)) {
+        written = writeOnePointParameterPrefix()
+            && writer->writeInt32(93, ent->m_propertyInfoCount)
+            && writer->writeInt16(170,
+                static_cast<std::int16_t>(ent->m_propertyInfo1Count))
+            && writer->writeInt16(171,
+                static_cast<std::int16_t>(ent->m_propertyInfo2Count))
+            && writer->writeString(100,
+                "AcDbBlockVisibilityParameter")
+            && writer->writeInt16(281,
+                static_cast<std::int16_t>(ent->m_isInitialized ? 1 : 0))
+            && writer->writeUtf8String(301, ent->m_visibilityName)
+            && writer->writeUtf8String(302,
+                ent->m_visibilityDescription)
+            && writer->writeInt32(91,
+                static_cast<std::int32_t>(ent->m_unknownBool ? 1 : 0))
+            && writer->writeInt32(93, ent->m_blockCount);
+        for (const std::uint32_t handle : ent->m_blockHandles) {
+            written = written && writer->writeString(331, toHexStr(
+                remapObjectHandle(handle)));
+        }
+        written = written && writer->writeInt32(92, ent->m_stateCount);
+        for (std::size_t state = 0u;
+             state < ent->m_stateNames.size() && written; ++state) {
+            const auto& handles = ent->m_stateBlockHandles[state];
+            written = writer->writeUtf8String(303, ent->m_stateNames[state])
+                && writer->writeInt32(94,
+                    static_cast<std::int32_t>(handles.size()));
+            for (const std::uint32_t handle : handles) {
+                written = written && writer->writeString(332, toHexStr(
+                    remapObjectHandle(handle)));
+            }
+            written = written && writer->writeInt32(95,
+                static_cast<std::int32_t>(
+                    ent->m_stateParameterHandles[state].size()));
+            for (const std::uint32_t handle :
+                 ent->m_stateParameterHandles[state]) {
+                written = written && writer->writeString(333, toHexStr(
+                    remapObjectHandle(handle)));
+            }
+        }
+    }
+    return written;
+}
+}
+
 bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
     static constexpr char purgeRecordName[] =
         "ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION";
-    static constexpr char purgeSubclassName[] =
-        "AcDbDynamicBlockPurgePreventer";
     static constexpr char proxyNodeRecordName[] =
         "ACDB_DYNAMICBLOCKPROXYNODE";
     static constexpr char gripRecordName[] =
         "BLOCKGRIPLOCATIONCOMPONENT";
-    static constexpr char gripSubclassName[] = "AcDbBlockGripExpr";
     static constexpr char visibilityGripRecordName[] =
         "BLOCKVISIBILITYGRIP";
     static constexpr char parameterDependencyBodyRecordName[] =
@@ -1468,413 +1865,9 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
         && writer->writeString(5, toHexStr(emittedHandle))
         && writeTableEntryAppData(*ent)
         && writer->writeString(330, toHexStr(emittedOwner));
-    // All block element subclasses share this ordered DXF prefix. The
-    // schema identifiers are 33/29 even when the source DWG stores 29/2.
-    const auto writeBlockElementPrefix = [&]() {
-        return writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071);
-    };
-    const auto writeBlockParameterPrefix = [&]() {
-        return writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockParameter")
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
-            && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0));
-    };
-    const auto writeOnePointParameterPrefix = [&]() {
-        return writeBlockParameterPrefix()
-            && writer->writeString(100, "AcDbBlock1PtParameter")
-            && writer->writeDouble(1010, ent->m_defPoint.x)
-            && writer->writeDouble(1020, ent->m_defPoint.y)
-            && writer->writeDouble(1030, ent->m_defPoint.z);
-    };
-    const auto writeTwoPointParameterPrefix = [&]() {
-        bool result = writeBlockParameterPrefix()
-            && writer->writeString(100, "AcDbBlock2PtParameter")
-            && writer->writeDouble(1010, ent->m_firstPoint.x)
-            && writer->writeDouble(1020, ent->m_firstPoint.y)
-            && writer->writeDouble(1030, ent->m_firstPoint.z)
-            && writer->writeDouble(1011, ent->m_secondPoint.x)
-            && writer->writeDouble(1021, ent->m_secondPoint.y)
-            && writer->writeDouble(1031, ent->m_secondPoint.z)
-            && writer->writeInt16(170, 4);
-        for (const std::int32_t stateValue : ent->m_propertyStates)
-            result = result && writer->writeInt32(91, stateValue);
-        for (std::size_t property = 0u;
-             property < ent->m_twoPointPropertyCodes.size() && result;
-             ++property) {
-            const auto& codes = ent->m_twoPointPropertyCodes[property];
-            const auto& names = ent->m_twoPointPropertyNames[property];
-            const int countCode = 171 + static_cast<int>(property);
-            const int connectionCode = 92 + static_cast<int>(property);
-            const int connectionNameCode = 301 + static_cast<int>(property);
-            result = writer->writeInt16(countCode,
-                static_cast<std::int16_t>(codes.size()));
-            for (std::size_t index = 0u;
-                 index < codes.size() && result; ++index) {
-                result = writer->writeInt32(connectionCode, codes[index])
-                    && writer->writeUtf8String(
-                        connectionNameCode, names[index]);
-            }
-        }
-        return result;
-    };
-    const auto writeActionPrefix = [&]() {
-        bool prefixWritten = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockAction")
-            && writer->writeInt16(70,
-                static_cast<std::int16_t>(ent->m_actionCount));
-        for (const std::int32_t actionIndex : ent->m_actionIndexes)
-            prefixWritten = prefixWritten
-                && writer->writeInt32(91, actionIndex);
-        prefixWritten = prefixWritten
-            && writer->writeInt16(71,
-                static_cast<std::int16_t>(ent->m_dependencyCount));
-        for (const std::uint32_t handle : ent->m_dependencyHandles) {
-            prefixWritten = prefixWritten
-                && writer->writeString(330, toHexStr(
-                    remapObjectHandle(handle)));
-        }
-        return prefixWritten
-            && writer->writeDouble(1010, ent->m_displayLocation.x)
-            && writer->writeDouble(1020, ent->m_displayLocation.y)
-            && writer->writeDouble(1030, ent->m_displayLocation.z);
-    };
-    if (written && purgePreventer) {
-        written = writer->writeString(100, purgeSubclassName)
-            && writer->writeInt16(70,
-                static_cast<std::int16_t>(ent->m_purgeFlag));
-    } else if (written && parameterDependencyBody) {
-        written = writer->writeString(100, "AcDbAssocDependencyBody")
-            && writer->writeInt32(90, ent->m_adbVersion)
-            && writer->writeString(100,
-                "AcDbImpAssocDimDependencyBodyBase")
-            && writer->writeInt32(90, ent->m_dimensionBaseVersion)
-            && writer->writeUtf8String(1, ent->m_dependencyName)
-            && writer->writeString(100,
-                "AcDbBlockParameterDependencyBody")
-            && writer->writeInt32(90, ent->m_classVersion);
-    } else if (written && proxyNode) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29);
-    } else if (written && basePointParameter) {
-        written = writeOnePointParameterPrefix()
-            && writer->writeInt32(93, ent->m_parameterValue93)
-            && writer->writeInt16(170, ent->m_parameterValue170)
-            && writer->writeInt16(171, ent->m_parameterValue171)
-            && writer->writeString(100,
-                "AcDbBlockBasepointParameter")
-            && writer->writeDouble(1011, ent->m_point.x)
-            && writer->writeDouble(1021, ent->m_point.y)
-            && writer->writeDouble(1031, ent->m_point.z)
-            && writer->writeDouble(1012, ent->m_basePoint.x)
-            && writer->writeDouble(1022, ent->m_basePoint.y)
-            && writer->writeDouble(1032, ent->m_basePoint.z);
-    } else if (written && alignmentParameter) {
-        written = writeTwoPointParameterPrefix();
-        written = written
-            && writer->writeInt16(177, ent->m_parameterBaseLocation)
-            && writer->writeString(100,
-                "AcDbBlockAlignmentParameter")
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(
-                    ent->m_alignPerpendicular ? 1 : 0));
-    } else if (written && flipAction) {
-        written = writeActionPrefix()
-            && writer->writeString(100, "AcDbBlockFlipAction");
-        for (std::size_t index = 0u;
-             index < ent->m_connectionCodes.size() && written; ++index) {
-            written = writer->writeInt32(
-                92 + static_cast<int>(index), ent->m_connectionCodes[index]);
-        }
-        for (std::size_t index = 0u;
-             index < ent->m_connectionNames.size() && written; ++index) {
-            written = writer->writeUtf8String(
-                301 + static_cast<int>(index), ent->m_connectionNames[index]);
-        }
-    } else if (written && moveAction) {
-        written = writeActionPrefix()
-            && writer->writeString(100, "AcDbBlockMoveAction")
-            && writer->writeInt32(92, ent->m_connectionCodes[0])
-            && writer->writeUtf8String(301, ent->m_connectionNames[0])
-            && writer->writeInt32(93, ent->m_connectionCodes[1])
-            && writer->writeUtf8String(302, ent->m_connectionNames[1])
-            && writer->writeDouble(140, ent->m_actionOffsetX)
-            && writer->writeDouble(141, ent->m_actionOffsetY)
-            // LibreDWG's DXF schema emits the fixed Action XY type here.
-            && writer->writeInt16(280, 1);
-    } else if (written && scaleAction) {
-        written = writeActionPrefix()
-            && writer->writeString(100, "AcDbBlockActionWithBasePt")
-            && writer->writeInt32(92, ent->m_baseConnectionCodes[0])
-            && writer->writeInt32(93, ent->m_baseConnectionCodes[1])
-            && writer->writeUtf8String(301,
-                ent->m_baseConnectionNames[0])
-            && writer->writeUtf8String(302,
-                ent->m_baseConnectionNames[1])
-            && writer->writeDouble(1011, ent->m_scaleOffset.x)
-            && writer->writeDouble(1021, ent->m_scaleOffset.y)
-            && writer->writeDouble(1031, ent->m_scaleOffset.z)
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_scaleDependent ? 1 : 0))
-            && writer->writeDouble(1012, ent->m_scaleBasePoint.x)
-            && writer->writeDouble(1022, ent->m_scaleBasePoint.y)
-            && writer->writeDouble(1032, ent->m_scaleBasePoint.z)
-            && writer->writeString(100, "AcDbBlockScaleAction")
-            && writer->writeInt32(94, ent->m_scaleConnectionCodes[0])
-            && writer->writeInt32(95, ent->m_scaleConnectionCodes[1])
-            && writer->writeInt32(96, ent->m_scaleConnectionCodes[2])
-            && writer->writeUtf8String(303,
-                ent->m_scaleConnectionNames[0])
-            && writer->writeUtf8String(304,
-                ent->m_scaleConnectionNames[1])
-            && writer->writeUtf8String(305,
-                ent->m_scaleConnectionNames[2]);
-    } else if (written && stretchAction) {
-        written = writeActionPrefix()
-            && writer->writeString(100, "AcDbBlockStretchAction")
-            && writer->writeInt32(92, ent->m_connectionCodes[0])
-            && writer->writeUtf8String(301, ent->m_connectionNames[0])
-            && writer->writeInt32(93, ent->m_connectionCodes[1])
-            && writer->writeUtf8String(302, ent->m_connectionNames[1])
-            && writer->writeInt16(72,
-                static_cast<std::int16_t>(ent->m_stretchPointCount));
-        for (const DRW_Coord& point : ent->m_stretchPoints) {
-            written = written && writer->writeDouble(1011, point.x)
-                && writer->writeDouble(1021, point.y);
-        }
-        written = written && writer->writeInt16(73,
-            static_cast<std::int16_t>(ent->m_handleReferenceCount));
-        for (std::size_t index = 0u;
-             index < ent->m_handleReferenceHandles.size() && written;
-             ++index) {
-            written = writer->writeString(331, toHexStr(
-                    remapObjectHandle(
-                        ent->m_handleReferenceHandles[index])))
-                && writer->writeInt16(74,
-                    static_cast<std::int16_t>(
-                        ent->m_handleReferenceIndexCounts[index]));
-            for (const std::int32_t value :
-                 ent->m_handleReferenceIndexes[index]) {
-                written = written && writer->writeInt32(94, value);
-            }
-        }
-        written = written && writer->writeInt16(75,
-            static_cast<std::int16_t>(ent->m_codeReferenceCount));
-        for (std::size_t index = 0u;
-             index < ent->m_codeReferenceCodes.size() && written; ++index) {
-            written = writer->writeInt32(95,
-                    ent->m_codeReferenceCodes[index])
-                && writer->writeInt16(76,
-                    static_cast<std::int16_t>(
-                        ent->m_codeReferenceIndexCounts[index]));
-            for (const std::int32_t value :
-                 ent->m_codeReferenceIndexes[index]) {
-                written = written && writer->writeInt32(94, value);
-            }
-        }
-        written = written
-            && writer->writeDouble(140, ent->m_actionOffsetX)
-            && writer->writeDouble(141, ent->m_actionOffsetY)
-            && writer->writeInt16(280, 1);
-    } else if (written && lookupAction) {
-        written = writeActionPrefix()
-            && writer->writeString(100, "AcDbBlockLookupAction")
-            && writer->writeInt32(92, ent->m_lookupRowCount)
-            && writer->writeInt32(93, ent->m_lookupColumnCount)
-            && writer->writeUtf8String(301, "");
-        for (const UTF8STRING& expression : ent->m_lookupExpressions)
-            written = written && writer->writeUtf8String(302, expression);
-        for (std::size_t column = 0u;
-             column < ent->m_lookupConnectionCodes.size() && written;
-             ++column) {
-            const auto& codes = ent->m_lookupConnectionCodes[column];
-            const auto& names = ent->m_lookupConnectionNames[column];
-            written = writer->writeUtf8String(303, "")
-                && writer->writeInt32(94, codes[0])
-                && writer->writeInt32(95, codes[1])
-                && writer->writeInt32(96, codes[2])
-                && writer->writeInt16(282,
-                    static_cast<std::int16_t>(
-                        ent->m_lookupEntryFlags282[column] ? 1 : 0))
-                && writer->writeUtf8String(305, names[0])
-                && writer->writeInt16(281,
-                    static_cast<std::int16_t>(
-                        ent->m_lookupEntryFlags281[column] ? 1 : 0))
-                && writer->writeUtf8String(304, names[1]);
-        }
-        written = written
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_lookupFlag280 ? 1 : 0));
-    } else if (written && twoPointParameter) {
-        written = writeTwoPointParameterPrefix();
-        written = written
-            && writer->writeInt16(177, ent->m_parameterBaseLocation);
-        if (written && flipParameter) {
-            written = writer->writeString(100, "AcDbBlockFlipParameter")
-                && writer->writeUtf8String(305, ent->m_flipCaption)
-                && writer->writeUtf8String(306, ent->m_flipDescription)
-                && writer->writeUtf8String(307, ent->m_flipBaseStateName)
-                && writer->writeUtf8String(308,
-                    ent->m_flipFlippedStateName)
-                && writer->writeDouble(1012,
-                    ent->m_flipCaptionLocation.x)
-                && writer->writeDouble(1022,
-                    ent->m_flipCaptionLocation.y)
-                && writer->writeDouble(1032,
-                    ent->m_flipCaptionLocation.z)
-                && writer->writeInt32(96, ent->m_flipValue96)
-                && writer->writeUtf8String(309, ent->m_flipTooltip);
-        } else if (written && linearParameter) {
-            written = writer->writeString(100, "AcDbBlockLinearParameter")
-                && writer->writeUtf8String(305, ent->m_linearDistanceName)
-                && writer->writeUtf8String(
-                    306, ent->m_linearDistanceDescription)
-                && writer->writeDouble(140, ent->m_linearDistance)
-                && writer->writeUtf8String(
-                    307, ent->m_parameterValueDescription)
-                && writer->writeInt32(96, ent->m_linearValue96)
-                && writer->writeDouble(141, ent->m_linearValue141)
-                && writer->writeDouble(142, ent->m_linearValue142)
-                && writer->writeDouble(143, ent->m_linearValue143)
-                && writer->writeInt16(175,
-                    static_cast<std::int16_t>(
-                        ent->m_linearDeclaredValueCount));
-            for (const double value : ent->m_linearValues)
-                written = written && writer->writeDouble(144, value);
-        } else if (written && constraintParameter) {
-            written = writer->writeString(100,
-                    "AcDbBlockConstraintParameter")
-                && writer->writeString(330, toHexStr(
-                    remapObjectHandle(ent->m_constraintDependencyHandle)))
-                && writer->writeString(100,
-                    "AcDbBlockLinearConstraintParameter")
-                && writer->writeUtf8String(
-                    305, ent->m_constraintExpressionName)
-                && writer->writeUtf8String(
-                    306, ent->m_constraintExpressionDescription)
-                && writer->writeDouble(140, ent->m_constraintValue)
-                && writer->writeUtf8String(
-                    307, ent->m_parameterValueDescription)
-                && writer->writeInt32(96,
-                    ent->m_constraintValueSetFlags)
-                && writer->writeDouble(128, ent->m_constraintMinimum)
-                && writer->writeDouble(129, ent->m_constraintMaximum)
-                && writer->writeDouble(130, ent->m_constraintIncrement)
-                && writer->writeInt16(175,
-                    static_cast<std::int16_t>(
-                        ent->m_constraintDeclaredValueCount));
-            for (const double value : ent->m_constraintValues)
-                written = written && writer->writeDouble(131, value);
-            written = written && writer->writeString(100,
-                horizontalConstraintParameter
-                    ? "AcDbBlockHorizontalConstraintParameter"
-                    : "AcDbBlockVerticalConstraintParameter");
-        }
-    } else if (written && gripLocation) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            // AC1024 DWG stores EvalExpr version 29/2, while the DXF
-            // representation uses the schema identifiers 33/29.
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29);
-        if (written && gripLocationDoubleValue) {
-            written = writer->writeUtf8String(1, "")
-                && writer->writeInt16(70, ent->m_valueCode)
-                && writer->writeDouble(40, ent->m_valueDouble);
-        }
-        if (written) {
-            written = writer->writeString(100, gripSubclassName)
-                && writer->writeInt32(91, ent->m_gripType)
-                && writer->writeUtf8String(300, ent->m_gripExpr);
-        }
-    } else if (written && visibilityGrip) {
-        written = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockGrip")
-            && writer->writeInt32(91, ent->m_gripValue91)
-            && writer->writeInt32(92, ent->m_gripValue92)
-            && writer->writeDouble(1010, ent->m_gripLocation.x)
-            && writer->writeDouble(1020, ent->m_gripLocation.y)
-            && writer->writeDouble(1030, ent->m_gripLocation.z)
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_gripValue280 ? 1 : 0))
-            && writer->writeInt32(93, ent->m_gripValue93)
-            && writer->writeString(100, "AcDbBlockVisibilityGrip");
-    } else if (written && orientedGrip) {
-        const char* gripSubclass = isAlignmentGrip
-            ? "AcDbBlockAlignmentGrip"
-            : isFlipGrip ? "AcDbBlockFlipGrip" : "AcDbBlockLinearGrip";
-        written = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockGrip")
-            && writer->writeInt32(91, ent->m_gripValue91)
-            && writer->writeInt32(92, ent->m_gripValue92)
-            && writer->writeDouble(1010, ent->m_gripLocation.x)
-            && writer->writeDouble(1020, ent->m_gripLocation.y)
-            && writer->writeDouble(1030, ent->m_gripLocation.z)
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_gripValue280 ? 1 : 0))
-            && writer->writeInt32(93, ent->m_gripValue93)
-            && writer->writeString(100, gripSubclass)
-            && writer->writeDouble(140, ent->m_gripOrientation.x)
-            && writer->writeDouble(141, ent->m_gripOrientation.y)
-            && writer->writeDouble(142, ent->m_gripOrientation.z);
-        if (written && isFlipGrip)
-            written = writer->writeInt32(93, ent->m_gripCombinedState);
-    } else if (written && visibilityParameter) {
-        written = writeOnePointParameterPrefix()
-            && writer->writeInt32(93, ent->m_propertyInfoCount)
-            && writer->writeInt16(170,
-                static_cast<std::int16_t>(ent->m_propertyInfo1Count))
-            && writer->writeInt16(171,
-                static_cast<std::int16_t>(ent->m_propertyInfo2Count))
-            && writer->writeString(100,
-                "AcDbBlockVisibilityParameter")
-            && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_isInitialized ? 1 : 0))
-            && writer->writeUtf8String(301, ent->m_visibilityName)
-            && writer->writeUtf8String(302,
-                ent->m_visibilityDescription)
-            && writer->writeInt32(91,
-                static_cast<std::int32_t>(ent->m_unknownBool ? 1 : 0))
-            && writer->writeInt32(93, ent->m_blockCount);
-        for (const std::uint32_t handle : ent->m_blockHandles) {
-            written = written && writer->writeString(331, toHexStr(
-                remapObjectHandle(handle)));
-        }
-        written = written && writer->writeInt32(92, ent->m_stateCount);
-        for (std::size_t state = 0u;
-             state < ent->m_stateNames.size() && written; ++state) {
-            const auto& handles = ent->m_stateBlockHandles[state];
-            written = writer->writeUtf8String(303, ent->m_stateNames[state])
-                && writer->writeInt32(94,
-                    static_cast<std::int32_t>(handles.size()));
-            for (const std::uint32_t handle : handles) {
-                written = written && writer->writeString(332, toHexStr(
-                    remapObjectHandle(handle)));
-            }
-            written = written && writer->writeInt32(95,
-                static_cast<std::int32_t>(
-                    ent->m_stateParameterHandles[state].size()));
-            for (const std::uint32_t handle :
-                 ent->m_stateParameterHandles[state]) {
-                written = written && writer->writeString(333, toHexStr(
-                    remapObjectHandle(handle)));
-            }
-        }
-    }
+    written = written && emitValidatedDynamicBlockBody(
+        writer.get(), ent, [this](std::uint32_t h) { return remapObjectHandle(h); },
+        [this](std::uint32_t h) { return toHexStr(h); });
     if (written && !ent->extData.empty())
         written = writeExtData(ent->extData);
     if (!written || writer->hasWriteError() || !preflightDxfWrite()
