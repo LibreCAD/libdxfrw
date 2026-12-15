@@ -976,6 +976,38 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     return inserted;
   };
 
+  // Decode members independently so later valid records are still published.
+  const auto readTableMembers = [&](const DRW_ObjControl &control,
+                                    const DwgTableDescriptor &descriptor,
+                                    auto &map, auto recordType,
+                                    const char *name, const char *handleLog,
+                                    const char *missingLog, const char *failedLog) {
+    bool ok = true;
+    for (const auto handle : control.handlesList) {
+      auto member = ObjectMap.find(handle);
+      if (member == ObjectMap.end()) {
+        DRW_DBG(missingLog);
+        continue;
+      }
+      const objHandle object = member->second;
+      eraseObject(member);
+      DRW_DBG(handleLog);
+      DRW_DBGH(object.handle);
+      DRW_DBG(" ");
+      DRW_DBG(object.loc);
+      DRW_DBG("\n");
+      using Record = typename decltype(recordType)::element_type;
+      auto record = std::make_unique<Record>();
+      if (parseTableRecord(object, descriptor, record))
+        insertTableRecord(map, std::move(record), name, object.handle,
+                          descriptor.recordType);
+      else {
+        ok = false;
+        DRW_DBG(failedLog);
+      }
+    }
+    return ok;
+  };
   // parse linetypes, start with linetype Control
   auto mit = ObjectMap.find(hdr.linetypeCtrl);
   if (mit == ObjectMap.end()) {
@@ -1283,30 +1315,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     if (ret)
       ret = ret2;
-    for (auto it = styControl.handlesList.begin();
-         it != styControl.handlesList.end(); ++it) {
-      mit = ObjectMap.find(*it);
-      if (mit == ObjectMap.end()) {
-        DRW_DBG("\nWARNING: Style not found (handle skipped)\n");
-      } else {
-        oc = mit->second;
-        eraseObject(mit);
-        DRW_DBG("Style Handle= ");
-        DRW_DBGH(oc.handle);
-        DRW_DBG(" ");
-        DRW_DBG(oc.loc);
-        DRW_DBG("\n");
-        auto sty = std::make_unique<DRW_Textstyle>();
-        ret2 = parseTableRecord(oc, kStyleTable, sty);
-        ret = ret && ret2;
-        if (ret2) {
-          insertTableRecord(stylemap, std::move(sty), "text style", oc.handle,
-                            kStyleTable.recordType);
-        } else {
-          DRW_DBG("\nWARNING: Style record parseDwg failed (handle skipped)\n");
-        }
-      }
-    }
+    if (!readTableMembers(styControl, kStyleTable, stylemap,
+                          std::unique_ptr<DRW_Textstyle> {}, "text style",
+                          "Style Handle= ",
+                          "\nWARNING: Style not found (handle skipped)\n",
+                          "\nWARNING: Style record parseDwg failed (handle skipped)\n"))
+      ret = false;
   }
 
   if (!ret)
@@ -1397,30 +1411,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     if (ret)
       ret = ret2;
-    for (auto it = vportControl.handlesList.begin();
-         it != vportControl.handlesList.end(); ++it) {
-      mit = ObjectMap.find(*it);
-      if (mit == ObjectMap.end()) {
-        DRW_DBG("\nWARNING: vport not found (handle skipped)\n");
-      } else {
-        oc = mit->second;
-        eraseObject(mit);
-        DRW_DBG("Vport Handle= ");
-        DRW_DBGH(oc.handle);
-        DRW_DBG(" ");
-        DRW_DBG(oc.loc);
-        DRW_DBG("\n");
-        auto vp = std::make_unique<DRW_Vport>();
-        ret2 = parseTableRecord(oc, kVPortTable, vp);
-        ret = ret && ret2;
-        if (ret2) {
-          insertTableRecord(vportmap, std::move(vp), "viewport", oc.handle,
-                            kVPortTable.recordType);
-        } else {
-          DRW_DBG("\nWARNING: Vport record parseDwg failed (handle skipped)\n");
-        }
-      }
-    }
+    if (!readTableMembers(vportControl, kVPortTable, vportmap,
+                          std::unique_ptr<DRW_Vport> {}, "viewport",
+                          "Vport Handle= ",
+                          "\nWARNING: vport not found (handle skipped)\n",
+                          "\nWARNING: Vport record parseDwg failed (handle skipped)\n"))
+      ret = false;
   }
 
   if (!ret)
@@ -1594,32 +1590,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       DRW_DBG("\nWARNING: View control parse failed\n");
       ret = false;
     } else {
-      // per-record loop — populate viewmap so libdwgr.cpp processDwg
-      // fires intfa.addView for each named view
-      for (auto it = viewControl.handlesList.begin();
-           it != viewControl.handlesList.end(); ++it) {
-        mit = ObjectMap.find(*it);
-        if (mit == ObjectMap.end()) {
-          DRW_DBG("\nWARNING: View record not found (handle skipped)\n");
-        } else {
-          oc = mit->second;
-          eraseObject(mit);
-          DRW_DBG("View Handle= ");
-          DRW_DBGH(oc.handle);
-          DRW_DBG(" ");
-          DRW_DBG(oc.loc);
-          DRW_DBG("\n");
-          auto vw = std::make_unique<DRW_View>();
-          if (!parseTableRecord(oc, kViewTable, vw)) {
-            ret = false;
-            DRW_DBG(
-                "\nWARNING: View record parseDwg failed (handle skipped)\n");
-          } else {
-            insertTableRecord(viewmap, std::move(vw), "view", oc.handle,
-                              kViewTable.recordType);
-          }
-        }
-      }
+      if (!readTableMembers(viewControl, kViewTable, viewmap,
+                            std::unique_ptr<DRW_View> {}, "view",
+                            "View Handle= ",
+                            "\nWARNING: View record not found (handle skipped)\n",
+                            "\nWARNING: View record parseDwg failed (handle skipped)\n"))
+        ret = false;
     }
   }
 
@@ -1649,31 +1625,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       DRW_DBG("\nWARNING: Ucs control parse failed\n");
       ret = false;
     } else {
-      // per-record loop — populate ucsmap so libdwgr.cpp processDwg
-      // fires intfa.addUCS for each named UCS
-      for (auto it = ucsControl.handlesList.begin();
-           it != ucsControl.handlesList.end(); ++it) {
-        mit = ObjectMap.find(*it);
-        if (mit == ObjectMap.end()) {
-          DRW_DBG("\nWARNING: Ucs record not found (handle skipped)\n");
-        } else {
-          oc = mit->second;
-          eraseObject(mit);
-          DRW_DBG("Ucs Handle= ");
-          DRW_DBGH(oc.handle);
-          DRW_DBG(" ");
-          DRW_DBG(oc.loc);
-          DRW_DBG("\n");
-          auto u = std::make_unique<DRW_UCS>();
-          if (!parseTableRecord(oc, kUcsTable, u)) {
-            ret = false;
-            DRW_DBG("\nWARNING: Ucs record parseDwg failed (handle skipped)\n");
-          } else {
-            insertTableRecord(ucsmap, std::move(u), "UCS", oc.handle,
-                              kUcsTable.recordType);
-          }
-        }
-      }
+      if (!readTableMembers(ucsControl, kUcsTable, ucsmap,
+                            std::unique_ptr<DRW_UCS> {}, "UCS",
+                            "Ucs Handle= ",
+                            "\nWARNING: Ucs record not found (handle skipped)\n",
+                            "\nWARNING: Ucs record parseDwg failed (handle skipped)\n"))
+        ret = false;
     }
   }
 
