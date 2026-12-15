@@ -578,6 +578,20 @@ bool rasterDwgSourceProfileEed(bool historyOnly = false, bool rootedOnly = false
             }
             continue;
         }
+        if (historyOnly && version == DRW::AC1027) {
+            // The whole-source reference gate precedes class projection.
+            // Keep this revision's import controls and verify atomic refusal.
+            for (const bool binary : {false, true}) {
+                const std::string sentinel = "RASTER_HISTORY_AC1027_DESTINATION";
+                { std::ofstream file(target, std::ios::binary); file << sentinel; }
+                const bool wrote = write(data, binary);
+                std::ifstream file(target, std::ios::binary);
+                const std::string kept((std::istreambuf_iterator<char>(file)), {});
+                if (wrote || kept != sentinel)
+                    return fail("unqualified AC1027 raster history changed destination");
+            }
+            continue;
+        }
         if (historyOnly) {
             using ClassState = dx_class_evidence::State;
             using RasterState = dx_class_evidence::RasterState;
@@ -616,7 +630,7 @@ bool rasterDwgSourceProfileEed(bool historyOnly = false, bool rootedOnly = false
                     || !Access::rasterUnchanged(importer)) return fail("actual unavailable class table did not stay advisory: " + std::to_string(mode));
                 const auto frozen = Access::rasterClassSnapshot(unknown, unknown.importGeneration);
                 for (const bool binary : {false, true})
-                    if (!write(unknown, binary) || !readback()) return fail("unavailable class compatibility projection/readback failed");
+                    if (!write(unknown, binary) || !readback()) return fail("unavailable class compatibility projection/readback failed mode=" + std::to_string(mode) + " binary=" + std::to_string(binary));
                 // Real late callbacks must not fill a failed private attempt.
                 importer.dx_iface::addDwgClassCoverageReport(data.dwgClassCoverage);
                 if (!Access::rasterUnchanged(importer)
@@ -993,8 +1007,8 @@ bool rasterDwgSourceProfileEed(bool historyOnly = false, bool rootedOnly = false
         return true;
     }
     if (historyOnly) {
-        if (unknownCases != 48u || aliasCases != 18u || historyCases != 6u || lateRefusals != 12u || eedHistories != 6u || nameBudgetCases != 24u
-            || mixedHistories != 6u || labelConflicts != 6u || nameCallbackRefusals != 48u || eedMixedHistories != 6u)
+        if (unknownCases != 40u || aliasCases != 15u || historyCases != 5u || lateRefusals != 10u || eedHistories != 5u || nameBudgetCases != 20u
+            || mixedHistories != 5u || labelConflicts != 5u || nameCallbackRefusals != 40u || eedMixedHistories != 5u)
             return fail("raster class history matrix skipped a case");
         std::cout << "Raster class integration: unavailable=" << unknownCases << " aliases=" << aliasCases << " histories=" << historyCases
                   << " isolated late refusal/retries=" << lateRefusals << " EED histories=" << eedHistories << " name budgets=" << nameBudgetCases

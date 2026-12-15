@@ -568,15 +568,12 @@ void testDirectSurfaceSubtypeRuntimeAdmission(TestContext& t) {
                 DxfClassifierProfile::StandaloneSafe);
             const std::string expectedRecord =
                 std::string("0:") + surfaceCase.recordName;
-            const std::string expectedHandle =
-                std::string("5:") + [&]() {
-                    std::ostringstream value;
-                    value << std::uppercase << std::hex << exact->handle;
-                    return value.str();
-                }();
+            // A standalone writer mints its first output handle at 0x30;
+            // the record scope restores the caller's source handle on exit.
+            const std::string expectedHandle = "5:30";
             const std::string expectedSubtype =
                 std::string("100:") + surfaceCase.subtypeMarker;
-            t.expect(written && ended
+            t.expect(written && ended && exact->handle != 0u
                          && std::find(tags.begin(), tags.end(), expectedRecord)
                                 != tags.end()
                          && std::find(tags.begin(), tags.end(), expectedHandle)

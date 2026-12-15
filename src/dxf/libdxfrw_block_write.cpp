@@ -637,9 +637,7 @@ bool dxfRW::writeLine(DRW_Line *ent) {
             || type == typeid(DRW_RText) || type == typeid(DRW_ArcAlignedText))
             return writeText(static_cast<DRW_Text*>(ent));
         if (type == typeid(DRW_Wipeout))
-            return ent->eType == DRW::WIPEOUT
-                ? writeWipeout(static_cast<DRW_Wipeout*>(ent))
-                : rejectDxfWriteWithReason("LINE", "runtime type and entity tag disagree");
+            return rejectDxfWriteWithReason("LINE", "WIPEOUT requires the WIPEOUT entry point");
         // IMAGE requires a separately supplied definition/name; the LINE
         // entry point cannot infer it without losing its image association.
         if (type == typeid(DRW_Image)) {

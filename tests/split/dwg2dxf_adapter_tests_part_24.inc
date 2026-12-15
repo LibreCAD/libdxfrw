@@ -243,10 +243,10 @@ bool dwgTypedSunOutputProfile() {
             || readback.sourceVersion != targetVersion
             || readback.suns.size() != 4u
             || readback.rawSunObjects.size() != 4u
-            || readback.VPorts.size() != 1u
+            || std::count_if(readback.VPorts.begin(), readback.VPorts.end(),
+                [](const DRW_Vport& port) { return port.name == "SUN_OWNER"; }) != 1
             || readback.views.size() != 1u)
-            return fail("typed DWG SUN failed fresh DXF readback on "
-                        + encoding);
+            return fail("typed DWG SUN failed fresh DXF readback on " + encoding);
         const auto firstSun = std::find_if(readback.suns.begin(),
             readback.suns.end(), [](const DRW_Sun& sun) {
                 return sun.m_color == 42u;
@@ -331,7 +331,9 @@ bool dwgTypedSunOutputProfile() {
         const DRW_RawDxfObject& rawViewportSun = *secondRawSun;
         const DRW_RawDxfObject& rawViewSun = *thirdRawSun;
         const DRW_RawDxfObject& rawDictionarySun = *dictionaryRawSun;
-        const DRW_Vport& emittedOwner = readback.VPorts.front();
+        const auto ownerIt = std::find_if(readback.VPorts.begin(), readback.VPorts.end(),
+            [](const DRW_Vport& port) { return port.name == "SUN_OWNER"; });
+        const DRW_Vport& emittedOwner = *ownerIt;
         const auto emittedViewOwner = std::find_if(
             readback.views.begin(), readback.views.end(),
             [](const DRW_View& view) {

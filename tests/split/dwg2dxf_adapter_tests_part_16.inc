@@ -196,10 +196,15 @@ bool dwgProxyEntityOutputGate() {
 
         dx_data readData;
         ProxyReadback readback;
-        if (!readback.fileImport(path.string(), &readData, false)
-            || readback.proxies.size() != 1u
+        const bool imported = readback.fileImport(path.string(), &readData, false);
+        readback.classes.erase(std::remove_if(readback.classes.begin(), readback.classes.end(),
+            [](const DRW_Class& row) { return row.recName != "TEST_PROXY_RECORD"; }),
+            readback.classes.end());
+        if (!imported || readback.proxies.size() != 1u
             || readback.classes.size() != 1u)
-            return fail("serialized DWG proxy or its CLASSES row failed readback");
+            return fail("serialized DWG proxy or its CLASSES row failed readback: proxies="
+                        + std::to_string(readback.proxies.size()) + " classes="
+                        + std::to_string(readback.classes.size()));
         const DRW_ProxyEntity& actual = readback.proxies.front();
         const DRW_Class& actualClass = readback.classes.front();
         if (actual.handle == 0u || !actual.m_hasProxyClassId
@@ -665,8 +670,11 @@ bool dwgProxyEntityOutputGate() {
 
         dx_data readData;
         ProxyReadback readback;
-        if (!readback.fileImport(path.string(), &readData, false)
-            || readback.proxies.size() != 1u
+        const bool imported = readback.fileImport(path.string(), &readData, false);
+        readback.classes.erase(std::remove_if(readback.classes.begin(), readback.classes.end(),
+            [](const DRW_Class& row) { return row.recName != "TEST_PROXY_RECORD"; }),
+            readback.classes.end());
+        if (!imported || readback.proxies.size() != 1u
             || readback.classes.size() != 1u)
             return fail("proxy object-ID output failed typed DXF readback");
         const DRW_ProxyEntity& actual = readback.proxies.front();

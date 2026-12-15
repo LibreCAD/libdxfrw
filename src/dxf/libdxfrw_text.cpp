@@ -1798,6 +1798,10 @@ DRW_ImageDef* dxfRW::writeImage(
 DRW_ImageDef* dxfRW::writeImageRecord(
         DRW_Image *ent, std::string name,
         DRW_ImageDef *plannedDefinition) {
+    if (dynamic_cast<DRW_Wipeout*>(ent) != nullptr) {
+        rejectDxfWriteWithReason("IMAGE", "WIPEOUT requires the WIPEOUT entry point");
+        return nullptr;
+    }
     if (version <= DRW::AC1009) {
         rejectUnsupportedDxfWrite("IMAGE");
         return nullptr; // IMAGE is not available in ACAD R12 / earlier.

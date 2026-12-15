@@ -648,9 +648,16 @@ bool classicPointCloudGraphOutputControls(
             } ac1032ClassicCleanup{ac1032SourcePath, ac1032OutputPath};
             dx_data ac1032AuthoredData;
             ac1032AuthoredData.hasNamedObjectDictionary = true;
-            ac1032AuthoredData.namedObjectDictionary =
-                classicGraphReadback.namedObjectDictionary;
-            ac1032AuthoredData.dictionaries = classicGraphReadback.dictionaries;
+            ac1032AuthoredData.namedObjectDictionary.handle =
+                classicGraphReadback.namedObjectDictionary.handle;
+            ac1032AuthoredData.namedObjectDictionary.hardOwner =
+                classicGraphReadback.namedObjectDictionary.hardOwner;
+            for (const auto& entry : classicGraphReadback.namedObjectDictionary.m_entries)
+                if (entry.m_name == "LOCAL_CLASSIC_POINTCLOUD_ROOT")
+                    ac1032AuthoredData.namedObjectDictionary.m_entries.push_back(entry);
+            for (const auto& dictionary : classicGraphReadback.dictionaries)
+                if (dictionary.handle == 0xB600u)
+                    ac1032AuthoredData.dictionaries.push_back(dictionary);
             dx_iface ac1032Author;
             ac1032Author.cData = &ac1032AuthoredData;
             ac1032Author.currentBlock = ac1032AuthoredData.mBlock;
@@ -1447,6 +1454,41 @@ bool pointCloudAndNavisworksAdapterTransport() {
             if (bytes != sentinel)
                 return fail("unsupported point-cloud target changed the destination");
         }
+        // POINTCLOUDEX requires a closed definition/reactor graph even
+        // for authored data. Supply the same bounded roles as the graph
+        // control below before testing individual invalid references.
+        data.hasNamedObjectDictionary = true;
+        data.namedObjectDictionary.handle = 0xA600u;
+        data.namedObjectDictionary.hardOwner = 1;
+        data.namedObjectDictionary.m_entries.push_back(
+            {"ACAD_POINTCLOUD_EX_DICT", 0xA601u,
+             DRW_Dictionary::Entry::DxfHandleCode::SoftOwner});
+        DRW_Dictionary cloudDictionary;
+        cloudDictionary.handle = 0xA601u;
+        cloudDictionary.parentHandle = 0xA600u;
+        cloudDictionary.hardOwner = 1;
+        cloudDictionary.m_entries.push_back(
+            {"LOCAL_POINTCLOUD_DEF", 0xA602u,
+             DRW_Dictionary::Entry::DxfHandleCode::HardOwner});
+        data.dictionaries.push_back(cloudDictionary);
+        DRW_PointCloudDef definition;
+        definition.m_kind = DRW_PointCloudDef::DefinitionEx;
+        definition.handle = 0xA602u;
+        definition.parentHandle = 0xA601u;
+        definition.m_classVersion = 7;
+        definition.m_sourceFilename = "local-point-cloud.rcs";
+        definition.reactorHandles = {0xA604u};
+        definition.setDwgCommonObjectState(1, 0u, false);
+        adapter.addPointCloudDef(definition);
+        DRW_PointCloudDef reactor;
+        reactor.m_kind = DRW_PointCloudDef::ReactorEx;
+        reactor.handle = 0xA604u;
+        reactor.parentHandle = 0xA603u;
+        reactor.m_classVersion = 7;
+        adapter.addPointCloudDef(reactor);
+        retainedCloudEx->handle = 0xA603u;
+        retainedCloudEx->definitionHandle = definition.handle;
+        retainedCloudEx->reactorHandle = reactor.handle;
         const auto refuseUnqualifiedReference = [&](const char* label) {
             if (adapter.fileExport(path.string(), DRW::AC1027, binary,
                                    &data, false, true))
@@ -1471,11 +1513,11 @@ bool pointCloudAndNavisworksAdapterTransport() {
         retainedCloudEx->definitionHandle = 0xA503u;
         if (!refuseUnqualifiedReference("POINTCLOUDEX definition"))
             return false;
-        retainedCloudEx->definitionHandle = 0u;
+        retainedCloudEx->definitionHandle = definition.handle;
         retainedCloudEx->reactorHandle = 0xA504u;
         if (!refuseUnqualifiedReference("POINTCLOUDEX reactor"))
             return false;
-        retainedCloudEx->reactorHandle = 0u;
+        retainedCloudEx->reactorHandle = reactor.handle;
         retainedModel->definitionHandle = 0xA505u;
         if (!refuseUnqualifiedReference("NAVISWORKSMODEL definition"))
             return false;
@@ -1526,8 +1568,8 @@ bool pointCloudAndNavisworksAdapterTransport() {
             || actualCloudEx->elevationMax != 8.0
             || actualCloudEx->intensityMin != 3.0
             || actualCloudEx->intensityMax != 9.0
-            || actualCloudEx->definitionHandle != 0u
-            || actualCloudEx->reactorHandle != 0u
+            || actualCloudEx->definitionHandle == 0u
+            || actualCloudEx->reactorHandle == 0u
             || actualCloudEx->croppingCount != 1
             || actualCloudEx->croppings.size() != 1u
             || actualCloudEx->croppings.front().type != 2
