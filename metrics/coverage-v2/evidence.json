@@ -77,13 +77,15 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1021"
+          "AC1021",
+          "AC1027"
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
-          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp"
+          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_10.inc"
         ],
-        "reason": "Generated positive, zero, negative and truncated radius controls; whole-file dispatch and native producer evidence remain open."
+        "reason": "Generated zero, negative and truncated radius controls; AC1027 whole-file controls retain the following LINE with one failed frame. Native producer qualification remains open."
       }
     }
   },
@@ -93,13 +95,15 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1021"
+          "AC1021",
+          "AC1027"
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
-          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp"
+          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_10.inc"
         ],
-        "reason": "Generated positive, zero, negative and truncated radius controls; whole-file dispatch and native producer evidence remain open."
+        "reason": "Generated zero, negative and truncated radius controls; AC1027 whole-file controls retain the following LINE with one failed frame. Native producer qualification remains open."
       }
     }
   },
@@ -156,6 +160,34 @@
           "tests/split/dxf_fixture_part_12.inc"
         ],
         "reason": "Generated field controls; DWG writes admit only the default zero. Independent whole-file qualification remains open."
+      }
+    }
+  },
+  "oda:20.4.46:MTEXT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/dwg_mtext_r2018_extents_tests.cpp"
+        ],
+        "reason": "ODA 20.4.46 asymmetric redundant extents, column and following LINE controls; native AC1032 producer qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_detail.cpp",
+        "witnesses": [
+          "tests/dwg_mtext_r2018_extents_tests.cpp"
+        ],
+        "reason": "ODA 20.4.46 asymmetric redundant extents, column and following LINE controls; native AC1032 producer qualification remains open."
       }
     }
   }
