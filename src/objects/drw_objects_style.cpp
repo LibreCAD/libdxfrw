@@ -140,6 +140,52 @@ struct ViewStyleDwgReader {
     }
 };
 
+// Both view styles use the same bounded object streams and common handles.
+struct ViewStyleDwgFrame {
+    dwgBuffer hBuff;
+    std::uint32_t bodyEnd = 0, stringEnd = 0;
+    std::uint32_t parent = 0, xdict = 0;
+    std::uint64_t handleEndBit = 0;
+    std::vector<std::uint32_t> reactors;
+
+    explicit ViewStyleDwgFrame(dwgBuffer& source) : hBuff(source) {}
+
+    bool fits(dwgBuffer* buf, dwgBuffer* sBuf) const {
+        return objectBodyFitsSize(currentObjectDwgBit(buf), bodyEnd)
+            && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringEnd);
+    }
+
+    bool open(DRW::Version version, dwgBuffer* buf, dwgBuffer* sBuf,
+              std::uint32_t objSize, std::uint32_t bs, std::uint32_t handle,
+              std::int32_t numReactors, std::uint8_t xDictFlag) {
+        bodyEnd = objSize;
+        stringEnd = objSize;
+        if (version > DRW::AC1018 && objSize != 0) {
+            std::uint64_t stringStartBit = 0;
+            std::uint64_t stringEndBit = 0;
+            if (!sBuf->getR2007StringStreamBounds(
+                    objSize, stringStartBit, stringEndBit)
+                || stringStartBit > objSize || stringEndBit > objSize
+                || stringEndBit < stringStartBit
+                || stringStartBit > std::numeric_limits<std::uint32_t>::max()
+                || stringEndBit > std::numeric_limits<std::uint32_t>::max()
+                || currentObjectDwgBit(sBuf) != stringStartBit)
+                return false;
+            bodyEnd = static_cast<std::uint32_t>(stringStartBit);
+            stringEnd = static_cast<std::uint32_t>(stringEndBit);
+        }
+        if (!fits(buf, sBuf)
+            || !objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
+            return false;
+        seekObjectHandleStream(version, &hBuff, objSize,
+                               /*includeLegacyObjectSize=*/true);
+        return hBuff.isGood()
+            && readObjectCommonHandles(&hBuff, version, handle, numReactors,
+                                       xDictFlag, &parent, &reactors, &xdict,
+                                       handleEndBit);
+    }
+};
+
 } // namespace
 
 void DRW_DetailViewStyle::reset() {
@@ -339,46 +385,12 @@ bool DRW_DetailViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::ui
     DRW_DBG("\n***************************** parsing DETAILVIEWSTYLE ******************\n");
     if (!ret) return fail();
 
-    std::uint32_t bodyEnd = objSize;
-    std::uint32_t stringEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!sBuf->getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(sBuf) != stringStartBit)
-            return fail();
-        bodyEnd = static_cast<std::uint32_t>(stringStartBit);
-        stringEnd = static_cast<std::uint32_t>(stringEndBit);
-    }
-    const auto bodyFits = [buf, sBuf, bodyEnd, stringEnd]() {
-        return objectBodyFitsSize(currentObjectDwgBit(buf), bodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringEnd);
-    };
-    if (!bodyFits())
+    ViewStyleDwgFrame frame(*buf);
+    if (!frame.open(version, buf, sBuf, objSize, bs, handle, numReactors, xDictFlag))
         return fail();
 
-    dwgBuffer hBuff = *buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, &hBuff, objSize,
-                           /*includeLegacyObjectSize=*/true);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!hBuff.isGood()
-        || !readObjectCommonHandles(&hBuff, version, handle, numReactors, xDictFlag,
-                                    &parsedParentHandle, &parsedReactors,
-                                    &parsedXDictHandle, handleEndBit))
-        return fail();
-
-    const ViewStyleDwgReader reader{version, buf, sBuf, bodyEnd, stringEnd,
-                                    hBuff, handle, handleEndBit};
+    const ViewStyleDwgReader reader{version, buf, sBuf, frame.bodyEnd, frame.stringEnd,
+                                    frame.hBuff, handle, frame.handleEndBit};
 
     if (!reader.readShort(m_modelDoc.m_modelDocClassVersion)
         || !reader.readText(m_modelDoc.m_description)
@@ -418,12 +430,12 @@ bool DRW_DetailViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::ui
         || !reader.readColor(m_borderLineColor, m_colorCmc[5])
         || !reader.readRaw(m_modelEdge))
         return fail();
-    if (!buf->isGood() || !sBuf->isGood() || !hBuff.isGood()
-        || !bodyFits())
+    if (!buf->isGood() || !sBuf->isGood() || !frame.hBuff.isGood()
+        || !frame.fits(buf, sBuf))
         return fail();
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
+    parentHandle = frame.parent;
+    reactorHandles = std::move(frame.reactors);
+    xDictHandle = frame.xdict;
     return true;
     } catch (...) {
         return fail();
@@ -662,46 +674,12 @@ bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::u
     DRW_DBG("\n***************************** parsing SECTIONVIEWSTYLE *****************\n");
     if (!ret) return fail();
 
-    std::uint32_t bodyEnd = objSize;
-    std::uint32_t stringEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!sBuf->getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(sBuf) != stringStartBit)
-            return fail();
-        bodyEnd = static_cast<std::uint32_t>(stringStartBit);
-        stringEnd = static_cast<std::uint32_t>(stringEndBit);
-    }
-    const auto bodyFits = [buf, sBuf, bodyEnd, stringEnd]() {
-        return objectBodyFitsSize(currentObjectDwgBit(buf), bodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringEnd);
-    };
-    if (!bodyFits())
+    ViewStyleDwgFrame frame(*buf);
+    if (!frame.open(version, buf, sBuf, objSize, bs, handle, numReactors, xDictFlag))
         return fail();
 
-    dwgBuffer hBuff = *buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, &hBuff, objSize,
-                           /*includeLegacyObjectSize=*/true);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!hBuff.isGood()
-        || !readObjectCommonHandles(&hBuff, version, handle, numReactors, xDictFlag,
-                                    &parsedParentHandle, &parsedReactors,
-                                    &parsedXDictHandle, handleEndBit))
-        return fail();
-
-    const ViewStyleDwgReader reader{version, buf, sBuf, bodyEnd, stringEnd,
-                                    hBuff, handle, handleEndBit};
+    const ViewStyleDwgReader reader{version, buf, sBuf, frame.bodyEnd, frame.stringEnd,
+                                    frame.hBuff, handle, frame.handleEndBit};
 
     if (!reader.readShort(m_modelDoc.m_modelDocClassVersion)
         || !reader.readText(m_modelDoc.m_description)
@@ -757,7 +735,7 @@ bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::u
         return fail();
     if (hatchAngleCount < 0 || hatchAngleCount > kMaxHatchAngles)
         return fail();
-    if (!countFitsObjectBody(buf, version, bodyEnd, hatchAngleCount, 2))
+    if (!countFitsObjectBody(buf, version, frame.bodyEnd, hatchAngleCount, 2))
         return fail();
     m_hatchAngles.clear();
     if (!DRW::reserve(m_hatchAngles, hatchAngleCount))
@@ -769,12 +747,12 @@ bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::u
         m_hatchAngles.push_back(hatchAngle);
     }
 
-    if (!buf->isGood() || !sBuf->isGood() || !hBuff.isGood()
-        || !bodyFits())
+    if (!buf->isGood() || !sBuf->isGood() || !frame.hBuff.isGood()
+        || !frame.fits(buf, sBuf))
         return fail();
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
+    parentHandle = frame.parent;
+    reactorHandles = std::move(frame.reactors);
+    xDictHandle = frame.xdict;
     return true;
     } catch (...) {
         return fail();
