@@ -59,6 +59,18 @@
 
 using drw_detail::DwgFrameExceptionScope;
 
+namespace {
+template <typename T>
+bool registerSimpleObjectClass(std::unique_ptr<dwgWriter>& writer, T* object,
+                               bool (dwgWriter::*registerClass)(std::uint32_t)) {
+    if (object == nullptr || writer == nullptr)
+        return false;
+    if (object->handle != 0)
+        writer->reserveHandle(object->handle);
+    return (writer.get()->*registerClass)(object->handle);
+}
+} // namespace
+
 // Table-record add* methods — forward to dwgWriter15 via dynamic_cast since
 // the add*() API lives on dwgWriter15 (all concrete writers derive from it).
 // Declared early so entity writers (IMAGE / IMAGEDEF) can reuse it.
@@ -155,16 +167,10 @@ bool dwgRW::writePointCloudDef(DRW_PointCloudDef *object) {
         [w, object] { return w->writePointCloudDef(*object); });
 }
 
-bool dwgRW::registerNavisworksModelDefObjectClass(
-    DRW_NavisworksModelDef *object) {
+bool dwgRW::registerNavisworksModelDefObjectClass(DRW_NavisworksModelDef *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerNavisworksModelDefObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerNavisworksModelDefObjectClass));
 }
 
 bool dwgRW::writeNavisworksModelDef(DRW_NavisworksModelDef *object) {
@@ -179,16 +185,10 @@ bool dwgRW::writeNavisworksModelDef(DRW_NavisworksModelDef *object) {
         [w, object] { return w->writeNavisworksModelDef(*object); });
 }
 
-bool dwgRW::registerPointCloudColorMapObjectClass(
-    DRW_PointCloudColorMap *object) {
+bool dwgRW::registerPointCloudColorMapObjectClass(DRW_PointCloudColorMap *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerPointCloudColorMapObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerPointCloudColorMapObjectClass));
 }
 
 bool dwgRW::writePointCloudColorMap(DRW_PointCloudColorMap *object) {
@@ -754,13 +754,8 @@ bool dwgRW::writeDbColor(DRW_DbColor *object) {
 
 bool dwgRW::registerDbColorObjectClass(DRW_DbColor *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerDbColorObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerDbColorObjectClass));
 }
 
 bool dwgRW::registerPlotSettingsObjectClass(std::uint32_t handle) {
@@ -777,16 +772,10 @@ bool dwgRW::validateDwgClassInstanceCounts() const {
     return writer != nullptr && writer->validateDwgClassInstanceCounts();
 }
 
-bool dwgRW::registerDimensionAssociationObjectClass(
-    DRW_DimensionAssociation *object) {
+bool dwgRW::registerDimensionAssociationObjectClass(DRW_DimensionAssociation *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerDimensionAssociationObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerDimensionAssociationObjectClass));
 }
 
 bool dwgRW::writeDimensionAssociation(DRW_DimensionAssociation *object) {
@@ -801,16 +790,10 @@ bool dwgRW::writeDimensionAssociation(DRW_DimensionAssociation *object) {
         [w, object] { return w->writeDimensionAssociation(*object); });
 }
 
-bool dwgRW::registerEvaluationGraphObjectClass(
-    DRW_EvaluationGraph *object) {
+bool dwgRW::registerEvaluationGraphObjectClass(DRW_EvaluationGraph *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerEvaluationGraphObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerEvaluationGraphObjectClass));
 }
 
 bool dwgRW::writeEvaluationGraph(DRW_EvaluationGraph *object) {
@@ -883,13 +866,8 @@ bool dwgRW::writeMLeaderStyle(DRW_MLeaderStyle *object) {
 
 bool dwgRW::registerTableStyleObjectClass(DRW_TableStyle *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerTableStyleObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerTableStyleObjectClass));
 }
 
 bool dwgRW::writeTableStyle(DRW_TableStyle *object) {
@@ -906,13 +884,8 @@ bool dwgRW::writeTableStyle(DRW_TableStyle *object) {
 
 bool dwgRW::registerCellStyleMapObjectClass(DRW_CellStyleMap *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerCellStyleMapObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerCellStyleMapObjectClass));
 }
 
 bool dwgRW::writeCellStyleMap(DRW_CellStyleMap *object) {
@@ -1071,13 +1044,8 @@ bool dwgRW::writeMaterial(DRW_Material *object) {
 
 bool dwgRW::registerLightListObjectClass(DRW_LightList *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerLightListObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerLightListObjectClass));
 }
 
 bool dwgRW::writeLightList(DRW_LightList *object) {
@@ -1115,17 +1083,7 @@ bool dwgRW::writeBackground(DRW_Background *object) {
         [w, object] { return w->writeBackground(*object); });
 }
 
-namespace {
-template <typename T>
-bool registerSimpleObjectClass(std::unique_ptr<dwgWriter>& writer, T* object,
-                               bool (dwgWriter::*registerClass)(std::uint32_t)) {
-    if (object == nullptr || writer == nullptr)
-        return false;
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return (writer.get()->*registerClass)(object->handle);
-}
-} // namespace
+
 
 bool dwgRW::registerSunStudyObjectClass(DRW_SunStudy *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
@@ -1261,13 +1219,8 @@ bool dwgRW::writeRenderSettings(DRW_RenderSettings *object) {
 
 bool dwgRW::registerVisualStyleObjectClass(DRW_VisualStyle *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerVisualStyleObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerVisualStyleObjectClass));
 }
 
 bool dwgRW::writeVisualStyle(DRW_VisualStyle *object) {
@@ -1786,16 +1739,10 @@ bool dwgRW::writeSection(const DRW_Section *section) {
         WriteSkipKind::Object, [w, section] { return w->writeSection(*section); });
 }
 
-bool dwgRW::registerTvDevicePropertiesObjectClass(
-    DRW_TvDeviceProperties *object) {
+bool dwgRW::registerTvDevicePropertiesObjectClass(DRW_TvDeviceProperties *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerTvDevicePropertiesObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerTvDevicePropertiesObjectClass));
 }
 
 bool dwgRW::writeTvDeviceProperties(DRW_TvDeviceProperties *object) {
@@ -1812,13 +1759,8 @@ bool dwgRW::writeTvDeviceProperties(DRW_TvDeviceProperties *object) {
 
 bool dwgRW::registerVxControlObjectClass(DRW_VxControl *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerVxControlObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerVxControlObjectClass));
 }
 
 bool dwgRW::writeVxControl(DRW_VxControl *object) {
@@ -1835,13 +1777,8 @@ bool dwgRW::writeVxControl(DRW_VxControl *object) {
 
 bool dwgRW::registerVxTableRecordObjectClass(DRW_VxTableRecord *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerVxTableRecordObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerVxTableRecordObjectClass));
 }
 
 bool dwgRW::writeVxTableRecord(DRW_VxTableRecord *object) {
