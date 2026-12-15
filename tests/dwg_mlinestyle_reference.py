@@ -30,11 +30,13 @@ def color(value):
 
 def element_linetype(element):
     # ODA 5.4.1 §20.4.73: BS index before R2018, hard pointer from R2018.
+    # LibreDWG JSON may spell the nested field with a dot or underscore.
     indices = [key for key in ('lt.index', 'lt_index') if key in element]
-    if len(indices) == 1 and 'lt.ltype' not in element:
+    handles = [key for key in ('lt.ltype', 'lt_ltype') if key in element]
+    if len(indices) == 1 and not handles:
         return element[indices[0]], 0
-    if 'lt.ltype' in element and not indices:
-        value = element['lt.ltype']
+    if len(handles) == 1 and not indices:
+        value = element[handles[0]]
         if (not isinstance(value, list) or len(value) != 4
                 or value[0] not in (0, 5) or (value[0] == 0 and value[-1] != 0)):
             raise ValueError(f'unreviewed linetype handle {value!r}')
@@ -97,9 +99,11 @@ def compare(actual, expected, path):
 
 def check_comparator():
     if (element_linetype({'lt.index': 32767}) != (32767, 0)
-            or element_linetype({'lt.ltype': [5, 1, 21, 21]}) != (-1, 21)):
+            or element_linetype({'lt.ltype': [5, 1, 21, 21]}) != (-1, 21)
+            or element_linetype({'lt_ltype': [5, 1, 21, 21]}) != (-1, 21)):
         raise ValueError('linetype control failed')
     for invalid in ({}, {'lt.index': 1, 'lt.ltype': [5, 1, 21, 21]},
+                    {'lt.ltype': [5, 1, 21, 21], 'lt_ltype': [5, 1, 21, 21]},
                     {'lt.ltype': [4, 1, 21, 21]}, {'lt.ltype': [0, 1, 21, 21]}):
         try:
             element_linetype(invalid)

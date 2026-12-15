@@ -826,6 +826,7 @@ EXTRA_DIST = \
     tests/dwg_physical_source_consumer.cpp \
     tests/dwg_physical_source_file_retry.cmake \
     tests/dwg_physical_source_file_retry.cpp \
+    tests/dwg_plotsettings_dump_fields.h \
     tests/dwg_plotsettings_oracle_dump.cpp \
     tests/dwg_plotsettings_reference.py \
     tests/dwg_plotstyle_nod_admission_tests.cpp \

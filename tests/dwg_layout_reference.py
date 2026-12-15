@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import dwg_plotsettings_reference as plot
 
 WITNESSES = {
     "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7": ("architectural_example-imperial.dwg", 2),
@@ -27,14 +28,19 @@ def capture(probe, path):
     records = {}
     for line in result.stdout.splitlines():
         fields = line.split("\t")
-        if len(fields) < 35 or len(fields) != 35 + int(fields[34]):
+        if len(fields) < 35:
             raise ValueError(f"{path}: malformed LAYOUT row")
+        n = int(fields[34])
+        end = 35 + n
+        if n < 0 or len(fields) != end + plot.PLOT_FIELD_COUNT:
+            raise ValueError(f"{path}: malformed LAYOUT plot fields")
         key = int(fields[0])
         if key in records:
             raise ValueError(f"{path}: duplicate LAYOUT {key:x}")
         records[key] = (int(fields[1]), bytes.fromhex(fields[2]).decode("utf-8"),
                         *map(int, fields[3:5]), *map(float, fields[5:29]),
-                        *map(int, fields[29:]))
+                        *map(int, fields[29:end]),
+                        *plot.parse_fields([fields[0], fields[1], *fields[end:]], path)[1:])
     return records
 
 
@@ -57,7 +63,12 @@ def reference(objects):
                         *obj["LIMMIN"], *obj["LIMMAX"], obj["ucs_elevation"], obj["UCSORTHOVIEW"],
                         len(viewports), handle(obj.get("block_header")),
                         handle(obj.get("active_viewport")), handle(obj.get("base_ucs")),
-                        handle(obj.get("named_ucs")), len(viewports), *map(handle, viewports))
+                        handle(obj.get("named_ucs")), len(viewports), *map(handle, viewports),
+                        *plot.reference_fields({
+                            **{k.removeprefix("plotsettings."): v for k, v in obj.items()
+                               if k.startswith("plotsettings.")},
+                            "ownerhandle": obj.get("ownerhandle", [0]),
+                        })[1:])
     return records
 
 

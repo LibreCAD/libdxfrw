@@ -1,8 +1,8 @@
 {
-  "scope": "LAYOUT identity, owner, name, tab and flags, geometry, UCS, extents and ordered handle values against LibreDWG.",
+  "scope": "LAYOUT identity, owner, name, tab and flags, geometry, UCS, extents, ordered handle values and embedded plot fields against LibreDWG.",
   "oracle": "LibreDWG dwgread 0.15",
   "provenance": "Local inputs are not redistributed; producer provenance is unverified. Reproduce with tests/dwg_layout_reference.py and matching SHA-256 inputs.",
-  "limits": "Plot settings prefix, other versions, handle role qualification, graph closure, independent output and native CAD are outside this witness.",
+  "limits": "Other versions, handle role qualification, graph closure, independent output and native CAD are outside this witness.",
   "files": [
     {
       "file": "architectural_example-imperial.dwg",

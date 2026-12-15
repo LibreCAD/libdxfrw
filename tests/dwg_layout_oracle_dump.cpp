@@ -2,6 +2,7 @@
 // Dump typed LAYOUT fields for independent comparison.
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "dwg_plotsettings_dump_fields.h"
 #include <iomanip>
 #include <iostream>
 #include <unordered_set>
@@ -27,6 +28,7 @@ public:
             << '\t' << x.lastActiveViewportHandle.ref64 << '\t' << x.baseUcsHandle.ref64
             << '\t' << x.namedUcsHandle.ref64 << '\t' << x.viewportHandles.size();
         for (auto h : x.viewportHandles) std::cout << '\t' << h;
+        writePlotFields(x);
         std::cout << '\n';
     }
 };

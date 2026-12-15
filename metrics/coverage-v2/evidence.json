@@ -3643,7 +3643,7 @@
           "tests/dwg_tika_source_reference.py",
           "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Local AC1024 controls and 3/2/2 Tika AC1024/AC1027/AC1032 records match scoped layout fields and handles. Graph closure and native output remain unqualified."
+        "reason": "22 local AC1024 and 3/2/2 Tika AC1024/AC1027/AC1032 records match scoped layout and embedded plot fields and handles. Graph closure and native output remain unqualified."
       }
     }
   },
