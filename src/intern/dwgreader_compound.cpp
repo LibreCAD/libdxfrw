@@ -37,6 +37,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "dwgreader_detail.h"
@@ -44,6 +45,88 @@
 using drw_detail::isExpectedAttribute;
 using drw_detail::mapCleanUp;
 using drw_detail::singleLineEedAppId;
+
+namespace {
+// The compound forms publish the same staged frames through one block journal.
+// Keep reservation, transfer and rollback together so both forms restore leases
+// and output in the same order when publication fails.
+template <typename Frame, typename Reader, typename Transaction, typename Output,
+          typename Validate, typename Release>
+class CompoundJournal {
+public:
+  CompoundJournal(Frame *, Reader &reader, Transaction &transaction,
+                  Output &output, Validate validate, Release release)
+      : reader(reader), transaction(transaction), output(output),
+        validate(validate), release(release) {}
+
+  bool charge(const Frame &frame) {
+    if (!validate(frame) || !frame.lease.has_value() ||
+        sourceCount == std::numeric_limits<std::size_t>::max())
+      return false;
+    const auto bytes = frame.lease->classification.has_value()
+        ? frame.lease->classification->bodyByteSize : frame.lease->bodyByteSize;
+    std::uint64_t total = 0;
+    if (!dwgSafety::add(bodyByteCount, bytes, total)) return false;
+    bodyByteCount = total;
+    ++sourceCount;
+    return true;
+  }
+
+  bool reserve(std::size_t extraEvents) {
+    if (!transaction.reserveAdmission(sourceCount, sourceCount + extraEvents,
+                                      bodyByteCount)) return false;
+    try {
+      transferred.reserve(sourceCount);
+    } catch (...) {
+      return false;
+    }
+    eventStart = transaction.output().size();
+    return true;
+  }
+
+  bool queue(Frame &frame) {
+    if (!validate(frame) || !frame.lease.has_value()) return false;
+    const DwgSourceFrameId source = frame.lease->source;
+    if (frame.publication.has_value()) {
+      if (!output.appendFramePublication(reader, *frame.publication)) return false;
+    } else {
+      auto sourceScope = output.bindSource(source);
+      if (!output.appendFrameCompletion()) return false;
+    }
+    if (!transaction.adopt(*frame.lease)) return false;
+    transferred.emplace_back(&frame, source);
+    return true;
+  }
+
+  void rollback() {
+    transaction.output().truncate(eventStart);
+    for (auto it = transferred.rbegin(); it != transferred.rend(); ++it) {
+      std::decay_t<decltype(*std::declval<Frame &>().lease)> restoredLease;
+      if (it->first && transaction.releaseLast(it->second, restoredLease))
+        it->first->lease.emplace(std::move(restoredLease));
+    }
+    release();
+  }
+
+  void finish() {
+    for (const auto &entry : transferred) {
+      entry.first->lease.reset();
+      entry.first->publication.reset();
+    }
+  }
+
+private:
+  Reader &reader;
+  Transaction &transaction;
+  Output &output;
+  Validate validate;
+  Release release;
+  std::size_t sourceCount{0};
+  std::uint64_t bodyByteCount{0};
+  std::size_t eventStart{0};
+  std::vector<std::pair<Frame *, DwgSourceFrameId>> transferred;
+};
+} // namespace
 
 bool dwgReader::preparePolylineCommit(std::uint32_t handle,
                                       PendingPolylineState &pending,
@@ -193,87 +276,25 @@ dwgReader::journalPreparedPolylineCommit(std::uint32_t handle,
       prepared.claimedSeqEnd = false;
     }
   };
-  std::size_t sourceCount = 0;
-  std::uint64_t bodyByteCount = 0;
-  const auto chargeFrame = [this, &sourceCount,
-                            &bodyByteCount](const DwgStagedFrame &frame) {
-    if (!validateStagedFrame(frame) || !frame.lease.has_value() ||
-        sourceCount == std::numeric_limits<std::size_t>::max()) {
-      return false;
-    }
-    const std::uint64_t frameBytes =
-        frame.lease->classification.has_value()
-            ? frame.lease->classification->bodyByteSize
-            : frame.lease->bodyByteSize;
-    std::uint64_t total = 0;
-    if (!dwgSafety::add(bodyByteCount, frameBytes, total))
-      return false;
-    bodyByteCount = total;
-    ++sourceCount;
-    return true;
-  };
-  if (!chargeFrame(pending.frame)) {
+  CompoundJournal journal(
+      static_cast<DwgStagedFrame *>(nullptr), *this, transaction, output,
+      [this](const DwgStagedFrame &frame) { return validateStagedFrame(frame); },
+      releasePreparedMarkers);
+  if (!journal.charge(pending.frame)) {
     releasePreparedMarkers();
     return DwgMappedEntityOutcome::Rejected;
   }
   for (const StagedVertexState *vertex : prepared.orderedVertices) {
-    if (vertex == nullptr || !chargeFrame(vertex->frame)) {
+    if (vertex == nullptr || !journal.charge(vertex->frame)) {
       releasePreparedMarkers();
       return DwgMappedEntityOutcome::Rejected;
     }
   }
   if (prepared.sequenceEnd == nullptr ||
-      !chargeFrame(prepared.sequenceEnd->frame) ||
-      !transaction.reserveAdmission(sourceCount, sourceCount + 1u,
-                                    bodyByteCount)) {
+      !journal.charge(prepared.sequenceEnd->frame) || !journal.reserve(1u)) {
     releasePreparedMarkers();
     return DwgMappedEntityOutcome::Rejected;
   }
-  struct TransferredFrame {
-    DwgStagedFrame *frame{nullptr};
-    DwgSourceFrameId source;
-  };
-  std::vector<TransferredFrame> transferred;
-  try {
-    transferred.reserve(sourceCount);
-  } catch (...) {
-    releasePreparedMarkers();
-    return DwgMappedEntityOutcome::Rejected;
-  }
-  const std::size_t eventStart = transaction.output().size();
-  const auto rollback = [&]() {
-    transaction.output().truncate(eventStart);
-    bool restored = true;
-    for (auto it = transferred.rbegin(); it != transferred.rend(); ++it) {
-      DwgFrameMapLease restoredLease;
-      if (it->frame == nullptr ||
-          !transaction.releaseLast(it->source, restoredLease)) {
-        restored = false;
-        continue;
-      }
-      it->frame->lease.emplace(std::move(restoredLease));
-    }
-    releasePreparedMarkers();
-    return restored;
-  };
-  const auto queueFrame = [this, &transaction, &output,
-                           &transferred](DwgStagedFrame &frame) {
-    if (!validateStagedFrame(frame) || !frame.lease.has_value())
-      return false;
-    const DwgSourceFrameId source = frame.lease->source;
-    if (frame.publication.has_value()) {
-      if (!output.appendFramePublication(*this, *frame.publication))
-        return false;
-    } else {
-      auto sourceScope = output.bindSource(source);
-      if (!output.appendFrameCompletion())
-        return false;
-    }
-    if (!transaction.adopt(*frame.lease))
-      return false;
-    transferred.push_back({&frame, source});
-    return true;
-  };
 
   DRW_Polyline delivery;
   {
@@ -293,22 +314,19 @@ dwgReader::journalPreparedPolylineCommit(std::uint32_t handle,
       auto sourceScope = output.bindSource(parentSource);
       output.appendValue(delivery, &DRW_Interface::addPolyline);
     }
-    committed = queueFrame(pending.frame);
+    committed = journal.queue(pending.frame);
     for (StagedVertexState *vertex : prepared.orderedVertices)
-      committed = committed && queueFrame(vertex->frame);
-    committed = committed && queueFrame(prepared.sequenceEnd->frame);
+      committed = committed && journal.queue(vertex->frame);
+    committed = committed && journal.queue(prepared.sequenceEnd->frame);
   } catch (...) {
     committed = false;
   }
   if (!committed) {
-    (void)rollback();
+    journal.rollback();
     return DwgMappedEntityOutcome::Rejected;
   }
 
-  for (const TransferredFrame &frame : transferred) {
-    frame.frame->lease.reset();
-    frame.frame->publication.reset();
-  }
+  journal.finish();
   m_stagedSeqEnds.erase(sequenceHandle);
   removePolylineDeclaredClaims(handle, pending.declaredChildIndex);
   releasePolylineStagingBytes(pending.retainedBytes);
@@ -554,88 +572,26 @@ dwgReader::journalPreparedInsertCommit(std::uint32_t handle,
       prepared.claimedSeqEnd = false;
     }
   };
-  std::size_t sourceCount = 0;
-  std::uint64_t bodyByteCount = 0;
-  const auto chargeFrame = [this, &sourceCount,
-                            &bodyByteCount](const DwgStagedFrame &frame) {
-    if (!validateStagedFrame(frame) || !frame.lease.has_value() ||
-        sourceCount == std::numeric_limits<std::size_t>::max()) {
-      return false;
-    }
-    const std::uint64_t frameBytes =
-        frame.lease->classification.has_value()
-            ? frame.lease->classification->bodyByteSize
-            : frame.lease->bodyByteSize;
-    std::uint64_t total = 0;
-    if (!dwgSafety::add(bodyByteCount, frameBytes, total))
-      return false;
-    bodyByteCount = total;
-    ++sourceCount;
-    return true;
-  };
-  if (!chargeFrame(pending.frame)) {
+  CompoundJournal journal(
+      static_cast<DwgStagedFrame *>(nullptr), *this, transaction, output,
+      [this](const DwgStagedFrame &frame) { return validateStagedFrame(frame); },
+      releasePreparedMarkers);
+  if (!journal.charge(pending.frame)) {
     releasePreparedMarkers();
     return DwgMappedEntityOutcome::Rejected;
   }
   for (const StagedAttribState *attribute : prepared.orderedAttributes) {
-    if (attribute == nullptr || !chargeFrame(attribute->frame)) {
+    if (attribute == nullptr || !journal.charge(attribute->frame)) {
       releasePreparedMarkers();
       return DwgMappedEntityOutcome::Rejected;
     }
   }
   if ((prepared.sequenceEnd != nullptr &&
-       !chargeFrame(prepared.sequenceEnd->frame)) ||
-      !transaction.reserveAdmission(sourceCount,
-                                    sourceCount + (pending.table ? 3u : 1u),
-                                    bodyByteCount)) {
+       !journal.charge(prepared.sequenceEnd->frame)) ||
+      !journal.reserve(pending.table ? 3u : 1u)) {
     releasePreparedMarkers();
     return DwgMappedEntityOutcome::Rejected;
   }
-  struct TransferredFrame {
-    DwgStagedFrame *frame{nullptr};
-    DwgSourceFrameId source;
-  };
-  std::vector<TransferredFrame> transferred;
-  try {
-    transferred.reserve(sourceCount);
-  } catch (...) {
-    releasePreparedMarkers();
-    return DwgMappedEntityOutcome::Rejected;
-  }
-  const std::size_t eventStart = transaction.output().size();
-  const auto rollback = [&]() {
-    transaction.output().truncate(eventStart);
-    bool restored = true;
-    for (auto it = transferred.rbegin(); it != transferred.rend(); ++it) {
-      DwgFrameMapLease restoredLease;
-      if (it->frame == nullptr ||
-          !transaction.releaseLast(it->source, restoredLease)) {
-        restored = false;
-        continue;
-      }
-      it->frame->lease.emplace(std::move(restoredLease));
-    }
-    releasePreparedMarkers();
-    return restored;
-  };
-  const auto queueFrame = [this, &transaction, &output,
-                           &transferred](DwgStagedFrame &frame) {
-    if (!validateStagedFrame(frame) || !frame.lease.has_value())
-      return false;
-    const DwgSourceFrameId source = frame.lease->source;
-    if (frame.publication.has_value()) {
-      if (!output.appendFramePublication(*this, *frame.publication))
-        return false;
-    } else {
-      auto sourceScope = output.bindSource(source);
-      if (!output.appendFrameCompletion())
-        return false;
-    }
-    if (!transaction.adopt(*frame.lease))
-      return false;
-    transferred.push_back({&frame, source});
-    return true;
-  };
 
   DRW_Insert delivery;
   {
@@ -677,23 +633,20 @@ dwgReader::journalPreparedInsertCommit(std::uint32_t handle,
         output.appendValue(delivery, &DRW_Interface::addInsert);
       }
     }
-    committed = queueFrame(pending.frame);
+    committed = journal.queue(pending.frame);
     for (StagedAttribState *attribute : prepared.orderedAttributes)
-      committed = committed && queueFrame(attribute->frame);
+      committed = committed && journal.queue(attribute->frame);
     if (prepared.sequenceEnd != nullptr)
-      committed = committed && queueFrame(prepared.sequenceEnd->frame);
+      committed = committed && journal.queue(prepared.sequenceEnd->frame);
   } catch (...) {
     committed = false;
   }
   if (!committed) {
-    (void)rollback();
+    journal.rollback();
     return DwgMappedEntityOutcome::Rejected;
   }
 
-  for (const TransferredFrame &frame : transferred) {
-    frame.frame->lease.reset();
-    frame.frame->publication.reset();
-  }
+  journal.finish();
   if (version < DRW::AC1018 && prepared.sequenceEnd != nullptr &&
       pending.entity.haveNextLinks != 0 && sequenceHandle != DRW::NoHandle &&
       sequenceHandle != std::numeric_limits<std::uint32_t>::max()) {
