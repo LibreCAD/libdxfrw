@@ -3415,5 +3415,43 @@
         "owner": "src/dxf/libdxfrw_sections.cpp"
       }
     }
+  },
+  "core:OBJECT:XRECORD": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tests/dwg_xrecord_reference.py",
+          "tests/dwg_xrecord_oracle_dump.cpp",
+          "docs/research/pr106-xrecord-libredwg-witness.json"
+        ],
+        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.104:XRECORD": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tests/dwg_xrecord_reference.py",
+          "tests/dwg_xrecord_oracle_dump.cpp",
+          "docs/research/pr106-xrecord-libredwg-witness.json"
+        ],
+        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified."
+      }
+    }
   }
 }

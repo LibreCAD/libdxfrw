@@ -2901,6 +2901,24 @@ if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
         TIMEOUT 120)
 endif()
 
+add_executable(libdxfrw_dwg_xrecord_oracle_dump
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_oracle_dump.cpp)
+target_compile_features(libdxfrw_dwg_xrecord_oracle_dump PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_xrecord_oracle_dump PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_xrecord_oracle_dump PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_xrecord_oracle_dump PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
+    libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_libredwg_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_xrecord_oracle_dump>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/generated-dictionary-zero-ac1015.dwg
+        LABELS "dwg;xrecord;external"
+        TIMEOUT 120)
+endif()
+
 add_executable(libdxfrw_dwg_xrecord_verified_source_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_verified_source_tests.cpp
     ${_libdxfrw_test_adapter_source})

@@ -1,0 +1,79 @@
+{
+  "scope": "Typed XRECORD identity, owner, cloning and ordered data-block values and types. Does not establish graph closure, native output, or opaque replay.",
+  "oracle": "dwgread 0.15",
+  "provenance": "Local inputs are not redistributed and producer provenance is unverified. Reproduce with tests/dwg_xrecord_reference.py and matching SHA-256 inputs.",
+  "files": [
+    {
+      "file": "architectural_example-imperial.dwg",
+      "sha256": "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7",
+      "version": "AC1024",
+      "matched_records": 145,
+      "opaque_records": 0,
+      "ordered_values": 2044
+    },
+    {
+      "file": "civil_example-imperial.dwg",
+      "sha256": "45b419d0c7382eb271079b80c3237a52183f4fa09e7b495c3d7a65c6baa927dc",
+      "version": "AC1024",
+      "matched_records": 14,
+      "opaque_records": 0,
+      "ordered_values": 1125
+    },
+    {
+      "file": "mechanical_example-imperial.dwg",
+      "sha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+      "version": "AC1024",
+      "matched_records": 8,
+      "opaque_records": 0,
+      "ordered_values": 1122
+    },
+    {
+      "file": "title_block-arch.dwg",
+      "sha256": "59876d9e1fa9f4d64304d6e7e35cbfafa127e0b5363b3afbe6ed48ef3d2e867d",
+      "version": "AC1024",
+      "matched_records": 4,
+      "opaque_records": 0,
+      "ordered_values": 686
+    },
+    {
+      "file": "title_block-iso.dwg",
+      "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+      "version": "AC1024",
+      "matched_records": 4,
+      "opaque_records": 0,
+      "ordered_values": 686
+    },
+    {
+      "file": "visualization_-_aerial.dwg",
+      "sha256": "edf22e187337e37d2083b26d6d00ce30ed78d2fd31d6bf0e9869902325ad3ab1",
+      "version": "AC1024",
+      "matched_records": 131,
+      "opaque_records": 0,
+      "ordered_values": 6822
+    },
+    {
+      "file": "visualization_-_condominium_with_skylight.dwg",
+      "sha256": "1a94d2412b7aac3c1c3ab6fdb2b62c4e8b031e5868ad45d2169f571bfc7cf8d4",
+      "version": "AC1024",
+      "matched_records": 110,
+      "opaque_records": 0,
+      "ordered_values": 6337
+    },
+    {
+      "file": "visualization_-_conference_room.dwg",
+      "sha256": "0579e4b5746593ff41d9326e488b1faddc0f7cc10e7db5317fc1d5b86f0132c4",
+      "version": "AC1024",
+      "matched_records": 111,
+      "opaque_records": 0,
+      "ordered_values": 6082
+    },
+    {
+      "file": "visualization_-_sun_and_sky_demo.dwg",
+      "sha256": "fad5a9f95ac72c1ef572b2b69f831ee08492135acd5da5ff76af01b2ec506881",
+      "version": "AC1024",
+      "matched_records": 69,
+      "opaque_records": 0,
+      "ordered_values": 4447
+    }
+  ]
+}
