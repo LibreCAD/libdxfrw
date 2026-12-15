@@ -1,5 +1,5 @@
 namespace {
-struct MTextFrame {
+struct EntityDwgFrame {
   std::vector<std::uint8_t> bytes;
   std::vector<std::uint8_t> bodyBytes;
   std::vector<std::uint8_t> stringBytes;

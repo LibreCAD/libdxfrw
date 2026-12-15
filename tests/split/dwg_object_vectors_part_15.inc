@@ -1111,6 +1111,55 @@ void testShapeDwgEncodeAllocationRollback(TestContext &t) {
   }
 }
 
+template <typename Probe>
+void checkOleDwgWire(TestContext& t, Probe source, const std::string& label) {
+  for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+    for (const bool empty : {false, true}) {
+      const std::string caseLabel = label + " " + std::to_string(static_cast<int>(version))
+          + (empty ? " empty" : " data");
+      source.handle = 0xB410u;
+      source.parentHandle = 0xB420u;
+      source.reactorHandles = {0xB430u};
+      source.xDictHandle = 0xB440u;
+      source.m_flags = 2;
+      source.m_mode = 1;
+      source.m_payloadBytes = empty ? std::vector<std::uint8_t>{}
+                                   : std::vector<std::uint8_t>{0, 0x4F, 0x4C, 0x45, 0xFF};
+      source.m_declaredPayloadLength = static_cast<std::uint32_t>(source.m_payloadBytes.size());
+      source.m_payloadPresent = !empty;
+      EntityDwgFrame frame;
+      const bool encoded = makeEntityDwgFrame(version, source, frame);
+      t.expect(encoded, caseLabel + " generated frame");
+      if (!encoded)
+        continue;
+      DRW_TextCodec codec;
+      codec.setVersion(version, false);
+      Probe parsed;
+      dwgBuffer truncated(frame.bytes.data(), frame.bytes.size() / 2u, &codec);
+      const bool rejected = !parsed.parseDwg(version, &truncated, frame.handleBits);
+      dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
+      const bool decoded = parsed.parseDwg(version, &input, frame.handleBits);
+      t.expect(rejected && decoded && input.isGood()
+                   && parsed.m_flags == source.m_flags && parsed.m_mode == source.m_mode
+                   && parsed.m_declaredPayloadLength == source.m_declaredPayloadLength
+                   && parsed.m_payloadPresent == source.m_payloadPresent
+                   && parsed.m_payloadBytes == source.m_payloadBytes,
+               caseLabel + " bounded payload and retry");
+      EntityDwgFrame replay;
+      t.expect(decoded && makeEntityDwgFrame(version, parsed, replay)
+                   && replay.bytes == frame.bytes,
+               caseLabel + " exact payload replay");
+    }
+  }
+}
+
+void testOleDwgWire(TestContext& t) {
+  Ole2FrameCodecProbe ole2;
+  ole2.m_r2000TrailingByte = 0x5Au;
+  checkOleDwgWire(t, ole2, "OLE2FRAME");
+  checkOleDwgWire(t, OleFrameCodecProbe{}, "OLEFRAME");
+}
+
 void testOle2FrameDwgEncodeAllocationRollback(TestContext &t) {
   for (const DRW::Version version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                      DRW::AC1024}) {
@@ -1902,8 +1951,8 @@ void testMTextDxfBackgroundTrueColor(TestContext &t) {
           source.m_backgroundColorTrue = rgb;
           source.m_backgroundColorName = name;
           source.m_backgroundTransparency = 1234;
-          MTextFrame frame;
-          const bool encoded = makeMTextFrame(version, source, frame);
+          EntityDwgFrame frame;
+          const bool encoded = makeEntityDwgFrame(version, source, frame);
           t.expect(encoded,
                    "DXF MTEXT RGB with independent ACI fallback encodes");
           if (!encoded)
@@ -1986,8 +2035,8 @@ void testMTextDxfBackgroundTrueColor(TestContext &t) {
           const auto sentinel = input.getHandle();
           t.expect(read && input.isGood() && sentinel.ref == 0xCAFEu,
                    "RGB projection preserves following-handle alignment");
-          MTextFrame repeated;
-          t.expect(read && makeMTextFrame(version, parsed, repeated),
+          EntityDwgFrame repeated;
+          t.expect(read && makeEntityDwgFrame(version, parsed, repeated),
                    "canonical native C2 state can be written again");
 
           if (fallback != 256) {

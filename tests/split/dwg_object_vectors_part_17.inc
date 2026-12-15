@@ -953,6 +953,11 @@ int dwgObjectVectorCliCases01Part2(int argc, char** argv) {
                 << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
       return context.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--ole-dwg-wire") {
+      TestContext context;
+      testOleDwgWire(context);
+      return context.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) ==
                          "--ole2frame-dwg-encode-allocation-rollback") {
       TestContext context;

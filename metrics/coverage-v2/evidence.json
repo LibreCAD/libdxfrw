@@ -3139,5 +3139,155 @@
         "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
       }
     }
+  },
+  "core:ENTITY:OLE2FRAME": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/dwg_object_vectors_tests.cpp",
+          "tests/split/dwg_object_vectors_part_15.inc"
+        ],
+        "reason": "Generated bounded payload, common handles, truncation/retry and exact wire replay. ODA 20.4.88 defines the OLE2FRAME body; independent producer and document graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/dwg_object_vectors_tests.cpp",
+          "tests/split/dwg_object_vectors_part_15.inc"
+        ],
+        "reason": "Generated bounded payload, common handles, truncation/retry and exact wire replay. ODA 20.4.88 defines the OLE2FRAME body; independent producer and document graph qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/entities_ledger_codec_tests.cpp",
+          "tests/split/dxf_fixture_part_33.inc"
+        ],
+        "reason": "Generated ASCII entity delivery and ASCII/binary scoped payload controls cover class group 310 and common proxy separation. Independent producer and graph qualification remain open."
+      }
+    }
+  },
+  "core:ENTITY:OLEFRAME": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/dwg_object_vectors_tests.cpp",
+          "tests/split/dwg_object_vectors_part_15.inc"
+        ],
+        "reason": "Generated bounded payload, common handles, truncation/retry and exact wire replay. Legacy OLEFRAME uses the project codec; independent producer and document graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/dwg_object_vectors_tests.cpp",
+          "tests/split/dwg_object_vectors_part_15.inc"
+        ],
+        "reason": "Generated bounded payload, common handles, truncation/retry and exact wire replay. Legacy OLEFRAME uses the project codec; independent producer and document graph qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/entities_ledger_codec_tests.cpp",
+          "tests/split/dxf_fixture_part_33.inc"
+        ],
+        "reason": "Generated ASCII entity delivery and ASCII/binary scoped payload controls cover class group 310 and common proxy separation. Independent producer and graph qualification remain open."
+      }
+    }
+  },
+  "oda:20.4.88:OLE2FRAME": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/dwg_object_vectors_tests.cpp",
+          "tests/split/dwg_object_vectors_part_15.inc"
+        ],
+        "reason": "Generated bounded payload, common handles, truncation/retry and exact wire replay. ODA 20.4.88 defines the OLE2FRAME body; independent producer and document graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/dwg_object_vectors_tests.cpp",
+          "tests/split/dwg_object_vectors_part_15.inc"
+        ],
+        "reason": "Generated bounded payload, common handles, truncation/retry and exact wire replay. ODA 20.4.88 defines the OLE2FRAME body; independent producer and document graph qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024"
+        ],
+        "owner": "src/entities/drw_entities_modeler.cpp",
+        "witnesses": [
+          "tests/entities_ledger_codec_tests.cpp",
+          "tests/split/dxf_fixture_part_33.inc"
+        ],
+        "reason": "Generated ASCII entity delivery and ASCII/binary scoped payload controls cover class group 310 and common proxy separation. Independent producer and graph qualification remain open."
+      }
+    }
   }
 }

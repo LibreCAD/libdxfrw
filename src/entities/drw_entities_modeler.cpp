@@ -909,6 +909,88 @@ bool DRW_Shape::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t b
         });
 }
 
+namespace {
+// OLEFRAME and OLE2FRAME share the same bounded DXF binary chunks.
+bool appendOleDxfPayload(const std::unique_ptr<dxfReader>& reader,
+                         std::vector<std::uint8_t>& payload, bool& tooLarge,
+                         std::uint32_t limit) {
+    const std::string_view hex = reader->getStringView();
+    if ((hex.size() & 1u) != 0u)
+        return false;
+    if (payload.size() > limit || hex.size() / 2u > limit - payload.size()) {
+        tooLarge = true;
+        return false;
+    }
+    return appendHexBytesChecked(payload, hex, limit);
+}
+
+
+struct OleDwgBody {
+    std::uint16_t flags = 0, mode = 0;
+    std::int32_t length = 0;
+    std::uint64_t payloadStart = 0;
+    std::uint8_t trailing = 0;
+    bool hasTrailing = false;
+    std::vector<std::uint8_t> payload;
+};
+
+bool readOleDwgBody(dwgBuffer& body, DRW::Version version,
+                    std::uint64_t end, std::uint32_t objectSize,
+                    std::uint32_t limit, bool readTrailing, OleDwgBody& result) {
+    if (!readBoundedBitShort(body, end, result.flags)
+        || (version > DRW::AC1014 && !readBoundedBitShort(body, end, result.mode))
+        || !readBoundedBitLong(body, end, result.length)
+        || result.length < 0 || static_cast<std::uint32_t>(result.length) > limit)
+        return false;
+
+    result.payloadStart = currentDwgBit(&body);
+    const auto remaining = [&](std::uint64_t& bits) {
+        if (version > DRW::AC1014 && objectSize != 0) {
+            const auto current = currentDwgBit(&body);
+            if (current > end)
+                return false;
+            bits = end - current;
+        } else {
+            const int bytes = body.numRemainingBytes();
+            if (bytes < 0)
+                return false;
+            bits = static_cast<std::uint64_t>(bytes) * 8u;
+        }
+        return true;
+    };
+    std::uint64_t bits = 0;
+    const std::uint64_t tail = readTrailing && version > DRW::AC1014 ? 8u : 0u;
+    if (!remaining(bits) || bits < tail
+        || static_cast<std::uint64_t>(result.length) > (bits - tail) / 8u
+        || !DRW::resize(result.payload, result.length)
+        || !readBoundedBytes(body, end, result.payload.data(), result.payload.size()))
+        return false;
+    if (tail != 0u) {
+        if (!remaining(bits) || (bits != 0u && bits < 8u))
+            return false;
+        if (bits >= 8u) {
+            if (!readBoundedRawChar8(body, end, result.trailing))
+                return false;
+            result.hasTrailing = true;
+        }
+    }
+    return true;
+}
+
+void writeOleDwgBody(dwgBufferW* body, DRW::Version version, std::uint16_t flags,
+                     std::uint16_t mode, const std::vector<std::uint8_t>& payload,
+                     const std::uint8_t* trailing) {
+    body->putBitShort(flags);
+    if (version > DRW::AC1014)
+        body->putBitShort(mode);
+    body->putBitLong(static_cast<std::int32_t>(payload.size()));
+    if (!payload.empty())
+        body->putBytes(payload.data(), payload.size());
+    if (trailing != nullptr && version > DRW::AC1014)
+        body->putRawChar8(*trailing);
+}
+} // namespace
+
 bool DRW_Ole2Frame::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
     const auto readUnsigned = [&](std::uint32_t maximum,
                                   std::uint32_t& target) {
@@ -989,24 +1071,8 @@ bool DRW_Ole2Frame::parseCode(int code, const std::unique_ptr<dxfReader>& reader
     case 310: {
         if (!m_dxfOleSubclassSeen && !m_dxfPayloadLengthSpecified)
             return DRW_Entity::parseCode(code, reader);
-        const std::string_view hex = reader->getStringView();
-        if ((hex.size() & 1u) != 0u)
-            return false;
-        const std::size_t byteCount = hex.size() / 2u;
-        if (m_payloadBytes.size() > kMaxOlePayloadBytes
-            || byteCount > kMaxOlePayloadBytes
-                              - std::min(m_payloadBytes.size(),
-                                         static_cast<std::size_t>(
-                                             kMaxOlePayloadBytes))) {
-            m_payloadTooLarge = m_payloadBytes.size() > kMaxOlePayloadBytes
-                || byteCount > kMaxOlePayloadBytes
-                                   - std::min(m_payloadBytes.size(),
-                                              static_cast<std::size_t>(
-                                                  kMaxOlePayloadBytes));
-            return false;
-        }
-        if (!appendHexBytesChecked(m_payloadBytes, hex,
-                                   kMaxOlePayloadBytes))
+        if (!appendOleDxfPayload(reader, m_payloadBytes, m_payloadTooLarge,
+                                 kMaxOlePayloadBytes))
             return false;
         m_payloadPresent = true;
         break;
@@ -1061,63 +1127,10 @@ bool DRW_Ole2Frame::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
         return fail();
     DRW_DBG("\n***************************** parsing OLE2FRAME ************************\n");
 
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint16_t parsedFlags = 0;
-    std::uint16_t parsedMode = 0;
-    std::int32_t declaredLength = 0;
-    if (!readBoundedBitShort(bodyProbe, bodyEndBit, parsedFlags)
-        || (v > DRW::AC1014
-            && !readBoundedBitShort(bodyProbe, bodyEndBit, parsedMode))
-        || !readBoundedBitLong(bodyProbe, bodyEndBit, declaredLength)
-        || declaredLength < 0
-        || static_cast<std::uint32_t>(declaredLength) > kMaxOlePayloadBytes)
+    OleDwgBody parsed;
+    if (!readOleDwgBody(bodyProbe, v, dwgDataEndBit, objSize,
+                        kMaxOlePayloadBytes, true, parsed))
         return fail();
-
-    const std::uint64_t payloadStartBit = currentDwgBit(&bodyProbe);
-    const auto bodyRemainingBits = [&](const dwgBuffer& cursor,
-                                       std::uint64_t& remaining) {
-        const std::uint64_t currentBit = currentDwgBit(&cursor);
-        if (v > DRW::AC1014 && objSize != 0) {
-            if (currentBit > bodyEndBit)
-                return false;
-            remaining = bodyEndBit - currentBit;
-            return true;
-        }
-        const int bytes = cursor.numRemainingBytes();
-        if (bytes < 0)
-            return false;
-        remaining = static_cast<std::uint64_t>(bytes) * 8u;
-        return true;
-    };
-
-    std::uint64_t remainingBits = 0;
-    if (!bodyRemainingBits(bodyProbe, remainingBits))
-        return fail();
-    const std::uint64_t trailingBits = v > DRW::AC1014 ? 8u : 0u;
-    if (remainingBits < trailingBits
-        || static_cast<std::uint64_t>(declaredLength)
-               > (remainingBits - trailingBits) / 8u)
-        return fail();
-
-    std::vector<std::uint8_t> payload;
-    if (!DRW::resize(payload, declaredLength))
-        return fail();
-    if (!readBoundedBytes(bodyProbe, bodyEndBit, payload.data(),
-                          payload.size()))
-        return fail();
-
-    std::uint8_t trailingByte = 0;
-    bool hasTrailingByte = false;
-    if (v > DRW::AC1014) {
-        if (!bodyRemainingBits(bodyProbe, remainingBits)
-            || (remainingBits != 0 && remainingBits < 8))
-            return fail();
-        if (remainingBits >= 8) {
-            if (!readBoundedRawChar8(bodyProbe, bodyEndBit, trailingByte))
-                return fail();
-            hasTrailingByte = true;
-        }
-    }
 
     // Decode the frame rectangle (DXF 10/11) from the OLE header. AutoCAD/ODA do
     // NOT store pt1/pt2 as DWG fields; they live in the first ~0x80 bytes of the
@@ -1125,10 +1138,10 @@ bool DRW_Ole2Frame::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
     // payload simply leaves both points at the origin.
     DRW_Coord point1;
     DRW_Coord point2;
-    if (payload.size() >= 0x4a && payload[0] == 0x80) {
+    if (parsed.payload.size() >= 0x4a && parsed.payload[0] == 0x80) {
         auto rd = [&](std::size_t off) {
             double value = 0.0;
-            std::memcpy(&value, payload.data() + off, sizeof(double));
+            std::memcpy(&value, parsed.payload.data() + off, sizeof(double));
             return value;
         };
         const DRW_Coord upperLeft(rd(0x02), rd(0x0a), rd(0x12));
@@ -1149,15 +1162,15 @@ bool DRW_Ole2Frame::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
         || !handleProbe.isGood())
         return fail();
 
-    m_flags = parsedFlags;
-    m_mode = parsedMode;
-    m_declaredPayloadLength = static_cast<std::uint32_t>(declaredLength);
-    m_payloadStartBit = payloadStartBit;
-    m_payloadPresent = declaredLength > 0;
-    m_payloadByteCount = static_cast<std::uint32_t>(declaredLength);
-    m_payloadBytes = std::move(payload);
-    m_hasR2000TrailingByte = hasTrailingByte;
-    m_r2000TrailingByte = trailingByte;
+    m_flags = parsed.flags;
+    m_mode = parsed.mode;
+    m_declaredPayloadLength = static_cast<std::uint32_t>(parsed.length);
+    m_payloadStartBit = parsed.payloadStart;
+    m_payloadPresent = parsed.length > 0;
+    m_payloadByteCount = static_cast<std::uint32_t>(parsed.length);
+    m_payloadBytes = std::move(parsed.payload);
+    m_hasR2000TrailingByte = parsed.hasTrailing;
+    m_r2000TrailingByte = parsed.trailing;
     m_pt1 = point1;
     m_pt2 = point2;
     *sourceBuf = handleProbe;
@@ -1182,17 +1195,8 @@ bool DRW_Ole2Frame::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32
             if (!encodeDwgCommon(version, body))
                 return false;
 
-            body->putBitShort(m_flags);
-            if (version > DRW::AC1014)
-                body->putBitShort(m_mode);
-            const std::uint32_t payloadLength =
-                static_cast<std::uint32_t>(m_payloadBytes.size());
-            body->putBitLong(static_cast<std::int32_t>(payloadLength));
-            if (payloadLength > 0)
-                body->putBytes(m_payloadBytes.data(), m_payloadBytes.size());
-            // ODA §20.4.88: the R2000+ unknown RC is present before handles.
-            if (version > DRW::AC1014)
-                body->putRawChar8(m_r2000TrailingByte);
+            writeOleDwgBody(body, version, m_flags, m_mode, m_payloadBytes,
+                            &m_r2000TrailingByte);
             return encodeDwgEntHandle(version, body, handles);
         });
 }
@@ -1226,24 +1230,8 @@ bool DRW_OleFrame::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
     case 310: {
         if (!m_dxfOleSubclassSeen && !m_dxfPayloadLengthSpecified)
             return DRW_Entity::parseCode(code, reader);
-        const std::string_view hex = reader->getStringView();
-        if ((hex.size() & 1u) != 0u)
-            return false;
-        const std::size_t byteCount = hex.size() / 2u;
-        if (m_payloadBytes.size() > kMaxOlePayloadBytes
-            || byteCount > kMaxOlePayloadBytes
-                              - std::min(m_payloadBytes.size(),
-                                         static_cast<std::size_t>(
-                                             kMaxOlePayloadBytes))) {
-            m_payloadTooLarge = m_payloadBytes.size() > kMaxOlePayloadBytes
-                || byteCount > kMaxOlePayloadBytes
-                                   - std::min(m_payloadBytes.size(),
-                                              static_cast<std::size_t>(
-                                                  kMaxOlePayloadBytes));
-            return false;
-        }
-        if (!appendHexBytesChecked(m_payloadBytes, hex,
-                                   kMaxOlePayloadBytes))
+        if (!appendOleDxfPayload(reader, m_payloadBytes, m_payloadTooLarge,
+                                 kMaxOlePayloadBytes))
             return false;
         m_payloadPresent = true;
         break;
@@ -1289,38 +1277,9 @@ bool DRW_OleFrame::parseDwg(DRW::Version version, dwgBuffer *buf,
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs))
         return fail();
 
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint16_t parsedFlags = 0;
-    std::uint16_t parsedMode = 0;
-    std::int32_t declaredLength = 0;
-    if (!readBoundedBitShort(bodyProbe, bodyEndBit, parsedFlags)
-        || (version > DRW::AC1014
-            && !readBoundedBitShort(bodyProbe, bodyEndBit, parsedMode))
-        || !readBoundedBitLong(bodyProbe, bodyEndBit, declaredLength)
-        || declaredLength < 0
-        || static_cast<std::uint32_t>(declaredLength) > kMaxOlePayloadBytes)
-        return fail();
-
-    std::uint64_t bodyRemainingBits = 0;
-    const std::uint64_t currentBit = currentDwgBit(&bodyProbe);
-    if (version > DRW::AC1014 && objSize != 0) {
-        if (currentBit > bodyEndBit)
-            return fail();
-        bodyRemainingBits = bodyEndBit - currentBit;
-    } else {
-        const int remainingBytes = bodyProbe.numRemainingBytes();
-        if (remainingBytes < 0)
-            return fail();
-        bodyRemainingBits = static_cast<std::uint64_t>(remainingBytes) * 8u;
-    }
-
-    if (static_cast<std::uint64_t>(declaredLength) > bodyRemainingBits / 8u)
-        return fail();
-    std::vector<std::uint8_t> payload;
-    if (!DRW::resize(payload, declaredLength))
-        return fail();
-    if (!readBoundedBytes(bodyProbe, bodyEndBit, payload.data(),
-                          payload.size()))
+    OleDwgBody parsed;
+    if (!readOleDwgBody(bodyProbe, version, dwgDataEndBit, objSize,
+                        kMaxOlePayloadBytes, false, parsed))
         return fail();
 
     std::uint64_t handleEndBit = 0;
@@ -1333,12 +1292,12 @@ bool DRW_OleFrame::parseDwg(DRW::Version version, dwgBuffer *buf,
         || !handleProbe.isGood())
         return fail();
 
-    m_flags = parsedFlags;
-    m_mode = parsedMode;
-    m_declaredPayloadLength = static_cast<std::uint32_t>(declaredLength);
-    m_payloadPresent = declaredLength != 0;
-    m_payloadByteCount = static_cast<std::uint32_t>(declaredLength);
-    m_payloadBytes = std::move(payload);
+    m_flags = parsed.flags;
+    m_mode = parsed.mode;
+    m_declaredPayloadLength = static_cast<std::uint32_t>(parsed.length);
+    m_payloadPresent = parsed.length != 0;
+    m_payloadByteCount = static_cast<std::uint32_t>(parsed.length);
+    m_payloadBytes = std::move(parsed.payload);
     *sourceBuf = handleProbe;
     return true;
 
@@ -1363,14 +1322,8 @@ bool DRW_OleFrame::encodeDwg(DRW::Version version, dwgBufferW *buf,
             oType = 43;
             if (!encodeDwgCommon(version, body))
                 return false;
-            body->putBitShort(m_flags);
-            if (version > DRW::AC1014)
-                body->putBitShort(m_mode);
-            const std::uint32_t payloadLength =
-                static_cast<std::uint32_t>(m_payloadBytes.size());
-            body->putBitLong(static_cast<std::int32_t>(payloadLength));
-            if (payloadLength != 0)
-                body->putBytes(m_payloadBytes.data(), m_payloadBytes.size());
+            writeOleDwgBody(body, version, m_flags, m_mode, m_payloadBytes,
+                            nullptr);
             return encodeDwgEntHandle(version, body, handles);
         });
 }

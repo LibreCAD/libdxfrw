@@ -1123,8 +1123,9 @@ void testDimstyleDimtfillCmcRetention(TestContext &t) {
   }
 }
 
-bool makeMTextFrame(DRW::Version version, MTextCodecProbe &source,
-                    MTextFrame &frame) {
+template <typename Source>
+bool makeEntityDwgFrame(DRW::Version version, Source &source,
+                    EntityDwgFrame &frame) {
   DRW_TextCodec codec;
   codec.setVersion(version, false);
   dwgBufferW commonPrefix(&codec), commonStrings(&codec);
@@ -1141,6 +1142,24 @@ bool makeMTextFrame(DRW::Version version, MTextCodecProbe &source,
   handles.alignToByte();
 
   body.alignToByte();
+  if (version == DRW::AC1021) {
+    // R2007 objects without strings end at the patched RL boundary.
+    if (strings.bitCount() != 0 || body.data().empty()
+        || body.size() > std::numeric_limits<std::uint32_t>::max() / 8u
+        || handles.size() > std::numeric_limits<std::uint32_t>::max() / 8u)
+      return false;
+    const auto typeCode = (body.data()[0] >> 6) & 3;
+    body.patchRawLong32AtBit(typeCode == 1 ? 10 : typeCode == 0 ? 18 : 2,
+                             static_cast<std::uint32_t>(body.size() * 8u));
+    frame.bodyBytes = body.data();
+    frame.stringBytes = strings.data();
+    frame.handleBits = static_cast<std::uint32_t>(handles.size() * 8u);
+    frame.commonPrefixBits = commonPrefix.bitCount();
+    frame.commonPrefixStringBits = commonStrings.bitCount();
+    frame.bytes = body.data();
+    frame.bytes.insert(frame.bytes.end(), handles.data().begin(), handles.data().end());
+    return body.isGood() && handles.isGood();
+  }
   frame.bodyBytes = body.data();
   frame.stringBytes = strings.data();
   if (!strings.data().empty())
@@ -1166,7 +1185,7 @@ bool makeMTextFrame(DRW::Version version, MTextCodecProbe &source,
   return true;
 }
 
-bool replaceMTextBackgroundCmcMethod(MTextFrame &frame,
+bool replaceMTextBackgroundCmcMethod(EntityDwgFrame &frame,
                                      DRW::Version version,
                                      std::uint8_t method) {
   if (version < DRW::AC1018)
@@ -1243,8 +1262,8 @@ void testMTextFrameFlagVersionVectors(TestContext &t) {
       source.m_backgroundColor = 3;
       source.m_backgroundTransparency = 42;
 
-      MTextFrame frame;
-      const bool encoded = makeMTextFrame(version, source, frame);
+      EntityDwgFrame frame;
+      const bool encoded = makeEntityDwgFrame(version, source, frame);
       t.expect(encoded, "MTEXT frame flags encode a generated DWG object");
       if (!encoded)
         continue;
@@ -1279,8 +1298,8 @@ void testMTextFrameFlagVersionVectors(TestContext &t) {
                    sentinel.ref == 0xCAFEu,
                "MTEXT frame flag decode stops before the following handle");
 
-      MTextFrame replay;
-      const bool replayEncoded = makeMTextFrame(version, parsed, replay);
+      EntityDwgFrame replay;
+      const bool replayEncoded = makeEntityDwgFrame(version, parsed, replay);
       t.expect(replayEncoded,
                "MTEXT frame flags re-encode after generated decode");
       if (!replayEncoded)
@@ -1344,8 +1363,8 @@ void testMTextBackgroundCmcRoundTrip(TestContext &t) {
       source.m_backgroundColorDwgMetadataPresent = true;
       source.m_backgroundTransparency = 17;
 
-      MTextFrame frame;
-      const bool encoded = makeMTextFrame(version, source, frame);
+      EntityDwgFrame frame;
+      const bool encoded = makeEntityDwgFrame(version, source, frame);
       const std::string label =
           versionLabel + "MTEXT CMC method " + std::to_string(item.method);
       t.expect(encoded, label + " frame encodes");
@@ -1421,8 +1440,8 @@ void testMTextBackgroundCmcRoundTrip(TestContext &t) {
                    sentinel.ref == 0xCAFEu,
                label + " parse leaves following handle aligned");
 
-      MTextFrame replay;
-      const bool replayEncoded = makeMTextFrame(version, parsed, replay);
+      EntityDwgFrame replay;
+      const bool replayEncoded = makeEntityDwgFrame(version, parsed, replay);
       t.expect(replayEncoded, label + " re-encodes");
       if (replayEncoded) {
         dwgBuffer replayInput(replay.bytes.data(), replay.bytes.size(), &codec);
@@ -1451,8 +1470,8 @@ void testMTextBackgroundCmcRoundTrip(TestContext &t) {
   foregroundSource.m_backgroundScale = 1.25;
   foregroundSource.m_backgroundColor = 42;
   foregroundSource.m_backgroundColorDwgMethod = dwgColor::ACIS;
-  MTextFrame foregroundFrame;
-  const bool foregroundFramed = makeMTextFrame(
+  EntityDwgFrame foregroundFrame;
+  const bool foregroundFramed = makeEntityDwgFrame(
       DRW::AC1024, foregroundSource, foregroundFrame);
   const bool foregroundMutated = foregroundFramed
       && replaceMTextBackgroundCmcMethod(

@@ -2336,6 +2336,10 @@ libdxfrw_add_test(NAME libdxfrw_shape_dwg_encode_allocation_rollback
     LABELS "fast;dwg;object-vectors;shape;generated;transaction"
     TIMEOUT 20)
 
+libdxfrw_add_test(NAME libdxfrw_ole_dwg_wire_roundtrip
+    COMMAND libdxfrw_dwg_object_vectors_tests --ole-dwg-wire
+    LABELS "fast;dwg;object-vectors;ole;generated;transaction;retry"
+    TIMEOUT 30)
 libdxfrw_add_test(NAME libdxfrw_ole2frame_dwg_encode_allocation_rollback
     COMMAND libdxfrw_dwg_object_vectors_tests --ole2frame-dwg-encode-allocation-rollback
     LABELS "fast;dwg;object-vectors;ole2frame;generated;transaction"

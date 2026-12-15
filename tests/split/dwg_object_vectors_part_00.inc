@@ -860,6 +860,13 @@ public:
 class Ole2FrameCodecProbe final : public DRW_Ole2Frame {
 public:
     using DRW_Ole2Frame::encodeDwg;
+    using DRW_Ole2Frame::parseDwg;
+
+    bool encodeCommonPrefix(DRW::Version version, dwgBufferW* body,
+                            dwgBufferW* strings) {
+        oType = 74;
+        return encodeDwgCommon(version, body, strings);
+    }
 
     void setDwgType(std::int16_t value) { oType = value; }
     std::int16_t dwgType() const { return oType; }
@@ -868,6 +875,13 @@ public:
 class OleFrameCodecProbe final : public DRW_OleFrame {
 public:
     using DRW_OleFrame::encodeDwg;
+    using DRW_OleFrame::parseDwg;
+
+    bool encodeCommonPrefix(DRW::Version version, dwgBufferW* body,
+                            dwgBufferW* strings) {
+        oType = 43;
+        return encodeDwgCommon(version, body, strings);
+    }
 
     void setDwgType(std::int16_t value) { oType = value; }
     std::int16_t dwgType() const { return oType; }
