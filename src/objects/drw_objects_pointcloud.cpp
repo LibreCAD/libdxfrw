@@ -850,6 +850,14 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         present = true;
         return true;
     };
+    const auto readFiniteScalar = [&](double& target, bool& present) {
+        const double value = reader->getDouble();
+        if (!std::isfinite(value))
+            return false;
+        target = value;
+        present = true;
+        return true;
+    };
     const auto readMapTransform = [&](auto& transform, std::size_t& count,
                                       bool& present) {
         if (count >= transform.size())
@@ -957,14 +965,10 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         m_diffuseColorValue = reader->getUInt32();
         m_hasDiffuseColorValue = true;
         break;
-    case 44: {
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
+    case 44:
+        if (!readFiniteScalar(m_specularGlossFactor, m_hasSpecularGlossFactor))
             return false;
-        m_specularGlossFactor = value;
-        m_hasSpecularGlossFactor = true;
         break;
-    }
     case 76: {
         int value = 0;
         if (!readDxfIntInRange(reader, 0, 1, value))
@@ -985,16 +989,11 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         m_specularColorValue = reader->getUInt32();
         m_hasSpecularColorValue = true;
         break;
-    case 46: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
+    case 46:
+        if (!m_dxfPastPreNormalMapFields
+            && !readFiniteScalar(m_specularMapBlendFactor, m_hasSpecularMapBlendFactor))
             return false;
-        m_specularMapBlendFactor = value;
-        m_hasSpecularMapBlendFactor = true;
         break;
-    }
     case 460:
     case 461:
     case 462:
@@ -1073,16 +1072,11 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         }
         break;
     }
-    case 48: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
+    case 48:
+        if (!m_dxfPastPreNormalMapFields
+            && !readFiniteScalar(m_reflectionMapBlendFactor, m_hasReflectionMapBlendFactor))
             return false;
-        m_reflectionMapBlendFactor = value;
-        m_hasReflectionMapBlendFactor = true;
         break;
-    }
     case 49:
         if (!m_dxfPastPreNormalMapFields
             && !readMapTransform(m_reflectionMapTransform, m_dxfReflectionMapTransformCount,
@@ -1141,16 +1135,11 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
                                  m_hasOpacityMapTransform))
             return false;
         break;
-    case 143: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
+    case 143:
+        if (!m_dxfPastPreNormalMapFields
+            && !readFiniteScalar(m_bumpMapBlendFactor, m_hasBumpMapBlendFactor))
             return false;
-        m_bumpMapBlendFactor = value;
-        m_hasBumpMapBlendFactor = true;
         break;
-    }
     case 145:
     case 146: {
         if (m_dxfPastPreNormalMapFields)
@@ -1309,22 +1298,14 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         }
         break;
     }
-    case 43: {
-        std::array<double, 16>& transform = m_dxfPastPreNormalMapFields
-            ? m_normalMapTransform : m_diffuseMapTransform;
-        std::size_t& transformCount = m_dxfPastPreNormalMapFields
-            ? m_dxfNormalMapTransformCount : m_dxfDiffuseMapTransformCount;
-        bool& hasTransform = m_dxfPastPreNormalMapFields
-            ? m_hasNormalMapTransform : m_hasDiffuseMapTransform;
-        if (transformCount >= transform.size())
+    case 43:
+        if (m_dxfPastPreNormalMapFields
+            ? !readMapTransform(m_normalMapTransform, m_dxfNormalMapTransformCount,
+                                m_hasNormalMapTransform)
+            : !readMapTransform(m_diffuseMapTransform, m_dxfDiffuseMapTransformCount,
+                                m_hasDiffuseMapTransform))
             return false;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        transform[transformCount++] = value;
-        hasTransform = true;
         break;
-    }
     case 175:
     case 176:
     case 177:
