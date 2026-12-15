@@ -38,6 +38,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "dwgreader_detail.h"
@@ -71,68 +72,7 @@ constexpr DwgTableDescriptor kUcsTable{DRW::DwgUcsControlObjectType,
 
 } // namespace
 
-/*********** objects ************************/
-/**
- * Reads all the object referenced in the object map section of the DWG file
- * (using their object file offsets)
- */
-bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
-                              DwgIntegrityAddressSpace offsetSpace) {
-  DRW_DBG("\ndwgReader::readDwgTables start\n");
-  m_mlinePreviewTablesBacking = nullptr;
-  m_mlinePreviewTablesSize = 0u;
-  m_mlinePreviewLtypeChecks = 0u;
-  m_mlinePreviewLtypeSourceBytes = 0u;
-  m_mlinePreviewLtypeSources.clear();
-  m_mlinePreviewLtypeControl = {};
-  m_dwgStyleEedSourceReferences.clear();
-  m_verifiedTableCacheSources.clear();
-  m_verifiedTableCacheSourceBytes = 0u;
-  m_verifiedTableCacheSourceFailed = false;
-  m_ac1024LayerControlSource.reset();
-  m_planarBlockControl = {};
-  m_planarBlockReachability.reset();
-  m_planarSources.clear();
-  m_planarSourceFailed = false;
-  m_ac1024AppIdSource.reset();
-  m_ac1024AppIdControlSource.reset();
-  m_continuousLtypeEvidence = {};
-  m_continuousLtypeEvidencePresent = false;
-  m_continuousLtypeEvidenceFailed = false;
-  auto* continuousSink = parent && parent->iface
-      ? dynamic_cast<dwg_ac1024_ltype_member_wire::LiveSink*>(parent->iface) : nullptr;
-  const auto selectedContinuous = continuousSink && version == DRW::AC1024
-      ? continuousSink->selectedContinuousLtype() : 0u;
-  auto* mlinePreviewSink = parent && parent->iface
-      ? dynamic_cast<DRW_DwgMLineStylePreviewHandler*>(parent->iface) : nullptr;
-  // Detect the optional facet without querying its mutable opt-in policy:
-  // wantsDwgMLineStylePreview() remains a per-MLINE query only.
-  const bool captureMlinePreviewLtypes = version == DRW::AC1032
-      && mlinePreviewSink != nullptr;
-  bool ret = true;
-  bool ret2 = true;
-  objHandle oc;
-  std::vector<DRW_UnsupportedObject> stagedRawControls;
-  std::vector<DRW_DwgFramePublication> stagedTableFramePublications;
-  std::unordered_set<std::uint32_t> stagedRawControlHandles;
-  std::unordered_set<std::uint32_t> claimedTableHandles;
-  struct StagedTableMapEntry {
-    DwgObjectMap::node_type node;
-    DwgSourceFrameId source;
-    DRW_DwgFrameDisposition disposition{DRW_DwgFrameDisposition::Pending};
-    DRW_DwgFrameCoverageReason reason{DRW_DwgFrameCoverageReason::None};
-    std::uint32_t publicationCount{0};
-    bool hasCoverage{false};
-  };
-  std::vector<StagedTableMapEntry> erasedObjectHandles;
-  const bool hasFrameCoverage =
-      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::NotAvailable;
-  try {
-    erasedObjectHandles.reserve(ObjectMap.size());
-  } catch (...) {
-    return false;
-  }
-  const auto clearTableState = [&] {
+void dwgReader::clearDwgTableState() {
     const auto clearMap = [](auto &table) {
       mapCleanUp(table);
       table.clear();
@@ -158,50 +98,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     m_ac1024AppIdSource.reset();
     m_ac1024AppIdControlSource.reset();
     m_danglingBlockRecords.clear();
-  };
-  const auto eraseObject = [&](DwgObjectMap::iterator it) {
-    if (it == ObjectMap.end()) {
-      ret = false;
-      return;
-    }
+}
 
-    DwgSourceFrameLease lease;
-    if (!borrowDwgSourceFrame(ObjectMap, it, lease)) {
-      ret = false;
-      return;
-    }
-    // Capacity is reserved for every currently mapped handle before the
-    // table phase begins, so stage the metadata before detaching the node.
-    erasedObjectHandles.emplace_back();
-    StagedTableMapEntry &staged = erasedObjectHandles.back();
-    staged.source = lease.source;
-    staged.hasCoverage = lease.hasCoverage;
-    if (hasFrameCoverage) {
-      const auto sourceIt = m_dwgSourceFrameIndexes.find(lease.source.handle);
-      if (sourceIt == m_dwgSourceFrameIndexes.end() ||
-          sourceIt->second >= m_dwgSourceFrameLedger.size()) {
-        erasedObjectHandles.pop_back();
-        ret = false;
-        return;
-      }
-      const DRW_DwgFrameCoverageEntry &entry =
-          m_dwgSourceFrameLedger[sourceIt->second];
-      staged.disposition = entry.m_disposition;
-      staged.reason = entry.m_reason;
-      staged.publicationCount = entry.m_publicationCount;
-    }
-
-    staged.node = ObjectMap.extract(it);
-
-    if (hasFrameCoverage &&
-        !markDwgFrameOutcome(lease.source, DRW_DwgFrameDisposition::Deferred,
-                             DRW_DwgFrameCoverageReason::TableDeferred)) {
-      ObjectMap.insert(std::move(erasedObjectHandles.back().node));
-      erasedObjectHandles.pop_back();
-      ret = false;
-    }
-  };
-  const auto restoreErasedObjects = [&] {
+bool dwgReader::restoreDwgTableObjects(std::vector<StagedTableMapEntry>& erasedObjectHandles) {
     bool restored = true;
     for (StagedTableMapEntry &entry : erasedObjectHandles) {
       const auto inserted = ObjectMap.insert(std::move(entry.node));
@@ -233,156 +132,140 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       sourceEntry.m_publicationCount = entry.publicationCount;
     }
     return restored;
-  };
+}
 
-  // A reader can be retried after a malformed table phase. Do not let either
-  // prior table entries or handles consumed by this failed attempt escape.
-  clearTableState();
-  const auto abortTablePhase = [&] {
-    clearTableState();
-    (void)restoreErasedObjects();
-    return false;
-  };
-  const auto parseControl = [&](const objHandle &object,
-                                const DwgTableDescriptor &descriptor,
-                                DRW_ObjControl &control) {
-    DwgObjectFrame frame;
-    if (!frame.readAt(*dbuf, version, object.loc)) {
-      recordObjectFrameFailure(object, offsetSpace);
-      return false;
-    }
-    dwgBuffer buffer(frame.body().data(), frame.body().size(), &decoder);
-    if (buffer.getObjType(version) != descriptor.controlType ||
-        !buffer.isGood())
-      return false;
-    buffer.resetPosition();
-    if (!control.parseDwg(version, &buffer, frame.bodyBitSize()) ||
-        !buffer.isGood() || control.handle != object.handle)
-      return false;
-    // Bounded optional source capture; it never changes parser acceptance.
-    if (m_planarSourceSink && version == DRW::AC1024
-        && descriptor.controlType == DRW::DwgBlockControlObjectType
-        && ((frame.body().size() == m_planarBlockControl.body.size() && frame.bodyBitSize() == 46u)
-            || (frame.body().size() == m_planarBlockControl.generatedBody.size() && frame.bodyBitSize() == 48u))
-        && control.orderedHandleSlots.size() == 2u) {
-      m_planarBlockControl.source = sourceFrameId(object);
-      m_planarBlockControl.generated = frame.body().size() == m_planarBlockControl.generatedBody.size();
-      if (m_planarBlockControl.generated)
-        std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.generatedBody.begin());
-      else
-        std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.body.begin());
-      m_planarBlockControl.model = control.orderedHandleSlots[0];
-      m_planarBlockControl.paper = control.orderedHandleSlots[1];
-      m_planarBlockControl.present = true;
-    }
-    if (version <= DRW::AC1018)
-      return true;
-
-    // Control-object handle lists use their own null/xdictionary/child
-    // schema; they are not the standard object owner/reactor tail.
-    return true;
-  };
-  const auto parseRawControl = [&](const objHandle &object,
-                                   std::int16_t expectedType,
-                                   DRW_ObjControl &control) {
-    DwgObjectFrame frame;
-    if (!frame.readAt(*dbuf, version, object.loc)) {
-      recordObjectFrameFailure(object, offsetSpace);
-      return false;
-    }
-    dwgBuffer buffer(frame.body().data(), frame.body().size(), &decoder);
-    if (buffer.getObjType(version) != expectedType || !buffer.isGood())
-      return false;
-    buffer.resetPosition();
-    if (!control.parseDwg(version, &buffer, frame.bodyBitSize()) ||
-        !buffer.isGood() || control.handle != object.handle)
-      return false;
-    if (version <= DRW::AC1018)
-      return true;
-
-    // Control-object handle lists use their own null/xdictionary/child
-    // schema; they are not the standard object owner/reactor tail.
-    return true;
-  };
-  std::vector<std::uint32_t> absentBlockRecords;
-  const std::unordered_set<std::uint32_t> controlObjectHandles{
-      hdr.linetypeCtrl, hdr.layerCtrl, hdr.styleCtrl, hdr.dimstyleCtrl,
-      hdr.vportCtrl, hdr.blockCtrl, hdr.appidCtrl, hdr.viewCtrl, hdr.ucsCtrl,
-      hdr.vpEntHeaderCtrl};
-  const auto claimControlHandles = [&](const DRW_ObjControl &control,
-                                       bool skipAbsent = false) {
-    for (const std::uint32_t handle : control.handlesList) {
-      if (!claimedTableHandles.insert(handle).second)
-        return false;
-      if (ObjectMap.find(handle) != ObjectMap.end())
-        continue;
-      if (!skipAbsent) {
-        DRW_DBG("WARNING: control handle not found ");
-        DRW_DBGH(handle);
-        DRW_DBG("\\n");
-        return false;
+bool dwgReader::finishDwgTables(
+    std::vector<DRW_UnsupportedObject>& stagedRawControls,
+    std::vector<DRW_DwgFramePublication>& stagedTableFramePublications,
+    const std::vector<std::uint32_t>& absentBlockRecords,
+    std::vector<StagedTableMapEntry>& erasedObjectHandles,
+    dwgBuffer* dbuf, DwgIntegrityAddressSpace offsetSpace) {
+  bool ret = true;
+  // EED in table records is parsed before APPID is available to every
+  // caller. Resolve its deferred APPID/layer handles once all tables have
+  // been collected, matching the entity path above.
+  for (auto &item : ltypemap)
+    parseAttribs(item.second);
+  for (auto &item : layermap)
+    parseAttribs(item.second);
+  for (auto &item : stylemap) {
+    DRW_Textstyle *style = item.second;
+    if (m_dwgStyleEedSourceHandler != nullptr &&
+        m_dwgStyleEedSourceHandler->wantsDwgStyleEedSource(style->handle)) {
+      DwgStyleEedSourceReferences source;
+      bool allAppIdsResolve = true;
+      for (const auto &reference : style->pendingAppIdResolutions) {
+        const auto appId = appIdmap.find(reference.handleRef);
+        if (appId == appIdmap.end() || appId->second == nullptr ||
+            appId->second->handle != reference.handleRef) {
+          allAppIdsResolve = false;
+          break;
+        }
       }
-      if (controlObjectHandles.find(handle) != controlObjectHandles.end()) {
-        DRW_DBG("WARNING: block control handle names an already consumed control ");
-        DRW_DBGH(handle);
-        DRW_DBG("\\n");
-        return false;
-      }
-      if (std::find(control.phantomHandles.cbegin(),
-                    control.phantomHandles.cend(), handle) !=
-          control.phantomHandles.cend()) {
-        DRW_DBG("WARNING: block control lacks a model or paper-space record ");
-        DRW_DBGH(handle);
-        DRW_DBG("\\n");
-        return false;
-      }
+      source.allAppIdsResolve = allAppIdsResolve;
       try {
-        absentBlockRecords.push_back(handle);
+        source.appIds = style->pendingAppIdResolutions;
+        m_dwgStyleEedSourceReferences.emplace(style->handle,
+                                               std::move(source));
       } catch (...) {
-        return false;
+        // Source observation is optional; retain ordinary read behavior.
       }
-      recordDanglingControlHandle(control.handle, handle);
     }
-    return true;
-  };
-  const auto recordSoftOwnedControlMemberRoles = [&](const objHandle &source,
-                                                     const DwgTableDescriptor &descriptor,
-                                                     const DRW_ObjControl &control) {
-    // ODA §§20.4.53, 20.4.55, 20.4.59, 20.4.61, 20.4.65 and 20.4.67.
-    // Preserve the tolerant table callback and report the first unmatched
-    // role so strict output cannot infer ownership from a decoded ID alone.
-    for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
-      const auto member = control.orderedHandleSlots[index];
-      const auto role = control.orderedHandleRoles[index];
-      if (member == DRW::NoHandle || role == DRW::DwgSoftOwnership)
-        continue;
-      recordIntegrityDiagnostic(
-          DwgIntegritySeverity::Error, offsetSpace,
-          DwgIntegrityPhase::SectionParser,
-          DwgIntegrityCheckKind::TableControlHandleRole, secEnum::OBJECTS, -1,
-          descriptor.controlReceiptName, 0u, false, source.loc, true, member,
-          true, DRW::DwgSoftOwnership, role, true);
-      break;
-    }
-  };
-  const auto stageControlReceipt = [&](const objHandle &object,
-                                       const DwgTableDescriptor &descriptor,
-                                       const DRW_ObjControl &control) {
-    const auto sourceIt =
-        std::find_if(erasedObjectHandles.crbegin(), erasedObjectHandles.crend(),
-                     [&object](const auto &erased) {
-                       return erased.source.handle == object.handle;
-                     });
-    if (sourceIt == erasedObjectHandles.crend())
-      return false;
+    parseAttribs(style);
+  }
+  for (auto &item : dimstylemap)
+    parseAttribs(item.second);
+  for (auto &item : vportmap)
+    parseAttribs(item.second);
+  for (auto &item : blockRecordmap)
+    parseAttribs(item.second);
+  for (auto &item : appIdmap)
+    parseAttribs(item.second);
+  for (auto &item : viewmap)
+    parseAttribs(item.second);
+  for (auto &item : ucsmap)
+    parseAttribs(item.second);
 
+  // HEADER is published before OBJECTS. Probe the one referenced MLINESTYLE
+  // using the same bounded, CRC-checked frame and parser as object dispatch,
+  // without consuming its map entry or publishing an early object callback.
+  m_dwgHeaderCurrentMLineStyle.reset();
+  if (ret && m_haveDwgHeaderCurrentReferences && dbuf != nullptr) {
+    const auto& reference = m_dwgHeaderCurrentReferences[19];
+    if (reference.code == DRW::DwgHardPointer && reference.ref != 0u
+        && reference.ref64 == reference.ref) {
+      const auto source = ObjectMap.find(reference.ref);
+      if (source != ObjectMap.end()) {
+        DwgFrameClassification classification;
+        dwgBuffer probe = dbuf->forkIndependent();
+        DwgObjectFrame frame;
+        if (classifyDwgSourceFrame(&probe, source->second, classification)
+            && classification.route == DwgFrameClassification::Route::Object
+            && classification.resolvedType == dwgObjType::MLINESTYLE
+            && frame.readAt(probe, version, source->second.loc)) {
+          auto style = std::make_unique<DRW_MLineStyle>();
+          dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
+          if (style->parseDwg(version, &body, frame.bodyBitSize())
+              && body.isGood() && style->handle == reference.ref)
+            m_dwgHeaderCurrentMLineStyle = std::move(style);
+        }
+      }
+    }
+  }
+
+  if (ret) {
+    try {
+      m_danglingBlockRecords.clear();
+      m_danglingBlockRecords.insert(absentBlockRecords.cbegin(),
+                                    absentBlockRecords.cend());
+    } catch (...) {
+      m_danglingBlockRecords.clear();
+      ret = false;
+    }
+  }
+
+  if (ret) {
+    m_deferredRawObjects.clear();
+    for (auto &raw : stagedRawControls)
+      m_deferredRawObjects.push_back(std::move(raw));
+    std::sort(stagedTableFramePublications.begin(),
+              stagedTableFramePublications.end(),
+              [](const DRW_DwgFramePublication &lhs,
+                 const DRW_DwgFramePublication &rhs) {
+                return lhs.m_sourceMapOrdinal < rhs.m_sourceMapOrdinal;
+              });
+    m_deferredTableFramePublications = std::move(stagedTableFramePublications);
+  } else {
+    clearDwgTableState();
+    ret = restoreDwgTableObjects(erasedObjectHandles) && ret;
+  }
+  if (ret && version == DRW::AC1032 && dbuf != nullptr
+      && offsetSpace == DwgIntegrityAddressSpace::DecodedBuffer) {
+    try {
+      m_mlinePreviewTablesBacking = dbuf->backingMemoryIdentity();
+      m_mlinePreviewTablesSize = dbuf->size();
+    } catch (...) {
+      m_mlinePreviewTablesBacking = nullptr;
+      m_mlinePreviewTablesSize = 0u;
+      m_mlinePreviewLtypeSources.clear();
+      m_mlinePreviewLtypeControl = {};
+      m_mlinePreviewLtypeSourceBytes = 0u;
+    }
+  }
+  return ret;
+}
+
+bool dwgReader::stageDwgTableControlReceipt(
+    const objHandle& object, const DwgTableDescriptor& descriptor,
+    const DRW_ObjControl& control, const DwgSourceFrameId& frameSource,
+    std::vector<DRW_DwgFramePublication>& publications, dwgBuffer* dbuf) {
     try {
       DRW_DwgFramePublication publication;
       publication.m_version = version;
-      publication.m_handle = sourceIt->source.handle;
-      publication.m_sourceOffset = sourceIt->source.offset;
-      publication.m_sourceMapOrdinal = sourceIt->source.ordinal;
-      publication.m_sourceOffsetSpace = sourceIt->source.offsetSpace;
+      publication.m_handle = frameSource.handle;
+      publication.m_sourceOffset = frameSource.offset;
+      publication.m_sourceMapOrdinal = frameSource.ordinal;
+      publication.m_sourceOffsetSpace = frameSource.offsetSpace;
       publication.m_hasSourceLocation = true;
       publication.m_encodedType = descriptor.controlType;
       publication.m_resolvedType = descriptor.controlType;
@@ -406,78 +289,51 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                                             control.handlesList.cend());
       }
       publication.m_carrier = DRW_DwgFramePublication::Carrier::Control;
-      stagedTableFramePublications.push_back(std::move(publication));
-      // Capture only for a consumer that explicitly opts in. This is an
-      // advisory CRC-checked source body; any capture failure leaves the
-      // existing table read unchanged and provides no proof.
+      publications.push_back(std::move(publication));
+      // Advisory source capture must never change ordinary TABLES admission.
+      const auto captureControl = [&](auto& destination, const char* recordName) {
+        try {
+          typename std::decay_t<decltype(destination)>::value_type candidate;
+          constexpr std::size_t maxSourceBytes = 4096u;
+          dwgBuffer probe = dbuf->forkIndependent();
+          DwgObjectFrame frame;
+          if (frameSource.offset != object.loc
+              || !frame.readAt(probe, version, object.loc)
+              || frame.body().empty() || frame.body().size() > maxSourceBytes)
+            return;
+          candidate.m_sourceOffset = frameSource.offset;
+          candidate.m_sourceMapOrdinal = frameSource.ordinal;
+          candidate.m_sourceOffsetSpace = frameSource.offsetSpace;
+          candidate.m_raw.m_version = version;
+          candidate.m_raw.m_objectType = descriptor.controlType;
+          candidate.m_raw.m_handle = object.handle;
+          if (recordName)
+            candidate.m_raw.m_recordName = recordName;
+          candidate.m_raw.m_xDictFlag = control.extensionDictionaryFlag();
+          candidate.m_raw.m_xDictHandle = control.xDictHandle;
+          candidate.m_raw.m_bodyBitSize = frame.bodyBitSize();
+          candidate.m_raw.m_objectOffset = object.loc;
+          candidate.m_raw.m_objectSize = static_cast<std::uint32_t>(frame.body().size());
+          candidate.m_raw.m_rawBytes = std::move(frame.body());
+          destination = std::move(candidate);
+        } catch (...) {
+          destination.reset();
+        }
+      };
       if (version == DRW::AC1024
           && descriptor.controlType == DRW::DwgLayerControlObjectType
           && (control.extensionDictionaryFlag() == 0u
               || (control.extensionDictionaryFlag() == 1u && control.xDictHandle == 0u))
           && parent != nullptr && parent->iface != nullptr
           && dynamic_cast<DRW_DwgAc1024LayerControlSourceHandler *>(parent->iface)) {
-        try {
-          constexpr std::size_t maxSourceBytes = 4096u;
-          dwgBuffer probe = dbuf->forkIndependent();
-          DwgObjectFrame frame;
-          if (sourceIt->source.offset == object.loc
-              && frame.readAt(probe, version, object.loc)
-              && !frame.body().empty() && frame.body().size() <= maxSourceBytes) {
-            DRW_DwgAc1024LayerControlSource candidate;
-            candidate.m_sourceOffset = sourceIt->source.offset;
-            candidate.m_sourceMapOrdinal = sourceIt->source.ordinal;
-            candidate.m_sourceOffsetSpace = sourceIt->source.offsetSpace;
-            candidate.m_raw.m_version = version;
-            candidate.m_raw.m_objectType = descriptor.controlType;
-            candidate.m_raw.m_handle = object.handle;
-            candidate.m_raw.m_xDictFlag = control.extensionDictionaryFlag();
-            candidate.m_raw.m_xDictHandle = control.xDictHandle;
-            candidate.m_raw.m_bodyBitSize = frame.bodyBitSize();
-            candidate.m_raw.m_objectOffset = object.loc;
-            candidate.m_raw.m_objectSize = static_cast<std::uint32_t>(frame.body().size());
-            candidate.m_raw.m_rawBytes = std::move(frame.body());
-            m_ac1024LayerControlSource = std::move(candidate);
-          }
-        } catch (...) {
-          m_ac1024LayerControlSource.reset();
-        }
+        captureControl(m_ac1024LayerControlSource, nullptr);
       }
       if (version == DRW::AC1024
           && descriptor.controlType == DRW::DwgAppIdControlObjectType
           && parent != nullptr && parent->iface != nullptr) {
-        auto *sink = dynamic_cast<DRW_DwgAc1024AppIdSourceHandler *>(
-            parent->iface);
-        if (sink != nullptr
-            && sink->wantsDwgAc1024AppIdControlSource(object.handle)) {
-          try {
-            constexpr std::size_t maxSourceBytes = 4096u;
-            dwgBuffer probe = dbuf->forkIndependent();
-            DwgObjectFrame frame;
-            if (sourceIt->source.offset == object.loc
-                && frame.readAt(probe, version, object.loc)
-                && !frame.body().empty()
-                && frame.body().size() <= maxSourceBytes) {
-              DRW_DwgAc1024AppIdControlSource candidate;
-              candidate.m_sourceOffset = sourceIt->source.offset;
-              candidate.m_sourceMapOrdinal = sourceIt->source.ordinal;
-              candidate.m_sourceOffsetSpace = sourceIt->source.offsetSpace;
-              candidate.m_raw.m_version = version;
-              candidate.m_raw.m_objectType = descriptor.controlType;
-              candidate.m_raw.m_handle = object.handle;
-              candidate.m_raw.m_recordName = "APPID_CONTROL";
-              candidate.m_raw.m_xDictFlag = control.extensionDictionaryFlag();
-              candidate.m_raw.m_xDictHandle = control.xDictHandle;
-              candidate.m_raw.m_bodyBitSize = frame.bodyBitSize();
-              candidate.m_raw.m_objectOffset = object.loc;
-              candidate.m_raw.m_objectSize =
-                  static_cast<std::uint32_t>(frame.body().size());
-              candidate.m_raw.m_rawBytes = std::move(frame.body());
-              m_ac1024AppIdControlSource = std::move(candidate);
-            }
-          } catch (...) {
-            m_ac1024AppIdControlSource.reset();
-          }
-        }
+        auto* sink = dynamic_cast<DRW_DwgAc1024AppIdSourceHandler*>(parent->iface);
+        if (sink && sink->wantsDwgAc1024AppIdControlSource(object.handle))
+          captureControl(m_ac1024AppIdControlSource, "APPID_CONTROL");
       }
       const auto* tableSink = m_verifiedTableCandidateSink;
       const bool ac1024LtypeSelected = version == DRW::AC1024 && tableSink
@@ -485,7 +341,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           && tableSink->wantsVerifiedAc1024LTypeControl()
           && tableSink->wantsVerifiedTableCandidate(object.handle);
       const auto verifyAc1024LtypeControl = [&](dwg_ac1024_ltype_control_wire::Proof& proof) {
-        const auto& source = sourceIt->source;
+        const auto& source = frameSource;
         const std::array<std::uint32_t, 3> slots{{DRW::DwgLtypeContinuousHandle,
             DRW::DwgLtypeByLayerHandle, DRW::DwgLtypeByBlockHandle}};
         if (version != DRW::AC1024 || source.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
@@ -512,7 +368,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                 m_physicalSourceEvidence.reset();
                 m_physicalSourceFailed = true;
               } else {
-                const auto& source = sourceIt->source;
+                const auto& source = frameSource;
                 m_physicalSourceEvidence = DRW_DwgPhysicalSourceEvidence{
                     DRW_DWG_PHYSICAL_SOURCE_SCHEMA_1, DRW_DWG_PHYSICAL_SOURCE_AC1024_LTYPE_CONTROL,
                     static_cast<std::uint16_t>(version), object.handle, source.offset,
@@ -536,7 +392,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
            descriptor.controlType == DRW::DwgStyleControlObjectType)) {
         try {
           constexpr std::size_t maxBody = 4096u;
-          const auto& source = sourceIt->source;
+          const auto& source = frameSource;
           const bool duplicate = std::any_of(m_verifiedTableCandidates.cbegin(),
               m_verifiedTableCandidates.cend(), [&](const VerifiedTableCandidatePending& p) {
                 return p.handle == object.handle || p.ordinal == source.ordinal
@@ -596,11 +452,14 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       return false;
     }
     return true;
-  };
-  std::vector<std::uint32_t> verifiedLtypeRows;
-  const auto parseTableRecord = [&](const objHandle &object,
-                                    const DwgTableDescriptor &descriptor,
-                                    auto &record) {
+}
+
+bool dwgReader::readDwgTableRecord(
+    const objHandle& object, const DwgTableDescriptor& descriptor,
+    DRW_TableEntry* record, const DRW_Header& hdr, dwgBuffer* dbuf,
+    DwgIntegrityAddressSpace offsetSpace,
+    const std::vector<StagedTableMapEntry>& erasedObjectHandles,
+    const std::vector<std::uint32_t>& verifiedLtypeRows, bool captureMlinePreviewLtypes) {
     DwgObjectFrame frame;
     if (!frame.readAt(*dbuf, version, object.loc)) {
       recordObjectFrameFailure(object, offsetSpace);
@@ -719,7 +578,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                  != verifiedLtypeRows.cend()) || legacyLtypeSelected)) {
       const auto sourceIt = std::find_if(erasedObjectHandles.crbegin(), erasedObjectHandles.crend(),
           [&object](const auto& e) { return e.source.handle == object.handle; });
-      auto* ltype = dynamic_cast<DRW_LType*>(record.get());
+      auto* ltype = dynamic_cast<DRW_LType*>(record);
       DwgObjectFrame candidateFrame;dwgBuffer candidateBuffer=dbuf->forkIndependent();
       const bool duplicate = legacyLtypeSelected && std::any_of(
           m_verifiedTableCandidates.cbegin(), m_verifiedTableCandidates.cend(),
@@ -759,7 +618,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
             [&object](const auto& erased) {
               return erased.source.handle == object.handle;
             });
-        auto* style = dynamic_cast<DRW_Textstyle*>(record.get());
+        auto* style = dynamic_cast<DRW_Textstyle*>(record);
         constexpr std::size_t maxBody = 4096u;
         const bool duplicate = std::any_of(
             m_verifiedTableCandidates.cbegin(),
@@ -822,7 +681,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     record->setDwgCommonLinkTailValidated(true);
     if (version == DRW::AC1024 && m_planarSourceSink &&
         descriptor.recordType == DRW::DwgBlockRecordObjectType) {
-      if (const auto *block = dynamic_cast<const DRW_Block_Record *>(record.get()))
+      if (const auto *block = dynamic_cast<const DRW_Block_Record *>(record))
         stagePlanarSource(object, frame, *block);
       else
         m_planarSourceFailed = true;
@@ -876,6 +735,227 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       }
     }
     return true;
+}
+
+/*********** objects ************************/
+/**
+ * Reads all the object referenced in the object map section of the DWG file
+ * (using their object file offsets)
+ */
+bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
+                              DwgIntegrityAddressSpace offsetSpace) {
+  DRW_DBG("\ndwgReader::readDwgTables start\n");
+  m_mlinePreviewTablesBacking = nullptr;
+  m_mlinePreviewTablesSize = 0u;
+  m_mlinePreviewLtypeChecks = 0u;
+  m_mlinePreviewLtypeSourceBytes = 0u;
+  m_mlinePreviewLtypeSources.clear();
+  m_mlinePreviewLtypeControl = {};
+  m_dwgStyleEedSourceReferences.clear();
+  m_verifiedTableCacheSources.clear();
+  m_verifiedTableCacheSourceBytes = 0u;
+  m_verifiedTableCacheSourceFailed = false;
+  m_ac1024LayerControlSource.reset();
+  m_planarBlockControl = {};
+  m_planarBlockReachability.reset();
+  m_planarSources.clear();
+  m_planarSourceFailed = false;
+  m_ac1024AppIdSource.reset();
+  m_ac1024AppIdControlSource.reset();
+  m_continuousLtypeEvidence = {};
+  m_continuousLtypeEvidencePresent = false;
+  m_continuousLtypeEvidenceFailed = false;
+  auto* continuousSink = parent && parent->iface
+      ? dynamic_cast<dwg_ac1024_ltype_member_wire::LiveSink*>(parent->iface) : nullptr;
+  const auto selectedContinuous = continuousSink && version == DRW::AC1024
+      ? continuousSink->selectedContinuousLtype() : 0u;
+  auto* mlinePreviewSink = parent && parent->iface
+      ? dynamic_cast<DRW_DwgMLineStylePreviewHandler*>(parent->iface) : nullptr;
+  // Detect the optional facet without querying its mutable opt-in policy:
+  // wantsDwgMLineStylePreview() remains a per-MLINE query only.
+  const bool captureMlinePreviewLtypes = version == DRW::AC1032
+      && mlinePreviewSink != nullptr;
+  bool ret = true;
+  bool ret2 = true;
+  objHandle oc;
+  std::vector<DRW_UnsupportedObject> stagedRawControls;
+  std::vector<DRW_DwgFramePublication> stagedTableFramePublications;
+  std::unordered_set<std::uint32_t> stagedRawControlHandles;
+  std::unordered_set<std::uint32_t> claimedTableHandles;
+  std::vector<StagedTableMapEntry> erasedObjectHandles;
+  const bool hasFrameCoverage =
+      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::NotAvailable;
+  try {
+    erasedObjectHandles.reserve(ObjectMap.size());
+  } catch (...) {
+    return false;
+  }
+  const auto eraseObject = [&](DwgObjectMap::iterator it) {
+    if (it == ObjectMap.end()) {
+      ret = false;
+      return;
+    }
+
+    DwgSourceFrameLease lease;
+    if (!borrowDwgSourceFrame(ObjectMap, it, lease)) {
+      ret = false;
+      return;
+    }
+    // Capacity is reserved for every currently mapped handle before the
+    // table phase begins, so stage the metadata before detaching the node.
+    erasedObjectHandles.emplace_back();
+    StagedTableMapEntry &staged = erasedObjectHandles.back();
+    staged.source = lease.source;
+    staged.hasCoverage = lease.hasCoverage;
+    if (hasFrameCoverage) {
+      const auto sourceIt = m_dwgSourceFrameIndexes.find(lease.source.handle);
+      if (sourceIt == m_dwgSourceFrameIndexes.end() ||
+          sourceIt->second >= m_dwgSourceFrameLedger.size()) {
+        erasedObjectHandles.pop_back();
+        ret = false;
+        return;
+      }
+      const DRW_DwgFrameCoverageEntry &entry =
+          m_dwgSourceFrameLedger[sourceIt->second];
+      staged.disposition = entry.m_disposition;
+      staged.reason = entry.m_reason;
+      staged.publicationCount = entry.m_publicationCount;
+    }
+
+    staged.node = ObjectMap.extract(it);
+
+    if (hasFrameCoverage &&
+        !markDwgFrameOutcome(lease.source, DRW_DwgFrameDisposition::Deferred,
+                             DRW_DwgFrameCoverageReason::TableDeferred)) {
+      ObjectMap.insert(std::move(erasedObjectHandles.back().node));
+      erasedObjectHandles.pop_back();
+      ret = false;
+    }
+  };
+  // A reader can be retried after a malformed table phase. Do not let either
+  // prior table entries or handles consumed by this failed attempt escape.
+  clearDwgTableState();
+  const auto abortTablePhase = [&] {
+    clearDwgTableState();
+    (void)restoreDwgTableObjects(erasedObjectHandles);
+    return false;
+  };
+  const auto parseControlFrame = [&](const objHandle& object,
+                                     std::int16_t expectedType,
+                                     DRW_ObjControl& control,
+                                     DwgObjectFrame& frame) {
+    if (!frame.readAt(*dbuf, version, object.loc)) {
+      recordObjectFrameFailure(object, offsetSpace);
+      return false;
+    }
+    dwgBuffer buffer(frame.body().data(), frame.body().size(), &decoder);
+    if (buffer.getObjType(version) != expectedType || !buffer.isGood())
+      return false;
+    buffer.resetPosition();
+    return control.parseDwg(version, &buffer, frame.bodyBitSize())
+        && buffer.isGood() && control.handle == object.handle;
+  };
+  const auto parseControl = [&](const objHandle &object,
+                                const DwgTableDescriptor &descriptor,
+                                DRW_ObjControl &control) {
+    DwgObjectFrame frame;
+    if (!parseControlFrame(object, descriptor.controlType, control, frame))
+      return false;
+    // Bounded optional source capture; it never changes parser acceptance.
+    if (m_planarSourceSink && version == DRW::AC1024
+        && descriptor.controlType == DRW::DwgBlockControlObjectType
+        && ((frame.body().size() == m_planarBlockControl.body.size() && frame.bodyBitSize() == 46u)
+            || (frame.body().size() == m_planarBlockControl.generatedBody.size() && frame.bodyBitSize() == 48u))
+        && control.orderedHandleSlots.size() == 2u) {
+      m_planarBlockControl.source = sourceFrameId(object);
+      m_planarBlockControl.generated = frame.body().size() == m_planarBlockControl.generatedBody.size();
+      if (m_planarBlockControl.generated)
+        std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.generatedBody.begin());
+      else
+        std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.body.begin());
+      m_planarBlockControl.model = control.orderedHandleSlots[0];
+      m_planarBlockControl.paper = control.orderedHandleSlots[1];
+      m_planarBlockControl.present = true;
+    }
+    return true;
+  };
+  std::vector<std::uint32_t> absentBlockRecords;
+  const std::unordered_set<std::uint32_t> controlObjectHandles{
+      hdr.linetypeCtrl, hdr.layerCtrl, hdr.styleCtrl, hdr.dimstyleCtrl,
+      hdr.vportCtrl, hdr.blockCtrl, hdr.appidCtrl, hdr.viewCtrl, hdr.ucsCtrl,
+      hdr.vpEntHeaderCtrl};
+  const auto claimControlHandles = [&](const DRW_ObjControl &control,
+                                       bool skipAbsent = false) {
+    for (const std::uint32_t handle : control.handlesList) {
+      if (!claimedTableHandles.insert(handle).second)
+        return false;
+      if (ObjectMap.find(handle) != ObjectMap.end())
+        continue;
+      if (!skipAbsent) {
+        DRW_DBG("WARNING: control handle not found ");
+        DRW_DBGH(handle);
+        DRW_DBG("\\n");
+        return false;
+      }
+      if (controlObjectHandles.find(handle) != controlObjectHandles.end()) {
+        DRW_DBG("WARNING: block control handle names an already consumed control ");
+        DRW_DBGH(handle);
+        DRW_DBG("\\n");
+        return false;
+      }
+      if (std::find(control.phantomHandles.cbegin(),
+                    control.phantomHandles.cend(), handle) !=
+          control.phantomHandles.cend()) {
+        DRW_DBG("WARNING: block control lacks a model or paper-space record ");
+        DRW_DBGH(handle);
+        DRW_DBG("\\n");
+        return false;
+      }
+      try {
+        absentBlockRecords.push_back(handle);
+      } catch (...) {
+        return false;
+      }
+      recordDanglingControlHandle(control.handle, handle);
+    }
+    return true;
+  };
+  const auto recordSoftOwnedControlMemberRoles = [&](const objHandle &source,
+                                                     const DwgTableDescriptor &descriptor,
+                                                     const DRW_ObjControl &control) {
+    // ODA §§20.4.53, 20.4.55, 20.4.59, 20.4.61, 20.4.65 and 20.4.67.
+    // Preserve the tolerant table callback and report the first unmatched
+    // role so strict output cannot infer ownership from a decoded ID alone.
+    for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
+      const auto member = control.orderedHandleSlots[index];
+      const auto role = control.orderedHandleRoles[index];
+      if (member == DRW::NoHandle || role == DRW::DwgSoftOwnership)
+        continue;
+      recordIntegrityDiagnostic(
+          DwgIntegritySeverity::Error, offsetSpace,
+          DwgIntegrityPhase::SectionParser,
+          DwgIntegrityCheckKind::TableControlHandleRole, secEnum::OBJECTS, -1,
+          descriptor.controlReceiptName, 0u, false, source.loc, true, member,
+          true, DRW::DwgSoftOwnership, role, true);
+      break;
+    }
+  };
+  const auto stageControlReceipt = [&](const objHandle &object,
+                                       const DwgTableDescriptor &descriptor,
+                                       const DRW_ObjControl &control) {
+    const auto sourceIt = std::find_if(
+        erasedObjectHandles.crbegin(), erasedObjectHandles.crend(),
+        [&object](const auto& erased) { return erased.source.handle == object.handle; });
+    return sourceIt != erasedObjectHandles.crend()
+        && stageDwgTableControlReceipt(object, descriptor, control, sourceIt->source,
+                                       stagedTableFramePublications, dbuf);
+  };
+  std::vector<std::uint32_t> verifiedLtypeRows;
+  const auto parseTableRecord = [&](const objHandle& object,
+                                    const DwgTableDescriptor& descriptor,
+                                    const auto& record) {
+    return readDwgTableRecord(object, descriptor, record.get(), hdr, dbuf, offsetSpace,
+                              erasedObjectHandles, verifiedLtypeRows, captureMlinePreviewLtypes);
   };
   const auto addRawControl = [&](const objHandle &object,
                                  std::int16_t objectType) {
@@ -1007,6 +1087,48 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       }
     }
     return ok;
+  };
+  struct SimpleTableLog {
+    const char* name;
+    const char* start;
+    const char* handle;
+    const char* missingControl;
+    const char* failedControl;
+    const char* member;
+    const char* missingMember;
+    const char* failedMember;
+  };
+  const auto readSimpleTable = [&](std::uint32_t controlHandle,
+                                   const DwgTableDescriptor& descriptor,
+                                   auto& map, auto recordType,
+                                   const SimpleTableLog& log, bool optional,
+                                   bool checkRoles) {
+    const auto it = ObjectMap.find(controlHandle);
+    if (it == ObjectMap.end()) {
+      DRW_DBG(log.missingControl);
+      return optional;
+    }
+    DRW_DBG(log.start);
+    const objHandle object = it->second;
+    eraseObject(it);
+    if (log.handle) {
+      DRW_DBG(log.handle);
+      DRW_DBGH(object.handle);
+      DRW_DBG(" ");
+      DRW_DBG(object.loc);
+      DRW_DBG("\n");
+    }
+    DRW_ObjControl control;
+    const bool parsed = parseControl(object, descriptor, control);
+    if (parsed && checkRoles)
+      recordSoftOwnedControlMemberRoles(object, descriptor, control);
+    if (!parsed || !claimControlHandles(control)
+        || !stageControlReceipt(object, descriptor, control)) {
+      DRW_DBG(log.failedControl);
+      return false;
+    }
+    return readTableMembers(control, descriptor, map, std::move(recordType),
+                            log.name, log.member, log.missingMember, log.failedMember);
   };
   // parse linetypes, start with linetype Control
   auto mit = ObjectMap.find(hdr.linetypeCtrl);
@@ -1294,34 +1416,13 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     resolveLayerLineTypeReference(it->second);
   }
 
-  // parse text styles, start with style Control
-  mit = ObjectMap.find(hdr.styleCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: Style control not found\n");
+  if (!readSimpleTable(hdr.styleCtrl, kStyleTable, stylemap, std::unique_ptr<DRW_Textstyle>{},
+      {"text style", "\n**********Parsing Style control*******\n", nullptr,
+       "\nWARNING: Style control not found\n", "\nWARNING: Text Style control parse failed\n",
+       "Style Handle= ", "\nWARNING: Style not found (handle skipped)\n",
+       "\nWARNING: Style record parseDwg failed (handle skipped)\n"},
+      false, version == DRW::AC1024))
     ret = false;
-  } else {
-    DRW_DBG("\n**********Parsing Style control*******\n");
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_ObjControl styControl;
-    ret2 = parseControl(oc, kStyleTable, styControl);
-    if (ret2 && version == DRW::AC1024)
-      recordSoftOwnedControlMemberRoles(oc, kStyleTable, styControl);
-    ret2 = ret2 && claimControlHandles(styControl);
-    ret2 = ret2 && stageControlReceipt(oc, kStyleTable, styControl);
-    if (!ret2) {
-      styControl.handlesList.clear();
-      DRW_DBG("\nWARNING: Text Style control parse failed\n");
-    }
-    if (ret)
-      ret = ret2;
-    if (!readTableMembers(styControl, kStyleTable, stylemap,
-                          std::unique_ptr<DRW_Textstyle> {}, "text style",
-                          "Style Handle= ",
-                          "\nWARNING: Style not found (handle skipped)\n",
-                          "\nWARNING: Style record parseDwg failed (handle skipped)\n"))
-      ret = false;
-  }
 
   if (!ret)
     return abortTablePhase();
@@ -1392,32 +1493,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   if (!ret)
     return abortTablePhase();
 
-  // parse vports, start with vports Control
-  mit = ObjectMap.find(hdr.vportCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: vports control not found\n");
+  if (!readSimpleTable(hdr.vportCtrl, kVPortTable, vportmap, std::unique_ptr<DRW_Vport>{},
+      {"viewport", "\n**********Parsing vports control*******\n", nullptr,
+       "\nWARNING: vports control not found\n", "\nWARNING: VPorts control parse failed\n",
+       "Vport Handle= ", "\nWARNING: vport not found (handle skipped)\n",
+       "\nWARNING: Vport record parseDwg failed (handle skipped)\n"}, false, false))
     ret = false;
-  } else {
-    DRW_DBG("\n**********Parsing vports control*******\n");
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_ObjControl vportControl;
-    ret2 = parseControl(oc, kVPortTable, vportControl);
-    ret2 = ret2 && claimControlHandles(vportControl);
-    ret2 = ret2 && stageControlReceipt(oc, kVPortTable, vportControl);
-    if (!ret2) {
-      vportControl.handlesList.clear();
-      DRW_DBG("\nWARNING: VPorts control parse failed\n");
-    }
-    if (ret)
-      ret = ret2;
-    if (!readTableMembers(vportControl, kVPortTable, vportmap,
-                          std::unique_ptr<DRW_Vport> {}, "viewport",
-                          "Vport Handle= ",
-                          "\nWARNING: vport not found (handle skipped)\n",
-                          "\nWARNING: Vport record parseDwg failed (handle skipped)\n"))
-      ret = false;
-  }
 
   if (!ret)
     return abortTablePhase();
@@ -1564,75 +1645,24 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   if (!ret)
     return abortTablePhase();
 
-  // parse View / UCS / VPortEntHeader controls
-  // These controls are optional when their header handle is absent, but a
-  // present control must decode completely before its records are used.
-  mit = ObjectMap.find(hdr.viewCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: View control not found\n");
-  } else {
-    DRW_DBG("\n**********Parsing View control*******\n");
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_DBG("View Control Obj Handle= ");
-    DRW_DBGH(oc.handle);
-    DRW_DBG(" ");
-    DRW_DBG(oc.loc);
-    DRW_DBG("\n");
-    DRW_ObjControl viewControl;
-    const bool parsed = parseControl(oc, kViewTable, viewControl);
-    if (parsed && (version == DRW::AC1021 || version == DRW::AC1024))
-      recordSoftOwnedControlMemberRoles(oc, kViewTable, viewControl);
-    const bool claimed = parsed && claimControlHandles(viewControl);
-    const bool staged =
-        claimed && stageControlReceipt(oc, kViewTable, viewControl);
-    if (!staged) {
-      DRW_DBG("\nWARNING: View control parse failed\n");
-      ret = false;
-    } else {
-      if (!readTableMembers(viewControl, kViewTable, viewmap,
-                            std::unique_ptr<DRW_View> {}, "view",
-                            "View Handle= ",
-                            "\nWARNING: View record not found (handle skipped)\n",
-                            "\nWARNING: View record parseDwg failed (handle skipped)\n"))
-        ret = false;
-    }
-  }
+  // View and UCS controls are optional; validate them when present.
+  const bool checkViewUcsRoles = version == DRW::AC1021 || version == DRW::AC1024;
+  if (!readSimpleTable(hdr.viewCtrl, kViewTable, viewmap, std::unique_ptr<DRW_View>{},
+      {"view", "\n**********Parsing View control*******\n", "View Control Obj Handle= ",
+       "\nWARNING: View control not found\n", "\nWARNING: View control parse failed\n",
+       "View Handle= ", "\nWARNING: View record not found (handle skipped)\n",
+       "\nWARNING: View record parseDwg failed (handle skipped)\n"}, true, checkViewUcsRoles))
+    ret = false;
 
   if (!ret)
     return abortTablePhase();
 
-  mit = ObjectMap.find(hdr.ucsCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: Ucs control not found\n");
-  } else {
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_DBG("\n**********Parsing Ucs control*******\n");
-    DRW_DBG("Ucs Control Obj Handle= ");
-    DRW_DBGH(oc.handle);
-    DRW_DBG(" ");
-    DRW_DBG(oc.loc);
-    DRW_DBG("\n");
-    DRW_ObjControl ucsControl;
-    const bool parsed = parseControl(oc, kUcsTable, ucsControl);
-    if (parsed && (version == DRW::AC1021 || version == DRW::AC1024))
-      recordSoftOwnedControlMemberRoles(oc, kUcsTable, ucsControl);
-    const bool claimed = parsed && claimControlHandles(ucsControl);
-    const bool staged =
-        claimed && stageControlReceipt(oc, kUcsTable, ucsControl);
-    if (!staged) {
-      DRW_DBG("\nWARNING: Ucs control parse failed\n");
-      ret = false;
-    } else {
-      if (!readTableMembers(ucsControl, kUcsTable, ucsmap,
-                            std::unique_ptr<DRW_UCS> {}, "UCS",
-                            "Ucs Handle= ",
-                            "\nWARNING: Ucs record not found (handle skipped)\n",
-                            "\nWARNING: Ucs record parseDwg failed (handle skipped)\n"))
-        ret = false;
-    }
-  }
+  if (!readSimpleTable(hdr.ucsCtrl, kUcsTable, ucsmap, std::unique_ptr<DRW_UCS>{},
+      {"UCS", "\n**********Parsing Ucs control*******\n", "Ucs Control Obj Handle= ",
+       "\nWARNING: Ucs control not found\n", "\nWARNING: Ucs control parse failed\n",
+       "Ucs Handle= ", "\nWARNING: Ucs record not found (handle skipped)\n",
+       "\nWARNING: Ucs record parseDwg failed (handle skipped)\n"}, true, checkViewUcsRoles))
+    ret = false;
 
   if (!ret)
     return abortTablePhase();
@@ -1650,8 +1680,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       DRW_DBG(oc.loc);
       DRW_DBG("\n");
       DRW_ObjControl vpEntHeaderCtrl;
-      const bool parsed = parseRawControl(
-          oc, DRW_ViewportEntityHeader::kDwgControlType, vpEntHeaderCtrl);
+      DwgObjectFrame controlFrame;
+      const bool parsed = parseControlFrame(
+          oc, DRW_ViewportEntityHeader::kDwgControlType, vpEntHeaderCtrl, controlFrame);
       const bool claimed = parsed && claimControlHandles(vpEntHeaderCtrl);
       if (!claimed) {
         DRW_DBG("\nWARNING: vpEntHeader control parse failed\n");
@@ -1672,116 +1703,6 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   if (!ret)
     return abortTablePhase();
 
-  // EED in table records is parsed before APPID is available to every
-  // caller. Resolve its deferred APPID/layer handles once all tables have
-  // been collected, matching the entity path above.
-  for (auto &item : ltypemap)
-    parseAttribs(item.second);
-  for (auto &item : layermap)
-    parseAttribs(item.second);
-  for (auto &item : stylemap) {
-    DRW_Textstyle *style = item.second;
-    if (m_dwgStyleEedSourceHandler != nullptr &&
-        m_dwgStyleEedSourceHandler->wantsDwgStyleEedSource(style->handle)) {
-      DwgStyleEedSourceReferences source;
-      bool allAppIdsResolve = true;
-      for (const auto &reference : style->pendingAppIdResolutions) {
-        const auto appId = appIdmap.find(reference.handleRef);
-        if (appId == appIdmap.end() || appId->second == nullptr ||
-            appId->second->handle != reference.handleRef) {
-          allAppIdsResolve = false;
-          break;
-        }
-      }
-      source.allAppIdsResolve = allAppIdsResolve;
-      try {
-        source.appIds = style->pendingAppIdResolutions;
-        m_dwgStyleEedSourceReferences.emplace(style->handle,
-                                               std::move(source));
-      } catch (...) {
-        // Source observation is optional; retain ordinary read behavior.
-      }
-    }
-    parseAttribs(style);
-  }
-  for (auto &item : dimstylemap)
-    parseAttribs(item.second);
-  for (auto &item : vportmap)
-    parseAttribs(item.second);
-  for (auto &item : blockRecordmap)
-    parseAttribs(item.second);
-  for (auto &item : appIdmap)
-    parseAttribs(item.second);
-  for (auto &item : viewmap)
-    parseAttribs(item.second);
-  for (auto &item : ucsmap)
-    parseAttribs(item.second);
-
-  // HEADER is published before OBJECTS. Probe the one referenced MLINESTYLE
-  // using the same bounded, CRC-checked frame and parser as object dispatch,
-  // without consuming its map entry or publishing an early object callback.
-  m_dwgHeaderCurrentMLineStyle.reset();
-  if (ret && m_haveDwgHeaderCurrentReferences && dbuf != nullptr) {
-    const auto& reference = m_dwgHeaderCurrentReferences[19];
-    if (reference.code == DRW::DwgHardPointer && reference.ref != 0u
-        && reference.ref64 == reference.ref) {
-      const auto source = ObjectMap.find(reference.ref);
-      if (source != ObjectMap.end()) {
-        DwgFrameClassification classification;
-        dwgBuffer probe = dbuf->forkIndependent();
-        DwgObjectFrame frame;
-        if (classifyDwgSourceFrame(&probe, source->second, classification)
-            && classification.route == DwgFrameClassification::Route::Object
-            && classification.resolvedType == dwgObjType::MLINESTYLE
-            && frame.readAt(probe, version, source->second.loc)) {
-          auto style = std::make_unique<DRW_MLineStyle>();
-          dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
-          if (style->parseDwg(version, &body, frame.bodyBitSize())
-              && body.isGood() && style->handle == reference.ref)
-            m_dwgHeaderCurrentMLineStyle = std::move(style);
-        }
-      }
-    }
-  }
-
-  if (ret) {
-    try {
-      m_danglingBlockRecords.clear();
-      m_danglingBlockRecords.insert(absentBlockRecords.cbegin(),
-                                    absentBlockRecords.cend());
-    } catch (...) {
-      m_danglingBlockRecords.clear();
-      ret = false;
-    }
-  }
-
-  if (ret) {
-    m_deferredRawObjects.clear();
-    for (auto &raw : stagedRawControls)
-      m_deferredRawObjects.push_back(std::move(raw));
-    std::sort(stagedTableFramePublications.begin(),
-              stagedTableFramePublications.end(),
-              [](const DRW_DwgFramePublication &lhs,
-                 const DRW_DwgFramePublication &rhs) {
-                return lhs.m_sourceMapOrdinal < rhs.m_sourceMapOrdinal;
-              });
-    m_deferredTableFramePublications = std::move(stagedTableFramePublications);
-  } else {
-    clearTableState();
-    ret = restoreErasedObjects() && ret;
-  }
-  if (ret && version == DRW::AC1032 && dbuf != nullptr
-      && offsetSpace == DwgIntegrityAddressSpace::DecodedBuffer) {
-    try {
-      m_mlinePreviewTablesBacking = dbuf->backingMemoryIdentity();
-      m_mlinePreviewTablesSize = dbuf->size();
-    } catch (...) {
-      m_mlinePreviewTablesBacking = nullptr;
-      m_mlinePreviewTablesSize = 0u;
-      m_mlinePreviewLtypeSources.clear();
-      m_mlinePreviewLtypeControl = {};
-      m_mlinePreviewLtypeSourceBytes = 0u;
-    }
-  }
-  return ret;
+  return finishDwgTables(stagedRawControls, stagedTableFramePublications,
+                         absentBlockRecords, erasedObjectHandles, dbuf, offsetSpace);
 }

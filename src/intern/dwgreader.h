@@ -310,6 +310,8 @@ public:
 
 class DwgCodePageTestAccess;
 
+namespace drw_detail { struct DwgTableDescriptor; }
+
 class dwgReader {
   // friend the real class (not the legacy `using dwgR = dwgRW;` alias —
   // C++ does not allow `friend class <typedef-name>;`).
@@ -319,6 +321,15 @@ class dwgReader {
 
 public:
   using DwgObjectMap = std::unordered_map<std::uint32_t, objHandle>;
+
+  struct StagedTableMapEntry {
+    DwgObjectMap::node_type node;
+    DwgSourceFrameId source;
+    DRW_DwgFrameDisposition disposition{DRW_DwgFrameDisposition::Pending};
+    DRW_DwgFrameCoverageReason reason{DRW_DwgFrameCoverageReason::None};
+    std::uint32_t publicationCount{0};
+    bool hasCoverage{false};
+  };
 
   /// Internal, bounded failure attribution used by DWG fixture tests. This
   /// deliberately does not surface through dwgRW's public read API.
@@ -737,6 +748,24 @@ protected:
                           DwgEntityOutput &output, bool *frameFailure = nullptr,
                           DwgIntegrityAddressSpace offsetSpace =
                               DwgIntegrityAddressSpace::DecodedBuffer);
+  void clearDwgTableState();
+  [[nodiscard]] bool restoreDwgTableObjects(std::vector<StagedTableMapEntry>& erasedObjectHandles);
+  [[nodiscard]] bool finishDwgTables(
+      std::vector<DRW_UnsupportedObject>& rawControls,
+      std::vector<DRW_DwgFramePublication>& publications,
+      const std::vector<std::uint32_t>& absentBlockRecords,
+      std::vector<StagedTableMapEntry>& erasedObjectHandles,
+      dwgBuffer* dbuf, DwgIntegrityAddressSpace offsetSpace);
+  [[nodiscard]] bool readDwgTableRecord(
+      const objHandle& object, const drw_detail::DwgTableDescriptor& descriptor,
+      DRW_TableEntry* record, const DRW_Header& hdr, dwgBuffer* dbuf,
+      DwgIntegrityAddressSpace offsetSpace,
+      const std::vector<StagedTableMapEntry>& erasedObjectHandles,
+      const std::vector<std::uint32_t>& verifiedLtypeRows, bool captureMlinePreviewLtypes);
+  [[nodiscard]] bool stageDwgTableControlReceipt(
+      const objHandle& object, const drw_detail::DwgTableDescriptor& descriptor,
+      const DRW_ObjControl& control, const DwgSourceFrameId& source,
+      std::vector<DRW_DwgFramePublication>& publications, dwgBuffer* dbuf);
   [[nodiscard]] bool readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                                    DRW_Interface &intfa,
                                    bool *frameFailure = nullptr,
