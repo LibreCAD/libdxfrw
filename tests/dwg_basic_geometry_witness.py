@@ -140,6 +140,42 @@ def compare(actual, reference, label, counts=COUNTS):
             remaining.pop(index)
 
 
+def equal_fields(actual, expected):
+    return len(actual) == len(expected) and all(
+        math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9) for a, b in zip(actual, expected))
+
+
+def compare_polylines(reader, dwgread, path, count):
+    lines = subprocess.check_output([reader, str(path)], text=True, timeout=90).splitlines()
+    actual = [tuple(map(float, line.split()[1:])) for line in lines if line.startswith("W ")]
+    objects = json.loads(subprocess.check_output(
+        [dwgread, "-O", "JSON", str(path)], stderr=subprocess.PIPE, timeout=90))["OBJECTS"]
+    reference = [obj for obj in objects if obj.get("entity") == "LWPOLYLINE"]
+    expected = []
+    for obj in reference:
+        points = obj["points"]
+        bulges = obj.get("bulges") or []
+        ids = obj.get("vertexids") or []
+        if obj.get("widths") or len(bulges) > len(points) or len(ids) > len(points):
+            raise ValueError(f"{path}: unreviewed vertex attributes")
+        # DWG flag bits 512/256 correspond to DXF closed/linetype generation.
+        flags = int(bool(obj["flag"] & 512)) | (128 if obj["flag"] & 256 else 0)
+        row = [flags, obj.get("elevation", 0), obj.get("thickness", 0),
+               obj.get("const_width", 0), *obj.get("extrusion", (0, 0, 1)),
+               len(points), len(points)]
+        for i, (x, y) in enumerate(points):
+            row.extend((x, y, 0, 0, bulges[i] if i < len(bulges) else 0,
+                        ids[i] if i < len(ids) else 0))
+        expected.append(tuple(row))
+    # Reader callback order follows block traversal; retain each vertex order.
+    compare({"W": actual}, {"W": expected}, path, {"W": count})
+    return reference
+
+
+def compare_polyline(reader, dwgread, path):
+    return compare_polylines(reader, dwgread, path, 1)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)

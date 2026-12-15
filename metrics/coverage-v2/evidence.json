@@ -3680,15 +3680,18 @@
           "AC1018",
           "AC1021",
           "AC1024",
-          "AC1027"
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/entities/drw_entities_table.cpp",
         "witnesses": [
           "tests/dwg_basic_geometry_witness.cpp",
           "tests/dwg_nextgis_geometry_reference.py",
-          "docs/research/pr106-nextgis-autocad2016-witness.json"
+          "docs/research/pr106-nextgis-autocad2016-witness.json",
+          "tests/dwg_libredwg_polyline_reference.py",
+          "docs/research/pr106-libredwg-2018-polyline-witness.json"
         ],
-        "reason": "Six NextGIS publisher-declared AutoCAD 2016 samples (R14 through AC1027) match LibreDWG for flags, elevation, thickness, width, extrusion and ordered straight vertices. The ledger tracks required versions only; nonzero bulges, widths, IDs, graph and native output remain unqualified."
+        "reason": "Six NextGIS publisher-declared AutoCAD 2016 samples match LibreDWG for straight vertices and scoped fields. Pinned AC1032 LibreDWG samples add 606 records, including 173 with nonzero bulges and six with vertex IDs; vertices remain ordered within each record. One property dump matches identity, flags, scalar fields and a rounded coordinate prefix. Per-vertex widths, producer provenance, graph and native output remain unqualified."
       }
     }
   }

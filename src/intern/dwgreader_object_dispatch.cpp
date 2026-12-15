@@ -1128,15 +1128,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               break;
             }
             if (rn == "MATERIAL" || cit->second->className == "AcDbMaterial") {
-              DRW_Material e;
-              ret = parseTableEntry(e);
-              // MATERIAL's parser is truncated (name + description
-              // only); raw replay captures the full byte image so
-              // the round-trip stays faithful regardless. (Phase 2b.1)
-              if (ret) {
-                intfa.addMaterial(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              // The typed MATERIAL prefix is partial; retain the full raw frame.
+              ret = publishTypedObject(DRW_Material{},
+                                       &DRW_Interface::addMaterial, cit->second);
               break;
             }
             if (rn == "TABLESTYLE" ||
@@ -1269,16 +1263,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "ACAD_EVALUATION_GRAPH" ||
                 cit->second->className == "AcDbEvalGraph") {
-              DRW_EvaluationGraph e;
-              ret = parseTableEntry(e);
-              // parseDwg now decodes the typed body at every version
-              // (R2000/R2004 handles inline, R2007+ separate stream).
-              // Raw replay preserves the full byte image alongside
-              // the validated typed record.
-              if (ret) {
-                intfa.addEvaluationGraph(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              // Retain the complete raw frame alongside the typed graph.
+              ret = publishTypedObject(DRW_EvaluationGraph{},
+                                       &DRW_Interface::addEvaluationGraph, cit->second);
               break;
             }
             if (rn == "SUN" || cit->second->className == "AcDbSun") {
@@ -1470,14 +1457,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "ACDBDETAILVIEWSTYLE" || rn == "DETAILVIEWSTYLE" ||
                 cit->second->className == "AcDbDetailViewStyle") {
-              DRW_DetailViewStyle e;
-              ret = parseTableEntry(e);
-              // Raw replay preserves the full byte image (version
-              // guard blocks cross-version replay). (Phase 2b.3)
-              if (ret) {
-                intfa.addDetailViewStyle(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              // Raw replay remains restricted to the source version.
+              ret = publishTypedObject(DRW_DetailViewStyle{},
+                                       &DRW_Interface::addDetailViewStyle, cit->second);
               break;
             }
             if (auto result = publishSectionObject(*cit->second, publishTypedObject)) {
@@ -1486,14 +1468,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "IMAGEDEF_REACTOR" ||
                 cit->second->className == "AcDbRasterImageDefReactor") {
-              DRW_ImageDefinitionReactor e;
-              ret = parseTableEntry(e);
-              // Preserving the reactor object keeps each raster
-              // IMAGE entity's reactor handle non-dangling. (Phase 2b.4)
-              if (ret) {
-                intfa.addImageDefinitionReactor(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
+              // Retain the reactor referenced by its IMAGE entity.
+              ret = publishTypedObject(DRW_ImageDefinitionReactor{},
+                                       &DRW_Interface::addImageDefinitionReactor, cit->second);
               break;
             }
             if (rn == "SPATIAL_FILTER" ||
@@ -1507,44 +1484,34 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               ret = publishTypedObject(DRW_Index{}, &DRW_Interface::addIndex, cit->second);
               break;
             }
-            // IDBUFFER (AcDbIdBuffer) — ODA §20.4.79. List of object
-            // handles, used by selection filters (LAYER_INDEX entries
-            // point to one of these for the per-layer entity set).
-            if (rn == "IDBUFFER" || cit->second->className == "AcDbIdBuffer") {
-              DRW_IDBuffer e;
+            // Both index types can retain a validated raw frame when their
+            // typed membership is incomplete.
+            const auto publishIndex = [&](auto& entry, auto callback,
+                                          const char *key) {
               bool typedComplete = false;
-              ret = e.parseDwgWithDisposition(version, &buff, bs, typedComplete)
-                  && buff.isGood();
-              if (ret && typedComplete) {
-                parseAttribs(&e);
-                intfa.addIDBuffer(e);
+              const bool parsed = entry.parseDwgWithDisposition(
+                  version, &buff, bs, typedComplete) && buff.isGood();
+              if (parsed && typedComplete) {
+                parseAttribs(&entry);
+                (intfa.*callback)(entry);
                 intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (ret) {
+              } else if (parsed) {
                 ++m_skippedCustomClasses[cit->second->className.empty()
                     ? rn : cit->second->className];
-                ++m_skippedUnsupportedObjects["IDBUFFER"];
+                ++m_skippedUnsupportedObjects[key];
                 intfa.addUnsupportedObject(makeRawObject(oType, cit->second, false));
               }
+              return parsed;
+            };
+            if (rn == "IDBUFFER" || cit->second->className == "AcDbIdBuffer") {
+              DRW_IDBuffer e;
+              ret = publishIndex(e, &DRW_Interface::addIDBuffer, "IDBUFFER");
               break;
             }
-            // LAYER_INDEX (AcDbLayerIndex) — ODA §20.4.83. Per-layer
-            // entity index, used for partial-load drawings.
             if (rn == "LAYER_INDEX" ||
                 cit->second->className == "AcDbLayerIndex") {
               DRW_LayerIndex e;
-              bool typedComplete = false;
-              ret = e.parseDwgWithDisposition(version, &buff, bs, typedComplete)
-                  && buff.isGood();
-              if (ret && typedComplete) {
-                parseAttribs(&e);
-                intfa.addLayerIndex(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (ret) {
-                ++m_skippedCustomClasses[cit->second->className.empty()
-                    ? rn : cit->second->className];
-                ++m_skippedUnsupportedObjects["LAYER_INDEX"];
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second, false));
-              }
+              ret = publishIndex(e, &DRW_Interface::addLayerIndex, "LAYER_INDEX");
               break;
             }
             // SPATIAL_INDEX (AcDbSpatialIndex) — ODA §20.4.95.

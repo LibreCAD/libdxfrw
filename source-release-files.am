@@ -37,6 +37,7 @@ EXTRA_DIST = \
     docs/research/pr106-dictionaryvar-libredwg-witness.json \
     docs/research/pr106-layer-index-dxf-order.md \
     docs/research/pr106-layout-libredwg-witness.json \
+    docs/research/pr106-libredwg-2018-polyline-witness.json \
     docs/research/pr106-mlinestyle-libredwg-witness.json \
     docs/research/pr106-nextgis-autocad2016-witness.json \
     docs/research/pr106-object-ptr-identity.md \
@@ -801,6 +802,7 @@ EXTRA_DIST = \
     tests/dwg_legacy_model_chain_optin_tests.cpp \
     tests/dwg_legacy_polyline_chain_libredwg.py \
     tests/dwg_legacy_polyline_chain_tests.cpp \
+    tests/dwg_libredwg_polyline_reference.py \
     tests/dwg_local_roundtrip_tests.cpp \
     tests/dwg_ltype_ac1021_count_tests.cpp \
     tests/dwg_ltype_control_byblock_ac1018_candidate_tests.cpp \

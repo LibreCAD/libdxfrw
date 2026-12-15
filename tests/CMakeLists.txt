@@ -8902,3 +8902,17 @@ if(LIBDXFRW_NEXTGIS_DWG_DIR)
             --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_NEXTGIS_DWG_DIR}
         LABELS "dwg;external;source;basic-geometry" TIMEOUT 600)
 endif()
+
+set(LIBDXFRW_LIBREDWG_POLYLINE_DIR "" CACHE PATH
+    "Optional LibreDWG test-data directory containing the pinned R2018 polyline and property dump")
+if(LIBDXFRW_LIBREDWG_POLYLINE_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "LibreDWG polyline witness requires Python and LIBDXFRW_DWGREAD_EXECUTABLE")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_polyline_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_polyline_reference.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_LIBREDWG_POLYLINE_DIR}
+        LABELS "dwg;external;source;AC1032" TIMEOUT 120)
+endif()
