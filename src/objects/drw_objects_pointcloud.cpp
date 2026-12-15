@@ -841,6 +841,26 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
             m_hasRefractionMapFileName, m_hasRefractionMapProjection,
             m_hasRefractionMapTiling, m_hasRefractionMapAutoTransform,
             m_hasRefractionMapTransform, m_dxfRefractionMapTransformCount);
+    const auto readMapFile = [&](auto& retainedBytes, auto& name,
+                                 bool& present, bool semantic = false) {
+        if (!replaceDxfRetainedStringField(
+                reader, retainedBytes, name, semantic
+                    ? reader->getSemanticUtf8String() : reader->getUtf8String()))
+            return false;
+        present = true;
+        return true;
+    };
+    const auto readMapTransform = [&](auto& transform, std::size_t& count,
+                                      bool& present) {
+        if (count >= transform.size())
+            return false;
+        const double value = reader->getDouble();
+        if (!std::isfinite(value))
+            return false;
+        transform[count++] = value;
+        present = true;
+        return true;
+    };
     switch (code) {
     case 1:
         if (!replaceDxfRetainedStringField(
@@ -870,49 +890,34 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         }
         break;
     case 4:
-        if (!m_dxfPastPreNormalMapFields) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedSpecularMapFileNameBytes,
-                    m_specularMapFileName, reader->getUtf8String()))
-                return false;
-            m_hasSpecularMapFileName = true;
-        }
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapFile(m_dxfRetainedSpecularMapFileNameBytes,
+                            m_specularMapFileName, m_hasSpecularMapFileName))
+            return false;
         break;
     case 6:
-        if (!m_dxfPastPreNormalMapFields) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedReflectionMapFileNameBytes,
-                    m_reflectionMapFileName, reader->getUtf8String()))
-                return false;
-            m_hasReflectionMapFileName = true;
-        }
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapFile(m_dxfRetainedReflectionMapFileNameBytes,
+                            m_reflectionMapFileName, m_hasReflectionMapFileName))
+            return false;
         break;
     case 7:
-        if (!m_dxfPastPreNormalMapFields) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedOpacityMapFileNameBytes,
-                    m_opacityMapFileName, reader->getUtf8String()))
-                return false;
-            m_hasOpacityMapFileName = true;
-        }
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapFile(m_dxfRetainedOpacityMapFileNameBytes,
+                            m_opacityMapFileName, m_hasOpacityMapFileName))
+            return false;
         break;
     case 8:
-        if (!m_dxfPastPreNormalMapFields) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedBumpMapFileNameBytes,
-                    m_bumpMapFileName, reader->getUtf8String()))
-                return false;
-            m_hasBumpMapFileName = true;
-        }
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapFile(m_dxfRetainedBumpMapFileNameBytes,
+                            m_bumpMapFileName, m_hasBumpMapFileName))
+            return false;
         break;
     case 9:
-        if (!m_dxfPastPreNormalMapFields) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedRefractionMapFileNameBytes,
-                    m_refractionMapFileName, reader->getSemanticUtf8String()))
-                return false;
-            m_hasRefractionMapFileName = true;
-        }
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapFile(m_dxfRetainedRefractionMapFileNameBytes,
+                            m_refractionMapFileName, m_hasRefractionMapFileName, true))
+            return false;
         break;
     case 70:
     case 71: {
@@ -1032,19 +1037,12 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         m_hasMaterialsAnonymous = true;
         break;
     }
-    case 47: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        if (m_dxfSpecularMapTransformCount
-            >= m_specularMapTransform.size())
+    case 47:
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapTransform(m_specularMapTransform, m_dxfSpecularMapTransformCount,
+                                 m_hasSpecularMapTransform))
             return false;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        m_specularMapTransform[m_dxfSpecularMapTransformCount++] = value;
-        m_hasSpecularMapTransform = true;
         break;
-    }
     case 77:
     case 78:
     case 79:
@@ -1085,19 +1083,12 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         m_hasReflectionMapBlendFactor = true;
         break;
     }
-    case 49: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        if (m_dxfReflectionMapTransformCount
-            >= m_reflectionMapTransform.size())
+    case 49:
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapTransform(m_reflectionMapTransform, m_dxfReflectionMapTransformCount,
+                                 m_hasReflectionMapTransform))
             return false;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        m_reflectionMapTransform[m_dxfReflectionMapTransformCount++] = value;
-        m_hasReflectionMapTransform = true;
         break;
-    }
     case 171:
     case 172:
     case 173:
@@ -1144,19 +1135,12 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         }
         break;
     }
-    case 142: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        if (m_dxfOpacityMapTransformCount
-            >= m_opacityMapTransform.size())
+    case 142:
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapTransform(m_opacityMapTransform, m_dxfOpacityMapTransformCount,
+                                 m_hasOpacityMapTransform))
             return false;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        m_opacityMapTransform[m_dxfOpacityMapTransformCount++] = value;
-        m_hasOpacityMapTransform = true;
         break;
-    }
     case 143: {
         if (m_dxfPastPreNormalMapFields)
             break;
@@ -1187,31 +1171,18 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         }
         break;
     }
-    case 144: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        if (m_dxfBumpMapTransformCount >= m_bumpMapTransform.size())
+    case 144:
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapTransform(m_bumpMapTransform, m_dxfBumpMapTransformCount,
+                                 m_hasBumpMapTransform))
             return false;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        m_bumpMapTransform[m_dxfBumpMapTransformCount++] = value;
-        m_hasBumpMapTransform = true;
         break;
-    }
-    case 147: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        if (m_dxfRefractionMapTransformCount
-            >= m_refractionMapTransform.size())
+    case 147:
+        if (!m_dxfPastPreNormalMapFields
+            && !readMapTransform(m_refractionMapTransform, m_dxfRefractionMapTransformCount,
+                                 m_hasRefractionMapTransform))
             return false;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        m_refractionMapTransform[m_dxfRefractionMapTransformCount++] = value;
-        m_hasRefractionMapTransform = true;
         break;
-    }
     case 464:
     case 465: {
         const double value = reader->getDouble();
