@@ -152,6 +152,7 @@ inline constexpr DwgTypedClassRow kDwgTypedClassRows[] = {
     {"SpatialFilter", DRW_SpatialFilter::kDwgClassNum, 0x401, "ACAD", "AcDbSpatialFilter", "SPATIAL_FILTER", 0x1F3},
     {"Scale", DRW_Scale::kDwgClassNum, 0x401, "ACAD", "AcDbScale", "SCALE", 0x1F3},
     {"IDBuffer", DRW_IDBuffer::kDwgClassNum, 0x401, "ACAD", "AcDbIdBuffer", "IDBUFFER", 0x1F3},
+    {"TableGeometry", 530, 0x480, "ObjectDBX Classes", "AcDbTableGeometry", "TABLEGEOMETRY", 0x1F3, 27, 1},
     {"LayerIndex", DRW_LayerIndex::kDwgClassNum, 0x401, "ACAD", "AcDbLayerIndex", "LAYER_INDEX", 0x1F3},
     {"SpatialIndex", DRW_SpatialIndex::kDwgClassNum, 0x401, "ACAD", "AcDbSpatialIndex", "SPATIAL_INDEX", 0x1F3},
     {"DictionaryVar", DRW_DictionaryVar::kDwgClassNum, 0x401, "ACAD", "AcDbDictionaryVar", "DICTIONARYVAR", 0x1F3},
@@ -1424,6 +1425,10 @@ public:
 
     bool registerIDBufferObjectClass(std::uint32_t handle = 0) {
         return registerTypedObjectClassRow<dwgTypedClassRowIndex("IDBuffer")>(handle);
+    }
+
+    bool registerTableGeometryObjectClass(std::uint32_t handle = 0) {
+        return registerTypedObjectClassRow<dwgTypedClassRowIndex("TableGeometry")>(handle);
     }
 
     bool registerLayerIndexObjectClass(std::uint32_t handle = 0) {

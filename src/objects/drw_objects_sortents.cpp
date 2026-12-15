@@ -1470,20 +1470,12 @@ bool DRW_TableGeometry::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint
                                             content.m_width)
                 || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
                                             content.m_height)
-                || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                            content.m_dwgUnknownValue)
-                || !std::isfinite(content.m_dwgUnknownValue)
+                || !readBitLongWithinBody(bodyBuf, version, bodyEnd,
+                                          content.m_unknown)
                 || !bodyBuf->isGood() || !finiteGeometry(content))
                 return fail();
+            content.m_dwgUnknownValue = static_cast<double>(content.m_unknown);
             content.m_hasDwgUnknownValue = true;
-            if (content.m_dwgUnknownValue
-                    >= static_cast<double>(std::numeric_limits<std::int32_t>::min())
-                && content.m_dwgUnknownValue
-                    <= static_cast<double>(std::numeric_limits<std::int32_t>::max())
-                && std::trunc(content.m_dwgUnknownValue)
-                    == content.m_dwgUnknownValue)
-                content.m_unknown = static_cast<std::int32_t>(
-                    content.m_dwgUnknownValue);
             cell.m_contents.push_back(content);
         }
         if (!bodyBuf->isGood())
@@ -1579,10 +1571,7 @@ bool DRW_TableGeometry::encodeDwg(
                 const double value = c.m_dwgUnknownValue;
                 if (!std::isfinite(value))
                     return false;
-                const bool fits = value >= (std::numeric_limits<std::int32_t>::min)()
-                    && value <= (std::numeric_limits<std::int32_t>::max)()
-                    && std::trunc(value) == value;
-                if (c.m_unknown != (fits ? static_cast<std::int32_t>(value) : 0))
+                if (value != static_cast<double>(c.m_unknown))
                     return false;
             }
         }
@@ -1610,8 +1599,7 @@ bool DRW_TableGeometry::encodeDwg(
                 body.putBitDouble(c.m_contentHeight);
                 body.putBitDouble(c.m_width);
                 body.putBitDouble(c.m_height);
-                body.putBitDouble(c.m_hasDwgUnknownValue
-                    ? c.m_dwgUnknownValue : static_cast<double>(c.m_unknown));
+                body.putBitLong(c.m_unknown);
             }
         }
         drw_detail::putCommonObjectHandlePrefix(

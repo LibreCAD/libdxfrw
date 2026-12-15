@@ -63,8 +63,8 @@ GeometryProbe sample() {
             c.m_width = 9.75;
             c.m_height = 10.25;
             c.m_hasDwgUnknownValue = j == 0u;
-            c.m_dwgUnknownValue = j == 0u ? 1.125 : 0.0;
-            c.m_unknown = j == 0u ? 0 : -4;
+            c.m_dwgUnknownValue = j == 0u ? 112.0 : 0.0;
+            c.m_unknown = j == 0u ? 112 : -4;
             cell.m_contents.push_back(c);
         }
     }
@@ -94,8 +94,7 @@ bool wire(const GeometryProbe& g, const dwgBufferW& body,
                 || b.getBitDouble() != c.m_contentWidth
                 || b.getBitDouble() != c.m_contentHeight
                 || b.getBitDouble() != c.m_width || b.getBitDouble() != c.m_height
-                || b.getBitDouble() != (c.m_hasDwgUnknownValue
-                    ? c.m_dwgUnknownValue : static_cast<double>(c.m_unknown)))
+                || b.getBitLong() != c.m_unknown)
                 return false;
         }
     }

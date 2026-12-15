@@ -3029,6 +3029,20 @@ target_compile_features(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE cxx_std_1
 target_compile_options(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
 target_include_directories(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_tablegeometry_codec_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_file_writer
+    COMMAND libdxfrw_dwg_local_roundtrip --tablegeometry-writer
+    LABELS "dwg;fast;tablegeometry;generated;writer")
+find_program(LIBDXFRW_TABLEGEOMETRY_DWGREAD NAMES dwgread)
+if(LIBDXFRW_TABLEGEOMETRY_DWGREAD)
+    libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_writer_libredwg
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_witness.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_tablegeometry_codec_tests>
+            --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
+            --dwgread ${LIBDXFRW_TABLEGEOMETRY_DWGREAD}
+        LABELS "dwg;tablegeometry;generated;writer;source-witness"
+        TIMEOUT 60)
+endif()
 libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_codec
     COMMAND libdxfrw_dwg_tablegeometry_codec_tests
     LABELS "dwg;fast;tablegeometry;generated"

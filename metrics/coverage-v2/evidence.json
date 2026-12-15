@@ -2297,7 +2297,7 @@
           "tests/dwg_tablegeometry_witness.py",
           "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated frames check ODA field order and links. Pinned AC1021, AC1024, AC1027 and AC1032 DWG and isolated DXF records agree on 41 cells per version with independent LibreDWG decode. Whole DXF files, nonnull source references and independent output remain unqualified."
+        "reason": "Generated frames check ODA field order and links. Pinned AC1021, AC1024, AC1027 and AC1032 DWG and isolated DXF records agree on 41 cells per version with independent LibreDWG decode. Generated nonzero flags and nonnull references also match LibreDWG in four versions; whole DXF files and native ownership remain unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2310,9 +2310,12 @@
         ],
         "owner": "src/objects/drw_objects_sortents.cpp",
         "witnesses": [
-          "tests/dwg_tablegeometry_codec_tests.cpp"
+          "tests/dwg_tablegeometry_codec_tests.cpp",
+          "tests/dwg_tablegeometry_witness.py",
+          "tests/split/dwg_local_roundtrip_part_01.inc",
+          "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated codec wire and readback controls cover nested content, exact BD values, typed null and nonnull soft pointers, refusal and retry. Whole-file graph admission remains open."
+        "reason": "Generated file output matches LibreDWG for four versions, nonzero BL flags and null and nonnull soft pointers; refusal is tested. Native ownership and adapter graph admission remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -2363,7 +2366,7 @@
           "tests/dwg_tablegeometry_witness.py",
           "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated frames check ODA field order and links. Pinned AC1021, AC1024, AC1027 and AC1032 DWG and isolated DXF records agree on 41 cells per version with independent LibreDWG decode. Whole DXF files, nonnull source references and independent output remain unqualified."
+        "reason": "Generated frames check ODA field order and links. Pinned AC1021, AC1024, AC1027 and AC1032 DWG and isolated DXF records agree on 41 cells per version with independent LibreDWG decode. Generated nonzero flags and nonnull references also match LibreDWG in four versions; whole DXF files and native ownership remain unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2376,9 +2379,12 @@
         ],
         "owner": "src/objects/drw_objects_sortents.cpp",
         "witnesses": [
-          "tests/dwg_tablegeometry_codec_tests.cpp"
+          "tests/dwg_tablegeometry_codec_tests.cpp",
+          "tests/dwg_tablegeometry_witness.py",
+          "tests/split/dwg_local_roundtrip_part_01.inc",
+          "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated codec wire and readback controls cover nested content, exact BD values, typed null and nonnull soft pointers, refusal and retry. Whole-file graph admission remains open."
+        "reason": "Generated file output matches LibreDWG for four versions, nonzero BL flags and null and nonnull soft pointers; refusal is tested. Native ownership and adapter graph admission remain open."
       },
       "dxf_read": {
         "state": "partial",

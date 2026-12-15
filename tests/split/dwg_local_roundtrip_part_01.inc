@@ -1855,3 +1855,126 @@ bool runSectionSettingsCmColorRoundTrip(
     return true;
 }
 }
+
+namespace {
+class TableGeometryFileWriter final : public dx_iface {
+public:
+    TableGeometryFileWriter(dwgRW& writer, bool invalid)
+        : writer_(writer) {
+        geometry_.handle = 0x700u;
+        geometry_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        geometry_.setDwgCommonObjectState(0, 1u, false);
+        geometry_.m_rowCount = 1;
+        geometry_.m_columnCount = 2;
+        geometry_.m_cellCount = invalid ? 3 : 2;
+        geometry_.m_cells.resize(2);
+        for (std::size_t i = 0; i < geometry_.m_cells.size(); ++i) {
+            auto& cell = geometry_.m_cells[i];
+            cell.m_flags = static_cast<std::int32_t>(i + 1);
+            cell.m_widthWithGap = 2.5 + i;
+            cell.m_heightWithGap = 3.5 + i;
+            cell.m_unknownHandle = i == 0 ? 0u : 0x701u;
+            DRW_TableGeometryContent content;
+            content.m_topLeft = {1.0 + i, 2.0, 3.0};
+            content.m_center = {4.0, 5.0 + i, 6.0};
+            content.m_contentWidth = 7.0;
+            content.m_contentHeight = 8.0;
+            content.m_width = 9.0;
+            content.m_height = 10.0;
+            content.m_hasDwgUnknownValue = true;
+            content.m_unknown = static_cast<std::int32_t>(17 + i);
+            content.m_dwgUnknownValue = static_cast<double>(content.m_unknown);
+            cell.m_contents.push_back(content);
+        }
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        registered_ = writer_.registerTableGeometryObjectClass(&geometry_);
+    }
+    void collectDwgAppIds() override {}
+    void writeBlocks() override {}
+    void writeBlockRecords() override {}
+    void writeLTypes() override {}
+    void writeLayers() override {}
+    void writeTextstyles() override {}
+    void writeVports() override {}
+    void writeViews() override {}
+    void writeUCSs() override {}
+    void writeDimstyles() override {}
+    void writeAppId() override {}
+    void writeEntities() override {
+        DRW_Line line;
+        line.handle = 0x701u;
+        line.basePoint = {1.0, 2.0, 3.0};
+        line.secPoint = {4.0, 5.0, 6.0};
+        lineWritten_ = writer_.writeLine(&line);
+    }
+    void writeObjects() override {
+        geometryWritten_ = registered_ && writer_.writeTableGeometry(&geometry_);
+    }
+    bool finalizeDwgWrite() override { return lineWritten_ && geometryWritten_; }
+    bool finalizeDwgWriteStructure() override { return true; }
+private:
+    dwgRW& writer_;
+    DRW_TableGeometry geometry_;
+    bool registered_{false}, lineWritten_{false}, geometryWritten_{false};
+};
+
+class TableGeometryFileReader final : public dx_iface {
+public:
+    void addTableGeometry(const DRW_TableGeometry& geometry) override {
+        ++count;
+        matches = geometry.handle == 0x700u
+            && geometry.parentHandle == DRW::DwgModelSpaceBlockRecordHandle
+            && geometry.m_rowCount == 1 && geometry.m_columnCount == 2
+            && geometry.m_cellCount == 2 && geometry.m_cells.size() == 2;
+        if (!matches) return;
+        for (std::size_t i = 0; i < geometry.m_cells.size(); ++i) {
+            const auto& cell = geometry.m_cells[i];
+            matches = matches && cell.m_flags == static_cast<int>(i + 1)
+                && cell.m_widthWithGap == 2.5 + i && cell.m_heightWithGap == 3.5 + i
+                && cell.m_unknownHandle == (i == 0 ? 0u : 0x701u)
+                && cell.m_contents.size() == 1;
+            if (!matches) return;
+            const auto& content = cell.m_contents[0];
+            matches = content.m_topLeft.x == 1.0 + i && content.m_topLeft.y == 2.0
+                && content.m_topLeft.z == 3.0 && content.m_center.x == 4.0
+                && content.m_center.y == 5.0 + i && content.m_center.z == 6.0
+                && content.m_contentWidth == 7.0 && content.m_contentHeight == 8.0
+                && content.m_width == 9.0 && content.m_height == 10.0
+                && content.m_unknown == static_cast<std::int32_t>(17 + i)
+                && content.m_dwgUnknownValue == static_cast<double>(17 + i);
+        }
+    }
+    unsigned count{0};
+    bool matches{false};
+};
+
+bool runTableGeometryFileWriter(const std::filesystem::path& directory, bool keep) {
+    const DRW::Version versions[] = {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032};
+    for (auto version : versions) {
+        const auto path = directory / ("libdxfrw-tablegeometry-" + std::to_string(version) + ".dwg");
+        dwgRW writer(path.string().c_str());
+        TableGeometryFileWriter source(writer, false);
+        if (!writer.write(&source, version, false)) return false;
+        dwgRW reader(path.string().c_str());
+        TableGeometryFileReader capture;
+        dx_data data;
+        capture.cData = &data;
+        if (!reader.read(&capture, false) || capture.count != 1u || !capture.matches
+            || reader.getObjectParseFailures() != 0u || reader.getEntityParseFailures() != 0u)
+            return false;
+        if (!keep) {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        }
+        const auto invalidPath = directory / "libdxfrw-tablegeometry-invalid.dwg";
+        dwgRW invalidWriter(invalidPath.string().c_str());
+        TableGeometryFileWriter invalid(invalidWriter, true);
+        if (invalidWriter.write(&invalid, version, false)) return false;
+        std::error_code ec;
+        std::filesystem::remove(invalidPath, ec);
+    }
+    return true;
+}
+} // namespace

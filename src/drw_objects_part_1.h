@@ -1854,8 +1854,9 @@ struct DRW_TableGeometryContent {
   double m_contentHeight = 0.0;
   double m_width = 0.0;
   double m_height = 0.0;
-  // DXF group 95 is an integer. DWG §20.4.103 encodes the source field as
-  // BD, so retain its exact value separately and refuse lossy DXF output.
+  // Cell content geometry (§20.4.98) uses BL flags. The TABLEGEOMETRY
+  // table lists BD for group 95; independent readers and producer data
+  // identify this as the shared BL field. Retain the legacy value fields.
   std::int32_t m_unknown = 0;
   double m_dwgUnknownValue = 0.0;
   bool m_hasDwgUnknownValue = false;

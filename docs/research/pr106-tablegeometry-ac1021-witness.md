@@ -50,3 +50,19 @@ decode directly.
 Place any additional version pairs in the same directory before configuring.
 CMake registers each available pair; use `--version AC1024` (or AC1027,
 AC1032) for a direct invocation.
+
+## Generated writer controls
+
+ODA §20.4.103 labels group 95 as BD, while the shared cell content geometry
+in §20.4.98 specifies BL flags. The pinned
+[ACadSharp reader](https://github.com/DomCR/ACadSharp/blob/3b39e193e708ee3836f6b5f5520a9467dc41fc7b/src/ACadSharp/IO/DWG/DwgStreamReaders/DwgObjectReader.Entities.cs#L45-L62)
+and LibreDWG read BL. The original witnesses have zero flags, so they cannot
+distinguish the encodings. A generated two-cell control with flags 17 and 18
+now compares every geometry field and the null and nonnull soft pointers
+against LibreDWG for AC1021, AC1024, AC1027 and AC1032.
+
+Run `ctest --test-dir build -R '^libdxfrw_dwg_tablegeometry_(file_writer|writer_libredwg)$' --output-on-failure`.
+The second test is registered when `dwgread` is available. Its nonnull
+pointer targets a synthetic line to exercise framing; it does not establish
+table ownership, graph closure, native application acceptance or adapter
+admission.

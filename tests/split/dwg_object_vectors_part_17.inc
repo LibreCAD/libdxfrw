@@ -1183,8 +1183,8 @@ int dwgObjectVectorCliCases02Part1(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--tablegeometry-dwg-bd-tail") {
         TestContext context;
-        testTableGeometryDwgBdValue(context);
-        std::cout << "TABLEGEOMETRY nonzero DWG BD tail: "
+        testTableGeometryDwgBlValue(context);
+        std::cout << "TABLEGEOMETRY nonzero DWG BL tail: "
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
@@ -1562,7 +1562,7 @@ int main(int argc, char** argv) {
     testTableContentDwgPayloadEncoder(context);
     testTableContentSkippedDataCompleteness(context);
     testTableContentCellStyleBorderAlignment(context);
-    testTableGeometryDwgBdValue(context);
+    testTableGeometryDwgBlValue(context);
     testTableContentOverrideStyleTypes(context);
     testR2010EmbeddedTableContentVector(context);
     testR2010TableBreakDataFlagDomain(context);

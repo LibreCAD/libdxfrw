@@ -309,28 +309,9 @@ bool dwgWriter15::writeSun(const DRW_Sun& sun) {
         || sun.xDictFlag > 1 || sun.hasDataStorageBinaryData())
         return false;
 
-    DRW_Sun object = sun;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerSunObjectClass(object.handle))
-        return false;
-
-    if (!emitSunObject(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(sun, DRW::AC1021,
+                            &dwgWriter::registerSunObjectClass,
+                            &dwgWriter15::emitSunObject);
 }
 
 bool dwgWriter15::emitTvDevicePropertiesObject(
@@ -363,28 +344,9 @@ bool dwgWriter15::writeTvDeviceProperties(
         || properties.xDictFlag > 1)
         return false;
 
-    DRW_TvDeviceProperties object = properties;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
-    if (!registerTvDevicePropertiesObjectClass(object.handle))
-        return false;
-
-    if (!emitTvDevicePropertiesObject(object.handle, object, appIdRefs,
-                                      layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(properties, DRW::AC1015,
+                            &dwgWriter::registerTvDevicePropertiesObjectClass,
+                            &dwgWriter15::emitTvDevicePropertiesObject);
 }
 
 bool dwgWriter15::writeVxControl(const DRW_VxControl& control) {
@@ -739,28 +701,9 @@ bool dwgWriter15::writeLightList(const DRW_LightList& lightList) {
         return false;
     }
 
-    DRW_LightList object = lightList;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerLightListObjectClass(object.handle))
-        return false;
-
-    if (!emitLightListObject(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(lightList, DRW::AC1015,
+                            &dwgWriter::registerLightListObjectClass,
+                            &dwgWriter15::emitLightListObject);
 }
 
 // DICTIONARY (ODA fixed type 42) — no class registration required.  Uses the
@@ -1812,28 +1755,9 @@ bool dwgWriter15::writeRasterVariables(
         || rasterVariables.m_units < 0 || rasterVariables.m_units > 8)
         return false;
 
-    DRW_RasterVariables object = rasterVariables;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerRasterVariablesObjectClass(object.handle))
-        return false;
-
-    if (!emitRasterVariablesObject(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(rasterVariables, DRW::AC1015,
+                            &dwgWriter::registerRasterVariablesObjectClass,
+                            &dwgWriter15::emitRasterVariablesObject);
 }
 
 // WIPEOUTVARIABLES (AcDbWipeoutVariables, custom class 529). Body has one
@@ -1870,29 +1794,9 @@ bool dwgWriter15::writeWipeoutVariables(
     if (m_version < DRW::AC1015 || wipeoutVariables.m_displayFrame > 1u)
         return false;
 
-    DRW_WipeoutVariables object = wipeoutVariables;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
-    if (!registerWipeoutVariablesObjectClass(object.handle))
-        return false;
-
-    if (!emitWipeoutVariablesObject(object.handle, object, appIdRefs,
-                                    layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    return true;
+    return writeTypedObject(wipeoutVariables, DRW::AC1015,
+                            &dwgWriter::registerWipeoutVariablesObjectClass,
+                            &dwgWriter15::emitWipeoutVariablesObject);
 }
 
 // IMAGEDEF (fixed type 102 / dwgObjType::IMAGEDEF) — no CLASSES entry.

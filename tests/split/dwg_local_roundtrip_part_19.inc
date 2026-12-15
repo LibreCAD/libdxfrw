@@ -1,5 +1,18 @@
 namespace {
 int dispatchLocalRoundTripCommandGroupB3(int argc, char** argv, std::filesystem::path& directory, bool& keepOutputs, bool& localDwgRoundTripOnly) {
+    if ((argc == 2 || argc == 3) && std::string(argv[1]) == "--tablegeometry-writer") {
+        const bool keep = argc == 3;
+        const auto path = keep ? std::filesystem::path(argv[2])
+            : std::filesystem::temp_directory_path()
+                / ("libdxfrw-tablegeometry-" + std::to_string(
+                    std::chrono::steady_clock::now().time_since_epoch().count()));
+        std::error_code ec;
+        if (!std::filesystem::create_directories(path, ec) && (!keep || ec)) return 1;
+        const bool passed = runTableGeometryFileWriter(path, keep);
+        if (!keep) std::filesystem::remove_all(path, ec);
+        std::cout << "TABLEGEOMETRY file writer: " << (passed ? "PASS" : "FAIL") << '\n';
+        return passed ? 0 : 1;
+    }
     if (argc == 4
         && (std::string(argv[1]) == "--native-historyless-solid-witness"
             || std::string(argv[1]) == "--native-historyless-solid-witness-faults")) {

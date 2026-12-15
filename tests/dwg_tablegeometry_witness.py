@@ -82,7 +82,7 @@ def native_geometry(reader, path, dxf=False):
     return result
 
 
-def libredwg_geometry(executable, path):
+def libredwg_geometry(executable, path, allow_refs=False):
     run = subprocess.run([executable, "-O", "JSON", str(path)], check=True,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     objects = json.loads(run.stdout)["OBJECTS"]
@@ -95,9 +95,9 @@ def libredwg_geometry(executable, path):
             raise ValueError("duplicate LibreDWG geometry dimensions")
         cells = []
         for cell in obj["cells"]:
-            # This witness has null soft pointers; reject a different role
-            # or target instead of comparing remapped handles.
-            if cell["tablegeometry"] != [4, 0, 0, 0]:
+            ref = cell["tablegeometry"]
+            if (len(ref) != 4 or ref[0] != 4 or ref[2] != ref[3]
+                    or (not allow_refs and ref != [4, 0, 0, 0])):
                 raise ValueError("unexpected LibreDWG cell reference")
             contents = []
             for value in cell.get("geometry", []):
@@ -105,7 +105,7 @@ def libredwg_geometry(executable, path):
                     value["content_width"], value["content_height"], value["width"],
                     value["height"], value["flags"]])
             cells.append((cell["geom_data_flag"], cell["width_w_gap"],
-                          cell["height_w_gap"], 0, len(contents), contents))
+                          cell["height_w_gap"], ref[2], len(contents), contents))
         result[key] = (len(cells), cells)
     return result
 
@@ -144,14 +144,40 @@ def isolated_dxf_geometry(reader, path, version):
         return native_geometry(reader, isolated, dxf=True)
 
 
+def generated_writer(reader, writer, dwgread):
+    with tempfile.TemporaryDirectory() as directory:
+        subprocess.run([writer, "--tablegeometry-writer", directory], check=True)
+        for version in (15, 16, 17, 18):
+            path = Path(directory) / f"libdxfrw-tablegeometry-{version}.dwg"
+            native = native_geometry(reader, path)
+            independent = libredwg_geometry(dwgread, path, allow_refs=True)
+            compare_native(native, independent)
+            expected = []
+            for i in range(2):
+                content = [1.0 + i, 2.0, 3.0, 4.0, 5.0 + i, 6.0,
+                           7.0, 8.0, 9.0, 10.0, 17 + i]
+                expected.append((i + 1, 2.5 + i, 3.5 + i,
+                                 0 if i == 0 else 0x701, 1, [content]))
+            compare_native({(1, 2): (2, expected)}, native)
+    print("TABLEGEOMETRY writer: four versions match LibreDWG")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
-    parser.add_argument("--dwg", required=True, type=Path)
-    parser.add_argument("--dxf", required=True, type=Path)
+    parser.add_argument("--dwg", type=Path)
+    parser.add_argument("--dxf", type=Path)
     parser.add_argument("--dwgread", help="Optional independent LibreDWG dwgread executable")
     parser.add_argument("--version", choices=SHA256, default="AC1021")
+    parser.add_argument("--writer", help="Generated file writer executable")
     args = parser.parse_args()
+    if args.writer:
+        if not args.dwgread:
+            parser.error("--writer requires --dwgread")
+        generated_writer(args.reader, args.writer, args.dwgread)
+        return
+    if not args.dwg or not args.dxf:
+        parser.error("--dwg and --dxf are required for source witnesses")
     for kind, digest in zip(("dwg", "dxf"), SHA256[args.version]):
         if hashlib.sha256(getattr(args, kind).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"{kind} witness SHA-256 mismatch")

@@ -1423,8 +1423,8 @@ struct TableGeometryFrame {
     std::uint32_t handleBits {0};
 };
 
-bool makeTableGeometryDwgBdFrame(TableGeometryFrame& frame,
-                                 double unknownValue,
+bool makeTableGeometryDwgBlFrame(TableGeometryFrame& frame,
+                                 std::int32_t unknownValue,
                                         int handleCode = DRW::DwgSoftPointer,
                                         std::uint32_t handleRef = 0xA720u) {
     constexpr DRW::Version version = DRW::AC1021;
@@ -1445,7 +1445,7 @@ bool makeTableGeometryDwgBdFrame(TableGeometryFrame& frame,
     body.putBitDouble(9.25); // content height
     body.putBitDouble(10.5); // width
     body.putBitDouble(11.75); // height
-    body.putBitDouble(unknownValue); // ODA §20.4.103 BD
+    body.putBitLong(unknownValue); // shared cell geometry flags, §20.4.98 BL
 
     object.putObjType(version, 0u); // direct parser vector; dispatch is not under test
     const std::size_t objectSizeBit = object.bitCount();
@@ -1494,11 +1494,11 @@ bool makeTableGeometryDwgBdFrame(TableGeometryFrame& frame,
     return true;
 }
 
-void testTableGeometryDwgBdValue(TestContext& t) {
-    constexpr double unknownValue = 12.5;
+void testTableGeometryDwgBlValue(TestContext& t) {
+    constexpr std::int32_t unknownValue = 125;
     TableGeometryFrame frame;
-    const bool built = makeTableGeometryDwgBdFrame(frame, unknownValue);
-    t.expect(built, "TABLEGEOMETRY nonzero BD frame builds from scratch");
+    const bool built = makeTableGeometryDwgBlFrame(frame, unknownValue);
+    t.expect(built, "TABLEGEOMETRY nonzero BL frame builds from scratch");
     if (!built)
         return;
 
@@ -1506,18 +1506,18 @@ void testTableGeometryDwgBdValue(TestContext& t) {
     TableGeometryCodecProbe parsed;
     const bool read = parsed.parseDwg(DRW::AC1021, &input, frame.handleBits);
     t.expect(read && input.isGood(),
-             "TABLEGEOMETRY nonzero BD field parses with aligned handles");
+             "TABLEGEOMETRY nonzero BL field parses with aligned handles");
     t.expect(parsed.m_rowCount == 1 && parsed.m_columnCount == 1
                  && parsed.m_cellCount == 1 && parsed.m_cells.size() == 1u
                  && parsed.m_cells[0].m_flags == 0x21
                  && parsed.m_cells[0].m_unknownHandle == 0xA720u
                  && parsed.m_cells[0].m_contents.size() == 1u,
-             "TABLEGEOMETRY counts and cell framing remain aligned after BD field");
+             "TABLEGEOMETRY counts and cell framing remain aligned after BL field");
     if (parsed.m_cells.size() == 1u
         && parsed.m_cells[0].m_contents.size() == 1u) {
         const DRW_TableGeometryContent& content =
             parsed.m_cells[0].m_contents[0];
-        t.expect(content.m_unknown == 0
+        t.expect(content.m_unknown == unknownValue
                      && content.m_dwgUnknownValue == unknownValue
                      && content.m_hasDwgUnknownValue
                      && content.m_topLeft.x == 1.25
@@ -1530,11 +1530,11 @@ void testTableGeometryDwgBdValue(TestContext& t) {
                      && content.m_contentHeight == 9.25
                      && content.m_width == 10.5
                      && content.m_height == 11.75,
-                 "TABLEGEOMETRY preserves exact nonzero BD value and preceding geometry fields");
+                 "TABLEGEOMETRY preserves exact nonzero BL value and preceding geometry fields");
     }
 
     TableGeometryFrame wrongRole;
-    const bool wrongBuilt = makeTableGeometryDwgBdFrame(
+    const bool wrongBuilt = makeTableGeometryDwgBlFrame(
         wrongRole, unknownValue, DRW::DwgHardPointer);
     t.expect(wrongBuilt, "TABLEGEOMETRY wrong-role vector builds");
     if (wrongBuilt) {
@@ -1552,7 +1552,7 @@ void testTableGeometryDwgBdValue(TestContext& t) {
              {{0x06u, 0u, 0xA501u}}, {{0x08u, 0u, 0xA4FFu}},
              {{0x0Au, 0x20u, 0xA520u}}, {{0x0Cu, 0x20u, 0xA4E0u}}}}) {
         TableGeometryFrame relativeFrame;
-        const bool relativeBuilt = makeTableGeometryDwgBdFrame(
+        const bool relativeBuilt = makeTableGeometryDwgBlFrame(
             relativeFrame, unknownValue, static_cast<int>(relative[0]), relative[1]);
         t.expect(relativeBuilt, "TABLEGEOMETRY relative soft-pointer vector builds");
         if (relativeBuilt) {
@@ -1566,7 +1566,7 @@ void testTableGeometryDwgBdValue(TestContext& t) {
     for (const auto& invalid : std::array<std::array<std::uint32_t, 2>, 4>{{
              {{0x06u, 1u}}, {{0x08u, 1u}}, {{0x0Au, 0xFFFFFFFFu}}, {{0x0Cu, 0xFFFFu}}}}) {
         TableGeometryFrame invalidFrame;
-        const bool invalidBuilt = makeTableGeometryDwgBdFrame(
+        const bool invalidBuilt = makeTableGeometryDwgBlFrame(
             invalidFrame, unknownValue, static_cast<int>(invalid[0]), invalid[1]);
         t.expect(invalidBuilt, "TABLEGEOMETRY invalid relative pointer vector builds");
         if (invalidBuilt) {
@@ -1582,7 +1582,7 @@ void testTableGeometryDwgBdValue(TestContext& t) {
         }
     }
     TableGeometryFrame nullHandle;
-    const bool nullBuilt = makeTableGeometryDwgBdFrame(
+    const bool nullBuilt = makeTableGeometryDwgBlFrame(
         nullHandle, unknownValue, DRW::DwgSoftPointer, 0u);
     t.expect(nullBuilt, "TABLEGEOMETRY null soft-pointer vector builds");
     if (nullBuilt) {

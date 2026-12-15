@@ -306,6 +306,7 @@ public:
     // PR 8d.2a — five small no-storage OBJECTS families.
     bool writeScale(const DRW_Scale& scale);
     bool writeIDBuffer(const DRW_IDBuffer& idBuffer);
+    bool writeTableGeometry(const DRW_TableGeometry& geometry);
     bool writeLayerIndex(const DRW_LayerIndex& layerIndex);
     bool writeSpatialIndex(const DRW_SpatialIndex& spatialIndex);
     bool writeDictionaryVar(const DRW_DictionaryVar& dictionaryVar);
@@ -453,9 +454,7 @@ protected:
     /// common object state and table-entry EED, mint or reserve the handle,
     /// register the class and emit the object.  Only the payload type, the
     /// minimum version and the register/emit pair differ between them.
-    /// Defined in dwgwriter15.cpp and instantiated only there, so a derived
-    /// writer in another translation unit cannot call it without moving the
-    /// definition here first.
+    /// Defined in dwgwriter15_detail.h, included by writer implementations.
     template <typename T>
     bool writeTypedObject(
         const T& source, DRW::Version minVersion,
@@ -568,6 +567,10 @@ protected:
         const std::vector<DRW_Entity::PendingHandleRef>& layerRefs);
     bool emitIDBufferObject(
         std::uint32_t handle, const DRW_IDBuffer& idBuffer,
+        const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
+        const std::vector<DRW_Entity::PendingHandleRef>& layerRefs);
+    bool emitTableGeometryObject(
+        std::uint32_t handle, const DRW_TableGeometry& geometry,
         const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
         const std::vector<DRW_Entity::PendingHandleRef>& layerRefs);
     bool emitLayerIndexObject(

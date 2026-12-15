@@ -859,6 +859,8 @@ public:
     bool writeScale(DRW_Scale *object);
     bool registerIDBufferObjectClass(DRW_IDBuffer *object);
     bool writeIDBuffer(DRW_IDBuffer *object);
+    bool registerTableGeometryObjectClass(DRW_TableGeometry *object);
+    bool writeTableGeometry(DRW_TableGeometry *object);
     bool registerLayerIndexObjectClass(DRW_LayerIndex *object);
     bool writeLayerIndex(DRW_LayerIndex *object);
     bool registerSpatialIndexObjectClass(DRW_SpatialIndex *object);

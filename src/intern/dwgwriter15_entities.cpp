@@ -287,6 +287,31 @@ bool dwgWriter15::writeIDBuffer(const DRW_IDBuffer& idBuffer) {
     return write(selected);
 }
 
+// TABLEGEOMETRY (ODA 20.4.103) is available from R2007.
+bool dwgWriter15::emitTableGeometryObject(
+    std::uint32_t handle, const DRW_TableGeometry& geometry,
+    const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
+    const std::vector<DRW_Entity::PendingHandleRef>& layerRefs) {
+    dwgBufferW& body = beginObject(handle);
+    dwgBufferW *sb, *hb;
+    if (!emitRecordPreamble(
+            body, m_version, typedDwgClassNum("AcDbTableGeometry", "TABLEGEOMETRY", 530),
+            handle, m_objectStrings, m_objectHandles, sb, hb,
+            geometry.reactorCount(), geometry.extensionDictionaryFlag(),
+            geometry.hasDataStorageBinaryData(), &geometry.extData,
+            &appIdRefs, &layerRefs, fileCodePageId())
+        || !geometry.encodeDwg(m_version, &body, sb, hb))
+        return false;
+    finishObject();
+    return !objectWriteFailed();
+}
+
+bool dwgWriter15::writeTableGeometry(const DRW_TableGeometry& geometry) {
+    return writeTypedObject(geometry, DRW::AC1021,
+                            &dwgWriter::registerTableGeometryObjectClass,
+                            &dwgWriter15::emitTableGeometryObject);
+}
+
 // LAYER_INDEX (AcDbLayerIndex, custom class 510) — class registration
 // required.  Standard preamble + DRW_LayerIndex::encodeDwg sandwich.  Encoder
 // writes entry names through sb (TV); per-entry handles + common prefix go
