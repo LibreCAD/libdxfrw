@@ -346,7 +346,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
     };
     // Publish the typed view before its raw peer, and only after parsing and
     // resolving references. Some custom classes deliberately have no typed peer.
-    const auto publishTypedObject = [&](auto &entry, auto callback,
+    const auto publishTypedObject = [&](auto&& entry, auto callback,
                                         const DRW_Class *cls = nullptr,
                                         bool typedPeer = true) {
       if (!parseTableEntry(entry))
@@ -524,13 +524,11 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgObjType::XRECORD: {
-        DRW_XRecord e;
-        ret = publishTypedObject(e, &DRW_Interface::addXRecord);
+        ret = publishTypedObject(DRW_XRecord{}, &DRW_Interface::addXRecord);
         break;
       }
       case dwgObjType::ACDBPLACEHOLDER: {
-        DRW_AcDbPlaceholder e;
-        ret = publishTypedObject(e, &DRW_Interface::addAcDbPlaceholder);
+        ret = publishTypedObject(DRW_AcDbPlaceholder{}, &DRW_Interface::addAcDbPlaceholder);
         break;
       }
       case dwgObjType::VBA_PROJECT: {
@@ -546,8 +544,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgObjType::VX_CONTROL: {
-        DRW_VxControl e;
-        ret = publishTypedObject(e, &DRW_Interface::addVxControl);
+        ret = publishTypedObject(DRW_VxControl{}, &DRW_Interface::addVxControl);
         break;
       }
       case dwgObjType::PROXY_OBJECT: {
@@ -566,8 +563,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgObjType::LAYOUT: {
-        DRW_Layout e;
-        ret = publishTypedObject(e, &DRW_Interface::addLayout);
+        ret = publishTypedObject(DRW_Layout{}, &DRW_Interface::addLayout);
         break;
       }
       case dwgObjType::IMAGEDEF: {
@@ -594,13 +590,11 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgObjType::VPORT_ENTITY_HEADER: {
-        DRW_ViewportEntityHeader e;
-        ret = publishTypedObject(e, &DRW_Interface::addViewportEntityHeader);
+        ret = publishTypedObject(DRW_ViewportEntityHeader{}, &DRW_Interface::addViewportEntityHeader);
         break;
       }
       case dwgObjType::BLOCKREPRESENTATION: {
-        DRW_BlockRepresentationData e;
-        ret = publishTypedObject(e, &DRW_Interface::addBlockRepresentationData);
+        ret = publishTypedObject(DRW_BlockRepresentationData{}, &DRW_Interface::addBlockRepresentationData);
         break;
       }
       case dwgObjType::UNKNOWN_9:
@@ -672,70 +666,63 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "VXCONTROL" || rn == "VX_CONTROL" ||
                 cit->second->className == "AcDbVxControl") {
-              DRW_VxControl e;
-              ret = publishTypedObject(e, &DRW_Interface::addVxControl, cit->second);
+              ret = publishTypedObject(DRW_VxControl{}, &DRW_Interface::addVxControl, cit->second);
               break;
             }
             if (rn == "VXTABLERECORD" || rn == "VX_TABLE_RECORD" ||
                 cit->second->className == "AcDbVxTableRecord") {
-              DRW_VxTableRecord e;
-              ret = publishTypedObject(e, &DRW_Interface::addVxTableRecord, cit->second);
+              ret = publishTypedObject(DRW_VxTableRecord{}, &DRW_Interface::addVxTableRecord, cit->second);
               break;
             }
             if (rn == "TVDEVICEPROPERTIES" ||
                 cit->second->className == "AcDbTvDeviceProperties") {
-              DRW_TvDeviceProperties e;
-              ret = publishTypedObject(e, &DRW_Interface::addTvDeviceProperties, cit->second);
+              ret = publishTypedObject(DRW_TvDeviceProperties{},
+                  &DRW_Interface::addTvDeviceProperties, cit->second);
               break;
             }
             if (rn == "CSACDOCUMENTOPTIONS") {
-              DRW_CsacDocumentOptions e;
-              ret = publishTypedObject(e, &DRW_Interface::addCsacDocumentOptions, cit->second, false);
+              ret = publishTypedObject(DRW_CsacDocumentOptions{},
+                  &DRW_Interface::addCsacDocumentOptions, cit->second, false);
               break;
             }
             if (rn == "CONTEXTDATAMANAGER" ||
                 cit->second->className == "AcDbContextDataManager") {
-              DRW_ContextDataManager e;
-              ret = publishTypedObject(e, &DRW_Interface::addContextDataManager, cit->second, false);
+              ret = publishTypedObject(DRW_ContextDataManager{},
+                  &DRW_Interface::addContextDataManager, cit->second, false);
               break;
             }
             if (rn == "SUNSTUDY" || rn == "ACDBSUNSTUDY" ||
                 cit->second->className == "AcDbSunStudy") {
-              DRW_SunStudy e;
-              ret = publishTypedObject(e, &DRW_Interface::addSunStudy, cit->second);
+              ret = publishTypedObject(DRW_SunStudy{}, &DRW_Interface::addSunStudy, cit->second);
               break;
             }
             if (rn == "MOTIONPATH" || rn == "ACDBMOTIONPATH" ||
                 cit->second->className == "AcDbMotionPath") {
-              DRW_MotionPath e;
-              ret = publishTypedObject(e, &DRW_Interface::addMotionPath, cit->second);
+              ret = publishTypedObject(DRW_MotionPath{}, &DRW_Interface::addMotionPath, cit->second);
               break;
             }
             if (rn == "CURVEPATH" || rn == "ACDBCURVEPATH" ||
                 cit->second->className == "AcDbCurvePath") {
-              DRW_CurvePath e;
-              ret = publishTypedObject(e, &DRW_Interface::addCurvePath, cit->second);
+              ret = publishTypedObject(DRW_CurvePath{}, &DRW_Interface::addCurvePath, cit->second);
               break;
             }
             if (rn == "POINTPATH" || rn == "ACDBPOINTPATH" ||
                 cit->second->className == "AcDbPointPath") {
-              DRW_PointPath e;
-              ret = publishTypedObject(e, &DRW_Interface::addPointPath, cit->second);
+              ret = publishTypedObject(DRW_PointPath{}, &DRW_Interface::addPointPath, cit->second);
               break;
             }
             if (rn == "OBJECT_PTR" || rn == "OBJECTPTR" ||
                 rn == "ACDBOBJECTPTR" ||
                 cit->second->className == "CAseDLPNTableRecord" ||
                 cit->second->className == "AcDbObjectPtr") {
-              DRW_ObjectPtr e;
-              ret = publishTypedObject(e, &DRW_Interface::addObjectPtr, cit->second);
+              ret = publishTypedObject(DRW_ObjectPtr{}, &DRW_Interface::addObjectPtr, cit->second);
               break;
             }
             if (rn == "PARTIAL_VIEWING_INDEX" || rn == "PARTIALVIEWINGINDEX" ||
                 rn == "ACDBPARTIALVIEWINGINDEX" ||
                 cit->second->className == "AcDbPartialViewingIndex") {
-              DRW_PartialViewingIndex e;
-              ret = publishTypedObject(e, &DRW_Interface::addPartialViewingIndex, cit->second);
+              ret = publishTypedObject(DRW_PartialViewingIndex{},
+                  &DRW_Interface::addPartialViewingIndex, cit->second);
               break;
             }
             if (rn == "RENDERSETTINGS" || rn == "ACDBRENDERSETTINGS" ||
@@ -955,8 +942,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               break;
             }
             if (rn == "XRECORD" || cit->second->className == "AcDbXrecord") {
-              DRW_XRecord e;
-              ret = publishTypedObject(e, &DRW_Interface::addXRecord, cit->second);
+              ret = publishTypedObject(DRW_XRecord{}, &DRW_Interface::addXRecord, cit->second);
               break;
             }
             if (rn == "FIELD" || cit->second->className == "AcDbField") {
@@ -1074,14 +1060,12 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "RASTERVARIABLES" ||
                 cit->second->className == "AcDbRasterVariables") {
-              DRW_RasterVariables e;
-              ret = publishTypedObject(e, &DRW_Interface::addRasterVariables, cit->second);
+              ret = publishTypedObject(DRW_RasterVariables{}, &DRW_Interface::addRasterVariables, cit->second);
               break;
             }
             if (rn == "WIPEOUTVARIABLES" ||
                 cit->second->className == "AcDbWipeoutVariables") {
-              DRW_WipeoutVariables e;
-              ret = publishTypedObject(e, &DRW_Interface::addWipeoutVariables, cit->second);
+              ret = publishTypedObject(DRW_WipeoutVariables{}, &DRW_Interface::addWipeoutVariables, cit->second);
               break;
             }
             if (rn == "SORTENTSTABLE" ||
@@ -1302,8 +1286,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               break;
             }
             if (rn == "SUN" || cit->second->className == "AcDbSun") {
-              DRW_Sun e;
-              ret = publishTypedObject(e, &DRW_Interface::addSun, cit->second);
+              ret = publishTypedObject(DRW_Sun{}, &DRW_Interface::addSun, cit->second);
               break;
             }
             if (isAssociativeDimensionDependencyBodyClass(cit->second) ||
@@ -1524,25 +1507,21 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "ACDBSECTIONVIEWSTYLE" || rn == "SECTIONVIEWSTYLE" ||
                 cit->second->className == "AcDbSectionViewStyle") {
-              DRW_SectionViewStyle e;
-              ret = publishTypedObject(e, &DRW_Interface::addSectionViewStyle, cit->second);
+              ret = publishTypedObject(DRW_SectionViewStyle{}, &DRW_Interface::addSectionViewStyle, cit->second);
               break;
             }
             if (rn == "BREAKDATA" ||
                 cit->second->className == "AcDbBreakData") {
-              DRW_BreakData e;
-              ret = publishTypedObject(e, &DRW_Interface::addBreakData, cit->second);
+              ret = publishTypedObject(DRW_BreakData{}, &DRW_Interface::addBreakData, cit->second);
               break;
             }
             if (rn == "BREAKPOINTREF" ||
                 cit->second->className == "AcDbBreakPointRef") {
-              DRW_BreakPointRef e;
-              ret = publishTypedObject(e, &DRW_Interface::addBreakPointRef, cit->second);
+              ret = publishTypedObject(DRW_BreakPointRef{}, &DRW_Interface::addBreakPointRef, cit->second);
               break;
             }
             if (rn == "GEODATA" || cit->second->className == "AcDbGeoData") {
-              DRW_GeoData e;
-              ret = publishTypedObject(e, &DRW_Interface::addGeoData, cit->second);
+              ret = publishTypedObject(DRW_GeoData{}, &DRW_Interface::addGeoData, cit->second);
               break;
             }
             if (rn == "IMAGEDEF_REACTOR" ||
@@ -1559,15 +1538,13 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "SPATIAL_FILTER" ||
                 cit->second->className == "AcDbSpatialFilter") {
-              DRW_SpatialFilter e;
-              ret = publishTypedObject(e, &DRW_Interface::addSpatialFilter, cit->second);
+              ret = publishTypedObject(DRW_SpatialFilter{}, &DRW_Interface::addSpatialFilter, cit->second);
               break;
             }
             // INDEX (AcDbIndex) — ODA dwg.spec: TIMEBLL body followed
             // by the common object handle stream.
             if (rn == "INDEX" || cit->second->className == "AcDbIndex") {
-              DRW_Index e;
-              ret = publishTypedObject(e, &DRW_Interface::addIndex, cit->second);
+              ret = publishTypedObject(DRW_Index{}, &DRW_Interface::addIndex, cit->second);
               break;
             }
             // IDBUFFER (AcDbIdBuffer) — ODA §20.4.79. List of object
@@ -1615,8 +1592,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             // (body beyond is opaque per ODA spec).
             if (rn == "SPATIAL_INDEX" ||
                 cit->second->className == "AcDbSpatialIndex") {
-              DRW_SpatialIndex e;
-              ret = publishTypedObject(e, &DRW_Interface::addSpatialIndex, cit->second);
+              ret = publishTypedObject(DRW_SpatialIndex{}, &DRW_Interface::addSpatialIndex, cit->second);
               break;
             }
             if (rn == "TABLEGEOMETRY" ||
@@ -1777,8 +1753,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             // C++ class spelling.
             if (rn == "ACDB_VISUALSTYLE_CLASS" ||
                 cit->second->className == "AcDbVisualStyle") {
-              DRW_VisualStyle e;
-              ret = publishTypedObject(e, &DRW_Interface::addVisualStyle, cit->second);
+              ret = publishTypedObject(DRW_VisualStyle{}, &DRW_Interface::addVisualStyle, cit->second);
               break;
             }
             // UNDERLAYDEFINITION — AcDb{Pdf,Dgn,Dwf}Definition.
@@ -1832,37 +1807,33 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             if (rn == "NAVISWORKSMODELDEF" ||
                 cit->second->className == "AcDbNavisworksModelDef") {
-              DRW_NavisworksModelDef e;
-              ret = publishTypedObject(e, &DRW_Interface::addNavisworksModelDef, cit->second);
+              ret = publishTypedObject(DRW_NavisworksModelDef{},
+                  &DRW_Interface::addNavisworksModelDef, cit->second);
               break;
             }
             if (rn == "POINTCLOUDCOLORMAP" ||
                 cit->second->className == "AcDbPointCloudColorMap") {
-              DRW_PointCloudColorMap e;
-              ret = publishTypedObject(e, &DRW_Interface::addPointCloudColorMap, cit->second);
+              ret = publishTypedObject(DRW_PointCloudColorMap{},
+                  &DRW_Interface::addPointCloudColorMap, cit->second);
               break;
             }
             if (rn == "LIGHTLIST" || rn == "ACDBLIGHTLIST" ||
                 cit->second->className == "AcDbLightList") {
-              DRW_LightList e;
-              ret = publishTypedObject(e, &DRW_Interface::addLightList, cit->second);
+              ret = publishTypedObject(DRW_LightList{}, &DRW_Interface::addLightList, cit->second);
               break;
             }
             if (rn == "LAYERFILTER" ||
                 cit->second->className == "AcDbLayerFilter") {
-              DRW_LayerFilter e;
-              ret = publishTypedObject(e, &DRW_Interface::addLayerFilter, cit->second);
+              ret = publishTypedObject(DRW_LayerFilter{}, &DRW_Interface::addLayerFilter, cit->second);
               break;
             }
             if (rn == "DATALINK" || cit->second->className == "AcDbDataLink") {
-              DRW_DataLink e;
-              ret = publishTypedObject(e, &DRW_Interface::addDataLink, cit->second);
+              ret = publishTypedObject(DRW_DataLink{}, &DRW_Interface::addDataLink, cit->second);
               break;
             }
             if (rn == "GEOMAPIMAGE" || rn == "ACDBGEOMAPIMAGE" ||
                 cit->second->className == "AcDbGeomapImage") {
-              DRW_GeoMapImage e;
-              ret = publishTypedObject(e, &DRW_Interface::addGeoMapImage, cit->second);
+              ret = publishTypedObject(DRW_GeoMapImage{}, &DRW_Interface::addGeoMapImage, cit->second);
               break;
             }
           }

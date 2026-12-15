@@ -879,6 +879,20 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                   : DRW_DwgFramePublication::Carrier::Typed;
           return true;
         };
+    const auto publishEntity = [&](auto&& entity, auto callback) {
+      if (entryParse(entity, buff, bs, ret))
+        output.appendValue(entity, callback);
+    };
+    const auto publishSurface = [&](auto&& surface, const DRW_Class* cls) {
+      if (!entryParse(surface, buff, bs, ret))
+        return;
+      linkDataStorage(surface);
+      output.appendValue(surface, &DRW_Interface::addSurface);
+      output.appendValue(makeRawEntity(oType, cls,
+                                       surface.hasDataStorageBinaryData(),
+                                       DRW::NoHandle, &surface),
+                         &DRW_Interface::addUnsupportedObject);
+    };
     obj.type = oType;
     if (fixedEntityShell) {
       RawEntityShell shell;
@@ -1178,10 +1192,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgType::THREEDLINE: {
-        DRW_3DLine e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::add3DLine);
-        }
+        publishEntity(DRW_3DLine{}, &DRW_Interface::add3DLine);
         break;
       }
       case dwgType::DIM_ORDINATE: {
@@ -1242,17 +1253,11 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgType::POINT: {
-        DRW_Point e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addPoint);
-        }
+        publishEntity(DRW_Point{}, &DRW_Interface::addPoint);
         break;
       }
       case dwgType::FACE3D: {
-        DRW_3Dface e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::add3dFace);
-        }
+        publishEntity(DRW_3Dface{}, &DRW_Interface::add3dFace);
         break;
       }
       case dwgType::SOLID: {
@@ -1306,10 +1311,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgType::SPLINE: {
-        DRW_Spline e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addSpline);
-        }
+        publishEntity(DRW_Spline{}, &DRW_Interface::addSpline);
         break;
       }
       case dwgType::REGION:
@@ -1340,17 +1342,11 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgType::RAY: {
-        DRW_Ray e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addRay);
-        }
+        publishEntity(DRW_Ray{}, &DRW_Interface::addRay);
         break;
       }
       case dwgType::XLINE: {
-        DRW_Xline e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addXline);
-        }
+        publishEntity(DRW_Xline{}, &DRW_Interface::addXline);
         break;
       }
       case dwgType::MTEXT: {
@@ -1457,24 +1453,15 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgType::HATCH: {
-        DRW_Hatch e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addHatch);
-        }
+        publishEntity(DRW_Hatch{}, &DRW_Interface::addHatch);
         break;
       }
       case dwgType::IMAGE: {
-        DRW_Image e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addImage);
-        }
+        publishEntity(DRW_Image{}, &DRW_Interface::addImage);
         break;
       }
       case dwgType::WIPEOUT: {
-        DRW_Wipeout e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addWipeout);
-        }
+        publishEntity(DRW_Wipeout{}, &DRW_Interface::addWipeout);
         break;
       }
       case dwgType::GEOPOSITIONMARKER: {
@@ -1489,10 +1476,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         break;
       }
       case dwgType::NAVISWORKSMODEL: {
-        DRW_NavisworksModel e;
-        if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addNavisworksModel);
-        }
+        publishEntity(DRW_NavisworksModel{}, &DRW_Interface::addNavisworksModel);
         break;
       }
       case dwgObjType::PROXY_ENTITY: {
@@ -1566,113 +1550,53 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "WIPEOUT") {
-            DRW_Wipeout e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addWipeout);
-            }
+            publishEntity(DRW_Wipeout{}, &DRW_Interface::addWipeout);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "POINTCLOUD") {
-            DRW_PointCloud e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addPointCloud);
-            }
+            publishEntity(DRW_PointCloud{}, &DRW_Interface::addPointCloud);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "POINTCLOUDEX") {
-            DRW_PointCloudEx e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addPointCloudEx);
-            }
+            publishEntity(DRW_PointCloudEx{}, &DRW_Interface::addPointCloudEx);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               (cit->second->recName == "NAVISWORKSMODEL" ||
                cit->second->className == "AcDbNavisworksModel")) {
-            DRW_NavisworksModel e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addNavisworksModel);
-            }
+            publishEntity(DRW_NavisworksModel{}, &DRW_Interface::addNavisworksModel);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "PLANESURFACE") {
-            DRW_PlaneSurface e;
-            if (entryParse(e, buff, bs, ret)) {
-              linkDataStorage(e);
-              output.appendValue(e, &DRW_Interface::addSurface);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
-            }
+            publishSurface(DRW_PlaneSurface{}, cit->second);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "EXTRUDEDSURFACE") {
-            DRW_ExtrudedSurface e;
-            if (entryParse(e, buff, bs, ret)) {
-              linkDataStorage(e);
-              output.appendValue(e, &DRW_Interface::addSurface);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
-            }
+            publishSurface(DRW_ExtrudedSurface{}, cit->second);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "REVOLVEDSURFACE") {
-            DRW_RevolvedSurface e;
-            if (entryParse(e, buff, bs, ret)) {
-              linkDataStorage(e);
-              output.appendValue(e, &DRW_Interface::addSurface);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
-            }
+            publishSurface(DRW_RevolvedSurface{}, cit->second);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "SWEPTSURFACE") {
-            DRW_SweptSurface e;
-            if (entryParse(e, buff, bs, ret)) {
-              linkDataStorage(e);
-              output.appendValue(e, &DRW_Interface::addSurface);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
-            }
+            publishSurface(DRW_SweptSurface{}, cit->second);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "LOFTEDSURFACE") {
-            DRW_LoftedSurface e;
-            if (entryParse(e, buff, bs, ret)) {
-              linkDataStorage(e);
-              output.appendValue(e, &DRW_Interface::addSurface);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
-            }
+            publishSurface(DRW_LoftedSurface{}, cit->second);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
               cit->second->recName == "NURBSURFACE") {
-            DRW_NurbsSurface e;
-            if (entryParse(e, buff, bs, ret)) {
-              linkDataStorage(e);
-              output.appendValue(e, &DRW_Interface::addSurface);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
-            }
+            publishSurface(DRW_NurbsSurface{}, cit->second);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
@@ -1684,10 +1608,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             // stream.  The DXF read path (dxfRW::processMultiLeader)
             // decodes the same nested CONTEXT_DATA{} block via
             // DRW_MLeader::parseDxfContextCode (drw_entities.cpp).
-            DRW_MLeader e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addMLeader);
-            }
+            publishEntity(DRW_MLeader{}, &DRW_Interface::addMLeader);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
@@ -1695,10 +1616,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                cit->second->className == "AcDbMPolygon")) {
             // AcDbMPolygon (hatch-derived filled polygon). addMPolygon
             // defaults to addHatch, so it renders as a filled hatch.
-            DRW_MPolygon e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addMPolygon);
-            }
+            publishEntity(DRW_MPolygon{}, &DRW_Interface::addMPolygon);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
@@ -1724,10 +1642,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             // at the arc mid-point (see DRW_ArcAlignedText).  The style
             // is a name string in the DWG body, so it is NOT resolved
             // from a handle here.
-            DRW_ArcAlignedText e;
-            if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addText);
-            }
+            publishEntity(DRW_ArcAlignedText{}, &DRW_Interface::addText);
             break;
           }
           if (cit != classesmap.end() && cit->second &&
@@ -1905,10 +1820,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             const std::string &rn = cit->second->recName;
             const std::string &cn = cit->second->className;
             if (rn == "HELIX" || cn == "AcDbHelix") {
-              DRW_Helix e;
-              if (entryParse(e, buff, bs, ret)) {
-                output.appendValue(e, &DRW_Interface::addHelix);
-              }
+              publishEntity(DRW_Helix{}, &DRW_Interface::addHelix);
               break;
             }
             if (rn == "MESH" || cn == "AcDbSubDMesh") {
