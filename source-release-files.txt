@@ -345,6 +345,7 @@ src/drw_objects_part_3.h
 src/drw_objects_part_3b.h
 src/drw_objects_part_4.h
 src/dwg/libdwgr_detail.h
+src/dwg/libdwgr_entity_forwarders.cpp
 src/dwg/libdwgr_objects.cpp
 src/dwg/libdwgr_read.cpp
 src/dwg/libdwgr_write.cpp

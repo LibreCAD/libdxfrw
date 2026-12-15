@@ -758,6 +758,7 @@ bool dwgRW::writeFixedObjectFrameTransaction(
 
 bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
                                  DRW_Entity *mutationTarget) {
+    DwgFrameExceptionScope frameExceptionScope(writer);
     m_lastSuccessfulEntityHandle = 0;
     m_lastDwgObjectFrame = {};
     m_lastDwgObjectFrameValid = false;
@@ -1395,81 +1396,6 @@ catch (...) {
 // iface callback.  Each forwards to the writer's `encodeEntity` (a
 // virtual on the base `dwgWriter`).  Returns false if the writer isn't
 // ready (e.g., caller invoked outside `writeEntities`).
-bool dwgRW::writePoint(DRW_Point *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeLine(DRW_Line *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::write3DLine(DRW_3DLine *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeCircle(DRW_Circle *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeArc(DRW_Arc *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeEllipse(DRW_Ellipse *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeText(DRW_Text *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeRText(DRW_RText *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeArcAlignedText(DRW_ArcAlignedText *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeLWPolyline(DRW_LWPolyline *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeRay(DRW_Ray *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeXline(DRW_Xline *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeTrace(DRW_Trace *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeSolid(DRW_Solid *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::write3dface(DRW_3Dface *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
 bool dwgRW::writeInsert(DRW_Insert *ent) {
     DwgFrameExceptionScope frameExceptionScope(writer);
     m_lastSuccessfulEntityHandle = 0;
@@ -2036,109 +1962,11 @@ bool dwgRW::writeTable(DRW_Table *ent) {
     return true;
 }
 
-bool dwgRW::writeMText(DRW_MText *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeSpline(DRW_Spline *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeHelix(DRW_Helix *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
 bool dwgRW::writeAttrib(DRW_Attrib *ent) {
     DwgFrameExceptionScope frameExceptionScope(writer);
     (void)ent;
     markDwgWriteFailure();
     return recordWriteResult(WriteSkipKind::Entity, false);
-}
-
-bool dwgRW::writeAttdef(DRW_Attdef *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    if (writer == nullptr || !writer->hasActiveBlockContent()) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeHatch(DRW_Hatch *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    const bool written = encodeEntityForWrite(ent);
-    // A gradient is a semantic color payload, not an optional decoration. If
-    // its supported CMC projection fails, fail the whole staged DWG write so
-    // an adapter cannot publish the rest of the drawing with the HATCH
-    // silently omitted. Non-gradient entity skip behavior remains unchanged.
-    if (!written && ent != nullptr && ent->isGradient != 0)
-        markDwgWriteFailure();
-    return written;
-}
-
-bool dwgRW::writeMPolygon(DRW_MPolygon *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    const bool written = encodeEntityForWrite(ent);
-    const bool hasFillColorState = ent != nullptr
-        && (ent->fillColorAci < 0 || ent->fillColorAci > 256
-            || ent->fillColorRgb != -1
-            || !ent->fillColorName.empty()
-            || !ent->fillColorBookName.empty());
-    if (!written && ent != nullptr
-        && (ent->isGradient != 0 || hasFillColorState))
-        // Do not publish an otherwise successful drawing after an MPOLYGON's
-        // required fill-color state was refused (e.g. a legacy target cannot
-        // represent CMC names/RGB, or its scalar/RGB pair is inconsistent).
-        markDwgWriteFailure();
-    return written;
-}
-
-bool dwgRW::writeDimension(DRW_Dimension *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeTolerance(DRW_Tolerance *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeLight(DRW_Light *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeCamera(DRW_Camera *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeGeoPositionMarker(DRW_GeoPositionMarker *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeSectionObject(DRW_SectionObject *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeMLine(DRW_MLine *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeUnderlay(DRW_Underlay *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    if (ent == nullptr)
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    // Entity custom class must be in CLASSES before the body is encoded.
-    if (!registerUnderlayEntityClass(ent->kind))
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    return encodeEntityForWrite(ent);
 }
 
 bool dwgRW::registerNavisworksModelEntityClass() {
@@ -2608,39 +2436,4 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     rememberCallerMutations(mutations);
     m_lastWriteTransaction = std::move(transaction);
     return recordWriteResult(WriteSkipKind::Entity, true);
-}
-
-bool dwgRW::writeLeader(DRW_Leader *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeMLeader(DRW_MLeader *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-bool dwgRW::writeViewport(DRW_Viewport *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-// Phase 6.1 — SHAPE passthrough (no native LibreCAD entity).
-bool dwgRW::writeShape(DRW_Shape *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-// Phase 6.2 — OLE2FRAME passthrough (opaque payload preserved by encodeDwg).
-bool dwgRW::writeOle2Frame(DRW_Ole2Frame *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
-}
-
-// Legacy OLEFRAME passthrough. The typed encoder retains the bounded opaque
-// payload while the raw unsupported carrier keeps exact source bytes available
-// for same-version replay when the high-level filter needs it.
-bool dwgRW::writeOleFrame(DRW_OleFrame *ent) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
-    return encodeEntityForWrite(ent);
 }

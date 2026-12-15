@@ -85,6 +85,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_view.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_read.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_write.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_entity_forwarders.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_objects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_helpers.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_setup.cpp"

@@ -71,6 +71,7 @@ libdxfrw_la_SOURCES = \
     objects/drw_objects_view.cpp \
     dwg/libdwgr_read.cpp \
     dwg/libdwgr_write.cpp \
+    dwg/libdwgr_entity_forwarders.cpp \
     dwg/libdwgr_objects.cpp \
     dxf/libdxfrw_helpers.cpp \
     dxf/libdxfrw_setup.cpp \
