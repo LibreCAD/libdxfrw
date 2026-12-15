@@ -347,6 +347,7 @@ src/dwg/libdwgr_detail.h
 src/dwg/libdwgr_objects.cpp
 src/dwg/libdwgr_read.cpp
 src/dwg/libdwgr_write.cpp
+src/dxf/dynamic_block_decode.h
 src/dxf/libdxfrw_associative_objects.cpp
 src/dxf/libdxfrw_associative_write.cpp
 src/dxf/libdxfrw_block_write.cpp
@@ -354,7 +355,10 @@ src/dxf/libdxfrw_detail.cpp
 src/dxf/libdxfrw_detail.h
 src/dxf/libdxfrw_dimension.cpp
 src/dxf/libdxfrw_dimension_write.cpp
+src/dxf/libdxfrw_dynamic_actions.cpp
 src/dxf/libdxfrw_dynamic_block.cpp
+src/dxf/libdxfrw_dynamic_grips.cpp
+src/dxf/libdxfrw_dynamic_parameters.cpp
 src/dxf/libdxfrw_entity_write.cpp
 src/dxf/libdxfrw_handle_write.cpp
 src/dxf/libdxfrw_helpers.cpp
@@ -988,6 +992,7 @@ tests/partial_viewing_index_objects_allocation_tests.cpp
 tests/persistent_manager_test_helpers.h
 tests/plotsettings_objects_allocation_tests.cpp
 tests/plotstyle_source_controls.h
+tests/pr106_generated_source.cpp
 tests/proxy_entity_object_id_allocation_tests.cpp
 tests/public_header_hygiene_tests.py
 tests/qualify_modeler_dxf_syntax.py
