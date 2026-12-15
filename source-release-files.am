@@ -544,6 +544,7 @@ EXTRA_DIST = \
     src/intern/dxfreader.h \
     src/intern/dxfrenderingsource.h \
     src/intern/dxfrendersettings.h \
+    src/intern/dxfretainedfields.h \
     src/intern/dxfstylefont.h \
     src/intern/dxftable.h \
     src/intern/dxftablecapacity.h \

@@ -45,7 +45,7 @@ def main():
             actual = capture(args.reader, path)
             check_fields(actual, path, version)
             if args.dwgread:
-                compare(actual, reference(path, args.dwgread), len(actual), path)
+                compare(actual, reference(path, args.dwgread, generated_graph=True), len(actual), path)
     print("Six versions: indexed and supported RGB layer fields match"
           + (" LibreDWG" if args.dwgread else ""))
 

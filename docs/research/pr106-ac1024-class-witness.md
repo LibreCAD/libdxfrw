@@ -24,5 +24,6 @@ owner, xref, linetype, plot style and material references. It uses
 The generated `libdxfrw_dwg_layer_file_roundtrip` control also checks default
 and explicit layer flags, indexed color, RGB where supported, plot flag, lineweight and selected
 handle roles across all six writer versions. When `dwgread` is available it
-compares the complete scoped rows with LibreDWG. This is generated output
+compares the complete scoped rows with LibreDWG and checks generated layer control
+membership and linetype link closure. This is generated output
 evidence, not native producer or document graph qualification.

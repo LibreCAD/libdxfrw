@@ -25,11 +25,41 @@ def capture(reader, path):
     return result
 
 
-def reference(path, dwgread):
+def check_generated_graph(objects, path):
+    def one(kind):
+        found = [obj for obj in objects if obj.get("object") == kind]
+        if len(found) != 1:
+            raise ValueError(f"{path}: expected one {kind}")
+        return found[0]
+
+    layer_control, type_control = one("LAYER_CONTROL"), one("LTYPE_CONTROL")
+    layers = [obj for obj in objects if obj.get("object") == "LAYER"]
+    types = {handle(obj["handle"]): obj for obj in objects
+             if obj.get("object") == "LTYPE"}
+    entries = layer_control["entries"]
+    if (any(entry[0] != 2 for entry in entries)
+            or [handle(entry) for entry in entries]
+            != [handle(layer["handle"]) for layer in layers]):
+        raise ValueError(f"{path}: layer control membership differs")
+    type_entries = {handle(entry) for entry in type_control["entries"]}
+    for layer in layers:
+        owner, ltype = layer["ownerhandle"], layer["ltype"]
+        target = types.get(handle(ltype))
+        if (owner[0] != 4 or handle(owner) != handle(layer_control["handle"])
+                or ltype[0] != 5 or target is None
+                or target["name"] != "CONTINUOUS"
+                or handle(target["ownerhandle"]) != handle(type_control["handle"])
+                or handle(ltype) not in type_entries):
+            raise ValueError(f"{path}: layer graph is not closed")
+
+
+def reference(path, dwgread, generated_graph=False):
     result = {}
     with path.open("rb") as stream:
         version = stream.read(6)
     objects = json.loads(run([dwgread, "-O", "JSON", str(path)]))["OBJECTS"]
+    if generated_graph:
+        check_generated_graph(objects, path)
     for obj in objects:
         if obj.get("object") != "LAYER":
             continue

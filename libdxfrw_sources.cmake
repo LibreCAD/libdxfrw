@@ -234,6 +234,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfparserlimits.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfphysicalentities.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfreader.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfretainedfields.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfrenderingsource.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfrendersettings.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfstylefont.h"

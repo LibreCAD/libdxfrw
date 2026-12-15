@@ -259,6 +259,7 @@ dist_noinst_HEADERS = \
     intern/dxfparserlimits.h \
     intern/dxfphysicalentities.h \
     intern/dxfreader.h \
+    intern/dxfretainedfields.h \
     intern/dxfrenderingsource.h \
     intern/dxfrendersettings.h \
     intern/dxfstylefont.h \

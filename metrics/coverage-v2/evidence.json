@@ -2781,7 +2781,7 @@
           "tests/dwg_layer_writer.py",
           "tests/dwg_layer_witness.py"
         ],
-        "reason": "Generated default and explicit LAYER flags, indexed color, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Other fields, graph closure and native producers remain open."
+        "reason": "Generated LAYER flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Generated layer control membership and linetype links close; other graphs, fields and native producers remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -2848,7 +2848,7 @@
           "tests/dwg_layer_writer.py",
           "tests/dwg_layer_witness.py"
         ],
-        "reason": "Generated default and explicit LAYER flags, indexed color, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Other fields, graph closure and native producers remain open."
+        "reason": "Generated LAYER flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Generated layer control membership and linetype links close; other graphs, fields and native producers remain open."
       },
       "dxf_read": {
         "state": "partial",
