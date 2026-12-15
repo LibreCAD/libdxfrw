@@ -152,6 +152,37 @@ bool dxfRW::collectAcdsAsmDataOwnerHandleOverrides(
     return true;
 }
 
+namespace {
+// THUMBNAILIMAGE contains one byte count followed by group-310 chunks.
+// Validate the spelling that will actually be emitted for ASCII replay.
+bool validThumbnailSection(const DRW_RawDxfSection& section, bool binary) {
+    const auto& groups = section.m_groups;
+    if (groups.empty() || groups.front().code() != 90
+        || groups.front().type() != DRW_Variant::INTEGER)
+        return false;
+    const std::int32_t declared = groups.front().i_val();
+    if (declared < 0)
+        return false;
+    const bool raw = section.m_hasRawValues && !binary;
+    if (raw && (section.m_rawValues.size() != groups.size()
+        || !parseDxfIntegerString(section.m_rawValues.front(), declared, declared)))
+        return false;
+    std::size_t remaining = static_cast<std::size_t>(declared);
+    for (std::size_t i = 1; i < groups.size(); ++i) {
+        const auto& group = groups[i];
+        if (group.code() != 310 || group.type() != DRW_Variant::STRING
+            || group.c_str() == nullptr)
+            return false;
+        const std::string_view chunk = raw ? std::string_view(section.m_rawValues[i])
+                                           : std::string_view(group.c_str());
+        if (!isDxfHexString(chunk) || chunk.size() / 2u > remaining)
+            return false;
+        remaining -= chunk.size() / 2u;
+    }
+    return remaining == 0u;
+}
+} // namespace
+
 bool dxfRW::writeRawDxfSection(const DRW_RawDxfSection &section) {
     if (!preflightDxfWrite() || section.m_name.empty()
         || dxfKeywordEquals(section.m_name, "HEADER")
@@ -180,6 +211,11 @@ bool dxfRW::writeRawDxfSection(const DRW_RawDxfSection &section) {
     if (!validateRawDxfGroups(section.m_groups, section.m_rawValues,
                               section.m_hasRawValues, binFile,
                               /*allowRecordBoundaries=*/true, profile)) {
+        m_writeError = true;
+        return false;
+    }
+    if (dxfKeywordEquals(section.m_name, "THUMBNAILIMAGE")
+        && !validThumbnailSection(section, binFile)) {
         m_writeError = true;
         return false;
     }

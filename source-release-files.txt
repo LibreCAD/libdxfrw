@@ -927,6 +927,7 @@ tests/dxf_staged_underlay_link_tests.cpp
 tests/dxf_sun_color_order_tests.cpp
 tests/dxf_symbol_output_tests.cpp
 tests/dxf_tablestyle_allocation_tests.cpp
+tests/dxf_thumbnail_section_tests.cpp
 tests/dxf_viewport_ambient_color_order_tests.cpp
 tests/dxf_viewport_status_domain_tests.cpp
 tests/dxf_whole_source_tests.cpp
