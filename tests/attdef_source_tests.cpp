@@ -877,7 +877,14 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary,bool c
         for(unsigned i=0;i<bytes;++i)out.put(static_cast<char>(value>>(8u*i)));
     };
     if(binary)out.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    std::string recordName;
     for(const auto& tag:tags) {
+        if (tag.code == 0) recordName = tag.value;
+        if (binary && ((recordName == "DICTIONARY" && (tag.code == 280 || tag.code == 281))
+            || (recordName == "XRECORD" && tag.code >= 280 && tag.code <= 289))) {
+            const int value = std::stoi(tag.value);
+            if (value < 0 || value > 255) return false;
+        }
         if(!binary)out<<tag.code<<(crlf?"\r\n":"\n")<<tag.value<<(crlf?"\r\n":"\n");
         else {
             word(static_cast<unsigned>(tag.code),2u);
@@ -905,8 +912,7 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary,bool c
     return out.good();
 }
 // Verify the generated binary fixture independently of the DXF reader:
-// DICTIONARY and XRECORD use byte-width values for these codes, while an
-// ordinary record uses the normal two-byte group-280 representation.
+// DICTIONARY and XRECORD use the normal two-byte group-280 representation.
 bool verifyBinaryFixtureWidths(const std::filesystem::path& path) {
     const Tags tags{{0,"DICTIONARY"},{280,"1"},{281,"2"},
                     {0,"XRECORD"},{280,"3"},
@@ -917,8 +923,8 @@ bool verifyBinaryFixtureWidths(const std::filesystem::path& path) {
                              std::istreambuf_iterator<char>()};
     const unsigned char payload[]{
         0,0,'D','I','C','T','I','O','N','A','R','Y',0,
-        0x18,1,1, 0x19,1,2,
-        0,0,'X','R','E','C','O','R','D',0, 0x18,1,3,
+        0x18,1,1,0, 0x19,1,2,0,
+        0,0,'X','R','E','C','O','R','D',0, 0x18,1,3,0,
         0,0,'L','I','N','E',0, 0x18,1,4,0,
         0,0,'E','O','F',0};
     const std::string header("AutoCAD Binary DXF\r\n\x1a\0", 22);

@@ -761,17 +761,19 @@ static bool writeBinaryDxfXrecordByteGroups280To289CliCorpus(
             &&static_cast<unsigned char>(complete[at+1u])
                 ==static_cast<unsigned char>((code>>8)&0xff);
     };
-    if(!codeAt(cursor,280)||cursor+3u>complete.size()
-        ||static_cast<unsigned char>(complete[cursor+2u])!=4u)return false;
-    cursor+=3u;
+    if(!codeAt(cursor,280)||cursor+4u>complete.size()
+        ||static_cast<unsigned char>(complete[cursor+2u])!=4u
+        ||complete[cursor+3u]!='\0')return false;
+    cursor+=4u;
     for(int code=280;code<=289;++code){
-        if(!codeAt(cursor,code)||cursor+3u>complete.size()
+        if(!codeAt(cursor,code)||cursor+4u>complete.size()
             ||static_cast<unsigned char>(complete[cursor+2u])
-                !=binaryDxfXrecordByteValue280To289(code))return false;
+                !=binaryDxfXrecordByteValue280To289(code)
+            ||complete[cursor+3u]!='\0')return false;
         const auto malformed=complete.substr(0u,cursor+2u);
         if(!writeFile(directory/("group"+std::to_string(code)
                 +"-byte-missing-payload.dxf"),malformed))return false;
-        cursor+=3u;
+        cursor+=4u;
     }
     if(!codeAt(cursor,300))return false;
 
@@ -877,13 +879,14 @@ static bool writeBinaryDxfDictionaryByteGroups280To281CliCorpus(
                 ==static_cast<unsigned char>((code>>8)&0xff);
     };
     for(const auto& pair:{std::pair<int,int>{280,1},{281,5}}){
-        if(!codeAt(cursor,pair.first)||cursor+3u>complete.size()
+        if(!codeAt(cursor,pair.first)||cursor+4u>complete.size()
             ||static_cast<unsigned char>(complete[cursor+2u])
-                !=static_cast<unsigned char>(pair.second))return false;
+                !=static_cast<unsigned char>(pair.second)
+            ||complete[cursor+3u]!='\0')return false;
         if(!writeFile(directory/("group"+std::to_string(pair.first)
                 +"-dictionary-byte-missing-payload.dxf"),
                 complete.substr(0u,cursor+2u)))return false;
-        cursor+=3u;
+        cursor+=4u;
     }
     if(!codeAt(cursor,0)||cursor+2u>=complete.size()
         ||complete.compare(cursor+2u,7u,"ENDSEC\0",7u)!=0)return false;

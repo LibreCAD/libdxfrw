@@ -796,7 +796,14 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary) {
     std::ofstream out(path,std::ios::binary);
     const auto word=[&](std::uint64_t value,unsigned bytes) {for (unsigned i=0;i<bytes;++i) out.put(static_cast<char>(value>>(8u*i)));};
     if (binary) out.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    std::string recordName;
     for (const auto& tag:tags) {
+        if (tag.code == 0) recordName = tag.value;
+        if (binary && ((recordName == "DICTIONARY" && (tag.code == 280 || tag.code == 281))
+            || (recordName == "XRECORD" && tag.code >= 280 && tag.code <= 289))) {
+            const int value = std::stoi(tag.value);
+            if (value < 0 || value > 255) return false;
+        }
         if (!binary) out<<tag.code<<'\n'<<tag.value<<'\n';
         else {
             word(static_cast<unsigned>(tag.code),2u);
@@ -834,10 +841,10 @@ bool binaryWidthControls(const std::filesystem::path& dir) {
         expected.push_back(static_cast<char>(value>>8u));
     };
     code(0);expected+="DICTIONARY";expected.push_back('\0');
-    code(280);expected.push_back('\0');
-    code(281);expected.push_back('\1');
+    code(280);expected.append("\0\0",2);
+    code(281);expected.append("\1\0",2);
     code(0);expected+="XRECORD";expected.push_back('\0');
-    code(280);expected.push_back(static_cast<char>(255));
+    code(280);expected.append("\xff\0",2);
     code(0);expected+="ENDSEC";expected.push_back('\0');
     if(actual!=expected)return false;
     for(const auto value:{"-1","256"}) {
