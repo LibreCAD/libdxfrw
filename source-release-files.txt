@@ -31,6 +31,12 @@ docs/3D_SUPPORT_STATUS.md
 docs/SOURCE_RELEASE.md
 docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
+docs/research/pr106-ac1024-class-witness.md
+docs/research/pr106-layer-index-dxf-order.md
+docs/research/pr106-object-ptr-identity.md
+docs/research/pr106-scale-libredwg-witness.json
+docs/research/pr106-tablegeometry-ac1021-witness.md
+docs/research/pr106-xrecord-libredwg-witness.json
 dwg2dxf/CMakeLists.txt
 dwg2dxf/Makefile.am
 dwg2dxf/dwg2dxf.1
@@ -809,6 +815,8 @@ tests/dwg_polyline_owned_handle_roles_tests.cpp
 tests/dwg_polyline_owner_facade_tests.cpp
 tests/dwg_r24_table_style_count_security_tests.cpp
 tests/dwg_reader_matrix_tests.cpp
+tests/dwg_scale_oracle_dump.cpp
+tests/dwg_scale_reference.py
 tests/dwg_solid_trace_elevation_tests.cpp
 tests/dwg_sort_ents_table_count_security_tests.cpp
 tests/dwg_spatial_filter_point_count_security_tests.cpp
@@ -839,6 +847,8 @@ tests/dwg_vertex_tangent_units_tests.cpp
 tests/dwg_view_angle_units_tests.cpp
 tests/dwg_viewport_angle_units_tests.cpp
 tests/dwg_vport_angle_units_tests.cpp
+tests/dwg_xrecord_oracle_dump.cpp
+tests/dwg_xrecord_reference.py
 tests/dwg_xrecord_verified_source_tests.cpp
 tests/dx_batch_output_names_tests.cpp
 tests/dxf_3d_entity_version_allocation_tests.cpp

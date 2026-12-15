@@ -38,6 +38,52 @@ using drw_detail::validTableStyleValueDataType;
 using drw_detail::validTableStyleValueUnitType;
 using drw_detail::vxObjectBodyDataEnd;
 
+namespace {
+
+// Curve and point paths share the same bounded object frame and handle tail.
+template <class ParseBase, class ParseBody, class ParseLinks>
+bool readPathPayload(DRW::Version version, dwgBuffer* buf,
+                     const std::uint32_t& objectSize, ParseBase parseBase,
+                     ParseBody parseBody, ParseLinks parseLinks) {
+    dwgBuffer strings = *buf;
+    if (!parseBase(&strings))
+        return false;
+    dwgBuffer bodyStorage = *buf;
+    dwgBuffer* body = version > DRW::AC1018 ? &bodyStorage : buf;
+    std::uint32_t bodyEnd = 0, stringEnd = 0;
+    if (!resolveR2007StreamBounds(version, strings, objectSize, bodyEnd, stringEnd)
+        || !parseBody(body, bodyEnd) || !body->isGood() || !strings.isGood()
+        || !objectBodyFitsSize(currentObjectDwgBit(body), bodyEnd)
+        || !objectBodyFitsSize(currentObjectDwgBit(&strings), stringEnd))
+        return false;
+    dwgBuffer handleStorage = *buf;
+    dwgBuffer* handles = version > DRW::AC1018 ? &handleStorage : buf;
+    seekObjectHandleStream(version, handles, objectSize);
+    return parseLinks(handles) && buf->isGood() && strings.isGood()
+        && handles->isGood();
+}
+
+template <class WriteBody>
+bool writeObjectPayload(DRW::Version version, dwgBufferW* buf,
+                      dwgBufferW* handleBuf, std::uint32_t parent,
+                      const std::vector<std::uint32_t>& reactors, std::int32_t reactorCount,
+                      std::uint8_t xdictFlag, std::uint32_t xdict,
+                      WriteBody writeBody) {
+    drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+    buf = streams.body();
+    handleBuf = streams.handles();
+    dwgBufferW* handles = handleBuf && version > DRW::AC1014 ? handleBuf : buf;
+    writeBody(buf);
+    putCommonObjectHandlePrefix(handles, parent,
+        reactorCount, xdictFlag, &reactors, xdict);
+    if (!buf->isGood() || !handles->isGood())
+        return false;
+    streams.commit();
+    return true;
+}
+
+} // namespace
+
 bool DRW_MotionPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                dwgBufferW *strBuf,
                                dwgBufferW *handleBuf) const {
@@ -53,28 +99,18 @@ bool DRW_MotionPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        buf = streams.body();
-        handleBuf = streams.handles();
-        dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : buf;
-        buf->putBitShort(static_cast<std::uint16_t>(m_classVersion));
-        buf->putHandle(makeRefW(m_cameraPathHandle, DRW::DwgHardPointer));
-        buf->putHandle(makeRefW(m_targetPathHandle, DRW::DwgHardPointer));
-        buf->putHandle(makeRefW(m_viewTableHandle, DRW::DwgHardPointer));
-        buf->putBitShort(static_cast<std::uint16_t>(m_frames));
-        buf->putBitShort(static_cast<std::uint16_t>(m_frameRate));
-        buf->putBit(m_cornerDeceleration ? 1 : 0);
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !hb->isGood())
-            return false;
-        streams.commit();
-        return true;
+        return writeObjectPayload(version, buf, handleBuf, parentHandle,
+            reactorHandles, static_cast<std::int32_t>(reactorHandles.size()),
+            version > DRW::AC1015 ? extensionDictionaryFlag() : 0, xDictHandle,
+            [&](dwgBufferW* body) {
+                body->putBitShort(static_cast<std::uint16_t>(m_classVersion));
+                body->putHandle(makeRefW(m_cameraPathHandle, DRW::DwgHardPointer));
+                body->putHandle(makeRefW(m_targetPathHandle, DRW::DwgHardPointer));
+                body->putHandle(makeRefW(m_viewTableHandle, DRW::DwgHardPointer));
+                body->putBitShort(static_cast<std::uint16_t>(m_frames));
+                body->putBitShort(static_cast<std::uint16_t>(m_frameRate));
+                body->putBit(m_cornerDeceleration ? 1 : 0);
+            });
     } catch (...) {
         return false;
     }
@@ -107,57 +143,37 @@ void DRW_CurvePath::reset() {
     m_seen340 = 0;
 }
 
-bool DRW_CurvePath::parseDwg(DRW::Version version, dwgBuffer *buf,
-                             std::uint32_t bs) {
+bool DRW_CurvePath::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
     const auto fail = [this, buf]() {
-        if (buf != nullptr)
+        if (buf)
             buf->invalidate();
         reset();
         return false;
     };
     reset();
-    if (buf == nullptr || version < DRW::AC1015)
+    if (!buf || version < DRW::AC1015)
         return false;
     try {
-
-    dwgBuffer stringBuffer = *buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, &stringBuffer, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, stringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-
-    std::int32_t classVersion = 0;
-    dwgHandle entity;
-    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, classVersion)
-        || !readHandleWithinBody(bodyBuf, version, bodyEnd, handle, false,
-                                 entity)
-        || !bodyBuf->isGood() || !stringBuffer.isGood()
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(&stringBuffer), stringEnd))
-        return fail();
-
-    dwgBuffer handleBuffer = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    seekObjectHandleStream(version, handleBuf, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    m_classVersion = classVersion;
-    m_entityHandle = entity.ref;
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    return buf->isGood() && stringBuffer.isGood() && handleBuf->isGood()
-        ? true : fail();
+        std::int32_t classVersion = 0;
+        dwgHandle entity;
+        std::uint32_t parent = 0, xdict = 0;
+        std::vector<std::uint32_t> reactors;
+        if (!readPathPayload(version, buf, objSize,
+            [&](dwgBuffer* strings) { return DRW_TableEntry::parseDwg(version, buf, strings, bs); },
+            [&](dwgBuffer* body, std::uint32_t end) {
+                return readBitLongWithinBody(body, version, end, classVersion)
+                    && readHandleWithinBody(body, version, end, handle, false, entity);
+            },
+            [&](dwgBuffer* handles) {
+                return readDwgObjectCommonHandles(version, handles, &parent, &reactors, &xdict);
+            }))
+            return fail();
+        m_classVersion = classVersion;
+        m_entityHandle = entity.ref;
+        parentHandle = parent;
+        reactorHandles = std::move(reactors);
+        xDictHandle = xdict;
+        return true;
     } catch (...) {
         return fail();
     }
@@ -173,23 +189,13 @@ bool DRW_CurvePath::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        buf = streams.body();
-        handleBuf = streams.handles();
-        dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : buf;
-        buf->putBitLong(m_classVersion);
-        buf->putHandle(makeRefW(m_entityHandle, DRW::DwgHardPointer));
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !hb->isGood())
-            return false;
-        streams.commit();
-        return true;
+        return writeObjectPayload(version, buf, handleBuf, parentHandle,
+            reactorHandles, static_cast<std::int32_t>(reactorHandles.size()),
+            version > DRW::AC1015 ? extensionDictionaryFlag() : 0, xDictHandle,
+            [&](dwgBufferW* body) {
+                body->putBitLong(m_classVersion);
+                body->putHandle(makeRefW(m_entityHandle, DRW::DwgHardPointer));
+            });
     } catch (...) {
         return false;
     }
@@ -232,59 +238,39 @@ void DRW_PointPath::reset() {
     m_seen10 = 0;
 }
 
-bool DRW_PointPath::parseDwg(DRW::Version version, dwgBuffer *buf,
-                             std::uint32_t bs) {
+bool DRW_PointPath::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
     const auto fail = [this, buf]() {
-        if (buf != nullptr)
+        if (buf)
             buf->invalidate();
         reset();
         return false;
     };
     reset();
-    if (buf == nullptr || version < DRW::AC1015)
+    if (!buf || version < DRW::AC1015)
         return false;
     try {
-
-    dwgBuffer stringBuffer = *buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, &stringBuffer, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, stringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-
-    std::int32_t classVersion = 0;
-    DRW_Coord point;
-    if (!readBitShortWithinBody(bodyBuf, version, bodyEnd, classVersion)
-        || !read3BitDoubleWithinBody(bodyBuf, version, bodyEnd, point)
-        || !std::isfinite(point.x)
-        || !std::isfinite(point.y)
-        || !std::isfinite(point.z)
-        || !bodyBuf->isGood() || !stringBuffer.isGood()
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(&stringBuffer), stringEnd))
-        return fail();
-
-    dwgBuffer handleBuffer = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    seekObjectHandleStream(version, handleBuf, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    m_classVersion = static_cast<std::int32_t>(classVersion);
-    m_point = point;
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    return buf->isGood() && stringBuffer.isGood() && handleBuf->isGood()
-        ? true : fail();
+        std::int32_t classVersion = 0;
+        DRW_Coord point;
+        std::uint32_t parent = 0, xdict = 0;
+        std::vector<std::uint32_t> reactors;
+        if (!readPathPayload(version, buf, objSize,
+            [&](dwgBuffer* strings) { return DRW_TableEntry::parseDwg(version, buf, strings, bs); },
+            [&](dwgBuffer* body, std::uint32_t end) {
+                return readBitShortWithinBody(body, version, end, classVersion)
+                    && read3BitDoubleWithinBody(body, version, end, point)
+                    && std::isfinite(point.x) && std::isfinite(point.y)
+                    && std::isfinite(point.z);
+            },
+            [&](dwgBuffer* handles) {
+                return readDwgObjectCommonHandles(version, handles, &parent, &reactors, &xdict);
+            }))
+            return fail();
+        m_classVersion = classVersion;
+        m_point = point;
+        parentHandle = parent;
+        reactorHandles = std::move(reactors);
+        xDictHandle = xdict;
+        return true;
     } catch (...) {
         return fail();
     }
@@ -307,23 +293,13 @@ bool DRW_PointPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        buf = streams.body();
-        handleBuf = streams.handles();
-        dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : buf;
-        buf->putBitShort(static_cast<std::uint16_t>(m_classVersion));
-        buf->put3BitDouble(m_point);
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !hb->isGood())
-            return false;
-        streams.commit();
-        return true;
+        return writeObjectPayload(version, buf, handleBuf, parentHandle,
+            reactorHandles, static_cast<std::int32_t>(reactorHandles.size()),
+            version > DRW::AC1015 ? extensionDictionaryFlag() : 0, xDictHandle,
+            [&](dwgBufferW* body) {
+                body->putBitShort(static_cast<std::uint16_t>(m_classVersion));
+                body->put3BitDouble(m_point);
+            });
     } catch (...) {
         return false;
     }
@@ -388,18 +364,9 @@ bool DRW_ObjectPtr::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || extensionDictionaryFlag() > 1)
         return false;
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        buf = streams.body();
-        handleBuf = streams.handles();
-        dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : buf;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
-            extensionDictionaryFlag(), &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !hb->isGood())
-            return false;
-        streams.commit();
-        return true;
+        return writeObjectPayload(version, buf, handleBuf, parentHandle,
+            reactorHandles, reactorCount(), extensionDictionaryFlag(), xDictHandle,
+            [](dwgBufferW*) {});
     } catch (...) {
         return false;
     }
