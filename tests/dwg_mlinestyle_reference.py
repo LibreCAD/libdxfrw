@@ -28,6 +28,20 @@ def color(value):
     return (256, -1, 192)
 
 
+def element_linetype(element):
+    # ODA 5.4.1 §20.4.73: BS index before R2018, hard pointer from R2018.
+    indices = [key for key in ('lt.index', 'lt_index') if key in element]
+    if len(indices) == 1 and 'lt.ltype' not in element:
+        return element[indices[0]], 0
+    if 'lt.ltype' in element and not indices:
+        value = element['lt.ltype']
+        if (not isinstance(value, list) or len(value) != 4
+                or value[0] not in (0, 5) or (value[0] == 0 and value[-1] != 0)):
+            raise ValueError(f'unreviewed linetype handle {value!r}')
+        return -1, handle(value)
+    raise ValueError(f'ambiguous or missing linetype {element!r}')
+
+
 def reference(objects):
     records = {}
     for obj in objects:
@@ -36,7 +50,7 @@ def reference(objects):
         key = handle(obj['handle'])
         if key in records:
             raise ValueError(f'duplicate oracle MLINESTYLE {key:x}')
-        elements = tuple((e['offset'], *color(e['color']), e['lt_index'], 0)
+        elements = tuple((e['offset'], *color(e['color']), *element_linetype(e))
                          for e in obj['lines'])
         records[key] = (handle(obj.get('ownerhandle')), obj['name'], obj['description'], obj['flag'],
                         *color(obj['fill_color']), math.degrees(obj['start_angle']),
@@ -82,6 +96,16 @@ def compare(actual, expected, path):
 
 
 def check_comparator():
+    if (element_linetype({'lt.index': 32767}) != (32767, 0)
+            or element_linetype({'lt.ltype': [5, 1, 21, 21]}) != (-1, 21)):
+        raise ValueError('linetype control failed')
+    for invalid in ({}, {'lt.index': 1, 'lt.ltype': [5, 1, 21, 21]},
+                    {'lt.ltype': [4, 1, 21, 21]}, {'lt.ltype': [0, 1, 21, 21]}):
+        try:
+            element_linetype(invalid)
+        except ValueError:
+            continue
+        raise ValueError('linetype control accepted invalid field')
     expected = {12: (4, 'Standard', 1.25, (3, 5))}
     if compare(expected, expected, 'control') != 1:
         raise ValueError('valid comparator control failed')

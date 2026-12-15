@@ -90,9 +90,11 @@
           "tests/split/dwg_local_roundtrip_part_10.inc",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_witness.py",
-          "tests/dwg_basic_geometry_witness.cpp"
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_nextgis_geometry_reference.py",
+          "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -132,9 +134,11 @@
         "witnesses": [
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_witness.py",
-          "tests/dwg_basic_geometry_witness.cpp"
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_nextgis_geometry_reference.py",
+          "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -174,9 +178,11 @@
         "witnesses": [
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_witness.py",
-          "tests/dwg_basic_geometry_witness.cpp"
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_nextgis_geometry_reference.py",
+          "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -218,9 +224,11 @@
           "tests/split/dwg_local_roundtrip_part_10.inc",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_witness.py",
-          "tests/dwg_basic_geometry_witness.cpp"
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_nextgis_geometry_reference.py",
+          "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -313,9 +321,11 @@
         "owner": "src/entities/drw_entities_mline.cpp",
         "witnesses": [
           "tests/dwg_text_witness.py",
-          "tests/dwg_basic_geometry_witness.cpp"
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Pinned ACadSharp TEXT fields match separately saved DXF and LibreDWG. Style references, graph and native CAD qualification remain open."
+        "reason": "Pinned ACadSharp TEXT fields match separately saved DXF and LibreDWG. Style references, graph and native CAD qualification remain open. Twenty AC1027 Tika records also match LibreDWG primary fields."
       }
     }
   },
@@ -334,9 +344,11 @@
         "witnesses": [
           "tests/dwg_mtext_r2018_extents_tests.cpp",
           "tests/dwg_text_witness.py",
-          "tests/dwg_basic_geometry_witness.cpp"
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Pinned ACadSharp MTEXT primary fields match separately saved DXF and LibreDWG. ODA 20.4.46 asymmetric redundant extents, column and following LINE controls cover AC1032; native CAD and graph qualification remain open."
+        "reason": "Pinned ACadSharp MTEXT primary fields match separately saved DXF and LibreDWG. ODA 20.4.46 asymmetric redundant extents, column and following LINE controls cover AC1032; native CAD and graph qualification remain open. Seven AC1024 and two AC1027 Tika records also match LibreDWG primary fields; AC1032 Tika contains no MTEXT."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2957,6 +2969,8 @@
         "depth": 0,
         "owner": "src/entities/drw_entities_basic.cpp",
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
           "AC1024",
           "AC1027",
@@ -2964,9 +2978,11 @@
         ],
         "witnesses": [
           "tests/dwg_basic_geometry_witness.cpp",
-          "tests/dwg_basic_geometry_witness.py"
+          "tests/dwg_basic_geometry_witness.py",
+          "tests/dwg_nextgis_geometry_reference.py",
+          "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3299,15 +3315,18 @@
           "AC1015",
           "AC1021",
           "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
           "tests/dwg_dictionary_oracle_dump.cpp",
           "tests/dwg_dictionary_reference.py",
           "tests/dwg_ac1024_dictionary_source_verify_tests.cpp",
-          "tests/split/dwg_object_vectors_part_11.inc"
+          "tests/split/dwg_object_vectors_part_11.inc",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "LibreDWG 0.15 matches dictionary identity, parent, cloning, hard-owner and name-to-target mapping on 399 AC1024 records in nine local files and scoped bundled AC1015/AC1021/AC1032 controls. One AC1021 oracle record omits its items and is excluded from entry comparison. JSON does not establish entry order, native provenance or graph closure.",
+        "reason": "Local and bundled controls plus 31/162/37 Tika AC1024/AC1027/AC1032 dictionaries match identity, owner, flags and name-to-target mappings. JSON does not establish entry order, native provenance or graph closure; one earlier AC1021 record lacks oracle entries.",
         "owner": "src/objects/drw_objects_dictionary.cpp"
       },
       "dwg_encode": {
@@ -3423,15 +3442,19 @@
         "depth": 0,
         "versions": [
           "AC1015",
-          "AC1024"
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_dictionary.cpp",
         "witnesses": [
           "tests/dwg_xrecord_reference.py",
           "tests/dwg_xrecord_oracle_dump.cpp",
-          "docs/research/pr106-xrecord-libredwg-witness.json"
+          "docs/research/pr106-xrecord-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified."
+        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Opaque replay and graph closure remain unqualified."
       }
     }
   },
@@ -3462,15 +3485,18 @@
         "versions": [
           "AC1015",
           "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_context.cpp",
         "witnesses": [
           "tests/dwg_scale_reference.py",
           "tests/dwg_scale_oracle_dump.cpp",
-          "docs/research/pr106-scale-libredwg-witness.json"
+          "docs/research/pr106-scale-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "LibreDWG compares identity, owner, flag, name, units and unit flag in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
+        "reason": "Local and bundled controls plus 33/34/14 Tika AC1024/AC1027/AC1032 records match identity, owner, flag, name, units and unit flag. Native output and graph closure remain unqualified."
       }
     }
   },
@@ -3502,15 +3528,18 @@
         "versions": [
           "AC1015",
           "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_dictionary.cpp",
         "witnesses": [
           "tests/dwg_dictionaryvar_reference.py",
           "tests/dwg_dictionaryvar_oracle_dump.cpp",
-          "docs/research/pr106-dictionaryvar-libredwg-witness.json"
+          "docs/research/pr106-dictionaryvar-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "LibreDWG compares identity, owner, schema and value in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
+        "reason": "Local and bundled controls plus 9/10/12 Tika AC1024/AC1027/AC1032 records match identity, owner, schema and value. Native output and graph closure remain unqualified."
       }
     }
   },
@@ -3540,15 +3569,19 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1024"
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_render.cpp",
         "witnesses": [
           "tests/dwg_sortents_reference.py",
           "tests/dwg_sortents_oracle_dump.cpp",
-          "docs/research/pr106-sortents-libredwg-witness.json"
+          "docs/research/pr106-sortents-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Generated empty and eight local AC1024 files agree with LibreDWG on identity, ownership and ordered sort/entity handles. Other versions, native output and graph closure remain unqualified."
+        "reason": "Generated empty and local AC1024 controls plus 2/1 Tika AC1027/AC1032 records match identity, ownership and ordered sort/entity handles. Native output and graph closure remain unqualified."
       }
     }
   },
@@ -3576,15 +3609,19 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1021"
+          "AC1021",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_view.cpp",
         "witnesses": [
           "tests/dwg_plotsettings_reference.py",
           "tests/dwg_plotsettings_oracle_dump.cpp",
-          "docs/research/pr106-plotsettings-libredwg-witness.json"
+          "docs/research/pr106-plotsettings-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Two pinned local AC1021 records match LibreDWG on scoped fields. Both handle values are null; other versions, nonnull links, graph closure and native output remain unqualified."
+        "reason": "Two local AC1021 records and 1/6 Tika AC1027/AC1032 records match scoped plot fields and handles. Native output and graph closure remain unqualified."
       }
     }
   },
@@ -3594,15 +3631,19 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1024"
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_layout_reference.py",
           "tests/dwg_layout_oracle_dump.cpp",
-          "docs/research/pr106-layout-libredwg-witness.json"
+          "docs/research/pr106-layout-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Twenty-two records in nine pinned local AC1024 files match LibreDWG on layout fields and ordered handle values. Other versions, graph closure and native output remain unqualified."
+        "reason": "Local AC1024 controls and 3/2/2 Tika AC1024/AC1027/AC1032 records match scoped layout fields and handles. Graph closure and native output remain unqualified."
       }
     }
   },
@@ -3614,15 +3655,18 @@
         "versions": [
           "AC1021",
           "AC1024",
-          "AC1027"
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_mlinestyle_reference.py",
           "tests/dwg_mlinestyle_oracle_dump.cpp",
-          "docs/research/pr106-mlinestyle-libredwg-witness.json"
+          "docs/research/pr106-mlinestyle-libredwg-witness.json",
+          "tests/dwg_tika_source_reference.py",
+          "docs/research/pr106-tika-source-witness.md"
         ],
-        "reason": "Four pinned local records match LibreDWG on scoped fields and canonical ByLayer elements. Other colors, R2018 handle roles, graph closure and native output remain unqualified."
+        "reason": "Four local records and one per Tika AC1024/AC1027/AC1032 file match scoped fields and canonical ByLayer elements, including R2018 linetype handles. Other colors, graph closure and native output remain unqualified."
       }
     }
   }

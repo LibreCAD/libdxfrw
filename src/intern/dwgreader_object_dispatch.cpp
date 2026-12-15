@@ -489,6 +489,11 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
       raw.m_rawBytes = tmpByteStr;
       return raw;
     };
+    const auto recordSkippedCustomClass = [this](const DRW_Class& cls) {
+      ++m_skippedCustomClasses[cls.className.empty()
+          ? cls.recName.c_str() : cls.className.c_str()];
+      ++m_skippedUnsupportedObjects[cls.recName.empty() ? cls.className : cls.recName];
+    };
     // OBJECTS are parsed only after the APPID and layer tables are complete.
     const auto parseDwgEntry = [this, &buff, bs](auto &entry) {
       return entry.parseDwg(version, &buff, bs) && buff.isGood();
@@ -1066,16 +1071,10 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 // interpreting its class-specific variable body.
                 intfa.addUnsupportedObject(
                     makeRawObject(oType, cit->second, false));
-                const std::string &className = cit->second->className;
-                const std::string &recordName = cit->second->recName;
-                const std::string objectName =
-                    recordName.empty() ? className : recordName;
-                ++m_skippedCustomClasses[className.empty()
-                    ? recordName.c_str() : className.c_str()];
-                ++m_skippedUnsupportedObjects[objectName];
+                recordSkippedCustomClass(*cit->second);
                 ret = true;
                 DRW_DBG("[data-table-raw-only class=");
-                DRW_DBG(className.c_str());
+                DRW_DBG(cit->second->className.c_str());
                 DRW_DBG(" handle=");
                 DRW_DBG(obj.handle);
                 DRW_DBG("]\n");
@@ -1191,16 +1190,10 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 // partial typed table or qualify DXF output from this fallback.
                 intfa.addUnsupportedObject(
                     makeRawObject(oType, cit->second, false));
-                const std::string &className = cit->second->className;
-                const std::string &recordName = cit->second->recName;
-                const std::string objectName =
-                    recordName.empty() ? className : recordName;
-                ++m_skippedCustomClasses[className.empty()
-                    ? recordName.c_str() : className.c_str()];
-                ++m_skippedUnsupportedObjects[objectName];
+                recordSkippedCustomClass(*cit->second);
                 ret = true;
                 DRW_DBG("[table-content-raw-only class=");
-                DRW_DBG(className.c_str());
+                DRW_DBG(cit->second->className.c_str());
                 DRW_DBG(" handle=");
                 DRW_DBG(obj.handle);
                 DRW_DBG("]\n");
@@ -1213,16 +1206,10 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 // publish partial typed content or qualify DXF output.
                 intfa.addUnsupportedObject(
                     makeRawObject(oType, cit->second, false));
-                const std::string &className = cit->second->className;
-                const std::string &recordName = cit->second->recName;
-                const std::string objectName =
-                    recordName.empty() ? className : recordName;
-                ++m_skippedCustomClasses[className.empty()
-                    ? recordName.c_str() : className.c_str()];
-                ++m_skippedUnsupportedObjects[objectName];
+                recordSkippedCustomClass(*cit->second);
                 ret = true;
                 DRW_DBG("[table-content-legacy-raw-only class=");
-                DRW_DBG(className.c_str());
+                DRW_DBG(cit->second->className.c_str());
                 DRW_DBG(" handle=");
                 DRW_DBG(obj.handle);
                 DRW_DBG("]\n");
@@ -1257,16 +1244,10 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 // publish partial typed state or authorize DXF replay.
                 intfa.addUnsupportedObject(
                     makeRawObject(oType, cit->second, false));
-                const std::string &className = cit->second->className;
-                const std::string &recordName = cit->second->recName;
-                const std::string objectName =
-                    recordName.empty() ? className : recordName;
-                ++m_skippedCustomClasses[className.empty()
-                    ? recordName.c_str() : className.c_str()];
-                ++m_skippedUnsupportedObjects[objectName];
+                recordSkippedCustomClass(*cit->second);
                 ret = true;
                 DRW_DBG("[cell-style-map-raw-only class=");
-                DRW_DBG(className.c_str());
+                DRW_DBG(cit->second->className.c_str());
                 DRW_DBG(" handle=");
                 DRW_DBG(obj.handle);
                 DRW_DBG("]\n");
@@ -1381,13 +1362,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                     makeRawObject(oType, cit->second, false));
                 if (persistentManagerShellValid) {
                   ret = true;
-                  const std::string &className = cit->second->className;
-                  const std::string &recordName = cit->second->recName;
-                  const std::string objectName =
-                      recordName.empty() ? className : recordName;
-                  ++m_skippedCustomClasses[className.empty()
-                      ? recordName.c_str() : className.c_str()];
-                  ++m_skippedUnsupportedObjects[objectName];
+                  recordSkippedCustomClass(*cit->second);
                   DRW_DBG("[persistent-manager-raw-only class=");
                   DRW_DBG(cit->second->className.c_str());
                   DRW_DBG(" handle=");
@@ -1395,13 +1370,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                   DRW_DBG("]\n");
                 } else if (osnapActionParamShellValid) {
                   ret = true;
-                  const std::string &className = cit->second->className;
-                  const std::string &recordName = cit->second->recName;
-                  const std::string objectName =
-                      recordName.empty() ? className : recordName;
-                  ++m_skippedCustomClasses[className.empty()
-                      ? recordName.c_str() : className.c_str()];
-                  ++m_skippedUnsupportedObjects[objectName];
+                  recordSkippedCustomClass(*cit->second);
                   DRW_DBG("[assoc-action-param-raw-only class=");
                   DRW_DBG(cit->second->className.c_str());
                   DRW_DBG(" handle=");
@@ -1608,16 +1577,10 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 // out-of-version compatibility occurrence.
                 intfa.addUnsupportedObject(
                     makeRawObject(oType, cit->second, false));
-                const std::string &className = cit->second->className;
-                const std::string &recordName = cit->second->recName;
-                const std::string objectName =
-                    recordName.empty() ? className : recordName;
-                ++m_skippedCustomClasses[className.empty()
-                    ? recordName.c_str() : className.c_str()];
-                ++m_skippedUnsupportedObjects[objectName];
+                recordSkippedCustomClass(*cit->second);
                 ret = true;
                 DRW_DBG("[table-geometry-raw-only class=");
-                DRW_DBG(className.c_str());
+                DRW_DBG(cit->second->className.c_str());
                 DRW_DBG(" handle=");
                 DRW_DBG(obj.handle);
                 DRW_DBG("]\n");

@@ -2,7 +2,7 @@
   "scope": "MLINESTYLE identity, owner, reactors, text, flags, angles, canonical ByLayer colors and ordered element offsets and inline linetype indices against LibreDWG.",
   "oracle": "LibreDWG dwgread 0.15",
   "provenance": "Local inputs are not redistributed; producer provenance is unverified. Reproduce with tests/dwg_mlinestyle_reference.py and matching SHA-256 inputs.",
-  "limits": "Only canonical ByLayer colors and inline linetype indices are witnessed. Named colors, R2018 handle roles, graph closure, output and native CAD remain unqualified.",
+  "limits": "These local files witness only canonical ByLayer colors and inline linetype indices. A separate Tika comparison covers one R2018 handle case; named colors, graph closure, output and native CAD remain unqualified. See pr106-tika-source-witness.md.",
   "files": [
     {
       "file": "Pool_Detail.dwg",

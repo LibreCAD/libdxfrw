@@ -8874,3 +8874,31 @@ if(Python3_Interpreter_FOUND)
             LABELS "dwg;mlinestyle;external" TIMEOUT 120)
     endif()
 endif()
+
+set(LIBDXFRW_TIKA_DWG_DIR "" CACHE PATH
+    "Optional directory containing the pinned Apache Tika DWG witnesses")
+if(LIBDXFRW_TIKA_DWG_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "Tika witnesses require Python and LIBDXFRW_DWGREAD_EXECUTABLE")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_tika_source_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tika_source_reference.py
+            --probe-dir $<TARGET_FILE_DIR:libdxfrw_dwg_mlinestyle_oracle_dump>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_TIKA_DWG_DIR}
+        LABELS "dwg;external;source;AC1024;AC1027;AC1032" TIMEOUT 600)
+endif()
+
+set(LIBDXFRW_NEXTGIS_DWG_DIR "" CACHE PATH
+    "Optional directory containing pinned NextGIS AutoCAD 2016 geometry samples")
+if(LIBDXFRW_NEXTGIS_DWG_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "NextGIS witnesses require Python and LIBDXFRW_DWGREAD_EXECUTABLE")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_nextgis_geometry_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_nextgis_geometry_reference.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_NEXTGIS_DWG_DIR}
+        LABELS "dwg;external;source;basic-geometry" TIMEOUT 600)
+endif()

@@ -117,13 +117,13 @@ def libredwg(reader, path):
     return result
 
 
-def compare(actual, reference, label):
+def compare(actual, reference, label, counts=None):
     def matches(a, b):
         return (normalize(a[1]) == normalize(b[1]) and len(a[0]) == len(b[0])
                 and all(math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-9)
                         for x, y in zip(a[0], b[0])))
 
-    for kind, count in COUNTS.items():
+    for kind, count in (COUNTS if counts is None else counts).items():
         remaining = reference[kind].copy()
         if len(actual[kind]) != count or len(remaining) != count:
             raise ValueError(f"{label} {kind}: expected {count}, got "
