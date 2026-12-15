@@ -38,3 +38,11 @@ dictionary, sort table, block preview and layer control evidence. The
 original producer tests are separately registered when the pinned
 directory is configured. All six generated/setup and five producer
 checks passed. The clean default full suite is running.
+
+## Clean default Release result
+
+At 0de8383ef, the default configuration passed 1,495/1,495 in 272.43
+seconds without private inputs, skips or disabled tests. The separate
+producer lane passed its five checks. The dynamic block refactor at
+f28d8aac1 passed its build, 17 focused tests and all 28 committed
+golden cells; its integrated run is in progress.
