@@ -41,6 +41,18 @@ struct CollationProfile {
     bool caseSensitive = false;
 };
 
+#if defined(__APPLE__) || defined(__linux__)
+struct PosixIdentity {
+    dev_t device = 0;
+    ino_t inode = 0;
+};
+
+bool sameIdentity(const PosixIdentity& left, const PosixIdentity& right) {
+    return left.device == right.device && left.inode == right.inode;
+}
+
+#endif
+
 #if defined(_WIN32)
 
 struct WinIdentity {
@@ -242,15 +254,6 @@ private:
 
 #elif defined(__APPLE__)
 
-struct PosixIdentity {
-    dev_t device = 0;
-    ino_t inode = 0;
-};
-
-bool sameIdentity(const PosixIdentity& left, const PosixIdentity& right) {
-    return left.device == right.device && left.inode == right.inode;
-}
-
 bool queryCollationProfile(const std::filesystem::path& path,
                            CollationProfile& profile, std::string& error) {
     std::error_code pathError;
@@ -294,174 +297,7 @@ bool queryCollationProfile(const std::filesystem::path& path,
     return true;
 }
 
-class OwnedNameNamespace {
-public:
-    explicit OwnedNameNamespace(std::size_t capacity) : entries_() {
-        entries_.reserve(capacity);
-    }
-
-    ~OwnedNameNamespace() noexcept {
-        try {
-            std::string ignored;
-            cleanup(ignored);
-        } catch (...) {
-        }
-    }
-
-    bool create(const std::filesystem::path& outputDirectory, std::string& error) {
-        outputFd_ = ::open(outputDirectory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-        if (outputFd_ < 0) {
-            error = "cannot open output directory for safe name preflight";
-            return false;
-        }
-        struct stat outputInfo{};
-        if (::fstat(outputFd_, &outputInfo) != 0 || !S_ISDIR(outputInfo.st_mode)) {
-            error = "cannot identify output directory for safe name preflight";
-            return false;
-        }
-        for (unsigned int attempt = 0; attempt < 64; ++attempt) {
-            workName_ = uniqueName(attempt);
-            if (::mkdirat(outputFd_, workName_.c_str(), 0700) == 0) {
-                created_ = true;
-                workFd_ = ::openat(outputFd_, workName_.c_str(),
-                                   O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-                struct stat workInfo{};
-                if (workFd_ < 0 || ::fstat(workFd_, &workInfo) != 0
-                    || !S_ISDIR(workInfo.st_mode)) {
-                    if (::fstatat(outputFd_, workName_.c_str(), &workInfo,
-                                  AT_SYMLINK_NOFOLLOW) == 0
-                        && S_ISDIR(workInfo.st_mode))
-                        workIdentity_ = {workInfo.st_dev, workInfo.st_ino};
-                    error = "cannot anchor owned output-name namespace";
-                    return false;
-                }
-                workIdentity_ = {workInfo.st_dev, workInfo.st_ino};
-                return true;
-            }
-            if (errno != EEXIST) {
-                error = "cannot create owned output-name namespace";
-                return false;
-            }
-        }
-        error = "cannot allocate a unique output-name namespace";
-        return false;
-    }
-
-    bool add(const std::filesystem::path& filename, bool& collision,
-             std::string& error) {
-        collision = false;
-        if (filename.empty() || filename == "." || filename == ".."
-            || filename.has_parent_path()) {
-            error = "output filename is not a single safe path component";
-            return false;
-        }
-        const std::string name = filename.native();
-        if (::mkdirat(workFd_, name.c_str(), 0700) == 0) {
-            struct stat createdInfo{};
-            if (::fstatat(workFd_, name.c_str(), &createdInfo, AT_SYMLINK_NOFOLLOW) != 0
-                || !S_ISDIR(createdInfo.st_mode)) {
-                error = "cannot identify owned output-name marker";
-                return false;
-            }
-            entries_.push_back({std::move(name), {createdInfo.st_dev, createdInfo.st_ino}});
-            return true;
-        }
-        if (errno == EEXIST) {
-            collision = true;
-            return true;
-        }
-        error = "cannot validate an output filename on this filesystem";
-        return false;
-    }
-
-    bool cleanup(std::string& error) {
-        if (cleaned_)
-            return true;
-        bool clean = true;
-        while (!entries_.empty()) {
-            const auto& entry = entries_.back();
-            struct stat current{};
-            const bool found = ::fstatat(workFd_, entry.name.c_str(), &current,
-                                         AT_SYMLINK_NOFOLLOW) == 0;
-            const PosixIdentity currentIdentity{current.st_dev, current.st_ino};
-            if (!found || !S_ISDIR(current.st_mode)
-                || !sameIdentity(currentIdentity, entry.identity)
-                || ::unlinkat(workFd_, entry.name.c_str(), AT_REMOVEDIR) != 0) {
-                clean = false;
-                if (error.empty())
-                    error = "cannot safely remove owned output-name marker";
-                break;
-            }
-            entries_.pop_back();
-        }
-        if (entries_.empty() && created_) {
-            struct stat current{};
-            const bool found = ::fstatat(outputFd_, workName_.c_str(), &current,
-                                         AT_SYMLINK_NOFOLLOW) == 0;
-            const PosixIdentity currentIdentity{current.st_dev, current.st_ino};
-            if (!found || !S_ISDIR(current.st_mode)
-                || !sameIdentity(currentIdentity, workIdentity_)
-                || ::unlinkat(outputFd_, workName_.c_str(), AT_REMOVEDIR) != 0) {
-                clean = false;
-                if (error.empty())
-                    error = "cannot safely remove owned output-name namespace";
-            } else {
-                created_ = false;
-            }
-        }
-        if (clean && entries_.empty() && !created_) {
-            if (workFd_ >= 0) {
-                ::close(workFd_);
-                workFd_ = -1;
-            }
-            if (outputFd_ >= 0) {
-                ::close(outputFd_);
-                outputFd_ = -1;
-            }
-            cleaned_ = true;
-        }
-        return clean;
-    }
-
-    std::filesystem::path workPath(const std::filesystem::path& outputDirectory) const {
-        return outputDirectory / std::filesystem::u8path(workName_);
-    }
-
-private:
-    struct Entry {
-        std::string name;
-        PosixIdentity identity;
-    };
-
-    static std::string uniqueName(unsigned int attempt) {
-        static std::atomic<std::uint64_t> counter{0};
-        const auto ticks = static_cast<std::uint64_t>(
-            std::chrono::steady_clock::now().time_since_epoch().count());
-        const auto value = ticks ^ counter.fetch_add(1, std::memory_order_relaxed)
-            ^ static_cast<std::uint64_t>(::getpid());
-        return ".dwg2dxf-namecheck-" + std::to_string(value) + "-"
-            + std::to_string(attempt);
-    }
-
-    int outputFd_ = -1;
-    int workFd_ = -1;
-    std::string workName_;
-    PosixIdentity workIdentity_{};
-    std::vector<Entry> entries_;
-    bool created_ = false;
-    bool cleaned_ = false;
-};
-
 #elif defined(__linux__)
-
-struct PosixIdentity {
-    dev_t device = 0;
-    ino_t inode = 0;
-};
-
-bool sameIdentity(const PosixIdentity& left, const PosixIdentity& right) {
-    return left.device == right.device && left.inode == right.inode;
-}
 
 bool queryCollationProfile(const std::filesystem::path& path,
                            CollationProfile& profile, std::string& error) {
@@ -499,6 +335,35 @@ bool queryCollationProfile(const std::filesystem::path& path,
 #endif
 }
 
+#else
+
+bool queryCollationProfile(const std::filesystem::path&,
+                           CollationProfile&, std::string& error) {
+    error = "this platform has no qualified output-name collation adapter";
+    return false;
+}
+
+class OwnedNameNamespace {
+public:
+    explicit OwnedNameNamespace(std::size_t) {}
+    bool create(const std::filesystem::path&, std::string& error) {
+        error = "this platform has no qualified output-name collation adapter";
+        return false;
+    }
+    bool add(const std::filesystem::path&, bool&, std::string& error) {
+        error = "this platform has no qualified output-name collation adapter";
+        return false;
+    }
+    bool cleanup(std::string&) { return true; }
+    std::filesystem::path workPath(const std::filesystem::path& path) const {
+        return path;
+    }
+};
+
+#endif
+
+#if defined(__APPLE__) || defined(__linux__)
+
 class OwnedNameNamespace {
 public:
     explicit OwnedNameNamespace(std::size_t capacity) {
@@ -533,6 +398,12 @@ public:
                 struct stat workInfo{};
                 if (workFd_ < 0 || ::fstat(workFd_, &workInfo) != 0
                     || !S_ISDIR(workInfo.st_mode)) {
+#if defined(__APPLE__)
+                    if (::fstatat(outputFd_, workName_.c_str(), &workInfo,
+                                  AT_SYMLINK_NOFOLLOW) == 0
+                        && S_ISDIR(workInfo.st_mode))
+                        workIdentity_ = {workInfo.st_dev, workInfo.st_ino};
+#endif
                     error = "cannot anchor owned output-name namespace";
                     return false;
                 }
@@ -651,31 +522,6 @@ private:
     std::vector<Entry> entries_;
     bool created_ = false;
     bool cleaned_ = false;
-};
-
-#else
-
-bool queryCollationProfile(const std::filesystem::path&,
-                           CollationProfile&, std::string& error) {
-    error = "this platform has no qualified output-name collation adapter";
-    return false;
-}
-
-class OwnedNameNamespace {
-public:
-    explicit OwnedNameNamespace(std::size_t) {}
-    bool create(const std::filesystem::path&, std::string& error) {
-        error = "this platform has no qualified output-name collation adapter";
-        return false;
-    }
-    bool add(const std::filesystem::path&, bool&, std::string& error) {
-        error = "this platform has no qualified output-name collation adapter";
-        return false;
-    }
-    bool cleanup(std::string&) { return true; }
-    std::filesystem::path workPath(const std::filesystem::path& path) const {
-        return path;
-    }
 };
 
 #endif
