@@ -667,6 +667,10 @@ void checkHeaderDateTimeVersion(TestContext& t, DRW::Version version,
     for (std::size_t index = 0; index < keys.size(); ++index)
         source.addDouble(keys[index], values[index], 40);
 
+    source.addInt("LUNITS", 4, 70);
+    source.addInt("LUPREC", 7, 70);
+    source.addInt("AUNITS", 3, 70);
+    source.addInt("AUPREC", 5, 70);
     source.addDouble("DIMTFAC", 1.375, 40);
     source.addDouble("DIMGAP", 0.3125, 40);
 
@@ -693,6 +697,15 @@ void checkHeaderDateTimeVersion(TestContext& t, DRW::Version version,
              "date/time HEADER retains the expected envelope diagnostics: " + label);
     if (!read)
         return;
+
+    for (const auto& field : {std::make_pair("LUNITS", 4), std::make_pair("LUPREC", 7),
+                              std::make_pair("AUNITS", 3), std::make_pair("AUPREC", 5)}) {
+        const auto found = parsed.vars.find(field.first);
+        t.expect(found != parsed.vars.end() && found->second != nullptr
+                     && found->second->type() == DRW_Variant::INTEGER
+                     && found->second->i_val() == field.second,
+                 "units HEADER value round-trips: " + label + " " + field.first);
+    }
 
     for (const auto& field : {std::make_pair("DIMTFAC", 1.375),
                               std::make_pair("DIMGAP", 0.3125)}) {

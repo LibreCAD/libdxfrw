@@ -8,6 +8,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <cmath>
 #include <cstdint>
@@ -59,17 +60,16 @@ static bool dateWireControl(DRW::Version version) {
     return containsUniqueBits(body, expected);
 }
 
-static bool headerDxfControl(DRW::Version version, bool binary) {
-    constexpr std::array<const char*, 6> keys{{
-        "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER", "DIMTFAC", "DIMGAP"
-    }};
-    constexpr std::array<double, 6> values{{
-        2451545.25, 2451546.5, 17.125, 3.75, 1.375, 0.3125
-    }};
+template <typename T, std::size_t N>
+static bool headerDxfControl(DRW::Version version, bool binary,
+                             const std::array<const char*, N>& keys,
+                             const std::array<T, N>& values, int valueCode) {
+    constexpr bool floating = std::is_same<T, double>::value;
     DRW_Header source;
-    for (std::size_t i = 0; i < keys.size(); ++i)
-        source.addDouble(keys[i], values[i], 40);
-
+    for (std::size_t i = 0; i < N; ++i) {
+        if constexpr (floating) source.addDouble(keys[i], values[i], valueCode);
+        else source.addInt(keys[i], values[i], valueCode);
+    }
     std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
     std::unique_ptr<dxfWriter> writer;
     if (binary) writer.reset(new dxfWriterBinary(&stream));
@@ -81,27 +81,33 @@ static bool headerDxfControl(DRW::Version version, bool binary) {
     if (binary) reader.reset(new dxfReaderBinary(&stream));
     else reader.reset(new dxfReaderAscii(&stream));
     HeaderProbe decoded;
-    std::size_t field = keys.size();
-    unsigned seen = 0;
+    std::size_t field = N, seen = 0;
     int code = 0;
     while (reader->readRec(&code)) {
         if (code == 9) {
-            field = keys.size();
+            field = N;
             const std::string name = reader->getString();
-            for (std::size_t i = 0; i < keys.size(); ++i)
+            for (std::size_t i = 0; i < N; ++i)
                 if (name == std::string("$") + keys[i]) field = i;
         }
-        if (field == keys.size()) continue;
-        if ((code != 9 && (code != 40 || reader->getDouble() != values[field]))
+        if (field == N) continue;
+        const T value = code == valueCode
+            ? (floating ? static_cast<T>(reader->getDouble())
+                        : static_cast<T>(reader->getInt32())) : T{};
+        if ((code != 9 && (code != valueCode || value != values[field]))
             || !decoded.parseCode(code, reader)) return false;
-        if (code == 40) { ++seen; field = keys.size(); }
+        if (code == valueCode) { ++seen; field = N; }
     }
-    if (seen != keys.size()) return false;
-    for (std::size_t i = 0; i < keys.size(); ++i) {
+    if (seen != N) return false;
+    for (std::size_t i = 0; i < N; ++i) {
         const auto found = decoded.vars.find(std::string("$") + keys[i]);
-        if (found == decoded.vars.end() || found->second == nullptr
-            || found->second->type() != DRW_Variant::DOUBLE
-            || found->second->d_val() != values[i]) return false;
+        if (found == decoded.vars.end() || !found->second) return false;
+        const auto& value = *found->second;
+        if constexpr (floating) {
+            if (value.type() != DRW_Variant::DOUBLE || value.d_val() != values[i]) return false;
+        } else {
+            if (value.type() != DRW_Variant::INTEGER || value.i_val() != values[i]) return false;
+        }
     }
     return true;
 }
@@ -119,11 +125,37 @@ static bool dimensionWireControl(DRW::Version version) {
     return containsUniqueBits(body, expected);
 }
 
+// ODA section 9: TREEDEPTH, LUNITS, LUPREC, AUNITS, AUPREC, ATTMODE.
+static bool unitsWireControl(DRW::Version version) {
+    HeaderProbe source;
+    source.addInt("TREEDEPTH", 3020, 70);
+    source.addInt("LUNITS", 4, 70);
+    source.addInt("LUPREC", 7, 70);
+    source.addInt("AUNITS", 3, 70);
+    source.addInt("AUPREC", 5, 70);
+    source.addInt("ATTMODE", 2, 70);
+    dwgBufferW body, handles, strings, expected;
+    if (!source.encodeDwg(version, &body, &handles, &strings)) return false;
+    for (const auto value : {3020, 4, 7, 3, 5, 2})
+        expected.putBitShort(static_cast<std::uint16_t>(value));
+    return containsUniqueBits(body, expected);
+}
+
+
 int main() {
+    constexpr std::array<const char*, 6> realKeys{{
+        "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER", "DIMTFAC", "DIMGAP"}};
+    constexpr std::array<double, 6> realValues{{
+        2451545.25, 2451546.5, 17.125, 3.75, 1.375, 0.3125}};
+    constexpr std::array<const char*, 4> unitKeys{{"LUNITS", "LUPREC", "AUNITS", "AUPREC"}};
+    constexpr std::array<int, 4> unitValues{{4, 7, 3, 5}};
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
-        if (!headerDxfControl(version, false) || !headerDxfControl(version, true)
-            || !dimensionWireControl(version)) {
+        if (!headerDxfControl(version, false, realKeys, realValues, 40)
+            || !headerDxfControl(version, true, realKeys, realValues, 40)
+            || !headerDxfControl(version, false, unitKeys, unitValues, 70)
+            || !headerDxfControl(version, true, unitKeys, unitValues, 70)
+            || !dimensionWireControl(version) || !unitsWireControl(version)) {
             std::cerr << "header projection failed " << static_cast<int>(version) << '\n';
             return 1;
         }
