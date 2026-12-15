@@ -232,6 +232,19 @@ bool projectPointToAcisEllipseCurveImpl(
     double frameTolerance, bool allowNonUnique,
     DRW_Coord& projectedPoint) noexcept;
 
+struct ScaledAcisProduct {
+    double mantissa = 0.0;
+    int exponent = 0;
+};
+bool scaledAcisProduct5(double first, double second, double third,
+                        double fourth, double fifth, ScaledAcisProduct& result);
+bool finiteScaledAcisSum6(const std::array<ScaledAcisProduct, 6>& terms,
+                          double& result);
+bool acisConeSurfaceFrame(const DRW_AcisFace& face, double frameTolerance,
+                          DRW_Coord& unitAxis, DRW_Coord& unitMajor,
+                          DRW_Coord& unitMinor, DRW_Coord& scaledProjectedMajor,
+                          double& majorScale, double& projectedMajorLength) noexcept;
+
 } // namespace drw_detail
 
 #endif

@@ -43,6 +43,7 @@ libdxfrw_la_SOURCES = \
     acis/drw_acis_graph.cpp \
     acis/drw_acis_curves.cpp \
     acis/drw_acis_surfaces.cpp \
+    acis/drw_acis_cone_projection.cpp \
     drw_base.cpp \
     drw_classes.cpp \
     drw_datastorage.cpp \

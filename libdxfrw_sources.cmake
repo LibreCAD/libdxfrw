@@ -42,6 +42,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_graph.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_curves.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_surfaces.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_cone_projection.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_base.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_classes.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_datastorage.cpp"

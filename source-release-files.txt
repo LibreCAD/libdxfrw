@@ -315,6 +315,7 @@ metrics/p5-xrecord-callback-dedup-traceability.md
 source-release-files.am
 source-release-files.txt
 src/Makefile.am
+src/acis/drw_acis_cone_projection.cpp
 src/acis/drw_acis_curves.cpp
 src/acis/drw_acis_detail.h
 src/acis/drw_acis_graph.cpp
