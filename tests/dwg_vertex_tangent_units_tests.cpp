@@ -38,7 +38,9 @@ int main(int argc, char** argv) {
  }
  { auto path=dir/"tangent-failure-retry.dwg"; {std::ofstream o(path);o<<"sentinel";} dwgRW out(path.string().c_str());Adapter a;a.out=&out;a.bad=true;if(out.write(&a,DRW::AC1021,true))return 8;std::ifstream in(path);std::string contents((std::istreambuf_iterator<char>(in)),{});if(contents!="sentinel")return 9;a.bad=false;if(!out.write(&a,DRW::AC1021,true))return 10;std::filesystem::remove(path);}
  VertexProbe p;p.tgdir=std::numeric_limits<double>::denorm_min();p.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex2D);dwgBufferW b,h;if(p.encodeDwg(DRW::AC1021,&b,0,nullptr,&h)||!b.data().empty()||!h.data().empty())return 3;p.tgdir=30.*std::numeric_limits<double>::denorm_min(); if(p.encodeDwg(DRW::AC1021,&b,0,nullptr,&h)||!b.data().empty()||!h.data().empty())return 21;p.tgdir=45.; if(!p.encodeDwg(DRW::AC1021,&b,0,nullptr,&h))return 4;
- VertexProbe v3; v3.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D); v3.flags=32; v3.tgdir=45.; dwgBufferW a1,h1; if(!v3.encodeDwg(DRW::AC1021,&a1,0,nullptr,&h1))return 5; v3.tgdir=90.; dwgBufferW a2,h2; if(!v3.encodeDwg(DRW::AC1021,&a2,0,nullptr,&h2)||a1.data()!=a2.data()||h1.data()!=h2.data())return 6;
+ // ODA §20.4.12 has no tangent field for a 3D vertex. Refuse a
+ // nonzero tangent rather than silently discarding it; retry with zero.
+ VertexProbe v3; v3.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D); v3.flags=32; v3.tgdir=45.; dwgBufferW a1,h1; if(v3.encodeDwg(DRW::AC1021,&a1,0,nullptr,&h1)||!a1.data().empty()||!h1.data().empty())return 5; v3.tgdir=0.; if(!v3.encodeDwg(DRW::AC1021,&a1,0,nullptr,&h1))return 6;
  VertexProbe bad; bad.tgdir=std::numeric_limits<double>::infinity();dwgBufferW bb,bh;if(bad.encodeDwg(DRW::AC1021,&bb,0,nullptr,&bh)||!bb.data().empty())return 7;
  std::cout<<"five versions, 3D and failure retry pass\n";
 }

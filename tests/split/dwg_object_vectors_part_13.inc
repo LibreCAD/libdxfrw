@@ -836,9 +836,9 @@ bool makeModelDocViewStyleCmcFrame(
         body.putBitLong(0); // hatch angle count
     }
 
-    // The common owner is an offset-to-zero handle; class references are all
-    // null in this generated parser control.
-    putHandle(0xA000u, 0x0Cu);
+    // A null soft pointer is the canonical ownerless spelling; a relative
+    // handle with a nonempty payload that resolves to zero is invalid.
+    putHandle(0u, DRW::DwgSoftPointer);
     for (std::size_t index = 0; index < classHandleCount; ++index)
         putHandle(0u);
     dwgHandle sentinel;
@@ -987,6 +987,12 @@ void testModelDocViewStyleCmcRetention(TestContext& t) {
                         });
                 }
             }
+            if (!parsed)
+                std::cerr << label << " parse stopped at bit "
+                          << input.getPosition() * 8u + input.getBitPos()
+                          << " of " << frame.bytes.size() * 8u
+                          << " handle bits=" << frame.handleBits
+                          << " good=" << input.isGood() << '\n';
             bool colorsMatch = metadata.size() == cases.size()
                 && scalarColors.size() == cases.size();
             for (std::size_t index = 0;

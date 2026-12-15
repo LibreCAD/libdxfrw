@@ -856,6 +856,10 @@ void testR11PaperSpaceProjection(TestContext& t,
         / ("libdxfrw-r11-paper-space-" + std::to_string(
                 std::chrono::steady_clock::now().time_since_epoch().count())
            + ".dxf");
+    // This deliberately minimal DWG has a zero-filled header, including an
+    // invalid LTSCALE. Use a fresh DXF header to isolate point-space projection.
+    // The CLI control still receives the original generated DWG unchanged.
+    sink.data.headerC = DRW_Header{};
     const bool exported = sink.fileExport(outputPath.string(), DRW::AC1009,
                                            false, &sink.data, false);
     t.expect(exported,

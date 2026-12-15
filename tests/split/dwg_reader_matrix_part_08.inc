@@ -78,7 +78,9 @@ void testAc1032AssociativeNetworkCandidateGenerated(TestContext& t) {
     PersistentManagerDispatchSink sink;
     const bool malformedRead = reader.readObjects(
         malformedBytes, {{sourceHandle, 0u, 0u}}, sink);
-    const bool malformedRefused = !malformedRead
+    // A bounded object failure is recorded locally; the OBJECTS section can
+    // still be read. The malformed object must not publish a typed callback.
+    const bool malformedRefused = malformedRead
         && reader.objectFailures() != 0u && sink.typed.empty();
     t.expect(malformedRefused,
              "AC1032 network handle-boundary truncation is withheld");

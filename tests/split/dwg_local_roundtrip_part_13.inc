@@ -1178,6 +1178,7 @@ public:
   void writeVports() override {}
   void writeDimstyles() override {}
   void writeAppId() override {}
+  bool finalizeDxfWrite() override { return wrotePolygon; }
   void writeEntities() override {
     if (writer_ != nullptr && polygon_ != nullptr)
       wrotePolygon = writer_->writeMPolygon(polygon_.get());

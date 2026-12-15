@@ -1258,8 +1258,14 @@ bool exerciseMPolygonFillCmc(const std::filesystem::path& directory) {
         && dxfBytes.find("MPOLYGON") != std::string::npos
         && dxfBytes.find(dxfSentinel) == std::string::npos;
     if (!dxfRefused || !dxfRetryMatches)
+    {
+        const auto diagnostic = dxfWriter.getLastDiagnostic();
         std::cerr << "MPOLYGON DXF book-name refusal/retry failed: refused="
-                  << dxfRefused << " retried=" << dxfRetryMatches << '\n';
+                  << dxfRefused << " retried=" << dxfRetryMatches
+                  << " wrote=" << correctedDxfSource.wrotePolygon
+                  << " diagnostic=" << diagnostic.code << ':'
+                  << diagnostic.message << '\n';
+    }
     std::filesystem::remove(dxfOutput, ignored);
 
     const auto methodDxfOutput = makePath("dxf-method-refusal");
@@ -1297,9 +1303,15 @@ bool exerciseMPolygonFillCmc(const std::filesystem::path& directory) {
         && methodDxfBytes.find("MPOLYGON") != std::string::npos
         && methodDxfBytes.find(methodDxfSentinel) == std::string::npos;
     if (!methodDxfRefused || !methodDxfRetryMatches)
+    {
+        const auto diagnostic = methodDxfWriter.getLastDiagnostic();
         std::cerr << "MPOLYGON DXF unsupported-method refusal/retry failed: "
                   << "refused=" << methodDxfRefused
-                  << " retried=" << methodDxfRetryMatches << '\n';
+                  << " retried=" << methodDxfRetryMatches
+                  << " wrote=" << correctedMethodSource.wrotePolygon
+                  << " diagnostic=" << diagnostic.code << ':'
+                  << diagnostic.message << '\n';
+    }
     std::filesystem::remove(methodDxfOutput, ignored);
     return valid && unsupportedMethodRefused && unknownFlagsRefused
         && reservedIndexRefused && rejected && retryMatches && dxfRefused
