@@ -1556,6 +1556,22 @@ bool runDwgReadOutcomeControls(const std::filesystem::path& directory) {
     // omitted by a legacy target. Nondefault color must still fail atomically.
     const auto legacyOutput = directory / "read-outcome-legacy-export.dxf";
     const std::string legacySentinel = "preserve unrepresentable DIMSTYLE\n";
+    const auto required = exportData.headerC.vars.find("$REQUIREDVERSIONS");
+    if (required == exportData.headerC.vars.end() || required->second == nullptr
+        || required->second->type() != DRW_Variant::INTEGER64
+        || required->second->i64_val() != 0)
+        return false;
+    exportData.headerC.addInt64("$REQUIREDVERSIONS", 7, 160);
+    { std::ofstream file(legacyOutput, std::ios::binary); file << legacySentinel; }
+    const bool rejectedRequirements = !exporter.fileExport(
+        legacyOutput.string(), DRW::AC1018, false, &exportData, false);
+    exportData.headerC.addInt64("$REQUIREDVERSIONS", 0, 160);
+    {
+        std::ifstream file(legacyOutput, std::ios::binary);
+        if (!rejectedRequirements
+            || std::string(std::istreambuf_iterator<char>(file), {}) != legacySentinel)
+            return false;
+    }
     if (!exporter.fileExport(legacyOutput.string(), DRW::AC1018, false,
                              &exportData, false))
         return false;

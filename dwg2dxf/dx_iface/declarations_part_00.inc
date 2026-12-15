@@ -1664,6 +1664,15 @@ public:
         }
         //complete copy of header vars:
         data = cData->headerC;
+        if (dxfW != nullptr && cData->sourceFormat == dx_source_format::DWG
+            && dxfW->getVersion() < DRW::AC1027
+            && data.canWriteDxfRequiredVersions(DRW::AC1027)) {
+            const auto required = data.vars.find("$REQUIREDVERSIONS");
+            // Older DXF has no field for the DWG default of zero. Preserve
+            // nonzero requirements for the normal target preflight to reject.
+            if (required != data.vars.end() && required->second->i64_val() == 0)
+                data.clearDxfRequiredVersions();
+        }
         if (dxfW != nullptr && m_dxfHeaderMaterialState.active
             && m_dxfHeaderMaterialState.format == dx_source_format::DWG
             && m_dxfHeaderMaterialState.target != 0u) {
