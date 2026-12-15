@@ -2271,9 +2271,10 @@
         ],
         "owner": "src/dxf/libdxfrw_object_write.cpp",
         "witnesses": [
-          "tests/dxf_idbuffer_reference_tests.cpp"
+          "tests/dxf_idbuffer_reference_tests.cpp",
+          "tests/dxf_idbuffer_reference_oracle.py"
         ],
-        "reason": "Generated ASCII and binary output checks exact subclass and pointer order, repeated references, remapping, invalid input and retry. Independent DXF producer and document graph qualification remain open."
+        "reason": "Generated ASCII and binary output checks exact subclass, ordered pointers, remapping, invalid input and retry. Optional ezdxf 1.4.4 independently reads all six versions. Native producer and document graph qualification remain open."
       },
       "dwg_decode": {
         "state": "partial",
@@ -2347,9 +2348,10 @@
         ],
         "owner": "src/dxf/libdxfrw_object_write.cpp",
         "witnesses": [
-          "tests/dxf_idbuffer_reference_tests.cpp"
+          "tests/dxf_idbuffer_reference_tests.cpp",
+          "tests/dxf_idbuffer_reference_oracle.py"
         ],
-        "reason": "Generated ASCII and binary output checks exact subclass and pointer order, repeated references, remapping, invalid input and retry. Independent DXF producer and document graph qualification remain open."
+        "reason": "Generated ASCII and binary output checks exact subclass, ordered pointers, remapping, invalid input and retry. Optional ezdxf 1.4.4 independently reads all six versions. Native producer and document graph qualification remain open."
       },
       "dwg_decode": {
         "state": "partial",
