@@ -1,7 +1,7 @@
 # libdxfrw 3.0 support and release notes
 
 This branch converges standalone libdxfrw with the pinned LibreCAD master
-implementation. The 2.0 boundary requires C++17 and is an ABI-breaking release
+implementation. The 3.0 boundary requires C++17 and is an ABI-breaking release
 even where source-level compatibility shims remain.
 
 Support status is evidence-based, not dispatch-based. A reader/writer route may

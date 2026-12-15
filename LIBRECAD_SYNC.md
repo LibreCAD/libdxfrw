@@ -1,6 +1,6 @@
 # LibreCAD synchronization and installed-package integration
 
-This file records the source boundary used by the 2.0.0 upgrade. The
+This file records the source boundary used by the 3.0.0 upgrade. The
 standalone repository is the integration branch; the LibreCAD checkout is a
 consumer and is not modified by the package check.
 
@@ -62,6 +62,27 @@ is enabled, it must skip creation and include propagation of the bundled
 link the filter and parser checks to `libdxfrw::libdxfrw`. The standalone
 checker is intentionally consumer-side: it validates the installed headers and
 filter syntax without editing the dirty LibreCAD checkout.
+
+### Full consumer qualification
+
+The application integration probe at LibreCAD revision
+`078aac8922874eddd7fa46590b5f306e3aee6423` found additional migration work.
+The bundled application links and the installed filter compiles. A full
+installed application build still needs to replace the private
+`intern/drw_textcodec.h` dependencies in the JWW and SHP filters. The DWG
+fast tests also depend on fork private interfaces. The stock DXF fast suite
+passes 412 cases; after adapting its private writer override, the candidate
+passes 325 and fails 87. These results do not establish consumer parity.
+
+For DWG to DXF output, the LibreCAD adapter must pass the source fixed
+linetype table metadata to `setCanonicalLineTypeMetadata` before writing.
+With that setup the AC1021 smoke output contains the expected three lines
+and two layers and passes an independent audit. An R12 line round trip also
+passes. Modern DXF material input remains a separate interoperability limit:
+the independent producer emits group 73 for a specular color method where
+the [Autodesk MATERIAL reference](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E540C5BB-E166-44FA-B36C-5C739878B272.htm)
+uses 76. The reader retains its strict group ordering pending a disambiguated
+compatibility rule.
 
 ## Fixture and licensing boundary
 
