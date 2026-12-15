@@ -97,6 +97,7 @@ dwg2dxf/dx_dwg_source_verifiers.h
 dwg2dxf/dx_dxf_text_safety.h
 dwg2dxf/dx_iface.cpp
 dwg2dxf/dx_iface.h
+dwg2dxf/dx_iface/common_includes.inc
 dwg2dxf/dx_iface/declarations_part_00.inc
 dwg2dxf/dx_iface/declarations_part_01.inc
 dwg2dxf/dx_iface/dx_data_members.inc

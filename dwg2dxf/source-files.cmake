@@ -18,6 +18,7 @@ set(LIBDXFRW_CLI_SOURCES
 )
 
 set(LIBDXFRW_CLI_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/dx_iface/common_includes.inc"
     "${CMAKE_CURRENT_LIST_DIR}/dx_dwg_source_verifiers.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_ac1014_dictionaryvar_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_legacy_mlinestyle_wire.h"

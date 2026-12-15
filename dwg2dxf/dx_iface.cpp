@@ -11,6 +11,7 @@
 ******************************************************************************/
 
 
+#include "dx_iface/common_includes.inc"
 #include "dx_iface/part_00_part_00.inc"
 #include "dx_iface/part_00_part_01.inc"
 #include "dx_iface/part_01_part_00.inc"

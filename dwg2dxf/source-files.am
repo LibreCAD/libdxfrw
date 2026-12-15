@@ -16,6 +16,7 @@ dwg2dxf_SOURCES = \
     dwg_cellstylemap_ac1018_candidate.cpp \
     dwg_ltype_control_byblock_ac1018_candidate.cpp
 dist_noinst_HEADERS = \
+    dx_iface/common_includes.inc \
     dx_dwg_source_verifiers.h \
     dx_ac1014_dictionaryvar_wire.h \
     dx_legacy_mlinestyle_wire.h \
