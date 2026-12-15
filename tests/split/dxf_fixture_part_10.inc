@@ -2,15 +2,18 @@ namespace {
 void testSortEntsKeyRoles(TestContext& t) {
     class SortInterface final : public dx_iface {
     public:
-        void writeHeader(DRW_Header& header) override {
-            dx_iface::writeHeader(header);
-            dxfW->setRootDictEntries({{"RESEARCH_SORT_KEYS", "600"}});
+        void prepareWrite(dxfRW& writer, DRW::Version version) {
+            writer.setRootDictEntries({{"RESEARCH_SORT_KEYS", "600"}});
             std::map<std::uint32_t, std::uint32_t> remap{{0x601u, 0x701u},
                 {0x602u, 0x702u}, {0x603u, 0x703u}};
             if (!plannedOwner)
                 remap.emplace(0x500u, 0x1Fu);
-            dxfW->setHandleRemap(remap);
-            dxfW->reserveHandle(0x703u);
+            if (explicitReference) {
+                remap.emplace(0xA001u, 0xA001u);
+                remap.emplace(0xDEADu, 0xA001u);
+            }
+            writer.setHandleRemap(remap);
+            writer.reserveHandle(0x703u);
             std::vector<DRW_RawDxfSection> sections;
             if (sectionControl) {
                 // Namespace-only raw-section control, not a CAD draw-order
@@ -18,7 +21,7 @@ void testSortEntsKeyRoles(TestContext& t) {
                 // normal group-5 translation even with the same marker text.
                 DRW_RawDxfSection section;
                 section.m_name = "SORT_KEY_SCOPE_CONTROL";
-                section.m_version = dxfW->getVersion();
+                section.m_version = version;
                 section.m_groups = {{0, std::string("SORTENTSTABLE")},
                     {5, std::string("602")}, {330, std::string("600")},
                     {100, std::string("AcDbSortentsTable")}, {330, std::string("500")},
@@ -28,7 +31,10 @@ void testSortEntsKeyRoles(TestContext& t) {
                     {5, std::string("601")}};
                 sections.push_back(std::move(section));
             }
-            dxfW->setRawDxfSections(sections);
+            writer.setRawDxfSections(std::move(sections));
+        }
+        void writeHeader(DRW_Header& header) override {
+            dx_iface::writeHeader(header);
         }
         void writeEntities() override {
             dxfW->markSourceHandleAmbiguous(0xABCu);
@@ -63,11 +69,6 @@ void testSortEntsKeyRoles(TestContext& t) {
             owner.hardOwner = 1;
             owner.m_entries.push_back({"ACAD_SORTENTS", 0x601u});
             dictionaryWritten = dxfW->writeDictionary(&owner);
-            if (explicitReference) {
-                dxfW->setHandleRemap({{0x500u, 0x1Fu}, {0x601u, 0x701u},
-                    {0x602u, 0x702u}, {0x603u, 0x703u},
-                    {0xDEADu, dxfW->remapEntityHandle(0xA001u)}});
-            }
             before = dxfW->highWaterHandle();
             result = rawRoute ? dxfW->writeRawDxfObject(&raw)
                               : dxfW->writeSortEntsTable(&sort);
@@ -150,6 +151,7 @@ void testSortEntsKeyRoles(TestContext& t) {
                                 writer.setSourceBlockRecords({block});
                             }
                             adapter.dxfW = &writer;
+                            adapter.prepareWrite(writer, version);
                             t.expect(writer.write(&adapter, version, binary) && adapter.result
                                          && adapter.entitiesWritten && adapter.dictionaryWritten,
                                      "SORTENTSTABLE zero/shared/colliding/ambiguous-value keys write");
@@ -277,6 +279,7 @@ void testSortEntsKeyRoles(TestContext& t) {
                 { std::ofstream original(path, std::ios::binary); original << "sort destination unchanged\n"; }
                 dxfRW writer(filename.c_str());
                 adapter.dxfW = &writer;
+                adapter.prepareWrite(writer, DRW::AC1024);
                 const auto callerEntities = adapter.sort.m_entityHandles;
                 const auto callerKeys = adapter.sort.m_sortHandles;
                 const auto callerHandle = adapter.sort.handle;
@@ -348,6 +351,7 @@ void testSortEntsKeyRoles(TestContext& t) {
                 writer.setSourceBlockRecords({block});
             }
             adapter.dxfW = &writer;
+            adapter.prepareWrite(writer, DRW::AC1024);
             t.expect(writer.write(&adapter, DRW::AC1024, binary) && adapter.result,
                      "explicit bindings and deliberate no-map raw32/wide transport remain available");
             std::vector<TableOwnerRecord> records;
@@ -393,13 +397,16 @@ void testSortEntsKeyRoles(TestContext& t) {
 void testSortEntsCarrierAgreement(TestContext& t) {
     class AgreementInterface final : public dx_iface {
     public:
+        void prepareWrite(dxfRW& writer) {
+            writer.setHandleRemap({{0x601u, 0x701u}, {0x500u, 0x1Fu}});
+            if (!sectionRoute)
+                writer.setRootDictEntries({{"RESEARCH_SORT", "600"}});
+            writer.setRawDxfSections(sectionRoute
+                ? std::vector<DRW_RawDxfSection>{section}
+                : std::vector<DRW_RawDxfSection>{});
+        }
         void writeHeader(DRW_Header& header) override {
             dx_iface::writeHeader(header);
-            dxfW->setHandleRemap({{0x601u, 0x701u}, {0x500u, 0x1Fu}});
-            if (!sectionRoute)
-                dxfW->setRootDictEntries({{"RESEARCH_SORT", "600"}});
-            dxfW->setRawDxfSections(sectionRoute
-                ? std::vector<DRW_RawDxfSection>{section} : std::vector<DRW_RawDxfSection>{});
         }
         void writeEntities() override {
             DRW_RawDxfObject line;
@@ -463,12 +470,12 @@ void testSortEntsCarrierAgreement(TestContext& t) {
     sectionGroups.insert(sectionGroups.end(), groups.begin(), groups.end());
     const std::size_t following = sectionGroups.size();
     sectionGroups.insert(sectionGroups.end(), {{0, std::string("RESEARCH_AFTER")},
-        {5, std::string("DEAD")}, {100, std::string("OtherSubclass")}, {331, std::string("DEAD")}});
+        {5, std::string("DEAE")}, {100, std::string("OtherSubclass")}, {331, std::string("DEAE")}});
     auto sectionValues = spellings(sectionGroups);
     sectionValues[0] = "RESEARCH_BEFORE_RAW";
     sectionValues[1] = sectionValues[3] = "BEEF";
     sectionValues[2] = "AcDbSortentsTable";
-    sectionValues[following + 1] = sectionValues[following + 3] = "BEEF";
+    sectionValues[following + 1] = sectionValues[following + 3] = "BEEE";
     sectionValues[following + 2] = "AcDbSortentsTable";
     const auto path = std::filesystem::temp_directory_path() / ("libdxfrw-sort-agreement-"
         + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
@@ -519,6 +526,7 @@ void testSortEntsCarrierAgreement(TestContext& t) {
             { std::ofstream original(path, std::ios::binary); original << "carrier destination preserved\n"; }
             dxfRW writer(filename.c_str());
             adapter.dxfW = &writer;
+            adapter.prepareWrite(writer);
             const bool expected = binary ? control != 7 : control == 0 || control == 11;
             const bool wrote = writer.write(&adapter, DRW::AC1024, binary);
             t.expect(wrote == expected && adapter.sourceWritten,
@@ -540,6 +548,7 @@ void testSortEntsCarrierAgreement(TestContext& t) {
                 adapter.raw.rawValues = spellings(groups);
                 adapter.section.m_groups = sectionGroups;
                 adapter.section.m_rawValues = sectionValues;
+                adapter.prepareWrite(writer);
                 t.expect(writer.write(&adapter, DRW::AC1024, binary),
                          "correcting only inconsistent SORT fields permits same-writer retry");
             }
@@ -563,7 +572,7 @@ void testSortEntsCarrierAgreement(TestContext& t) {
             if (adapter.sectionRoute) {
                 const auto next = std::find_if(records.begin(), records.end(),
                     [](const auto& value) { return value.kind == "RESEARCH_AFTER"; });
-                t.expect(next != records.end() && groupValue(next->groups, 5) == (binary ? "DEAD" : "BEEF"),
+                t.expect(next != records.end() && groupValue(next->groups, 5) == (binary ? "DEAE" : "BEEE"),
                          "leaving known SORT resets agreement without tightening unrelated raw fields");
                 const auto before = std::find_if(records.begin(), records.end(), [binary](const auto& value) {
                     return value.kind == (binary ? "RESEARCH_BEFORE" : "RESEARCH_BEFORE_RAW");
@@ -579,12 +588,6 @@ void testSortEntsCarrierAgreement(TestContext& t) {
 void testPlotCustomDpiAdmission(TestContext& t) {
     class PlotInterface final : public dx_iface {
     public:
-        void writeHeader(DRW_Header& header) override {
-            dx_iface::writeHeader(header);
-            dxfW->setRootDictEntries({
-                {layoutObject ? "ACAD_LAYOUT" : "ACAD_PLOTSETTINGS", "900"}});
-        }
-
         void writeEntities() override {
             // Ordinary geometry remains in ENTITIES, not smuggled into
             // OBJECTS as a purported next-record framing control.
@@ -681,6 +684,8 @@ void testPlotCustomDpiAdmission(TestContext& t) {
                             }
                             dxfRW writer(filename.c_str());
                             adapter.dxfW = &writer;
+                            writer.setRootDictEntries({
+                                {layoutObject ? "ACAD_LAYOUT" : "ACAD_PLOTSETTINGS", "900"}});
                             const bool written = writer.write(&adapter, version, binary);
                             t.expect(written == !rejected && adapter.objectWritten == !rejected
                                          && adapter.geometryWritten && adapter.dictionaryWritten,

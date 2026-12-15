@@ -79,6 +79,8 @@ void testHiddenZeroHeightAttrib(TestContext& t) {
         dx_iface exporter;
         dx_data readback;
         FixtureInterface outputReader;
+        outputReader.retainNamedObjectRoot = true;
+        outputReader.retainDictionaryRecords = true;
         const bool exported = imported
             && exporter.fileExport(output.string(), DRW::AC1021, binary,
                                    &data, false)
@@ -139,10 +141,13 @@ void testHiddenZeroHeightAttrib(TestContext& t) {
             / (path.stem().string() + "-second-roundtrip.dxf");
         dx_iface secondExporter;
         FixtureInterface thirdReader;
+        thirdReader.retainNamedObjectRoot = true;
+        thirdReader.retainDictionaryRecords = true;
         dx_data thirdReadback;
-        const bool thirdRead = exported
+        const bool secondExported = exported
             && secondExporter.fileExport(secondOutput.string(), DRW::AC1021,
-                                         binary, &readback, false)
+                                         binary, &readback, false);
+        const bool thirdRead = secondExported
             && thirdReader.fileImport(secondOutput.string(), &thirdReadback,
                                       false);
         const DRW_Insert* thirdInsert = thirdRead

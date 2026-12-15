@@ -280,7 +280,13 @@ bool dxfRW::resolveSortEntsEntityHandle(std::uint32_t source,
         return false;
     const auto explicitMap = m_handleRemap.find(source);
     if (explicitMap != m_handleRemap.end()) {
-        resolved = explicitMap->second;
+        const std::uint32_t target = explicitMap->second;
+        if (m_writingContext.ambiguousSourceHandles.count(target) != 0)
+            return false;
+        const auto targetEntity =
+            m_writingContext.sourceHandleToMintedMap.find(target);
+        resolved = targetEntity != m_writingContext.sourceHandleToMintedMap.end()
+            ? targetEntity->second : target;
         return resolved != 0;
     }
     const auto blockRecord = m_dxfWriteHandleRemap.find(source);

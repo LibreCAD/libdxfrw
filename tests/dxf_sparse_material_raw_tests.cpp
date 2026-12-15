@@ -520,7 +520,6 @@ int testSparseMaterialGraphProfiles(const std::filesystem::path& dir) {
   if(!acquire(implicit,implicitSource)||implicitSource.linetypeSpan.endOffset
      ||implicitSource.line.handle!=explicitSource.line.handle)return 130;
   if(explicitSource.rawDictionaries.size()!=1u)return 137;
-  selected.push_back(&explicitSource.rawDictionaries.front());
   expectedLine=explicitSource.line;
   liveLine=implicitSource.line;
   if(!writer.write(&graph,DRW::AC1024,binary))return 131;
@@ -597,17 +596,17 @@ int testSparseMaterialGraphProfiles(const std::filesystem::path& dir) {
   graph.layerMaterialEnabled=true;layerReferences=savedLayerReferences;
   if(!writer.write(&graph,DRW::AC1024,binary))return 109;
   if(check.rawDictionaries.size()!=1u)return 81;
-  selected.push_back(&check.rawDictionaries.front());
-  if(!writer.setDxfObjectsWriteInspector([&](const auto& view){return writer.inspectDxfRawObjectRecords(view,selected);}))return 82;
+  std::vector<dxfRW::DxfDictionaryOutputExpectation> dictionaryEntries{
+      {"ByBlock",0xF011u,350},{"ByLayer",0xF012u,350},{"Global",0xF013u,350}};
+  if(!writer.setDxfObjectsWriteInspector([&](const auto& view){
+   return writer.inspectDxfRawMaterialRecords(view,selected)
+       &&writer.inspectDxfDictionaryOutput(view,0xF010u,0xCu,0,0,dictionaryEntries);
+  }))return 82;
   if(!writer.write(&graph,DRW::AC1024,binary)||!graph.ok)return 83;
-  auto wrongDictionary=check.rawDictionaries.front();
-  const auto entry=std::find_if(wrongDictionary.groups.begin(),wrongDictionary.groups.end(),
-      [](const auto& value){return value.code()==3;});
-  if(entry==wrongDictionary.groups.end())return 84;
-  entry->addString(3,"changed");selected.back()=&wrongDictionary;
+  dictionaryEntries.front().name="changed";
   {std::ofstream f(output);f<<"sentinel";}
   if(writer.write(&graph,DRW::AC1024,binary)||bytes(output)!="sentinel")return 85;
-  selected.back()=&check.rawDictionaries.front();
+  dictionaryEntries.front().name="ByBlock";
   if(!writer.write(&graph,DRW::AC1024,binary))return 86;
   {std::ofstream f(output);f<<"sentinel";}
   graph.extraLayer=true;

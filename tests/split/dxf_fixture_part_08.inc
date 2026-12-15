@@ -1627,7 +1627,8 @@ bool binaryDxfGroupHasInt32Value(int code) {
 
 bool skipBinaryDxfGroupValue(const std::string& bytes, int code,
                              std::size_t& offset,
-                             std::string_view& stringValue) {
+                             std::string_view& stringValue,
+                             bool contextByteInteger = false) {
     if (binaryDxfGroupHasStringValue(code)) {
         const std::size_t terminator = bytes.find('\0', offset);
         if (terminator == std::string::npos)
@@ -1660,6 +1661,8 @@ bool skipBinaryDxfGroupValue(const std::string& bytes, int code,
         length = 1u;
     else
         return false;
+    if (contextByteInteger)
+        length = 1u;
     if (length > bytes.size() - offset)
         return false;
     offset += length;
@@ -1683,7 +1686,7 @@ bool readLegacyMTextWire(const std::string& bytes, bool binary,
     std::array<bool, 6> hasCoordinate {};
     const std::array<int, 6> coordinates {{10, 20, 30, 11, 21, 31}};
     std::size_t offset = binary ? 22u : 0u, count = 0u, current = 4u;
-    std::string section;
+    std::string section, recordName;
     bool expectSection = false, sawEntities = false, sawEof = false;
     while (offset < bytes.size()) {
         LegacyMTextWireSpan span;
@@ -1696,7 +1699,13 @@ bool readLegacyMTextWire(const std::string& bytes, bool binary,
                 | (static_cast<int>(static_cast<unsigned char>(bytes[offset + 1u])) << 8);
             offset += 2u;
             span.valueBegin = offset;
-            if (!skipBinaryDxfGroupValue(bytes, code, offset, value)) return false;
+            const bool contextByteInteger = section == "OBJECTS"
+                && ((recordName == "DICTIONARY"
+                     && (code == 280 || code == 281))
+                    || (recordName == "XRECORD"
+                        && code >= 280 && code <= 289));
+            if (!skipBinaryDxfGroupValue(
+                    bytes, code, offset, value, contextByteInteger)) return false;
             span.valueEnd = value.empty() ? offset : span.valueBegin + value.size();
         } else {
             std::string_view codeLine;
@@ -1710,9 +1719,11 @@ bool readLegacyMTextWire(const std::string& bytes, bool binary,
         if (code == 0) {
             current = 4u;
             if (value == "SECTION") {
+                recordName.clear();
                 if (expectSection || !section.empty()) return false;
                 expectSection = true;
             } else if (value == "ENDSEC") {
+                recordName.clear();
                 if (expectSection || section.empty()) return false;
                 section.clear();
             } else if (value == "EOF") {
@@ -1720,7 +1731,10 @@ bool readLegacyMTextWire(const std::string& bytes, bool binary,
                 break;
             } else if (section == "ENTITIES") {
                 if (count == types.size() || value != types[count]) return false;
+                recordName.assign(value);
                 current = count++;
+            } else {
+                recordName.assign(value);
             }
             continue;
         }
@@ -1848,7 +1862,8 @@ bool locateBinaryImageDefPixelSizeWireSlot(
         return false;
 
     std::size_t offset = binaryHeaderBytes;
-    std::string recordName;
+    std::string sectionName, recordName;
+    bool expectSectionName = false;
     bool foundDefinition = false;
     bool foundPixelSize = false;
     while (offset < bytes.size()) {
@@ -1864,11 +1879,30 @@ bool locateBinaryImageDefPixelSizeWireSlot(
         offset += 2u;
 
         std::string_view stringValue;
-        if (!skipBinaryDxfGroupValue(bytes, code, offset, stringValue))
+        const bool contextByteInteger = sectionName == "OBJECTS"
+            && ((recordName == "DICTIONARY" && (code == 280 || code == 281))
+                || (recordName == "XRECORD" && code >= 280 && code <= 289));
+        if (!skipBinaryDxfGroupValue(
+                bytes, code, offset, stringValue, contextByteInteger))
             return false;
         if (code == 0) {
-            recordName.assign(stringValue.data(), stringValue.size());
+            if (stringValue == "SECTION") {
+                sectionName.clear();
+                recordName.clear();
+                expectSectionName = true;
+            } else if (stringValue == "ENDSEC") {
+                sectionName.clear();
+                recordName.clear();
+            } else {
+                recordName.assign(stringValue.data(), stringValue.size());
+            }
             foundDefinition = foundDefinition || recordName == "IMAGEDEF";
+            continue;
+        }
+        if (expectSectionName) {
+            if (code != 2 || stringValue.empty()) return false;
+            sectionName.assign(stringValue.data(), stringValue.size());
+            expectSectionName = false;
             continue;
         }
         if (recordName != "IMAGEDEF")

@@ -30,18 +30,36 @@ void testVisualStyleRetention(TestContext& t) {
                        : std::string("visual-style-ascii"))
                + (sourceStyleHandle == 0x1Cu ? "-collision.dxf" : ".dxf"));
         t.expect(writeVisualStyleRetentionControl(path, binary, true,
-                                                  styleHandle, true),
+                                                  styleHandle, true, "DEAD"),
                  "generated unqualified VIEWPORT shade mode is available");
         dx_data rejectedData;
         dx_iface rejectingImporter;
         dxfRW rejectingReader(path.string().c_str());
         rejectingImporter.cData = &rejectedData;
         rejectingImporter.currentBlock = rejectedData.mBlock;
-        t.expect(!rejectingReader.read(&rejectingImporter, false)
-                     && rejectedData.mBlock != nullptr
-                     && rejectedData.mBlock->ent.empty()
-                     && rejectedData.visualStyles.empty(),
-                 "unqualified mode-4 VIEWPORT is refused before graph publication");
+        const bool danglingImported = rejectingReader.read(&rejectingImporter, false);
+        const DRW_Viewport* danglingViewport = nullptr;
+        if (rejectedData.mBlock != nullptr) {
+            for (const DRW_Entity* entity : rejectedData.mBlock->ent) {
+                danglingViewport = dynamic_cast<const DRW_Viewport*>(entity);
+                if (danglingViewport != nullptr) break;
+            }
+        }
+        t.expect(danglingImported && danglingViewport != nullptr
+                     && danglingViewport->shadePlotMode == 4
+                     && danglingViewport->shadePlotHandle == 0xDEADu,
+                 "mode-4 VIEWPORT import preserves its unresolved source target");
+        const auto refusalPath = directory
+            / (binary ? "unqualified-binary.dxf" : "unqualified-ascii.dxf");
+        const std::string refusalSentinel = "unqualified viewport destination";
+        { std::ofstream sentinel(refusalPath, std::ios::binary); sentinel << refusalSentinel; }
+        dx_iface strictWriter;
+        const bool unqualifiedExport = strictWriter.fileExport(
+            refusalPath.string(), DRW::AC1027, binary, &rejectedData, false, true);
+        std::ifstream preserved(refusalPath, std::ios::binary);
+        const std::string preservedBytes((std::istreambuf_iterator<char>(preserved)), {});
+        t.expect(!unqualifiedExport && preservedBytes == refusalSentinel,
+                 "strict VIEWPORT mode-4 closure refuses before publication");
         t.expect(writeVisualStyleRetentionControl(path, binary, true,
                                                   styleHandle, false),
                  "generated VisualStyle graph control is complete");

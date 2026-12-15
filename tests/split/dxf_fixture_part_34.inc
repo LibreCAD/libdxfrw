@@ -534,6 +534,20 @@ if (argc == 2 && std::string(argv[1]) == "--mline-consumed-style-eight-from-ten-
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--generated-common-carriers") {
+        TestContext context;
+        testGeneratedObjectCommonCarriers(context);
+        std::cout << "Generated dictionary and GROUP carriers: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--hidden-zero-height-attrib") {
+        TestContext context;
+        testHiddenZeroHeightAttrib(context);
+        std::cout << "Hidden zero-height ATTRIB and INSERT footer roundtrip: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--xdata-binary-chunk-boundary") {
         TestContext context;
         testXdataBinaryChunkBoundary(context);
@@ -1479,6 +1493,13 @@ if (argc == 2
         TestContext context;
         testSortEntsKeyRoles(context);
         std::cout << "SORTENTSTABLE raw/body reference roles: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--sortents-carrier-agreement") {
+        TestContext context;
+        testSortEntsCarrierAgreement(context);
+        std::cout << "SORTENTSTABLE carrier agreement: "
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }

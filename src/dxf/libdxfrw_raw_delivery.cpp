@@ -2048,7 +2048,11 @@ bool dxfRW::writeRawDxfEntityGroups(
                                 (rawApplicationDepth != 0 || groupScope.isSortKey());
         const bool trackedSelf = writer->recordInventoryEnabled() &&
                                  (v.code() == 5 || v.code() == 105);
+        const bool transportOnlyWideSortReference =
+            groupScope.isEntityReference()
+            && m_writingContext.sourceHandleToMintedMap.empty();
         if (m_dxfWriteAttemptActive && !trackedSelf && !opaqueFive &&
+            !transportOnlyWideSortReference &&
             v.type() == DRW_Variant::STRING && v.c_str() != nullptr &&
             isDxfTranslatedHandleCode(v.code())) {
             std::uint64_t source = 0;

@@ -2144,7 +2144,8 @@ bool dxfRW::writeTables(const char** outputStage) {
     };
     const auto mandatoryFlags = [&mandatoryLinetypes](const char* name) {
         const auto found = mandatoryLinetypes.find(name);
-        return found == mandatoryLinetypes.end() ? 0 : found->second->flags;
+        return found == mandatoryLinetypes.end()
+            ? 0 : found->second->flags & ~0x40;
     };
     const auto writeMandatoryDescription = [this, &mandatoryLinetypes](
         const char* name, const char* fallback) {

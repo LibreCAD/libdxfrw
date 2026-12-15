@@ -248,14 +248,16 @@ bool generateTypedObjectCommonGraphs(const std::filesystem::path& output,
     class CommonObjectInterface final : public dx_iface {
     public:
         bool emitted{true};
-        void writeHeader(DRW_Header& header) override {
-            dx_iface::writeHeader(header);
-            dxfW->setRootDictEntries({{"COMMON_SCALE", "800"},
-                                      {"COMMON_VARIABLE", "810"}});
+        void prepareWrite(dxfRW& writer) {
+            writer.setRootDictEntries({{"COMMON_SCALE", "800"},
+                                       {"COMMON_VARIABLE", "810"}});
             // Explicit caller-provided translations, not automatic source
             // identity planning or qualification of the converter's closure.
-            dxfW->setHandleRemap({{0x1110u, 0x800u}, {0x2110u, 0x802u},
-                                  {0x1111u, 0x810u}, {0x2111u, 0x812u}});
+            writer.setHandleRemap({{0x1110u, 0x800u}, {0x2110u, 0x802u},
+                                   {0x1111u, 0x810u}, {0x2111u, 0x812u}});
+        }
+        void writeHeader(DRW_Header& header) override {
+            dx_iface::writeHeader(header);
         }
         void writeObjects() override {
             for (int branch = 0; branch < 2; ++branch) {
@@ -317,7 +319,12 @@ bool generateTypedObjectCommonGraphs(const std::filesystem::path& output,
             }
         }
     } interface_;
+    dxfRW writer(output.string().c_str());
     dx_data source;
+    interface_.dxfW = &writer;
+    interface_.cData = &source;
+    interface_.currentBlock = source.mBlock;
+    interface_.prepareWrite(writer);
     DRW_AppId application;
     application.name = "OBJECT_META_APP";
     source.appIds.push_back(application);
@@ -328,7 +335,7 @@ bool generateTypedObjectCommonGraphs(const std::filesystem::path& output,
         definition.instanceCount = 1;
         source.dxfClasses.push_back(definition);
     }
-    return interface_.fileExport(output.string(), version, binary, &source, false)
+    return writer.write(&interface_, version, binary)
         && interface_.emitted;
 }
 

@@ -549,13 +549,12 @@ bool generateGeneratedObjectCommonCarriers(const std::filesystem::path& output,
     class GeneratedCommonInterface final : public dx_iface {
     public:
         bool emitted{true};
-        void writeHeader(DRW_Header& header) override {
-            dx_iface::writeHeader(header);
-            dxfW->setRootDictEntries({{"COMMON_NAMED", "800"}});
+        void prepareWrite(dxfRW& writer) {
+            writer.setRootDictEntries({{"COMMON_NAMED", "800"}});
             // The caller explicitly supplies these translations. GROUP's
             // generated identity is not assumed by the extension owner graph.
-            dxfW->setHandleRemap({{0x1110u, 0x800u}, {0x1111u, 0xDu},
-                                  {0x2110u, 0x802u}});
+            writer.setHandleRemap({{0x1110u, 0x800u}, {0x1111u, 0xDu},
+                                   {0x2110u, 0x802u}});
             const auto common = [](auto& entry, const std::string& reactor) {
                 entry.reactorHandles = {static_cast<std::uint32_t>(
                     std::stoul(reactor, nullptr, 16))};
@@ -579,7 +578,7 @@ bool generateGeneratedObjectCommonCarriers(const std::filesystem::path& output,
             emitted = common(dictionary, "1111") && emitted;
             dictionary.appData.push_back({{102, std::string("ACAD_XDICTIONARY")},
                 {360, std::string("2110")}, {102, std::string("}")}});
-            dxfW->setNamedDictObjects({dictionary});
+            writer.setNamedDictObjects({dictionary});
             DRW_Group group;
             group.handle = 0x600u;
             group.name = "GENERATED_GROUP";
@@ -588,7 +587,10 @@ bool generateGeneratedObjectCommonCarriers(const std::filesystem::path& output,
             // ENTITIES; reciprocal references have a separate physical
             // source-identity matrix, not a guessed future handle.
             emitted = common(group, "1110") && emitted;
-            dxfW->setGroups({group});
+            writer.setGroups({group});
+        }
+        void writeHeader(DRW_Header& header) override {
+            dx_iface::writeHeader(header);
         }
         void writeEntities() override {
             DRW_Line line;
@@ -616,11 +618,16 @@ bool generateGeneratedObjectCommonCarriers(const std::filesystem::path& output,
             emitted = dxfW->writeXRecord(&record) && emitted;
         }
     } interface_;
+    dxfRW writer(output.string().c_str());
     dx_data source;
+    interface_.dxfW = &writer;
+    interface_.cData = &source;
+    interface_.currentBlock = source.mBlock;
+    interface_.prepareWrite(writer);
     DRW_AppId application;
     application.name = "GENERATED_META_APP";
     source.appIds.push_back(application);
-    return interface_.fileExport(output.string(), version, binary, &source, false)
+    return writer.write(&interface_, version, binary)
         && interface_.emitted;
 }
 

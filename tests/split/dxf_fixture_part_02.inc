@@ -735,7 +735,10 @@ void testViewportTypedHandleRemapping(TestContext& t) {
         writer.viewport.frozenLayerHandles = {0x901u, 0x902u};
         writer.viewport.layerOverrideReferences = {
             {335, 0x901u}, {343, 0x902u}, {344, 0x903u}};
-        writer.viewport.shadePlotMode = 4;
+        // This control exercises the invalid-enum atomic refusal. Mode 4 is a
+        // valid VisualStyle mode and has its own qualified/unqualified graph
+        // controls in testVisualStyleRetention.
+        writer.viewport.shadePlotMode = 6;
         writer.viewport.shadePlotHandle = 0x904u;
         writer.viewport.clipBoundaryHandle = 0x905u;
         writer.viewport.namedUcsHandle = 0x906u;
@@ -753,7 +756,7 @@ void testViewportTypedHandleRemapping(TestContext& t) {
         const std::string previousBytes((std::istreambuf_iterator<char>(previous)),
                                         std::istreambuf_iterator<char>());
         t.expect(!invalidWritten && previousBytes == "viewport-mode-sentinel",
-                 "unqualified VIEWPORT shade mode fails atomically");
+                 "out-of-range VIEWPORT shade mode fails atomically");
         writer.viewport.shadePlotMode = 0;
         writer.viewport.shadePlotHandle = 0;
         writer.emitted = false;

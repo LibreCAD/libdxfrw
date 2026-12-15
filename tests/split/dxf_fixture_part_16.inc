@@ -909,6 +909,7 @@ void testEed(TestContext& t) {
 
 void testRawControls(TestContext& t) {
     FixtureInterface interface_;
+    interface_.captureSparseMaterialRaw = true;
     dx_data data;
     const bool imported = importFixture("raw_control_groups_r2007.dxf", interface_, data);
     t.expect(imported,
@@ -997,12 +998,14 @@ void testRawControls(TestContext& t) {
     { std::ofstream file(path, std::ios::binary); file << altered; }
     dxfRW codec(path.string().c_str());
     FixtureInterface rejected;
+    rejected.captureSparseMaterialRaw = true;
     dx_data rejectedData;
     rejected.attach(&rejectedData);
     t.expect(!codec.read(&rejected, false) && rejected.materials.empty(),
              "nonterminal sparse channel flag refuses before material publication");
     { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << original; }
     FixtureInterface retried;
+    retried.captureSparseMaterialRaw = true;
     dx_data retriedData;
     retried.attach(&retriedData);
     t.expect(codec.read(&retried, false) && retried.materials.size() == 2u
@@ -1034,12 +1037,14 @@ void testRawControls(TestContext& t) {
         { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << badBytes; }
         dxfRW generatedCodec(path.string().c_str());
         FixtureInterface bad;
+        bad.captureSparseMaterialRaw = true;
         dx_data badData;
         bad.attach(&badData);
         t.expect(!generatedCodec.read(&bad, false) && bad.materials.empty(),
                  "generated sparse material with a trailing field refuses before callback");
         { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << goodBytes; }
         FixtureInterface good;
+        good.captureSparseMaterialRaw = true;
         dx_data goodData;
         good.attach(&goodData);
         t.expect(generatedCodec.read(&good, false) && good.materials.size() == 1u

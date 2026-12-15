@@ -35,7 +35,7 @@ file(WRITE "${_input}"
     "100\nAcDbXline\n10\n4\n20\n5\n30\n6\n11\n0\n21\n0.6\n31\n0.8\n"
     "0\nVIEWPORT\n5\n31\n330\n1F\n100\nAcDbEntity\n8\n0\n"
     "100\nAcDbViewport\n10\n10\n20\n20\n30\n30\n69\n7\n"
-    "292\n0\n282\n2\n141\n0.25\n142\n0.75\n"
+    "292\n0\n282\n1\n141\n0.25\n142\n0.75\n"
     "0\n3DSOLID\n5\nD65\n330\n1F\n100\nAcDbEntity\n8\n0\n"
     "100\nAcDbModelerGeometry\n290\n1\n"
     "2\n{1A113328-EB6D-D44D-824D-78B33668F9E7}\n"
@@ -105,7 +105,7 @@ foreach(_entity_check IN ITEMS
             "first conversion lost the RAY/XLINE WCS base point or direction")
     endif()
 endforeach()
-string(REGEX MATCH "292\n0\n282\n[ \t]*2\n" _viewport_lighting
+string(REGEX MATCH "292\n0\n282\n[ \t]*1\n" _viewport_lighting
     "${_contents}")
 if(_viewport_lighting STREQUAL "")
     message(FATAL_ERROR
@@ -151,7 +151,7 @@ foreach(_entity_check IN ITEMS
             "second conversion lost the RAY/XLINE WCS base point or direction")
     endif()
 endforeach()
-string(REGEX MATCH "292\n0\n282\n[ \t]*2\n" _viewport_lighting2
+string(REGEX MATCH "292\n0\n282\n[ \t]*1\n" _viewport_lighting2
     "${_contents2}")
 if(_viewport_lighting2 STREQUAL "")
     message(FATAL_ERROR

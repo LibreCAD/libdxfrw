@@ -646,6 +646,9 @@ public:
 
 class FixtureInterface final : public dx_iface {
 public:
+    bool captureSparseMaterialRaw{false};
+    bool retainNamedObjectRoot{false};
+    bool retainDictionaryRecords{false};
     std::vector<DRW_RawDxfObject> rawEntities;
     std::vector<DRW_RawDxfObject> rawObjects;
     std::vector<DRW_Class> classes;
@@ -659,6 +662,10 @@ public:
     std::vector<DRW_GeoData> geoData;
     std::vector<DRW_PlotSettings> plotSettings;
     std::vector<DRW_Layout> layouts;
+
+    bool wantsDxfSparseMaterialRawCapture() const noexcept override {
+        return captureSparseMaterialRaw;
+    }
 
     void addPlotSettings(const DRW_PlotSettings* value) override {
         if (value != nullptr)
@@ -679,6 +686,7 @@ public:
 
     void addRawDxfObject(const DRW_RawDxfObject& value) override {
         rawObjects.push_back(value);
+        dx_iface::addRawDxfObject(value);
     }
 
     void addDxfClass(const DRW_Class& value) override {
@@ -687,12 +695,17 @@ public:
 
     void addDictionary(const DRW_Dictionary& value) override {
         dictionaries.push_back(value);
+        if (retainDictionaryRecords)
+            dx_iface::addDictionary(value);
     }
 
     // Exercise the backwards-compatible callback path used by consumers that
     // implement addDictionary() but know nothing about the NOD-specific hook.
     void addNamedObjectDictionary(const DRW_Dictionary& value) override {
-        DRW_Interface::addNamedObjectDictionary(value);
+        if (retainNamedObjectRoot)
+            dx_iface::addNamedObjectDictionary(value);
+        else
+            DRW_Interface::addNamedObjectDictionary(value);
     }
 
     void addMaterial(const DRW_Material& value) override {
@@ -1206,7 +1219,8 @@ bool writeVisualStyleRetentionControl(const std::filesystem::path& path,
                                       bool binary,
                                       bool includeVisualStyle = true,
                                       const char* styleHandle = "701",
-                                      bool includeShadePlot = true) {
+                                      bool includeShadePlot = true,
+                                      const char* shadePlotHandle = nullptr) {
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
     if (!output)
         return false;
@@ -1258,7 +1272,8 @@ bool writeVisualStyleRetentionControl(const std::filesystem::path& path,
                 && writer->writeDouble(40, 10.0)
                 && writer->writeDouble(41, 10.0)
                 && writer->writeInt16(170, includeShadePlot ? 4 : 0)
-                && (!includeShadePlot || string(333, styleHandle))))
+                && (!includeShadePlot || string(333,
+                    shadePlotHandle != nullptr ? shadePlotHandle : styleHandle))))
         && string(0, "ENDSEC") && string(0, "SECTION")
         && string(2, "OBJECTS")
         && dictionary("B0", "0", true, includeVisualStyle)
