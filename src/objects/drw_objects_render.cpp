@@ -2096,3 +2096,93 @@ bool DRW_SunStudy::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
     }
     return true;
 }
+
+// Raster and wipeout drawing variables share the rendering module.
+bool DRW_RasterVariables::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    switch (code) {
+    case 90:
+        m_classVersion = reader->getInt32();
+        break;
+    case 70:
+        m_imageFrame = reader->getInt32();
+        break;
+    case 71:
+        m_imageQuality = reader->getInt32();
+        break;
+    case 72:
+        m_units = reader->getInt32();
+        break;
+    default:
+        return DRW_TableEntry::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_RasterVariables::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    reset();
+    const auto fail = [this, buf]() {
+        if (buf != nullptr)
+            buf->invalidate();
+        reset();
+        return false;
+    };
+    if (buf == nullptr)
+        return fail();
+    try {
+    dwgBuffer stringBuffer = *buf;
+    bool ret = DRW_TableEntry::parseDwg(version, buf, &stringBuffer, bs);
+    DRW_DBG("\n***************************** parsing RasterVariables ************************\n");
+    if (!ret)
+        return fail();
+
+    std::int32_t parsedClassVersion = 0;
+    std::int32_t parsedImageFrame = 0;
+    std::int32_t parsedImageQuality = 0;
+    std::int32_t parsedUnits = 0;
+    dwgBuffer bodyBuffer = *buf;
+    dwgBuffer bodyStringBuffer = stringBuffer;
+    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
+    dwgBuffer *bodyStringBuf = version > DRW::AC1018
+        ? &bodyStringBuffer : buf;
+    std::uint32_t bodyEnd = 0;
+    std::uint32_t stringEnd = 0;
+    if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
+        return fail();
+    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, parsedClassVersion)
+        || !readBitShortWithinBody(bodyBuf, version, bodyEnd, parsedImageFrame)
+        || !readBitShortWithinBody(bodyBuf, version, bodyEnd, parsedImageQuality)
+        || !readBitShortWithinBody(bodyBuf, version, bodyEnd, parsedUnits)
+        || !bodyBuf->isGood()
+        || !bodyStringBuf->isGood()
+        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
+        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
+        return fail();
+
+    dwgBuffer hBuff = *buf;
+    dwgBuffer *hBuf = version > DRW::AC1018 ? &hBuff : buf;
+    seekObjectHandleStream(version, hBuf, objSize);
+    std::uint32_t parsedParentHandle = 0;
+    std::vector<std::uint32_t> parsedReactors;
+    std::uint32_t parsedXDictHandle = 0;
+    if (!hBuf->isGood()
+        || !this->readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle)
+        || !buf->isGood() || !hBuf->isGood())
+        return fail();
+
+    m_classVersion = parsedClassVersion;
+    m_imageFrame = parsedImageFrame;
+    m_imageQuality = parsedImageQuality;
+    m_units = parsedUnits;
+    parentHandle = parsedParentHandle;
+    reactorHandles = std::move(parsedReactors);
+    xDictHandle = parsedXDictHandle;
+
+    DRW_DBG("raster variables classVersion: "); DRW_DBG(m_classVersion);
+    DRW_DBG(" frame: "); DRW_DBG(m_imageFrame);
+    DRW_DBG(" quality: "); DRW_DBG(m_imageQuality);
+    DRW_DBG(" units: "); DRW_DBG(m_units); DRW_DBG("\n");
+    return true;
+    } catch (...) {
+        return fail();
+    }
+}
