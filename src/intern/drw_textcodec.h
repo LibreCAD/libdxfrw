@@ -234,6 +234,10 @@ protected:
                                             std::size_t offset,
                                             std::string& output);
     void observeEscapePrefix(std::string_view suffix) noexcept;
+    // Decode one ASCII byte or a recognized DXF escape in a legacy code page.
+    // The caller observes the source byte and advances by the returned count.
+    std::size_t decodeLegacyAscii(std::string_view source, std::size_t offset,
+                                  std::string& output);
     /// Unicode -> DBCS, over the caller's cpLength-entry double table, built
     /// once per converter. Filled in table order, so a repeated code point
     /// keeps its first mapping - the one the linear scan this replaces

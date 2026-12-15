@@ -520,44 +520,41 @@ std::string DRW_ConvTable::fromUtf8(std::string_view s) {
     return result;
 }
 
+std::size_t DRW_Converter::decodeLegacyAscii(
+        std::string_view source, std::size_t offset, std::string& output) {
+    const char c = source[offset];
+    if (c == '^' && m_decodeDxfAsciiControlEscapes) {
+        const auto consumed = decodeDxfAsciiControlEscape(source, offset, output);
+        if (consumed != 0u) return consumed;
+    }
+    if (c == '\\') {
+        const auto suffix = source.substr(offset);
+        observeEscapePrefix(suffix);
+        if (suffix.size() >= 7u && suffix[1] == 'U' && suffix[2] == '+') {
+            output += encodeText(std::string(suffix.substr(0, 7)));
+            return 7u;
+        }
+        if (suffix.size() >= 8u && suffix[1] == 'M' && suffix[2] == '+') {
+            const auto decoded = encodeMifText(std::string(suffix.substr(0, 8)));
+            if (!decoded.empty()) {
+                output += decoded;
+                return 8u;
+            }
+        }
+    }
+    output += c;
+    return 1u;
+}
+
 std::string DRW_ConvTable::toUtf8(std::string_view s) {
     beginDecode();
     std::string res;
     for ( auto it=s.begin() ; it < s.end(); ++it ) {
         unsigned char c = *it;
         observeSourceByte(c);
-        // \U+ and \M+ escapes are 7-bit ASCII anchors; valid even when an
-        // adjacent table byte is high. Test the backslash branch regardless
-        // of `c < 0x80` so an escape immediately following a table-mapped
-        // byte is still detected.
-        if (c == '\\') {
-            observeEscapePrefix(s.substr(static_cast<std::size_t>(it - s.begin())));
-            if (s.end()-it > 6 && *(it+1) == 'U' && *(it+2) == '+') {
-                res += encodeText(std::string(it, it+7));
-                it += 6;
-                continue;
-            }
-            if (s.end()-it > 7 && *(it+1) == 'M' && *(it+2) == '+') {
-                std::string mif = encodeMifText(std::string(it, it+8));
-                if (!mif.empty()) {
-                    res += mif;
-                    it += 7;
-                    continue;
-                }
-            }
-            res += c; // literal backslash
-        } else if (c < 0x80) {
-            if (c == '^' && m_decodeDxfAsciiControlEscapes) {
-                std::string decoded;
-                const auto offset = static_cast<std::size_t>(it - s.begin());
-                const std::size_t consumed = decodeDxfAsciiControlEscape(s, offset, decoded);
-                if (consumed != 0u) {
-                    res += decoded;
-                    it += static_cast<std::ptrdiff_t>(consumed - 1u);
-                    continue;
-                }
-            }
-            res += c; // ascii char write
+        if (c < 0x80) {
+            const auto offset = static_cast<std::size_t>(it - s.begin());
+            it += static_cast<std::ptrdiff_t>(decodeLegacyAscii(s, offset, res) - 1u);
         } else {
             if (table[c-0x80] == 0) {
                 markDecodeIssue(DRW::DxfTextIssue::UndefinedByteSequence);
@@ -816,36 +813,8 @@ std::string DRW_ConvDBCSTable::toUtf8(std::string_view s) {
         observeSourceByte(c);
         if (c < 0x80) {
             notFound = false;
-            if (c == '^' && m_decodeDxfAsciiControlEscapes) {
-                std::string decoded;
-                const auto offset = static_cast<std::size_t>(it - s.begin());
-                const std::size_t consumed = decodeDxfAsciiControlEscape(s, offset, decoded);
-                if (consumed != 0u) {
-                    res += decoded;
-                    it += static_cast<std::ptrdiff_t>(consumed - 1u);
-                    continue;
-                }
-            }
-            if (c == '\\') observeEscapePrefix(s.substr(static_cast<std::size_t>(it - s.begin())));
-            // check for \U+ or \M+ encoded text (both are ASCII anchors;
-            // backslash 0x5C is never a DBCS lead byte)
-            if (c == '\\') {
-                if (s.end()-it > 6 && *(it+1) == 'U' && *(it+2) == '+')  {
-                    res += encodeText(std::string(it, it+7));
-                    it +=6;
-                } else if (s.end()-it > 7 && *(it+1) == 'M' && *(it+2) == '+') {
-                    std::string mif = encodeMifText(std::string(it, it+8));
-                    if (!mif.empty()) {
-                        res += mif;
-                        it += 7;
-                    } else {
-                        res += c;
-                    }
-                } else {
-                    res +=c; //no \U+/\M+ encoded text write
-                }
-            } else
-                res +=c; //c!='\' ascii char write
+            const auto offset = static_cast<std::size_t>(it - s.begin());
+            it += static_cast<std::ptrdiff_t>(decodeLegacyAscii(s, offset, res) - 1u);
         } else if(c == 0x80 ){//1 byte table
             notFound = false;
             res += encodeNum(0x20AC);//euro sign
@@ -931,36 +900,8 @@ std::string DRW_Conv932Table::toUtf8(std::string_view s) {
         observeSourceByte(c);
         if (c < 0x80) {
             notFound = false;
-            if (c == '^' && m_decodeDxfAsciiControlEscapes) {
-                std::string decoded;
-                const auto offset = static_cast<std::size_t>(it - s.begin());
-                const std::size_t consumed = decodeDxfAsciiControlEscape(s, offset, decoded);
-                if (consumed != 0u) {
-                    res += decoded;
-                    it += static_cast<std::ptrdiff_t>(consumed - 1u);
-                    continue;
-                }
-            }
-            if (c == '\\') observeEscapePrefix(s.substr(static_cast<std::size_t>(it - s.begin())));
-            // check for \U+ or \M+ encoded text (SJIS lead bytes are
-            // 0x81-0x9F and 0xE0-0xFC; backslash 0x5C is always ASCII)
-            if (c == '\\') {
-                if (s.end()-it > 6 && *(it+1) == 'U' && *(it+2) == '+')  {
-                    res += encodeText(std::string(it, it+7));
-                    it +=6;
-                } else if (s.end()-it > 7 && *(it+1) == 'M' && *(it+2) == '+') {
-                    std::string mif = encodeMifText(std::string(it, it+8));
-                    if (!mif.empty()) {
-                        res += mif;
-                        it += 7;
-                    } else {
-                        res += c;
-                    }
-                } else {
-                    res +=c; //no \U+/\M+ encoded text write
-                }
-            } else
-                res +=c; //c!='\' ascii char write
+            const auto offset = static_cast<std::size_t>(it - s.begin());
+            it += static_cast<std::ptrdiff_t>(decodeLegacyAscii(s, offset, res) - 1u);
         } else if(c > 0xA0 && c < 0xE0 ){//1 byte table
             notFound = false;
             res += encodeNum(c + CPOFFSET932); //translate from table

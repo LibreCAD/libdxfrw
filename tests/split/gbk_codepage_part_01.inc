@@ -32,6 +32,11 @@ void testTextDecodeObservations(TestContext& t) {
         {"ANSI_1252", false, "\\U+0041B", "AB", 0},
         {"ANSI_1252", false, "\\U+0041\\U+0042", "AB", 0},
         {"ANSI_932", false, "ordinary \\path", "ordinary \\path", 0},
+        {"ANSI_1252", false, "A\\U+0042\\M+182A0Z", "AB\xE3\x81\x82Z", 0},
+        {"ANSI_932", false, "A\\U+0042\\M+182A0Z", "AB\xE3\x81\x82Z", 0},
+        {"ANSI_936", false, "A\\U+0042\\M+182A0Z", "AB\xE3\x81\x82Z", 0},
+        {"ANSI_949", false, "A\\U+0042\\M+182A0Z", "AB\xE3\x81\x82Z", 0},
+        {"ANSI_950", false, "A\\U+0042\\M+182A0Z", "AB\xE3\x81\x82Z", 0},
         {"ANSI_1252", false, "\\M+48861", "\\M+48861", textIssueMask({Issue::UnrepresentedEscape})},
         {"ANSI_1252", false, "\\M+193FG", "\\M+193FG", textIssueMask({Issue::MalformedEscape, Issue::UnrepresentedEscape})},
         {"ANSI_1252", false, "\\M+10080", "\\M+10080", textIssueMask({Issue::MalformedEscape, Issue::UnrepresentedEscape})},
@@ -75,6 +80,15 @@ void testTextDecodeObservations(TestContext& t) {
                      && codec.toUtf8("clean") == "clean" && codec.accumulatedDecodeIssues() == 0u,
                  "explicit source-frame reset isolates the next decode envelope");
         ++cases;
+    }
+    for (const char* page : {"ANSI_1252", "ANSI_932", "ANSI_936", "ANSI_949", "ANSI_950"}) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, true);
+        codec.setCodePage(page, true);
+        const auto decoded = codec.toUtf8("^A^ ^?^@^Z", true);
+        t.expect(decoded == std::string("\x01^\x7F^@\x1A", 6)
+                     && codec.lastDecodeObservation().issues == textIssueMask({Issue::UnrepresentedEscape}),
+                 "legacy code pages preserve caret control values and unrepresented NUL");
     }
     DRW_TextCodec utf16;
     utf16.setVersion(DRW::AC1024, false);
