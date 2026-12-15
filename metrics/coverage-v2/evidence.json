@@ -3605,5 +3605,25 @@
         "reason": "Twenty-two records in nine pinned local AC1024 files match LibreDWG on layout fields and ordered handle values. Other versions, graph closure and native output remain unqualified."
       }
     }
+  },
+  "core:OBJECT:MLINESTYLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_mlinestyle_reference.py",
+          "tests/dwg_mlinestyle_oracle_dump.cpp",
+          "docs/research/pr106-mlinestyle-libredwg-witness.json"
+        ],
+        "reason": "Four pinned local records match LibreDWG on scoped fields and canonical ByLayer elements. Other colors, R2018 handle roles, graph closure and native output remain unqualified."
+      }
+    }
   }
 }

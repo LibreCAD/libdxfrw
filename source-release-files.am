@@ -37,6 +37,7 @@ EXTRA_DIST = \
     docs/research/pr106-dictionaryvar-libredwg-witness.json \
     docs/research/pr106-layer-index-dxf-order.md \
     docs/research/pr106-layout-libredwg-witness.json \
+    docs/research/pr106-mlinestyle-libredwg-witness.json \
     docs/research/pr106-object-ptr-identity.md \
     docs/research/pr106-plotsettings-libredwg-witness.json \
     docs/research/pr106-scale-libredwg-witness.json \
@@ -804,6 +805,8 @@ EXTRA_DIST = \
     tests/dwg_ltype_table_ticket_tests.cpp \
     tests/dwg_material_replay_refusal_tests.cpp \
     tests/dwg_mline_preview_cache_allocation_tests.cpp \
+    tests/dwg_mlinestyle_oracle_dump.cpp \
+    tests/dwg_mlinestyle_reference.py \
     tests/dwg_modeler_tail_adapter_tests.cpp \
     tests/dwg_modern_header_default_tests.cpp \
     tests/dwg_modern_header_section_size_tests.cpp \
