@@ -29,6 +29,7 @@ configure.ac
 docs/3D_CONSUMER_CONTRACT.md
 docs/3D_SUPPORT_STATUS.md
 docs/SOURCE_RELEASE.md
+docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
 dwg2dxf/CMakeLists.txt
 dwg2dxf/Makefile.am
@@ -224,6 +225,9 @@ metrics/baseline-symbols.txt.gz
 metrics/baseline.json
 metrics/coverage-baseline.json
 metrics/coverage-baseline.md
+metrics/coverage-v2.json
+metrics/coverage-v2/evidence.json
+metrics/coverage-v2/inventory.tsv
 metrics/ctest-names-live-pr-head.txt.gz
 metrics/ctest-names-p0.txt.gz
 metrics/p5-ac1021-count-bitlong-patch-fixture-traceability.md
@@ -1372,6 +1376,7 @@ tests/table_value_profile_controls.h
 tests/table_value_scope_controls.h
 tests/tablecontent_objects_allocation_tests.cpp
 tests/tablegeometry_objects_allocation_tests.cpp
+tests/test_coverage_v2.py
 tests/test_scratch.h
 tests/textstyle_table_allocation_tests.cpp
 tests/ucs_table_allocation_tests.cpp
@@ -1398,6 +1403,7 @@ tools/check_fixture_admission.py
 tools/check_staged_package.py
 tools/compare_ctest_registrations.py
 tools/coverage_report.py
+tools/coverage_v2.py
 tools/diff_libredwg.py
 tools/generate_build_inventory.py
 tools/generate_iso8859_4.py

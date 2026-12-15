@@ -1,0 +1,74 @@
+{
+  "header:$PROXYGRAPHICS": {
+    "aliases": [
+      "$PROXIGRAPHICS"
+    ],
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Generated HEADER section alias and alignment controls; whole drawing qualification remains open.",
+        "owner": "src/header/drw_header_codec.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Generated HEADER writer controls; independent whole-file readback remains open.",
+        "owner": "src/header/drw_header_codec.cpp"
+      }
+    }
+  },
+  "core:ENTITY:NURBSURFACE": {
+    "aliases": [
+      "NURBSSURFACE"
+    ],
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/block_owner_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary owner and subclass controls; native surface payload is unqualified.",
+        "owner": "src/dxf/libdxfrw_entity_write.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/wave1_part_02.inc"
+        ],
+        "reason": "Generated spelling and subclass control; native surface payload is unqualified.",
+        "owner": "src/dxf/libdxfrw_surface.cpp"
+      }
+    }
+  }
+}

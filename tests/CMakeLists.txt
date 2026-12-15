@@ -8342,3 +8342,10 @@ libdxfrw_add_test(NAME libdxfrw_dwg_header_required_versions
     COMMAND libdxfrw_dwg_header_required_versions_tests
     LABELS "dwg;header;fast;transaction"
     TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_coverage_v2_generated
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tools/coverage_v2.py --check
+    LABELS "fast;coverage;inventory" TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_coverage_v2_comparator
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_coverage_v2.py
+    LABELS "fast;coverage;inventory" TIMEOUT 30)
