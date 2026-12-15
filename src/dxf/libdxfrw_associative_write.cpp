@@ -1547,13 +1547,23 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeInt32(99, 29)
             && writer->writeInt32(1071, ent->m_eed1071);
     };
-    const auto writeTwoPointParameterPrefix = [&]() {
-        bool result = writeBlockElementPrefix()
+    const auto writeBlockParameterPrefix = [&]() {
+        return writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockParameter")
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
             && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0))
+                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0));
+    };
+    const auto writeOnePointParameterPrefix = [&]() {
+        return writeBlockParameterPrefix()
+            && writer->writeString(100, "AcDbBlock1PtParameter")
+            && writer->writeDouble(1010, ent->m_defPoint.x)
+            && writer->writeDouble(1020, ent->m_defPoint.y)
+            && writer->writeDouble(1030, ent->m_defPoint.z);
+    };
+    const auto writeTwoPointParameterPrefix = [&]() {
+        bool result = writeBlockParameterPrefix()
             && writer->writeString(100, "AcDbBlock2PtParameter")
             && writer->writeDouble(1010, ent->m_firstPoint.x)
             && writer->writeDouble(1020, ent->m_firstPoint.y)
@@ -1625,16 +1635,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeInt32(98, 33)
             && writer->writeInt32(99, 29);
     } else if (written && basePointParameter) {
-        written = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockParameter")
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
-            && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0))
-            && writer->writeString(100, "AcDbBlock1PtParameter")
-            && writer->writeDouble(1010, ent->m_defPoint.x)
-            && writer->writeDouble(1020, ent->m_defPoint.y)
-            && writer->writeDouble(1030, ent->m_defPoint.z)
+        written = writeOnePointParameterPrefix()
             && writer->writeInt32(93, ent->m_parameterValue93)
             && writer->writeInt16(170, ent->m_parameterValue170)
             && writer->writeInt16(171, ent->m_parameterValue171)
@@ -1898,16 +1899,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
         if (written && isFlipGrip)
             written = writer->writeInt32(93, ent->m_gripCombinedState);
     } else if (written && visibilityParameter) {
-        written = writeBlockElementPrefix()
-            && writer->writeString(100, "AcDbBlockParameter")
-            && writer->writeInt16(280,
-                static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
-            && writer->writeInt16(281,
-                static_cast<std::int16_t>(ent->m_chainActions ? 1 : 0))
-            && writer->writeString(100, "AcDbBlock1PtParameter")
-            && writer->writeDouble(1010, ent->m_defPoint.x)
-            && writer->writeDouble(1020, ent->m_defPoint.y)
-            && writer->writeDouble(1030, ent->m_defPoint.z)
+        written = writeOnePointParameterPrefix()
             && writer->writeInt32(93, ent->m_propertyInfoCount)
             && writer->writeInt16(170,
                 static_cast<std::int16_t>(ent->m_propertyInfo1Count))
