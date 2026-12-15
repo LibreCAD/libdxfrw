@@ -565,7 +565,10 @@ bool dxfRW::writePlotSettings(DRW_PlotSettings *ent) {
     return true;
 }
 
-void dxfRW::writePlotSettingsFields(const DRW_PlotSettings *ent) {
+namespace {
+template<class Plot>
+void writePlotSettingsFieldsImpl(dxfWriter* writer, const Plot* ent,
+                                 DRW::Version version) {
     // Full AcDbPlotSettings field set in ezdxf layout.py order. Previously only
     // 6/40/41/42/43 were emitted, so page size, margins, plot window, scale,
     // rotation, units and shade-plot settings were all lost on export.
@@ -601,6 +604,12 @@ void dxfRW::writePlotSettingsFields(const DRW_PlotSettings *ent) {
     writer->writeDouble(147, ent->scaleFactor);
     writer->writeDouble(148, ent->paperImageOriginX);
     writer->writeDouble(149, ent->paperImageOriginY);
+}
+
+} // namespace
+
+void dxfRW::writePlotSettingsFields(const DRW_PlotSettings* ent) {
+    writePlotSettingsFieldsImpl(writer.get(), ent, version);
 }
 
 bool dxfRW::writeLayout(DRW_Layout *ent) {
@@ -670,38 +679,7 @@ bool dxfRW::writeLayout(DRW_Layout *ent) {
     if (m_writeError)
         return false;
     writer->writeString(100, "AcDbPlotSettings");
-    DRW_PlotSettings plotSettings;
-    plotSettings.pageSetupName = ent->pageSetupName;
-    plotSettings.printerConfig = ent->printerConfig;
-    plotSettings.plotLayoutFlags = ent->plotLayoutFlags;
-    plotSettings.marginLeft = ent->marginLeft;
-    plotSettings.marginBottom = ent->marginBottom;
-    plotSettings.marginRight = ent->marginRight;
-    plotSettings.marginTop = ent->marginTop;
-    plotSettings.paperWidth = ent->paperWidth;
-    plotSettings.paperHeight = ent->paperHeight;
-    plotSettings.paperSize = ent->paperSize;
-    plotSettings.plotOriginX = ent->plotOriginX;
-    plotSettings.plotOriginY = ent->plotOriginY;
-    plotSettings.paperUnits = ent->paperUnits;
-    plotSettings.plotRotation = ent->plotRotation;
-    plotSettings.plotType = ent->plotType;
-    plotSettings.windowMinX = ent->windowMinX;
-    plotSettings.windowMinY = ent->windowMinY;
-    plotSettings.windowMaxX = ent->windowMaxX;
-    plotSettings.windowMaxY = ent->windowMaxY;
-    plotSettings.plotViewName = ent->plotViewName;
-    plotSettings.realWorldUnits = ent->realWorldUnits;
-    plotSettings.drawingUnits = ent->drawingUnits;
-    plotSettings.currentStyleSheet = ent->currentStyleSheet;
-    plotSettings.scaleType = ent->scaleType;
-    plotSettings.scaleFactor = ent->scaleFactor;
-    plotSettings.paperImageOriginX = ent->paperImageOriginX;
-    plotSettings.paperImageOriginY = ent->paperImageOriginY;
-    plotSettings.shadePlotMode = ent->shadePlotMode;
-    plotSettings.shadePlotResLevel = ent->shadePlotResLevel;
-    plotSettings.shadePlotCustomDPI = ent->shadePlotCustomDPI;
-    writePlotSettingsFields(&plotSettings);
+    writePlotSettingsFieldsImpl(writer.get(), ent, version);
 
     writer->writeString(100, "AcDbLayout");
     writer->writeUtf8String(1, ent->name);

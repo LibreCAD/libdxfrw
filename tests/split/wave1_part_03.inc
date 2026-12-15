@@ -1496,7 +1496,55 @@ void testViewReferenceRemapping(TestContext& t) {
     }
 }
 
+void testLayoutPlotSettingsPrefix(TestContext& t) {
+    const auto fill = [](auto& p) {
+        p.handle = 0xA300u; p.parentHandle = 0xCu;
+        p.pageSetupName = u8"Setup µ"; p.printerConfig = "Printer.pc3";
+        p.paperSize = "A3"; p.plotViewName = "View"; p.currentStyleSheet = "default.ctb";
+        p.plotLayoutFlags = 0x101;
+        p.marginLeft = 1.25; p.marginBottom = 2.5; p.marginRight = 3.75; p.marginTop = 4.5;
+        p.paperWidth = 420; p.paperHeight = 297; p.plotOriginX = 5; p.plotOriginY = 6;
+        p.paperUnits = 1; p.plotRotation = 2; p.plotType = 3;
+        p.windowMinX = 7; p.windowMinY = 8; p.windowMaxX = 9; p.windowMaxY = 10;
+        p.realWorldUnits = 11; p.drawingUnits = 12; p.scaleType = 2; p.scaleFactor = 0.5;
+        p.paperImageOriginX = 13; p.paperImageOriginY = 14;
+        p.shadePlotMode = 1; p.shadePlotResLevel = 5; p.shadePlotCustomDPI = 300;
+    };
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const bool binary : {false, true}) {
+            std::ostringstream fields, layoutBytes;
+            dxfRW plotWriter(""), layoutWriter("");
+            const auto configure = [version, binary](dxfRW& writer, std::ostream& out) {
+                writer.version = version;
+                writer.binFile = binary;
+                writer.writer = binary
+                    ? std::unique_ptr<dxfWriter>(std::make_unique<dxfWriterBinary>(&out))
+                    : std::unique_ptr<dxfWriter>(std::make_unique<dxfWriterAscii>(&out));
+            };
+            configure(plotWriter, fields);
+            configure(layoutWriter, layoutBytes);
+            DRW_PlotSettings plot; fill(plot);
+            DRW_Layout layout; fill(layout);
+            layout.name = "Layout";
+            plotWriter.writePlotSettingsFields(&plot);
+            const bool written = layoutWriter.writeLayout(&layout);
+            const auto expected = fields.str();
+            const auto actual = layoutBytes.str();
+            const auto begin = actual.find("AcDbPlotSettings");
+            const auto end = actual.find("AcDbLayout");
+            const auto prefix = begin == std::string::npos ? std::string::npos
+                : actual.find(expected, begin + sizeof("AcDbPlotSettings") - 1);
+            t.expect(written && !expected.empty() && begin != std::string::npos
+                         && prefix != std::string::npos && end != std::string::npos
+                         && prefix + expected.size() <= end,
+                     "LAYOUT embeds the complete PLOTSETTINGS DXF fields");
+        }
+    }
+}
+
 void testLayoutPlotSettingsReferenceRemapping(TestContext& t) {
+    testLayoutPlotSettingsPrefix(t);
     const std::map<std::uint32_t, std::uint32_t> sourceToRemapped = {
         {0xA300u, 0xAA30u}, {0xA301u, 0xAA31u},
         {0x931u, 0xA31u}, {0x932u, 0xA32u}, {0x933u, 0xA33u},
