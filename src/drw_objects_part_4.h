@@ -576,6 +576,9 @@ public:
   std::vector<DRW_AssociativePrefixStatus> m_prefixStatuses;
 
 private:
+  void startDxfConstraintGroup(bool unexpected);
+  bool parseDxfConstraintGroup(int code, const std::unique_ptr<dxfReader>& reader);
+
   void copyPersistentFields(const DRW_AssociativeObject& o) {
     m_recordName = o.m_recordName;
     m_classVersion = o.m_classVersion;
