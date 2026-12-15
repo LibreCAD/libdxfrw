@@ -110,6 +110,54 @@ def libredwg_geometry(executable, path, allow_refs=False):
     return result
 
 
+def compare_source_links(reader, dwgread, path):
+    """Check the witnessed table dictionary, XRECORD and geometry edges."""
+    run = subprocess.run([dwgread, "-O", "JSON", str(path)], check=True,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    objects = json.loads(run.stdout)["OBJECTS"]
+    by_handle = {obj["handle"][2]: obj for obj in objects
+                 if isinstance(obj.get("handle"), list) and len(obj["handle"]) >= 3}
+    output = subprocess.check_output([reader, "--dump-links", str(path)], text=True)
+    native = set()
+    for line in output.splitlines():
+        parts = line.split()
+        if parts:
+            native.add((parts[0], *map(int, parts[1:])))
+    checked = 0
+    for geometry in objects:
+        if geometry.get("object") != "TABLEGEOMETRY":
+            continue
+        handle = geometry["handle"][2]
+        owner = geometry["ownerhandle"][-1]
+        record = by_handle[owner]
+        dictionary_handle = record["ownerhandle"][-1]
+        dictionary = by_handle[dictionary_handle]
+        table_handle = dictionary["ownerhandle"][-1]
+        table = by_handle[table_handle]
+        entry = dictionary["items"]["ACAD_XREC_ROUNDTRIP"]
+        edges = {(code, value) for code, value in record["xdata"]
+                 if code in (360, 361)}
+        if (record.get("object") != "XRECORD"
+                or dictionary.get("object") != "DICTIONARY"
+                or table.get("entity") != "TABLE"
+                or table["xdicobjhandle"][0] != 3
+                or table["xdicobjhandle"][-1] != dictionary_handle
+                or entry[2] != owner or entry[3] != owner
+                or (361, handle) not in edges
+                or not any(code == 360 and target in by_handle
+                           and by_handle[target].get("ownerhandle", [None])[-1] == owner
+                           for code, target in edges)
+                or ("T", table_handle, dictionary_handle) not in native
+                or ("G", handle, owner) not in native
+                or ("D", dictionary_handle, table_handle, owner) not in native
+                or any(("X", owner, dictionary_handle, code, target) not in native
+                       for code, target in edges)):
+            raise ValueError("TABLEGEOMETRY source ownership links differ")
+        checked += 1
+    if checked != 2:
+        raise ValueError("expected two TABLEGEOMETRY ownership chains")
+
+
 def compare_native(native, other):
     if native.keys() != other.keys():
         raise ValueError("LibreDWG geometry identities differ")
@@ -185,6 +233,7 @@ def main():
     compare_native(native, isolated_dxf_geometry(args.reader, args.dxf, args.version))
     if args.dwgread:
         compare_native(native, libredwg_geometry(args.dwgread, args.dwg))
+        compare_source_links(args.reader, args.dwgread, args.dwg)
     expected = [dxf_geometry(r) for r in records(args.dxf)]
     if len(expected) != 2 or len(native) != 2:
         raise SystemExit("expected two geometry records")

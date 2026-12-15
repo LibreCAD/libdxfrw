@@ -263,6 +263,34 @@ bool dumpGeometry(const WitnessCapture& capture) {
     return true;
 }
 
+// Report the source ownership chain used by the independent witness checker.
+struct LinkCapture final : LC3CompatCheck {
+    void addTableGeometry(const DRW_TableGeometry& g) override {
+        std::cout << "G " << g.handle << ' ' << g.parentHandle << '\n';
+    }
+    void addXRecord(const DRW_XRecord& x) override {
+        for (const auto& edge : x.m_handleValues)
+            if (edge.first == 360 || edge.first == 361)
+                std::cout << "X " << x.handle << ' ' << x.parentHandle << ' '
+                          << edge.first << ' ' << edge.second << '\n';
+    }
+    void addTable(const DRW_Table& t) override {
+        std::cout << "T " << t.handle << ' ' << t.xDictHandle << '\n';
+    }
+    void addDictionary(const DRW_Dictionary& d) override {
+        for (const auto& entry : d.m_entries)
+            if (entry.m_name == "ACAD_XREC_ROUNDTRIP")
+                std::cout << "D " << d.handle << ' ' << d.parentHandle << ' '
+                          << entry.m_handle << '\n';
+    }
+};
+
+bool dumpLinks(const char* path) {
+    LinkCapture capture;
+    dwgR reader(path);
+    return reader.read(&capture, false) && reader.getError() == DRW::BAD_NONE;
+}
+
 bool dumpWitness(const char* path, bool dxf) {
     WitnessCapture capture;
     if (dxf) {
@@ -282,6 +310,8 @@ bool dumpWitness(const char* path, bool dxf) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--dump-links")
+        return dumpLinks(argv[2]) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--dump-witness")
         return dumpWitness(argv[2], false) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--dump-dxf-witness")

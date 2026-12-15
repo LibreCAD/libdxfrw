@@ -66,3 +66,9 @@ The second test is registered when `dwgread` is available. Its nonnull
 pointer targets a synthetic line to exercise framing; it does not establish
 table ownership, graph closure, native application acceptance or adapter
 admission.
+
+The independent source checker also compares the two observed ownership chains
+per version: TABLE extension dictionary, its ACAD_XREC_ROUNDTRIP entry,
+XRECORD group 361 to TABLEGEOMETRY, and the group 360 target. The native
+callbacks and LibreDWG agree on these links. This establishes the sampled
+source relationships; it does not qualify writing or remapping the graph.
