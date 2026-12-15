@@ -121,6 +121,7 @@ set(LIBDXFRW_SOURCES
 )
 
 set(LIBDXFRW_PRIVATE_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_dwg_output_streams.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_constraint_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_detail.h"

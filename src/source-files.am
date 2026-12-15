@@ -150,6 +150,7 @@ nobase_library_include_HEADERS = \
     intern/dwgbufferw.h \
     intern/dwgsafety.h
 dist_noinst_HEADERS = \
+    objects/drw_dwg_output_streams.h \
     objects/drw_objects_detail.h \
     objects/drw_objects_constraint_detail.h \
     header/drw_header_detail.h \
