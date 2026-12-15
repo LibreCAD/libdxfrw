@@ -205,7 +205,11 @@ def main() -> None:
                 assert count == configs * ((3 if seam else 2) if shared else 6), (name, count, configs)
             # Compile and execute shared, opt-out, PIC/export and seam routes.
             # No real converter/library build is involved.
-            checked([args.cmake, "--build", str(build), "--parallel", "2"] + configuration)
+            # Consecutive configurations can share a timestamp on filesystems
+            # with coarse make timestamp resolution. Recompile the tiny
+            # controls so a previous seam definition cannot survive this case.
+            checked([args.cmake, "--build", str(build), "--clean-first",
+                     "--parallel", "2"] + configuration)
             checked([args.ctest, "--test-dir", str(build), "--output-on-failure"] + ctest_configuration)
             print(f"PASS {name}")
         for pool in ("root", "reader"):
