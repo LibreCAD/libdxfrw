@@ -1230,124 +1230,127 @@ bool DRW_ViewportEntityHeader::encodeDwg(DRW::Version version,
     }
 }
 
-bool DRW_VxControl::parseDwg(DRW::Version version, dwgBuffer *buf,
-                             std::uint32_t bs) {
-    if (buf == nullptr) {
-        reset();
-        return false;
-    }
+namespace {
 
+struct VxBody {
+    std::int32_t classVersion = 0, flags = 0;
+    std::uint32_t parent = 0, xdict = 0, rawBits = 0;
+    UTF8STRING name;
+    std::vector<std::uint32_t> reactors, records;
+    std::vector<std::uint8_t> raw;
+    bool hasRaw = false;
+};
+
+// The control and record share framing and common handles; their bodies
+// differ in the record count versus the name and the trailing handle list.
+template <typename ReadCommon>
+bool readVxBody(DRW::Version version, dwgBuffer* buf, dwgBuffer* strings,
+                std::uint32_t size, std::uint32_t handle,
+                std::uint32_t handleBits, bool control,
+                ReadCommon readCommon, VxBody& out) {
+    dwgBuffer bodyBuffer = *buf, stringBuffer = *strings;
+    dwgBuffer* body = version > DRW::AC1018 ? &bodyBuffer : buf;
+    dwgBuffer* text = version > DRW::AC1018 ? &stringBuffer : buf;
+    std::uint32_t bodyEnd = size, stringEnd = size;
+    if (version > DRW::AC1018 && size != 0) {
+        std::uint64_t startBit = 0, endBit = 0;
+        if (!stringBuffer.getR2007StringStreamBounds(size, startBit, endBit)
+            || startBit > size || endBit > size || endBit < startBit
+            || startBit > std::numeric_limits<std::uint32_t>::max()
+            || endBit > std::numeric_limits<std::uint32_t>::max()
+            || currentObjectDwgBit(&stringBuffer) != startBit
+            || !vxObjectBodyDataEnd(version, &stringBuffer, size, bodyEnd))
+            return false;
+        stringEnd = static_cast<std::uint32_t>(endBit);
+    }
+    std::int32_t count = 0;
+    if (version > DRW::AC1018
+        && (!readBitLongWithinBody(body, version, bodyEnd, out.classVersion)
+            || !readBitLongWithinBody(body, version, bodyEnd, out.flags)
+            || (control
+                ? !readBitLongWithinBody(body, version, bodyEnd, count)
+                : !readVariableTextWithinBounds(body, text, version, bodyEnd,
+                                                stringEnd, out.name))))
+        return false;
+    if (!body->isGood() || !text->isGood()
+        || out.classVersion < 0 || out.flags < 0 || count < 0
+        || static_cast<std::uint32_t>(count) > dwgSafety::MaxReactorCount
+        || !objectBodyFitsSize(currentObjectDwgBit(body), bodyEnd)
+        || !objectBodyFitsSize(currentObjectDwgBit(text), stringEnd))
+        return false;
+
+    const auto rawStart = currentObjectDwgBit(body);
+    out.hasRaw = version > DRW::AC1018 && size != 0
+        && hasOpaqueVxBodyTail(rawStart, bodyEnd);
+    if (out.hasRaw) {
+        if (!captureRawBits(body, rawStart, bodyEnd, out.raw))
+            return false;
+        out.rawBits = static_cast<std::uint32_t>(bodyEnd - rawStart);
+    }
+    dwgBuffer handleBuffer = *buf;
+    dwgBuffer* handles = version > DRW::AC1018 ? &handleBuffer : buf;
+    std::uint64_t handleEnd = 0;
+    if (!drw_detail::objectHandleStreamEndBit(
+            *handles, version, size, handleBits, handleEnd))
+        return false;
+    seekObjectHandleStream(version, handles, size, /*includeLegacyObjectSize=*/true);
+    if (!readCommon(handles, &out.parent, &out.reactors, &out.xdict))
+        return false;
+    if (control) {
+        if (static_cast<std::uint64_t>(count)
+                > minimumHandleCountBudgetWithin(handles, handleEnd)
+            || !DRW::reserve(out.records, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            dwgHandle record;
+            if (!readBoundedObjectHandle(*handles, handle, false, record, handleEnd))
+                return false;
+            out.records.push_back(record.ref);
+        }
+    }
+    return buf->isGood() && strings->isGood() && handles->isGood();
+}
+
+} // namespace
+
+bool DRW_VxControl::parseDwg(DRW::Version version, dwgBuffer* buf,
+                              std::uint32_t bs) {
     reset();
+    if (buf == nullptr)
+        return false;
     const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
+        buf->invalidate();
         reset();
         return false;
     };
     try {
-
-    dwgBuffer stringBuffer = *buf;
-    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *stringBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-    dwgBuffer *bodyStringBuf = version > DRW::AC1018
-        ? &bodyStringBuffer : buf;
-    std::uint32_t bodyEnd = objSize;
-    std::uint32_t stringEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!bodyStringBuffer.getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(&bodyStringBuffer) != stringStartBit
-            || !vxObjectBodyDataEnd(
-                version, &bodyStringBuffer, objSize, bodyEnd))
+        dwgBuffer stringBuffer = *buf;
+        dwgBuffer* strings = version > DRW::AC1018 ? &stringBuffer : buf;
+        if (!DRW_TableEntry::parseDwg(version, buf, strings, bs))
             return fail();
-        stringEnd = static_cast<std::uint32_t>(stringEndBit);
-    }
-
-    std::int32_t parsedClassVersion = 0;
-    std::int32_t parsedFlags = 0;
-    std::int32_t parsedRecordCount = 0;
-    if (version > DRW::AC1018
-        && (!readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                   parsedClassVersion)
-            || !readBitLongWithinBody(bodyBuf, version, bodyEnd, parsedFlags)
-            || !readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                      parsedRecordCount)))
-        return fail();
-    if (!bodyBuf->isGood() || !bodyStringBuf->isGood()
-        || parsedClassVersion < 0 || parsedFlags < 0 || parsedRecordCount < 0
-        || static_cast<std::uint32_t>(parsedRecordCount)
-               > dwgSafety::MaxReactorCount)
-        return fail();
-    if (!objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-
-    const std::uint64_t rawStartBit = currentObjectDwgBit(bodyBuf);
-    std::vector<std::uint8_t> parsedRawData;
-    const bool hasBoundedBody = version > DRW::AC1018 && objSize != 0;
-    const bool hasOpaqueBodyTail = hasBoundedBody
-        && hasOpaqueVxBodyTail(rawStartBit, bodyEnd);
-    if (hasOpaqueBodyTail
-        && !captureRawBits(bodyBuf, rawStartBit, bodyEnd, parsedRawData))
-        return fail();
-
-    dwgBuffer handleBuffer = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!getDwgHandleEndBit(version, *handleBuf, handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, handleBuf, objSize,
-                           /*includeLegacyObjectSize=*/true);
-
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle,
-                                    &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    if (static_cast<std::uint64_t>(parsedRecordCount)
-            > minimumHandleCountBudgetWithin(handleBuf, handleEndBit))
-        return fail();
-
-    std::vector<std::uint32_t> parsedRecordHandles;
-    if (!DRW::reserve(parsedRecordHandles, parsedRecordCount))
-        return fail();
-    for (std::int32_t i = 0; i < parsedRecordCount; ++i) {
-        dwgHandle recordHandle;
-        if (!readBoundedObjectHandle(*handleBuf, handle, false, recordHandle,
-                                     handleEndBit))
+        VxBody parsed;
+        const auto common = [this, version](dwgBuffer* handles, std::uint32_t* parent,
+                                            std::vector<std::uint32_t>* reactors,
+                                            std::uint32_t* xdict) {
+            return readDwgObjectCommonHandles(version, handles, parent, reactors, xdict);
+        };
+        if (!readVxBody(version, buf, strings, objSize, handle, handleStreamBitSize,
+                        true,
+                        common, parsed))
             return fail();
-        parsedRecordHandles.push_back(recordHandle.ref);
-    }
-
-    if (!buf->isGood() || !stringBuf->isGood() || !handleBuf->isGood())
-        return fail();
-
-    classVersion = static_cast<std::uint32_t>(parsedClassVersion);
-    flags = static_cast<std::uint32_t>(parsedFlags);
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    recordHandles = std::move(parsedRecordHandles);
-    if (hasOpaqueBodyTail) {
-        m_rawData = std::move(parsedRawData);
-        m_rawDataBitSize = static_cast<std::uint32_t>(bodyEnd - rawStartBit);
-        m_rawDataValid = true;
-        m_rawDataVersion = version;
-    }
-    return true;
+        classVersion = static_cast<std::uint32_t>(parsed.classVersion);
+        flags = static_cast<std::uint32_t>(parsed.flags);
+        parentHandle = parsed.parent;
+        reactorHandles = std::move(parsed.reactors);
+        xDictHandle = parsed.xdict;
+    recordHandles = std::move(parsed.records);
+        if (parsed.hasRaw) {
+            m_rawData = std::move(parsed.raw);
+            m_rawDataBitSize = parsed.rawBits;
+            m_rawDataValid = true;
+            m_rawDataVersion = version;
+        }
+        return true;
     } catch (...) {
         return fail();
     }
@@ -1411,107 +1414,44 @@ bool DRW_VxControl::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-bool DRW_VxTableRecord::parseDwg(DRW::Version version, dwgBuffer *buf,
-                                 std::uint32_t bs) {
-    if (buf == nullptr) {
-        reset();
-        return false;
-    }
-
+bool DRW_VxTableRecord::parseDwg(DRW::Version version, dwgBuffer* buf,
+                              std::uint32_t bs) {
     reset();
+    if (buf == nullptr)
+        return false;
     const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
+        buf->invalidate();
         reset();
         return false;
     };
     try {
-
-    dwgBuffer stringBuffer = *buf;
-    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *stringBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-    dwgBuffer *bodyStringBuf = version > DRW::AC1018
-        ? &bodyStringBuffer : buf;
-    std::uint32_t bodyEnd = objSize;
-    std::uint32_t stringEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!bodyStringBuffer.getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(&bodyStringBuffer) != stringStartBit
-            || !vxObjectBodyDataEnd(
-                version, &bodyStringBuffer, objSize, bodyEnd))
+        dwgBuffer stringBuffer = *buf;
+        dwgBuffer* strings = version > DRW::AC1018 ? &stringBuffer : buf;
+        if (!DRW_TableEntry::parseDwg(version, buf, strings, bs))
             return fail();
-        stringEnd = static_cast<std::uint32_t>(stringEndBit);
-    }
-
-    std::int32_t parsedClassVersion = 0;
-    std::int32_t parsedFlags = 0;
-    UTF8STRING parsedName;
-    if (version > DRW::AC1018) {
-        if (!readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                   parsedClassVersion)
-            || !readBitLongWithinBody(bodyBuf, version, bodyEnd, parsedFlags))
+        VxBody parsed;
+        const auto common = [this, version](dwgBuffer* handles, std::uint32_t* parent,
+                                            std::vector<std::uint32_t>* reactors,
+                                            std::uint32_t* xdict) {
+            return readDwgObjectCommonHandles(version, handles, parent, reactors, xdict);
+        };
+        if (!readVxBody(version, buf, strings, objSize, handle, handleStreamBitSize,
+                        false,
+                        common, parsed))
             return fail();
-        if (!readVariableTextWithinBounds(bodyBuf, bodyStringBuf, version,
-                                          bodyEnd, stringEnd, parsedName))
-            return fail();
-    }
-    if (!bodyBuf->isGood() || !bodyStringBuf->isGood()
-        || parsedClassVersion < 0 || parsedFlags < 0
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-
-    const std::uint64_t rawStartBit = currentObjectDwgBit(bodyBuf);
-    std::vector<std::uint8_t> parsedRawData;
-    const bool hasBoundedBody = version > DRW::AC1018 && objSize != 0;
-    const bool hasOpaqueBodyTail = hasBoundedBody
-        && hasOpaqueVxBodyTail(rawStartBit, bodyEnd);
-    if (hasOpaqueBodyTail
-        && !captureRawBits(bodyBuf, rawStartBit, bodyEnd, parsedRawData))
-        return fail();
-
-    dwgBuffer handleBuffer = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!getDwgHandleEndBit(version, *handleBuf, handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, handleBuf, objSize,
-                           /*includeLegacyObjectSize=*/true);
-
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle,
-                                    &parsedReactors, &parsedXDictHandle))
-        return fail();
-    if (!buf->isGood() || !stringBuf->isGood() || !handleBuf->isGood())
-        return fail();
-
-    name = std::move(parsedName);
-    classVersion = static_cast<std::uint32_t>(parsedClassVersion);
-    flags = static_cast<std::uint32_t>(parsedFlags);
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    if (hasOpaqueBodyTail) {
-        m_rawData = std::move(parsedRawData);
-        m_rawDataBitSize = static_cast<std::uint32_t>(bodyEnd - rawStartBit);
-        m_rawDataValid = true;
-        m_rawDataVersion = version;
-    }
-    return true;
+        classVersion = static_cast<std::uint32_t>(parsed.classVersion);
+        flags = static_cast<std::uint32_t>(parsed.flags);
+        parentHandle = parsed.parent;
+        reactorHandles = std::move(parsed.reactors);
+        xDictHandle = parsed.xdict;
+    name = std::move(parsed.name);
+        if (parsed.hasRaw) {
+            m_rawData = std::move(parsed.raw);
+            m_rawDataBitSize = parsed.rawBits;
+            m_rawDataValid = true;
+            m_rawDataVersion = version;
+        }
+        return true;
     } catch (...) {
         return fail();
     }
