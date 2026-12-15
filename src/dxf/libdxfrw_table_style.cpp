@@ -14,6 +14,7 @@
 
 #include "libdxfrw.h"
 #include "libdxfrw_detail.h"
+#include "intern/dxftablestylevalidation.h"
 #include "intern/dxfwriter.h"
 #include "intern/dxfcode.h"
 #include "intern/drw_dbg.h"
@@ -107,20 +108,8 @@ bool dxfRW::writeTableStyle(
             return scalarColorIsDxfRepresentable(
                 format.m_contentColor, format.m_contentColorCmc);
         };
-    const auto validValueDataType = [](int value) {
-        switch (value) {
-        case 0: case 1: case 2: case 4: case 8: case 16:
-        case 32: case 64: case 128: case 256: case 512:
-            return true;
-        default:
-            return false;
-        }
-    };
-    const auto validValueUnitType = [](int value) {
-        return value == 0 || value == 1 || value == 2
-            || value == 4 || value == 8 || value == 0x10
-            || value == 0x20 || value == 0x10000;
-    };
+    const auto validValueDataType = drw_detail::validTableStyleValueDataType;
+    const auto validValueUnitType = drw_detail::validTableStyleValueUnitType;
     const auto validR24ValueUnitType = [](int value) {
         return value == 0 || value == 1 || value == 2
             || value == 4 || value == 8;
@@ -134,15 +123,7 @@ bool dxfRW::writeTableStyle(
     const auto validR24StyleOverrides = [](std::uint32_t value) {
         return (value & ~std::uint32_t{0x7FFFFu}) == 0u;
     };
-    const auto validR24LineWeight = [](int value) {
-        static constexpr std::array<int, 27> lineWeights{{
-            -3, -2, -1, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40,
-            50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200,
-            211
-        }};
-        return std::find(lineWeights.begin(), lineWeights.end(), value)
-            != lineWeights.end();
-    };
+    const auto validR24LineWeight = drw_detail::validTableStyleLineWeight;
     const auto validR24ContentOverrides = [](
             const DRW_TableStyleContentFormat& format) {
         return (format.m_propertyOverrideFlags
@@ -717,35 +698,10 @@ bool dxfRW::writeCellStyleMap(DRW_CellStyleMap *ent) {
         return value.size() <= 1024u * 1024u
             && isSafeDxfRecordText(value);
     };
-    const auto colorIsDefault = [](
-            const DRW_TableStyleCmcColor& color) {
-        return color.m_rgb == -1 && color.m_name.empty()
-            && color.m_bookName.empty() && color.m_method == 0u
-            && color.m_flags == 0u && color.m_reservedIndex == 0u;
-    };
-    const auto validDataType = [](int value) {
-        switch (value) {
-        case 0: case 1: case 2: case 4: case 8: case 16:
-        case 32: case 64: case 128: case 256: case 512:
-            return true;
-        default:
-            return false;
-        }
-    };
-    const auto validUnitType = [](int value) {
-        return value == 0 || value == 1 || value == 2 || value == 4
-            || value == 8 || value == 0x10 || value == 0x20
-            || value == 0x10000;
-    };
-    const auto validLineWeight = [](int value) {
-        static constexpr std::array<int, 27> lineWeights{{
-            -3, -2, -1, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40,
-            50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200,
-            211
-        }};
-        return std::find(lineWeights.begin(), lineWeights.end(), value)
-            != lineWeights.end();
-    };
+    const auto colorIsDefault = drw_detail::tableStyleCmcIsDefault;
+    const auto validDataType = drw_detail::validTableStyleValueDataType;
+    const auto validUnitType = drw_detail::validTableStyleValueUnitType;
+    const auto validLineWeight = drw_detail::validTableStyleLineWeight;
     const auto resolve = [this](std::uint32_t source,
                                 std::uint32_t& emitted) {
         // NoHandle is represented by zero in this API. Optional text-style
@@ -788,18 +744,7 @@ bool dxfRW::writeCellStyleMap(DRW_CellStyleMap *ent) {
                 && style.m_backgroundColor == 0
                 && colorIsDefault(style.m_backgroundColorCmc)
                 && style.m_contentLayout == 0u
-                && format.m_propertyOverrideFlags == 0u
-                && format.m_propertyFlags == 0u
-                && format.m_valueDataType == 0
-                && format.m_valueUnitType == 0
-                && format.m_valueFormatString.empty()
-                && format.m_rotation == 0.0
-                && format.m_blockScale == 1.0
-                && format.m_cellAlignment == 0
-                && format.m_contentColor == 0
-                && colorIsDefault(format.m_contentColorCmc)
-                && format.m_textStyleHandle == 0u
-                && format.m_textHeight == 0.0
+                && drw_detail::tableStyleContentFormatIsDefault(format)
                 && style.m_marginOverrideFlags == 0
                 && style.m_verticalMargin == 0.0
                 && style.m_horizontalMargin == 0.0

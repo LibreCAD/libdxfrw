@@ -543,6 +543,7 @@ EXTRA_DIST = \
     src/intern/dxftablecapacity.h \
     src/intern/dxftablecontent.h \
     src/intern/dxftablereferences.h \
+    src/intern/dxftablestylevalidation.h \
     src/intern/dxftransparency.h \
     src/intern/dxfvalue.h \
     src/intern/dxfviewucs.h \

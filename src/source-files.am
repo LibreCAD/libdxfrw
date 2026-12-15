@@ -259,6 +259,7 @@ dist_noinst_HEADERS = \
     intern/dxftable.h \
     intern/dxftablecapacity.h \
     intern/dxftablecontent.h \
+    intern/dxftablestylevalidation.h \
     intern/dxftablereferences.h \
     intern/dxftransparency.h \
     intern/dxfvalue.h \

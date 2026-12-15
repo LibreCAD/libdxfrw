@@ -234,6 +234,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxftable.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxftablecapacity.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxftablecontent.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxftablestylevalidation.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxftablereferences.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxftransparency.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfvalue.h"

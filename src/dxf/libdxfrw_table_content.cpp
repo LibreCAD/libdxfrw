@@ -82,6 +82,7 @@
 #define FIRSTHANDLE 48
 
 #include "libdxfrw_detail.h"
+#include "intern/dxftablestylevalidation.h"
 
 
 
@@ -110,40 +111,11 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
     };
     std::size_t plainContentTextBytes = 0u;
     std::size_t contentFormatTextBytes = 0u;
-    const auto cmcIsDefault = [](const DRW_TableStyleCmcColor& color) {
-        return color.m_rgb == -1 && color.m_name.empty()
-            && color.m_bookName.empty() && color.m_method == 0u
-            && color.m_flags == 0u && color.m_reservedIndex == 0u;
-    };
-    const auto formatIsDefault = [&cmcIsDefault](
-            const DRW_TableStyleContentFormat& format) {
-        return format.m_propertyOverrideFlags == 0u
-            && format.m_propertyFlags == 0u && format.m_valueDataType == 0
-            && format.m_valueUnitType == 0
-            && format.m_valueFormatString.empty()
-            && format.m_rotation == 0.0 && format.m_blockScale == 1.0
-            && format.m_cellAlignment == 0 && format.m_contentColor == 0
-            && cmcIsDefault(format.m_contentColorCmc)
-            && format.m_textStyleHandle == 0u
-            && format.m_textHeight == 0.0;
-    };
+    const auto cmcIsDefault = drw_detail::tableStyleCmcIsDefault;
+    const auto formatIsDefault = drw_detail::tableStyleContentFormatIsDefault;
     const auto contentFormatIsSupported = [&safeText, &contentFormatTextBytes](
             const DRW_TableStyleContentFormat& format) {
         const DRW_TableStyleCmcColor& color = format.m_contentColorCmc;
-        const auto validDataType = [](int value) {
-            switch (value) {
-            case 0: case 1: case 2: case 4: case 8: case 16:
-            case 32: case 64: case 128: case 256: case 512:
-                return true;
-            default:
-                return false;
-            }
-        };
-        const auto validUnitType = [](int value) {
-            return value == 0 || value == 1 || value == 2 || value == 4
-                || value == 8 || value == 0x10 || value == 0x20
-                || value == 0x10000;
-        };
         const bool validColor = format.m_contentColor >= 0
             && format.m_contentColor <= 256 && color.m_rgb >= -1
             && color.m_rgb <= 0xFFFFFF && color.m_name.empty()
@@ -152,8 +124,8 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
         if ((format.m_propertyOverrideFlags & ~std::uint32_t{0x1FFu}) != 0u
             || (format.m_propertyFlags & ~std::uint32_t{0x100u}) != 0u
             || (format.m_propertyFlags & ~format.m_propertyOverrideFlags) != 0u
-            || !validDataType(format.m_valueDataType)
-            || !validUnitType(format.m_valueUnitType)
+            || !drw_detail::validTableStyleValueDataType(format.m_valueDataType)
+            || !drw_detail::validTableStyleValueUnitType(format.m_valueUnitType)
             || format.m_valueFormatString.size() > 1024u * 1024u
             || !safeText(format.m_valueFormatString)
             || format.m_valueFormatString.size()
@@ -246,11 +218,6 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
         const auto isSelectedCellBorder = [this, &cmcIsDefault,
                 &selectedBorderColorIsSupported](
                 const DRW_TableStyleBorder& border) {
-            static constexpr std::array<int, 27> lineWeights{{
-                -3, -2, -1, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40,
-                50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200,
-                211
-            }};
             const std::uint32_t edgeFlags =
                 static_cast<std::uint32_t>(border.m_edgeFlags);
             const bool supportedEdges = edgeFlags != 0u
@@ -290,8 +257,7 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
                         border.m_lineTypeHandle) != 0u
                     : border.m_lineTypeHandle == 0u)
                 && (lineWeightOverride
-                    ? std::find(lineWeights.begin(), lineWeights.end(),
-                                border.m_lineWeight) != lineWeights.end()
+                    ? drw_detail::validTableStyleLineWeight(border.m_lineWeight)
                     : border.m_lineWeight == 0);
         };
         const bool noBorders = style.m_borders.empty();
