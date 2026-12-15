@@ -101,6 +101,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_table_sections.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_handle_write.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_entity_write.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_entity_read_geometry.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_dimension_write.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_dynamic_block.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf/libdxfrw_dynamic_parameters.cpp"

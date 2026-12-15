@@ -87,6 +87,7 @@ libdxfrw_la_SOURCES = \
     dxf/libdxfrw_table_sections.cpp \
     dxf/libdxfrw_handle_write.cpp \
     dxf/libdxfrw_entity_write.cpp \
+    dxf/libdxfrw_entity_read_geometry.cpp \
     dxf/libdxfrw_dimension_write.cpp \
     dxf/libdxfrw_dynamic_block.cpp \
     dxf/libdxfrw_dynamic_parameters.cpp \

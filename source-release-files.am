@@ -362,6 +362,7 @@ EXTRA_DIST = \
     src/dxf/libdxfrw_dynamic_block.cpp \
     src/dxf/libdxfrw_dynamic_grips.cpp \
     src/dxf/libdxfrw_dynamic_parameters.cpp \
+    src/dxf/libdxfrw_entity_read_geometry.cpp \
     src/dxf/libdxfrw_entity_write.cpp \
     src/dxf/libdxfrw_handle_write.cpp \
     src/dxf/libdxfrw_helpers.cpp \
