@@ -30,3 +30,11 @@ At ea61d41de2454514a4055ac494ba51ac357bb636, the same pinned Release
 configuration passed 1,494/1,494 tests in 271.46 seconds. All 28 committed
 golden cells also matched. This includes the table section split and header
 time and dimension projections. The private fixture dependency remains open.
+
+## Distributable source controls
+
+At 0de8383ef, the default source tests generate an AC1024 document with
+dictionary, sort table, block preview and layer control evidence. The
+original producer tests are separately registered when the pinned
+directory is configured. All six generated/setup and five producer
+checks passed. The clean default full suite is running.
