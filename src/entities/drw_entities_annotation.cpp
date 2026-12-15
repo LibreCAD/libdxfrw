@@ -1032,136 +1032,198 @@ bool DRW_Insert::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     return true;
 }
 
-bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
-    auto releaseCellTextOwners = [this](std::vector<DRW_TableCell>& cells,
-                                        std::size_t firstCell) {
-        if (firstCell > cells.size())
-            return false;
-        std::size_t bytes = 0u;
-        for (std::size_t i = firstCell; i < cells.size(); ++i) {
-            const DRW_TableCell& cell = cells[i];
-            const auto addBytes = [&bytes](std::size_t value) {
-                if (value > (std::numeric_limits<std::size_t>::max)() - bytes)
-                    return false;
-                bytes += value;
-                return true;
-            };
-            if (!addBytes(cell.m_dxfRetainedTextStyleBytes))
+bool DRW_Table::releaseDxfCellTextOwners(std::vector<DRW_TableCell>& cells,
+                                         std::size_t firstCell) {
+    if (firstCell > cells.size())
+        return false;
+    std::size_t bytes = 0u;
+    for (std::size_t i = firstCell; i < cells.size(); ++i) {
+        const DRW_TableCell& cell = cells[i];
+        const auto addBytes = [&bytes](std::size_t value) {
+            if (value > (std::numeric_limits<std::size_t>::max)() - bytes)
                 return false;
-            for (const DRW_TableCellAttribute& attribute : cell.m_attributes) {
-                if (!addBytes(attribute.m_dxfRetainedTextBytes))
-                    return false;
-            }
-            for (const DRW_TableCellContent& content : cell.m_contents) {
-                if (!addBytes(content.m_dxfRetainedTextBytes))
-                    return false;
-            }
-        }
-        if (!releaseDxfRetainedStringBytes(bytes))
-            return false;
-        for (std::size_t i = firstCell; i < cells.size(); ++i) {
-            DRW_TableCell& cell = cells[i];
-            cell.m_dxfRetainedTextStyleBytes = 0u;
-            for (DRW_TableCellAttribute& attribute : cell.m_attributes)
-                attribute.m_dxfRetainedTextBytes = 0u;
-            for (DRW_TableCellContent& content : cell.m_contents)
-                content.m_dxfRetainedTextBytes = 0u;
-        }
-        return true;
-    };
-
-    auto clearPartialCells = [this, &releaseCellTextOwners]() {
-        if (m_dxfNextCell == 0u)
+            bytes += value;
             return true;
-        m_dxfUnsupportedData = true;
+        };
+        if (!addBytes(cell.m_dxfRetainedTextStyleBytes))
+            return false;
+        for (const DRW_TableCellAttribute& attribute : cell.m_attributes) {
+            if (!addBytes(attribute.m_dxfRetainedTextBytes))
+                return false;
+        }
+        for (const DRW_TableCellContent& content : cell.m_contents) {
+            if (!addBytes(content.m_dxfRetainedTextBytes))
+                return false;
+        }
+    }
+    if (!releaseDxfRetainedStringBytes(bytes))
+        return false;
+    for (std::size_t i = firstCell; i < cells.size(); ++i) {
+        DRW_TableCell& cell = cells[i];
+        cell.m_dxfRetainedTextStyleBytes = 0u;
+        for (DRW_TableCellAttribute& attribute : cell.m_attributes)
+            attribute.m_dxfRetainedTextBytes = 0u;
+        for (DRW_TableCellContent& content : cell.m_contents)
+            content.m_dxfRetainedTextBytes = 0u;
+    }
+    return true;
+}
+
+bool DRW_Table::clearDxfPartialCells() {
+    if (m_dxfNextCell == 0u)
+        return true;
+    m_dxfUnsupportedData = true;
+    m_semanticContentComplete = false;
+    for (DRW_TableRow& row : m_content.m_rows) {
+        if (!releaseDxfCellTextOwners(row.m_cells, 0u))
+            return false;
+        row.m_cells.clear();
+    }
+    m_dxfNextCell = 0u;
+    m_dxfCurrentCell = -1;
+    return true;
+}
+
+bool DRW_Table::ensureDxfGrid() {
+    const bool rowsKnown = m_dxfRowsExpected >= 0;
+    const bool columnsKnown = m_dxfColumnsExpected >= 0;
+    if (!rowsKnown && !columnsKnown)
+        return true;
+
+    const std::uint32_t rows = rowsKnown
+        ? static_cast<std::uint32_t>(m_dxfRowsExpected) : 0u;
+    const std::uint32_t columns = columnsKnown
+        ? static_cast<std::uint32_t>(m_dxfColumnsExpected) : 0u;
+    if ((rowsKnown && rows > kMaxTableRows)
+        || (columnsKnown && columns > kMaxTableColumns)
+        || (rowsKnown && columnsKnown && columns != 0
+            && rows > kMaxTableCells / columns))
+        return false;
+
+    // Retain dimensions encountered before the corresponding axis count.
+    const auto resizeAxis = [this](auto& axis, bool known, std::uint32_t count,
+                                   std::size_t read) {
+        if (!known || axis.size() == count)
+            return true;
+        if (read > count) {
+            m_dxfUnsupportedData = true;
+            m_semanticContentComplete = false;
+        }
+        return clearDxfPartialCells()
+            && DRW::reserve(axis, static_cast<int>(count))
+            && DRW::resize(axis, static_cast<int>(count));
+    };
+    if (!resizeAxis(m_content.m_rows, rowsKnown, rows, m_dxfRowHeightsRead)
+        || !resizeAxis(m_content.m_columns, columnsKnown, columns, m_dxfColumnWidthsRead))
+        return false;
+
+    if (!rowsKnown || !columnsKnown)
+        return true;
+
+    for (DRW_TableRow& row : m_content.m_rows) {
+        if (row.m_cells.size() > columns
+            && !releaseDxfCellTextOwners(row.m_cells, columns))
+            return false;
+        if (!DRW::reserve(row.m_cells, static_cast<int>(columns))
+            || !DRW::resize(row.m_cells, static_cast<int>(columns)))
+            return false;
+    }
+
+    if (!m_hasSemanticContent)
+        m_semanticContentComplete = !m_dxfUnsupportedData;
+    m_hasSemanticContent = true;
+    return true;
+}
+
+DRW_TableCell* DRW_Table::currentDxfCell() {
+    if (m_dxfCurrentCell < 0 || m_content.m_columns.empty()
+        || m_content.m_rows.empty()) {
+        return nullptr;
+    }
+
+    const std::size_t columns = m_content.m_columns.size();
+    const std::size_t cell = static_cast<std::size_t>(m_dxfCurrentCell);
+    const std::size_t row = cell / columns;
+    const std::size_t column = cell % columns;
+    if (row >= m_content.m_rows.size()
+        || column >= m_content.m_rows[row].m_cells.size()) {
+        return nullptr;
+    }
+    return &m_content.m_rows[row].m_cells[column];
+}
+
+void DRW_Table::markDxfIncomplete() {
+    m_dxfUnsupportedData = true;
+    if (m_hasSemanticContent)
         m_semanticContentComplete = false;
-        for (DRW_TableRow& row : m_content.m_rows) {
-            if (!releaseCellTextOwners(row.m_cells, 0u))
-                return false;
-            row.m_cells.clear();
+}
+
+void DRW_Table::syncDxfMergedRange() {
+    // The selected AC1018 producer uses a grid-level anchor/covered
+    // spelling. Defer its ranges until all cell descriptors are known.
+    if (m_dxfMergeSourceKnown && m_dxfMergeSourceVersion == DRW::AC1018)
+        return;
+    DRW_TableCell *cell = currentDxfCell();
+    if (cell == nullptr)
+        return;
+    const std::size_t columns = m_content.m_columns.size();
+    const std::size_t index = static_cast<std::size_t>(m_dxfCurrentCell);
+    const int row = static_cast<int>(index / columns);
+    const int column = static_cast<int>(index % columns);
+    const auto existing = std::find_if(m_content.m_mergedRanges.begin(),
+        m_content.m_mergedRanges.end(), [row, column](const DRW_TableMergedRange& range) {
+            return range.m_topRow == row && range.m_leftColumn == column;
+        });
+    if (!cell->m_isMerged) {
+        if (existing != m_content.m_mergedRanges.end())
+            m_content.m_mergedRanges.erase(existing);
+        return;
+    }
+    // Group 173 normally precedes 175/176, so missing spans here are
+    // pending values rather than an incomplete record.
+    if (cell->m_mergedWidth <= 0 || cell->m_mergedHeight <= 0)
+        return;
+    const int bottom = row + cell->m_mergedHeight - 1;
+    const int right = column + cell->m_mergedWidth - 1;
+    if (bottom >= static_cast<int>(m_content.m_rows.size())
+        || right >= static_cast<int>(columns)) {
+        markDxfIncomplete();
+        return;
+    }
+    for (const DRW_TableMergedRange& other : m_content.m_mergedRanges) {
+        if (other.m_topRow == row && other.m_leftColumn == column)
+            continue;
+        if (row <= other.m_bottomRow && bottom >= other.m_topRow
+            && column <= other.m_rightColumn && right >= other.m_leftColumn) {
+            markDxfIncomplete();
+            return;
         }
-        m_dxfNextCell = 0u;
-        m_dxfCurrentCell = -1;
-        return true;
-    };
-    auto ensureGrid = [this, &releaseCellTextOwners, &clearPartialCells]() {
-        const bool rowsKnown = m_dxfRowsExpected >= 0;
-        const bool columnsKnown = m_dxfColumnsExpected >= 0;
-        if (!rowsKnown && !columnsKnown)
-            return true;
-
-        const std::uint32_t rows = rowsKnown
-            ? static_cast<std::uint32_t>(m_dxfRowsExpected) : 0u;
-        const std::uint32_t columns = columnsKnown
-            ? static_cast<std::uint32_t>(m_dxfColumnsExpected) : 0u;
-        if ((rowsKnown && rows > kMaxTableRows)
-            || (columnsKnown && columns > kMaxTableColumns)
-            || (rowsKnown && columnsKnown && columns != 0
-                && rows > kMaxTableCells / columns))
-            return false;
-
-        // Size the known axes independently. This retains row heights and
-        // column widths that precede the corresponding dimension records.
-        if (rowsKnown && m_content.m_rows.size() != rows) {
-            if (m_dxfRowHeightsRead > rows) {
-                m_dxfUnsupportedData = true;
-                m_semanticContentComplete = false;
-            }
-            if (!clearPartialCells())
-                return false;
-            if (!DRW::reserve(m_content.m_rows, static_cast<int>(rows))
-                || !DRW::resize(m_content.m_rows, static_cast<int>(rows)))
-                return false;
+    }
+    DRW_TableMergedRange range;
+    range.m_topRow = row;
+    range.m_leftColumn = column;
+    range.m_bottomRow = bottom;
+    range.m_rightColumn = right;
+    if (existing == m_content.m_mergedRanges.end()) {
+        if (m_content.m_mergedRanges.size() >= kMaxTableItems) {
+            markDxfIncomplete();
+            return;
         }
-        if (columnsKnown && m_content.m_columns.size() != columns) {
-            if (m_dxfColumnWidthsRead > columns) {
-                m_dxfUnsupportedData = true;
-                m_semanticContentComplete = false;
-            }
-            if (!clearPartialCells())
-                return false;
-            if (!DRW::reserve(m_content.m_columns, static_cast<int>(columns))
-                || !DRW::resize(m_content.m_columns, static_cast<int>(columns)))
-                return false;
-        }
+        m_content.m_mergedRanges.push_back(range);
+    } else {
+        *existing = range;
+    }
+}
 
-        if (!rowsKnown || !columnsKnown)
-            return true;
+bool DRW_Table::allDxfCellsStarted() const noexcept {
+    return m_dxfRowsExpected >= 0 && m_dxfColumnsExpected >= 0
+        && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
+            * static_cast<std::size_t>(m_dxfColumnsExpected);
+}
 
-        for (DRW_TableRow& row : m_content.m_rows) {
-            if (row.m_cells.size() > columns
-                && !releaseCellTextOwners(row.m_cells, columns))
-                return false;
-            if (!DRW::reserve(row.m_cells, static_cast<int>(columns))
-                || !DRW::resize(row.m_cells, static_cast<int>(columns)))
-                return false;
-        }
-
-        if (!m_hasSemanticContent)
-            m_semanticContentComplete = !m_dxfUnsupportedData;
-        m_hasSemanticContent = true;
-        return true;
-    };
-
-    auto currentCell = [this]() -> DRW_TableCell* {
-        if (m_dxfCurrentCell < 0 || m_content.m_columns.empty()
-            || m_content.m_rows.empty()) {
-            return nullptr;
-        }
-
-        const std::size_t columns = m_content.m_columns.size();
-        const std::size_t cell = static_cast<std::size_t>(m_dxfCurrentCell);
-        const std::size_t row = cell / columns;
-        const std::size_t column = cell % columns;
-        if (row >= m_content.m_rows.size()
-            || column >= m_content.m_rows[row].m_cells.size()) {
-            return nullptr;
-        }
-        return &m_content.m_rows[row].m_cells[column];
-    };
-
-    auto currentContent = [&currentCell](int type = 1) -> DRW_TableCellContent* {
-        DRW_TableCell *cell = currentCell();
+bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    auto currentContent = [this](int type = 1) -> DRW_TableCellContent* {
+        DRW_TableCell *cell = currentDxfCell();
         if (cell == nullptr)
             return nullptr;
         if (cell->m_contents.empty() || cell->m_contents.back().m_type != type) {
@@ -1209,70 +1271,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         return false;
     };
 
-    auto markIncomplete = [this]() {
-        m_dxfUnsupportedData = true;
-        if (m_hasSemanticContent)
-            m_semanticContentComplete = false;
-    };
-
-    auto syncMergedRange = [this, &currentCell, &markIncomplete]() {
-        // The selected AC1018 producer uses a grid-level anchor/covered
-        // spelling. Defer its ranges until all cell descriptors are known.
-        if (m_dxfMergeSourceKnown && m_dxfMergeSourceVersion == DRW::AC1018)
-            return;
-        DRW_TableCell *cell = currentCell();
-        if (cell == nullptr)
-            return;
-        const std::size_t columns = m_content.m_columns.size();
-        const std::size_t index = static_cast<std::size_t>(m_dxfCurrentCell);
-        const int row = static_cast<int>(index / columns);
-        const int column = static_cast<int>(index % columns);
-        const auto existing = std::find_if(m_content.m_mergedRanges.begin(),
-            m_content.m_mergedRanges.end(), [row, column](const DRW_TableMergedRange& range) {
-                return range.m_topRow == row && range.m_leftColumn == column;
-            });
-        if (!cell->m_isMerged) {
-            if (existing != m_content.m_mergedRanges.end())
-                m_content.m_mergedRanges.erase(existing);
-            return;
-        }
-        // Group 173 normally precedes 175/176, so missing spans here are
-        // pending values rather than an incomplete record.
-        if (cell->m_mergedWidth <= 0 || cell->m_mergedHeight <= 0)
-            return;
-        const int bottom = row + cell->m_mergedHeight - 1;
-        const int right = column + cell->m_mergedWidth - 1;
-        if (bottom >= static_cast<int>(m_content.m_rows.size())
-            || right >= static_cast<int>(columns)) {
-            markIncomplete();
-            return;
-        }
-        for (const DRW_TableMergedRange& other : m_content.m_mergedRanges) {
-            if (other.m_topRow == row && other.m_leftColumn == column)
-                continue;
-            if (row <= other.m_bottomRow && bottom >= other.m_topRow
-                && column <= other.m_rightColumn && right >= other.m_leftColumn) {
-                markIncomplete();
-                return;
-            }
-        }
-        DRW_TableMergedRange range;
-        range.m_topRow = row;
-        range.m_leftColumn = column;
-        range.m_bottomRow = bottom;
-        range.m_rightColumn = right;
-        if (existing == m_content.m_mergedRanges.end()) {
-            if (m_content.m_mergedRanges.size() >= kMaxTableItems) {
-                markIncomplete();
-                return;
-            }
-            m_content.m_mergedRanges.push_back(range);
-        } else {
-            *existing = range;
-        }
-    };
-
-    if(m_dxfInCellValue&&code==100){markIncomplete();return true;}
+    if(m_dxfInCellValue&&code==100){markDxfIncomplete();return true;}
     if (code == 100) {
         const std::string_view subclass = reader->getStringView();
         if (subclass == "AcDbBlockReference") {
@@ -1289,24 +1288,24 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         return DRW_Insert::parseCode(code, reader);
 
     if(m_dxfInCellValue&&(code==102||code>=1000)) {
-        markIncomplete();return DRW_Entity::parseCode(code,reader);
+        markDxfIncomplete();return DRW_Entity::parseCode(code,reader);
     }
-    if(m_dxfInCellValue&&(code==171||code==301)){markIncomplete();m_dxfInCellValue=false;}
+    if(m_dxfInCellValue&&(code==171||code==301)){markDxfIncomplete();m_dxfInCellValue=false;}
     if(m_dxfInCellValue&&(m_dxfStructuredCellValue||code==93))return parseDxfCellValue(code,reader);
     if(m_dxfStructuredCellValue&&!m_dxfInCellValue&&(code==1||code==2||code==302||code==303)) {
-        markIncomplete();return true;
+        markDxfIncomplete();return true;
     }
     if (m_dxfInCellValue
         && (code == 11 || code == 21 || code == 31 || code == 140
             || code == 310 || code == 330)) {
-        markIncomplete();
+        markDxfIncomplete();
         return true;
     }
 
     if (m_dxfAttributesExpected >= 0
         && m_dxfAttributesRead != m_dxfAttributesExpected
         && code != 300 && code != 331)
-        markIncomplete();
+        markDxfIncomplete();
 
     switch (code) {
     case 342:
@@ -1344,7 +1343,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         break;
     case 90:
         if (m_dxfInCellValue) {
-            if(m_dxfValueFields&ValueType)markIncomplete();
+            if(m_dxfValueFields&ValueType)markDxfIncomplete();
             m_dxfValueFields|=ValueType;
             if (DRW_TableCellContent *content = currentContent())
                 content->m_value.m_dataType = reader->getInt32();
@@ -1368,15 +1367,15 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 return false;
             if (dimension) {
                 expected = value;
-                if (!ensureGrid())
+                if (!ensureDxfGrid())
                     return false;
-            } else if (DRW_TableCell *cell = currentCell()) {
+            } else if (DRW_TableCell *cell = currentDxfCell()) {
                 if (row)
                     cell->m_overrideFlags = static_cast<std::uint32_t>(value);
                 else
                     cell->m_flags = value;
             } else {
-                markIncomplete();
+                markDxfIncomplete();
             }
         }
         break;
@@ -1391,7 +1390,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 if (DRW_TableCellContent *content = currentContent())
                     content->m_value.m_formatFlags = value;
                 else
-                    markIncomplete();
+                    markDxfIncomplete();
             } else {
                 m_tableOverrideFlags = static_cast<std::uint32_t>(value);
             }
@@ -1408,7 +1407,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 if (DRW_TableCellContent *content = currentContent())
                     content->m_value.m_unitType = value;
                 else
-                    markIncomplete();
+                    markDxfIncomplete();
             } else {
                 m_borderColorOverrideFlags = static_cast<std::uint32_t>(value);
                 // Border-color row overrides have no lossless representation
@@ -1416,7 +1415,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 // diagnostics and refuse semantic completeness until its
                 // selected group-63..69 values can be mapped without loss.
                 if (m_borderColorOverrideFlags != 0u)
-                    markIncomplete();
+                    markDxfIncomplete();
             }
         }
         break;
@@ -1440,34 +1439,34 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         int value = 0;
         if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
             return false;
-        if (DRW_TableCell *cell = currentCell())
+        if (DRW_TableCell *cell = currentDxfCell())
             cell->m_edgeFlags = value;
         else
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 173: {
         bool value = false;
         if (!readDxfBool(reader, value))
             return false;
-        if (DRW_TableCell *cell = currentCell()) {
+        if (DRW_TableCell *cell = currentDxfCell()) {
             if ((m_dxfMergeCurrentFields & 1u) != 0u)
                 m_dxfMergeFieldsInvalid = true;
             m_dxfMergeCurrentFields |= 1u;
             cell->m_isMerged = value;
         } else
-            markIncomplete();
-        syncMergedRange();
+            markDxfIncomplete();
+        syncDxfMergedRange();
         break;
     }
     case 174: {
         bool value = false;
         if (!readDxfBool(reader, value))
             return false;
-        if (DRW_TableCell *cell = currentCell())
+        if (DRW_TableCell *cell = currentDxfCell())
             cell->m_autoFit = value;
         else
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 175:
@@ -1475,7 +1474,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         int value = 0;
         if (!readDxfIntInRange(reader, 0, static_cast<int>(kMaxTableColumns), value))
             return false;
-        if (DRW_TableCell *cell = currentCell()) {
+        if (DRW_TableCell *cell = currentDxfCell()) {
             const unsigned bit = code == 175 ? 2u : 4u;
             if ((m_dxfMergeCurrentFields & bit) != 0u)
                 m_dxfMergeFieldsInvalid = true;
@@ -1484,9 +1483,9 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 cell->m_mergedWidth = value;
             else
                 cell->m_mergedHeight = value;
-            syncMergedRange();
+            syncDxfMergedRange();
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -1494,14 +1493,14 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         int value = 0;
         if (!readDxfIntInRange(reader, 0, 0xFF, value))
             return false;
-        if (DRW_TableCell *cell = currentCell())
+        if (DRW_TableCell *cell = currentDxfCell())
             cell->m_virtualEdgeFlags = value;
         else
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 141:
-        if (!ensureGrid())
+        if (!ensureDxfGrid())
             return false;
         {
             const double height = reader->getDouble();
@@ -1522,14 +1521,14 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 m_content.m_rows.back().m_height = height;
                 ++m_dxfRowHeightsRead;
             } else {
-                markIncomplete();
+                markDxfIncomplete();
             }
             if (!std::isfinite(height) || height <= 0.0)
-                markIncomplete();
+                markDxfIncomplete();
         }
         break;
     case 142:
-        if (!ensureGrid())
+        if (!ensureDxfGrid())
             return false;
         {
             const double width = reader->getDouble();
@@ -1550,18 +1549,18 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 m_content.m_columns.back().m_width = width;
                 ++m_dxfColumnWidthsRead;
             } else {
-                markIncomplete();
+                markDxfIncomplete();
             }
             if (!std::isfinite(width) || width <= 0.0)
-                markIncomplete();
+                markDxfIncomplete();
         }
         break;
     case 145:
-        if (DRW_TableCell *cell = currentCell())
+        if (DRW_TableCell *cell = currentDxfCell())
             cell->m_rotation = reader->getDouble();
         else {
             reader->getDouble();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     case 171:
@@ -1583,23 +1582,23 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                    || m_dxfMergeSourceVersion != reader->getSourceVersion()) {
             m_dxfMergeFieldsInvalid = true;
         }
-        if (!ensureGrid())
+        if (!ensureDxfGrid())
             return false;
         if (m_dxfAttributesExpected >= 0
             && m_dxfAttributesRead != m_dxfAttributesExpected)
-            markIncomplete();
+            markDxfIncomplete();
         if (!m_content.m_rows.empty() && !m_content.m_columns.empty()
             && m_dxfNextCell < m_content.m_rows.size() * m_content.m_columns.size()) {
             m_dxfCurrentCell = static_cast<int>(m_dxfNextCell++);
             int value = 0;
             if (!readDxfIntInRange(reader, 0, 0xFFFF, value))
                 return false;
-            if (DRW_TableCell *cell = currentCell()) {
+            if (DRW_TableCell *cell = currentDxfCell()) {
                 cell->m_type = value;
                 if (value == 1)
                     currentContent();
                 else if (value != 2)
-                    markIncomplete();
+                    markDxfIncomplete();
             }
         } else {
             m_dxfCurrentCell = -1;
@@ -1608,7 +1607,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 // An excess cell descriptor invalidates the selected grid,
                 // even when no later cell field forces a parse failure.
                 m_dxfMergeFieldsInvalid = true;
-                markIncomplete();
+                markDxfIncomplete();
             }
         }
         m_dxfInCellValue = false;
@@ -1620,8 +1619,8 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         m_dxfInCellValue = reader->getStringView() == "CELL_VALUE";
         m_dxfStructuredCellValue=false;m_dxfValueFields=0u;
         if (m_dxfInCellValue) {
-            auto* cell=currentCell();
-            if(!cell){markIncomplete();m_dxfInCellValue=false;break;}
+            auto* cell=currentDxfCell();
+            if(!cell){markDxfIncomplete();m_dxfInCellValue=false;break;}
             // Wait for93 before selecting structured Value semantics. Legacy
             // FIELD/block preludes still create their own text slot on use.
             if(cell->m_contents.empty())currentContent();
@@ -1638,11 +1637,11 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                     return false;
             }
         else
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 300:
-        if (DRW_TableCell *cell = currentCell()) {
+        if (DRW_TableCell *cell = currentDxfCell()) {
             if (!cell->m_attributes.empty()) {
                 DRW_TableCellAttribute& attribute = cell->m_attributes.back();
                 if (!replaceDxfRetainedStringField(
@@ -1651,15 +1650,15 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                     return false;
             } else {
                 reader->getUtf8String();
-                markIncomplete();
+                markDxfIncomplete();
             }
         } else {
             reader->getUtf8String();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     case 340:
-        if (DRW_TableCell *cell = currentCell()) {
+        if (DRW_TableCell *cell = currentDxfCell()) {
             cell->m_blockHandle = static_cast<std::uint32_t>(reader->getHandleString());
             cell->m_type = 2;
             DRW_TableCellContent *content = currentContent(4);
@@ -1667,11 +1666,11 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 content->m_handle = cell->m_blockHandle;
         } else {
             reader->getHandleString();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     case 344:
-        if (currentCell() != nullptr) {
+        if (currentDxfCell() != nullptr) {
             DRW_TableCellContent *content = currentContent();
             if (content != nullptr) {
                 content->m_type = 2;
@@ -1682,19 +1681,19 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 m_content.m_fieldHandles.push_back(content->m_handle);
             } else {
                 reader->getHandleString();
-                markIncomplete();
+                markDxfIncomplete();
             }
         } else {
             reader->getHandleString();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     case 144:
-        if (DRW_TableCell *cell = currentCell())
+        if (DRW_TableCell *cell = currentDxfCell())
             cell->m_blockScale = reader->getDouble();
         else {
             reader->getDouble();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     case 179: {
@@ -1702,10 +1701,10 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         if (!readDxfIntInRange(reader, 0,
                                static_cast<int>(kMaxTableCellAttributes), value))
             return false;
-        if (DRW_TableCell *cell = currentCell()) {
+        if (DRW_TableCell *cell = currentDxfCell()) {
             if (cell->m_contents.empty()) {
                 m_dxfAttributesContentIndex = -1;
-                markIncomplete();
+                markDxfIncomplete();
             } else {
                 m_dxfAttributesContentIndex = static_cast<int>(
                     cell->m_contents.size() - 1u);
@@ -1719,16 +1718,16 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             m_dxfAttributesExpected = value;
             m_dxfAttributesRead = 0;
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
     case 331:
-        if (DRW_TableCell *cell = currentCell()) {
+        if (DRW_TableCell *cell = currentDxfCell()) {
             if (m_dxfAttributesExpected >= 0
                 && m_dxfAttributesRead >= m_dxfAttributesExpected) {
                 reader->getHandleString();
-                markIncomplete();
+                markDxfIncomplete();
             } else {
                 if (cell->m_attributes.size() >= kMaxTableCellAttributes)
                     return false;
@@ -1736,7 +1735,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 attribute.m_attdefHandle = static_cast<std::uint32_t>(reader->getHandleString());
                 attribute.m_index = m_dxfAttributesRead++;
                 if (m_dxfAttributesContentIndex < 0) {
-                    markIncomplete();
+                    markDxfIncomplete();
                     attribute.m_contentIndex =
                         std::numeric_limits<std::uint32_t>::max();
                 } else {
@@ -1747,7 +1746,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             }
         } else {
             reader->getHandleString();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     case 7:
@@ -1764,11 +1763,8 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 ++expected;
             }
         }
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
-        DRW_TableCell *cell = currentCell();
+        const bool allCellsStarted = allDxfCellsStarted();
+        DRW_TableCell *cell = currentDxfCell();
         const bool cellStyleSelected = cell != nullptr
             && (cell->m_overrideFlags & 0x00000010u) != 0u
             && !m_dxfCurrentCellTextStyleRead;
@@ -1780,7 +1776,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         if (tableStyleField) {
             if (m_dxfTableRowTextStylesRead >= expected
                 || name.empty() || name.size() > 255u) {
-                markIncomplete();
+                markDxfIncomplete();
             } else {
                 m_tableRowTextStyleNames[slot] = std::move(name);
             }
@@ -1792,7 +1788,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 return false;
             m_dxfCurrentCellTextStyleRead = true;
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -1810,11 +1806,8 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 ++expected;
             }
         }
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
-        DRW_TableCell *cell = currentCell();
+        const bool allCellsStarted = allDxfCellsStarted();
+        DRW_TableCell *cell = currentDxfCell();
         const bool cellHeightSelected = cell != nullptr
             && (cell->m_overrideFlags & 0x00000020u) != 0u
             && !m_dxfCurrentCellTextHeightRead;
@@ -1826,7 +1819,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         if (tableHeightField) {
             if (m_dxfTableRowTextHeightsRead >= expected
                 || !std::isfinite(value)) {
-                markIncomplete();
+                markDxfIncomplete();
             } else {
                 m_tableRowHeightOverrides[slot] = value;
             }
@@ -1835,7 +1828,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             cell->m_textHeight = value;
             m_dxfCurrentCellTextHeightRead = true;
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -1852,11 +1845,8 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 ++expected;
             }
         }
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
-        DRW_TableCell *cell = currentCell();
+        const bool allCellsStarted = allDxfCellsStarted();
+        DRW_TableCell *cell = currentDxfCell();
         const bool hasCellAlignmentOverride = cell != nullptr
             && (cell->m_overrideFlags & 0x00000001u) != 0u
             && !m_dxfCurrentCellAlignmentRead;
@@ -1868,12 +1858,12 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         const int alignment = reader->getInt32();
         if (tableAlignmentField) {
             if (!hasTableAlignmentOverride) {
-                markIncomplete();
+                markDxfIncomplete();
             } else if (alignment < 1 || alignment > 9) {
                 // ODA §20.4.96.1 uses the same nine-position alignment values
                 // as TABLE cell overrides. Preserve tolerant import while
                 // refusing invalid enums for output.
-                markIncomplete();
+                markDxfIncomplete();
                 ++m_dxfTableAlignmentOverridesRead;
             } else {
                 m_tableRowAlignmentOverrides[slot] = alignment;
@@ -1884,9 +1874,9 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             if (hasCellAlignmentOverride)
                 m_dxfCurrentCellAlignmentRead = true;
             else if (allCellsStarted && expected != 0u)
-                markIncomplete();
+                markDxfIncomplete();
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -1898,10 +1888,10 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         if (!readDxfIntInRange(reader, std::numeric_limits<std::int16_t>::min(),
                                std::numeric_limits<std::uint16_t>::max(), value))
             return false;
-        if (DRW_TableCell *cell = currentCell())
+        if (DRW_TableCell *cell = currentDxfCell())
             cell->m_overrideFlags = static_cast<std::uint16_t>(value);
         else
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 63:
@@ -1924,11 +1914,8 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 ++expected;
             }
         }
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
-        DRW_TableCell *cell = currentCell();
+        const bool allCellsStarted = allDxfCellsStarted();
+        DRW_TableCell *cell = currentDxfCell();
         const unsigned cellFlag = textColor ? 0x00000008u : 0x00000004u;
         const bool hasCellOverride = cell != nullptr
             && (cell->m_overrideFlags & cellFlag) != 0u
@@ -1941,9 +1928,9 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         const int color = reader->getInt32();
         if (tableField) {
             if (!hasTableOverride) {
-                markIncomplete();
+                markDxfIncomplete();
             } else if (color < 0 || color > 256) {
-                markIncomplete();
+                markDxfIncomplete();
                 ++readCount;
             } else {
                 DRW_DwgCmColor cmc;
@@ -1965,9 +1952,9 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             if (hasCellOverride)
                 m_dxfCurrentCellOverridesRead |= cellFlag;
             else if (allCellsStarted && hasTableOverride)
-                markIncomplete();
+                markDxfIncomplete();
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -1978,14 +1965,14 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         // not define a row-style true-color companion. Do not pair a generic
         // entity group 420 with retained row CMC values by guesswork.
         if ((m_tableOverrideFlags & 0x000038E0u) != 0u)
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 430: {
         const UTF8STRING colorName = reader->getUtf8String();
         (void)colorName;
         if ((m_tableOverrideFlags & 0x000038E0u) != 0u)
-            markIncomplete();
+            markDxfIncomplete();
         break;
     }
     case 69:
@@ -1995,11 +1982,11 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         static const int codes[] = {69, 65, 66, 68};
         const auto found = std::find(std::begin(codes), std::end(codes), code);
         const std::size_t borderIndex = static_cast<std::size_t>(found - std::begin(codes));
-        if (!m_dxfTablePropertiesStarted && currentCell() != nullptr)
-            currentCell()->m_borders[borderIndex].m_colorRgb = reader->getInt32();
+        if (!m_dxfTablePropertiesStarted && currentDxfCell() != nullptr)
+            currentDxfCell()->m_borders[borderIndex].m_colorRgb = reader->getInt32();
         else {
             reader->getInt32();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -2010,10 +1997,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 276:
     case 278: {
         static const int codes[] = {279, 275, 276, 278};
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
+        const bool allCellsStarted = allDxfCellsStarted();
         const std::size_t edge = static_cast<std::size_t>(code - 274);
         std::size_t expected = 0u;
         std::size_t slot = 0u;
@@ -2032,25 +2016,25 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             const int wireValue = reader->getInt32();
             if (wireValue < -32768 || wireValue > 32767
                 || !isValidTableLineWeight(wireValue)) {
-                markIncomplete();
+                markDxfIncomplete();
                 break;
             }
             m_tableBorderLineweights[slot] = static_cast<std::uint16_t>(wireValue);
             m_hasTableBorderLineweightOverrides[slot] = true;
             ++m_dxfTableBorderLineweightReads[edge];
             m_dxfTablePropertiesStarted = true;
-        } else if (!m_dxfTablePropertiesStarted && currentCell() != nullptr
+        } else if (!m_dxfTablePropertiesStarted && currentDxfCell() != nullptr
                    && std::find(std::begin(codes), std::end(codes), code)
                        != std::end(codes)) {
             const auto found = std::find(std::begin(codes), std::end(codes), code);
             const std::size_t borderIndex = static_cast<std::size_t>(found - std::begin(codes));
             const int value = reader->getInt32();
-            currentCell()->m_borders[borderIndex].m_lineWeight = value;
+            currentDxfCell()->m_borders[borderIndex].m_lineWeight = value;
             if (!isValidTableLineWeight(value))
-                markIncomplete();
+                markDxfIncomplete();
         } else {
             reader->getInt32();
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -2060,10 +2044,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 285:
     case 286:
     case 288: {
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
+        const bool allCellsStarted = allDxfCellsStarted();
         const std::size_t edge = static_cast<std::size_t>(code - 284);
         std::size_t expected = 0u;
         std::size_t slot = 0u;
@@ -2086,12 +2067,12 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             m_hasTableBorderVisibilityOverrides[slot] = true;
             ++m_dxfTableBorderVisibilityReads[edge];
             m_dxfTablePropertiesStarted = true;
-        } else if (!m_dxfTablePropertiesStarted && currentCell() != nullptr
+        } else if (!m_dxfTablePropertiesStarted && currentDxfCell() != nullptr
                    && (code == 289 || code == 285 || code == 286 || code == 288)) {
             static const int codes[] = {289, 285, 286, 288};
             const auto found = std::find(std::begin(codes), std::end(codes), code);
             const std::size_t borderIndex = static_cast<std::size_t>(found - std::begin(codes));
-            DRW_TableCell *cell = currentCell();
+            DRW_TableCell *cell = currentDxfCell();
             bool value = false;
             if (!readDxfBool(reader, value))
                 return false;
@@ -2101,7 +2082,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             bool ignored = false;
             if (!readDxfBool(reader, ignored))
                 return false;
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -2118,11 +2099,8 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 ++expected;
             }
         }
-        const bool allCellsStarted = m_dxfRowsExpected >= 0
-            && m_dxfColumnsExpected >= 0
-            && m_dxfNextCell >= static_cast<std::size_t>(m_dxfRowsExpected)
-                * static_cast<std::size_t>(m_dxfColumnsExpected);
-        DRW_TableCell *cell = currentCell();
+        const bool allCellsStarted = allDxfCellsStarted();
+        DRW_TableCell *cell = currentDxfCell();
         constexpr unsigned cellFlag = 0x00000002u;
         const bool hasCellOverride = cell != nullptr
             && (cell->m_overrideFlags & cellFlag) != 0u
@@ -2136,7 +2114,7 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             return false;
         if (tableField) {
             if (!hasTableOverride) {
-                markIncomplete();
+                markDxfIncomplete();
             } else {
                 m_tableRowFillNone[slot] = !value;
                 ++m_dxfTableRowFillNoneRead;
@@ -2146,9 +2124,9 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             if (hasCellOverride)
                 m_dxfCurrentCellOverridesRead |= cellFlag;
             else if (allCellsStarted && hasTableOverride)
-                markIncomplete();
+                markDxfIncomplete();
         } else {
-            markIncomplete();
+            markDxfIncomplete();
         }
         break;
     }
@@ -2169,10 +2147,10 @@ bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             reader->getInt32();
         else
             reader->getUtf8String();
-        markIncomplete();
+        markDxfIncomplete();
         break;
     case 304:
-        if(!m_dxfInCellValue||reader->getStringView()!="ACVALUE_END")markIncomplete();
+        if(!m_dxfInCellValue||reader->getStringView()!="ACVALUE_END")markDxfIncomplete();
         m_dxfInCellValue = false;
         break;
     default:

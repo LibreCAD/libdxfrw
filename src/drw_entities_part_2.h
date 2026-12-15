@@ -249,6 +249,13 @@ private:
     bool m_dxfMergeFieldsInvalid = false;
     bool m_dxfMergeFinalized = false;
 
+    bool releaseDxfCellTextOwners(std::vector<DRW_TableCell>& cells, std::size_t firstCell);
+    bool clearDxfPartialCells();
+    bool ensureDxfGrid();
+    bool allDxfCellsStarted() const noexcept;
+    DRW_TableCell* currentDxfCell();
+    void markDxfIncomplete();
+    void syncDxfMergedRange();
     void finalizeDxfParse() noexcept;
     DRW_TableCellContent* dxfValueContent() noexcept;
     bool parseDxfCellValue(int code, const std::unique_ptr<dxfReader>& reader);
