@@ -433,16 +433,16 @@ endif()
 
 set(LIBDXFRW_AC1024_CLASS_WITNESS_DIR "" CACHE PATH
     "Directory containing pinned local AC1024 class witnesses")
+add_executable(libdxfrw_dwg_class_witness ${CMAKE_CURRENT_SOURCE_DIR}/dwg_class_witness.cpp)
+target_compile_features(libdxfrw_dwg_class_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_class_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_class_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_class_witness PRIVATE dxfrw)
 if(LIBDXFRW_AC1024_CLASS_WITNESS_DIR)
     find_program(LIBDXFRW_CLASS_WITNESS_DWGREAD NAMES dwgread)
     if(NOT LIBDXFRW_CLASS_WITNESS_DWGREAD)
         message(FATAL_ERROR "AC1024 class witnesses require dwgread")
     endif()
-    add_executable(libdxfrw_dwg_class_witness ${CMAKE_CURRENT_SOURCE_DIR}/dwg_class_witness.cpp)
-    target_compile_features(libdxfrw_dwg_class_witness PRIVATE cxx_std_17)
-    target_compile_options(libdxfrw_dwg_class_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
-    target_include_directories(libdxfrw_dwg_class_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(libdxfrw_dwg_class_witness PRIVATE dxfrw)
     libdxfrw_add_test(NAME libdxfrw_dwg_ac1024_class_source_witness
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_class_witness.py
@@ -450,6 +450,14 @@ if(LIBDXFRW_AC1024_CLASS_WITNESS_DIR)
             --dwgread ${LIBDXFRW_CLASS_WITNESS_DWGREAD}
             --dir ${LIBDXFRW_AC1024_CLASS_WITNESS_DIR}
         LABELS "dwg;AC1024;classes;source-witness"
+        TIMEOUT 120)
+    libdxfrw_add_test(NAME libdxfrw_dwg_ac1024_layer_source_witness
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layer_witness.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_class_witness>
+            --dwgread ${LIBDXFRW_CLASS_WITNESS_DWGREAD}
+            --dir ${LIBDXFRW_AC1024_CLASS_WITNESS_DIR}
+        LABELS "dwg;AC1024;layer;source-witness"
         TIMEOUT 120)
 endif()
 

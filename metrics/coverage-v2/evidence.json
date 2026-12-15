@@ -2750,6 +2750,20 @@
   },
   "core:OBJECT:LAYER": {
     "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_layer_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-ac1024-class-witness.md"
+        ],
+        "reason": "Nine pinned local files: all 36 LAYER names, flags, colors, lineweights, plot flags and selected handles match LibreDWG. Other fields, graph closure and native producer qualification remain open."
+      },
       "dxf_read": {
         "state": "partial",
         "depth": 0,
@@ -2784,6 +2798,20 @@
   },
   "oda:20.4.54:LAYER": {
     "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_layer_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-ac1024-class-witness.md"
+        ],
+        "reason": "Nine pinned local files: all 36 LAYER names, flags, colors, lineweights, plot flags and selected handles match LibreDWG. Other fields, graph closure and native producer qualification remain open."
+      },
       "dxf_read": {
         "state": "partial",
         "depth": 0,

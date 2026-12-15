@@ -15,3 +15,8 @@ pins or a missing oracle fail the configured check.
 The local files have no independently established producer provenance. This
 comparison establishes class table agreement for these files only; it does
 not qualify entity decoding, object graph closure or native CAD interoperability.
+
+The companion layer witness compares all 36 LAYER records in the same files
+by handle, including name, flags, indexed or RGB color, plot flag, lineweight,
+owner, xref, linetype, plot style and material references. It uses
+`libdxfrw_dwg_ac1024_layer_source_witness` and the same configuration.

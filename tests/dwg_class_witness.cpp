@@ -4,9 +4,13 @@
 
 #include <iomanip>
 #include <iostream>
+#include <string>
 
 namespace {
 struct ClassCapture final : LC3CompatCheck {
+    explicit ClassCapture(bool layers) : layersOnly(layers) {}
+    bool layersOnly;
+
     static void hex(const std::string& value) {
         std::cout << '\t';
         for (unsigned char byte : value)
@@ -15,6 +19,8 @@ struct ClassCapture final : LC3CompatCheck {
     }
 
     void addDwgClassCoverageReport(const DRW_DwgClassCoverageReport& report) override {
+        if (layersOnly)
+            return;
         std::cout << "status\t" << int(report.m_status) << '\t' << report.m_complete << '\n';
         for (const auto& entry : report.m_entries) {
             std::cout << entry.m_streamOrdinal << '\t' << entry.m_classNumber;
@@ -27,13 +33,27 @@ struct ClassCapture final : LC3CompatCheck {
                       << '\t' << int(entry.m_state) << '\n';
         }
     }
+
+    void addLayer(const DRW_Layer& entry) override {
+        if (!layersOnly)
+            return;
+        std::cout << entry.handle;
+        hex(entry.name);
+        std::cout << '\t' << entry.flags << '\t' << entry.color << '\t' << entry.color24
+                  << '\t' << unsigned(entry.colorDwgMethod()) << '\t' << entry.plotF
+                  << '\t' << int(entry.lWeight) << '\t' << entry.parentHandle
+                  << '\t' << entry.xrefBlockHandle.ref << '\t' << entry.lTypeH.ref
+                  << '\t' << entry.plotStyleHandle.ref << '\t' << entry.materialHandle.ref
+                  << '\n';
+    }
 };
 }
 
 int main(int argc, char** argv) {
-    if (argc != 2)
+    const bool layers = argc == 3 && std::string(argv[1]) == "--layers";
+    if (argc != 2 && !layers)
         return 2;
-    ClassCapture capture;
-    dwgR reader(argv[1]);
+    ClassCapture capture(layers);
+    dwgR reader(argv[layers ? 2 : 1]);
     return reader.read(&capture, false) ? 0 : 1;
 }
