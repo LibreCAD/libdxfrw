@@ -436,6 +436,15 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
       receipt.m_hasSourceLocation = true;
       receipt.m_complete = true;
     };
+    const auto stampClassReceipt = [&](auto& receipt) {
+      normalizeDwgFramePublication(publication);
+      stampReceipt(receipt);
+      receipt.m_encodedType = publication.m_encodedType;
+      receipt.m_resolvedType = publication.m_resolvedType;
+      receipt.m_recordName = publication.m_recordName;
+      receipt.m_className = publication.m_className;
+      receipt.m_classStreamOrdinal = publication.m_classStreamOrdinal;
+    };
     const auto failReceiptPreflight = [this, &obj]() {
       if (m_dwgFrameCoverageStatus !=
           DRW_DwgFrameCoverageStatus::NotAvailable) {
@@ -930,23 +939,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 receipt.m_referenceCode = DRW::DwgHardPointer;
                 receipt.m_targetHandle = e.m_defaultEntryHandle;
                 typedReference = std::move(receipt);
-                normalizeDwgFramePublication(publication);
                 DRW_DwgDictionaryWithDefaultMembership membership;
-                membership.m_version = publication.m_version;
-                membership.m_dictionaryHandle = publication.m_handle;
-                membership.m_sourceOffset = publication.m_sourceOffset;
-                membership.m_sourceMapOrdinal = publication.m_sourceMapOrdinal;
-                membership.m_sourceOffsetSpace =
-                    publication.m_sourceOffsetSpace;
-                membership.m_hasSourceLocation =
-                    publication.m_hasSourceLocation;
-                membership.m_complete = true;
-                membership.m_encodedType = publication.m_encodedType;
-                membership.m_resolvedType = publication.m_resolvedType;
-                membership.m_recordName = publication.m_recordName;
-                membership.m_className = publication.m_className;
-                membership.m_classStreamOrdinal =
-                    publication.m_classStreamOrdinal;
+                stampClassReceipt(membership);
+                membership.m_dictionaryHandle = obj.handle;
                 membership.m_cloning = e.cloning;
                 membership.m_hardOwner = e.hardOwner;
                 membership.m_defaultEntryHandle = e.m_defaultEntryHandle;
@@ -979,16 +974,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               ret = parseTableEntry(e);
               if (ret) {
                 if (e.hasCompleteDwgPayload()) {
-                  normalizeDwgFramePublication(publication);
                   DRW_DwgFieldPayloadReceipt receipt;
-                  stampReceipt(receipt);
+                  stampClassReceipt(receipt);
                   receipt.m_fieldHandle = obj.handle;
-                  receipt.m_encodedType = encodedType;
-                  receipt.m_resolvedType = oType;
-                  receipt.m_recordName = publication.m_recordName;
-                  receipt.m_className = publication.m_className;
-                  receipt.m_classStreamOrdinal =
-                      publication.m_classStreamOrdinal;
                   receipt.m_field = e;
                   fieldPayloadReceipt = std::move(receipt);
                   if (m_dwgFrameCoverageStatus !=
@@ -1017,15 +1005,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                   ret = failReceiptPreflight();
                   break;
                 }
-                normalizeDwgFramePublication(publication);
                 DRW_DwgFieldListMembership receipt;
-                stampReceipt(receipt);
+                stampClassReceipt(receipt);
                 receipt.m_listHandle = obj.handle;
-                receipt.m_encodedType = encodedType;
-                receipt.m_resolvedType = oType;
-                receipt.m_recordName = publication.m_recordName;
-                receipt.m_className = publication.m_className;
-                receipt.m_classStreamOrdinal = publication.m_classStreamOrdinal;
                 receipt.m_entries.reserve(e.m_fieldHandles.size());
                 for (std::size_t index = 0; index < e.m_fieldHandles.size();
                      ++index) {
@@ -1094,15 +1076,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                   ret = failReceiptPreflight();
                   break;
                 }
-                normalizeDwgFramePublication(publication);
                 DRW_DwgSortEntsMembership receipt;
-                stampReceipt(receipt);
+                stampClassReceipt(receipt);
                 receipt.m_tableHandle = obj.handle;
-                receipt.m_encodedType = encodedType;
-                receipt.m_resolvedType = oType;
-                receipt.m_recordName = publication.m_recordName;
-                receipt.m_className = publication.m_className;
-                receipt.m_classStreamOrdinal = publication.m_classStreamOrdinal;
                 receipt.m_blockOwnerHandle = e.m_blockOwnerHandle;
                 receipt.m_entries.reserve(e.m_entityHandles.size());
                 for (std::size_t index = 0; index < e.m_entityHandles.size();
