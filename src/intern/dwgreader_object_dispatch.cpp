@@ -297,6 +297,15 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
     publication.m_xDictHandle = commonObject.xDictHandle;
     publication.m_numReactors = commonObject.reactorCount();
     publication.m_xDictFlag = commonObject.extensionDictionaryFlag();
+    // All typed receipts describe the same independently bounded source frame.
+    const auto stampReceipt = [&](auto& receipt) {
+      receipt.m_version = version;
+      receipt.m_sourceOffset = obj.loc;
+      receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
+      receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
+      receipt.m_hasSourceLocation = true;
+      receipt.m_complete = true;
+    };
     const auto failReceiptPreflight = [this, &obj]() {
       if (m_dwgFrameCoverageStatus !=
           DRW_DwgFrameCoverageStatus::NotAvailable) {
@@ -459,13 +468,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
         if (ret) {
           if (e.hasCompleteDwgEntries()) {
             DRW_DwgDictionaryMembership receipt;
-            receipt.m_version = version;
+            stampReceipt(receipt);
             receipt.m_dictionaryHandle = obj.handle;
-            receipt.m_sourceOffset = obj.loc;
-            receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
-            receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
-            receipt.m_hasSourceLocation = true;
-            receipt.m_complete = true;
             receipt.m_entries.reserve(e.m_entries.size());
             for (const DRW_Dictionary::Entry &entry : e.m_entries) {
               receipt.m_entries.push_back({entry.m_name, entry.m_handle});
@@ -513,13 +517,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             break;
           }
           DRW_DwgGroupMembership receipt;
-          receipt.m_version = version;
+          stampReceipt(receipt);
           receipt.m_groupHandle = obj.handle;
-          receipt.m_sourceOffset = obj.loc;
-          receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
-          receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
-          receipt.m_hasSourceLocation = true;
-          receipt.m_complete = true;
           receipt.m_entries.reserve(e.m_entityHandles.size());
           for (std::size_t index = 0; index < e.m_entityHandles.size();
                ++index) {
@@ -928,13 +927,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                   break;
                 }
                 DRW_DwgTypedReference receipt;
-                receipt.m_version = version;
+                stampReceipt(receipt);
                 receipt.m_sourceHandle = obj.handle;
-                receipt.m_sourceOffset = obj.loc;
-                receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
-                receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
-                receipt.m_hasSourceLocation = true;
-                receipt.m_complete = true;
                 receipt.m_encodedType = encodedType;
                 receipt.m_resolvedType = oType;
                 const auto classOrdinal = m_dwgClassNumberOrdinals.find(
@@ -998,13 +992,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 if (e.hasCompleteDwgPayload()) {
                   normalizeDwgFramePublication(publication);
                   DRW_DwgFieldPayloadReceipt receipt;
-                  receipt.m_version = version;
+                  stampReceipt(receipt);
                   receipt.m_fieldHandle = obj.handle;
-                  receipt.m_sourceOffset = obj.loc;
-                  receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
-                  receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
-                  receipt.m_hasSourceLocation = true;
-                  receipt.m_complete = true;
                   receipt.m_encodedType = encodedType;
                   receipt.m_resolvedType = oType;
                   receipt.m_recordName = publication.m_recordName;
@@ -1041,13 +1030,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 }
                 normalizeDwgFramePublication(publication);
                 DRW_DwgFieldListMembership receipt;
-                receipt.m_version = version;
+                stampReceipt(receipt);
                 receipt.m_listHandle = obj.handle;
-                receipt.m_sourceOffset = obj.loc;
-                receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
-                receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
-                receipt.m_hasSourceLocation = true;
-                receipt.m_complete = true;
                 receipt.m_encodedType = encodedType;
                 receipt.m_resolvedType = oType;
                 receipt.m_recordName = publication.m_recordName;
@@ -1137,13 +1121,8 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                 }
                 normalizeDwgFramePublication(publication);
                 DRW_DwgSortEntsMembership receipt;
-                receipt.m_version = version;
+                stampReceipt(receipt);
                 receipt.m_tableHandle = obj.handle;
-                receipt.m_sourceOffset = obj.loc;
-                receipt.m_sourceMapOrdinal = obj.sourceOrdinal;
-                receipt.m_sourceOffsetSpace = obj.sourceOffsetSpace;
-                receipt.m_hasSourceLocation = true;
-                receipt.m_complete = true;
                 receipt.m_encodedType = encodedType;
                 receipt.m_resolvedType = oType;
                 receipt.m_recordName = publication.m_recordName;
