@@ -1533,8 +1533,10 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
         && writer->writeString(5, toHexStr(emittedHandle))
         && writeTableEntryAppData(*ent)
         && writer->writeString(330, toHexStr(emittedOwner));
-    const auto writeActionPrefix = [&]() {
-        bool prefixWritten = writer->writeString(100, "AcDbEvalExpr")
+    // All block element subclasses share this ordered DXF prefix. The
+    // schema identifiers are 33/29 even when the source DWG stores 29/2.
+    const auto writeBlockElementPrefix = [&]() {
+        return writer->writeString(100, "AcDbEvalExpr")
             && writer->writeInt32(90,
                 static_cast<std::int32_t>(ent->m_nodeId))
             && writer->writeInt32(98, 33)
@@ -1543,7 +1545,10 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeUtf8String(300, ent->m_elementName)
             && writer->writeInt32(98, 33)
             && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+            && writer->writeInt32(1071, ent->m_eed1071);
+    };
+    const auto writeActionPrefix = [&]() {
+        bool prefixWritten = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockAction")
             && writer->writeInt16(70,
                 static_cast<std::int16_t>(ent->m_actionCount));
@@ -1584,16 +1589,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeInt32(98, 33)
             && writer->writeInt32(99, 29);
     } else if (written && basePointParameter) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+        written = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockParameter")
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
@@ -1615,16 +1611,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeDouble(1022, ent->m_basePoint.y)
             && writer->writeDouble(1032, ent->m_basePoint.z);
     } else if (written && alignmentParameter) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+        written = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockParameter")
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
@@ -1665,32 +1652,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
                 static_cast<std::int16_t>(
                     ent->m_alignPerpendicular ? 1 : 0));
     } else if (written && flipAction) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
-            && writer->writeString(100, "AcDbBlockAction")
-            && writer->writeInt16(70,
-                static_cast<std::int16_t>(ent->m_actionCount));
-        for (const std::int32_t actionIndex : ent->m_actionIndexes)
-            written = written && writer->writeInt32(91, actionIndex);
-        written = written && writer->writeInt16(71,
-            static_cast<std::int16_t>(ent->m_dependencyCount));
-        for (const std::uint32_t handle : ent->m_dependencyHandles) {
-            written = written
-                && writer->writeString(330, toHexStr(
-                    remapObjectHandle(handle)));
-        }
-        written = written
-            && writer->writeDouble(1010, ent->m_displayLocation.x)
-            && writer->writeDouble(1020, ent->m_displayLocation.y)
-            && writer->writeDouble(1030, ent->m_displayLocation.z)
+        written = writeActionPrefix()
             && writer->writeString(100, "AcDbBlockFlipAction");
         for (std::size_t index = 0u;
              index < ent->m_connectionCodes.size() && written; ++index) {
@@ -1817,16 +1779,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_lookupFlag280 ? 1 : 0));
     } else if (written && twoPointParameter) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+        written = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockParameter")
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
@@ -1940,18 +1893,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
                 && writer->writeUtf8String(300, ent->m_gripExpr);
         }
     } else if (written && visibilityGrip) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            // AC1024 stores both source class versions as 29/2. The DXF
-            // schema writes the later-version identifiers 33/29.
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+        written = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockGrip")
             && writer->writeInt32(91, ent->m_gripValue91)
             && writer->writeInt32(92, ent->m_gripValue92)
@@ -1966,16 +1908,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
         const char* gripSubclass = isAlignmentGrip
             ? "AcDbBlockAlignmentGrip"
             : isFlipGrip ? "AcDbBlockFlipGrip" : "AcDbBlockLinearGrip";
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+        written = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockGrip")
             && writer->writeInt32(91, ent->m_gripValue91)
             && writer->writeInt32(92, ent->m_gripValue92)
@@ -1992,16 +1925,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
         if (written && isFlipGrip)
             written = writer->writeInt32(93, ent->m_gripCombinedState);
     } else if (written && visibilityParameter) {
-        written = writer->writeString(100, "AcDbEvalExpr")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(ent->m_nodeId))
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeString(100, "AcDbBlockElement")
-            && writer->writeUtf8String(300, ent->m_elementName)
-            && writer->writeInt32(98, 33)
-            && writer->writeInt32(99, 29)
-            && writer->writeInt32(1071, ent->m_eed1071)
+        written = writeBlockElementPrefix()
             && writer->writeString(100, "AcDbBlockParameter")
             && writer->writeInt16(280,
                 static_cast<std::int16_t>(ent->m_showProperties ? 1 : 0))
