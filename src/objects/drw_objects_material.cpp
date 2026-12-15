@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 
 using drw_detail::Kind;
 using drw_detail::appendRawBits;
@@ -51,18 +52,10 @@ bool DRW_MotionPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || extensionDictionaryFlag() > 1)
         return false;
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerHandleDest =
-        handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : callerBody;
-    const bool separateHandles = callerHandleDest != callerBody;
     try {
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        handleBuf = separateHandles ? &stagedHandles : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        handleBuf = streams.handles();
         dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
             ? handleBuf : buf;
         buf->putBitShort(static_cast<std::uint16_t>(m_classVersion));
@@ -80,9 +73,7 @@ bool DRW_MotionPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
             effectiveXDictFlag, &reactorHandles, xDictHandle);
         if (!buf->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -181,18 +172,10 @@ bool DRW_CurvePath::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || extensionDictionaryFlag() > 1)
         return false;
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerHandleDest =
-        handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : callerBody;
-    const bool separateHandles = callerHandleDest != callerBody;
     try {
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        handleBuf = separateHandles ? &stagedHandles : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        handleBuf = streams.handles();
         dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
             ? handleBuf : buf;
         buf->putBitLong(m_classVersion);
@@ -205,9 +188,7 @@ bool DRW_CurvePath::encodeDwg(DRW::Version version, dwgBufferW *buf,
             effectiveXDictFlag, &reactorHandles, xDictHandle);
         if (!buf->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -325,18 +306,10 @@ bool DRW_PointPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || extensionDictionaryFlag() > 1)
         return false;
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerHandleDest =
-        handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : callerBody;
-    const bool separateHandles = callerHandleDest != callerBody;
     try {
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        handleBuf = separateHandles ? &stagedHandles : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        handleBuf = streams.handles();
         dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
             ? handleBuf : buf;
         buf->putBitShort(static_cast<std::uint16_t>(m_classVersion));
@@ -349,9 +322,7 @@ bool DRW_PointPath::encodeDwg(DRW::Version version, dwgBufferW *buf,
             effectiveXDictFlag, &reactorHandles, xDictHandle);
         if (!buf->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -417,17 +388,9 @@ bool DRW_ObjectPtr::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || extensionDictionaryFlag() > 1)
         return false;
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerHandleDest =
-            handleBuf != nullptr && version > DRW::AC1014
-                ? handleBuf : callerBody;
-        const bool separateHandles = callerHandleDest != callerBody;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        handleBuf = separateHandles ? &stagedHandles : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        handleBuf = streams.handles();
         dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
             ? handleBuf : buf;
         putCommonObjectHandlePrefix(
@@ -435,9 +398,7 @@ bool DRW_ObjectPtr::encodeDwg(DRW::Version version, dwgBufferW *buf,
             extensionDictionaryFlag(), &reactorHandles, xDictHandle);
         if (!buf->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -644,17 +605,9 @@ bool DRW_PartialViewingIndex::encodeDwg(
         return false;
 
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerHandleDest =
-            handleBuf != nullptr && version > DRW::AC1014
-                ? handleBuf : callerBody;
-        const bool separateHandles = callerHandleDest != callerBody;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        handleBuf = separateHandles ? &stagedHandles : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        handleBuf = streams.handles();
         dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
             ? handleBuf : buf;
 
@@ -673,9 +626,7 @@ bool DRW_PartialViewingIndex::encodeDwg(
             extensionDictionaryFlag(), &reactorHandles, xDictHandle);
         if (!buf->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -1025,27 +976,10 @@ bool DRW_Background::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerStringDest =
-            (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-        dwgBufferW *const callerHandleDest =
-            (handleBuf != nullptr && version > DRW::AC1014)
-                ? handleBuf : callerBody;
-        const bool separateStrings = callerStringDest != callerBody;
-        const bool separateHandles = callerHandleDest != callerBody
-            && callerHandleDest != callerStringDest;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedStrings;
-        dwgBufferW stagedHandles;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        handleBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        handleBuf = streams.handles();
         dwgBufferW *sb = strBuf != nullptr && version > DRW::AC1018
             ? strBuf : buf;
         dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
@@ -1106,11 +1040,7 @@ bool DRW_Background::encodeDwg(DRW::Version version, dwgBufferW *buf,
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -1878,27 +1808,10 @@ bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
 
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerStringDest =
-            (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-        dwgBufferW *const callerHandleDest =
-            (handleBuf != nullptr && version > DRW::AC1014)
-                ? handleBuf : callerBody;
-        const bool separateStrings = callerStringDest != callerBody;
-        const bool separateHandles = callerHandleDest != callerBody
-            && callerHandleDest != callerStringDest;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedStrings;
-        dwgBufferW stagedHandles;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        handleBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        handleBuf = streams.handles();
         dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
             ? strBuf : buf;
         dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
@@ -1920,11 +1833,7 @@ bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
             extensionDictionaryFlag(), &reactorHandles, xDictHandle);
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;

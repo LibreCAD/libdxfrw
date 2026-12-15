@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 
 using drw_detail::appendRawBits;
 using drw_detail::captureRawBits;
@@ -108,43 +109,6 @@ bool resolveDxfLayerHandle(const std::string& text, const dwgHandle& native,
     return native.ref == 0u || native.ref == handle;
 }
 
-// Stage aliased streams and publish only after the complete record validates.
-class DwgOutputStreams {
-public:
-    DwgOutputStreams(DRW::Version version, dwgBufferW* body,
-                     dwgBufferW* strings, dwgBufferW* handles)
-        : bodyDest(body),
-          stringDest(strings && version > DRW::AC1018 ? strings : body),
-          handleDest(handles && version > DRW::AC1014 ? handles : body) {
-        bodyStage = *bodyDest;
-        if (stringDest != bodyDest)
-            stringStage = *stringDest;
-        if (handleDest != bodyDest && handleDest != stringDest)
-            handleStage = *handleDest;
-    }
-
-    dwgBufferW* body() { return &bodyStage; }
-    dwgBufferW* strings() {
-        return stringDest == bodyDest ? &bodyStage : &stringStage;
-    }
-    dwgBufferW* handles() {
-        if (handleDest == bodyDest)
-            return &bodyStage;
-        return handleDest == stringDest ? &stringStage : &handleStage;
-    }
-    void commit() {
-        bodyDest->swap(bodyStage);
-        if (stringDest != bodyDest)
-            stringDest->swap(stringStage);
-        if (handleDest != bodyDest && handleDest != stringDest)
-            handleDest->swap(handleStage);
-    }
-
-private:
-    dwgBufferW *bodyDest, *stringDest, *handleDest;
-    dwgBufferW bodyStage, stringStage, handleStage;
-};
-
 } // namespace
 
 namespace {
@@ -210,7 +174,7 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();
@@ -477,7 +441,7 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
     if (version < DRW::AC1018 && (color24 >= 0 || !colorName.empty()))
         return false;
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();
@@ -591,7 +555,7 @@ bool DRW_Textstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();
@@ -773,7 +737,7 @@ bool DRW_Dimstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         || (version >= DRW::AC1024
             && (!finite(dimaltmzf) || !finite(dimmzf))))
         return false;
-    DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+    drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
     buf = streams.body();
     strBuf = streams.strings();
     hdlBuf = streams.handles();
@@ -913,7 +877,7 @@ bool DRW_UCS::encodeDwg(DRW::Version version, dwgBufferW *buf,
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();
@@ -997,7 +961,7 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                    ambientColorName)) {
         return false;
     }
-    DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+    drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
     buf = streams.body();
     strBuf = streams.strings();
     hdlBuf = streams.handles();
@@ -1229,7 +1193,7 @@ bool DRW_ViewportEntityHeader::encodeDwg(DRW::Version version,
         ? xDictFlag : 0;
 
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();
@@ -1567,7 +1531,7 @@ bool DRW_VxTableRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
 
     try {
-        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         buf = streams.body();
         strBuf = streams.strings();
         handleBuf = streams.handles();
@@ -2017,7 +1981,7 @@ bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
     }
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();
@@ -2105,7 +2069,7 @@ bool DRW_AppId::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
-        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
         strBuf = streams.strings();
         hdlBuf = streams.handles();

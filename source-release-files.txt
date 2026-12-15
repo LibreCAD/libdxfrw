@@ -563,6 +563,7 @@ src/objects/drw_objects_constraint_detail.h
 src/objects/drw_objects_constraint_nodes.cpp
 src/objects/drw_objects_context.cpp
 src/objects/drw_objects_detail.h
+src/objects/drw_dwg_output_streams.h
 src/objects/drw_objects_dictionary.cpp
 src/objects/drw_objects_dynamic.cpp
 src/objects/drw_objects_history.cpp
