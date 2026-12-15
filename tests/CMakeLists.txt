@@ -2703,6 +2703,28 @@ libdxfrw_add_test(NAME libdxfrw_dxf_layer_index_reference_order
     LABELS "dxf;fast;generated;layer-index"
     TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_layer_index_reference_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layer_index_reference_tests.cpp)
+target_compile_features(libdxfrw_dwg_layer_index_reference_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_layer_index_reference_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_layer_index_reference_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_layer_index_reference_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_layer_index_reference_roundtrip
+    COMMAND libdxfrw_dwg_layer_index_reference_tests
+    LABELS "dwg;fast;generated;layer-index"
+    TIMEOUT 60)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+find_program(LIBDXFRW_DWGREAD_EXECUTABLE NAMES dwgread)
+if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
+    libdxfrw_add_test(NAME libdxfrw_dwg_layer_index_libredwg_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layer_index_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_layer_index_reference_tests>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+        LABELS "dwg;fast;generated;layer-index;external"
+        TIMEOUT 120)
+endif()
+
 add_executable(libdxfrw_dwg_xrecord_verified_source_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_verified_source_tests.cpp
     ${_libdxfrw_test_adapter_source})

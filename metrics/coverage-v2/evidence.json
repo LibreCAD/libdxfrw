@@ -2300,6 +2300,42 @@
           "docs/research/pr106-layer-index-dxf-order.md"
         ],
         "reason": "Generated ASCII and binary controls check name, hard-owner reference and IDBUFFER count ordering, legacy ordering, incomplete entries and retry. Independent producer and graph closure remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_layer_index_reference.py"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_layer_index_reference.py"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
       }
     }
   },
@@ -2322,6 +2358,42 @@
           "docs/research/pr106-layer-index-dxf-order.md"
         ],
         "reason": "Generated ASCII and binary controls check name, hard-owner reference and IDBUFFER count ordering, legacy ordering, incomplete entries and retry. Independent producer and graph closure remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_layer_index_reference.py"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_layer_index_reference.py"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
       }
     }
   }

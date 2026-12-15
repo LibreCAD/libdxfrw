@@ -17,3 +17,9 @@ The generated whole-file control covers two distinct entries, six versions,
 ASCII and binary, malformed entries, and same-reader retry. This establishes
 the field projection for those controls. Independent producer files with actual
 LAYER_INDEX instances and document-wide IDBUFFER ownership closure remain open.
+
+A generated DWG round trip now covers the same six versions. When `dwgread`
+and Python are available, the independent control checks the object identity,
+soft owner, timestamp, ordered names and counts, and hard-pointer roles.
+These generated references do not establish a native producer witness or
+resolve the referenced IDBUFFER objects in a complete drawing.
