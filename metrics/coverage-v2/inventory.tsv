@@ -317,6 +317,7 @@ core:OBJECT:VX_CONTROL	core-object	VX_CONTROL	libredwg name inventory
 core:OBJECT:VX_TABLE_RECORD	core-object	VX_TABLE_RECORD	libredwg name inventory
 core:OBJECT:WIPEOUTVARIABLES	core-object	WIPEOUTVARIABLES	libredwg name inventory
 core:OBJECT:XRECORD	core-object	XRECORD	libredwg name inventory
+header-oda:$REQUIREDVERSIONS	header-oda	$REQUIREDVERSIONS	ODA 5.4.1 section 9
 header:$ACADMAINTVER	header	$ACADMAINTVER	DXF 2012 header
 header:$ACADVER	header	$ACADVER	DXF 2012 header
 header:$ANGBASE	header	$ANGBASE	DXF 2012 header

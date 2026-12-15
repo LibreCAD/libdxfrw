@@ -118,6 +118,39 @@ static bool runEndAngleTruncation(std::uint64_t& angleStartBit,
 }
 
 
+// Encode zero as a raw BD so the mutation keeps the original 66-bit field
+// width and leaves all following fields and handle offsets untouched.
+static bool replaceRadiusWithZero(std::vector<std::uint8_t>& body) {
+    dwgBufferW original, zero;
+    original.putBitDouble(2.5);
+    zero.put2Bits(0);
+    zero.putRawDouble(0.0);
+    if (!original.isGood() || !zero.isGood()
+        || original.bitCount() != zero.bitCount())
+        return false;
+    const auto bit = [](const auto& bytes, std::size_t pos) {
+        return (bytes[pos / 8u] >> (7u - pos % 8u)) & 1u;
+    };
+    std::size_t match = body.size() * 8u;
+    const auto width = original.bitCount();
+    for (std::size_t pos = 0; pos + width <= body.size() * 8u; ++pos) {
+        std::size_t offset = 0;
+        while (offset < width && bit(body, pos + offset) == bit(original.data(), offset))
+            ++offset;
+        if (offset != width) continue;
+        if (match != body.size() * 8u) return false;
+        match = pos;
+    }
+    if (match == body.size() * 8u) return false;
+    for (std::size_t offset = 0; offset < width; ++offset) {
+        const auto pos = match + offset;
+        const auto mask = static_cast<std::uint8_t>(0x80u >> (pos % 8u));
+        if (bit(zero.data(), offset)) body[pos / 8u] |= mask;
+        else body[pos / 8u] &= static_cast<std::uint8_t>(~mask);
+    }
+    return true;
+}
+
 static bool run() {
     DRW_Header header;
     dwgWriter21 writer(nullptr, &header);
@@ -147,7 +180,18 @@ static bool run() {
         || !replaceBitDouble(arcBody, 2.5, -2.5))
         return false;
 
+    auto zeroCircle = circleBody;
+    auto zeroArc = arcBody;
+    // Recover the original radius before applying the zero mutation.
+    if (!replaceBitDouble(zeroCircle, -2.5, 2.5)
+        || !replaceBitDouble(zeroArc, -2.5, 2.5)
+        || !replaceRadiusWithZero(zeroCircle) || !replaceRadiusWithZero(zeroArc))
+        return false;
     CircleProbe parsedCircle;
+    dwgBuffer zeroCircleInput(zeroCircle.data(), zeroCircle.size());
+    if (parsedCircle.parseDwg(DRW::AC1021, &zeroCircleInput, 0u)
+        || zeroCircleInput.isGood() || parsedCircle.radious != 0.0)
+        return false;
     dwgBuffer badCircle(circleBody.data(), circleBody.size());
     if (parsedCircle.parseDwg(DRW::AC1021, &badCircle, 0u)
         || parsedCircle.radious != 0.0
@@ -162,6 +206,11 @@ static bool run() {
         return false;
 
     ArcProbe parsedArc;
+    dwgBuffer zeroArcInput(zeroArc.data(), zeroArc.size());
+    if (parsedArc.parseDwg(DRW::AC1021, &zeroArcInput, 0u)
+        || zeroArcInput.isGood() || parsedArc.radious != 0.0
+        || parsedArc.staangle != 0.0 || parsedArc.endangle != 0.0)
+        return false;
     dwgBuffer badArc(arcBody.data(), arcBody.size());
     if (parsedArc.parseDwg(DRW::AC1021, &badArc, 0u)
         || parsedArc.radious != 0.0 || parsedArc.basePoint.x != 0.0

@@ -70,5 +70,93 @@
         "owner": "src/dxf/libdxfrw_surface.cpp"
       }
     }
+  },
+  "oda:20.4.18:ARC": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021"
+        ],
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "witnesses": [
+          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp"
+        ],
+        "reason": "Generated positive, zero, negative and truncated radius controls; whole-file dispatch and native producer evidence remain open."
+      }
+    }
+  },
+  "oda:20.4.20:CIRCLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021"
+        ],
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "witnesses": [
+          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp"
+        ],
+        "reason": "Generated positive, zero, negative and truncated radius controls; whole-file dispatch and native producer evidence remain open."
+      }
+    }
+  },
+  "header-oda:$REQUIREDVERSIONS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_required_versions_tests.cpp"
+        ],
+        "reason": "Generated field controls; DWG writes admit only the default zero. Independent whole-file qualification remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_required_versions_tests.cpp"
+        ],
+        "reason": "Generated field controls; DWG writes admit only the default zero. Independent whole-file qualification remains open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/split/dxf_fixture_part_12.inc"
+        ],
+        "reason": "Generated field controls; DWG writes admit only the default zero. Independent whole-file qualification remains open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/split/dxf_fixture_part_12.inc"
+        ],
+        "reason": "Generated field controls; DWG writes admit only the default zero. Independent whole-file qualification remains open."
+      }
+    }
   }
 }
