@@ -2723,6 +2723,19 @@ libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_codec
     LABELS "dwg;fast;tablegeometry;generated"
     TIMEOUT 30)
 
+set(LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR "" CACHE PATH
+    "Directory containing the pinned ACadSharp AC1021.dwg and AC1021.dxf witnesses")
+if(LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR)
+    libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_source_witness
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_witness.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_tablegeometry_codec_tests>
+            --dwg ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/AC1021.dwg
+            --dxf ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/AC1021.dxf
+        LABELS "dwg;tablegeometry;source-witness"
+        TIMEOUT 60)
+endif()
+
 add_executable(libdxfrw_dwg_tablegeometry_ac1018_candidate_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_ac1018_candidate_tests.cpp)
 target_compile_features(libdxfrw_dwg_tablegeometry_ac1018_candidate_tests PRIVATE cxx_std_17)

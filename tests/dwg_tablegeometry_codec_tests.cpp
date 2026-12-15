@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "drw_objects.h"
+#include "lc3_compat_check.cpp"
+#include "libdwgr.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
@@ -9,6 +11,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <iomanip>
+#include <vector>
 #include <new>
 #include <limits>
 
@@ -226,9 +230,46 @@ bool allocationRetry() {
     }
     return true;
 }
+// Optional source witness: emit the native projection for comparison with the
+// separately saved DXF by dwg_tablegeometry_witness.py.
+struct WitnessCapture final : LC3CompatCheck {
+    std::vector<DRW_TableGeometry> records;
+    void addTableGeometry(const DRW_TableGeometry& value) override {
+        records.push_back(value);
+    }
+};
+
+bool dumpWitness(const char* path) {
+    WitnessCapture capture;
+    dwgR reader(path);
+    if (!reader.read(&capture, false) || reader.getError() != DRW::BAD_NONE)
+        return false;
+    std::cout << std::setprecision(17);
+    for (const auto& g : capture.records) {
+        std::cout << "G " << g.m_rowCount << ' ' << g.m_columnCount
+                  << ' ' << g.m_cellCount << '\n';
+        for (const auto& c : g.m_cells) {
+            std::cout << "C " << c.m_flags << ' ' << c.m_widthWithGap << ' '
+                      << c.m_heightWithGap << ' ' << c.m_unknownHandle << ' '
+                      << c.m_contents.size() << '\n';
+            for (const auto& v : c.m_contents) {
+                std::cout << "V " << v.m_topLeft.x << ' ' << v.m_topLeft.y << ' '
+                          << v.m_topLeft.z << ' ' << v.m_center.x << ' '
+                          << v.m_center.y << ' ' << v.m_center.z << ' '
+                          << v.m_contentWidth << ' ' << v.m_contentHeight << ' '
+                          << v.m_width << ' ' << v.m_height << ' '
+                          << v.m_dwgUnknownValue << '\n';
+            }
+        }
+    }
+    return true;
+}
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--dump-witness")
+        return dumpWitness(argv[2]) ? 0 : 1;
+    if (argc != 1) return 2;
     for (DRW::Version version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         if (!roundtrip(version)) {
             std::cerr << "TABLEGEOMETRY wire control failed: " << static_cast<int>(version) << '\n';

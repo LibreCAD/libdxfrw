@@ -2120,9 +2120,11 @@
         ],
         "owner": "src/objects/drw_objects_sortents.cpp",
         "witnesses": [
-          "tests/dwg_tablegeometry_codec_tests.cpp"
+          "tests/dwg_tablegeometry_codec_tests.cpp",
+          "tests/dwg_tablegeometry_witness.py",
+          "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated bounded object frames check ODA 20.4.103 counts, field order, common links and soft pointers; independent producer qualification remains open."
+        "reason": "Generated frames check ODA field order and links; a pinned AC1021 DWG and separately saved DXF match 41 cells and their content. Other versions and independent output qualification remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2184,9 +2186,11 @@
         ],
         "owner": "src/objects/drw_objects_sortents.cpp",
         "witnesses": [
-          "tests/dwg_tablegeometry_codec_tests.cpp"
+          "tests/dwg_tablegeometry_codec_tests.cpp",
+          "tests/dwg_tablegeometry_witness.py",
+          "docs/research/pr106-tablegeometry-ac1021-witness.md"
         ],
-        "reason": "Generated bounded object frames check ODA 20.4.103 counts, field order, common links and soft pointers; independent producer qualification remains open."
+        "reason": "Generated frames check ODA field order and links; a pinned AC1021 DWG and separately saved DXF match 41 cells and their content. Other versions and independent output qualification remain open."
       },
       "dwg_encode": {
         "state": "partial",
