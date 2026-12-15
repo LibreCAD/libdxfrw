@@ -130,6 +130,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/objects/drw_objects_constraint_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_detail.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_preamble.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/entities/drw_entities_detail.h"

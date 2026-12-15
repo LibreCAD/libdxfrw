@@ -424,6 +424,7 @@ EXTRA_DIST = \
     src/handle_allocator.h \
     src/header/drw_header_codec.cpp \
     src/header/drw_header_detail.h \
+    src/header/drw_header_preamble.h \
     src/header/drw_header_write.cpp \
     src/intern/drw_cptable932.h \
     src/intern/drw_cptable936.h \

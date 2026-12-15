@@ -12,28 +12,8 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
-#include "drw_header.h"
-#include <algorithm>
-#include <array>
-#include <cctype>
+#include "drw_header_preamble.h"
 #include <charconv>
-#include <cmath>
-#include <cstdio>
-#include <cstring>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include "intern/dxfreader.h"
-#include "intern/dxfwriter.h"
-#include "intern/dxfcode.h"
-#include "intern/dxf_hex.h"
-#include "intern/drw_dimvar_migration.h"
-#include "intern/drw_dbg.h"
-#include "intern/dwgbuffer.h"
-#include "intern/dwgbufferw.h"
-#include "intern/dwg_header_time.h"
-#include "intern/dwgsafety.h"
-#include "intern/dwgheadersection.h"
 #include "drw_header_detail.h"
 
 using drw_detail::isCanonicalDxfHeaderVariable;
