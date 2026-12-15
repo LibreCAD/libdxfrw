@@ -1,0 +1,28 @@
+# Basic geometry source witnesses
+
+The optional check compares libdxfrw's typed DWG callbacks with the separately
+saved ASCII DXF from [ACadSharp](https://github.com/DomCR/ACadSharp/tree/3b39e193e708ee3836f6b5f5520a9467dc41fc7b/samples)
+and, when available, the independent LibreDWG decode. The MIT licensed sample
+files are not redistributed. The SHA-256 pairs are pinned in
+[the shared manifest](../../tests/acadsharp_witness.py).
+
+For each of AC1021, AC1024, AC1027 and AC1032, the comparison matches 98 LINE,
+40 POINT, 13 CIRCLE and 3 ARC records as multisets. It checks coordinates,
+radius, thickness, extrusion and applicable angles within 1e-9. The four
+versions share the same geometry. These samples have default thickness and
+extrusion; the six-version generated wire controls exercise nondefault values.
+
+The check covers geometry fields in BLOCKS and ENTITIES. It does not compare
+handles, ownership, layers, graph closure or DWG writer output. Native CAD
+producer and consumer qualification remain open.
+
+Save the pinned `sample_ACxxxx.dwg` and `sample_ACxxxx_ascii.dxf` as
+`ACxxxx.dwg` and `ACxxxx.dxf` in one directory. Configure with
+`-DLIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR=/path/to/directory`, build, and run:
+
+```sh
+ctest --test-dir build -R '^libdxfrw_dwg_basic_geometry_witness_' --output-on-failure
+```
+
+If `dwgread` is on the path, CMake includes its comparison. Set
+`LIBDXFRW_BASIC_GEOMETRY_DWGREAD` to select a specific executable.

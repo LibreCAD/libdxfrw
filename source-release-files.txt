@@ -593,6 +593,7 @@ tests/ac1021_field_source_raw_probe.cpp
 tests/ac1021_group_polyline_dxf_readback_tests.cpp
 tests/ac1027_acds_source_probe.cpp
 tests/ac1027_default_graph_dxf_peer_negatives.py
+tests/acadsharp_witness.py
 tests/acds_delivery_tests.cpp
 tests/acis_sat_allocation_tests.cpp
 tests/adapter_build_context_tests.py
@@ -715,6 +716,8 @@ tests/dwg_ac1027_maintenance_header_tests.cpp
 tests/dwg_ac1027_material_dictionary_wire_tests.cpp
 tests/dwg_appinfo_profile_tests.cpp
 tests/dwg_basic_geometry_wire_layout_tests.cpp
+tests/dwg_basic_geometry_witness.cpp
+tests/dwg_basic_geometry_witness.py
 tests/dwg_block_preview_delivery_tests.cpp
 tests/dwg_block_record_count_security_tests.cpp
 tests/dwg_cell_style_map_count_security_tests.cpp

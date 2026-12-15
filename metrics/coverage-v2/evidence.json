@@ -77,15 +77,39 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
-          "AC1027"
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
           "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
-          "tests/split/dwg_local_roundtrip_part_10.inc"
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Generated zero, negative and truncated radius controls; AC1027 whole-file controls retain the following LINE with one failed frame. Native producer qualification remains open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+        ],
+        "reason": "Six-version generated ODA field scan and round trip, including truncated-input retry; independent DWG output and graph qualification remain open."
       }
     }
   },
@@ -104,9 +128,11 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
-          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "ODA section 20.4.31 field order, default and nondefault thickness, extrusion and axis angle; generated body readback, writer scan and truncated-input retry. Native producer and graph qualification remain open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -142,9 +168,11 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
-          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "ODA section 20.4.21 field order, zero and nonzero Z, thickness and extrusion; generated body readback, writer scan and truncated-input retry. Native producer and graph qualification remain open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -171,15 +199,39 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
-          "AC1027"
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
           "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
-          "tests/split/dwg_local_roundtrip_part_10.inc"
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp",
+          "tests/dwg_basic_geometry_witness.py",
+          "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Generated zero, negative and truncated radius controls; AC1027 whole-file controls retain the following LINE with one failed frame. Native producer qualification remains open."
+        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_common_writer.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_wire_layout_tests.cpp"
+        ],
+        "reason": "Six-version generated ODA field scan and round trip, including truncated-input retry; independent DWG output and graph qualification remain open."
       }
     }
   },

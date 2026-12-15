@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA 5.4.1 sections 20.4.21 and 20.4.31: check fields in both directions.
+// ODA 5.4.1 sections 20.4.18, 20.4.20, 20.4.21 and 20.4.31: check fields in both directions.
 #include "drw_entities.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
@@ -123,6 +123,78 @@ static bool matches(const PointProbe &point, bool defaults) {
         && point.xAxisAngle == (defaults ? 0 : 0.375);
 }
 
+template <typename Base, unsigned Type>
+struct RoundProbe : Base {
+    static constexpr unsigned objectType = Type;
+    using Base::encodeDwg;
+    using Base::parseDwg;
+
+    bool writeSpec(DRW::Version version, dwgBufferW &out, bool defaults,
+                   std::uint64_t &dataEnd) {
+        this->oType = Type;
+        if (!this->encodeDwgCommon(version, &out)) return false;
+        out.putBitDouble(11);
+        out.putBitDouble(12);
+        out.putBitDouble(13);
+        out.putBitDouble(4.5);
+        out.putThickness(defaults ? 0 : 7, true);
+        out.putExtrusion(defaults ? DRW_Coord{0, 0, 1} : DRW_Coord{0, 1, 0}, true);
+        if constexpr (Type == 17) {
+            out.putBitDouble(0.375);
+            out.putBitDouble(2.25);
+        }
+        dataEnd = out.bitCount();
+        return this->encodeDwgEntHandle(version, &out, nullptr);
+    }
+
+    bool scan(DRW::Version version, dwgBuffer &input, bool defaults,
+              std::uint64_t &dataEnd) {
+        if (!this->parseDwgCommon(version, &input, 0) || !input.isGood()) return false;
+        const DRW_Coord center = input.get3BitDouble();
+        const double radius = input.getBitDouble();
+        const double thickness = input.getThickness(true);
+        const DRW_Coord extrusion = input.getExtrusion(true);
+        bool angles = true;
+        if constexpr (Type == 17) {
+            const double start = input.getBitDouble();
+            const double end = input.getBitDouble();
+            angles = start == 0.375 && end == 2.25;
+        }
+        dataEnd = input.getPosition() * 8u + input.getBitPos();
+        return input.isGood() && center.x == 11 && center.y == 12 && center.z == 13
+            && radius == 4.5 && thickness == (defaults ? 0 : 7) && extrusion.x == 0
+            && extrusion.y == (defaults ? 0 : 1) && extrusion.z == (defaults ? 1 : 0)
+            && angles;
+    }
+};
+
+using CircleProbe = RoundProbe<DRW_Circle, 18>;
+using ArcProbe = RoundProbe<DRW_Arc, 17>;
+
+template <typename Base, unsigned Type>
+static void configure(RoundProbe<Base, Type> &entity, bool defaults) {
+    entity.handle = 0x123;
+    entity.basePoint = {11, 12, 13};
+    entity.radious = 4.5;
+    entity.thickness = defaults ? 0 : 7;
+    entity.extPoint = defaults ? DRW_Coord{0, 0, 1} : DRW_Coord{0, 1, 0};
+    if constexpr (Type == 17) {
+        entity.staangle = 0.375;
+        entity.endangle = 2.25;
+    }
+}
+
+template <typename Base, unsigned Type>
+static bool matches(const RoundProbe<Base, Type> &entity, bool defaults) {
+    bool angles = true;
+    if constexpr (Type == 17)
+        angles = entity.staangle == 0.375 && entity.endangle == 2.25;
+    return entity.basePoint.x == 11 && entity.basePoint.y == 12 && entity.basePoint.z == 13
+        && entity.radious == 4.5 && entity.thickness == (defaults ? 0 : 7)
+        && entity.extPoint.x == 0 && entity.extPoint.y == (defaults ? 0 : 1)
+        && entity.extPoint.z == (defaults ? 1 : 0) && angles;
+}
+
 template <typename Probe>
 static bool patchSize(DRW::Version version, dwgBufferW &out, std::uint64_t dataEnd) {
     if (version >= DRW::AC1024) return true;
@@ -176,12 +248,14 @@ static bool run(DRW::Version version, bool option) {
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
     const std::string_view kind(argv[1]);
-    if (kind != "line" && kind != "point") return 2;
+    if (kind != "line" && kind != "point" && kind != "circle" && kind != "arc") return 2;
     const DRW::Version versions[] = {DRW::AC1015, DRW::AC1018, DRW::AC1021,
         DRW::AC1024, DRW::AC1027, DRW::AC1032};
     for (auto version : versions) for (bool option : {false, true}) {
         const bool ok = kind == "line" ? run<LineProbe>(version, option)
-                                       : run<PointProbe>(version, option);
+            : kind == "point" ? run<PointProbe>(version, option)
+            : kind == "circle" ? run<CircleProbe>(version, option)
+                               : run<ArcProbe>(version, option);
         if (!ok) {
             std::cerr << kind << " field layout failed: version=" << version
                       << " option=" << option << '\n';

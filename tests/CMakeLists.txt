@@ -364,6 +364,48 @@ libdxfrw_add_test(NAME libdxfrw_dwg_point_wire_layout
     LABELS "dwg;fast;generated;point;wire-readback;retry"
     TIMEOUT 30)
 
+libdxfrw_add_test(NAME libdxfrw_dwg_circle_wire_layout
+    COMMAND libdxfrw_dwg_basic_geometry_wire_layout_tests circle
+    LABELS "dwg;fast;generated;circle;wire-readback;retry"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_arc_wire_layout
+    COMMAND libdxfrw_dwg_basic_geometry_wire_layout_tests arc
+    LABELS "dwg;fast;generated;arc;wire-readback;retry"
+    TIMEOUT 30)
+
+add_executable(libdxfrw_dwg_basic_geometry_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_basic_geometry_witness.cpp)
+target_compile_features(libdxfrw_dwg_basic_geometry_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_basic_geometry_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_basic_geometry_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_basic_geometry_witness PRIVATE dxfrw)
+
+set(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR "" CACHE PATH
+    "Directory containing pinned ACadSharp basic geometry DWG/DXF pairs")
+if(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR)
+    find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
+    set(_basic_geometry_oracle)
+    if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+        list(APPEND _basic_geometry_oracle --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})
+    endif()
+    foreach(version AC1021 AC1024 AC1027 AC1032)
+        if(NOT EXISTS "${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dwg"
+           OR NOT EXISTS "${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dxf")
+            message(FATAL_ERROR "Missing basic geometry witness pair: ${version}")
+        endif()
+        libdxfrw_add_test(NAME libdxfrw_dwg_basic_geometry_witness_${version}
+            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_basic_geometry_witness.py
+                --reader $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+                --version ${version}
+                --dwg ${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dwg
+                --dxf ${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}/${version}.dxf
+                ${_basic_geometry_oracle}
+            LABELS "dwg;basic-geometry;source-witness"
+            TIMEOUT 60)
+    endforeach()
+endif()
+
 add_executable(libdxfrw_dwg_ac1021_line_extrusion_truncation_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1021_line_extrusion_truncation_security_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1021_line_extrusion_truncation_security_tests PRIVATE cxx_std_17)
