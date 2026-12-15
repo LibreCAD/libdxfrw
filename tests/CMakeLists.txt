@@ -2734,6 +2734,18 @@ if(LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR)
             --dxf ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/AC1021.dxf
         LABELS "dwg;tablegeometry;source-witness"
         TIMEOUT 60)
+    find_program(LIBDXFRW_DWGREAD_EXECUTABLE NAMES dwgread)
+    if(LIBDXFRW_DWGREAD_EXECUTABLE)
+        libdxfrw_add_test(NAME libdxfrw_dwg_tablegeometry_libredwg_witness
+            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tablegeometry_witness.py
+                --reader $<TARGET_FILE:libdxfrw_dwg_tablegeometry_codec_tests>
+                --dwg ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/AC1021.dwg
+                --dxf ${LIBDXFRW_TABLEGEOMETRY_WITNESS_DIR}/AC1021.dxf
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            LABELS "dwg;tablegeometry;source-witness"
+            TIMEOUT 60)
+    endif()
 endif()
 
 add_executable(libdxfrw_dwg_tablegeometry_ac1018_candidate_tests

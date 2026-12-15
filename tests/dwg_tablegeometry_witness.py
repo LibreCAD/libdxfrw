@@ -2,6 +2,7 @@
 """Compare a pinned ACadSharp DWG's typed geometry with its ASCII DXF."""
 import argparse
 import hashlib
+import json
 import math
 from pathlib import Path
 import subprocess
@@ -81,6 +82,50 @@ def dwg_geometry(reader, path):
     return result
 
 
+def libredwg_geometry(executable, path):
+    run = subprocess.run([executable, "-O", "JSON", str(path)], check=True,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    objects = json.loads(run.stdout)["OBJECTS"]
+    result = {}
+    for obj in objects:
+        if obj.get("object") != "TABLEGEOMETRY":
+            continue
+        key = obj["numrows"], obj["numcols"]
+        if key in result:
+            raise ValueError("duplicate LibreDWG geometry dimensions")
+        cells = []
+        for cell in obj["cells"]:
+            # This witness has null soft pointers; reject a different role
+            # or target instead of comparing remapped handles.
+            if cell["tablegeometry"] != [4, 0, 0, 0]:
+                raise ValueError("unexpected LibreDWG cell reference")
+            contents = []
+            for value in cell.get("geometry", []):
+                contents.append(value["dist_top_left"] + value["dist_center"] + [
+                    value["content_width"], value["content_height"], value["width"],
+                    value["height"], value["flags"]])
+            cells.append((cell["geom_data_flag"], cell["width_w_gap"],
+                          cell["height_w_gap"], 0, len(contents), contents))
+        result[key] = (len(cells), cells)
+    return result
+
+
+def compare_native(native, other):
+    if native.keys() != other.keys():
+        raise ValueError("LibreDWG geometry identities differ")
+    for key, (count, cells) in native.items():
+        other_count, other_cells = other[key]
+        if count != other_count:
+            raise ValueError(f"LibreDWG cell count differs: {key}")
+        for i, (a, b) in enumerate(zip(cells, other_cells)):
+            if (a[0] != b[0] or a[3:5] != b[3:5]
+                    or not all(close(x, y) for x, y in zip(a[1:3], b[1:3]))):
+                raise ValueError(f"LibreDWG cell differs: {key} {i}")
+            for j, (v, w) in enumerate(zip(a[5], b[5])):
+                if len(v) != len(w) or not all(close(x, y) for x, y in zip(v, w)):
+                    raise ValueError(f"LibreDWG content differs: {key} {i} {j}")
+
+
 def close(a, b):
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
 
@@ -90,11 +135,14 @@ def main():
     parser.add_argument("--reader", required=True)
     parser.add_argument("--dwg", required=True, type=Path)
     parser.add_argument("--dxf", required=True, type=Path)
+    parser.add_argument("--dwgread", help="Optional independent LibreDWG dwgread executable")
     args = parser.parse_args()
     for kind in ("dwg", "dxf"):
         if hashlib.sha256(getattr(args, kind).read_bytes()).hexdigest() != SHA256[kind]:
             raise SystemExit(f"{kind} witness SHA-256 mismatch")
     native = dwg_geometry(args.reader, args.dwg)
+    if args.dwgread:
+        compare_native(native, libredwg_geometry(args.dwgread, args.dwg))
     expected = [dxf_geometry(r) for r in records(args.dxf)]
     if len(expected) != 2 or len(native) != 2:
         raise SystemExit("expected two geometry records")

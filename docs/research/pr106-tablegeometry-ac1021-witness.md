@@ -13,8 +13,10 @@ Classes, proxy capabilities 1152, entity flag 0, DWG version 27 and maintenance
 version 1. The class ordinal 525 is local to the source file. The two records
 have 4×5 and 7×3 cells; all 41 cells and their content geometry match the DXF
 projection within 1e-9. The files use different object and owner handles, so
-those identities are not compared across files. Cell references in this sample
-are null. This establishes a bounded decode comparison, not writer graph
+those identities are not compared across files. LibreDWG 0.15 independently
+decodes the same DWG and agrees on both records, all 41 cells and their
+content. Its soft-pointer roles and null targets are checked. Cell references
+in this sample are null. This establishes a bounded decode comparison, not writer graph
 admission or independent DWG output qualification.
 
 To reproduce, save the pinned sample files as `AC1021.dwg` and
@@ -23,3 +25,8 @@ To reproduce, save the pinned sample files as `AC1021.dwg` and
 `ctest --test-dir build -R '^libdxfrw_dwg_tablegeometry_source_witness$' --output-on-failure`.
 The same comparison can be run directly with
 `python3 -B tests/dwg_tablegeometry_witness.py --reader build/tests/libdxfrw_dwg_tablegeometry_codec_tests --dwg /path/AC1021.dwg --dxf /path/AC1021.dxf`.
+
+When `dwgread` is available, CMake also registers
+`libdxfrw_dwg_tablegeometry_libredwg_witness`. Pass
+`--dwgread /path/to/dwgread` to the Python command to run that independent
+decode directly.
