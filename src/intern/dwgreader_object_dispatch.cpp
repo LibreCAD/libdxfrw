@@ -36,6 +36,57 @@ std::string normalizeDwgClassToken(const std::string &value) {
   return token;
 }
 
+// Resolve each custom class once. The order also preserves precedence when
+// a record name and class name disagree.
+std::optional<DRW_RenderSettings::Kind> renderSettingsKind(const DRW_Class& cls) {
+  const auto& rn = cls.recName;
+  const auto& cn = cls.className;
+  if (rn == "RENDERSETTINGS" || rn == "ACDBRENDERSETTINGS"
+      || cn == "AcDbRenderSettings")
+    return DRW_RenderSettings::Settings;
+  if (rn == "RAPIDRTRENDERSETTINGS" || rn == "ACDBRAPIDRTRENDERSETTINGS"
+      || cn == "AcDbRapidRTRenderSettings")
+    return DRW_RenderSettings::RapidRT;
+  if (rn == "MENTALRAYRENDERSETTINGS" || rn == "ACDBMENTALRAYRENDERSETTINGS"
+      || cn == "AcDbMentalRayRenderSettings")
+    return DRW_RenderSettings::MentalRay;
+  if (rn == "RENDERENTRY"
+      || cn == "AcDbRenderEntry")
+    return DRW_RenderSettings::Entry;
+  if (rn == "RENDERENVIRONMENT"
+      || cn == "AcDbRenderEnvironment")
+    return DRW_RenderSettings::Environment;
+  if (rn == "RENDERGLOBAL"
+      || cn == "AcDbRenderGlobal")
+    return DRW_RenderSettings::Global;
+  return std::nullopt;
+}
+
+std::optional<DRW_Background::Kind> backgroundKind(const DRW_Class& cls) {
+  const auto& rn = cls.recName;
+  const auto& cn = cls.className;
+  if (rn == "GRADIENTBACKGROUND" || rn == "GRADIENT_BACKGROUND"
+      || cn == "AcDbGradientBackground")
+    return DRW_Background::Gradient;
+  if (rn == "GROUNDPLANEBACKGROUND" || rn == "GROUND_PLANE_BACKGROUND"
+      || cn == "AcDbGroundPlaneBackground")
+    return DRW_Background::GroundPlane;
+  if (rn == "IMAGEBACKGROUND" || rn == "IMAGE_BACKGROUND"
+      || cn == "AcDbImageBackground")
+    return DRW_Background::Image;
+  if (rn == "IBLBACKGROUND" || rn == "IBL_BACKGROUND"
+      || rn == "RAPIDRTRENDERENVIRONMENT"
+      || cn == "AcDbIBLBackground")
+    return DRW_Background::Ibl;
+  if (rn == "SKYLIGHTBACKGROUND" || rn == "SKYLIGHT_BACKGROUND"
+      || cn == "AcDbSkyBackground")
+    return DRW_Background::Skylight;
+  if (rn == "SOLIDBACKGROUND" || rn == "SOLID_BACKGROUND"
+      || cn == "AcDbSolidBackground")
+    return DRW_Background::Solid;
+  return std::nullopt;
+}
+
 bool isValidatedRawCustomObjectShell(const DRW_Class *objectClass) {
   if (objectClass == nullptr)
     return false;
@@ -774,40 +825,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               ret = *result;
               break;
             }
-            if (rn == "RENDERSETTINGS" || rn == "ACDBRENDERSETTINGS" ||
-                cit->second->className == "AcDbRenderSettings" ||
-                rn == "RAPIDRTRENDERSETTINGS" ||
-                rn == "ACDBRAPIDRTRENDERSETTINGS" ||
-                cit->second->className == "AcDbRapidRTRenderSettings" ||
-                rn == "MENTALRAYRENDERSETTINGS" ||
-                rn == "ACDBMENTALRAYRENDERSETTINGS" ||
-                cit->second->className == "AcDbMentalRayRenderSettings" ||
-                rn == "RENDERENTRY" ||
-                cit->second->className == "AcDbRenderEntry" ||
-                rn == "RENDERENVIRONMENT" ||
-                cit->second->className == "AcDbRenderEnvironment" ||
-                rn == "RENDERGLOBAL" ||
-                cit->second->className == "AcDbRenderGlobal") {
+            if (auto kind = renderSettingsKind(*cit->second)) {
               DRW_RenderSettings settings;
-              if (rn == "RENDERSETTINGS" || rn == "ACDBRENDERSETTINGS" ||
-                  cit->second->className == "AcDbRenderSettings")
-                settings.m_kind = DRW_RenderSettings::Settings;
-              else if (rn == "RAPIDRTRENDERSETTINGS" ||
-                       rn == "ACDBRAPIDRTRENDERSETTINGS" ||
-                       cit->second->className == "AcDbRapidRTRenderSettings")
-                settings.m_kind = DRW_RenderSettings::RapidRT;
-              else if (rn == "MENTALRAYRENDERSETTINGS" ||
-                       rn == "ACDBMENTALRAYRENDERSETTINGS" ||
-                       cit->second->className == "AcDbMentalRayRenderSettings")
-                settings.m_kind = DRW_RenderSettings::MentalRay;
-              else if (rn == "RENDERENTRY" ||
-                       cit->second->className == "AcDbRenderEntry")
-                settings.m_kind = DRW_RenderSettings::Entry;
-              else if (rn == "RENDERENVIRONMENT" ||
-                       cit->second->className == "AcDbRenderEnvironment")
-                settings.m_kind = DRW_RenderSettings::Environment;
-              else
-                settings.m_kind = DRW_RenderSettings::Global;
+              settings.m_kind = *kind;
               ret = parseTableEntry(settings);
               if (ret) {
                 intfa.addRenderSettings(settings);
@@ -831,39 +851,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            if (rn == "SOLIDBACKGROUND" || rn == "SOLID_BACKGROUND" ||
-                cit->second->className == "AcDbSolidBackground" ||
-                rn == "GRADIENTBACKGROUND" || rn == "GRADIENT_BACKGROUND" ||
-                cit->second->className == "AcDbGradientBackground" ||
-                rn == "GROUNDPLANEBACKGROUND" ||
-                rn == "GROUND_PLANE_BACKGROUND" ||
-                cit->second->className == "AcDbGroundPlaneBackground" ||
-                rn == "IMAGEBACKGROUND" || rn == "IMAGE_BACKGROUND" ||
-                cit->second->className == "AcDbImageBackground" ||
-                rn == "IBLBACKGROUND" || rn == "IBL_BACKGROUND" ||
-                rn == "RAPIDRTRENDERENVIRONMENT" ||
-                cit->second->className == "AcDbIBLBackground" ||
-                rn == "SKYLIGHTBACKGROUND" || rn == "SKYLIGHT_BACKGROUND" ||
-                cit->second->className == "AcDbSkyBackground") {
+            if (auto kind = backgroundKind(*cit->second)) {
               DRW_Background e;
-              if (rn == "GRADIENTBACKGROUND" || rn == "GRADIENT_BACKGROUND" ||
-                  cit->second->className == "AcDbGradientBackground")
-                e.m_kind = DRW_Background::Gradient;
-              else if (rn == "GROUNDPLANEBACKGROUND" ||
-                       rn == "GROUND_PLANE_BACKGROUND" ||
-                       cit->second->className == "AcDbGroundPlaneBackground")
-                e.m_kind = DRW_Background::GroundPlane;
-              else if (rn == "IMAGEBACKGROUND" || rn == "IMAGE_BACKGROUND" ||
-                       cit->second->className == "AcDbImageBackground")
-                e.m_kind = DRW_Background::Image;
-              else if (rn == "IBLBACKGROUND" || rn == "IBL_BACKGROUND" ||
-                       rn == "RAPIDRTRENDERENVIRONMENT" ||
-                       cit->second->className == "AcDbIBLBackground")
-                e.m_kind = DRW_Background::Ibl;
-              else if (rn == "SKYLIGHTBACKGROUND" ||
-                       rn == "SKYLIGHT_BACKGROUND" ||
-                       cit->second->className == "AcDbSkyBackground")
-                e.m_kind = DRW_Background::Skylight;
+              e.m_kind = *kind;
               ret = parseTableEntry(e);
               if (ret) {
                 intfa.addBackground(e);
