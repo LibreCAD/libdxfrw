@@ -177,29 +177,6 @@ inline Family family(std::string_view name) noexcept {
         : name == "XRECORD" ? Family::Xrecord : Family::Other;
 }
 
-inline bool recordNameEquals(std::string_view actual,
-                             std::string_view expected) noexcept {
-    if (actual.size() != expected.size()) return false;
-    for (std::size_t index = 0; index < actual.size(); ++index) {
-        const unsigned char ch = static_cast<unsigned char>(actual[index]);
-        const char upper = ch >= 'a' && ch <= 'z'
-            ? static_cast<char>(ch - ('a' - 'A')) : static_cast<char>(ch);
-        if (upper != expected[index]) return false;
-    }
-    return true;
-}
-
-inline std::string_view bodyRecordContext(const DRW_Dictionary*) noexcept {
-    return "DICTIONARY";
-}
-inline std::string_view bodyRecordContext(const DRW_XRecord*) noexcept {
-    return "XRECORD";
-}
-template<class Record>
-inline std::string_view bodyRecordContext(const Record*) noexcept {
-    return {};
-}
-
 // Raw framing uses the active DXF classifier only for binary field widths.
 // It deliberately does not coerce unrelated numeric values into signed model
 // fields. No decoded strings/payload owners or object models are allocated.
@@ -209,8 +186,7 @@ public:
     explicit RecordCursor(std::string_view bytes, const dxfRW::DxfObjectsWriteView& view)
         : bytes(bytes), binary(view.binary), profile(view.compatibilityProfile == dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
             ? DxfClassifierProfile::LibreCadMasterLegacy : DxfClassifierProfile::StandaloneSafe) {}
-    // Bodies exclude their group-0 type; restore its byte-width scope.
-    void setRecordContext(std::string_view name) noexcept { observeRecordName(name); }
+    void setRecordContext(std::string_view) noexcept {}
     std::size_t position() const noexcept { return at; }
     bool done() const noexcept { return at == bytes.size(); }
     bool next(Token& token) {
@@ -226,7 +202,6 @@ public:
             const bool valid = !code.empty()
                 && DxfNumeric::parseSignedDecimalPrefix(code.data(), end, token.code) == end
                 && token.code >= 0 && token.code <= 1071 && line(token.text);
-            if (valid && token.code == 0) observeRecordName(token.text);
             return valid;
         }
         if (bytes.size() - at < 2u) return false;
@@ -237,16 +212,10 @@ public:
             const auto end = bytes.find('\0', at);
             if (end == std::string_view::npos || end - at > DRW::kMaxDxfBinaryPayloadBytes) return false;
             token.text = bytes.substr(at, end - at); at = end + 1u;
-            if (token.code == 0) observeRecordName(token.text);
             return true;
         }
         std::size_t width = 0u;
-        const bool byteField = (xrecordContext && token.code >= 280
-                                 && token.code <= 289)
-            || (dictionaryContext
-                && (token.code == 280 || token.code == 281));
-        if (byteField) width = 1u;
-        else switch (kind) {
+        switch (kind) {
         case DxfValueKind::Dbl: case DxfValueKind::I64: width = 8u; break;
         case DxfValueKind::I32: width = 4u; break;
         case DxfValueKind::I16: width = 2u; break;
@@ -260,10 +229,6 @@ public:
         token.text = bytes.substr(at, width); at += width; return true;
     }
 private:
-    void observeRecordName(std::string_view name) noexcept {
-        xrecordContext = recordNameEquals(name, "XRECORD");
-        dictionaryContext = recordNameEquals(name, "DICTIONARY");
-    }
     bool line(std::string_view& result) {
         const auto end = bytes.find('\n', at);
         if (end == std::string_view::npos || end - at > DRW::kMaxDxfBinaryPayloadBytes) return false;
@@ -275,7 +240,6 @@ private:
     bool binary;
     DxfClassifierProfile profile;
     std::size_t at{0u}, tokens{0u};
-    bool xrecordContext{false}, dictionaryContext{false};
 };
 
 // Classify common entity fields without interpreting application data or
@@ -558,9 +522,6 @@ public:
         if (!reader) return false;
         buffer.reset(bytes);
         input.clear();
-        const auto context = bodyRecordContext(
-            static_cast<const Record*>(nullptr));
-        reader->setRecordContext(context);  // empty context clears a stale byte-width scope
         Probe<Record> record;
         int code = 0;
         while (buffer.position() < bytes.size()) {

@@ -39,7 +39,6 @@ std::vector<AttdefWireTag> attdefWireTags(const std::filesystem::path& path,bool
         if(!result.empty()&&result.back()=='\r')result.pop_back();
         return result;
     };
-    std::string record;
     while(at<bytes.size()) {
         AttdefWireTag tag;tag.begin=at;
         tag.code=binary?static_cast<int>(word(2u)):std::stoi(line());tag.valueBegin=at;
@@ -51,8 +50,6 @@ std::vector<AttdefWireTag> attdefWireTags(const std::filesystem::path& path,bool
             ||(tag.code>=440&&tag.code<=459)||tag.code==1071)width=4u;
         else if(tag.code>=160&&tag.code<=169)width=8u;
         else if(tag.code>=290&&tag.code<=299)width=1u;
-        if(binary&&((record=="DICTIONARY"&&(tag.code==280||tag.code==281))
-            ||(record=="XRECORD"&&tag.code>=280&&tag.code<=289)))width=1u;
         if(width) {
             tag.kind=AttdefWireTag::Integer;
             if(!binary)tag.integer=std::stoll(line());
@@ -77,7 +74,6 @@ std::vector<AttdefWireTag> attdefWireTags(const std::filesystem::path& path,bool
             if(end==std::string::npos)throw std::runtime_error("independent wire observer: truncated string");
             tag.text=bytes.substr(at,end-at);at=end+1u;
         }
-        if(tag.code==0)record=tag.text;
         tag.end=at;out.push_back(std::move(tag));
     }
     return out;

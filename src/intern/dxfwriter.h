@@ -207,6 +207,7 @@ protected:
     bool isDictionaryByteCode(int code) const noexcept {
         return m_dictionaryContext && (code == 280 || code == 281);
     }
+    // These are semantic value restrictions, not binary wire widths.
     bool isByteIntegerCode(int code) const noexcept {
         return isXrecordByteCode(code) || isDictionaryByteCode(code);
     }

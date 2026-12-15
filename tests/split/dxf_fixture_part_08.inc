@@ -1627,8 +1627,7 @@ bool binaryDxfGroupHasInt32Value(int code) {
 
 bool skipBinaryDxfGroupValue(const std::string& bytes, int code,
                              std::size_t& offset,
-                             std::string_view& stringValue,
-                             bool contextByteInteger = false) {
+                             std::string_view& stringValue) {
     if (binaryDxfGroupHasStringValue(code)) {
         const std::size_t terminator = bytes.find('\0', offset);
         if (terminator == std::string::npos)
@@ -1661,8 +1660,6 @@ bool skipBinaryDxfGroupValue(const std::string& bytes, int code,
         length = 1u;
     else
         return false;
-    if (contextByteInteger)
-        length = 1u;
     if (length > bytes.size() - offset)
         return false;
     offset += length;
@@ -1699,13 +1696,7 @@ bool readLegacyMTextWire(const std::string& bytes, bool binary,
                 | (static_cast<int>(static_cast<unsigned char>(bytes[offset + 1u])) << 8);
             offset += 2u;
             span.valueBegin = offset;
-            const bool contextByteInteger = section == "OBJECTS"
-                && ((recordName == "DICTIONARY"
-                     && (code == 280 || code == 281))
-                    || (recordName == "XRECORD"
-                        && code >= 280 && code <= 289));
-            if (!skipBinaryDxfGroupValue(
-                    bytes, code, offset, value, contextByteInteger)) return false;
+            if (!skipBinaryDxfGroupValue(bytes, code, offset, value)) return false;
             span.valueEnd = value.empty() ? offset : span.valueBegin + value.size();
         } else {
             std::string_view codeLine;
@@ -1879,11 +1870,7 @@ bool locateBinaryImageDefPixelSizeWireSlot(
         offset += 2u;
 
         std::string_view stringValue;
-        const bool contextByteInteger = sectionName == "OBJECTS"
-            && ((recordName == "DICTIONARY" && (code == 280 || code == 281))
-                || (recordName == "XRECORD" && code >= 280 && code <= 289));
-        if (!skipBinaryDxfGroupValue(
-                bytes, code, offset, stringValue, contextByteInteger))
+        if (!skipBinaryDxfGroupValue(bytes, code, offset, stringValue))
             return false;
         if (code == 0) {
             if (stringValue == "SECTION") {

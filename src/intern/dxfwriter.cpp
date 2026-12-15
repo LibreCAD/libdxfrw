@@ -1273,19 +1273,18 @@ bool dxfWriterBinary::writeStringImpl(
 }*/
 
 bool dxfWriterBinary::writeInt16(int code, int data) {
-    const bool byteInteger = isByteIntegerCode(code);
+    // DXF groups 280-289 have 16-bit wire values in every record.
     if (!valueKindMatches(code, DxfValueKind::I16)
-        || (byteInteger ? !isByteIntegerDataValid(code, data)
-                        : !isDxfInt16Value(data))) {
+        || (isByteIntegerCode(code) && !isByteIntegerDataValid(code, data))
+        || !isDxfInt16Value(data)) {
         DRW_DBG("dxfWriterBinary rejected int16 value, code ");
         DRW_DBG(code);
         DRW_DBG("\n");
         return recordWriteResult(false);
     }
-    const bool written = writeCode(code) && (byteInteger
-        ? writeLittleEndian(filestr, static_cast<std::uint8_t>(data), 1u)
-        : writeLittleEndian(filestr, static_cast<std::uint16_t>(data),
-                            sizeof(std::uint16_t)));
+    const bool written = writeCode(code)
+        && writeLittleEndian(filestr, static_cast<std::uint16_t>(data),
+                             sizeof(std::uint16_t));
     return recordWriteResult(written);
 }
 

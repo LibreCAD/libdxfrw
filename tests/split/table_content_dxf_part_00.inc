@@ -796,9 +796,7 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary) {
     std::ofstream out(path,std::ios::binary);
     const auto word=[&](std::uint64_t value,unsigned bytes) {for (unsigned i=0;i<bytes;++i) out.put(static_cast<char>(value>>(8u*i)));};
     if (binary) out.write("AutoCAD Binary DXF\r\n\x1a\0",22);
-    std::string recordName;
     for (const auto& tag:tags) {
-        if (tag.code==0) recordName=tag.value;
         if (!binary) out<<tag.code<<'\n'<<tag.value<<'\n';
         else {
             word(static_cast<unsigned>(tag.code),2u);
@@ -812,12 +810,6 @@ bool write(const std::filesystem::path& path,const Tags& tags,bool binary) {
             }
             else if ((tag.code>=60 && tag.code<=79) || tag.code==1070) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
             else if (tag.code>=170 && tag.code<=179) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
-            else if ((recordName=="DICTIONARY" && (tag.code==280 || tag.code==281))
-                     || (recordName=="XRECORD" && tag.code>=280 && tag.code<=289)) {
-                const int value=std::stoi(tag.value);
-                if (value<0 || value>255) return false;
-                word(static_cast<std::uint8_t>(value),1u);
-            }
             else if (tag.code>=270 && tag.code<=289) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);
             else if (tag.code>=290 && tag.code<=299) word(static_cast<std::uint8_t>(std::stoi(tag.value)),1u);
             else if ((tag.code>=370 && tag.code<=389) || (tag.code>=400 && tag.code<=409)) word(static_cast<std::uint16_t>(std::stoi(tag.value)),2u);

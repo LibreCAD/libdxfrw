@@ -69,21 +69,6 @@ bool isUnambiguousDxfHandleCode(int code) {
            (code >= 480 && code <= 481);
 }
 
-bool isDxfAsciiEqualIgnoreCase(std::string_view left,
-                               std::string_view right) {
-    if (left.size() != right.size())
-        return false;
-    for (std::size_t i = 0; i < left.size(); ++i) {
-        const auto upper = [](unsigned char value) {
-            return value >= 'a' && value <= 'z'
-                ? static_cast<unsigned char>(value - 'a' + 'A') : value;
-        };
-        if (upper(static_cast<unsigned char>(left[i]))
-            != upper(static_cast<unsigned char>(right[i])))
-            return false;
-    }
-    return true;
-}
 
 
 }  // namespace
@@ -384,16 +369,10 @@ bool dxfReader::readRec(int *codeData) {
 
     *codeData = code;
     m_currentCode = code;
-    if (code == 0) {
-        m_xrecordContext = false;
-        m_dictionaryContext = false;
-    }
-
     bool valueOk = true;
-    if ((m_xrecordContext && code >= 280 && code <= 289)
-        || (m_dictionaryContext && (code == 280 || code == 281))) {
-        valueOk = readInt8();
-    } else switch (dxfValueKindForCode(code, m_classifierProfile)) {
+    // Groups 280-289 are 16-bit integers on the binary DXF wire, including
+    // DICTIONARY flags and XRECORD data.
+    switch (dxfValueKindForCode(code, m_classifierProfile)) {
     case DxfValueKind::Str:    valueOk = readString(); break;
     case DxfValueKind::Dbl:    valueOk = readDouble(); break;
     case DxfValueKind::I16:    valueOk = readInt16();  break;
@@ -420,10 +399,6 @@ bool dxfReader::readRec(int *codeData) {
     if (!valueOk || filestr->fail()) {
         invalidateRecord();
         return false;
-    }
-    if (code == 0) {
-        m_xrecordContext = isDxfAsciiEqualIgnoreCase(strData, "XRECORD");
-        m_dictionaryContext = isDxfAsciiEqualIgnoreCase(strData, "DICTIONARY");
     }
     // Code 5 is intentionally excluded: DIMSTYLE uses it for a block-name
     // string in valid files. All other pointer/handle ranges are unambiguous.

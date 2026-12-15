@@ -2006,14 +2006,11 @@ bool readBinaryLwPolylineGroupWidths(
             continue;
         }
 
-        // Dictionary and XRECORD use a byte for these groups in Binary DXF;
-        // all other group-280 fields retain their ordinary I16 width.
-        if ((recordName == "DICTIONARY" && (code == 280 || code == 281))
-            || (recordName == "XRECORD" && code >= 280 && code <= 289)) {
-            if (offset >= bytes.size()) return false;
-            ++offset;
-            if (recordName == "DICTIONARY" && result.dictionaryByteEnd == 0u)
-                result.dictionaryByteEnd = offset;
+        // Observe the end of the ordinary 16-bit DICTIONARY flag.
+        if (recordName == "DICTIONARY" && (code == 280 || code == 281)) {
+            if (!skipBinaryDxfGroupValue(bytes, code, offset, stringValue)
+                || offset - valueBegin != 2u) return false;
+            if (result.dictionaryByteEnd == 0u) result.dictionaryByteEnd = offset;
             continue;
         }
 
