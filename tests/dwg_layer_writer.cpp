@@ -6,9 +6,10 @@
 
 namespace {
 struct LayerSource final : LC3CompatCheck {
-    explicit LayerSource(dwgRW& output) : writer(output) {}
+    LayerSource(dwgRW& output, bool rgb) : writer(output), hasRgb(rgb) {}
     dwgRW& writer;
-    DRW_Layer defaults, explicitLayer;
+    bool hasRgb;
+    DRW_Layer defaults, explicitLayer, rgbLayer;
     bool ok = true;
 
     void writeHeader(DRW_Header& header) override { header.vars.clear(); }
@@ -20,6 +21,12 @@ struct LayerSource final : LC3CompatCheck {
         explicitLayer.plotF = false;
         explicitLayer.lWeight = DRW_LW_Conv::width07;
         ok = writer.addLayer(&defaults) && writer.addLayer(&explicitLayer);
+        if (ok && hasRgb) {
+            rgbLayer.name = "WitnessRgb";
+            rgbLayer.color = 256;
+            rgbLayer.color24 = 0x123456;
+            ok = writer.addLayer(&rgbLayer);
+        }
     }
 };
 }
@@ -33,7 +40,7 @@ int main(int argc, char** argv) {
     for (unsigned i = 0; i < 6; ++i) {
         const auto path = std::string(argv[1]) + "/" + names[i] + ".dwg";
         dwgRW writer(path.c_str());
-        LayerSource source(writer);
+        LayerSource source(writer, i != 0);
         if (!writer.write(&source, versions[i], true) || !source.ok)
             return 1;
     }

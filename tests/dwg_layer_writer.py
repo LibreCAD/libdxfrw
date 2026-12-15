@@ -16,14 +16,17 @@ EXPECTED = {
 }
 
 
-def check_fields(rows, path):
+def check_fields(rows, path, version):
+    expected = dict(EXPECTED)
+    if version != "AC1015":
+        expected["WitnessRgb"] = (0, 256, 0x123456, 0xC2, 1, 31)
     names = {}
     for name, flags, color, rgb, method, plot, weight, owner, xref, ltype, style, material in rows.values():
         if name in names or not owner or xref or not ltype or style or material:
             raise ValueError(f"{path}: invalid layer links for {name}")
         names[name] = (flags & 7, color, rgb, method, plot, weight)
-    if names != EXPECTED:
-        raise ValueError(f"{path}: layer fields {names!r} != {EXPECTED!r}")
+    if names != expected:
+        raise ValueError(f"{path}: layer fields {names!r} != {expected!r}")
 
 
 def main():
@@ -40,10 +43,10 @@ def main():
                 if stream.read(6) != version.encode("ascii"):
                     raise ValueError(f"{path}: wrong version")
             actual = capture(args.reader, path)
-            check_fields(actual, path)
+            check_fields(actual, path, version)
             if args.dwgread:
-                compare(actual, reference(path, args.dwgread), len(EXPECTED), path)
-    print("Six versions: default and explicit layer fields match"
+                compare(actual, reference(path, args.dwgread), len(actual), path)
+    print("Six versions: indexed and supported RGB layer fields match"
           + (" LibreDWG" if args.dwgread else ""))
 
 
