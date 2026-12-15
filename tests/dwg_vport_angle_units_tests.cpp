@@ -1,6 +1,8 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "libdxfrw.h"
 #include "intern/dwgbuffer.h"
+#include "intern/drw_textcodec.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwgwriter18.h"
 #include "drw_header.h"
@@ -27,11 +29,71 @@ struct Adapter:LC3CompatCheck {
  void writeEntities() override {DRW_Line l;l.basePoint={1,2,3};l.secPoint={4,5,6};(void)out->writeLine(&l);}
  void addVport(const DRW_Vport& v) override {if(v.name=="ANGLECHECK"){got=v;++count;}}
 };
-static bool wire(){DRW_Vport v;v.name="ANGLECHECK";v.snapAngle=30.;v.twistAngle=45.;v.viewDir={1,2,3};v.viewTarget={4,5,6};dwgBufferW b,s,h;if(!v.encodeDwg(DRW::AC1018,&b,&s,&h))return false;dwgBuffer in(b.data().data(),b.size());if(in.getVariableText(DRW::AC1018)!="ANGLECHECK")return false;(void)in.getBit();(void)in.getBitShort();(void)in.getBit();(void)in.getBitDouble();(void)in.getBitDouble();(void)in.get2RawDouble();auto target=in.get3BitDouble();auto direction=in.get3BitDouble();if(target.x!=4.||target.y!=5.||target.z!=6.||direction.x!=1.||direction.y!=2.||direction.z!=3.||std::fabs(in.getBitDouble()-45./ARAD)>1e-12)return false;for(int i=0;i<3;i++)(void)in.getBitDouble();for(int i=0;i<4;i++)(void)in.getBit();(void)in.getRawChar8();(void)in.get2RawDouble();(void)in.get2RawDouble();(void)in.getBit();(void)in.getBitShort();for(int i=0;i<4;i++)(void)in.getBit();(void)in.get2RawDouble();(void)in.getBit();(void)in.getBit();(void)in.getBitShort();if(std::fabs(in.getBitDouble()-30./ARAD)>1e-12)return false;auto after=in.get2RawDouble();return in.isGood()&&after.x==v.snapBase.x&&after.y==v.snapBase.y;}
+// ODA 5.4.1 §20.4.64: inspect fields in wire order independently of
+// DRW_Vport::parseDwg. R2007+ keeps the name in the separate string stream.
+static bool wire() {
+    const auto xy = [](const DRW_Coord& a, const DRW_Coord& b) {
+        return a.x == b.x && a.y == b.y;
+    };
+    const auto xyz = [](const DRW_Coord& a, const DRW_Coord& b) {
+        return a.x == b.x && a.y == b.y && a.z == b.z;
+    };
+    const auto near = [](double a, double b) { return std::fabs(a - b) < 1e-12; };
+    for (auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                         DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        DRW_Vport v;
+        v.name = "ANGLECHECK";
+        v.height = 37.5; v.ratio = 1.75;
+        v.center = {7, 8, 0}; v.viewTarget = {4, 5, 6}; v.viewDir = {1, 2, 3};
+        v.twistAngle = 45; v.snapAngle = 30;
+        v.viewMode = 21; v.fastZoom = 0; v.ucsIcon = 2;
+        v.grid = 1; v.snap = 1; v.snapStyle = 1; v.snapIsopair = 2;
+        v.gridSpacing = {2, 3, 0}; v.snapBase = {0.25, 0.5, 0};
+        v.snapSpacing = {0.75, 1.25, 0};
+        dwgBufferW body, strings, handles;
+        if (!v.encodeDwg(version, &body, &strings, &handles)) return false;
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        dwgBuffer in(body.data().data(), body.size(), &codec);
+        dwgBuffer text(strings.data().data(), strings.size(), &codec);
+        dwgBuffer* names = version > DRW::AC1018 ? &text : &in;
+        if (names->getVariableText(version) != v.name) return false;
+        if (version > DRW::AC1018) (void)in.getBitShort();
+        else { (void)in.getBit(); (void)in.getBitShort(); (void)in.getBit(); }
+        if (!near(in.getBitDouble(), v.height)
+            || !near(in.getBitDouble(), v.height * v.ratio)
+            || !xy(in.get2RawDouble(), v.center)
+            || !xyz(in.get3BitDouble(), v.viewTarget)
+            || !xyz(in.get3BitDouble(), v.viewDir)
+            || !near(in.getBitDouble(), 45.0 / ARAD)) return false;
+        (void)in.getBitDouble(); (void)in.getBitDouble(); (void)in.getBitDouble();
+        for (int bit : {1, 0, 1, 0}) if (in.getBit() != bit) return false;
+        if (in.getRawChar8() != v.renderMode) return false;
+        if (version > DRW::AC1018) {
+            if (in.getBit() != v.useDefaultLighting
+                || in.getRawChar8() != v.defaultLightingType
+                || !near(in.getBitDouble(), v.brightness)
+                || !near(in.getBitDouble(), v.contrast)) return false;
+            (void)in.getCmColor(version, nullptr, names);
+        }
+        if (!xy(in.get2RawDouble(), v.lowerLeft)
+            || !xy(in.get2RawDouble(), v.UpperRight)
+            || in.getBit() != 0 || in.getBitShort() != v.circleZoom
+            || in.getBit() != 0 || in.getBit() != 0 || in.getBit() != 1
+            || in.getBit() != 1 || !xy(in.get2RawDouble(), v.gridSpacing)
+            || in.getBit() != 1 || in.getBit() != 1 || in.getBitShort() != 2
+            || !near(in.getBitDouble(), 30.0 / ARAD)
+            || !xy(in.get2RawDouble(), v.snapBase)
+            || !xy(in.get2RawDouble(), v.snapSpacing) || !in.isGood() || !text.isGood())
+            return false;
+    }
+    return true;
+}
 // S2: the legacy view variables live in the VPORT table record. Use
 // asymmetric values so swapped coordinates and flag bits cannot cancel out.
 struct VportProjectionControl : LC3CompatCheck {
     dwgRW* writer = nullptr;
+    dxfRW* dxfWriter = nullptr;
     DRW_Vport expected, actual;
     unsigned ports = 0, lines = 0;
 
@@ -49,19 +111,23 @@ struct VportProjectionControl : LC3CompatCheck {
         expected.twistAngle = 45.0;
         expected.viewMode = 31;
         expected.circleZoom = 80;
-        expected.fastZoom = 1;
+        expected.fastZoom = 0;
         expected.ucsIcon = 3;
         expected.snap = 1;
         expected.grid = 1;
         expected.snapStyle = 1;
         expected.snapIsopair = 2;
     }
-    void writeVports() override { (void)writer->addVport(&expected); }
+    void writeVports() override {
+        if (writer) (void)writer->addVport(&expected);
+        else if (dxfWriter) (void)dxfWriter->writeVport(&expected);
+    }
     void writeEntities() override {
         DRW_Line line;
         line.basePoint = {1.0, 2.0, 3.0};
         line.secPoint = {4.0, 5.0, 6.0};
-        (void)writer->writeLine(&line);
+        if (writer) (void)writer->writeLine(&line);
+        else if (dxfWriter) (void)dxfWriter->writeLine(&line);
     }
     void addVport(const DRW_Vport& value) override {
         if (value.name == expected.name) { actual = value; ++ports; }
@@ -104,6 +170,25 @@ static bool vportProjection(const std::filesystem::path& directory) {
             || decoded.lines != 1u || !source.matches(decoded.actual)) {
             std::cerr << "VPORT projection failed for version " << int(version) << '\n';
             return false;
+        }
+    }
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (bool binary : {false, true}) {
+            const auto path = directory / ("projection-" + std::to_string(int(version))
+                                           + (binary ? "-binary.dxf" : "-ascii.dxf"));
+            dxfRW output(path.string().c_str());
+            VportProjectionControl source;
+            source.dxfWriter = &output;
+            if (!output.write(&source, version, binary)) return false;
+            dxfRW input(path.string().c_str());
+            VportProjectionControl decoded;
+            if (!input.read(&decoded, false) || decoded.ports != 1u
+                || decoded.lines != 1u || !source.matches(decoded.actual)) {
+                std::cerr << "DXF VPORT projection failed for version " << int(version)
+                          << " binary=" << binary << '\n';
+                return false;
+            }
         }
     }
     return true;

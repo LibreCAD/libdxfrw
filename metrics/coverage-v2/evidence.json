@@ -986,5 +986,869 @@
         "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
       }
     }
+  },
+  "header:$FASTZOOM": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 73 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 73 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$GRIDMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 76 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 76 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$GRIDUNIT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 15/25 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 15/25 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$SNAPANG": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 50 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 50 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$SNAPBASE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 13/23 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 13/23 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$SNAPISOPAIR": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 78 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 78 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$SNAPMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 75 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 75 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$SNAPSTYLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 77 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 77 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$SNAPUNIT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 14/24 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 14/24 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$VIEWCTR": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 12/22 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 12/22 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$VIEWDIR": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 16/26/36 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 16/26/36 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
+  },
+  "header:$VIEWSIZE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; six-version whole-file typed readback. Standalone HEADER and independent producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "Legacy variable represented by VPORT; ODA 20.4.64 wire order and asymmetric six-version controls. Standalone HEADER and independent qualification remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 40 read from generated ASCII and binary DXF in six versions; legacy HEADER projection and independent qualification remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_vport_angle_units_tests.cpp"
+        ],
+        "reason": "VPORT groups 40 written and read back in ASCII and binary DXF; legacy HEADER projection and independent qualification remain open."
+      }
+    }
   }
 }
