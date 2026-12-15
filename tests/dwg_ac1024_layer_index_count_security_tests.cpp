@@ -56,10 +56,11 @@ std::string layerName(std::uint32_t index) {
     return "Layer_" + std::to_string(index);
 }
 
-LayerIndexObject makeLayerIndex(std::uint32_t count) {
+LayerIndexObject makeLayerIndex(
+        std::uint32_t count, std::uint8_t role = DRW::DwgHardPointer) {
     DRW_TextCodec codec;
     codec.setVersion(kVersion, false);
-    dwgBufferW body(&codec), strings(&codec), handles(&codec);
+    dwgBufferW body(&codec), strings(&codec);
 
     body.putBitLong(10); // timestamp1.
     body.putBitLong(20); // timestamp2.
@@ -69,8 +70,6 @@ LayerIndexObject makeLayerIndex(std::uint32_t count) {
     for (std::uint32_t index = 0u; index < count; ++index) {
         body.putBitLong(static_cast<std::int32_t>(index + 1u));
         strings.putVariableText(kVersion, layerName(index));
-        handles.putHandle(reference(
-            DRW::DwgHardPointer, kFirstEntryHandle + index));
     }
 
     dwgBufferW object(&codec);
@@ -97,7 +96,7 @@ LayerIndexObject makeLayerIndex(std::uint32_t count) {
     handleStream.putHandle(reference(DRW::DwgSoftPointer, kParentHandle));
     for (std::uint32_t index = 0u; index < count; ++index) {
         handleStream.putHandle(reference(
-            DRW::DwgHardPointer, kFirstEntryHandle + index));
+            role, kFirstEntryHandle + index));
     }
     handleStream.alignToByte();
     if (!handleStream.isGood() || handleStream.bitCount() > UINT32_MAX)
@@ -186,6 +185,7 @@ bool parse(TestableLayerIndex& index, const LayerIndexObject& source) {
 int main() {
     const LayerIndexObject overLimit = makeLayerIndex(kEntryCountLimit + 1u);
     const LayerIndexObject valid = makeLayerIndex(1u);
+    const LayerIndexObject wrongRole = makeLayerIndex(1u, DRW::DwgSoftPointer);
     if (overLimit.bytes.empty() || valid.bytes.empty()
         || !verifyGeneratedOverflow(overLimit)) {
         std::cerr << "generated AC1024 LAYER_INDEX count controls are invalid\n";
@@ -198,6 +198,11 @@ int main() {
         || index.entries.front().name != layerName(0u)
         || index.entries.front().entryHandle != kFirstEntryHandle) {
         std::cerr << "AC1024 LAYER_INDEX one-entry control did not parse\n";
+        return 1;
+    }
+    if (wrongRole.bytes.empty() || parse(index, wrongRole)
+        || !DwgLayerIndexCountSecurityTestAccess::cleared(index)) {
+        std::cerr << "LAYER_INDEX soft pointer was published as a hard pointer\n";
         return 1;
     }
     if (parse(index, overLimit)

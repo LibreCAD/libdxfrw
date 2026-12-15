@@ -2031,7 +2031,10 @@ bool DRW_LayerIndex::parseDwgWithDisposition(DRW::Version version, dwgBuffer *bu
         dwgHandle value;
         if (!readBoundedObjectHandle(handleProbe, 0, false, value, handleEndBit))
             return fail();
-        if (value.ref64 > std::numeric_limits<std::uint32_t>::max())
+        const bool canonicalNull = value.rawCode == DRW::DwgNullReference
+            && value.size == 0u && value.ref64 == 0u;
+        if ((value.rawCode != DRW::DwgHardPointer && !canonicalNull)
+            || value.ref64 > std::numeric_limits<std::uint32_t>::max())
             qualified = false;
         else
             e.entryHandle = value.ref;
