@@ -1,3 +1,4 @@
+#include "split/dwg2dxf_adapter_tests_includes.inc"
 #include "split/dwg2dxf_adapter_tests_part_00.inc"
 #include "split/dwg2dxf_adapter_tests_part_01.inc"
 #include "split/dwg2dxf_adapter_tests_part_02.inc"

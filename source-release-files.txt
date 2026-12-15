@@ -1131,6 +1131,7 @@ tests/spatial_filter_objects_allocation_tests.cpp
 tests/spline_rational_weight_precision_tests.cpp
 tests/split/dimassoc_dwg_encoder_allocation_part_00.inc
 tests/split/dimassoc_dwg_encoder_allocation_part_01.inc
+tests/split/dwg2dxf_adapter_tests_includes.inc
 tests/split/dwg2dxf_adapter_tests_part_00.inc
 tests/split/dwg2dxf_adapter_tests_part_01.inc
 tests/split/dwg2dxf_adapter_tests_part_02.inc
