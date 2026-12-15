@@ -24,6 +24,9 @@
 #include <sstream>
 #include <locale>
 #include "dxfreader.h"
+#include "dxfretainedfields.h"
+#include "drw_base.h"
+#include "dwgsafety.h"
 #include "dxfnumber.h"
 #include "dxf_hex.h"
 #include "dxfcode.h"
@@ -855,4 +858,130 @@ bool dxfReaderAscii::readBool() {
         return true;
     }
     return false;
+}
+
+bool dxfRetained::readApplicationGroup(
+    int code, const std::unique_ptr<dxfReader>& reader,
+    std::shared_ptr<DxfReadRetainedLease>& lease,
+    std::list<std::list<DRW_Variant>>& appData,
+    std::vector<std::uint32_t>& reactorHandles, std::uint32_t& xDictHandle) {
+    if (reader == nullptr || appData.size() >= DRW::kMaxDxfApplicationGroups)
+        return false;
+    DxfReadRetainedLeaseCheckpoint retainedCheckpoint(
+        lease);
+    const auto retainText = [&lease, &reader](std::size_t bytes) {
+        return retainDxfReadBytes(lease,
+                                  reader->retainedByteBudget(), bytes);
+    };
+    std::list<DRW_Variant> parsedGroup;
+    DRW_Variant opener;
+    const std::string_view appName = reader->getStringView();
+    if (appName.size() <= 1 || appName.front() != '{')
+        return false;
+    DxfRawHandleLexemeScope rawHandles(*reader);
+
+    const bool isReactors = appName == "{ACAD_REACTORS";
+    const bool isXDictionary = appName == "{ACAD_XDICTIONARY";
+    std::vector<std::uint32_t> parsedReactors;
+    std::uint32_t parsedXDictionary = 0;
+    const std::size_t openerSize = appName.size() - 1u;
+    if (!retainText(openerSize))
+        return false;
+    if (!reader->chargeTypedVariantNode())
+        return false;
+    std::string openerText(appName.substr(1));
+    opener.addString(code, std::move(openerText));
+    parsedGroup.push_back(std::move(opener));
+    int depth = 1;
+    int nextCode = 0;
+
+    while (depth > 0 && reader->readRec(&nextCode)) {
+        if (parsedGroup.size() >= DRW::kMaxDxfApplicationGroupPairs)
+            return false;
+        if (nextCode == 0)
+            return false;
+
+        if (!reader->chargeTypedVariantNode())
+            return false;
+        DRW_Variant value;
+        if (nextCode == 102) {
+            std::string marker = reader->takeString();
+            if (marker.empty() || (marker.front() == '{' && marker.size() == 1))
+                return false;
+            if (marker.front() == '{') {
+                if (++depth > DRW::kMaxDxfApplicationGroupNesting)
+                    return false;
+            } else if (marker == "}") {
+                --depth;
+            } else {
+                return false;
+            }
+            if (!retainText(marker.size()))
+                return false;
+            value.addString(nextCode, std::move(marker));
+        } else if ((nextCode >= 320 && nextCode <= 369)
+                   || (nextCode >= 390 && nextCode <= 399)
+                   || nextCode == 480 || nextCode == 481
+                   || nextCode == 1005) {
+            const bool isReactorHandle = depth == 1 && isReactors
+                && nextCode == 330;
+            const bool isXDictionaryHandle = depth == 1 && isXDictionary
+                && nextCode == 360 && parsedXDictionary == 0;
+            if (depth == 1 && ((isReactors && nextCode == 330)
+                               || (isXDictionary && nextCode == 360))
+                && !reader->requireTypedHandleString())
+                return false;
+            const std::uint32_t parsedHandle =
+                isReactorHandle || isXDictionaryHandle
+                    ? reader->getHandleString() : 0u;
+            std::string rawHandle = reader->takeString();
+            if (!retainText(rawHandle.size()))
+                return false;
+            value.addString(nextCode, std::move(rawHandle));
+            if (isReactorHandle) {
+                if (parsedHandle != 0) {
+                    if (parsedReactors.size() >= dwgSafety::MaxReactorCount)
+                        return false;
+                    parsedReactors.push_back(parsedHandle);
+                }
+            } else if (isXDictionaryHandle) {
+                parsedXDictionary = parsedHandle;
+            }
+        } else {
+            switch (reader->type) {
+            case dxfReader::STRING:
+            case dxfReader::BINARY: {
+                std::string text = reader->takeString();
+                if (!retainText(text.size()))
+                    return false;
+                value.addString(nextCode, std::move(text));
+                break;
+            }
+            case dxfReader::INT32:
+            case dxfReader::BOOL:
+                value.addInt(nextCode, reader->getInt32());
+                break;
+            case dxfReader::INT64:
+                value.addInt64(nextCode,
+                               static_cast<std::int64_t>(reader->getInt64()));
+                break;
+            case dxfReader::DOUBLE:
+                value.addDouble(nextCode, reader->getDouble());
+                break;
+            default:
+                return false;
+            }
+        }
+        parsedGroup.push_back(std::move(value));
+    }
+
+    if (depth != 0)
+        return false;
+    if (isReactors)
+        reactorHandles = std::move(parsedReactors);
+    if (isXDictionary && parsedXDictionary != 0)
+        xDictHandle = parsedXDictionary;
+    appData.push_back(std::move(parsedGroup));
+    retainedCheckpoint.commit();
+    return true;
 }

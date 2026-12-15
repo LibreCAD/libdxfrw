@@ -6,13 +6,23 @@
 #include "drw_reserve.h"
 
 #include <limits>
+#include <list>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+class DRW_Variant;
+
 // Shared retained byte accounting for entity and table record fields.
 namespace dxfRetained {
+bool readApplicationGroup(int code, const std::unique_ptr<dxfReader>& reader,
+                          std::shared_ptr<DxfReadRetainedLease>& lease,
+                          std::list<std::list<DRW_Variant>>& appData,
+                          std::vector<std::uint32_t>& reactorHandles,
+                          std::uint32_t& xDictHandle);
+
+
 static inline bool appendDxfRetainedStringField(
     const std::unique_ptr<dxfReader>& reader,
     std::shared_ptr<DxfReadRetainedLease>& lease, std::size_t& ownerBytes,

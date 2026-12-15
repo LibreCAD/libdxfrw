@@ -747,6 +747,8 @@ EXTRA_DIST = \
     tests/dwg_default_plotstyle_optin_tests.cpp \
     tests/dwg_dictionary_cloning_source_tests.cpp \
     tests/dwg_dictionary_item_count_security_tests.cpp \
+    tests/dwg_dictionary_oracle_dump.cpp \
+    tests/dwg_dictionary_reference.py \
     tests/dwg_eed_layer_write_tests.cpp \
     tests/dwg_ellipse_geometry_reader_tests.cpp \
     tests/dwg_ellipse_wcs_test.h \

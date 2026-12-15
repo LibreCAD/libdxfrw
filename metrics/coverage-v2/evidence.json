@@ -3289,5 +3289,131 @@
         "reason": "Generated ASCII entity delivery and ASCII/binary scoped payload controls cover class group 310 and common proxy separation. Independent producer and graph qualification remain open."
       }
     }
+  },
+  "core:OBJECT:DICTIONARY": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1021",
+          "AC1024",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_dictionary_oracle_dump.cpp",
+          "tests/dwg_dictionary_reference.py",
+          "tests/dwg_ac1024_dictionary_source_verify_tests.cpp",
+          "tests/split/dwg_object_vectors_part_11.inc"
+        ],
+        "reason": "LibreDWG 0.15 matches dictionary identity, parent, cloning, hard-owner and name-to-target mapping on 399 AC1024 records in nine local files and scoped bundled AC1015/AC1021/AC1032 controls. One AC1021 oracle record omits its items and is excluded from entry comparison. JSON does not establish entry order, native provenance or graph closure.",
+        "owner": "src/objects/drw_objects_dictionary.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_object_vectors_part_11.inc"
+        ],
+        "reason": "Generated six-version vectors check parent and item wire roles and hard-owner flags; AC1024 also checks null references and invalid role rejection. Full producer and graph qualification remain open.",
+        "owner": "src/objects/drw_objects_dictionary.cpp"
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/dxf_dictionary_late_hardowner_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary controls check ordered names, mixed 350/360 edges, hard-owner field order and malformed flags. Independent producer and graph qualification remain open.",
+        "owner": "src/objects/drw_objects_dictionary.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/dxf_dictionary_late_hardowner_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary round trips check dictionary names, per-entry ownership codes and linked XRECORDs. Independent producer and graph qualification remain open.",
+        "owner": "src/dxf/libdxfrw_sections.cpp"
+      }
+    }
+  },
+  "oda:20.4.44:DICTIONARY": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1021",
+          "AC1024",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_dictionary_oracle_dump.cpp",
+          "tests/dwg_dictionary_reference.py",
+          "tests/dwg_ac1024_dictionary_source_verify_tests.cpp",
+          "tests/split/dwg_object_vectors_part_11.inc"
+        ],
+        "reason": "LibreDWG 0.15 matches dictionary identity, parent, cloning, hard-owner and name-to-target mapping on 399 AC1024 records in nine local files and scoped bundled AC1015/AC1021/AC1032 controls. One AC1021 oracle record omits its items and is excluded from entry comparison. JSON does not establish entry order, native provenance or graph closure.",
+        "owner": "src/objects/drw_objects_dictionary.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_object_vectors_part_11.inc"
+        ],
+        "reason": "Generated six-version vectors check parent and item wire roles and hard-owner flags; AC1024 also checks null references and invalid role rejection. Full producer and graph qualification remain open.",
+        "owner": "src/objects/drw_objects_dictionary.cpp"
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/dxf_dictionary_late_hardowner_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary controls check ordered names, mixed 350/360 edges, hard-owner field order and malformed flags. Independent producer and graph qualification remain open.",
+        "owner": "src/objects/drw_objects_dictionary.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/dxf_dictionary_late_hardowner_tests.cpp"
+        ],
+        "reason": "Generated ASCII and binary round trips check dictionary names, per-entry ownership codes and linked XRECORDs. Independent producer and graph qualification remain open.",
+        "owner": "src/dxf/libdxfrw_sections.cpp"
+      }
+    }
   }
 }
