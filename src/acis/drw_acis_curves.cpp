@@ -96,17 +96,16 @@ bool finiteProductQuotient3(double first, double second, double third,
     return true;
 }
 
-bool projectPointToAcisEllipseCurveImpl(
-    const DRW_AcisEdge& edge, const DRW_Coord& point,
-    double frameTolerance, bool allowNonUnique,
-    DRW_Coord& projectedPoint) noexcept {
-    if (!edge.hasCurve || edge.curveType != DRW_AcisCurve::Ellipse
-        || !isFinite(point) || !std::isfinite(frameTolerance)
-        || frameTolerance < 0.0 || !isFinite(edge.p0)
-        || !isFinite(edge.p1) || !isFinite(edge.p2)
-        || !std::isfinite(edge.ratio) || edge.ratio <= 0.0)
-        return false;
+namespace {
+struct AcisEllipseFrame {
+    double majorScale = 0.0;
+    double projectedMajorLength = 0.0;
+    DRW_Coord unitNormal;
+    DRW_Coord projectedMajor;
+};
 
+bool makeAcisEllipseFrame(const DRW_AcisEdge& edge, double frameTolerance,
+                          AcisEllipseFrame& frame) noexcept {
     const double normalScale = std::max(
         std::fabs(edge.p1.x),
         std::max(std::fabs(edge.p1.y), std::fabs(edge.p1.z)));
@@ -144,6 +143,8 @@ bool projectPointToAcisEllipseCurveImpl(
         || std::fabs(normalComponent) / majorLength > frameTolerance)
         return false;
 
+    // Remove only a caller-tolerated frame discrepancy. This gives the
+    // evaluated minor axis an exactly in-plane, right-handed direction.
     const DRW_Coord projectedMajor(
         scaledMajor.x - normalComponent * unitNormal.x,
         scaledMajor.y - normalComponent * unitNormal.y,
@@ -155,6 +156,32 @@ bool projectPointToAcisEllipseCurveImpl(
     if (!std::isfinite(projectedMajorLength)
         || projectedMajorLength == 0.0)
         return false;
+    frame.majorScale = majorScale;
+    frame.projectedMajorLength = projectedMajorLength;
+    frame.unitNormal = unitNormal;
+    frame.projectedMajor = projectedMajor;
+    return true;
+}
+} // namespace
+
+bool projectPointToAcisEllipseCurveImpl(
+    const DRW_AcisEdge& edge, const DRW_Coord& point,
+    double frameTolerance, bool allowNonUnique,
+    DRW_Coord& projectedPoint) noexcept {
+    if (!edge.hasCurve || edge.curveType != DRW_AcisCurve::Ellipse
+        || !isFinite(point) || !std::isfinite(frameTolerance)
+        || frameTolerance < 0.0 || !isFinite(edge.p0)
+        || !isFinite(edge.p1) || !isFinite(edge.p2)
+        || !std::isfinite(edge.ratio) || edge.ratio <= 0.0)
+        return false;
+
+    AcisEllipseFrame frame;
+    if (!makeAcisEllipseFrame(edge, frameTolerance, frame))
+        return false;
+    const double majorScale = frame.majorScale;
+    const double projectedMajorLength = frame.projectedMajorLength;
+    const DRW_Coord& unitNormal = frame.unitNormal;
+    const DRW_Coord& projectedMajor = frame.projectedMajor;
     const DRW_Coord unitMajor(projectedMajor.x / projectedMajorLength,
                               projectedMajor.y / projectedMajorLength,
                               projectedMajor.z / projectedMajorLength);
@@ -519,56 +546,12 @@ bool drw_evaluateAcisEllipseCurve(const DRW_AcisEdge& edge,
         || !std::isfinite(edge.ratio) || edge.ratio <= 0.0)
         return false;
 
-    const double normalScale = std::max(
-        std::fabs(edge.p1.x),
-        std::max(std::fabs(edge.p1.y), std::fabs(edge.p1.z)));
-    const double majorScale = std::max(
-        std::fabs(edge.p2.x),
-        std::max(std::fabs(edge.p2.y), std::fabs(edge.p2.z)));
-    if (normalScale == 0.0 || majorScale == 0.0)
+    drw_detail::AcisEllipseFrame frame;
+    if (!drw_detail::makeAcisEllipseFrame(edge, frameTolerance, frame))
         return false;
-
-    const DRW_Coord scaledNormal(edge.p1.x / normalScale,
-                                 edge.p1.y / normalScale,
-                                 edge.p1.z / normalScale);
-    const double normalLength = std::sqrt(
-        scaledNormal.x * scaledNormal.x
-        + scaledNormal.y * scaledNormal.y
-        + scaledNormal.z * scaledNormal.z);
-    if (!std::isfinite(normalLength) || normalLength == 0.0)
-        return false;
-    const DRW_Coord unitNormal(scaledNormal.x / normalLength,
-                               scaledNormal.y / normalLength,
-                               scaledNormal.z / normalLength);
-
-    const DRW_Coord scaledMajor(edge.p2.x / majorScale,
-                                edge.p2.y / majorScale,
-                                edge.p2.z / majorScale);
-    const double majorLength = std::sqrt(
-        scaledMajor.x * scaledMajor.x
-        + scaledMajor.y * scaledMajor.y
-        + scaledMajor.z * scaledMajor.z);
-    if (!std::isfinite(majorLength) || majorLength == 0.0)
-        return false;
-    const double normalComponent = scaledMajor.x * unitNormal.x
-        + scaledMajor.y * unitNormal.y + scaledMajor.z * unitNormal.z;
-    if (!std::isfinite(normalComponent)
-        || std::fabs(normalComponent) / majorLength > frameTolerance)
-        return false;
-
-    // Remove only a caller-tolerated frame discrepancy. This gives the
-    // evaluated minor axis an exactly in-plane, right-handed direction.
-    const DRW_Coord projectedMajor(
-        scaledMajor.x - normalComponent * unitNormal.x,
-        scaledMajor.y - normalComponent * unitNormal.y,
-        scaledMajor.z - normalComponent * unitNormal.z);
-    const double projectedMajorLength = std::sqrt(
-        projectedMajor.x * projectedMajor.x
-        + projectedMajor.y * projectedMajor.y
-        + projectedMajor.z * projectedMajor.z);
-    if (!std::isfinite(projectedMajorLength)
-        || projectedMajorLength == 0.0)
-        return false;
+    const double majorScale = frame.majorScale;
+    const DRW_Coord& unitNormal = frame.unitNormal;
+    const DRW_Coord& projectedMajor = frame.projectedMajor;
     // Keep the projected major vector and its right-handed cross basis in the
     // same scaled coordinates. Renormalizing either can introduce a tiny
     // frame mismatch that becomes a huge spurious offset for large ellipses.
