@@ -1,0 +1,25 @@
+# PR 106 Release comparison
+
+Candidate: 1a07f407413ae053396b80080a46ac69a2e0c466
+
+Release configure and build:
+
+    cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+      -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DWG2DXF=ON \
+      -DLIBDXFRW_DWG_SOURCE_FIXTURE_DIR=/path/to/pinned/drawings
+    cmake --build build -j8
+    ctest --test-dir build -j8 --output-on-failure --output-junit release.xml
+
+The directory must contain title_block-iso.dwg (SHA-256
+b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2)
+and lineweights.dwg (SHA-256
+ad2656f141675aeda06ede347f8921516700b60a0f5ba17af042419be5397b4d).
+A mismatched file is rejected at configure time.
+
+The run completed 1,494 tests with zero failures, skips or disabled tests
+in 280 seconds on macOS. Compared by name with the pinned 1,490-case
+baseline, all 107 failed cases passed, no baseline names were missing,
+and four new cases passed. The five source-specific tests used the pinned
+local drawings. A checkout without these drawings still fails those tests;
+their distributable equivalents and a clean archive run remain open.
+This receipt does not establish the completeness or structural gates.
