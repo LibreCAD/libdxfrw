@@ -587,10 +587,13 @@ bool DRW_MText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
                                          parsedR2018RectangleWidth)
                 || !readBoundedBitDouble(*buf, bodyEndBit,
                                          parsedR2018RectangleHeight)
-                || !readBoundedBitDouble(*buf, bodyEndBit,
-                                         parsedR2018ExtentsHeight)
+                // ODA 20.4.46 redundant fields are group 42 (width),
+                // then group 43 (height). The earlier common fields are
+                // height then width and are a separate pair.
                 || !readBoundedBitDouble(*buf, bodyEndBit,
                                          parsedR2018ExtentsWidth)
+                || !readBoundedBitDouble(*buf, bodyEndBit,
+                                         parsedR2018ExtentsHeight)
                 || !readBoundedBitShort(*buf, bodyEndBit, parsedColumnType)
                 || parsedColumnType > 2)
                 return fail();

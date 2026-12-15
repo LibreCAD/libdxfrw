@@ -42,6 +42,7 @@
 #include "intern/dwgreader21.h"
 #include "intern/dwgreader18.h"
 #include "intern/dwgobjectframe.h"
+#include "intern/dwg_body.h"
 #include "intern/dwghatchboundary.h"
 #include "intern/dwgwriter15.h"
 #include "intern/dwgwriter21.h"

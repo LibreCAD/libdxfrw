@@ -1,4 +1,29 @@
 namespace {
+// Test-only wire encoder: retain the normal entity frame while supplying a
+// radius rejected by the production writer and reader.
+template <typename T>
+class InvalidRadiusWire final : public T {
+public:
+    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW* buffer,
+                                 std::uint32_t, dwgBufferW* strings,
+                                 dwgBufferW* handles) override {
+        drw_detail::DwgBodyWriter body(buffer, strings, handles, this->oType);
+        if (!body.good()) return false;
+        body.setObjectType(std::is_same_v<T, DRW_Arc> ? 17 : 18);
+        auto* out = body.body();
+        if (!this->encodeDwgCommon(version, out)) return false;
+        out->put3BitDouble(this->basePoint);
+        out->putBitDouble(this->radious);
+        out->putThickness(this->thickness, true);
+        out->putExtrusion(this->extPoint, true);
+        if constexpr (std::is_same_v<T, DRW_Arc>) {
+            out->putBitDouble(this->staangle);
+            out->putBitDouble(this->endangle);
+        }
+        return this->encodeDwgEntHandle(version, body.handles()) && body.commit();
+    }
+};
+
 class ReadOutcomeControl final : public dx_iface {
 public:
     ReadOutcomeControl(dwgRW* writer, int kind, dwgRW* reader = nullptr,
@@ -1158,6 +1183,20 @@ public:
         }
     }
     void writeEntities() override {
+        if (kind_ >= 74 && kind_ <= 77) {
+            const double radius = kind_ % 2 == 0 ? 0.0 : -2.5;
+            if (kind_ < 76) {
+                InvalidRadiusWire<DRW_Circle> circle;
+                circle.radious = radius;
+                wrote = writer_->writeCircle(&circle) && wrote;
+            } else {
+                InvalidRadiusWire<DRW_Arc> arc;
+                arc.radious = radius;
+                arc.staangle = 0.25;
+                arc.endangle = 1.0;
+                wrote = writer_->writeArc(&arc) && wrote;
+            }
+        }
         if (kind_ == 1) {
             // Generated malformed-record sentinel: the writer preserves the
             // non-finite coordinate, while the bounded LINE reader rejects
@@ -1406,7 +1445,30 @@ bool runDwgFixedMetadataPointerControls(const std::filesystem::path& directory) 
     return true;
 }
 
+bool runRadiusDispatchControls(const std::filesystem::path& directory) {
+    for (int kind = 74; kind <= 77; ++kind) {
+        const auto path = directory / ("radius-dispatch-" + std::to_string(kind) + ".dwg");
+        dwgRW writer(path.string().c_str());
+        ReadOutcomeControl producer(&writer, kind);
+        if (!writer.write(&producer, DRW::AC1027, true) || !producer.wrote)
+            return false;
+        dx_data data;
+        ReadOutcomeControl reader(nullptr, 0);
+        if (!reader.fileImport(path.string(), &data, false)) return false;
+        const auto& outcome = data.dwgReadOutcome;
+        const auto& observation = outcome.observations;
+        if (!outcome.operationSucceeded || outcome.error != DRW::BAD_NONE
+            || reader.lines != 1 || observation.entityParseFailures != 1
+            || observation.frames.status != DRW_DwgFrameCoverageStatus::FinalizedPartial
+            || observation.frames.dispositions[static_cast<std::size_t>(
+                   DRW_DwgFrameDisposition::Failed)] != 1)
+            return false;
+    }
+    return true;
+}
+
 bool runDwgReadOutcomeControls(const std::filesystem::path& directory) {
+    if (!runRadiusDispatchControls(directory)) return false;
     std::array<std::filesystem::path, 3> paths;
     for (int kind = 0; kind != 3; ++kind) {
         paths[kind] = directory / ("read-outcome-" + std::to_string(kind) + ".dwg");
