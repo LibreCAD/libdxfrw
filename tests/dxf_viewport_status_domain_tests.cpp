@@ -182,7 +182,7 @@ int main() {
                     return 1;
         for (const auto invalidField : {
                  std::pair<int, int>{68, -2},
-                 std::pair<int, int>{170, 4}}) {
+                 std::pair<int, int>{170, 6}}) {
             const int corrected = invalidField.first == 68 ? -1 : 3;
             const int result = invalidViewportFieldIsToleratedAndRefused(
                 directory, binary, invalidField.first, invalidField.second,

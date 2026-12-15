@@ -1453,7 +1453,7 @@ public:
             && check("PLANESURFACE", output.writeSurface(&planeSurface))
             && check("EXTRUDEDSURFACE", output.writeSurface(&extrudedSurface))
             && check("REVOLVEDSURFACE", output.writeSurface(&revolvedSurface))
-            && check("NURBSSURFACE", output.writeSurface(&nurbsSurface))
+            && check("NURBSURFACE", output.writeSurface(&nurbsSurface))
             && check("RAW_ENTITY", output.writeRawDxfEntity(
                 &rawEntity, DRW::DxfModelSpaceBlockRecordHandle));
     }

@@ -540,7 +540,7 @@ bool dxfRW::dxfClassForRecordName(const std::string &recName, DRW_Class &out) {
         {"REVOLVEDSURFACE",  "AcDbRevolvedSurface",     "ObjectDBX Classes", 0, 1},
         {"SWEPTSURFACE",     "AcDbSweptSurface",        "ObjectDBX Classes", 0, 1},
         {"PLANESURFACE",     "AcDbPlaneSurface",        "ObjectDBX Classes", 4095, 1},
-        {"NURBSSURFACE",     "AcDbNurbSurface",         "ObjectDBX Classes", 4095, 1},
+        {"NURBSURFACE",     "AcDbNurbSurface",         "ObjectDBX Classes", 4095, 1},
         {"POINTCLOUD",       "AcDbPointCloud",          "ObjectDBX Classes", 4095, 1},
         {"POINTCLOUDEX",     "AcDbPointCloudEx",        "ObjectDBX Classes", 4095, 1},
         {"NAVISWORKSMODEL",  "AcDbNavisworksModel",     "ACTION",           4095, 1},

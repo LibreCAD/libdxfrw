@@ -1180,11 +1180,11 @@ bool dx_iface::inspectDxfMLineLinetypes(const dxfRW::DxfTablesWriteView& view) n
                     if (rewritten!=row.xdataEntityHandles.size()) return false;
                 }
                 const auto canonical=layoutSymbolKey(expected.name);
-                if (canonical=="BYBLOCK") {expected.name="ByBlock";expected.flags=0;}
-                else if (canonical=="BYLAYER") {expected.name="ByLayer";expected.flags=0;}
+                if (canonical=="BYBLOCK") {expected.name="ByBlock";}
+                else if (canonical=="BYLAYER") {expected.name="ByLayer";}
                 // The mandatory row uses the predeclared source description,
                 // including an explicitly empty group 3.
-                else if (canonical=="CONTINUOUS") {expected.name="Continuous";expected.flags=0;}
+                else if (canonical=="CONTINUOUS") {expected.name="Continuous";}
                 dx_standard_output::Decoder decoder(view);
                 return decoder.decodeRecord<DRW_LType>(body,[&](const auto& actual) {
                     if (!lineTypeSourceEqual(actual,expected,view.version)) return false;

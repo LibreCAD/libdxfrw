@@ -911,8 +911,10 @@ bool DRW_Header::parseDwgBodyForReader(
     };
 
     if (version > DRW::AC1024) {//2013+
-        std::uint64_t requiredVersions = buf->getBitLongLong();
+        const std::uint64_t requiredVersions = buf->getBitLongLong();
         DRW_DBG("\nREQUIREDVERSIONS var: "); DRW_DBG(requiredVersions);
+        storeVar(kDxfRequiredVersions,
+                 new DRW_Variant(160, static_cast<std::int64_t>(requiredVersions)));
     }
     DRW_DBG("\nUnknown1: "); DRW_DBG(buf->getBitDouble());
     DRW_DBG("\nUnknown2: "); DRW_DBG(buf->getBitDouble());
@@ -1800,8 +1802,22 @@ bool DRW_Header::encodeDwgForWriterMaterial(
         version != DRW::AC1032) return false;
     std::uint32_t encodedHeaderFlags = 0u;
     if (buf == nullptr || !canWriteDwgInsunits()
-        || !encodeDwgHeaderFlags(encodedHeaderFlags))
+        || !encodeDwgHeaderFlags(encodedHeaderFlags)
+        || !m_dxfRequiredVersionsWellFormed)
         return false;
+
+    // ODA defines REQUIREDVERSIONS as read only. We cannot establish the
+    // feature requirements of a newly written drawing, so only its default
+    // value can be emitted. Refuse before changing any output stream.
+    for (const char* key : {kDxfRequiredVersions, "REQUIREDVERSIONS"}) {
+        const auto found = vars.find(key);
+        if (found != vars.end()
+            && (found->second == nullptr
+                || found->second->type() != DRW_Variant::INTEGER64
+                || found->second->code() != 160
+                || found->second->i64_val() != 0))
+            return false;
+    }
 
     struct EncodedTime {
         std::int32_t day;

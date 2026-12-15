@@ -8330,3 +8330,15 @@ libdxfrw_add_test(NAME libdxfrw_security_ac1021_point_angle_truncation_corpus
     COMMAND libdxfrw_security_ac1021_point_angle_truncation_tests
     LABELS "security;dwg;AC1021;generated;truncation;point;retry"
     TIMEOUT 30)
+
+
+add_executable(libdxfrw_dwg_header_required_versions_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_required_versions_tests.cpp)
+target_compile_features(libdxfrw_dwg_header_required_versions_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_header_required_versions_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_header_required_versions_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_header_required_versions_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_header_required_versions
+    COMMAND libdxfrw_dwg_header_required_versions_tests
+    LABELS "dwg;header;fast;transaction"
+    TIMEOUT 30)

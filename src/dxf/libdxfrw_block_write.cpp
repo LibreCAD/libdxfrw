@@ -636,8 +636,13 @@ bool dxfRW::writeLine(DRW_Line *ent) {
             || type == typeid(DRW_Attdef) || type == typeid(DRW_MText)
             || type == typeid(DRW_RText) || type == typeid(DRW_ArcAlignedText))
             return writeText(static_cast<DRW_Text*>(ent));
-        if (type == typeid(DRW_Wipeout))
-            return rejectDxfWriteWithReason("LINE", "WIPEOUT requires the WIPEOUT entry point");
+        if (type == typeid(DRW_Wipeout)) {
+            if (ent->eType != DRW::WIPEOUT)
+                return rejectDxfWriteWithReason("LINE", "runtime type and entity tag disagree");
+            if (ent->proxyGraphicsProvenance().replayAuthorized)
+                return rejectDxfWriteWithReason("LINE", "authorized WIPEOUT preview requires the WIPEOUT entry point");
+            return writeWipeout(static_cast<DRW_Wipeout*>(ent));
+        }
         // IMAGE requires a separately supplied definition/name; the LINE
         // entry point cannot infer it without losing its image association.
         if (type == typeid(DRW_Image)) {

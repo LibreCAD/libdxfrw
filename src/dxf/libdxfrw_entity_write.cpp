@@ -1015,6 +1015,7 @@ bool dxfRW::processEntities(bool isblock) {
                    || dxfKeywordEquals(nextentity, "REVOLVEDSURFACE")
                    || dxfKeywordEquals(nextentity, "SWEPTSURFACE")
                    || dxfKeywordEquals(nextentity, "LOFTEDSURFACE")
+                   || dxfKeywordEquals(nextentity, "NURBSURFACE")
                    || dxfKeywordEquals(nextentity, "NURBSSURFACE")) {
             processed = processSurface();
         } else if (dxfKeywordEquals(nextentity, "3DSOLID")
@@ -2795,7 +2796,8 @@ bool dxfRW::processSurface() {
         surf = std::make_unique<DRW_SweptSurface>();
     } else if (dxfKeywordEquals(nextentity, "LOFTEDSURFACE")) {
         surf = std::make_unique<DRW_LoftedSurface>();
-    } else if (dxfKeywordEquals(nextentity, "NURBSSURFACE")) {
+    } else if (dxfKeywordEquals(nextentity, "NURBSURFACE")
+               || dxfKeywordEquals(nextentity, "NURBSSURFACE")) {
         surf = std::make_unique<DRW_NurbsSurface>();
     } else {
         return setError(DRW::BAD_READ_ENTITIES);

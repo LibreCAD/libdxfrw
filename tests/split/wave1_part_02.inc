@@ -519,7 +519,7 @@ void testDirectSurfaceSubtypeRuntimeAdmission(TestContext& t) {
         {DRW::LOFTEDSURFACE, "LOFTEDSURFACE", "AcDbLoftedSurface",
          [] { return std::make_unique<DRW_LoftedSurface>(); },
          [] { return std::make_unique<DerivedLoftedSurface>(); }},
-        {DRW::NURBSURFACE, "NURBSSURFACE", "AcDbNurbSurface",
+        {DRW::NURBSURFACE, "NURBSURFACE", "AcDbNurbSurface",
          [] { return std::make_unique<DRW_NurbsSurface>(); },
          [] { return std::make_unique<DerivedNurbsSurface>(); }}}};
 

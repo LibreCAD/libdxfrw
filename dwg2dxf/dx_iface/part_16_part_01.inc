@@ -533,7 +533,7 @@ const char* commonReferenceRecordName(const DRW_Entity& value) noexcept {
     case DRW::DIMARC:return "ARC_DIMENSION";case DRW::LEADER:return "LEADER";case DRW::HATCH:return "HATCH";case DRW::MPOLYGON:return "MPOLYGON";
     case DRW::VIEWPORT:return "VIEWPORT";case DRW::IMAGE:return "IMAGE";case DRW::WIPEOUT:return "WIPEOUT";
     case DRW::PLANESURFACE:return "PLANESURFACE";case DRW::EXTRUDEDSURFACE:return "EXTRUDEDSURFACE";case DRW::REVOLVEDSURFACE:return "REVOLVEDSURFACE";
-    case DRW::SWEPTSURFACE:return "SWEPTSURFACE";case DRW::LOFTEDSURFACE:return "LOFTEDSURFACE";case DRW::NURBSURFACE:return "NURBSSURFACE";
+    case DRW::SWEPTSURFACE:return "SWEPTSURFACE";case DRW::LOFTEDSURFACE:return "LOFTEDSURFACE";case DRW::NURBSURFACE:return "NURBSURFACE";
     case DRW::E3DSOLID:return "3DSOLID";case DRW::REGION:return "REGION";case DRW::BODY:return "BODY";
     default:return nullptr;
     }

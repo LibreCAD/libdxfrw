@@ -1299,7 +1299,7 @@ enum class CallbackFooter { Complete, Missing, WrongSubclass, Duplicate, Unbalan
 
 bool generateCallbackControl(const std::filesystem::path& path, bool binary,
                              bool inBlock, CallbackFooter footer = CallbackFooter::Complete,
-                             bool surfaceOnly = false) {
+                             bool surfaceOnly = false, bool legacyNurbs = false) {
     std::ofstream output(path, std::ios::binary);
     if (!output) return false;
     std::unique_ptr<dxfWriter> writer;
@@ -1345,7 +1345,8 @@ bool generateCallbackControl(const std::filesystem::path& path, bool binary,
     }
     const char* owner = inBlock ? "1F" : "17";
     const char* names[] = {"PLANESURFACE", "EXTRUDEDSURFACE", "REVOLVEDSURFACE",
-                           "SWEPTSURFACE", "LOFTEDSURFACE", "NURBSSURFACE"};
+                           "SWEPTSURFACE", "LOFTEDSURFACE",
+                           legacyNurbs ? "NURBSSURFACE" : "NURBSURFACE"};
     const char* subclasses[] = {"AcDbPlaneSurface", "AcDbExtrudedSurface",
         "AcDbRevolvedSurface", "AcDbSweptSurface", "AcDbLoftedSurface", "AcDbNurbSurface"};
     for (unsigned i = 0; i != 6; ++i) {
@@ -1440,7 +1441,7 @@ public:
         case DRW::REVOLVEDSURFACE: copySurface<DRW_RevolvedSurface>(data, "REVOLVEDSURFACE"); break;
         case DRW::SWEPTSURFACE: copySurface<DRW_SweptSurface>(data, "SWEPTSURFACE"); break;
         case DRW::LOFTEDSURFACE: copySurface<DRW_LoftedSurface>(data, "LOFTEDSURFACE"); break;
-        case DRW::NURBSURFACE: copySurface<DRW_NurbsSurface>(data, "NURBSSURFACE"); break;
+        case DRW::NURBSURFACE: copySurface<DRW_NurbsSurface>(data, "NURBSURFACE"); break;
         default: completeTypes = false; break;
         }
         if (throwSurface) throwReplay();
@@ -1490,7 +1491,7 @@ bool readCallbackControl(dxfRW& reader, BlockCallbackSink& sink,
 
 bool verifyCallbackCopies(const BlockCallbackSink& sink, bool inBlock) {
     std::vector<std::string> expected {"PLANESURFACE", "EXTRUDEDSURFACE", "REVOLVEDSURFACE",
-        "SWEPTSURFACE", "LOFTEDSURFACE", "NURBSSURFACE", "TOLERANCE", "CAMERA",
+        "SWEPTSURFACE", "LOFTEDSURFACE", "NURBSURFACE", "TOLERANCE", "CAMERA",
         "GEOPOSITIONMARKER", "raw GEOPOSITIONMARKER", "SECTIONOBJECT", "raw SECTIONOBJECT", "inner LINE"};
     if (inBlock) { expected.insert(expected.begin(), "BLOCK"); expected.push_back("ENDBLK"); }
     expected.push_back("outer LINE");
@@ -1543,9 +1544,9 @@ bool verifyCallbackCopies(const BlockCallbackSink& sink, bool inBlock) {
 
 bool testQueuedBlockCallbacks(const std::filesystem::path& directory) {
     for (bool binary : {false, true}) for (bool ext : {false, true}) {
-        for (bool inBlock : {false, true}) {
+        for (bool inBlock : {false, true}) for (bool legacyNurbs : {false, true}) {
             const auto path = directory / "queued callbacks.dxf";
-            if (!generateCallbackControl(path, binary, inBlock)) return false;
+            if (!generateCallbackControl(path, binary, inBlock, CallbackFooter::Complete, false, legacyNurbs)) return false;
             BlockCallbackSink sink;
             dxfRW reader(path.string().c_str());
             if (!readCallbackControl(reader, sink, path, binary, ext)
@@ -1593,7 +1594,7 @@ bool testQueuedBlockCallbacks(const std::filesystem::path& directory) {
             catch (...) {}
             const std::vector<std::string> expected = late
                 ? std::vector<std::string>{"BLOCK", "PLANESURFACE", "EXTRUDEDSURFACE", "REVOLVEDSURFACE",
-                    "SWEPTSURFACE", "LOFTEDSURFACE", "NURBSSURFACE", "TOLERANCE", "CAMERA",
+                    "SWEPTSURFACE", "LOFTEDSURFACE", "NURBSURFACE", "TOLERANCE", "CAMERA",
                     "GEOPOSITIONMARKER", "raw GEOPOSITIONMARKER", "SECTIONOBJECT", "raw SECTIONOBJECT", "ENDBLK"}
                 : std::vector<std::string>{"BLOCK", "PLANESURFACE", "ENDBLK"};
             if (!primaryPreserved || throwing.blocks != 1 || throwing.ends != 1

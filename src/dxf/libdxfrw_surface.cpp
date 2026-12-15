@@ -930,7 +930,7 @@ bool dxfRW::writeSurface(DRW_Surface *ent){
         subclassType = "AcDbLoftedSurface";
         break;
     case DRW::NURBSURFACE:
-        entType = "NURBSSURFACE";
+        entType = "NURBSURFACE";
         subclassType = "AcDbNurbSurface";
         break;
     default: return fail();
@@ -2145,7 +2145,7 @@ bool dxfRW::writeTables(const char** outputStage) {
     const auto mandatoryFlags = [&mandatoryLinetypes](const char* name) {
         const auto found = mandatoryLinetypes.find(name);
         return found == mandatoryLinetypes.end()
-            ? 0 : found->second->flags & ~0x40;
+            ? 0 : found->second->flags;
     };
     const auto writeMandatoryDescription = [this, &mandatoryLinetypes](
         const char* name, const char* fallback) {
