@@ -150,6 +150,9 @@ nobase_library_include_HEADERS = \
     intern/dwgbufferw.h \
     intern/dwgsafety.h
 dist_noinst_HEADERS = \
+    entities/drw_entities_preamble.h \
+    acis/drw_acis_preamble.h \
+    intern/dwgreader_preamble.h \
     intern/dwgwriter15_preamble.h \
     dwg/libdwgr_preamble.h \
     objects/drw_dwg_output_streams.h \

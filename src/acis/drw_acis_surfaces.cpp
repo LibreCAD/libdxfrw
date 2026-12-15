@@ -13,24 +13,8 @@
 // Port of d:/data/dli/dwg-parser/src/dwg/acis/{sab,entities,geometry}.ts.
 // Three layers: SAB byte decode -> record graph -> wireframe extraction.
 
-#include "drw_acis_detail.h"
-
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstring>
-#include <exception>
-#include <iomanip>
-#include <limits>
-#include <locale>
-#include <map>
-#include <new>
-#include <set>
-#include <sstream>
-#include <string>
-#include <type_traits>
-#include <utility>
-#include <vector>
+#include "drw_acis_preamble.h"
+#line 34
 
 using drw_detail::finiteProductQuotient3;
 using drw_detail::isFinite;

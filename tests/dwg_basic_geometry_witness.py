@@ -10,8 +10,8 @@ import subprocess
 
 from acadsharp_witness import SHA256
 
-KINDS = {"LINE": "L", "POINT": "P", "CIRCLE": "C", "ARC": "A"}
-COUNTS = {"L": 98, "P": 40, "C": 13, "A": 3}
+KINDS = {"LINE": "L", "POINT": "P", "CIRCLE": "C", "ARC": "A", "ELLIPSE": "E", "RAY": "R", "XLINE": "X", "SOLID": "S", "3DFACE": "F"}
+COUNTS = {"L": 98, "P": 40, "C": 13, "A": 3, "E": 1, "R": 1, "X": 1, "S": 14, "F": 1}
 
 
 def dxf_records(path):
@@ -62,7 +62,15 @@ def dxf_geometry(path):
         p = coord(10)
         thickness = number(39)
         normal = (number(210), number(220), number(230, 1.0))
-        if name == "LINE":
+        if name == "ELLIPSE":
+            fields = (*p, *coord(11), *normal, number(40), number(41), number(42))
+        elif name in ("RAY", "XLINE"):
+            fields = (*p, *coord(11))
+        elif name == "SOLID":
+            fields = (*p, *coord(11), *coord(12), *coord(13), thickness, *normal)
+        elif name == "3DFACE":
+            fields = (*p, *coord(11), *coord(12), *coord(13), number(70))
+        elif name == "LINE":
             fields = (*p, *coord(11), thickness, *normal)
         elif name == "POINT":
             fields = (*p, thickness, *normal, math.radians(number(50)))
@@ -93,7 +101,16 @@ def libredwg_geometry(reader, path):
             continue
         normal = obj.get("extrusion", (0.0, 0.0, 1.0))
         thickness = obj.get("thickness", 0.0)
-        if name == "LINE":
+        if name == "ELLIPSE":
+            fields = (*obj["center"], *obj["sm_axis"], *normal, obj["axis_ratio"], obj["start_angle"], obj["end_angle"])
+        elif name in ("RAY", "XLINE"):
+            fields = (*obj["point"], *obj["vector"])
+        elif name == "SOLID":
+            z = obj.get("elevation", 0.0)
+            fields = (*[v for i in range(1, 5) for v in (*obj[f"corner{i}"], z)], thickness, *normal)
+        elif name == "3DFACE":
+            fields = (*[v for i in range(1, 5) for v in obj[f"corner{i}"]], obj.get("invis_flags", 0))
+        elif name == "LINE":
             fields = (*obj["start"], *obj["end"], thickness, *normal)
         elif name == "POINT":
             fields = (obj["x"], obj["y"], obj["z"], thickness, *normal, obj["x_ang"])
@@ -136,7 +153,7 @@ def main():
     compare(actual, dxf_geometry(args.dxf), "DXF")
     if args.dwgread:
         compare(actual, libredwg_geometry(args.dwgread, args.dwg), "LibreDWG")
-    print(f"{args.version}: 98 LINE, 40 POINT, 13 CIRCLE, 3 ARC match"
+    print(f"{args.version}: 172 basic geometry records match"
           + (" DXF and LibreDWG" if args.dwgread else " DXF"))
 
 

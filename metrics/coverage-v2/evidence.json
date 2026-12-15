@@ -2858,5 +2858,195 @@
         "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
       }
     }
+  },
+  "oda:20.4.39:ELLIPSE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_basic_geometry_witness.py"
+        ],
+        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
+        ],
+        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+      }
+    }
+  },
+  "oda:20.4.42:RAY": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_basic_geometry_witness.py"
+        ],
+        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
+        ],
+        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+      }
+    }
+  },
+  "oda:20.4.43:XLINE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_basic_geometry_witness.py"
+        ],
+        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
+        ],
+        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+      }
+    }
+  },
+  "oda:20.4.35:SOLID": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_basic_geometry_witness.py"
+        ],
+        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
+        ],
+        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+      }
+    }
+  },
+  "oda:20.4.32:3DFACE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_witness.cpp",
+          "tests/dwg_basic_geometry_witness.py"
+        ],
+        "reason": "Pinned ACadSharp DWG geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_basic_geometry_writer.py"
+        ],
+        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+      }
+    }
   }
 }

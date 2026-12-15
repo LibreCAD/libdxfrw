@@ -320,6 +320,7 @@ src/acis/drw_acis_cone_projection.cpp
 src/acis/drw_acis_curves.cpp
 src/acis/drw_acis_detail.h
 src/acis/drw_acis_graph.cpp
+src/acis/drw_acis_preamble.h
 src/acis/drw_acis_sab.cpp
 src/acis/drw_acis_surfaces.cpp
 src/drw_acis.h
@@ -399,6 +400,7 @@ src/entities/drw_entities_mline.cpp
 src/entities/drw_entities_modeler.cpp
 src/entities/drw_entities_mpolygon.cpp
 src/entities/drw_entities_mtext_hatch.cpp
+src/entities/drw_entities_preamble.h
 src/entities/drw_entities_surfaces.cpp
 src/entities/drw_entities_surfaces_detail.h
 src/entities/drw_entities_table.cpp
@@ -475,6 +477,7 @@ src/intern/dwgreader_object_dispatch.cpp
 src/intern/dwgreader_objects.cpp
 src/intern/dwgreader_output.cpp
 src/intern/dwgreader_ownership_detail.h
+src/intern/dwgreader_preamble.h
 src/intern/dwgreader_record.cpp
 src/intern/dwgreader_stage.cpp
 src/intern/dwgreader_tables.cpp

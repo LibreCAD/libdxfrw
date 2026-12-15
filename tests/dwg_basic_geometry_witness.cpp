@@ -11,6 +11,25 @@ struct GeometryCapture final : LC3CompatCheck {
         std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
     }
 
+    void addEllipse(const DRW_Ellipse& p) override {
+        std::cout << "E"; coord(p.basePoint); coord(p.secPoint); coord(p.extPoint);
+        std::cout << ' ' << p.ratio << ' ' << p.staparam << ' ' << p.endparam << '\n';
+    }
+    void addRay(const DRW_Ray& p) override {
+        std::cout << "R"; coord(p.basePoint); coord(p.secPoint); std::cout << '\n';
+    }
+    void addXline(const DRW_Xline& p) override {
+        std::cout << "X"; coord(p.basePoint); coord(p.secPoint); std::cout << '\n';
+    }
+    void addSolid(const DRW_Solid& p) override {
+        std::cout << "S"; coord(p.basePoint); coord(p.secPoint); coord(p.thirdPoint); coord(p.fourPoint);
+        std::cout << ' ' << p.thickness; coord(p.extPoint); std::cout << '\n';
+    }
+    void add3dFace(const DRW_3Dface& p) override {
+        std::cout << "F"; coord(p.basePoint); coord(p.secPoint); coord(p.thirdPoint); coord(p.fourPoint);
+        std::cout << ' ' << int(p.edgeFlags()) << '\n';
+    }
+
     void addPoint(const DRW_Point& p) override {
         std::cout << "P";
         coord(p.basePoint);

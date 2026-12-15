@@ -39,6 +39,33 @@ struct GeometrySource final : LC3CompatCheck {
             arc.staangle = defaults ? 0 : 0.375;
             arc.endangle = defaults ? 1.25 : 2.25;
 
+            DRW_Ellipse ellipse;
+            ellipse.basePoint = defaults ? DRW_Coord{-1, -2, 0} : DRW_Coord{1, 2, 3};
+            ellipse.secPoint = defaults ? DRW_Coord{4, 0, 0} : DRW_Coord{2, 0, 0};
+            ellipse.extPoint = defaults ? DRW_Coord{0, 0, 1} : DRW_Coord{0, 1, 0};
+            ellipse.ratio = defaults ? 0.5 : 0.25;
+            ellipse.staparam = defaults ? 0 : 0.375;
+            ellipse.endparam = defaults ? 6.283185307179586 : 2.25;
+            DRW_Ray ray;
+            DRW_Xline xline;
+            ray.basePoint = xline.basePoint = defaults ? DRW_Coord{-2, -3, 0} : DRW_Coord{4, 5, 6};
+            ray.secPoint = xline.secPoint = defaults ? DRW_Coord{0, 1, 0} : DRW_Coord{1, 2, 3};
+            DRW_Solid solid;
+            solid.basePoint = defaults ? DRW_Coord{-1, -2, 0} : DRW_Coord{1, 2, 3};
+            solid.secPoint = defaults ? DRW_Coord{-3, -4, 0} : DRW_Coord{4, 2, 3};
+            solid.thirdPoint = defaults ? DRW_Coord{-5, -6, 0} : DRW_Coord{1, 5, 3};
+            solid.fourPoint = defaults ? DRW_Coord{-7, -8, 0} : DRW_Coord{4, 5, 3};
+            solid.thickness = defaults ? 0 : 0.5;
+            solid.extPoint = defaults ? DRW_Coord{0, 0, 1} : DRW_Coord{0, 1, 0};
+            DRW_3Dface face;
+            face.basePoint = solid.basePoint;
+            face.secPoint = solid.secPoint;
+            face.thirdPoint = solid.thirdPoint;
+            face.fourPoint = solid.fourPoint;
+            face.invisibleflag = defaults ? 0 : 5;
+            ok = writer.writeEllipse(&ellipse) && writer.writeRay(&ray)
+                && writer.writeXline(&xline) && writer.writeSolid(&solid)
+                && writer.write3dface(&face) && ok;
             ok = writer.writeLine(&line) && writer.writePoint(&point)
                 && writer.writeCircle(&circle) && writer.writeArc(&arc) && ok;
         }

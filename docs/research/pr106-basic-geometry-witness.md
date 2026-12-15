@@ -7,14 +7,16 @@ files are not redistributed. The SHA-256 pairs are pinned in
 [the shared manifest](../../tests/acadsharp_witness.py).
 
 For each of AC1021, AC1024, AC1027 and AC1032, the comparison matches 98 LINE,
-40 POINT, 13 CIRCLE and 3 ARC records as multisets. It checks coordinates,
-radius, thickness, extrusion and applicable angles within 1e-9. The four
+40 POINT, 13 CIRCLE, 3 ARC, 1 ELLIPSE, 1 RAY, 1 XLINE, 14 SOLID and
+1 3DFACE records as multisets. It checks coordinates,
+radius, thickness, extrusion, edge flags and applicable angles within 1e-9. The four
 versions share the same geometry. These samples have default thickness and
 extrusion; the six-version generated wire controls exercise nondefault values.
 
 The source witness covers geometry fields in BLOCKS and ENTITIES. A separate
 generated whole-file check writes default and explicit geometry in six DWG
-versions, then compares libdxfrw and, when available, LibreDWG readback to
+versions for all nine types, then compares libdxfrw and, when available,
+LibreDWG readback to
 independent expected values. Neither check compares handles, ownership, layers
 or graph closure. Native CAD producer and consumer qualification remain open.
 
