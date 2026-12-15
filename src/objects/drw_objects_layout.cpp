@@ -11,6 +11,7 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include "drw_dwg_output_streams.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::canonicalDwgCmcColor;
@@ -987,27 +988,10 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
             return false;
     }
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerStringDest =
-            (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-        dwgBufferW *const callerHandleDest =
-            (hdlBuf != nullptr && version > DRW::AC1014)
-                ? hdlBuf : callerBody;
-        const bool separateStrings = callerStringDest != callerBody;
-        const bool separateHandles = callerHandleDest != callerBody
-            && callerHandleDest != callerStringDest;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedStrings;
-        dwgBufferW stagedHandles;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
             ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf != nullptr && version > DRW::AC1014)
@@ -1057,11 +1041,7 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;

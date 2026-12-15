@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // DWG encoder allocation rollback and retry controls.
 #include "drw_entities.h"
+#include "drw_objects.h"
 #include "intern/dwgbufferw.h"
 
 #include <atomic>
@@ -499,7 +500,130 @@ bool sweepEntity(std::int16_t expected, unsigned long& total, std::uint64_t& dig
     return true;
 }
 
+template <class Base>
+class ObjectProbe final : public Base {
+public:
+    ObjectProbe() { this->numReactors = 1; this->xDictFlag = 0; }
+    std::int16_t rawType() const { return static_cast<std::int16_t>(this->tType); }
+    bool encodeDwg(DRW::Version version, dwgBufferW* body, std::uint32_t,
+                   dwgBufferW* strings, dwgBufferW* handles) const {
+        if constexpr (std::is_same_v<Base, DRW_AcDbPlaceholder>)
+            return Base::encodeDwg(version, body, handles);
+        else
+            return Base::encodeDwg(version, body, strings, handles);
+    }
+};
+
+template <class Base>
+void configureObject(ObjectProbe<Base>& object) {
+    object.handle = 0x40;
+    object.parentHandle = 0x41;
+    object.reactorHandles = {0x42};
+    if constexpr (std::is_same_v<Base, DRW_VbaProject>) {
+        object.m_data = {1, 2, 3, 4}; object.m_dataSize = 4;
+    } else if constexpr (std::is_same_v<Base, DRW_IDBuffer>) {
+        object.objIds = {0x60, 0x61};
+    } else if constexpr (std::is_same_v<Base, DRW_LayerIndex>) {
+        DRW_LayerIndexEntry entry;
+        entry.indexLong = 1; entry.name = "layer index"; entry.entryHandle = 0x60;
+        object.entries.push_back(entry);
+    } else if constexpr (std::is_same_v<Base, DRW_GeoData>) {
+        object.m_version = 2; object.m_hostBlockHandle = 0x61;
+        object.m_coordinateSystemDefinition = "sample CRS";
+    } else if constexpr (std::is_same_v<Base, DRW_UnderlayDefinition>) {
+        object.filename = "sample.pdf"; object.sheetName = "Sheet 1";
+    } else if constexpr (std::is_same_v<Base, DRW_PointCloudDef>) {
+        object.m_sourceFilename = "scan.rcp"; object.m_pointCount = 17;
+        object.m_isLoaded = true;
+        object.m_extentsMin = {1, 2, 3}; object.m_extentsMax = {4, 5, 6};
+    } else if constexpr (std::is_same_v<Base, DRW_NavisworksModelDef>) {
+        object.m_path = "model.nwd"; object.m_flags = 1; object.m_status = true;
+        object.m_minExtent = {1, 2, 3}; object.m_maxExtent = {4, 5, 6};
+    }
+}
+
+template <class Base>
+bool sweepObject(unsigned long& failures, std::uint64_t& digest) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const auto layout : {AliasLayout::Separate, AliasLayout::SharedStringAndHandle,
+                                  AliasLayout::BodyAndString, AliasLayout::BodyAndHandles,
+                                  AliasLayout::AllBody}) {
+            ObjectProbe<Base> clean;
+            configureObject(clean);
+            Buffers expected;
+            seed(expected);
+            if (!encode(version, clean, layout, expected))
+                return false;
+            const auto mix = [&digest](std::uint64_t value) {
+                digest ^= value; digest *= 1099511628211ULL;
+            };
+            mix(static_cast<std::uint16_t>(clean.rawType()));
+            for (const auto* stream : {&expected.body, &expected.strings, &expected.handles}) {
+                mix(stream->bitPos());
+                for (const auto byte : stream->data())
+                    mix(byte);
+            }
+            bool success = false;
+            for (long index = 0; index < 128; ++index) {
+                ObjectProbe<Base> object;
+                configureObject(object);
+                Buffers buffers;
+                seed(buffers);
+                const Buffers before = buffers;
+                const auto oldType = object.rawType();
+                const auto oldHandle = object.handle;
+                const auto oldFailures = failedAllocations.load();
+                allocationsBeforeFailure.store(index);
+                const bool encoded = encode(version, object, layout, buffers);
+                allocationsBeforeFailure.store(-1);
+                if (encoded) {
+                    if (!sameBuffers(buffers, expected))
+                        return false;
+                    success = true;
+                    break;
+                }
+                if (failedAllocations.load() == oldFailures || !sameBuffers(buffers, before)
+                    || object.rawType() != oldType || object.handle != oldHandle
+                    || !encode(version, object, layout, buffers) || !sameBuffers(buffers, expected))
+                    return false;
+                ++failures;
+            }
+            if (!success)
+                return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--staged-objects") {
+        unsigned long failures = 0;
+        std::uint64_t digest = 1469598103934665603ULL;
+        if (!sweepObject<DRW_VbaProject>(failures, digest)
+            || !sweepObject<DRW_IDBuffer>(failures, digest)
+            || !sweepObject<DRW_LayerIndex>(failures, digest)
+            || !sweepObject<DRW_SpatialIndex>(failures, digest)
+            || !sweepObject<DRW_AcDbPlaceholder>(failures, digest)
+            || !sweepObject<DRW_UnderlayDefinition>(failures, digest)
+            || !sweepObject<DRW_LightList>(failures, digest)
+            || !sweepObject<DRW_MLeaderStyle>(failures, digest)
+            || !sweepObject<DRW_MLineStyle>(failures, digest)
+            || !sweepObject<DRW_PointCloudDef>(failures, digest)
+            || !sweepObject<DRW_NavisworksModelDef>(failures, digest)
+            || !sweepObject<DRW_PointCloudColorMap>(failures, digest)
+            || !sweepObject<DRW_SunStudy>(failures, digest)
+            || !sweepObject<DRW_GeoData>(failures, digest) || failures == 0)
+            return 1;
+        // Bytes and cursor positions recorded before the shared staging refactor.
+        if (digest != 14612342393975416908ULL) {
+            std::cerr << "Staged object output changed: " << digest << '\n';
+            return 1;
+        }
+        std::cout << "Staged object allocation rollback/retry passed: " << failures
+                  << " digest=" << digest << '\n';
+        return 0;
+    }
     if (argc == 2 && std::string(argv[1]) == "--staged-entities") {
         unsigned long total = 0;
         std::uint64_t digest = 1469598103934665603ULL;

@@ -11,6 +11,7 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include "drw_dwg_output_streams.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::Kind;
@@ -82,27 +83,10 @@ bool DRW_UnderlayDefinition::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || extensionDictionaryFlag() > 1)
         return false;
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerStringDest =
-            (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-        dwgBufferW *const callerHandleDest =
-            (handleBuf != nullptr && version > DRW::AC1014)
-                ? handleBuf : callerBody;
-        const bool separateStrings = callerStringDest != callerBody;
-        const bool separateHandles = callerHandleDest != callerBody
-            && callerHandleDest != callerStringDest;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedStrings;
-        dwgBufferW stagedHandles;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        dwgBufferW *sb = separateStrings ? &stagedStrings : buf;
-        dwgBufferW *hb = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        buf = streams.body();
+        dwgBufferW *sb = streams.strings();
+        dwgBufferW *hb = streams.handles();
 
         sb->putVariableText(version, filename);
         sb->putVariableText(version, sheetName);
@@ -112,11 +96,7 @@ bool DRW_UnderlayDefinition::encodeDwg(DRW::Version version, dwgBufferW *buf,
             extensionDictionaryFlag(), &reactorHandles, xDictHandle);
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -1157,28 +1137,10 @@ bool DRW_LightList::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerStringDest =
-            (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-        dwgBufferW *const callerHandleDest =
-            (handleBuf != nullptr && version > DRW::AC1014)
-                ? handleBuf : callerBody;
-        const bool separateStrings = callerStringDest != callerBody;
-        const bool separateHandles = callerHandleDest != callerBody
-            && callerHandleDest != callerStringDest;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedStrings;
-        dwgBufferW stagedHandles;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        dwgBufferW *stringBuf = separateStrings ? &stagedStrings
-            : buf;
-        dwgBufferW *handles = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        buf = streams.body();
+        dwgBufferW *stringBuf = streams.strings();
+        dwgBufferW *handles = streams.handles();
 
         // AcDbLightList stores each type-specific light reference in the object
         // body, followed by the common object handle stream.
@@ -1198,11 +1160,7 @@ bool DRW_LightList::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                     &reactorHandles, xDictHandle);
         if (!buf->isGood() || !stringBuf->isGood() || !handles->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;

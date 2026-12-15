@@ -11,6 +11,7 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include "drw_dwg_output_streams.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::Kind;
@@ -268,17 +269,9 @@ bool DRW_VbaProject::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
     DRW_UNUSED(strBuf);
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerHandleDest =
-            handleBuf != nullptr && version > DRW::AC1014
-                ? handleBuf : callerBody;
-        const bool separateHandles = callerHandleDest != callerBody;
-        dwgBufferW stagedBody = *callerBody;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-        buf = &stagedBody;
-        dwgBufferW *hb = separateHandles ? &stagedHandles : buf;
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        dwgBufferW *hb = streams.handles();
         buf->putBitLong(static_cast<std::int32_t>(m_dataSize));
         if (!m_data.empty())
             buf->putBytes(m_data.data(), m_data.size());
@@ -288,9 +281,7 @@ bool DRW_VbaProject::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                     xDictHandle);
         if (!buf->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
