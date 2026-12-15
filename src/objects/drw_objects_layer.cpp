@@ -108,6 +108,43 @@ bool resolveDxfLayerHandle(const std::string& text, const dwgHandle& native,
     return native.ref == 0u || native.ref == handle;
 }
 
+// Stage aliased streams and publish only after the complete record validates.
+class DwgOutputStreams {
+public:
+    DwgOutputStreams(DRW::Version version, dwgBufferW* body,
+                     dwgBufferW* strings, dwgBufferW* handles)
+        : bodyDest(body),
+          stringDest(strings && version > DRW::AC1018 ? strings : body),
+          handleDest(handles && version > DRW::AC1014 ? handles : body) {
+        bodyStage = *bodyDest;
+        if (stringDest != bodyDest)
+            stringStage = *stringDest;
+        if (handleDest != bodyDest && handleDest != stringDest)
+            handleStage = *handleDest;
+    }
+
+    dwgBufferW* body() { return &bodyStage; }
+    dwgBufferW* strings() {
+        return stringDest == bodyDest ? &bodyStage : &stringStage;
+    }
+    dwgBufferW* handles() {
+        if (handleDest == bodyDest)
+            return &bodyStage;
+        return handleDest == stringDest ? &stringStage : &handleStage;
+    }
+    void commit() {
+        bodyDest->swap(bodyStage);
+        if (stringDest != bodyDest)
+            stringDest->swap(stringStage);
+        if (handleDest != bodyDest && handleDest != stringDest)
+            handleDest->swap(handleStage);
+    }
+
+private:
+    dwgBufferW *bodyDest, *stringDest, *handleDest;
+    dwgBufferW bodyStage, stringStage, handleStage;
+};
+
 } // namespace
 
 namespace {
@@ -173,29 +210,10 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
-        dwgBufferW *const callerBody = buf;
-        dwgBufferW *const callerStringDest =
-            (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-        dwgBufferW *const callerHandleDest =
-            (hdlBuf != nullptr && version > DRW::AC1014) ? hdlBuf : callerBody;
-        const bool separateStrings = callerStringDest != callerBody;
-        const bool separateHandles = callerHandleDest != callerBody &&
-                                     callerHandleDest != callerStringDest;
-        dwgBufferW stagedBody;
-        dwgBufferW stagedStrings;
-        dwgBufferW stagedHandles;
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-                 : callerHandleDest == callerStringDest && separateStrings
-                     ? &stagedStrings
-                     : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf && version > DRW::AC1014) ? hdlBuf : buf;
 
@@ -311,11 +329,7 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -462,30 +476,11 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         return false;
     if (version < DRW::AC1018 && (color24 >= 0 || !colorName.empty()))
         return false;
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014) ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles =
-        callerHandleDest != callerBody && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-                 : callerHandleDest == callerStringDest && separateStrings
-                     ? &stagedStrings
-                     : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf && version > DRW::AC1014) ? hdlBuf : buf;
 
@@ -578,11 +573,7 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -599,29 +590,11 @@ bool DRW_Textstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                        bool typedLegacyNulls) const {
     if (buf == nullptr || !validatePayloadFields())
         return false;
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014) ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles =
-        callerHandleDest != callerBody && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf && version > DRW::AC1014) ? hdlBuf : buf;
         const auto reactorCount =
@@ -660,11 +633,7 @@ bool DRW_Textstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
 
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -804,29 +773,10 @@ bool DRW_Dimstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         || (version >= DRW::AC1024
             && (!finite(dimaltmzf) || !finite(dimmzf))))
         return false;
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
-    stagedBody = *callerBody;
-    if (separateStrings)
-        stagedStrings = *callerStringDest;
-    if (separateHandles)
-        stagedHandles = *callerHandleDest;
-
-    buf = &stagedBody;
-    strBuf = separateStrings ? &stagedStrings : buf;
-    hdlBuf = separateHandles ? &stagedHandles
-        : callerHandleDest == callerStringDest && separateStrings
-            ? &stagedStrings : buf;
+    DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+    buf = streams.body();
+    strBuf = streams.strings();
+    hdlBuf = streams.handles();
     dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
     dwgBufferW *hb = (hdlBuf && version > DRW::AC1014) ? hdlBuf : buf;
 
@@ -951,11 +901,7 @@ bool DRW_Dimstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
     }
     if (!buf->isGood() || !sb->isGood() || !hb->isGood())
         return false;
-    callerBody->swap(stagedBody);
-    if (separateStrings)
-        callerStringDest->swap(stagedStrings);
-    if (separateHandles)
-        callerHandleDest->swap(stagedHandles);
+    streams.commit();
     return true;
     } catch (...) {
         return false;
@@ -966,30 +912,11 @@ bool DRW_UCS::encodeDwg(DRW::Version version, dwgBufferW *buf,
                         dwgBufferW *strBuf, dwgBufferW *hdlBuf) const {
     if (buf == nullptr || !validatePayloadFields())
         return false;
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf && version > DRW::AC1014) ? hdlBuf : buf;
         const auto reactorCount =
@@ -1033,11 +960,7 @@ bool DRW_UCS::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
 
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -1074,29 +997,10 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                    ambientColorName)) {
         return false;
     }
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
-    stagedBody = *callerBody;
-    if (separateStrings)
-        stagedStrings = *callerStringDest;
-    if (separateHandles)
-        stagedHandles = *callerHandleDest;
-
-    buf = &stagedBody;
-    strBuf = separateStrings ? &stagedStrings : buf;
-    hdlBuf = separateHandles ? &stagedHandles
-        : callerHandleDest == callerStringDest && separateStrings
-            ? &stagedStrings : buf;
+    DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+    buf = streams.body();
+    strBuf = streams.strings();
+    hdlBuf = streams.handles();
     const std::int32_t reactorCount =
         static_cast<std::int32_t>(reactorHandles.size());
     dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
@@ -1195,11 +1099,7 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
     }
     if (!buf->isGood() || !sb->isGood() || !hb->isGood())
         return false;
-    callerBody->swap(stagedBody);
-    if (separateStrings)
-        callerStringDest->swap(stagedStrings);
-    if (separateHandles)
-        callerHandleDest->swap(stagedHandles);
+    streams.commit();
     return true;
     } catch (...) {
         return false;
@@ -1328,30 +1228,11 @@ bool DRW_ViewportEntityHeader::encodeDwg(DRW::Version version,
     const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
         ? xDictFlag : 0;
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
             ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf != nullptr && version > DRW::AC1014)
@@ -1378,11 +1259,7 @@ bool DRW_ViewportEntityHeader::encodeDwg(DRW::Version version,
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
 
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -1689,30 +1566,11 @@ bool DRW_VxTableRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
         && version != m_rawDataVersion)
         return false;
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (handleBuf != nullptr && version > DRW::AC1014)
-            ? handleBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        handleBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        handleBuf = streams.handles();
         dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
             ? strBuf : buf;
         dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
@@ -1735,11 +1593,7 @@ bool DRW_VxTableRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
 
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -2162,30 +2016,11 @@ bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
                    m_ambientColorName)) {
         return false;
     }
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         const std::int32_t reactorCount =
             static_cast<std::int32_t>(reactorHandles.size());
         dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
@@ -2252,11 +2087,7 @@ bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
@@ -2273,30 +2104,11 @@ bool DRW_AppId::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                     bool typedNullReference) const {
     if (buf == nullptr || !validatePayloadFields())
         return false;
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-
-        buf = &stagedBody;
-        strBuf = separateStrings ? &stagedStrings : buf;
-        hdlBuf = separateHandles ? &stagedHandles
-            : callerHandleDest == callerStringDest && separateStrings
-                ? &stagedStrings : buf;
+        DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        hdlBuf = streams.handles();
         dwgBufferW *sb = (strBuf && version > DRW::AC1018) ? strBuf : buf;
         dwgBufferW *hb = (hdlBuf && version > DRW::AC1014) ? hdlBuf : buf;
         const auto reactorCount =
@@ -2318,11 +2130,7 @@ bool DRW_AppId::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
 
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
