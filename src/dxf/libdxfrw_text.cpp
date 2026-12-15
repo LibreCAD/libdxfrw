@@ -1334,6 +1334,31 @@ bool dxfRW::writeShape(DRW_Shape *ent) {
     return !writer->hasWriteError();
 }
 
+namespace {
+template <typename Ole>
+bool validOlePayload(const Ole& entity, std::uint32_t limit) {
+    return !entity.m_payloadTooLarge && !entity.m_payloadTruncated
+        && entity.m_payloadBytes.size() <= limit
+        && (!entity.m_payloadPresent
+            || entity.m_declaredPayloadLength == entity.m_payloadBytes.size());
+}
+
+// DXF binary chunks contain at most 127 bytes per group 310.
+void writeOlePayload(dxfWriter& writer, const std::vector<std::uint8_t>& data) {
+    static const char hex[] = "0123456789ABCDEF";
+    char chunk[254];
+    for (std::size_t off = 0; off < data.size(); off += 127) {
+        const std::size_t n = std::min<std::size_t>(127, data.size() - off);
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::uint8_t byte = data[off + i];
+            chunk[2u * i] = hex[byte >> 4];
+            chunk[2u * i + 1u] = hex[byte & 0x0F];
+        }
+        writer.writeString(310, std::string_view(chunk, n * 2u));
+    }
+}
+} // namespace
+
 bool dxfRW::writeOle2Frame(DRW_Ole2Frame *ent) {
     if (!preflightEntity(ent))
         return false;
@@ -1342,10 +1367,7 @@ bool dxfRW::writeOle2Frame(DRW_Ole2Frame *ent) {
     // aspect, 90 length, 310 binary (hex chunks), 1 "OLE" trailer. pt1/pt2
     // were decoded from the OLE payload header on read; the payload is replayed
     // verbatim.
-    if (ent->m_payloadTooLarge || ent->m_payloadTruncated
-        || ent->m_payloadBytes.size() > DRW_Ole2Frame::kMaxOlePayloadBytes
-        || (ent->m_payloadPresent
-            && ent->m_declaredPayloadLength != ent->m_payloadBytes.size())) {
+    if (!validOlePayload(*ent, DRW_Ole2Frame::kMaxOlePayloadBytes)) {
         m_writeError = true;
         return false;
     }
@@ -1369,18 +1391,7 @@ bool dxfRW::writeOle2Frame(DRW_Ole2Frame *ent) {
     writer->writeInt32(90, static_cast<int>(ent->m_payloadBytes.size()));
     // group 310: payload as hex, 127 bytes (254 hex chars) per record (AutoCAD/
     // dwgread convention; the binary-DXF writer hex-decodes and re-chunks).
-    static const char hexd[] = "0123456789ABCDEF";
-    const std::vector<std::uint8_t>& data = ent->m_payloadBytes;
-    char chunk[254];
-    for (std::size_t off = 0; off < data.size(); off += 127) {
-        const std::size_t n = std::min<std::size_t>(127, data.size() - off);
-        for (std::size_t i = 0; i < n; ++i) {
-            const std::uint8_t b = data[off + i];
-            chunk[2u * i] = hexd[b >> 4];
-            chunk[2u * i + 1u] = hexd[b & 0x0F];
-        }
-        writer->writeString(310, std::string_view(chunk, n * 2u));
-    }
+    writeOlePayload(*writer, ent->m_payloadBytes);
     writer->writeString(1, "OLE");
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
@@ -1393,10 +1404,7 @@ bool dxfRW::writeOleFrame(DRW_OleFrame *ent) {
     // Legacy OLEFRAME has no OLE2 frame rectangle or DXF mode field. Its
     // interoperable DXF payload is the bounded 70/90/310 contract, followed
     // by the historical OLE trailer.
-    if (ent->m_payloadTooLarge || ent->m_payloadTruncated
-        || ent->m_payloadBytes.size() > DRW_OleFrame::kMaxOlePayloadBytes
-        || (ent->m_payloadPresent
-            && ent->m_declaredPayloadLength != ent->m_payloadBytes.size())) {
+    if (!validOlePayload(*ent, DRW_OleFrame::kMaxOlePayloadBytes)) {
         m_writeError = true;
         return false;
     }
@@ -1408,18 +1416,7 @@ bool dxfRW::writeOleFrame(DRW_OleFrame *ent) {
         writer->writeString(100, "AcDbOleFrame");
     writer->writeInt16(70, static_cast<int>(ent->m_flags));
     writer->writeInt32(90, static_cast<int>(ent->m_payloadBytes.size()));
-    static const char hexd[] = "0123456789ABCDEF";
-    const std::vector<std::uint8_t>& data = ent->m_payloadBytes;
-    char chunk[254];
-    for (std::size_t off = 0; off < data.size(); off += 127) {
-        const std::size_t n = std::min<std::size_t>(127, data.size() - off);
-        for (std::size_t i = 0; i < n; ++i) {
-            const std::uint8_t b = data[off + i];
-            chunk[2u * i] = hexd[b >> 4];
-            chunk[2u * i + 1u] = hexd[b & 0x0F];
-        }
-        writer->writeString(310, std::string_view(chunk, n * 2u));
-    }
+    writeOlePayload(*writer, ent->m_payloadBytes);
     writer->writeString(1, "OLE");
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
