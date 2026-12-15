@@ -45,6 +45,7 @@ from normalize_drawing_result import normalize, typed_equal
 PINNED_VERSION = "1.4.4"
 PINNED_REVISION = "dd7f6cc34983fdbf0b2b910f2497e0720d06dd16"
 FAMILIES = ("core", "spline-unit", "mtext-height", "header90")
+VERSIONS = {"R2013": "AC1027", "R2018": "AC1032"}
 BINARY_PREFIX = b"AutoCAD Binary DXF\r\n\x1a\x00"
 MAX_DRAWING_BYTES = 2 * 1024 * 1024
 MAX_DRAWING_TAGS = 100000
@@ -317,13 +318,13 @@ def run_conversion(command, timeout, output_limit=65536):
             "stderr": result.stderr.decode("utf-8", "backslashreplace")}
 
 
-def generate(ezdxf, family, path, binary):
+def generate(ezdxf, family, path, binary, version):
     require_effective_profile(ezdxf)
     from ezdxf.lldxf.tagger import ascii_tags_loader, tag_compiler
     from ezdxf.lldxf.tags import DXFTag
     from ezdxf.lldxf.tagwriter import BinaryTagWriter, TagWriter
 
-    doc = ezdxf.new("R2018")
+    doc = ezdxf.new(version)
     model = doc.modelspace()
     if family in ("core", "header90"):
         model.add_line((1.25, -2.5, 3.75), (-4.5, 5.25, -6.75))
@@ -358,12 +359,12 @@ def generate(ezdxf, family, path, binary):
             raise ValueError("independent generator omitted maintenance variable")
     if binary:
         with path.open("wb") as output:
-            writer = BinaryTagWriter(output, dxfversion="AC1032")
+            writer = BinaryTagWriter(output, dxfversion=VERSIONS[version])
             writer.write_signature()
             writer.write_tags(tag_compiler(iter(tags)))
     else:
         with path.open("w", encoding="utf-8", newline="") as output:
-            TagWriter(output, dxfversion="AC1032").write_tags(tags)
+            TagWriter(output, dxfversion=VERSIONS[version]).write_tags(tags)
 
 
 def raw_observations(data, doc):
@@ -574,19 +575,20 @@ def audit(ezdxf, path, data):
                    for item in getattr(result, name)] for name in ("fixes", "errors")}
 
 
-def run_case(ezdxf, converter, directory, family, input_binary, output_binary, timeout):
+def run_case(ezdxf, converter, directory, family, input_binary, output_binary, timeout, version):
     from ezdxf.lldxf.const import DXFError
 
     name = "%s-%s-to-%s" % (family, "binary" if input_binary else "ascii",
                               "binary" if output_binary else "ascii")
     source, destination, repeated = (directory / (name + suffix) for suffix in
                                     (" source.dxf", " output.dxf", " repeated.dxf"))
-    record = {"case": name, "family": family, "qualificationEligible": False,
+    record = {"case": name, "family": family, "sourceVersion": VERSIONS[version],
+              "qualificationEligible": False,
               "status": "failed", "ordinaryRead": {},
               "scope": "ordered modelspace sentinel fields, owner edges and layer default plot-style graph"}
     stage = "generation"
     try:
-        generate(ezdxf, family, source, input_binary)
+        generate(ezdxf, family, source, input_binary, version)
         stage = "input-byte-admission"
         before_bytes = drawing_bytes(source)
         record["inputDigest"] = byte_digest(before_bytes)
@@ -595,6 +597,8 @@ def run_case(ezdxf, converter, directory, family, input_binary, output_binary, t
         record["ordinaryRead"]["input"] = "success"
         record.update(inputProjection=before, inputIdentityMapping=before_map,
                       inputRawObservations=before_raw, inputScopeViolations=before_violations)
+        if before["version"] != VERSIONS[version]:
+            raise ValueError("generated source version differs from requested version")
         if before_violations:
             raise ValueError("generated control violates its declared scope")
         if before_raw["binary"] != input_binary:
@@ -1114,6 +1118,7 @@ def main(argv=None):
     mode.add_argument("--runtime-self-test", action="store_true")
     parser.add_argument("--converter", type=Path)
     parser.add_argument("--family", choices=FAMILIES, action="append")
+    parser.add_argument("--version", choices=VERSIONS, default="R2018")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--timeout", type=float, default=15.0)
     args = parser.parse_args(argv)
@@ -1128,6 +1133,9 @@ def main(argv=None):
         parser.error("timeout must be finite and in (0, 60]")
     if args.family and len(set(args.family)) != len(args.family):
         parser.error("duplicate family would duplicate the evidence denominator")
+    if args.version == "R2013" and args.family and "header90" in args.family:
+        parser.error("header90 uses the R2018 wide maintenance-version field")
+    families = args.family or (FAMILIES[:-1] if args.version == "R2013" else FAMILIES)
     try:
         converter = args.converter.resolve(strict=True) if args.converter else None
         output_path = args.output.resolve() if args.output else None
@@ -1140,8 +1148,8 @@ def main(argv=None):
             if not runtime_only:
                 converter_before = digest(converter)
                 with tempfile.TemporaryDirectory(prefix="libdxfrw-independent-dxf-") as directory:
-                    records = [run_case(ezdxf, converter, Path(directory), family, incoming, outgoing, args.timeout)
-                               for family in (args.family or FAMILIES)
+                    records = [run_case(ezdxf, converter, Path(directory), family, incoming, outgoing, args.timeout, args.version)
+                               for family in families
                                for incoming in (False, True) for outgoing in (False, True)]
             # Rebind the complete on-disk inventory, not just options. This
             # covers the package, interpreter and trusted helpers; dependency

@@ -531,6 +531,12 @@ libdxfrw_add_test(NAME libdxfrw_independent_dxf_${_dxfrw_family}
     TIMEOUT 60)
 
         endforeach()
+        foreach(_dxfrw_family IN ITEMS core spline-unit mtext-height)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_${_dxfrw_family}_r2013
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_independent_dxf.py --converter $<TARGET_FILE:dwg2dxf> --family ${_dxfrw_family} --version R2013 --timeout 5 --output "${CMAKE_CURRENT_BINARY_DIR}/independent-dxf-${_dxfrw_family}-r2013.json"
+    LABELS "advisory;independent;dxf"
+    TIMEOUT 60)
+        endforeach()
     endif()
 libdxfrw_add_test(NAME libdxfrw_fast_focus
     COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_fast_focus.py --build-dir ${CMAKE_BINARY_DIR})
