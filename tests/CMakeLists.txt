@@ -438,6 +438,24 @@ target_compile_features(libdxfrw_dwg_class_witness PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dwg_class_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
 target_include_directories(libdxfrw_dwg_class_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_class_witness PRIVATE dxfrw)
+add_executable(libdxfrw_dwg_layer_writer ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layer_writer.cpp)
+target_compile_features(libdxfrw_dwg_layer_writer PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_layer_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_layer_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_layer_writer PRIVATE dxfrw)
+find_program(LIBDXFRW_LAYER_DWGREAD NAMES dwgread)
+set(_layer_oracle)
+if(LIBDXFRW_LAYER_DWGREAD)
+    list(APPEND _layer_oracle --dwgread ${LIBDXFRW_LAYER_DWGREAD})
+endif()
+libdxfrw_add_test(NAME libdxfrw_dwg_layer_file_roundtrip
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layer_writer.py
+        --writer $<TARGET_FILE:libdxfrw_dwg_layer_writer>
+        --reader $<TARGET_FILE:libdxfrw_dwg_class_witness>
+        ${_layer_oracle}
+    LABELS "dwg;layer;generated;independent-output"
+    TIMEOUT 120)
 if(LIBDXFRW_AC1024_CLASS_WITNESS_DIR)
     find_program(LIBDXFRW_CLASS_WITNESS_DWGREAD NAMES dwgread)
     if(NOT LIBDXFRW_CLASS_WITNESS_DWGREAD)

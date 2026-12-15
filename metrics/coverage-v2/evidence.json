@@ -2764,6 +2764,25 @@
         ],
         "reason": "Nine pinned local files: all 36 LAYER names, flags, colors, lineweights, plot flags and selected handles match LibreDWG. Other fields, graph closure and native producer qualification remain open."
       },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py"
+        ],
+        "reason": "Generated default and explicit LAYER flags, indexed color, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Other fields, graph closure and native producers remain open."
+      },
       "dxf_read": {
         "state": "partial",
         "depth": 0,
@@ -2811,6 +2830,25 @@
           "docs/research/pr106-ac1024-class-witness.md"
         ],
         "reason": "Nine pinned local files: all 36 LAYER names, flags, colors, lineweights, plot flags and selected handles match LibreDWG. Other fields, graph closure and native producer qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py"
+        ],
+        "reason": "Generated default and explicit LAYER flags, indexed color, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Other fields, graph closure and native producers remain open."
       },
       "dxf_read": {
         "state": "partial",

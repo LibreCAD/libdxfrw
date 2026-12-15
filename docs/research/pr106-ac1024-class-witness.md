@@ -20,3 +20,9 @@ The companion layer witness compares all 36 LAYER records in the same files
 by handle, including name, flags, indexed or RGB color, plot flag, lineweight,
 owner, xref, linetype, plot style and material references. It uses
 `libdxfrw_dwg_ac1024_layer_source_witness` and the same configuration.
+
+The generated `libdxfrw_dwg_layer_file_roundtrip` control also checks default
+and explicit layer flags, indexed color, plot flag, lineweight and selected
+handle roles across all six writer versions. When `dwgread` is available it
+compares the complete scoped rows with LibreDWG. This is generated output
+evidence, not native producer or document graph qualification.

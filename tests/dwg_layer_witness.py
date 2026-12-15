@@ -27,6 +27,8 @@ def capture(reader, path):
 
 def reference(path, dwgread):
     result = {}
+    with path.open("rb") as stream:
+        version = stream.read(6)
     objects = json.loads(run([dwgread, "-O", "JSON", str(path)]))["OBJECTS"]
     for obj in objects:
         if obj.get("object") != "LAYER":
@@ -34,7 +36,11 @@ def reference(path, dwgread):
         key = handle(obj["handle"])
         if key in result:
             raise ValueError(f"{path}: duplicate reference layer {key}")
-        raw = int(obj["color"]["rgb"], 16)
+        cmc = obj["color"]
+        if isinstance(cmc, int):
+            raw = 0xC3000000 | cmc
+        else:
+            raw = int(cmc["rgb"], 16)
         method = raw >> 24
         if method not in (0xC2, 0xC3):
             raise ValueError(f"{path}: unqualified color method {method}")
@@ -42,7 +48,11 @@ def reference(path, dwgread):
         color = 256 if method == 0xC2 else raw & 0xFF
         if flags & 2 and color > 0:
             color = -color
-        xref_flags = 64 | (16 if obj.get("is_xref_resolved") == 256 else 0)
+        if version > b"AC1018":
+            xref_flags = 64 | (16 if obj.get("is_xref_resolved") == 256 else 0)
+        else:
+            xref_flags = (64 if obj.get("is_xref_ref") else 0) | (
+                16 if obj.get("is_xref_dep") else 0)
         public_flags = xref_flags | (flags & 1) | ((flags >> 1) & 6)
         result[key] = (obj["name"], public_flags, color,
                        raw & 0xFFFFFF if method == 0xC2 else -1, method,

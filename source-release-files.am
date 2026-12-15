@@ -768,6 +768,8 @@ EXTRA_DIST = \
     tests/dwg_layer_index_reference.py \
     tests/dwg_layer_index_reference_tests.cpp \
     tests/dwg_layer_witness.py \
+    tests/dwg_layer_writer.cpp \
+    tests/dwg_layer_writer.py \
     tests/dwg_legacy_block_content_chain_libredwg.py \
     tests/dwg_legacy_block_content_chain_tests.cpp \
     tests/dwg_legacy_extrusion_oda_ezdxf.py \
