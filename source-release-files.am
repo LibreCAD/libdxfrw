@@ -467,6 +467,7 @@ EXTRA_DIST = \
     src/intern/dwgreader_compound.cpp \
     src/intern/dwgreader_detail.h \
     src/intern/dwgreader_entities.cpp \
+    src/intern/dwgreader_object_dispatch.cpp \
     src/intern/dwgreader_objects.cpp \
     src/intern/dwgreader_output.cpp \
     src/intern/dwgreader_record.cpp \

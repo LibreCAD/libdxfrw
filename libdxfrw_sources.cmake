@@ -22,6 +22,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_blocks.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_entities.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_objects.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_object_dispatch.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreaderR1_40.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreaderR11.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader15.cpp"

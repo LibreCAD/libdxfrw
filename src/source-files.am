@@ -23,6 +23,7 @@ libdxfrw_la_SOURCES = \
     intern/dwgreader_blocks.cpp \
     intern/dwgreader_entities.cpp \
     intern/dwgreader_objects.cpp \
+    intern/dwgreader_object_dispatch.cpp \
     intern/dwgreaderR1_40.cpp \
     intern/dwgreaderR11.cpp \
     intern/dwgreader15.cpp \
