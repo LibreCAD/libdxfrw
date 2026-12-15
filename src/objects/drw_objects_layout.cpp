@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_dwg_output_streams.h"
+#include <optional>
 #include "drw_objects_detail.h"
 
 using drw_detail::canonicalDwgCmcColor;
@@ -82,9 +83,147 @@ bool decodeDxfTimeBll(double value, std::uint32_t& days,
 
 } // namespace
 
-bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
-    //LAYOUT embeds an AcDbPlotSettings prefix then an AcDbLayout body; codes
-    //1/70/76/330 occur in both, disambiguated by the current 100-subclass.
+namespace {
+// LAYOUT embeds these plot fields. Its subclass collisions are handled
+// before calling this shared reader.
+template<class Plot>
+std::optional<bool> parseDxfPlotScalar(Plot& plot, int code,
+                                       const std::unique_ptr<dxfReader>& reader) {
+    switch (code) {
+    case 40:
+        plot.marginLeft = reader->getDouble();
+        break;
+    case 41:
+        plot.marginBottom = reader->getDouble();
+        break;
+    case 42:
+        plot.marginRight = reader->getDouble();
+        break;
+    case 43:
+        plot.marginTop = reader->getDouble();
+        break;
+    case 44:
+        plot.paperWidth = reader->getDouble();
+        break;
+    case 45:
+        plot.paperHeight = reader->getDouble();
+        break;
+    case 46:
+        plot.plotOriginX = reader->getDouble();
+        break;
+    case 47:
+        plot.plotOriginY = reader->getDouble();
+        break;
+    case 48:
+        plot.windowMinX = reader->getDouble();
+        break;
+    case 49:
+        plot.windowMinY = reader->getDouble();
+        break;
+    case 140:
+        plot.windowMaxX = reader->getDouble();
+        break;
+    case 141:
+        plot.windowMaxY = reader->getDouble();
+        break;
+    case 142:
+        plot.realWorldUnits = reader->getDouble();
+        break;
+    case 143:
+        plot.drawingUnits = reader->getDouble();
+        break;
+    case 147:
+        plot.scaleFactor = reader->getDouble();
+        break;
+    case 148:
+        plot.paperImageOriginX = reader->getDouble();
+        break;
+    case 149:
+        plot.paperImageOriginY = reader->getDouble();
+        break;
+    case 333:
+        if (!reader->isValidHandleString())
+            return false;
+        plot.shadePlotHandle.ref = reader->getHandleString();
+        break;
+    case 70:
+        plot.plotLayoutFlags = reader->getInt32();
+        break;
+    case 72:
+        plot.paperUnits = reader->getInt32();
+        break;
+    case 73:
+        plot.plotRotation = reader->getInt32();
+        break;
+    case 74:
+        plot.plotType = reader->getInt32();
+        break;
+    case 75:
+        plot.scaleType = reader->getInt32();
+        break;
+    case 76:
+        plot.shadePlotMode = reader->getInt32();
+        break;
+    case 77:
+        plot.shadePlotResLevel = reader->getInt32();
+        break;
+    case 78:
+        plot.shadePlotCustomDPI = reader->getInt32();
+        break;
+    default: return std::nullopt;
+    }
+    return true;
+}
+} // namespace
+
+bool DRW_PlotSettings::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    switch (code) {
+    case 5:
+        if (!reader->isValidHandleString())
+            return false;
+        handle = reader->getHandleString();
+        break;
+    case 1:
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[0], pageSetupName,
+                reader->getUtf8String()))
+            return false;
+        break;
+    case 2:
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[1], printerConfig,
+                reader->getUtf8String()))
+            return false;
+        break;
+    case 4:
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[2], paperSize,
+                reader->getUtf8String()))
+            return false;
+        break;
+    case 6:
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[3], plotViewName,
+                reader->getUtf8String()))
+            return false;
+        break;
+    case 7:
+        if (!replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[4], currentStyleSheet,
+                reader->getUtf8String()))
+            return false;
+        break;
+    default:
+        if (auto result = parseDxfPlotScalar(*this, code, reader))
+            return *result;
+        return DRW_TableEntry::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
+    // LAYOUT embeds AcDbPlotSettings; the active subclass disambiguates
+    // codes 1, 70, 76 and 330.
     switch (code) {
     case 100: {
         const std::string_view sub = reader->getStringView();
@@ -94,12 +233,10 @@ bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             m_dxfSubclass = 0;
         return true;
     }
-    // ---- codes shared between the two subclasses ----
     case 1:
         if (m_dxfSubclass == 1) {
             if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedTextBytes[5], name,
-                    reader->getUtf8String()))
+                    reader, m_dxfRetainedTextBytes[5], name, reader->getUtf8String()))
                 return false;
         } else if (!replaceDxfRetainedStringField(
                        reader, m_dxfRetainedTextBytes[0], pageSetupName,
@@ -144,29 +281,6 @@ bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                 reader->getUtf8String()))
             return false;
         break;
-    case 40: marginLeft = reader->getDouble(); break;
-    case 41: marginBottom = reader->getDouble(); break;
-    case 42: marginRight = reader->getDouble(); break;
-    case 43: marginTop = reader->getDouble(); break;
-    case 44: paperWidth = reader->getDouble(); break;
-    case 45: paperHeight = reader->getDouble(); break;
-    case 46: plotOriginX = reader->getDouble(); break;
-    case 47: plotOriginY = reader->getDouble(); break;
-    case 48: windowMinX = reader->getDouble(); break;
-    case 49: windowMinY = reader->getDouble(); break;
-    case 140: windowMaxX = reader->getDouble(); break;
-    case 141: windowMaxY = reader->getDouble(); break;
-    case 142: realWorldUnits = reader->getDouble(); break;
-    case 143: drawingUnits = reader->getDouble(); break;
-    case 72: paperUnits = reader->getInt32(); break;
-    case 73: plotRotation = reader->getInt32(); break;
-    case 74: plotType = reader->getInt32(); break;
-    case 75: scaleType = reader->getInt32(); break;
-    case 77: shadePlotResLevel = reader->getInt32(); break;
-    case 78: shadePlotCustomDPI = reader->getInt32(); break;
-    case 147: scaleFactor = reader->getDouble(); break;
-    case 148: paperImageOriginX = reader->getDouble(); break;
-    case 149: paperImageOriginY = reader->getDouble(); break;
     // ---- AcDbLayout body (unambiguous) ----
     case 71: tabOrder = reader->getInt32(); break;
     case 10: limMinX = reader->getDouble(); break;
@@ -195,16 +309,14 @@ bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 331: lastActiveViewportHandle.ref = reader->getHandleString(); break;
     case 345: namedUcsHandle.ref = reader->getHandleString(); break;
     case 346: baseUcsHandle.ref = reader->getHandleString(); break;
-    case 333:
-        if (!reader->isValidHandleString())
-            return false;
-        shadePlotHandle.ref = reader->getHandleString();
-        break;
     default:
+        if (auto result = parseDxfPlotScalar(*this, code, reader))
+            return *result;
         return DRW_TableEntry::parseCode(code, reader);
     }
     return true;
 }
+
 
 bool DRW_Layout::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();

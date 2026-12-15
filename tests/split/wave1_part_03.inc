@@ -1497,6 +1497,20 @@ void testViewReferenceRemapping(TestContext& t) {
 }
 
 void testLayoutPlotSettingsPrefix(TestContext& t) {
+    struct PlotRead : DRW_PlotSettings { using DRW_PlotSettings::parseCode; };
+    struct LayoutRead : DRW_Layout { using DRW_Layout::parseCode; };
+    const auto read = [](auto& object, const std::string& bytes, bool binary, int finalCode) {
+        std::istringstream input(bytes);
+        std::unique_ptr<dxfReader> reader = binary
+            ? std::unique_ptr<dxfReader>(std::make_unique<dxfReaderBinary>(&input))
+            : std::unique_ptr<dxfReader>(std::make_unique<dxfReaderAscii>(&input));
+        int code = 0, last = 0;
+        while (reader->readRec(&code)) {
+            if (!object.parseCode(code, reader)) return false;
+            last = code;
+        }
+        return last == finalCode;
+    };
     const auto fill = [](auto& p) {
         p.handle = 0xA300u; p.parentHandle = 0xCu;
         p.pageSetupName = u8"Setup µ"; p.printerConfig = "Printer.pc3";
@@ -1539,6 +1553,52 @@ void testLayoutPlotSettingsPrefix(TestContext& t) {
                          && prefix != std::string::npos && end != std::string::npos
                          && prefix + expected.size() <= end,
                      "LAYOUT embeds the complete PLOTSETTINGS DXF fields");
+
+            PlotRead parsedPlot;
+            LayoutRead parsedLayout;
+            const bool parsed = read(parsedPlot, expected, binary, 149)
+                             && read(parsedLayout, expected, binary, 149);
+            std::ostringstream restored, restoredLayout;
+            dxfRW plotOutput(""), layoutOutput("");
+            configure(plotOutput, restored);
+            configure(layoutOutput, restoredLayout);
+            plotOutput.writePlotSettingsFields(&parsedPlot);
+            parsedLayout.handle = 0xA301u;
+            parsedLayout.parentHandle = 0xCu;
+            parsedLayout.name = "Layout";
+            const bool layoutWritten = layoutOutput.writeLayout(&parsedLayout);
+            const auto layoutResult = restoredLayout.str();
+            const auto plotStart = layoutResult.find("AcDbPlotSettings");
+            const auto layoutStart = layoutResult.find("AcDbLayout");
+            const auto plotFields = plotStart == std::string::npos ? std::string::npos
+                : layoutResult.find(expected, plotStart + sizeof("AcDbPlotSettings") - 1);
+            t.expect(parsed && restored.str() == expected && layoutWritten
+                         && plotFields != std::string::npos && layoutStart != std::string::npos
+                         && plotFields + expected.size() <= layoutStart,
+                     "PLOTSETTINGS and LAYOUT retain all DXF plot fields");
+
+            std::ostringstream collisions;
+            dxfRW collisionWriter("");
+            configure(collisionWriter, collisions);
+            auto& w = collisionWriter.writer;
+            w->writeString(100, "AcDbPlotSettings");
+            w->writeString(1, "Setup");
+            w->writeInt16(70, 17);
+            w->writeInt16(76, 2);
+            w->writeString(330, "C");
+            w->writeString(100, "AcDbLayout");
+            w->writeString(1, "Layout");
+            w->writeInt16(70, 5);
+            w->writeInt16(76, 3);
+            w->writeString(330, "D");
+            LayoutRead distinct;
+            t.expect(read(distinct, collisions.str(), binary, 330)
+                         && distinct.pageSetupName == "Setup" && distinct.name == "Layout"
+                         && distinct.plotLayoutFlags == 17 && distinct.layoutFlags == 5
+                         && distinct.shadePlotMode == 2 && distinct.orthoViewType == 3
+                         && distinct.parentHandle == 0xCu
+                         && distinct.paperSpaceBlockRecordHandle.ref == 0xDu,
+                     "LAYOUT DXF subclass collisions retain both meanings");
         }
     }
 }
