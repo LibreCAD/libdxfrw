@@ -2,12 +2,14 @@
 #include "lc3_compat_check.cpp"
 #include "libdxfrw.h"
 #include "intern/dxfreader.h"
+#include "intern/dxfwriter.h"
 
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <vector>
 
 namespace {
@@ -26,6 +28,33 @@ public:
     DRW_IDBuffer value;
     bool written = false;
 };
+
+// Literal DXF wire values, checked independently against native binary DXF
+// samples and ezdxf. Record type does not change the width of group 280.
+bool checkBinaryIntegerWidths() {
+    std::ostringstream output(std::ios::binary);
+    dxfWriterBinary writer(&output);
+    if (!writer.writeString(0, "DICTIONARY") || !writer.writeInt16(280, 0)
+        || !writer.writeInt16(281, 1) || !writer.writeString(0, "XRECORD")
+        || !writer.writeInt16(280, 1) || !writer.writeInt16(289, 255)
+        || !writer.writeString(1, "end")) return false;
+    std::string expected;
+    expected.append("\x00\x00", 2).append("DICTIONARY", 10).push_back('\0');
+    expected.append("\x18\x01\x00\x00\x19\x01\x01\x00", 8);
+    expected.append("\x00\x00", 2).append("XRECORD", 7).push_back('\0');
+    expected.append("\x18\x01\x01\x00\x21\x01\xff\x00", 8);
+    expected.append("\x01\x00", 2).append("end", 3).push_back('\0');
+    if (output.str() != expected) return false;
+    std::istringstream input(expected, std::ios::binary);
+    dxfReaderBinary reader(&input);
+    int code = -1;
+    for (const int wanted : {0, 280, 281, 0, 280, 289, 1}) {
+        if (!reader.readRec(&code) || code != wanted) return false;
+        if (wanted == 281 && reader.getInt32() != 1) return false;
+        if (wanted == 289 && reader.getInt32() != 255) return false;
+    }
+    return reader.getString() == "end";
+}
 
 bool checkWire(const std::filesystem::path& path, bool binary) {
     std::ifstream stream(path, std::ios::binary);
@@ -106,7 +135,7 @@ int main() {
         std::filesystem::path path;
         ~Cleanup() { std::error_code e; std::filesystem::remove_all(path, e); }
     } cleanup{dir};
-    if (!check(dir / "output.dxf")) {
+    if (!checkBinaryIntegerWidths() || !check(dir / "output.dxf")) {
         std::cerr << "IDBUFFER DXF reference control failed\n";
         return 1;
     }
