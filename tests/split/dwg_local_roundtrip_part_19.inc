@@ -1336,8 +1336,10 @@ void runLocalDwgVersionRoundTrips(
             // The generated modern class inventory omits authored MATERIAL;
             // this exact bit count is independently decoded from the footer
             // and must also match complete consumption of the class strings.
+            // OBJECT_PTR's corrected C++ and application names add nine UTF-16
+            // code units (144 bits) to the independently decoded stream.
             expect(classes.usedExtendedStringSize &&
-                       classes.stringBitSize == 536374u &&
+                       classes.stringBitSize == 536518u &&
                        classes.completeStreams && classes.recordCount == 829u,
                    "AC1024 CLASSES extended footer covers exact text bits with "
                    "no rounded padding",
