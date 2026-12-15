@@ -23,18 +23,23 @@ public:
         index_.timestamp1 = 2450000u;
         index_.timestamp2 = 21600000u;
         index_.entries = {{17, "First", 0x701u}, {29, "Second", 0x702u}};
+        ids_.handle = 0x710u;
+        ids_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        ids_.objIds = {0x701u, 0x702u, 0x701u};
     }
     void writeDwgClasses() override {
-        if (!writer_.registerLayerIndexObjectClass(&index_))
+        if (!writer_.registerLayerIndexObjectClass(&index_)
+            || !writer_.registerIDBufferObjectClass(&ids_))
             writer_.markDwgWriteFailure();
     }
     void writeObjects() override {
-        if (!writer_.writeLayerIndex(&index_))
+        if (!writer_.writeLayerIndex(&index_) || !writer_.writeIDBuffer(&ids_))
             writer_.markDwgWriteFailure();
     }
 private:
     dwgRW& writer_;
     DRW_LayerIndex index_;
+    DRW_IDBuffer ids_;
 };
 
 class Reader final : public LC3CompatCheck {
@@ -50,8 +55,14 @@ public:
             && index.entries[1].indexLong == 29
             && index.entries[1].name == "Second" && index.entries[1].entryHandle == 0x702u;
     }
-    unsigned seen = 0u;
-    bool valid = false;
+    void addIDBuffer(const DRW_IDBuffer& ids) override {
+        ++idsSeen;
+        idsValid = ids.handle == 0x710u
+            && ids.parentHandle == DRW::DwgModelSpaceBlockRecordHandle
+            && ids.classVersion == 0 && ids.objIds == std::vector<std::uint32_t>{0x701u, 0x702u, 0x701u};
+    }
+    unsigned seen = 0u, idsSeen = 0u;
+    bool valid = false, idsValid = false;
 };
 
 bool writeAndRead(const std::filesystem::path& path, std::size_t version) {
@@ -62,7 +73,8 @@ bool writeAndRead(const std::filesystem::path& path, std::size_t version) {
     if (!writer.write(&author, versions[version], true)) return false;
     dwgRW reader(filename.c_str());
     Reader sink;
-    return reader.read(&sink, false) && sink.seen == 1u && sink.valid;
+    return reader.read(&sink, false) && sink.seen == 1u && sink.valid
+        && sink.idsSeen == 1u && sink.idsValid;
 }
 }
 

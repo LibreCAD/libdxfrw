@@ -744,6 +744,7 @@ tests/dwg_header_required_versions_tests.cpp
 tests/dwg_helix_block_callback_tests.cpp
 tests/dwg_id_buffer_count_security_tests.cpp
 tests/dwg_idbuffer_rc_range_tests.cpp
+tests/dwg_idbuffer_reference.py
 tests/dwg_large_ltype_callback_tests.cpp
 tests/dwg_layer_index_reference.py
 tests/dwg_layer_index_reference_tests.cpp

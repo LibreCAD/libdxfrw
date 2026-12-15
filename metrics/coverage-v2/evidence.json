@@ -2274,6 +2274,44 @@
           "tests/dxf_idbuffer_reference_tests.cpp"
         ],
         "reason": "Generated ASCII and binary output checks exact subclass and pointer order, repeated references, remapping, invalid input and retry. Independent DXF producer and document graph qualification remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_idbuffer_reference.py",
+          "tests/dwg_group_member_role_adapter_tests.cpp"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_idbuffer_reference.py",
+          "tests/dwg_group_member_role_adapter_tests.cpp"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
       }
     }
   },
@@ -2312,6 +2350,44 @@
           "tests/dxf_idbuffer_reference_tests.cpp"
         ],
         "reason": "Generated ASCII and binary output checks exact subclass and pointer order, repeated references, remapping, invalid input and retry. Independent DXF producer and document graph qualification remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_idbuffer_reference.py",
+          "tests/dwg_group_member_role_adapter_tests.cpp"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_layer_index_reference_tests.cpp",
+          "tests/dwg_idbuffer_reference.py",
+          "tests/dwg_group_member_role_adapter_tests.cpp"
+        ],
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
       }
     }
   },

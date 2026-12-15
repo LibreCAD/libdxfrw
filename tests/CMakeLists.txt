@@ -2716,6 +2716,13 @@ libdxfrw_add_test(NAME libdxfrw_dwg_layer_index_reference_roundtrip
 find_package(Python3 COMPONENTS Interpreter QUIET)
 find_program(LIBDXFRW_DWGREAD_EXECUTABLE NAMES dwgread)
 if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
+    libdxfrw_add_test(NAME libdxfrw_dwg_idbuffer_libredwg_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_idbuffer_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_layer_index_reference_tests>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+        LABELS "dwg;fast;generated;idbuffer;external"
+        TIMEOUT 120)
     libdxfrw_add_test(NAME libdxfrw_dwg_layer_index_libredwg_reference
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_layer_index_reference.py
