@@ -1115,15 +1115,22 @@ bool dwgRW::writeBackground(DRW_Background *object) {
         [w, object] { return w->writeBackground(*object); });
 }
 
-bool dwgRW::registerSunStudyObjectClass(DRW_SunStudy *object) {
-    DwgFrameExceptionScope frameExceptionScope(writer);
+namespace {
+template <typename T>
+bool registerSimpleObjectClass(std::unique_ptr<dwgWriter>& writer, T* object,
+                               bool (dwgWriter::*registerClass)(std::uint32_t)) {
     if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
+        return false;
     if (object->handle != 0)
         writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerSunStudyObjectClass(object->handle));
+    return (writer.get()->*registerClass)(object->handle);
+}
+} // namespace
+
+bool dwgRW::registerSunStudyObjectClass(DRW_SunStudy *object) {
+    DwgFrameExceptionScope frameExceptionScope(writer);
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerSunStudyObjectClass));
 }
 
 bool dwgRW::writeSunStudy(DRW_SunStudy *object) {
@@ -1140,13 +1147,8 @@ bool dwgRW::writeSunStudy(DRW_SunStudy *object) {
 
 bool dwgRW::registerMotionPathObjectClass(DRW_MotionPath *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerMotionPathObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerMotionPathObjectClass));
 }
 
 bool dwgRW::writeMotionPath(DRW_MotionPath *object) {
@@ -1163,13 +1165,8 @@ bool dwgRW::writeMotionPath(DRW_MotionPath *object) {
 
 bool dwgRW::registerCurvePathObjectClass(DRW_CurvePath *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerCurvePathObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerCurvePathObjectClass));
 }
 
 bool dwgRW::writeCurvePath(DRW_CurvePath *object) {
@@ -1186,13 +1183,8 @@ bool dwgRW::writeCurvePath(DRW_CurvePath *object) {
 
 bool dwgRW::registerPointPathObjectClass(DRW_PointPath *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerPointPathObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerPointPathObjectClass));
 }
 
 bool dwgRW::writePointPath(DRW_PointPath *object) {
@@ -1209,13 +1201,8 @@ bool dwgRW::writePointPath(DRW_PointPath *object) {
 
 bool dwgRW::registerObjectPtrObjectClass(DRW_ObjectPtr *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerObjectPtrObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerObjectPtrObjectClass));
 }
 
 bool dwgRW::writeObjectPtr(DRW_ObjectPtr *object) {
@@ -1230,16 +1217,10 @@ bool dwgRW::writeObjectPtr(DRW_ObjectPtr *object) {
         [w, object] { return w->writeObjectPtr(*object); });
 }
 
-bool dwgRW::registerPartialViewingIndexObjectClass(
-    DRW_PartialViewingIndex *object) {
+bool dwgRW::registerPartialViewingIndexObjectClass(DRW_PartialViewingIndex *object) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    if (object == nullptr || writer == nullptr)
-        return recordWriteResult(WriteSkipKind::ClassRegistration, false);
-    if (object->handle != 0)
-        writer->reserveHandle(object->handle);
-    return recordWriteResult(
-        WriteSkipKind::ClassRegistration,
-        writer->registerPartialViewingIndexObjectClass(object->handle));
+    return recordWriteResult(WriteSkipKind::ClassRegistration,
+        registerSimpleObjectClass(writer, object, &dwgWriter::registerPartialViewingIndexObjectClass));
 }
 
 bool dwgRW::writePartialViewingIndex(DRW_PartialViewingIndex *object) {

@@ -87,6 +87,28 @@
 
 
 
+namespace {
+// Validate before assigning so failed groups leave their destination unchanged.
+bool integerGroup(const DRW_Variant* group, int code, std::int32_t& value) {
+    if (group == nullptr || group->code() != code
+        || group->type() != DRW_Variant::INTEGER
+        || group->i_val() < std::numeric_limits<std::int32_t>::min()
+        || group->i_val() > std::numeric_limits<std::int32_t>::max())
+        return false;
+    value = static_cast<std::int32_t>(group->i_val());
+    return true;
+}
+
+bool doubleGroup(const DRW_Variant* group, int code, double& value) {
+    if (group == nullptr || group->code() != code
+        || group->type() != DRW_Variant::DOUBLE
+        || !std::isfinite(group->d_val()))
+        return false;
+    value = group->d_val();
+    return true;
+}
+} // namespace
+
 bool dxfRW::processDynamicBlockObject() {
     DRW_DBG("dxfRW::processDynamicBlockObject");
     int code;
@@ -189,19 +211,6 @@ bool dxfRW::processDynamicBlockObject() {
                     }
                     body[bodyCount++] = &group;
                 }
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int expectedCode,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != expectedCode
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
                 std::int32_t nodeId = 0;
                 std::int32_t major = 0;
                 std::int32_t minor = 0;
@@ -350,28 +359,6 @@ bool dxfRW::processDynamicBlockObject() {
                     }
                     body[bodyCount++] = &group;
                 }
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
-                const auto doubleGroup = [](const DRW_Variant* group,
-                                            int code, double& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(group->d_val()))
-                        return false;
-                    value = group->d_val();
-                    return true;
-                };
                 const auto subclassGroup = [&body](std::size_t index,
                                                    std::string_view value) {
                     const DRW_Variant* group = body[index];
@@ -499,28 +486,6 @@ bool dxfRW::processDynamicBlockObject() {
                     == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter;
                 const bool constraintParameter = horizontalConstraint
                     || verticalConstraint;
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
-                const auto doubleGroup = [](const DRW_Variant* group,
-                                            int code, double& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(group->d_val()))
-                        return false;
-                    value = group->d_val();
-                    return true;
-                };
                 const auto stringGroup = [](const DRW_Variant* group,
                                             int code) {
                     return group != nullptr && group->code() == code
@@ -1049,28 +1014,6 @@ bool dxfRW::processDynamicBlockObject() {
                 // four property-state values, then four independently
                 // counted code/name connection lists, followed by the
                 // alignment-specific flag. Unknown tails stay raw-only.
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
-                const auto doubleGroup = [](const DRW_Variant* group,
-                                            int code, double& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(group->d_val()))
-                        return false;
-                    value = group->d_val();
-                    return true;
-                };
                 const auto stringGroup = [](const DRW_Variant* group,
                                             int code) {
                     return group != nullptr && group->code() == code
@@ -1295,28 +1238,6 @@ bool dxfRW::processDynamicBlockObject() {
                     : scaleAction ? 18u : 10u;
                 const std::size_t minimumGroups = 18u + tailAfterMarker;
                 std::size_t cursor = 2u;
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
-                const auto doubleGroup = [](const DRW_Variant* group,
-                                            int code, double& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(group->d_val()))
-                        return false;
-                    value = group->d_val();
-                    return true;
-                };
                 const auto stringGroup = [](const DRW_Variant* group,
                                             int code,
                                             std::string_view& value) {
@@ -1746,28 +1667,6 @@ bool dxfRW::processDynamicBlockObject() {
                 // AC1024 AcDbBlockAction writes action indexes and dependency
                 // handles in separate counted runs, then the four
                 // AcDbBlockFlipAction connection points.
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
-                const auto doubleGroup = [](const DRW_Variant* group,
-                                            int code, double& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(group->d_val()))
-                        return false;
-                    value = group->d_val();
-                    return true;
-                };
                 const auto stringGroup = [](const DRW_Variant* group,
                                             int code) {
                     return group != nullptr && group->code() == code
@@ -1966,19 +1865,6 @@ bool dxfRW::processDynamicBlockObject() {
                        && reader->getSourceVersion() == DRW::AC1024) {
                 // AC1024 DXF stores the lookup expression matrix row-major,
                 // followed by one connection/flag record per column.
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
                 const auto stringGroup = [](const DRW_Variant* group,
                                             int code,
                                             std::string_view& value) {
@@ -2338,19 +2224,6 @@ bool dxfRW::processDynamicBlockObject() {
                     }
                     body[bodyCount++] = &group;
                 }
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
                 std::int32_t nodeId = 0;
                 std::int32_t major = 0;
                 std::int32_t minor = 0;
@@ -2457,19 +2330,6 @@ bool dxfRW::processDynamicBlockObject() {
                     }
                     body[bodyCount++] = &group;
                 }
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
                 const auto markerGroup = [](const DRW_Variant* group,
                                             std::string_view value) {
                     if (group == nullptr || group->code() != 100
@@ -2606,19 +2466,6 @@ bool dxfRW::processDynamicBlockObject() {
                     }
                     body[bodyCount++] = &group;
                 }
-                const auto integerGroup = [](const DRW_Variant* group,
-                                             int code,
-                                             std::int32_t& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::INTEGER
-                        || group->i_val()
-                            < std::numeric_limits<std::int32_t>::min()
-                        || group->i_val()
-                            > std::numeric_limits<std::int32_t>::max())
-                        return false;
-                    value = static_cast<std::int32_t>(group->i_val());
-                    return true;
-                };
                 const auto markerGroup = [](const DRW_Variant* group,
                                             std::string_view value) {
                     if (group == nullptr || group->code() != 100
@@ -2626,15 +2473,6 @@ bool dxfRW::processDynamicBlockObject() {
                         || group->c_str() == nullptr)
                         return false;
                     return std::string_view(group->c_str()) == value;
-                };
-                const auto doubleGroup = [](const DRW_Variant* group,
-                                            int code, double& value) {
-                    if (group == nullptr || group->code() != code
-                        || group->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(group->d_val()))
-                        return false;
-                    value = group->d_val();
-                    return true;
                 };
                 std::int32_t nodeId = 0;
                 std::int32_t evalMajor = 0;
