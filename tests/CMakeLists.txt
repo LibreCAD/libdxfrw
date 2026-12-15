@@ -2901,6 +2901,52 @@ if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
         TIMEOUT 120)
 endif()
 
+add_executable(libdxfrw_dwg_dictionaryvar_oracle_dump
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dictionaryvar_oracle_dump.cpp)
+target_compile_features(libdxfrw_dwg_dictionaryvar_oracle_dump PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_dictionaryvar_oracle_dump PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_dictionaryvar_oracle_dump PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_dictionaryvar_oracle_dump PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
+    libdxfrw_add_test(NAME libdxfrw_dwg_dictionaryvar_libredwg_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dictionaryvar_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_dictionaryvar_oracle_dump>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/mpolygon_solid.dwg
+            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/large_radial.dwg
+            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/generated-dictionary-zero-ac1015.dwg
+        LABELS "dwg;dictionaryvar;external"
+        TIMEOUT 120)
+endif()
+
+add_executable(libdxfrw_dwg_sortents_oracle_dump
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_sortents_oracle_dump.cpp)
+target_compile_features(libdxfrw_dwg_sortents_oracle_dump PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_sortents_oracle_dump PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_sortents_oracle_dump PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_sortents_oracle_dump PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
+    libdxfrw_add_test(NAME libdxfrw_dwg_sortents_libredwg_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_sortents_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_sortents_oracle_dump>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} ${_generated_source}
+        LABELS "dwg;sortents;external" TIMEOUT 120)
+    set_tests_properties(libdxfrw_dwg_sortents_libredwg_reference PROPERTIES
+        FIXTURES_REQUIRED pr106_generated_source)
+    if(LIBDXFRW_DWG_SOURCE_FIXTURE_DIR)
+        libdxfrw_add_test(NAME libdxfrw_dwg_sortents_real_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_sortents_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_sortents_oracle_dump>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} ${_title_source}
+            LABELS "dwg;sortents;external;source" TIMEOUT 120)
+    endif()
+endif()
+
 add_executable(libdxfrw_dwg_scale_oracle_dump
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_scale_oracle_dump.cpp)
 target_compile_features(libdxfrw_dwg_scale_oracle_dump PRIVATE cxx_std_17)

@@ -32,9 +32,11 @@ docs/SOURCE_RELEASE.md
 docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
 docs/research/pr106-ac1024-class-witness.md
+docs/research/pr106-dictionaryvar-libredwg-witness.json
 docs/research/pr106-layer-index-dxf-order.md
 docs/research/pr106-object-ptr-identity.md
 docs/research/pr106-scale-libredwg-witness.json
+docs/research/pr106-sortents-libredwg-witness.json
 docs/research/pr106-tablegeometry-ac1021-witness.md
 docs/research/pr106-xrecord-libredwg-witness.json
 dwg2dxf/CMakeLists.txt
@@ -753,6 +755,8 @@ tests/dwg_dictionary_cloning_source_tests.cpp
 tests/dwg_dictionary_item_count_security_tests.cpp
 tests/dwg_dictionary_oracle_dump.cpp
 tests/dwg_dictionary_reference.py
+tests/dwg_dictionaryvar_oracle_dump.cpp
+tests/dwg_dictionaryvar_reference.py
 tests/dwg_eed_layer_write_tests.cpp
 tests/dwg_ellipse_geometry_reader_tests.cpp
 tests/dwg_ellipse_wcs_test.h
@@ -819,6 +823,8 @@ tests/dwg_scale_oracle_dump.cpp
 tests/dwg_scale_reference.py
 tests/dwg_solid_trace_elevation_tests.cpp
 tests/dwg_sort_ents_table_count_security_tests.cpp
+tests/dwg_sortents_oracle_dump.cpp
+tests/dwg_sortents_reference.py
 tests/dwg_spatial_filter_point_count_security_tests.cpp
 tests/dwg_table_candidate_binding_tests.cpp
 tests/dwg_table_child_xrecord_ac1018_candidate_tests.cpp

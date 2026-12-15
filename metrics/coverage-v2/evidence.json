@@ -3493,5 +3493,81 @@
         "reason": "LibreDWG compares identity, owner, flag, name, units and unit flag in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
       }
     }
+  },
+  "core:OBJECT:DICTIONARYVAR": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1024",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tests/dwg_dictionaryvar_reference.py",
+          "tests/dwg_dictionaryvar_oracle_dump.cpp",
+          "docs/research/pr106-dictionaryvar-libredwg-witness.json"
+        ],
+        "reason": "LibreDWG compares identity, owner, schema and value in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.74:DICTIONARYVAR": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1024",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tests/dwg_dictionaryvar_reference.py",
+          "tests/dwg_dictionaryvar_oracle_dump.cpp",
+          "docs/research/pr106-dictionaryvar-libredwg-witness.json"
+        ],
+        "reason": "LibreDWG compares identity, owner, schema and value in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
+      }
+    }
+  },
+  "core:OBJECT:SORTENTSTABLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "witnesses": [
+          "tests/dwg_sortents_reference.py",
+          "tests/dwg_sortents_oracle_dump.cpp",
+          "docs/research/pr106-sortents-libredwg-witness.json"
+        ],
+        "reason": "Generated empty and eight local AC1024 files agree with LibreDWG on identity, ownership and ordered sort/entity handles. Other versions, native output and graph closure remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.93:SORTENTSTABLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "witnesses": [
+          "tests/dwg_sortents_reference.py",
+          "tests/dwg_sortents_oracle_dump.cpp",
+          "docs/research/pr106-sortents-libredwg-witness.json"
+        ],
+        "reason": "Generated empty and eight local AC1024 files agree with LibreDWG on identity, ownership and ordered sort/entity handles. Other versions, native output and graph closure remain unqualified."
+      }
+    }
   }
 }
