@@ -46,7 +46,7 @@ void operator delete(void *value, std::size_t) noexcept { std::free(value); }
 void operator delete[](void *value, std::size_t) noexcept { std::free(value); }
 
 namespace {
-constexpr std::array<std::uint32_t, 3> targets{{0x22D3u, 0x21CDu, 0x2120u}};
+std::array<std::uint32_t, 3> targets{{0x22D3u, 0x21CDu, 0x2120u}};
 
 bool selected(std::uint32_t handle) {
     for (const auto target : targets)
@@ -208,5 +208,8 @@ bool run(const std::string &path) {
 } // namespace
 
 int main(int argc, char **argv) {
-    return argc == 2 && run(argv[1]) ? 0 : 1;
+    if (argc == 3 && std::string(argv[2]) == "--generated")
+        targets = {{0xb100u, 0xb102u, 0xb104u}};
+    else if (argc != 2) return 1;
+    return run(argv[1]) ? 0 : 1;
 }

@@ -8,6 +8,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwgbuffer.h"
+#include "intern/dwg_fixed_handles.h"
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -38,6 +39,9 @@ void operator delete[](void *value) noexcept { std::free(value); }
 void operator delete(void *value, std::size_t) noexcept { std::free(value); }
 void operator delete[](void *value, std::size_t) noexcept { std::free(value); }
 namespace {
+std::uint32_t controlHandle = 0x10u;
+std::uint32_t dictionaryHandle = 0x107u;
+std::uint32_t layerHandle = 0x4u;
 struct Capture final : LC3CompatCheck, DRW_DwgAc1024LayerControlSourceHandler {
     std::optional<DRW_DwgAc1024LayerControlSource> source;
     std::optional<DRW_DwgFramePublication> publication;
@@ -52,7 +56,7 @@ struct Capture final : LC3CompatCheck, DRW_DwgAc1024LayerControlSourceHandler {
         } catch (...) { captureRejected = true; }
     }
     void addDwgFramePublication(const DRW_DwgFramePublication &value) override {
-        if (value.m_handle == 0x10u) { if (publication) failed = true; else publication = value; }
+        if (value.m_handle == controlHandle) { if (publication) failed = true; else publication = value; }
     }
     void addDwgFrameCoverageReport(const DRW_DwgFrameCoverageReport &value) override { coverage = value; }
 };
@@ -69,9 +73,9 @@ bool run(const std::string &sourcePath, const std::string &otherPath) {
     const auto &s = *c.source;
     const auto &r = s.m_raw;
     const auto &p = *c.publication;
-    if (!require(r.m_version == DRW::AC1024 && r.m_handle == 0x10u
+    if (!require(r.m_version == DRW::AC1024 && r.m_handle == controlHandle
                  && r.m_objectType == DRW::DwgLayerControlObjectType
-                 && r.m_xDictFlag == 0u && r.m_xDictHandle == 0x107u
+                 && r.m_xDictFlag == 0u && r.m_xDictHandle == dictionaryHandle
                  && !r.m_rawBytes.empty() && r.m_rawBytes.size() == r.m_objectSize,
                  "source identity changed")
         || !require(p.m_handle == r.m_handle && p.m_version == r.m_version
@@ -126,8 +130,8 @@ bool run(const std::string &sourcePath, const std::string &otherPath) {
     const dwgHandle dictionary = body.getHandle();
     const dwgHandle layer = body.getHandle();
     if (!require(body.isGood() && owner.code == DRW::DwgSoftPointer && owner.ref == 0u
-                 && dictionary.code == DRW::DwgHardOwnership && dictionary.ref == 0x107u
-                 && layer.code == DRW::DwgSoftOwnership && layer.ref == 0x4u,
+                 && dictionary.code == DRW::DwgHardOwnership && dictionary.ref == dictionaryHandle
+                 && layer.code == DRW::DwgSoftOwnership && layer.ref == layerHandle,
                  "wire owner/dictionary/layer roles differ from the independently decoded source")) return false;
     Capture other;
     dwgR oldReader(otherPath.c_str());
@@ -154,4 +158,11 @@ bool run(const std::string &sourcePath, const std::string &otherPath) {
     return true;
 }
 }
-int main(int argc, char **argv) { return argc == 3 && run(argv[1], argv[2]) ? 0 : 1; }
+int main(int argc, char **argv) {
+    if (argc == 4 && std::string(argv[3]) == "--generated") {
+        controlHandle = DRW::DwgLayerControlHandle;
+        dictionaryHandle = 0xb100u;
+        layerHandle = DRW::DwgLayer0Handle;
+    } else if (argc != 3) return 1;
+    return run(argv[1], argv[2]) ? 0 : 1;
+}

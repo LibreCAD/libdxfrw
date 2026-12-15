@@ -181,42 +181,43 @@ bool runGeneratedZeroReactorBody() {
 }
 
 // Optional locally generated ODA witness; it is never added as a repository fixture.
-bool runZeroReactorOda(const std::string &path) {
-    constexpr std::uint32_t target = 0xB100u;
+bool runZeroReactorSource(const std::string &path, std::uint32_t target = 0xB100u) {
     Capture c; c.extraTarget = target;
     dwgR reader(path.c_str());
     if (!reader.read(&c, false) || reader.getVersion() != DRW::AC1024 || c.duplicate
         || c.typed.count(target) != 1u || c.raw.count(target) != 1u
         || c.publications.count(target) != 1u || c.memberships.count(target) != 1u)
-        return check(false, "ODA zero-reactor source callbacks incomplete", target);
+        return check(false, "zero-reactor source callbacks incomplete", target);
     const auto &t = c.typed.at(target); const auto &r = c.raw.at(target);
     const auto &p = c.publications.at(target); const auto &m = c.memberships.at(target);
     const auto valid = [&] { return dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, m); };
     if (!check(r.m_numReactors == 0 && r.m_reactorHandles.empty() && valid(),
-               "ODA zero-reactor source refused", target)) return false;
+               "zero-reactor source refused", target)) return false;
     arm(1000000); const bool calibration = valid(); const auto count = attempts; disarm();
-    if (!check(calibration && count > 0u, "ODA allocation calibration failed", target)) return false;
+    if (!check(calibration && count > 0u, "zero-reactor allocation calibration failed", target)) return false;
     for (std::size_t i = 0; i < count; ++i) {
         arm(static_cast<long>(i)); const bool accepted = valid(); const bool hit = triggered; disarm();
-        if (!check(hit && !accepted && valid(), "ODA allocation failure/retry failed", target)) return false;
+        if (!check(hit && !accepted && valid(), "zero-reactor allocation failure/retry failed", target)) return false;
     }
     auto raw = r; raw.m_reactorHandles.push_back(raw.m_parentHandle);
     if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "unadvertised reactor accepted", target)) return false;
     raw = r; raw.m_numReactors = 1;
     if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "missing declared reactor accepted", target)) return false;
     raw = r; constexpr std::size_t ownerBit = 81u;
-    if (!check(ownerBit / 8u < raw.m_rawBytes.size(), "ODA owner span outside frame", target)) return false;
+    if (!check(ownerBit / 8u < raw.m_rawBytes.size(), "owner span outside frame", target)) return false;
     raw.m_rawBytes[ownerBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (ownerBit % 8u));
-    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "altered ODA wire owner accepted", target)) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "altered wire owner accepted", target)) return false;
     auto membership = m; ++membership.m_blockOwnerHandle;
     if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, membership), "altered ODA owner receipt accepted", target)) return false;
-    std::cout << "ODA zero-reactor source verification: PASS (" << count
+    std::cout << "Zero-reactor source verification: PASS (" << count
               << " allocation failure/retry controls)\n";
     return valid();
 }
 }
 int main(int argc, char **argv) {
+    if (argc == 3 && std::string(argv[2]) == "--generated")
+        return runGeneratedZeroReactorBody() && runZeroReactorSource(argv[1], 0xb200u) ? 0 : 1;
     if (argc != 2 && argc != 3) return 1;
     return run(argv[1]) && runGeneratedZeroReactorBody()
-        && (argc == 2 || runZeroReactorOda(argv[2])) ? 0 : 1;
+        && (argc == 2 || runZeroReactorSource(argv[2])) ? 0 : 1;
 }
