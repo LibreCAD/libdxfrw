@@ -77,7 +77,8 @@ bool checkWire(const std::filesystem::path& path, bool binary) {
     return inside && codes == std::vector<int>{5, 330, 100, 330, 330, 330};
 }
 
-bool check(const std::filesystem::path& path) {
+bool check(const std::filesystem::path& path, const std::filesystem::path& emit = {}) {
+    unsigned versionIndex = 0;
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         for (const bool binary : {false, true}) {
@@ -97,6 +98,14 @@ bool check(const std::filesystem::path& path) {
             });
             if (!codec.write(&output, version, binary) || !output.written
                 || !checkWire(path, binary)) return false;
+            if (!emit.empty()) {
+                const auto output = emit / (std::to_string(versionIndex)
+                    + (binary ? "-binary.dxf" : "-ascii.dxf"));
+                std::error_code error;
+                std::filesystem::copy_file(path, output,
+                    std::filesystem::copy_options::overwrite_existing, error);
+                if (error) return false;
+            }
             Reader reader;
             if (!codec.read(&reader, false) || reader.records.size() != 1u)
                 return false;
@@ -121,12 +130,13 @@ bool check(const std::filesystem::path& path) {
             if (!codec.read(&empty, false) || empty.records.size() != 1u
                 || !empty.records.front().objIds.empty()) return false;
         }
+        ++versionIndex;
     }
     return true;
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
     const auto dir = std::filesystem::temp_directory_path() / ("idbuffer-dxf-"
         + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::error_code ec;
@@ -135,7 +145,9 @@ int main() {
         std::filesystem::path path;
         ~Cleanup() { std::error_code e; std::filesystem::remove_all(path, e); }
     } cleanup{dir};
-    if (!checkBinaryIntegerWidths() || !check(dir / "output.dxf")) {
+    if (argc != 1 && (argc != 3 || std::string(argv[1]) != "--emit")) return 2;
+    const std::filesystem::path emit = argc == 3 ? argv[2] : "";
+    if (!checkBinaryIntegerWidths() || !check(dir / "output.dxf", emit)) {
         std::cerr << "IDBUFFER DXF reference control failed\n";
         return 1;
     }
