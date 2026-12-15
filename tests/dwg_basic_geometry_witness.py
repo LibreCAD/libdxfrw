@@ -87,7 +87,7 @@ def native_geometry(reader, path):
     result = {k: [] for k in COUNTS}
     for line in output.splitlines():
         kind, *values = line.split()
-        if kind in ("T", "M"):
+        if kind in ("T", "M", "W"):
             continue
         result[kind].append(tuple(map(float, values)))
     return result

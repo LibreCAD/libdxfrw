@@ -40,5 +40,13 @@
     {"file": "point3d_2010.dwg", "sha256": "9819e04c3ae5e75fb4aa0c6265e77421faa833acec0ebbb60feb34f019259b19", "version": "AC1024", "kind": "P"},
     {"file": "point3d_2013.dwg", "sha256": "839297daa100c318d5afbfa128145d2c4782300650c86b2ab58b34cf6fe1aba4", "version": "AC1027", "kind": "P"},
     {"file": "point3d_R14.dwg", "sha256": "7e6b1378b053f20de2cf9d153da3485e6475d0cd5845d5a8144b09cfe17cdc46", "version": "AC1014", "kind": "P"}
+  ],
+  "polylines": [
+    {"file": "polyline2d_line_2000.dwg", "sha256": "2711eef5c4b029f48530f694c7f886be6ad015750489a51c7d97e2962118b8a1", "version": "AC1015", "kind": "W"},
+    {"file": "polyline2d_line_2004.dwg", "sha256": "7aa356c08c3628858e88faad150df55f7596e2e04b3eb1498c80c02286f9977d", "version": "AC1018", "kind": "W"},
+    {"file": "polyline2d_line_2007.dwg", "sha256": "d778a455475c59fe322bab37bfcbc139d96f2cc0b13daa0b2fc7ad61f2e44aa5", "version": "AC1021", "kind": "W"},
+    {"file": "polyline2d_line_2010.dwg", "sha256": "0438fa332d881996b79cc58e3d9e2008e1326cda9881051251c49cf9855eca84", "version": "AC1024", "kind": "W"},
+    {"file": "polyline2d_line_2013.dwg", "sha256": "045a3a627af55d2a2d432d470c06e7bc9d81d47c1a1b45e7ffaab9ef249cab8b", "version": "AC1027", "kind": "W"},
+    {"file": "polyline2d_line_R14.dwg", "sha256": "7c4ab5e08e85edaced507df033fc357836c564ee19d15dbc965f1b465039fa14", "version": "AC1014", "kind": "W"}
   ]
 }

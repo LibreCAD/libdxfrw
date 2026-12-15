@@ -69,6 +69,11 @@ jobs:
           python3 -B tools/generate_build_inventory.py --check
           && python3 -B tools/generate_build_inventory.py --self-test
 
+      - name: Check adapter and test structure
+        run: >-
+          python3 -B tools/check_adapter_test_structure.py --self-test
+          && python3 -B tools/check_adapter_test_structure.py
+
       - name: Configure ordinary regression profile
         run: >-
           cmake -S . -B build -G Ninja

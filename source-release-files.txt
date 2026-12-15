@@ -1482,6 +1482,7 @@ tools/acis218_autocad_witness.lsp
 tools/acis218_autocad_witness.md
 tools/audit_sunstudy_dxf_graph.py
 tools/bounded_process.py
+tools/check_adapter_test_structure.py
 tools/check_external_fixture_hook.py
 tools/check_fixture_admission.py
 tools/check_staged_package.py

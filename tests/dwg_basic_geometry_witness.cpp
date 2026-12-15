@@ -32,6 +32,19 @@ struct GeometryCapture final : LC3CompatCheck {
         hexText(p.text); std::cout << '\n';
     }
 
+    void addLWPolyline(const DRW_LWPolyline& p) override {
+        std::cout << "W " << p.flags << ' ' << p.elevation << ' ' << p.thickness
+                  << ' ' << p.width;
+        coord(p.extPoint);
+        std::cout << ' ' << p.vertexnum << ' ' << p.vertlist.size();
+        for (const auto& v : p.vertlist) {
+            if (!v) { std::cout << " invalid"; break; }
+            std::cout << ' ' << v->x << ' ' << v->y << ' ' << v->stawidth
+                      << ' ' << v->endwidth << ' ' << v->bulge << ' ' << v->identifier;
+        }
+        std::cout << '\n';
+    }
+
     static void coord(const DRW_Coord& p) {
         std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
     }

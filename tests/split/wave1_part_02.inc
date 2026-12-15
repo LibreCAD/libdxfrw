@@ -790,6 +790,123 @@ void testWipeoutReferenceRemapping(TestContext& t) {
     }
 }
 
+void testSceneCarrierRollback(TestContext& t) {
+    const auto verifySceneCarrierRollback = [&t](
+            bool binary, const char* recordName, std::uint32_t sourceHandle,
+            std::uint32_t emittedHandle, auto makeEntry, auto writeEntry) {
+        using Entry = decltype(makeEntry(false));
+        std::ostringstream failedOutput;
+        dxfRW failedOwner("");
+        failedOwner.version = DRW::AC1032;
+        failedOwner.binFile = binary;
+        failedOwner.setHandleRemap({{sourceHandle, emittedHandle}});
+        failedOwner.writer = binary
+            ? std::unique_ptr<dxfWriter>(
+                  std::make_unique<dxfWriterBinary>(&failedOutput))
+            : std::unique_ptr<dxfWriter>(
+                  std::make_unique<dxfWriterAscii>(&failedOutput));
+        failedOwner.writer->writeString(0, "PRESERVE");
+        const std::string beforeFailedRecord = failedOutput.str();
+        Entry malformed = makeEntry(true);
+        const bool rejected = !writeEntry(failedOwner, malformed);
+        const std::string lateFailureLabel = std::string("late ") + recordName
+            + " XDATA failure rolls back bytes and identity binding";
+        t.expect(rejected && failedOutput.str() == beforeFailedRecord
+                     && failedOwner.m_writingContext
+                            .sourceHandleToWrittenObjectMap.count(sourceHandle)
+                            == 0u,
+                 lateFailureLabel.c_str());
+
+        std::ostringstream retryOutput;
+        dxfRW retryOwner("");
+        retryOwner.version = DRW::AC1032;
+        retryOwner.binFile = binary;
+        retryOwner.setHandleRemap({{sourceHandle, emittedHandle}});
+        retryOwner.writer = binary
+            ? std::unique_ptr<dxfWriter>(
+                  std::make_unique<dxfWriterBinary>(&retryOutput))
+            : std::unique_ptr<dxfWriter>(
+                  std::make_unique<dxfWriterAscii>(&retryOutput));
+        Entry corrected = makeEntry(false);
+        const bool wrote = writeEntry(retryOwner, corrected);
+        std::uint32_t actualIdentity = 0u;
+        if (wrote) {
+            std::istringstream input(retryOutput.str());
+            std::unique_ptr<dxfReader> reader = binary
+                ? std::unique_ptr<dxfReader>(
+                      std::make_unique<dxfReaderBinary>(&input))
+                : std::unique_ptr<dxfReader>(
+                      std::make_unique<dxfReaderAscii>(&input));
+            std::string activeRecord;
+            int code = 0;
+            while (reader->readRec(&code)) {
+                if (code == 0)
+                    activeRecord = reader->getString();
+                else if (activeRecord == recordName && code == 5)
+                    actualIdentity = reader->getHandleString();
+            }
+        }
+        const auto binding = retryOwner.m_writingContext
+            .sourceHandleToWrittenObjectMap.find(sourceHandle);
+        const std::string retryLabel = std::string("corrected ") + recordName
+            + " retry emits and binds its remapped identity";
+        t.expect(wrote && actualIdentity == emittedHandle
+                     && binding != retryOwner.m_writingContext
+                                        .sourceHandleToWrittenObjectMap.end()
+                     && binding->second == emittedHandle,
+                 retryLabel.c_str());
+    };
+
+    for (const bool binary : {false, true}) {
+        verifySceneCarrierRollback(
+            binary, "SUNSTUDY", 0x700u, 0xA00u,
+            [](bool invalid) {
+                DRW_SunStudy entry;
+                entry.handle = 0x700u;
+                entry.m_pageSetupWizardHandle = 0x701u;
+                entry.m_viewHandle = 0x702u;
+                entry.m_visualStyleHandle = 0x703u;
+                entry.m_textStyleHandle = 0x704u;
+                if (invalid)
+                    entry.extData.push_back(new DRW_Variant(
+                        1009, std::string("unsupported-xdata-code")));
+                return entry;
+            },
+            [](dxfRW& owner, DRW_SunStudy& entry) {
+                return owner.writeSunStudy(&entry);
+            });
+        verifySceneCarrierRollback(
+            binary, "ACDBPOINTPATH", 0x70Bu, 0xA0Bu,
+            [](bool invalid) {
+                DRW_PointPath entry;
+                entry.handle = 0x70Bu;
+                entry.parentHandle = 0xCu;
+                entry.m_point = DRW_Coord{1.0, 2.0, 3.0};
+                if (invalid)
+                    entry.extData.push_back(new DRW_Variant(
+                        1009, std::string("unsupported-xdata-code")));
+                return entry;
+            },
+            [](dxfRW& owner, DRW_PointPath& entry) {
+                return owner.writePointPath(&entry);
+            });
+        verifySceneCarrierRollback(
+            binary, "OBJECT_PTR", 0x70Cu, 0xA0Cu,
+            [](bool invalid) {
+                DRW_ObjectPtr entry;
+                entry.handle = 0x70Cu;
+                entry.parentHandle = 0xCu;
+                if (invalid)
+                    entry.extData.push_back(new DRW_Variant(
+                        1009, std::string("unsupported-xdata-code")));
+                return entry;
+            },
+            [](dxfRW& owner, DRW_ObjectPtr& entry) {
+                return owner.writeObjectPtr(&entry);
+            });
+    }
+}
+
 void testSceneObjectReferenceRemapping(TestContext& t) {
     DRW_Class objectPtrClass;
     t.expect(dxfRW::dxfClassForRecordName("OBJECT_PTR", objectPtrClass)
@@ -1039,175 +1156,7 @@ void testSceneObjectReferenceRemapping(TestContext& t) {
         }
     }
 
-    for (const bool binary : {false, true}) {
-        std::ostringstream failedOutput;
-        dxfRW failedOwner("");
-        failedOwner.version = DRW::AC1032;
-        failedOwner.binFile = binary;
-        failedOwner.setHandleRemap(sourceToRemapped);
-        failedOwner.writer = binary
-            ? std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterBinary>(&failedOutput))
-            : std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterAscii>(&failedOutput));
-        failedOwner.writer->writeString(0, "PRESERVE");
-        const std::string beforeFailedRecord = failedOutput.str();
-        DRW_SunStudy malformed;
-        malformed.handle = 0x700u;
-        malformed.m_pageSetupWizardHandle = 0x701u;
-        malformed.m_viewHandle = 0x702u;
-        malformed.m_visualStyleHandle = 0x703u;
-        malformed.m_textStyleHandle = 0x704u;
-        malformed.extData.push_back(new DRW_Variant(
-            1009, std::string("unsupported-xdata-code")));
-        const bool malformedRejected = !failedOwner.writeSunStudy(&malformed);
-        t.expect(malformedRejected
-                     && failedOutput.str() == beforeFailedRecord
-                     && failedOwner.m_writingContext
-                            .sourceHandleToWrittenObjectMap.count(0x700u) == 0u,
-                 "late SUNSTUDY XDATA failure rolls back bytes and identity binding");
-
-        std::ostringstream retryOutput;
-        dxfRW retryOwner("");
-        retryOwner.version = DRW::AC1032;
-        retryOwner.binFile = binary;
-        retryOwner.setHandleRemap(sourceToRemapped);
-        retryOwner.writer = binary
-            ? std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterBinary>(&retryOutput))
-            : std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterAscii>(&retryOutput));
-        DRW_SunStudy corrected;
-        corrected.handle = 0x700u;
-        corrected.m_pageSetupWizardHandle = 0x701u;
-        corrected.m_viewHandle = 0x702u;
-        corrected.m_visualStyleHandle = 0x703u;
-        corrected.m_textStyleHandle = 0x704u;
-        const bool correctedWrite = retryOwner.writeSunStudy(&corrected);
-        std::uint32_t emittedIdentity = 0u;
-        if (correctedWrite) {
-            std::istringstream input(retryOutput.str());
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(
-                      std::make_unique<dxfReaderBinary>(&input))
-                : std::unique_ptr<dxfReader>(
-                      std::make_unique<dxfReaderAscii>(&input));
-            std::string recordName;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (code == 0)
-                    recordName = reader->getString();
-                else if (recordName == "SUNSTUDY" && code == 5)
-                    emittedIdentity = reader->getHandleString();
-            }
-        }
-        const auto identityBinding = retryOwner.m_writingContext
-            .sourceHandleToWrittenObjectMap.find(0x700u);
-        t.expect(correctedWrite && emittedIdentity == 0xA00u
-                     && identityBinding
-                            != retryOwner.m_writingContext
-                                   .sourceHandleToWrittenObjectMap.end()
-                     && identityBinding->second == 0xA00u,
-                 "corrected SUNSTUDY retry emits and binds its remapped identity");
-    }
-
-    const auto verifyPathCarrierRollback = [&t](
-            bool binary, const char* recordName, std::uint32_t sourceHandle,
-            std::uint32_t emittedHandle, auto makeEntry, auto writeEntry) {
-        using Entry = decltype(makeEntry(false));
-        std::ostringstream failedOutput;
-        dxfRW failedOwner("");
-        failedOwner.version = DRW::AC1032;
-        failedOwner.binFile = binary;
-        failedOwner.setHandleRemap({{sourceHandle, emittedHandle}});
-        failedOwner.writer = binary
-            ? std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterBinary>(&failedOutput))
-            : std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterAscii>(&failedOutput));
-        failedOwner.writer->writeString(0, "PRESERVE");
-        const std::string beforeFailedRecord = failedOutput.str();
-        Entry malformed = makeEntry(true);
-        const bool rejected = !writeEntry(failedOwner, malformed);
-        const std::string lateFailureLabel = std::string("late ") + recordName
-            + " XDATA failure rolls back bytes and identity binding";
-        t.expect(rejected && failedOutput.str() == beforeFailedRecord
-                     && failedOwner.m_writingContext
-                            .sourceHandleToWrittenObjectMap.count(sourceHandle)
-                            == 0u,
-                 lateFailureLabel.c_str());
-
-        std::ostringstream retryOutput;
-        dxfRW retryOwner("");
-        retryOwner.version = DRW::AC1032;
-        retryOwner.binFile = binary;
-        retryOwner.setHandleRemap({{sourceHandle, emittedHandle}});
-        retryOwner.writer = binary
-            ? std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterBinary>(&retryOutput))
-            : std::unique_ptr<dxfWriter>(
-                  std::make_unique<dxfWriterAscii>(&retryOutput));
-        Entry corrected = makeEntry(false);
-        const bool wrote = writeEntry(retryOwner, corrected);
-        std::uint32_t actualIdentity = 0u;
-        if (wrote) {
-            std::istringstream input(retryOutput.str());
-            std::unique_ptr<dxfReader> reader = binary
-                ? std::unique_ptr<dxfReader>(
-                      std::make_unique<dxfReaderBinary>(&input))
-                : std::unique_ptr<dxfReader>(
-                      std::make_unique<dxfReaderAscii>(&input));
-            std::string activeRecord;
-            int code = 0;
-            while (reader->readRec(&code)) {
-                if (code == 0)
-                    activeRecord = reader->getString();
-                else if (activeRecord == recordName && code == 5)
-                    actualIdentity = reader->getHandleString();
-            }
-        }
-        const auto binding = retryOwner.m_writingContext
-            .sourceHandleToWrittenObjectMap.find(sourceHandle);
-        const std::string retryLabel = std::string("corrected ") + recordName
-            + " retry emits and binds its remapped identity";
-        t.expect(wrote && actualIdentity == emittedHandle
-                     && binding != retryOwner.m_writingContext
-                                        .sourceHandleToWrittenObjectMap.end()
-                     && binding->second == emittedHandle,
-                 retryLabel.c_str());
-    };
-
-    for (const bool binary : {false, true}) {
-        verifyPathCarrierRollback(
-            binary, "ACDBPOINTPATH", 0x70Bu, 0xA0Bu,
-            [](bool invalid) {
-                DRW_PointPath entry;
-                entry.handle = 0x70Bu;
-                entry.parentHandle = 0xCu;
-                entry.m_point = DRW_Coord{1.0, 2.0, 3.0};
-                if (invalid)
-                    entry.extData.push_back(new DRW_Variant(
-                        1009, std::string("unsupported-xdata-code")));
-                return entry;
-            },
-            [](dxfRW& owner, DRW_PointPath& entry) {
-                return owner.writePointPath(&entry);
-            });
-        verifyPathCarrierRollback(
-            binary, "OBJECT_PTR", 0x70Cu, 0xA0Cu,
-            [](bool invalid) {
-                DRW_ObjectPtr entry;
-                entry.handle = 0x70Cu;
-                entry.parentHandle = 0xCu;
-                if (invalid)
-                    entry.extData.push_back(new DRW_Variant(
-                        1009, std::string("unsupported-xdata-code")));
-                return entry;
-            },
-            [](dxfRW& owner, DRW_ObjectPtr& entry) {
-                return owner.writeObjectPtr(&entry);
-            });
-    }
+    testSceneCarrierRollback(t);
 }
 
 void testSunStudyDxfHourCount(TestContext& t) {
