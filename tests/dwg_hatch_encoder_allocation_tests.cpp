@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Generated HATCH DWG encoder allocation rollback and retry controls.
+// DWG encoder allocation rollback and retry controls.
 #include "drw_entities.h"
 #include "intern/dwgbufferw.h"
 
@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <new>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -102,6 +103,17 @@ using SweptSurfaceProbe = SurfaceSubtypeProbe<DRW_SweptSurface>;
 using LoftedSurfaceProbe = SurfaceSubtypeProbe<DRW_LoftedSurface>;
 using NurbsSurfaceProbe = SurfaceSubtypeProbe<DRW_NurbsSurface>;
 
+template <class Base>
+class EntityProbe final : public Base {
+public:
+    using BaseType = Base;
+    using Base::encodeDwg;
+    std::int16_t rawType() const { return this->oType; }
+};
+
+template <class T> struct IsEntityProbe : std::false_type {};
+template <class T> struct IsEntityProbe<EntityProbe<T>> : std::true_type {};
+
 struct Buffers {
     dwgBufferW body;
     dwgBufferW strings;
@@ -152,7 +164,49 @@ template <class Shape>
 Shape makeShape(DRW::Version version) {
     Shape shape;
     shape.handle = 0x40u;
-    if constexpr (std::is_same_v<Shape, MLeaderProbe>) {
+    if constexpr (IsEntityProbe<Shape>::value) {
+        using Base = typename Shape::BaseType;
+        if constexpr (std::is_same_v<Base, DRW_LWPolyline>) {
+            DRW_Vertex2D vertex;
+            vertex.x = 1;
+            vertex.y = 2;
+            shape.addVertex(vertex);
+            vertex.x = 3;
+            shape.addVertex(vertex);
+        } else if constexpr (std::is_same_v<Base, DRW_Block>) {
+            shape.name = "BlockName";
+        } else if constexpr (std::is_same_v<Base, DRW_Text> ||
+                             std::is_same_v<Base, DRW_Attrib> ||
+                             std::is_same_v<Base, DRW_Attdef> ||
+                             std::is_same_v<Base, DRW_MText>) {
+            shape.text = "Allocation retry text with separate string stream";
+            shape.height = 1;
+            shape.widthscale = 1;
+            if constexpr (std::is_same_v<Base, DRW_Attrib> ||
+                          std::is_same_v<Base, DRW_Attdef>)
+                shape.tag = "TAG";
+        } else if constexpr (std::is_same_v<Base, DRW_Ellipse>) {
+            shape.basePoint = {1, 2, 3};
+            shape.secPoint = {2, 0, 0};
+            shape.extPoint = {0, 0, 1};
+            shape.ratio = 0.5;
+            shape.endparam = 6.283185307179586;
+        } else if constexpr (std::is_same_v<Base, DRW_Spline> ||
+                             std::is_same_v<Base, DRW_Helix>) {
+            shape.degree = 1;
+            shape.knotslist = {0, 0, 1, 1};
+            shape.controllist.push_back(std::make_shared<DRW_Coord>(0, 0, 0));
+            shape.controllist.push_back(std::make_shared<DRW_Coord>(1, 2, 3));
+            if constexpr (std::is_same_v<Base, DRW_Helix>) {
+                shape.axisVector = {0, 0, 1};
+                shape.radius = 2;
+                shape.turns = 1;
+                shape.turnHeight = 3;
+            }
+        } else if constexpr (std::is_same_v<Base, DRW_Insert>) {
+            shape.name = "BlockName";
+        }
+    } else if constexpr (std::is_same_v<Shape, MLeaderProbe>) {
         shape.styleHandle.ref = 0x50u;
         shape.leaderLineTypeHandle.ref = 0x51u;
         shape.arrowHeadHandle.ref = 0x52u;
@@ -412,7 +466,60 @@ void operator delete[](void* memory) noexcept { std::free(memory); }
 void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
 void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
 
-int main() {
+template <class Base>
+bool sweepEntity(std::int16_t expected, unsigned long& total, std::uint64_t& digest) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const auto layout : {AliasLayout::Separate, AliasLayout::SharedStringAndHandle,
+                                  AliasLayout::BodyAndString, AliasLayout::BodyAndHandles,
+                                  AliasLayout::AllBody}) {
+            auto shape = makeShape<EntityProbe<Base>>(version);
+            Buffers clean;
+            seed(clean);
+            if (!encode(version, shape, layout, clean))
+                return false;
+            const auto mix = [&digest](std::uint64_t value) {
+                digest ^= value;
+                digest *= 1099511628211ULL;
+            };
+            mix(static_cast<std::uint16_t>(shape.rawType()));
+            for (const auto* stream : {&clean.body, &clean.strings, &clean.handles}) {
+                mix(stream->bitPos());
+                for (const auto byte : stream->data())
+                    mix(byte);
+            }
+            unsigned long failures = 0;
+            if (!sweep<EntityProbe<Base>>(version, layout, expected, failures)) {
+                std::cerr << "failed entity type " << expected << '\n';
+                return false;
+            }
+            total += failures;
+        }
+    }
+    return true;
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--staged-entities") {
+        unsigned long total = 0;
+        std::uint64_t digest = 1469598103934665603ULL;
+        if (!sweepEntity<DRW_LWPolyline>(77, total, digest)
+            || !sweepEntity<DRW_Block>(4, total, digest)
+            || !sweepEntity<DRW_Text>(1, total, digest)
+            || !sweepEntity<DRW_Ellipse>(35, total, digest)
+            || !sweepEntity<DRW_Attrib>(2, total, digest)
+            || !sweepEntity<DRW_Attdef>(3, total, digest)
+            || !sweepEntity<DRW_3DLine>(562, total, digest)
+            || !sweepEntity<DRW_Spline>(36, total, digest)
+            || !sweepEntity<DRW_Helix>(503, total, digest)
+            || !sweepEntity<DRW_MText>(44, total, digest)
+            || !sweepEntity<DRW_Insert>(7, total, digest) || total == 0)
+            return 1;
+        std::cout << "Staged entity allocation rollback/retry passed: " << total
+                  << " digest=" << digest << '\n';
+        return 0;
+    }
+
     const DRW::Version versions[] = {DRW::AC1015, DRW::AC1018,
         DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032};
     const AliasLayout layouts[] = {AliasLayout::Separate,

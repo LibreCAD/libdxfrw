@@ -557,6 +557,10 @@ libdxfrw_add_test(NAME dwg_entity_encoder_allocation_rollback_retry
     COMMAND libdxfrw_dwg_entity_encoder_allocation_tests
     LABELS "dwg;fast;entity;transaction;allocation"
     TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_staged_entity_encoder_allocation_rollback
+    COMMAND libdxfrw_dwg_entity_encoder_allocation_tests --staged-entities
+    LABELS "dwg;fast;entity;transaction;allocation;retry"
+    TIMEOUT 60)
 
 
 add_executable(libdxfrw_dwg_hatch_ellipse_edge_tests

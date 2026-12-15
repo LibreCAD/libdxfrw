@@ -41,6 +41,7 @@
 #include "intern/dxfvalue.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwg_body.h"
 #include "intern/dxftransparency.h"
 #include "intern/drw_textcodec.h"
 #include "intern/drw_dbg.h"
@@ -328,58 +329,13 @@ bool consumeEmbeddedMTextHandles(
 template <typename Writer>
 static inline bool encodeEntityDwgTransaction(std::int16_t &objectType, dwgBufferW *body,
                                 dwgBufferW *strings, dwgBufferW *handles,
-                                Writer &&writer){
-    if (body == nullptr)
+                                Writer &&writer) {
+    DwgBodyWriter staged(body, strings, handles, objectType);
+    if (!staged.good())
         return false;
-
-    dwgBufferW *const bodyTarget = body;
-    dwgBufferW *const stringTarget = strings != nullptr ? strings : bodyTarget;
-    dwgBufferW *const handleTarget = handles != nullptr ? handles : bodyTarget;
-    struct ObjectTypeRollback {
-        std::int16_t &value;
-        std::int16_t original;
-        bool committed{false};
-        ~ObjectTypeRollback() {
-            if (!committed)
-                value = original;
-        }
-    } typeRollback{objectType, objectType};
-
     try {
-        dwgBufferW bodyStage = *bodyTarget;
-        std::optional<dwgBufferW> stringStageStorage;
-        dwgBufferW *stringStage = &bodyStage;
-        if (stringTarget != bodyTarget) {
-            stringStageStorage.emplace(*stringTarget);
-            stringStage = &*stringStageStorage;
-        }
-        std::optional<dwgBufferW> handleStageStorage;
-        dwgBufferW *handleStage = &bodyStage;
-        if (handleTarget == bodyTarget) {
-            handleStage = &bodyStage;
-        } else if (handleTarget == stringTarget) {
-            handleStage = stringStage;
-        } else {
-            handleStageStorage.emplace(*handleTarget);
-            handleStage = &*handleStageStorage;
-        }
-
-        ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-        if (!legacyLinks.valid()) return false;
-        if (!writer(&bodyStage, strings != nullptr ? stringStage : nullptr,
-                    handles != nullptr ? handleStage : nullptr))
-            return false;
-        if (!bodyStage.isGood() || !stringStage->isGood() ||
-            !handleStage->isGood())
-            return false;
-
-        bodyTarget->swap(bodyStage);
-        if (stringTarget != bodyTarget)
-            stringTarget->swap(*stringStageStorage);
-        if (handleTarget != bodyTarget && handleTarget != stringTarget)
-            handleTarget->swap(*handleStageStorage);
-        typeRollback.committed = true;
-        return true;
+        return writer(staged.body(), staged.strings(), staged.handles())
+            && staged.commit();
     } catch (const std::bad_alloc &) {
         return false;
     }

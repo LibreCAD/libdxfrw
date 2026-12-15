@@ -916,43 +916,15 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
           std::numeric_limits<std::uint16_t>::max())
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  strBuf = body.strings();
+  handleBuf = body.handles();
+  dwgBufferW *const stringStage = strBuf != nullptr ? strBuf : buf;
+  dwgBufferW *const handleStage = handleBuf != nullptr ? handleBuf : buf;
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    strBuf = strBuf != nullptr ? stringStage : nullptr;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
     oType = definition ? 3 : 2; // ATTDEF / ATTRIB class id
     if (!encodeDwgCommon(version, buf))
       return false;
@@ -1034,13 +1006,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
     if (!buf->isGood() || !sb->isGood() || !hb->isGood() ||
         !stringStage->isGood() || !handleStage->isGood())
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
