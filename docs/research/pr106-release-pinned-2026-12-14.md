@@ -23,3 +23,10 @@ and four new cases passed. The five source-specific tests used the pinned
 local drawings. A checkout without these drawings still fails those tests;
 their distributable equivalents and a clean archive run remain open.
 This receipt does not establish the completeness or structural gates.
+
+## Integrated table and header candidate
+
+At ea61d41de2454514a4055ac494ba51ac357bb636, the same pinned Release
+configuration passed 1,494/1,494 tests in 271.46 seconds. All 28 committed
+golden cells also matched. This includes the table section split and header
+time and dimension projections. The private fixture dependency remains open.
