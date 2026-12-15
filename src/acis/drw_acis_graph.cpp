@@ -1233,6 +1233,73 @@ std::size_t decimalLength(int value) {
     return length;
 }
 
+// A rooted chain records both the visited identities and their exact next
+// targets. Keep the caller's output fields separate from the traversal state.
+struct ChildChainObservation {
+    bool& nullTerminated;
+    bool& cycleDetected;
+    int& firstRepeated;
+    std::size_t& unclassifiedCount;
+    int& firstUnclassifiedSource;
+    std::vector<int>& nodes;
+    std::vector<int>& nextNodes;
+};
+
+void observeChildChain(const DRW_AcisModel& model, int ownerIndex,
+                       const DRW_AcisNode& owner, std::size_t firstOrdinal,
+                       const char* childType, ChildChainObservation& chain,
+                       SabParseBudget& budget) {
+    const auto unclassified = [&](int source) {
+        ++chain.unclassifiedCount;
+        if (chain.firstUnclassifiedSource < 0)
+            chain.firstUnclassifiedSource = source;
+    };
+    if (owner.refs.size() <= firstOrdinal) {
+        unclassified(ownerIndex);
+        return;
+    }
+    int index = owner.refs[firstOrdinal];
+    if (index < 0) {
+        chain.nullTerminated = true;
+        return;
+    }
+    const DRW_AcisNode* child = nodeAt(model, index);
+    if (!child || child->type != childType) {
+        unclassified(ownerIndex);
+        return;
+    }
+    std::set<int> seen;
+    while (index >= 0) {
+        budget.accountExtractionWork();
+        if (seen.find(index) != seen.end()) {
+            chain.cycleDetected = true;
+            chain.firstRepeated = index;
+            break;
+        }
+        budget.accountOutputItems(3u);
+        seen.insert(index);
+        chain.nodes.push_back(index);
+        child = nodeAt(model, index);
+        if (!child || child->type != childType || child->refs.size() <= 1u) {
+            unclassified(index);
+            chain.nextNodes.push_back(-1);
+            break;
+        }
+        const int next = child->refs[1u];
+        chain.nextNodes.push_back(next);
+        if (next < 0) {
+            chain.nullTerminated = true;
+            break;
+        }
+        const DRW_AcisNode* target = nodeAt(model, next);
+        if (!target || target->type != childType) {
+            unclassified(index);
+            break;
+        }
+        index = next;
+    }
+}
+
 void appendDiagnostic(std::vector<std::string>& diagnostics,
                       SabParseBudget& budget,
                       const char* prefix, int index, const char* suffix) {
@@ -2161,74 +2228,14 @@ bool extractAcisWireframeImpl(const DRW_AcisModel& model,
                 lump.shellUseNodeIndices = shellUses->second;
             }
 
-            int shellIndex = -1;
-            if (lumpNode->refs.size() <= 2u) {
-                ++lump.shellChainUnclassifiedLinkCount;
-                lump.firstUnclassifiedShellLinkSourceNodeIndex = lumpIndex;
-            } else {
-                const int firstShellTarget = lumpNode->refs[2u];
-                if (firstShellTarget < 0) {
-                    lump.shellChainNullTerminated = true;
-                } else {
-                    const DRW_AcisNode* firstShell =
-                        nodeAt(model, firstShellTarget);
-                    if (firstShell && firstShell->type == "shell")
-                        shellIndex = firstShellTarget;
-                    else {
-                        ++lump.shellChainUnclassifiedLinkCount;
-                        lump.firstUnclassifiedShellLinkSourceNodeIndex =
-                            lumpIndex;
-                    }
-                }
-            }
-
-            std::set<int> seenShells;
-            while (shellIndex >= 0) {
-                budget.accountExtractionWork();
-                if (seenShells.find(shellIndex) != seenShells.end()) {
-                    lump.shellChainCycleDetected = true;
-                    lump.firstRepeatedShellChainNodeIndex = shellIndex;
-                    break;
-                }
-                budget.accountOutputItems(3u);
-                seenShells.insert(shellIndex);
-                lump.shellNodeIndices.push_back(shellIndex);
-
-                const DRW_AcisNode* shellNode = nodeAt(model, shellIndex);
-                if (!shellNode || shellNode->type != "shell") {
-                    ++lump.shellChainUnclassifiedLinkCount;
-                    if (lump.firstUnclassifiedShellLinkSourceNodeIndex < 0)
-                        lump.firstUnclassifiedShellLinkSourceNodeIndex =
-                            shellIndex;
-                    lump.shellNextNodeIndices.push_back(-1);
-                    break;
-                }
-                if (shellNode->refs.size() <= 1u) {
-                    ++lump.shellChainUnclassifiedLinkCount;
-                    if (lump.firstUnclassifiedShellLinkSourceNodeIndex < 0)
-                        lump.firstUnclassifiedShellLinkSourceNodeIndex =
-                            shellIndex;
-                    lump.shellNextNodeIndices.push_back(-1);
-                    break;
-                }
-
-                const int nextShellTarget = shellNode->refs[1u];
-                lump.shellNextNodeIndices.push_back(nextShellTarget);
-                if (nextShellTarget < 0) {
-                    lump.shellChainNullTerminated = true;
-                    break;
-                }
-                const DRW_AcisNode* nextShell =
-                    nodeAt(model, nextShellTarget);
-                if (!nextShell || nextShell->type != "shell") {
-                    ++lump.shellChainUnclassifiedLinkCount;
-                    if (lump.firstUnclassifiedShellLinkSourceNodeIndex < 0)
-                        lump.firstUnclassifiedShellLinkSourceNodeIndex =
-                            shellIndex;
-                    break;
-                }
-                shellIndex = nextShellTarget;
-            }
+            ChildChainObservation chain{
+                lump.shellChainNullTerminated, lump.shellChainCycleDetected,
+                lump.firstRepeatedShellChainNodeIndex,
+                lump.shellChainUnclassifiedLinkCount,
+                lump.firstUnclassifiedShellLinkSourceNodeIndex,
+                lump.shellNodeIndices, lump.shellNextNodeIndices};
+            observeChildChain(model, lumpIndex, *lumpNode, 2u, "shell",
+                              chain, budget);
 
             lump.shellChainMatchesUseIndex =
                 lumpShellChainMatchesUseIndex(
@@ -2276,74 +2283,14 @@ bool extractAcisWireframeImpl(const DRW_AcisModel& model,
                 shell.faceUseNodeIndices = faceUses->second;
             }
 
-            int faceIndex = -1;
-            if (shellNode->refs.size() <= 3u) {
-                ++shell.faceChainUnclassifiedLinkCount;
-                shell.firstUnclassifiedFaceLinkSourceNodeIndex = shellIndex;
-            } else {
-                const int firstFaceTarget = shellNode->refs[3u];
-                if (firstFaceTarget < 0) {
-                    shell.faceChainNullTerminated = true;
-                } else {
-                    const DRW_AcisNode* firstFace =
-                        nodeAt(model, firstFaceTarget);
-                    if (firstFace && firstFace->type == "face")
-                        faceIndex = firstFaceTarget;
-                    else {
-                        ++shell.faceChainUnclassifiedLinkCount;
-                        shell.firstUnclassifiedFaceLinkSourceNodeIndex =
-                            shellIndex;
-                    }
-                }
-            }
-
-            std::set<int> seenFaces;
-            while (faceIndex >= 0) {
-                budget.accountExtractionWork();
-                if (seenFaces.find(faceIndex) != seenFaces.end()) {
-                    shell.faceChainCycleDetected = true;
-                    shell.firstRepeatedFaceChainNodeIndex = faceIndex;
-                    break;
-                }
-                budget.accountOutputItems(3u);
-                seenFaces.insert(faceIndex);
-                shell.faceNodeIndices.push_back(faceIndex);
-
-                const DRW_AcisNode* faceNode = nodeAt(model, faceIndex);
-                if (!faceNode || faceNode->type != "face") {
-                    ++shell.faceChainUnclassifiedLinkCount;
-                    if (shell.firstUnclassifiedFaceLinkSourceNodeIndex < 0)
-                        shell.firstUnclassifiedFaceLinkSourceNodeIndex =
-                            faceIndex;
-                    shell.faceNextNodeIndices.push_back(-1);
-                    break;
-                }
-                if (faceNode->refs.size() <= 1u) {
-                    ++shell.faceChainUnclassifiedLinkCount;
-                    if (shell.firstUnclassifiedFaceLinkSourceNodeIndex < 0)
-                        shell.firstUnclassifiedFaceLinkSourceNodeIndex =
-                            faceIndex;
-                    shell.faceNextNodeIndices.push_back(-1);
-                    break;
-                }
-
-                const int nextFaceTarget = faceNode->refs[1u];
-                shell.faceNextNodeIndices.push_back(nextFaceTarget);
-                if (nextFaceTarget < 0) {
-                    shell.faceChainNullTerminated = true;
-                    break;
-                }
-                const DRW_AcisNode* nextFace =
-                    nodeAt(model, nextFaceTarget);
-                if (!nextFace || nextFace->type != "face") {
-                    ++shell.faceChainUnclassifiedLinkCount;
-                    if (shell.firstUnclassifiedFaceLinkSourceNodeIndex < 0)
-                        shell.firstUnclassifiedFaceLinkSourceNodeIndex =
-                            faceIndex;
-                    break;
-                }
-                faceIndex = nextFaceTarget;
-            }
+            ChildChainObservation chain{
+                shell.faceChainNullTerminated, shell.faceChainCycleDetected,
+                shell.firstRepeatedFaceChainNodeIndex,
+                shell.faceChainUnclassifiedLinkCount,
+                shell.firstUnclassifiedFaceLinkSourceNodeIndex,
+                shell.faceNodeIndices, shell.faceNextNodeIndices};
+            observeChildChain(model, shellIndex, *shellNode, 3u, "face",
+                              chain, budget);
 
             shell.faceChainMatchesUseIndex =
                 shellFaceChainMatchesUseIndex(
