@@ -411,6 +411,56 @@ bool acisPolynomialRootsInUnitInterval(
     return true;
 }
 
+struct AcisEllipticProjectionFrame {
+    DRW_Coord unitAxis, unitMajor, unitMinor, scaledDelta;
+    double radius = 0.0;
+    double coordinateScale = 0.0;
+};
+
+bool acisEllipticProjectionFrame(const DRW_AcisFace& face,
+                                 const DRW_Coord& point, double frameTolerance,
+                                 AcisEllipticProjectionFrame& frame) noexcept {
+    DRW_Coord scaledProjectedMajor;
+    double majorScale = 0.0;
+    double projectedMajorLength = 0.0;
+    if (!acisConeSurfaceFrame(face, frameTolerance, frame.unitAxis, frame.unitMajor,
+                              frame.unitMinor, scaledProjectedMajor, majorScale,
+                              projectedMajorLength))
+        return false;
+
+    double& radius = frame.radius;
+    if (!finiteProductQuotient3(majorScale, projectedMajorLength, 1.0,
+                                1.0, 1.0, radius)
+        || radius <= 0.0)
+        return false;
+
+    frame.coordinateScale = std::max(
+        std::max(std::fabs(point.x),
+                 std::max(std::fabs(point.y), std::fabs(point.z))),
+        std::max(
+            std::max(std::fabs(face.p0.x),
+                     std::max(std::fabs(face.p0.y),
+                              std::fabs(face.p0.z))), radius));
+    const double coordinateScale = frame.coordinateScale;
+    if (coordinateScale == 0.0 || !std::isfinite(coordinateScale))
+        return false;
+
+    const DRW_Coord delta(point.x - face.p0.x,
+                          point.y - face.p0.y,
+                          point.z - face.p0.z);
+    frame.scaledDelta = isFinite(delta)
+        ? DRW_Coord(delta.x / coordinateScale,
+                    delta.y / coordinateScale,
+                    delta.z / coordinateScale)
+        : DRW_Coord(point.x / coordinateScale - face.p0.x / coordinateScale,
+                    point.y / coordinateScale - face.p0.y / coordinateScale,
+                    point.z / coordinateScale - face.p0.z / coordinateScale);
+    if (!isFinite(frame.scaledDelta))
+        return false;
+
+    return true;
+}
+
 struct AcisEllipticConeCandidate {
     double localMajor = 0.0;
     double localMinor = 0.0;
@@ -429,46 +479,15 @@ bool acisEllipticConeClosestPoint(
         || face.sineAngle == 0.0)
         return false;
 
-    DRW_Coord unitAxis;
-    DRW_Coord unitMajor;
-    DRW_Coord unitMinor;
-    DRW_Coord scaledProjectedMajor;
-    double majorScale = 0.0;
-    double projectedMajorLength = 0.0;
-    if (!acisConeSurfaceFrame(face, frameTolerance, unitAxis, unitMajor,
-                              unitMinor, scaledProjectedMajor, majorScale,
-                              projectedMajorLength))
+    AcisEllipticProjectionFrame frame;
+    if (!acisEllipticProjectionFrame(face, point, frameTolerance, frame))
         return false;
-
-    double radius = 0.0;
-    if (!finiteProductQuotient3(majorScale, projectedMajorLength, 1.0,
-                                1.0, 1.0, radius)
-        || radius <= 0.0)
-        return false;
-
-    const double coordinateScale = std::max(
-        std::max(std::fabs(point.x),
-                 std::max(std::fabs(point.y), std::fabs(point.z))),
-        std::max(
-            std::max(std::fabs(face.p0.x),
-                     std::max(std::fabs(face.p0.y),
-                              std::fabs(face.p0.z))), radius));
-    if (coordinateScale == 0.0 || !std::isfinite(coordinateScale))
-        return false;
-
-    const DRW_Coord delta(point.x - face.p0.x,
-                          point.y - face.p0.y,
-                          point.z - face.p0.z);
-    const DRW_Coord scaledDelta = isFinite(delta)
-        ? DRW_Coord(delta.x / coordinateScale,
-                    delta.y / coordinateScale,
-                    delta.z / coordinateScale)
-        : DRW_Coord(point.x / coordinateScale - face.p0.x / coordinateScale,
-                    point.y / coordinateScale - face.p0.y / coordinateScale,
-                    point.z / coordinateScale - face.p0.z / coordinateScale);
-    if (!isFinite(scaledDelta))
-        return false;
-
+    const auto& unitAxis = frame.unitAxis;
+    const auto& unitMajor = frame.unitMajor;
+    const auto& unitMinor = frame.unitMinor;
+    const auto& scaledDelta = frame.scaledDelta;
+    const double radius = frame.radius;
+    const double coordinateScale = frame.coordinateScale;
     const double localMajor = scaledDelta.x * unitMajor.x
         + scaledDelta.y * unitMajor.y + scaledDelta.z * unitMajor.z;
     const double localMinor = scaledDelta.x * unitMinor.x
@@ -717,44 +736,12 @@ bool acisEllipticCylinderClosestPoint(
         || face.sineAngle != 0.0 || face.cosineAngle != 1.0)
         return false;
 
-    DRW_Coord unitAxis;
-    DRW_Coord unitMajor;
-    DRW_Coord unitMinor;
-    DRW_Coord scaledProjectedMajor;
-    double majorScale = 0.0;
-    double projectedMajorLength = 0.0;
-    if (!acisConeSurfaceFrame(face, frameTolerance, unitAxis, unitMajor,
-                              unitMinor, scaledProjectedMajor, majorScale,
-                              projectedMajorLength))
+    AcisEllipticProjectionFrame frame;
+    if (!acisEllipticProjectionFrame(face, point, frameTolerance, frame))
         return false;
-
-    double radius = 0.0;
-    if (!finiteProductQuotient3(majorScale, projectedMajorLength, 1.0,
-                                1.0, 1.0, radius)
-        || radius <= 0.0)
-        return false;
-    const double coordinateScale = std::max(
-        std::max(std::fabs(point.x),
-                 std::max(std::fabs(point.y), std::fabs(point.z))),
-        std::max(
-            std::max(std::fabs(face.p0.x),
-                     std::max(std::fabs(face.p0.y),
-                              std::fabs(face.p0.z))), radius));
-    if (coordinateScale == 0.0 || !std::isfinite(coordinateScale))
-        return false;
-
-    const DRW_Coord delta(point.x - face.p0.x,
-                          point.y - face.p0.y,
-                          point.z - face.p0.z);
-    const DRW_Coord scaledDelta = isFinite(delta)
-        ? DRW_Coord(delta.x / coordinateScale,
-                    delta.y / coordinateScale,
-                    delta.z / coordinateScale)
-        : DRW_Coord(point.x / coordinateScale - face.p0.x / coordinateScale,
-                    point.y / coordinateScale - face.p0.y / coordinateScale,
-                    point.z / coordinateScale - face.p0.z / coordinateScale);
-    if (!isFinite(scaledDelta))
-        return false;
+    const auto& unitAxis = frame.unitAxis;
+    const auto& scaledDelta = frame.scaledDelta;
+    const double coordinateScale = frame.coordinateScale;
     const double axialFraction = scaledDelta.x * unitAxis.x
         + scaledDelta.y * unitAxis.y + scaledDelta.z * unitAxis.z;
     if (!std::isfinite(axialFraction))
