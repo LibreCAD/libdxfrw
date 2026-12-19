@@ -396,6 +396,37 @@ bool projectPointToAcisEllipseCurveImpl(
 
 namespace {
 
+bool acisPointsWithinLinearTolerance(
+    const DRW_Coord& point, const DRW_Coord& projectedPoint,
+    double linearTolerance) noexcept {
+    const DRW_Coord residual(point.x - projectedPoint.x,
+                             point.y - projectedPoint.y,
+                             point.z - projectedPoint.z);
+    if (!isFinite(residual))
+        return false;
+
+    const double maxResidual = std::max(
+        std::fabs(residual.x),
+        std::max(std::fabs(residual.y), std::fabs(residual.z)));
+    if (maxResidual > linearTolerance)
+        return false;
+    if (maxResidual != 0.0) {
+        const double normalizedX = residual.x / maxResidual;
+        const double normalizedY = residual.y / maxResidual;
+        const double normalizedZ = residual.z / maxResidual;
+        const double normalizedDistanceSquared =
+            normalizedX * normalizedX + normalizedY * normalizedY
+            + normalizedZ * normalizedZ;
+        const double normalizedTolerance = linearTolerance / maxResidual;
+        if (normalizedTolerance < std::sqrt(3.0)
+            && normalizedDistanceSquared
+                > normalizedTolerance * normalizedTolerance)
+            return false;
+    }
+
+    return true;
+}
+
 bool acisStraightEdgeParameterEndpoints(
     const DRW_AcisEdge& edge, double endpointCurveTolerance,
     double& startParameter, double& endParameter) noexcept {
@@ -779,30 +810,8 @@ bool drw_pointWithinToleranceOfAcisStraightCurve(
             edge, point, candidateParameter, projectedPoint))
         return false;
 
-    const DRW_Coord residual(point.x - projectedPoint.x,
-                             point.y - projectedPoint.y,
-                             point.z - projectedPoint.z);
-    if (!isFinite(residual))
+    if (!acisPointsWithinLinearTolerance(point, projectedPoint, linearTolerance))
         return false;
-
-    const double maxResidual = std::max(
-        std::fabs(residual.x),
-        std::max(std::fabs(residual.y), std::fabs(residual.z)));
-    if (maxResidual > linearTolerance)
-        return false;
-    if (maxResidual != 0.0) {
-        const double normalizedX = residual.x / maxResidual;
-        const double normalizedY = residual.y / maxResidual;
-        const double normalizedZ = residual.z / maxResidual;
-        const double normalizedDistanceSquared =
-            normalizedX * normalizedX + normalizedY * normalizedY
-            + normalizedZ * normalizedZ;
-        const double normalizedTolerance = linearTolerance / maxResidual;
-        if (normalizedTolerance < std::sqrt(3.0)
-            && normalizedDistanceSquared
-                > normalizedTolerance * normalizedTolerance)
-            return false;
-    }
 
     parameter = candidateParameter;
     return true;
@@ -857,30 +866,8 @@ bool drw_pointWithinToleranceOfAcisStraightEdge(
             projectedPoint))
         return false;
 
-    const DRW_Coord residual(point.x - projectedPoint.x,
-                             point.y - projectedPoint.y,
-                             point.z - projectedPoint.z);
-    if (!isFinite(residual))
+    if (!acisPointsWithinLinearTolerance(point, projectedPoint, linearTolerance))
         return false;
-
-    const double maxResidual = std::max(
-        std::fabs(residual.x),
-        std::max(std::fabs(residual.y), std::fabs(residual.z)));
-    if (maxResidual > linearTolerance)
-        return false;
-    if (maxResidual != 0.0) {
-        const double normalizedX = residual.x / maxResidual;
-        const double normalizedY = residual.y / maxResidual;
-        const double normalizedZ = residual.z / maxResidual;
-        const double normalizedDistanceSquared =
-            normalizedX * normalizedX + normalizedY * normalizedY
-            + normalizedZ * normalizedZ;
-        const double normalizedTolerance = linearTolerance / maxResidual;
-        if (normalizedTolerance < std::sqrt(3.0)
-            && normalizedDistanceSquared
-                > normalizedTolerance * normalizedTolerance)
-            return false;
-    }
 
     parameter = candidateParameter;
     return true;
