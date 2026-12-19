@@ -293,6 +293,40 @@ bool dxfRW::writeAttributeR2018Features(DRW_Attrib *ent) {
     return writeEmbeddedMText(ent->mtext.get());
 }
 
+namespace {
+void writeDxfTextFields(dxfWriter* writer, DRW::Version version,
+                        const DRW_Text& text) {
+    const DRW_Text* ent = &text;
+    if (version > DRW::AC1009)
+        writer->writeString(100, "AcDbText");
+    if (ent->thickness != 0)  // reader + DWG encoder preserve thickness(39)
+        writer->writeDouble(39, ent->thickness);
+    writer->writeDouble(10, ent->basePoint.x);
+    writer->writeDouble(20, ent->basePoint.y);
+    writer->writeDouble(30, ent->basePoint.z);
+    writer->writeDouble(40, ent->height);
+    writer->writeUtf8SingleLineString(1, ent->text);
+    writer->writeDouble(50, ent->angle);
+    writer->writeDouble(41, ent->widthscale);
+    writer->writeDouble(51, ent->oblique);
+    if (version > DRW::AC1009)
+        writer->writeUtf8String(7, ent->style);
+    else
+        writer->writeUtf8Caps(7, ent->style);
+    writer->writeInt16(71, ent->textgen);
+    if (ent->alignH != DRW_Text::HLeft)
+        writer->writeInt16(72, ent->alignH);
+    if (ent->alignH != DRW_Text::HLeft || ent->alignV != DRW_Text::VBaseLine) {
+        writer->writeDouble(11, ent->secPoint.x);
+        writer->writeDouble(21, ent->secPoint.y);
+        writer->writeDouble(31, ent->secPoint.z);
+    }
+    writer->writeDouble(210, ent->extPoint.x);
+    writer->writeDouble(220, ent->extPoint.y);
+    writer->writeDouble(230, ent->extPoint.z);
+}
+}
+
 bool dxfRW::writeAttrib(DRW_Attrib *ent,
                         std::uint32_t ownerOverride){
     if (ent != nullptr && typeid(*ent) == typeid(DRW_Attdef)
@@ -336,33 +370,7 @@ bool dxfRW::writeAttrib(DRW_Attrib *ent,
     writer->writeString(0, "ATTRIB");
     if (!writeEntity(ent, true, ownerOverride))
         return false;
-    if (version > DRW::AC1009)
-        writer->writeString(100, "AcDbText");
-    if (ent->thickness != 0)  // reader + DWG encoder preserve thickness(39)
-        writer->writeDouble(39, ent->thickness);
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(40, ent->height);
-    writer->writeUtf8SingleLineString(1, ent->text);
-    writer->writeDouble(50, ent->angle);
-    writer->writeDouble(41, ent->widthscale);
-    writer->writeDouble(51, ent->oblique);
-    if (version > DRW::AC1009)
-        writer->writeUtf8String(7, ent->style);
-    else
-        writer->writeUtf8Caps(7, ent->style);
-    writer->writeInt16(71, ent->textgen);
-    if (ent->alignH != DRW_Text::HLeft)
-        writer->writeInt16(72, ent->alignH);
-    if (ent->alignH != DRW_Text::HLeft || ent->alignV != DRW_Text::VBaseLine) {
-        writer->writeDouble(11, ent->secPoint.x);
-        writer->writeDouble(21, ent->secPoint.y);
-        writer->writeDouble(31, ent->secPoint.z);
-    }
-    writer->writeDouble(210, ent->extPoint.x);
-    writer->writeDouble(220, ent->extPoint.y);
-    writer->writeDouble(230, ent->extPoint.z);
+    writeDxfTextFields(writer.get(), version, *ent);
     if (version > DRW::AC1009)
         writer->writeString(100, "AcDbAttribute");
     writer->writeUtf8String(2, ent->tag);
@@ -403,33 +411,7 @@ bool dxfRW::writeAttdef(DRW_Attdef *ent,
     writer->writeString(0, "ATTDEF");
     if (!writeEntity(ent, true, ownerOverride))
         return false;
-    if (version > DRW::AC1009)
-        writer->writeString(100, "AcDbText");
-    if (ent->thickness != 0)
-        writer->writeDouble(39, ent->thickness);
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(40, ent->height);
-    writer->writeUtf8SingleLineString(1, ent->text);
-    writer->writeDouble(50, ent->angle);
-    writer->writeDouble(41, ent->widthscale);
-    writer->writeDouble(51, ent->oblique);
-    if (version > DRW::AC1009)
-        writer->writeUtf8String(7, ent->style);
-    else
-        writer->writeUtf8Caps(7, ent->style);
-    writer->writeInt16(71, ent->textgen);
-    if (ent->alignH != DRW_Text::HLeft)
-        writer->writeInt16(72, ent->alignH);
-    if (ent->alignH != DRW_Text::HLeft || ent->alignV != DRW_Text::VBaseLine) {
-        writer->writeDouble(11, ent->secPoint.x);
-        writer->writeDouble(21, ent->secPoint.y);
-        writer->writeDouble(31, ent->secPoint.z);
-    }
-    writer->writeDouble(210, ent->extPoint.x);
-    writer->writeDouble(220, ent->extPoint.y);
-    writer->writeDouble(230, ent->extPoint.z);
+    writeDxfTextFields(writer.get(), version, *ent);
     if (version > DRW::AC1009)
         writer->writeString(100, "AcDbAttributeDefinition");
     writer->writeUtf8String(2, ent->tag);
@@ -510,35 +492,7 @@ bool dxfRW::writeText(DRW_Text *ent) {
     writer->writeString(0, "TEXT");
     if (!writeEntity(ent))
         return false;
-    if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbText");
-    }
-    if (ent->thickness != 0)  // reader + DWG encoder preserve thickness(39)
-        writer->writeDouble(39, ent->thickness);
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(40, ent->height);
-    writer->writeUtf8SingleLineString(1, ent->text);
-    writer->writeDouble(50, ent->angle);
-    writer->writeDouble(41, ent->widthscale);
-    writer->writeDouble(51, ent->oblique);
-    if (version > DRW::AC1009)
-        writer->writeUtf8String(7, ent->style);
-    else
-        writer->writeUtf8Caps(7, ent->style);
-    writer->writeInt16(71, ent->textgen);
-    if (ent->alignH != DRW_Text::HLeft) {
-        writer->writeInt16(72, ent->alignH);
-    }
-    if (ent->alignH != DRW_Text::HLeft || ent->alignV != DRW_Text::VBaseLine) {
-        writer->writeDouble(11, ent->secPoint.x);
-        writer->writeDouble(21, ent->secPoint.y);
-        writer->writeDouble(31, ent->secPoint.z);
-    }
-    writer->writeDouble(210, ent->extPoint.x);
-    writer->writeDouble(220, ent->extPoint.y);
-    writer->writeDouble(230, ent->extPoint.z);
+    writeDxfTextFields(writer.get(), version, *ent);
     if (version > DRW::AC1009) {
         writer->writeString(100, "AcDbText");
     }
