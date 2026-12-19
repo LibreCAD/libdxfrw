@@ -942,6 +942,36 @@ bool materialDxfOutputControls(const std::vector<DRW_Material>& source,
     return true;
 }
 
+// Each witnessed replay profile must reject edits to its shared fields and maps.
+bool materialReplayGuardControls(const DRW_Material& source, DRW::Version version) {
+    const auto accepted = [version](const DRW_Material& value) {
+        return version == DRW::AC1024
+            ? value.canReplayAc1024AutoCad2016DefaultDwgBody()
+            : version == DRW::AC1027 && value.canReplayAc1027DefaultDwgBody();
+    };
+    if (!accepted(source)) return false;
+    unsigned mutation = 0;
+    const auto rejects = [&](auto edit) {
+        auto changed = source;
+        edit(changed);
+        const bool rejected = !accepted(changed);
+        if (!rejected) std::cerr << "MATERIAL replay accepted mutation " << mutation << '\n';
+        ++mutation;
+        return rejected;
+    };
+    return rejects([](auto& m) { m.m_specularGlossFactor += 0.25; })
+        && rejects([](auto& m) { m.m_hasChannelFlags = false; })
+        && rejects([](auto& m) { m.m_luminance = 1.0; })
+        && rejects([](auto& m) { m.m_hasAmbientColorMethod = false; })
+        && rejects([](auto& m) { m.m_diffuseMapSource ^= 1u; })
+        && rejects([](auto& m) { m.m_specularMapFileName = "changed"; })
+        && rejects([](auto& m) { m.m_reflectionMapProjection ^= 1u; })
+        && rejects([](auto& m) { m.m_bumpMapTransform[0] += 1.0; })
+        && rejects([](auto& m) { m.m_hasRefractionMapTransform = false; })
+        && (version != DRW::AC1027
+            || rejects([](auto& m) { m.m_hasNormalMapSource = true; }));
+}
+
 bool materialSourceInspectorControls(const std::string& path, DRW::Version version) {
     MaterialWireCapture capture;
     dwgRW reader(path.c_str());
@@ -956,6 +986,8 @@ bool materialSourceInspectorControls(const std::string& path, DRW::Version versi
         return result;
     };
     for (const auto& material : capture.materials) {
+        if (version == DRW::AC1027 && !materialReplayGuardControls(material, version))
+            return false;
         const auto* raw = rawFor(material.handle);
         if (!raw || !drwInspectDwgMaterialSourceFrame(*raw, material, version) ||
             !drwInspectDwgMaterialSourceState(*raw, material, version)) {
@@ -2112,6 +2144,7 @@ int main(int argc,char**argv) {
                           << name << '\n';
                 return 1;
             }
+            if (!materialReplayGuardControls(*material, DRW::AC1024)) return 1;
             selected.push_back(*material);
         }
         std::unordered_map<std::uint32_t, std::uint32_t> remap;

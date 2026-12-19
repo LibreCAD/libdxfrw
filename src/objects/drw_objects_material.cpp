@@ -1449,155 +1449,78 @@ bool DRW_Material::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t 
     }
 }
 
-bool DRW_Material::canReplayAc1027DefaultDwgBody() const noexcept {
-    static constexpr std::array<double, 16> identity{{
-        1.0, 0.0, 0.0, 0.0,
-        0.0, 1.0, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0,
-        0.0, 0.0, 0.0, 1.0}};
-    const auto colorIsDefault = [](std::uint8_t method, double factor,
-                                   std::uint32_t value, bool hasMethod,
-                                   bool hasFactor, bool hasValue) {
-        return method == 0u && factor == 1.0 && value == 0u
-            && hasMethod && hasFactor && !hasValue;
-    };
-    const auto mapIsDefault = [](
-            double blend, std::uint8_t source, const UTF8STRING& fileName,
-            std::uint8_t projection, std::uint8_t tiling,
-            std::uint8_t autoTransform,
-            const std::array<double, 16>& transform,
-            bool hasBlend, bool hasSource, bool hasFileName,
-            bool hasProjection, bool hasTiling, bool hasAutoTransform,
-            bool hasTransform, std::size_t transformCount,
-            std::uint8_t expectedSource) {
-        return blend == 1.0 && source == expectedSource && fileName.empty()
-            && projection == 1u && tiling == 1u && autoTransform == 1u
-            && transform == identity && hasBlend && hasSource
-            && hasFileName == (expectedSource == 1u) && hasProjection
-            && hasTiling && hasAutoTransform && hasTransform
-            && transformCount == transform.size();
-    };
-    const auto defaultMapFields = [](
-            double blend, std::uint8_t source, const UTF8STRING& fileName,
-            std::uint8_t projection, std::uint8_t tiling,
-            std::uint8_t autoTransform,
-            const std::array<double, 16>& transform,
-            bool hasBlend, bool hasSource, bool hasFileName,
-            bool hasProjection, bool hasTiling, bool hasAutoTransform,
-            bool hasTransform, std::size_t transformCount) {
-        return blend == 1.0 && source == 1u && fileName.empty()
-            && projection == 1u && tiling == 1u && autoTransform == 1u
-            && transform == identity && !hasBlend && !hasSource
-            && !hasFileName && !hasProjection && !hasTiling
-            && !hasAutoTransform && !hasTransform && transformCount == 0u;
-    };
-    const bool knownName = m_name == "Global" || m_name == "ByBlock"
-        || m_name == "ByLayer";
-    return m_rawDataValid && m_rawDataVersion == DRW::AC1027
-        && m_rawDataBitSize == 516u && m_rawData.size() == 65u
-        && m_dwgSemanticFieldsParsed && knownName && m_description.empty()
-        && colorIsDefault(m_ambientColorMethod, m_ambientColorFactor,
-                          m_ambientColorValue, m_hasAmbientColorMethod,
-                          m_hasAmbientColorFactor, m_hasAmbientColorValue)
-        && colorIsDefault(m_diffuseColorMethod, m_diffuseColorFactor,
-                          m_diffuseColorValue, m_hasDiffuseColorMethod,
-                          m_hasDiffuseColorFactor, m_hasDiffuseColorValue)
-        && colorIsDefault(m_specularColorMethod, m_specularColorFactor,
-                          m_specularColorValue, m_hasSpecularColorMethod,
-                          m_hasSpecularColorFactor, m_hasSpecularColorValue)
-        && mapIsDefault(m_diffuseMapBlendFactor, m_diffuseMapSource,
-                        m_diffuseMapFileName, m_diffuseMapProjection,
-                        m_diffuseMapTiling, m_diffuseMapAutoTransform,
-                        m_diffuseMapTransform, m_hasDiffuseMapBlendFactor,
-                        m_hasDiffuseMapSource, m_hasDiffuseMapFileName,
-                        m_hasDiffuseMapProjection, m_hasDiffuseMapTiling,
-                        m_hasDiffuseMapAutoTransform,
-                        m_hasDiffuseMapTransform,
-                        m_dxfDiffuseMapTransformCount, 1u)
-        && mapIsDefault(m_specularMapBlendFactor, m_specularMapSource,
-                        m_specularMapFileName, m_specularMapProjection,
-                        m_specularMapTiling, m_specularMapAutoTransform,
-                        m_specularMapTransform, m_hasSpecularMapBlendFactor,
-                        m_hasSpecularMapSource, m_hasSpecularMapFileName,
-                        m_hasSpecularMapProjection, m_hasSpecularMapTiling,
-                        m_hasSpecularMapAutoTransform,
-                        m_hasSpecularMapTransform,
-                        m_dxfSpecularMapTransformCount, 1u)
-        && mapIsDefault(m_reflectionMapBlendFactor, m_reflectionMapSource,
-                        m_reflectionMapFileName, m_reflectionMapProjection,
-                        m_reflectionMapTiling,
-                        m_reflectionMapAutoTransform,
-                        m_reflectionMapTransform,
-                        m_hasReflectionMapBlendFactor,
-                        m_hasReflectionMapSource,
-                        m_hasReflectionMapFileName,
-                        m_hasReflectionMapProjection,
-                        m_hasReflectionMapTiling,
-                        m_hasReflectionMapAutoTransform,
-                        m_hasReflectionMapTransform,
-                        m_dxfReflectionMapTransformCount, 1u)
-        && mapIsDefault(m_opacityMapBlendFactor, m_opacityMapSource,
-                        m_opacityMapFileName, m_opacityMapProjection,
-                        m_opacityMapTiling, m_opacityMapAutoTransform,
-                        m_opacityMapTransform, m_hasOpacityMapBlendFactor,
-                        m_hasOpacityMapSource, m_hasOpacityMapFileName,
-                        m_hasOpacityMapProjection, m_hasOpacityMapTiling,
-                        m_hasOpacityMapAutoTransform,
-                        m_hasOpacityMapTransform,
-                        m_dxfOpacityMapTransformCount, 1u)
-        && mapIsDefault(m_bumpMapBlendFactor, m_bumpMapSource,
-                        m_bumpMapFileName, m_bumpMapProjection,
-                        m_bumpMapTiling, m_bumpMapAutoTransform,
-                        m_bumpMapTransform, m_hasBumpMapBlendFactor,
-                        m_hasBumpMapSource, m_hasBumpMapFileName,
-                        m_hasBumpMapProjection, m_hasBumpMapTiling,
-                        m_hasBumpMapAutoTransform,
-                        m_hasBumpMapTransform,
-                        m_dxfBumpMapTransformCount, 1u)
-        && mapIsDefault(m_refractionMapBlendFactor, m_refractionMapSource,
-                        m_refractionMapFileName, m_refractionMapProjection,
-                        m_refractionMapTiling,
-                        m_refractionMapAutoTransform,
-                        m_refractionMapTransform,
-                        m_hasRefractionMapBlendFactor,
-                        m_hasRefractionMapSource,
-                        m_hasRefractionMapFileName,
-                        m_hasRefractionMapProjection,
-                        m_hasRefractionMapTiling,
-                        m_hasRefractionMapAutoTransform,
-                        m_hasRefractionMapTransform,
-                        m_dxfRefractionMapTransformCount, 0u)
-        && m_specularGlossFactor == 0.5 && m_hasSpecularGlossFactor
-        && m_opacityPercent == 1.0 && m_hasOpacityPercent
-        && m_refractionIndex == 1.0 && m_hasRefractionIndex
-        && m_translucence == 0.0 && !m_hasTranslucence
-        && m_reflectivity == 0.0 && !m_hasReflectivity
-        && m_illuminationModel == 0 && !m_hasIlluminationModel
-        && m_channelFlags == 127 && m_hasChannelFlags
-        && defaultMapFields(m_normalMapBlendFactor, m_normalMapSource,
-                            m_normalMapFileName, m_normalMapProjection,
-                            m_normalMapTiling, m_normalMapAutoTransform,
-                            m_normalMapTransform, m_hasNormalMapBlendFactor,
-                            m_hasNormalMapSource, m_hasNormalMapFileName,
-                            m_hasNormalMapProjection, m_hasNormalMapTiling,
-                            m_hasNormalMapAutoTransform,
-                            m_hasNormalMapTransform,
-                            m_dxfNormalMapTransformCount)
-        && m_colorBleedScale == 0.0 && !m_hasColorBleedScale
-        && m_indirectDumpScale == 0.0 && !m_hasIndirectDumpScale
-        && m_reflectanceScale == 0.0 && !m_hasReflectanceScale
-        && m_transmittanceScale == 0.0 && !m_hasTransmittanceScale
-        && !m_twoSidedMaterial && !m_hasTwoSidedMaterial
-        && !m_materialsAnonymous && !m_hasMaterialsAnonymous
-        && m_luminance == 0.0 && !m_hasLuminance
-        && m_luminanceMode == 0 && !m_hasLuminanceMode
-        && m_normalMapMethod == 0 && !m_hasNormalMapMethod
-        && m_normalMapStrength == 0.0 && !m_hasNormalMapStrength
-        && m_globalIlluminationMode == 0 && !m_hasGlobalIlluminationMode
-        && m_finalGatherMode == 0 && !m_hasFinalGatherMode
-        && !m_genProcTableEnd && !m_hasGenProcTableEnd
-        && m_mapUTile == 0 && !m_hasMapUTile
-        && !m_dxfMaterialGenProcTableStarted
+namespace {
+
+// Both witnessed default-material profiles require these same scalar fields.
+bool defaultMaterialScalars(const DRW_Material& m) noexcept {
+    return m.m_specularGlossFactor == 0.5 && m.m_hasSpecularGlossFactor
+        && m.m_opacityPercent == 1.0 && m.m_hasOpacityPercent
+        && m.m_refractionIndex == 1.0 && m.m_hasRefractionIndex
+        && m.m_translucence == 0.0 && !m.m_hasTranslucence
+        && m.m_reflectivity == 0.0 && !m.m_hasReflectivity
+        && m.m_illuminationModel == 0 && !m.m_hasIlluminationModel
+        && m.m_channelFlags == 127 && m.m_hasChannelFlags
+        && m.m_colorBleedScale == 0.0 && !m.m_hasColorBleedScale
+        && m.m_indirectDumpScale == 0.0 && !m.m_hasIndirectDumpScale
+        && m.m_reflectanceScale == 0.0 && !m.m_hasReflectanceScale
+        && m.m_transmittanceScale == 0.0 && !m.m_hasTransmittanceScale
+        && !m.m_twoSidedMaterial && !m.m_hasTwoSidedMaterial
+        && !m.m_materialsAnonymous && !m.m_hasMaterialsAnonymous
+        && m.m_luminance == 0.0 && !m.m_hasLuminance
+        && m.m_luminanceMode == 0 && !m.m_hasLuminanceMode
+        && m.m_normalMapMethod == 0 && !m.m_hasNormalMapMethod
+        && m.m_normalMapStrength == 0.0 && !m.m_hasNormalMapStrength
+        && m.m_globalIlluminationMode == 0 && !m.m_hasGlobalIlluminationMode
+        && m.m_finalGatherMode == 0 && !m.m_hasFinalGatherMode
+        && !m.m_genProcTableEnd && !m.m_hasGenProcTableEnd
+        && m.m_mapUTile == 0 && !m.m_hasMapUTile;
+}
+
+bool defaultMaterialColor(std::uint8_t method, double factor,
+                          std::uint32_t value, bool hasMethod,
+                          bool hasFactor, bool hasValue) noexcept {
+    return method == 0u && factor == 1.0 && value == 0u
+        && hasMethod && hasFactor && !hasValue;
+}
+
+struct MaterialMapProfile {
+    const std::array<double, 16>& transform;
+    std::uint8_t source;
+    std::uint8_t projection;
+    bool present;
+};
+
+bool defaultMaterialMap(double blend, std::uint8_t source, const UTF8STRING& fileName,
+                        std::uint8_t projection, std::uint8_t tiling,
+                        std::uint8_t autoTransform, const std::array<double, 16>& transform,
+                        bool hasBlend, bool hasSource, bool hasFileName,
+                        bool hasProjection, bool hasTiling, bool hasAutoTransform,
+                        bool hasTransform, std::size_t transformCount,
+                        const MaterialMapProfile& profile) noexcept {
+    return blend == 1.0 && source == profile.source && fileName.empty()
+        && projection == profile.projection && tiling == 1u && autoTransform == 1u
+        && transform == profile.transform && hasBlend == profile.present
+        && hasSource == profile.present && hasProjection == profile.present
+        && hasTiling == profile.present && hasAutoTransform == profile.present
+        && hasTransform == profile.present
+        && hasFileName == (profile.present && profile.source == 1u)
+        && transformCount == (profile.present ? transform.size() : 0u);
+}
+
+} // namespace
+
+// Bind the public map fields and their retained transform count in one place.
+// These are field references only; the profile checks live in defaultMaterialMap.
+#define DRW_MATERIAL_MAP_FIELDS(lower, upper) \
+    m_##lower##MapBlendFactor, m_##lower##MapSource, m_##lower##MapFileName, \
+    m_##lower##MapProjection, m_##lower##MapTiling, m_##lower##MapAutoTransform, \
+    m_##lower##MapTransform, m_has##upper##MapBlendFactor, m_has##upper##MapSource, \
+    m_has##upper##MapFileName, m_has##upper##MapProjection, m_has##upper##MapTiling, \
+    m_has##upper##MapAutoTransform, m_has##upper##MapTransform, \
+    m_dxf##upper##MapTransformCount
+
+bool DRW_Material::hasDefaultDwgReplayTail() const noexcept {
+    return !m_dxfMaterialGenProcTableStarted
         && !m_dxfMaterialGenProcTableEnded && !m_dxfMaterialImplicitTail
         && !m_dxfPastPreNormalMapFields
         && !m_dxfCompleteDiffuseBeforeRefraction
@@ -1615,144 +1538,72 @@ bool DRW_Material::canReplayAc1027DefaultDwgBody() const noexcept {
         && m_dxfRetainedNormalMapFileNameBytes == 0u;
 }
 
+bool DRW_Material::canReplayAc1027DefaultDwgBody() const noexcept {
+    static constexpr std::array<double, 16> identity{{
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0}};
+    const MaterialMapProfile map{identity, 1u, 1u, true};
+    const MaterialMapProfile refraction{identity, 0u, 1u, true};
+    const MaterialMapProfile omitted{identity, 1u, 1u, false};
+    const bool knownName = m_name == "Global" || m_name == "ByBlock"
+        || m_name == "ByLayer";
+    return m_rawDataValid && m_rawDataVersion == DRW::AC1027
+        && m_rawDataBitSize == 516u && m_rawData.size() == 65u
+        && m_dwgSemanticFieldsParsed && knownName && m_description.empty()
+        && defaultMaterialColor(m_ambientColorMethod, m_ambientColorFactor,
+                          m_ambientColorValue, m_hasAmbientColorMethod,
+                          m_hasAmbientColorFactor, m_hasAmbientColorValue)
+        && defaultMaterialColor(m_diffuseColorMethod, m_diffuseColorFactor,
+                          m_diffuseColorValue, m_hasDiffuseColorMethod,
+                          m_hasDiffuseColorFactor, m_hasDiffuseColorValue)
+        && defaultMaterialColor(m_specularColorMethod, m_specularColorFactor,
+                          m_specularColorValue, m_hasSpecularColorMethod,
+                          m_hasSpecularColorFactor, m_hasSpecularColorValue)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(diffuse, Diffuse), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(specular, Specular), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(reflection, Reflection), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(opacity, Opacity), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(bump, Bump), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(refraction, Refraction), refraction)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(normal, Normal), omitted)
+        && defaultMaterialScalars(*this)
+        && hasDefaultDwgReplayTail();
+}
+
 bool DRW_Material::canReplayAc1024AutoCad2016DefaultDwgBody() const noexcept {
     static constexpr std::array<double, 16> transform{{
         1.0 / 48.0, 0.0, 0.0, 0.0,
         0.0, 1.0 / 48.0, 0.0, 0.0,
         0.0, 0.0, 1.0, 0.0,
         0.0, 0.0, 0.0, 1.0}};
-    const auto defaultColor = [](std::uint8_t method, double factor,
-                                std::uint32_t value, bool hasMethod,
-                                bool hasFactor, bool hasValue) {
-        return method == 0u && factor == 1.0 && value == 0u
-            && hasMethod && hasFactor && !hasValue;
-    };
-    const auto defaultMap = [](
-            double blend, std::uint8_t source, const UTF8STRING& fileName,
-            std::uint8_t projection, std::uint8_t tiling,
-            std::uint8_t autoTransform,
-            const std::array<double, 16>& actualTransform,
-            bool hasBlend, bool hasSource, bool hasFileName,
-            bool hasProjection, bool hasTiling, bool hasAutoTransform,
-            bool hasTransform, std::size_t transformCount) {
-        return blend == 1.0 && source == 0u && fileName.empty()
-            && projection == 2u && tiling == 1u && autoTransform == 1u
-            && actualTransform == transform && hasBlend && hasSource
-            && !hasFileName && hasProjection && hasTiling
-            && hasAutoTransform && hasTransform
-            && transformCount == actualTransform.size();
-    };
+    const MaterialMapProfile map{transform, 0u, 2u, true};
     const bool knownName = m_name == "Global" || m_name == "ByBlock"
         || m_name == "ByLayer";
     return m_rawDataValid && m_rawDataVersion == DRW::AC1024
         && m_rawDataBitSize == 1284u && m_rawData.size() == 161u
         && m_dwgSemanticFieldsParsed && knownName && m_description.empty()
-        && defaultColor(m_ambientColorMethod, m_ambientColorFactor,
+        && defaultMaterialColor(m_ambientColorMethod, m_ambientColorFactor,
                         m_ambientColorValue, m_hasAmbientColorMethod,
                         m_hasAmbientColorFactor, m_hasAmbientColorValue)
-        && defaultColor(m_diffuseColorMethod, m_diffuseColorFactor,
+        && defaultMaterialColor(m_diffuseColorMethod, m_diffuseColorFactor,
                         m_diffuseColorValue, m_hasDiffuseColorMethod,
                         m_hasDiffuseColorFactor, m_hasDiffuseColorValue)
-        && defaultColor(m_specularColorMethod, m_specularColorFactor,
+        && defaultMaterialColor(m_specularColorMethod, m_specularColorFactor,
                         m_specularColorValue, m_hasSpecularColorMethod,
                         m_hasSpecularColorFactor, m_hasSpecularColorValue)
-        && defaultMap(m_diffuseMapBlendFactor, m_diffuseMapSource,
-                      m_diffuseMapFileName, m_diffuseMapProjection,
-                      m_diffuseMapTiling, m_diffuseMapAutoTransform,
-                      m_diffuseMapTransform, m_hasDiffuseMapBlendFactor,
-                      m_hasDiffuseMapSource, m_hasDiffuseMapFileName,
-                      m_hasDiffuseMapProjection, m_hasDiffuseMapTiling,
-                      m_hasDiffuseMapAutoTransform,
-                      m_hasDiffuseMapTransform,
-                      m_dxfDiffuseMapTransformCount)
-        && defaultMap(m_specularMapBlendFactor, m_specularMapSource,
-                      m_specularMapFileName, m_specularMapProjection,
-                      m_specularMapTiling, m_specularMapAutoTransform,
-                      m_specularMapTransform, m_hasSpecularMapBlendFactor,
-                      m_hasSpecularMapSource, m_hasSpecularMapFileName,
-                      m_hasSpecularMapProjection, m_hasSpecularMapTiling,
-                      m_hasSpecularMapAutoTransform,
-                      m_hasSpecularMapTransform,
-                      m_dxfSpecularMapTransformCount)
-        && defaultMap(m_reflectionMapBlendFactor, m_reflectionMapSource,
-                      m_reflectionMapFileName, m_reflectionMapProjection,
-                      m_reflectionMapTiling, m_reflectionMapAutoTransform,
-                      m_reflectionMapTransform,
-                      m_hasReflectionMapBlendFactor,
-                      m_hasReflectionMapSource,
-                      m_hasReflectionMapFileName,
-                      m_hasReflectionMapProjection,
-                      m_hasReflectionMapTiling,
-                      m_hasReflectionMapAutoTransform,
-                      m_hasReflectionMapTransform,
-                      m_dxfReflectionMapTransformCount)
-        && defaultMap(m_opacityMapBlendFactor, m_opacityMapSource,
-                      m_opacityMapFileName, m_opacityMapProjection,
-                      m_opacityMapTiling, m_opacityMapAutoTransform,
-                      m_opacityMapTransform, m_hasOpacityMapBlendFactor,
-                      m_hasOpacityMapSource, m_hasOpacityMapFileName,
-                      m_hasOpacityMapProjection, m_hasOpacityMapTiling,
-                      m_hasOpacityMapAutoTransform,
-                      m_hasOpacityMapTransform,
-                      m_dxfOpacityMapTransformCount)
-        && defaultMap(m_bumpMapBlendFactor, m_bumpMapSource,
-                      m_bumpMapFileName, m_bumpMapProjection,
-                      m_bumpMapTiling, m_bumpMapAutoTransform,
-                      m_bumpMapTransform, m_hasBumpMapBlendFactor,
-                      m_hasBumpMapSource, m_hasBumpMapFileName,
-                      m_hasBumpMapProjection, m_hasBumpMapTiling,
-                      m_hasBumpMapAutoTransform, m_hasBumpMapTransform,
-                      m_dxfBumpMapTransformCount)
-        && defaultMap(m_refractionMapBlendFactor, m_refractionMapSource,
-                      m_refractionMapFileName, m_refractionMapProjection,
-                      m_refractionMapTiling, m_refractionMapAutoTransform,
-                      m_refractionMapTransform,
-                      m_hasRefractionMapBlendFactor,
-                      m_hasRefractionMapSource,
-                      m_hasRefractionMapFileName,
-                      m_hasRefractionMapProjection,
-                      m_hasRefractionMapTiling,
-                      m_hasRefractionMapAutoTransform,
-                      m_hasRefractionMapTransform,
-                      m_dxfRefractionMapTransformCount)
-        && m_specularGlossFactor == 0.5 && m_hasSpecularGlossFactor
-        && m_opacityPercent == 1.0 && m_hasOpacityPercent
-        && m_refractionIndex == 1.0 && m_hasRefractionIndex
-        && m_translucence == 0.0 && !m_hasTranslucence
-        && m_reflectivity == 0.0 && !m_hasReflectivity
-        && m_illuminationModel == 0 && !m_hasIlluminationModel
-        && m_channelFlags == 127 && m_hasChannelFlags
-        && m_colorBleedScale == 0.0 && !m_hasColorBleedScale
-        && m_indirectDumpScale == 0.0 && !m_hasIndirectDumpScale
-        && m_reflectanceScale == 0.0 && !m_hasReflectanceScale
-        && m_transmittanceScale == 0.0 && !m_hasTransmittanceScale
-        && !m_twoSidedMaterial && !m_hasTwoSidedMaterial
-        && !m_materialsAnonymous && !m_hasMaterialsAnonymous
-        && m_luminance == 0.0 && !m_hasLuminance
-        && m_luminanceMode == 0 && !m_hasLuminanceMode
-        && m_normalMapMethod == 0 && !m_hasNormalMapMethod
-        && m_normalMapStrength == 0.0 && !m_hasNormalMapStrength
-        && m_globalIlluminationMode == 0 && !m_hasGlobalIlluminationMode
-        && m_finalGatherMode == 0 && !m_hasFinalGatherMode
-        && !m_genProcTableEnd && !m_hasGenProcTableEnd
-        && m_mapUTile == 0 && !m_hasMapUTile
-        && !m_dxfMaterialGenProcTableStarted
-        && !m_dxfMaterialGenProcTableEnded && !m_dxfMaterialImplicitTail
-        && !m_dxfPastPreNormalMapFields
-        && !m_dxfCompleteDiffuseBeforeRefraction
-        && !m_dxfInferredNormalMapBoundary
-        && !m_dxfRepeatedDiffuseMapField
-        && !m_dxfPreStrengthNormalMapMethod
-        && m_dxfRetainedNameBytes == 0u
-        && m_dxfRetainedDescriptionBytes == 0u
-        && m_dxfRetainedDiffuseMapFileNameBytes == 0u
-        && m_dxfRetainedSpecularMapFileNameBytes == 0u
-        && m_dxfRetainedReflectionMapFileNameBytes == 0u
-        && m_dxfRetainedOpacityMapFileNameBytes == 0u
-        && m_dxfRetainedBumpMapFileNameBytes == 0u
-        && m_dxfRetainedRefractionMapFileNameBytes == 0u
-        && m_dxfRetainedNormalMapFileNameBytes == 0u;
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(diffuse, Diffuse), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(specular, Specular), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(reflection, Reflection), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(opacity, Opacity), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(bump, Bump), map)
+        && defaultMaterialMap(DRW_MATERIAL_MAP_FIELDS(refraction, Refraction), map)
+        && defaultMaterialScalars(*this)
+        && hasDefaultDwgReplayTail();
 }
+
+#undef DRW_MATERIAL_MAP_FIELDS
 
 bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
                              dwgBufferW *strBuf,

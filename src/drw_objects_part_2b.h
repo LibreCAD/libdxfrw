@@ -1264,6 +1264,9 @@ public:
   }
 
 private:
+  // Both witnessed profiles require the same retained DXF tail state.
+  bool hasDefaultDwgReplayTail() const noexcept;
+
   std::size_t m_dxfRetainedNameBytes{0u};
   std::size_t m_dxfRetainedDescriptionBytes{0u};
   std::size_t m_dxfRetainedDiffuseMapFileNameBytes{0u};
