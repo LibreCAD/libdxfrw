@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_dwg_output_streams.h"
+#include "drw_object_parse_failure.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::Kind;
@@ -287,12 +288,8 @@ void DRW_NavisworksModelDef::reset() {
 
 bool DRW_NavisworksModelDef::parseDwg(DRW::Version version, dwgBuffer *buf,
                                       std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr)
         return fail();
@@ -528,12 +525,8 @@ void DRW_PointCloudColorMap::reset() {
 
 bool DRW_PointCloudColorMap::parseDwg(DRW::Version version, dwgBuffer *buf,
                                       std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr)
         return fail();
@@ -1864,12 +1857,8 @@ void DRW_MotionPath::reset() {
 
 bool DRW_MotionPath::parseDwg(DRW::Version version, dwgBuffer *buf,
                               std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr || version < DRW::AC1015)
         return false;

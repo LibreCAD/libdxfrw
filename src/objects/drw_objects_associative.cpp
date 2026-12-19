@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_dwg_output_streams.h"
+#include "drw_object_parse_failure.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::Kind;
@@ -189,12 +190,8 @@ int proxyDxfCode(std::uint8_t handleCode) {
 
 bool DRW_VbaProject::parseDwg(DRW::Version version, dwgBuffer *buf,
                               std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr || version < DRW::AC1015)
         return fail();
 
@@ -290,12 +287,8 @@ bool DRW_VbaProject::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
 bool DRW_ProxyObject::parseDwg(DRW::Version version, dwgBuffer *buf,
                                std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr || version < DRW::AC1015)
         return fail();
 
@@ -490,12 +483,8 @@ bool DRW_Sun::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
 }
 
 bool DRW_Sun::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {

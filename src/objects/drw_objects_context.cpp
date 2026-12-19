@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_dwg_output_streams.h"
+#include "drw_object_parse_failure.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::Kind;
@@ -307,12 +308,8 @@ void DRW_ObjectContextData::reset() {
 }
 
 bool DRW_ObjectContextData::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr) {
         return fail();
     }
@@ -737,12 +734,8 @@ void DRW_Group::reset() {
 }
 
 bool DRW_Group::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
@@ -1031,12 +1024,8 @@ void DRW_LightList::reset() {
 
 bool DRW_LightList::parseDwg(DRW::Version version, dwgBuffer *buf,
                              std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1184,12 +1173,8 @@ bool DRW_LayerFilter::parseCode(
 
 bool DRW_LayerFilter::parseDwg(DRW::Version version, dwgBuffer *buf,
                                std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1389,12 +1374,8 @@ bool DRW_DataLink::parseCode(
 
 bool DRW_DataLink::parseDwg(DRW::Version version, dwgBuffer *buf,
                             std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1586,12 +1567,8 @@ bool DRW_GeoMapImage::parseCode(
 
 bool DRW_GeoMapImage::parseDwg(DRW::Version version, dwgBuffer *buf,
                                std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 

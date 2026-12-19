@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_object_parse_failure.h"
 #include "drw_dwg_output_streams.h"
 
 using drw_detail::Kind;
@@ -317,12 +318,8 @@ void DRW_ObjectPtr::reset() {
 
 bool DRW_ObjectPtr::parseDwg(DRW::Version version, dwgBuffer *buf,
                              std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr || version < DRW::AC1015)
         return false;
@@ -460,12 +457,8 @@ bool DRW_PartialViewingIndex::finalizeDxf() {
 
 bool DRW_PartialViewingIndex::parseDwg(DRW::Version version, dwgBuffer *buf,
                                        std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr || version < DRW::AC1015)
         return false;
@@ -1016,12 +1009,8 @@ bool DRW_Background::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
 bool DRW_Material::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 

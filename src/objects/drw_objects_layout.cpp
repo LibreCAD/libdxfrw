@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_dwg_output_streams.h"
+#include "drw_object_parse_failure.h"
 #include <optional>
 #include "drw_objects_detail.h"
 
@@ -320,12 +321,8 @@ bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
 
 bool DRW_Layout::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -682,12 +679,8 @@ bool DRW_MLineStyle::validateDxfRecord() const noexcept {
 
 bool DRW_MLineStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1264,12 +1257,8 @@ bool DRW_MLeaderStyle::parseCode(int code, const std::unique_ptr<dxfReader>& rea
 
 bool DRW_MLeaderStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1654,12 +1643,8 @@ bool DRW_Index::parseCode(
 
 bool DRW_Index::parseDwg(DRW::Version version, dwgBuffer *buf,
                          std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1754,12 +1739,8 @@ bool DRW_IDBuffer::parseDwgWithDisposition(DRW::Version version, dwgBuffer *buf,
                                            std::uint32_t bs, bool &typedComplete){
     typedComplete = false;
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1978,12 +1959,8 @@ bool DRW_LayerIndex::parseDwgWithDisposition(DRW::Version version, dwgBuffer *bu
                                               std::uint32_t bs, bool &typedComplete) {
     typedComplete = false;
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -2102,12 +2079,8 @@ bool DRW_LayerIndex::parseDwgWithDisposition(DRW::Version version, dwgBuffer *bu
 // object size remains an inline synthetic/legacy carrier.
 bool DRW_SpatialIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {

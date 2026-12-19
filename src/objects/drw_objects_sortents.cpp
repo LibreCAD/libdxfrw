@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_dwg_output_streams.h"
+#include "drw_object_parse_failure.h"
 #include "drw_objects_detail.h"
 
 using drw_detail::consumeZeroPaddingWithinBounds;
@@ -240,12 +241,8 @@ void DRW_ImageDefinitionReactor::reset() {
 }
 
 bool DRW_ImageDefinitionReactor::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr)
         return fail();
@@ -516,12 +513,8 @@ void DRW_SpatialFilter::reset() {
 }
 
 bool DRW_SpatialFilter::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr)
         return fail();
@@ -1077,12 +1070,8 @@ void DRW_GeoData::reset() {
 }
 
 bool DRW_GeoData::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     reset();
     if (buf == nullptr)
         return fail();
@@ -1373,12 +1362,8 @@ bool DRW_GeoData::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
 }
 
 bool DRW_TableGeometry::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr || version < DRW::AC1021)
         return fail();
     try {
@@ -1625,12 +1610,8 @@ bool DRW_TableGeometry::encodeDwg(
 
 bool DRW_DimensionAssociation::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
@@ -2025,12 +2006,8 @@ bool DRW_EvaluationGraph::parseDwg(DRW::Version version, dwgBuffer *buf, std::ui
 bool DRW_BlockRepresentationData::parseDwg(DRW::Version version,
                                              dwgBuffer *buf,
                                              std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
@@ -2203,12 +2180,8 @@ bool DRW_BlockRepresentationData::encodeDwg(
 }
 
 bool DRW_AcDbPlaceholder::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {

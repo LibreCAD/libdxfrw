@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_object_parse_failure.h"
 #include "drw_dwg_output_streams.h"
 
 using drw_detail::colorBookEntryName;
@@ -129,12 +130,8 @@ bool DRW_ImageDef::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
 
 bool DRW_ImageDef::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
@@ -336,12 +333,8 @@ bool drw_detail::readDwgPlotSettingsPrefix(
 
 bool DRW_PlotSettings::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
@@ -653,12 +646,8 @@ bool DRW_UCS::validateDxf() const {
 
 bool DRW_UCS::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1091,12 +1080,8 @@ bool drwHasEncodableDwgViewTwist(const DRW_View& view) noexcept {
 
 bool DRW_View::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -1479,12 +1464,8 @@ bool DRW_AppId::validateDxf() const {
 
 bool DRW_AppId::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 

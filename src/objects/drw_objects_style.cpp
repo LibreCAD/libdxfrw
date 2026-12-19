@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_object_parse_failure.h"
 
 using drw_detail::countFitsObjectBody;
 using drw_detail::currentObjectDwgBit;
@@ -367,12 +368,8 @@ bool DRW_DetailViewStyle::parseCode(int code, const std::unique_ptr<dxfReader>& 
 }
 
 bool DRW_DetailViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr) {
         reset();
         return false;
@@ -656,12 +653,8 @@ bool DRW_SectionViewStyle::parseCode(int code, const std::unique_ptr<dxfReader>&
 }
 
 bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr) {
         reset();
         return false;
@@ -792,12 +785,8 @@ bool DRW_BreakData::parseCode(int code, const std::unique_ptr<dxfReader>& reader
 }
 
 bool DRW_BreakData::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr) {
         reset();
         return false;
@@ -876,12 +865,8 @@ bool DRW_BreakData::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t
 }
 
 bool DRW_BreakPointRef::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr) {
         reset();
         return false;
@@ -978,12 +963,8 @@ bool DRW_VisualStyle::parseCode(int code, const std::unique_ptr<dxfReader>& read
 // readBitShort->getBitShort, readBit->getBit, readRawChar->getRawChar8,
 // readCmColor->readObjectCmColor, readObjectText->getVariableText.
 bool DRW_VisualStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
@@ -1503,12 +1484,8 @@ bool DRW_VisualStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
 // DBCOLOR (AcDbColor) per ODA spec §20.4 / libreDWG dwg2.spec:2404-2408.
 // Layout: common preamble + FIELD_CMC + START_OBJECT_HANDLE_STREAM.
 bool DRW_DbColor::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {

@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_object_parse_failure.h"
 
 using drw_detail::countFitsObjectBody;
 using drw_detail::currentObjectDwgBit;
@@ -531,12 +532,8 @@ bool DRW_TableStyle::finalizeDxfNestedStyles() noexcept {
 
 bool DRW_TableStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 
@@ -2074,12 +2071,8 @@ bool DRW_CellStyleMap::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
 bool DRW_CellStyleMap::parseDwgImpl(DRW::Version version, dwgBuffer *buf,
                                     std::uint32_t bs, bool legacyCandidate){
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr || (legacyCandidate && version != DRW::AC1012
                                          && version != DRW::AC1014))
         return fail();

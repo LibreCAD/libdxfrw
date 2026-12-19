@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_object_parse_failure.h"
 #include "drw_dwg_output_streams.h"
 
 using drw_detail::appendRawBits;
@@ -1078,12 +1079,8 @@ bool DRW_ViewportEntityHeader::parseDwg(DRW::Version version,
     }
 
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     try {
 
     // VX_TABLE_RECORD (type 71) is present from R13 (AC1012).  Its R13/R14
@@ -1670,12 +1667,8 @@ bool DRW_CsacDocumentOptions::parseDwg(DRW::Version version,
     }
 
     reset();
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     try {
 
     dwgBuffer stringBuffer = *buf;
@@ -1743,12 +1736,8 @@ bool DRW_CsacDocumentOptions::parseDwg(DRW::Version version,
 
 bool DRW_ContextDataManager::parseDwg(DRW::Version version,
                                       dwgBuffer *buf, std::uint32_t bs) {
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
 

@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_object_parse_failure.h"
 #include "drw_objects_constraint_detail.h"
 
 using drw_detail::Kind;
@@ -1450,12 +1451,8 @@ bool DRW_AssociativeObject::parseDwgConstraintCandidate(
         DRW_ConstraintGroupCandidate* candidate, bool* candidateParsed) {
     if (candidateParsed != nullptr)
         *candidateParsed = false;
-    const auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        reset();
-        return false;
-    };
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
     if (buf == nullptr)
         return fail();
     try {
