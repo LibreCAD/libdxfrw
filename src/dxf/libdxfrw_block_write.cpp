@@ -935,6 +935,36 @@ bool dxfRW::writeEllipse(DRW_Ellipse *ent){
     return !writer->hasWriteError();
 }
 
+namespace {
+
+void writeTraceCorners(dxfWriter& writer, const DRW_Trace& ent) {
+    writer.writeDouble(10, ent.basePoint.x);
+    writer.writeDouble(20, ent.basePoint.y);
+    writer.writeDouble(30, ent.basePoint.z);
+    writer.writeDouble(11, ent.secPoint.x);
+    writer.writeDouble(21, ent.secPoint.y);
+    writer.writeDouble(31, ent.secPoint.z);
+    writer.writeDouble(12, ent.thirdPoint.x);
+    writer.writeDouble(22, ent.thirdPoint.y);
+    writer.writeDouble(32, ent.thirdPoint.z);
+    writer.writeDouble(13, ent.fourPoint.x);
+    writer.writeDouble(23, ent.fourPoint.y);
+    writer.writeDouble(33, ent.fourPoint.z);
+}
+
+void writeTraceFields(dxfWriter& writer, const DRW_Trace& ent) {
+    writeTraceCorners(writer, ent);
+    if (ent.thickness != 0.0)
+        writer.writeDouble(39, ent.thickness);
+    if (ent.extPoint.x != 0.0 || ent.extPoint.y != 0.0 || ent.extPoint.z != 1.0) {
+        writer.writeDouble(210, ent.extPoint.x);
+        writer.writeDouble(220, ent.extPoint.y);
+        writer.writeDouble(230, ent.extPoint.z);
+    }
+}
+
+} // namespace
+
 bool dxfRW::writeTrace(DRW_Trace *ent){
     if (ent != nullptr && typeid(*ent) == typeid(DRW_Solid))
         return ent->eType == DRW::SOLID
@@ -955,25 +985,7 @@ bool dxfRW::writeTrace(DRW_Trace *ent){
     if (version > DRW::AC1009) {
         writer->writeString(100, "AcDbTrace");
     }
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(11, ent->secPoint.x);
-    writer->writeDouble(21, ent->secPoint.y);
-    writer->writeDouble(31, ent->secPoint.z);
-    writer->writeDouble(12, ent->thirdPoint.x);
-    writer->writeDouble(22, ent->thirdPoint.y);
-    writer->writeDouble(32, ent->thirdPoint.z);
-    writer->writeDouble(13, ent->fourPoint.x);
-    writer->writeDouble(23, ent->fourPoint.y);
-    writer->writeDouble(33, ent->fourPoint.z);
-    if (ent->thickness != 0.0)
-        writer->writeDouble(39, ent->thickness);
-    if (ent->extPoint.x != 0.0 || ent->extPoint.y != 0.0 || ent->extPoint.z != 1.0) {
-        writer->writeDouble(210, ent->extPoint.x);
-        writer->writeDouble(220, ent->extPoint.y);
-        writer->writeDouble(230, ent->extPoint.z);
-    }
+    writeTraceFields(*writer, *ent);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
     return !writer->hasWriteError();
@@ -989,25 +1001,7 @@ bool dxfRW::writeSolid(DRW_Solid *ent){
     if (version > DRW::AC1009) {
         writer->writeString(100, "AcDbTrace");
     }
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(11, ent->secPoint.x);
-    writer->writeDouble(21, ent->secPoint.y);
-    writer->writeDouble(31, ent->secPoint.z);
-    writer->writeDouble(12, ent->thirdPoint.x);
-    writer->writeDouble(22, ent->thirdPoint.y);
-    writer->writeDouble(32, ent->thirdPoint.z);
-    writer->writeDouble(13, ent->fourPoint.x);
-    writer->writeDouble(23, ent->fourPoint.y);
-    writer->writeDouble(33, ent->fourPoint.z);
-    if (ent->thickness != 0.0)
-        writer->writeDouble(39, ent->thickness);
-    if (ent->extPoint.x != 0.0 || ent->extPoint.y != 0.0 || ent->extPoint.z != 1.0) {
-        writer->writeDouble(210, ent->extPoint.x);
-        writer->writeDouble(220, ent->extPoint.y);
-        writer->writeDouble(230, ent->extPoint.z);
-    }
+    writeTraceFields(*writer, *ent);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
     return !writer->hasWriteError();
@@ -1035,18 +1029,7 @@ bool dxfRW::write3dface(DRW_3Dface *ent){
     if (version > DRW::AC1009) {
         writer->writeString(100, "AcDbFace");
     }
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(11, ent->secPoint.x);
-    writer->writeDouble(21, ent->secPoint.y);
-    writer->writeDouble(31, ent->secPoint.z);
-    writer->writeDouble(12, ent->thirdPoint.x);
-    writer->writeDouble(22, ent->thirdPoint.y);
-    writer->writeDouble(32, ent->thirdPoint.z);
-    writer->writeDouble(13, ent->fourPoint.x);
-    writer->writeDouble(23, ent->fourPoint.y);
-    writer->writeDouble(33, ent->fourPoint.z);
+    writeTraceCorners(*writer, *ent);
     writer->writeInt16(70, ent->invisibleflag);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
