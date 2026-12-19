@@ -43,3 +43,22 @@ flags. It normalizes DXF caret newlines, paragraph markers and Unicode escapes.
 R2018 embedded context fields are excluded from the primary DXF fields.
 Style references, rendering, graph closure and native CAD qualification remain
 open. Run `ctest --test-dir build -R '^libdxfrw_dwg_text_witness_' --output-on-failure`.
+# Native generated geometry
+
+The optional `LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY` CMake control uses
+ODA File Converter to open and resave the generated files, then compares
+all modeled basic geometry fields with LibreDWG. Set
+`LIBDXFRW_BASIC_GEOMETRY_ODA` to the converter executable if it is outside
+PATH. `dwgread` must also be available.
+
+The five AC1018–AC1032 files cover all nine basic entity types and both
+default and nondefault values. AC1015 uses the explicit legacy chain
+provider for LINE, CIRCLE and ARC with nonconsecutive handles. The native
+resave preserves all three entities and their tested fields.
+
+Unplanned AC1015 output remains unqualified. In a separate native probe,
+single-entity files were rejected with a dictionary-to-entity cast error.
+The implicit link mode assumes adjacent handles and lacks the explicit
+boundary links used by the qualified chain. A pilot that wrote null links
+for every entity opened successfully but retained only the first entity.
+Do not treat native open alone as proof of graph preservation.

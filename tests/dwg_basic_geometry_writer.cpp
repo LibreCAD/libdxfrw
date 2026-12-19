@@ -74,9 +74,55 @@ struct GeometrySource final : LC3CompatCheck {
     dwgRW& writer;
     bool ok = true;
 };
+
+// The explicit R2000 chain fixes both boundary links before each frame is
+// emitted. Use nonconsecutive handles to exercise the actual link roles.
+struct LegacyGeometrySource final : LC3CompatCheck, DRW_DwgLegacyModelChainProvider {
+    explicit LegacyGeometrySource(dwgRW& output) : writer(output) {}
+
+    std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const override {
+        return {{0x100, DRW::LINE}, {0x300, DRW::CIRCLE}, {0x500, DRW::ARC}};
+    }
+
+    void writeHeader(DRW_Header& header) override { header.vars.clear(); }
+
+    void writeEntities() override {
+        DRW_Line line;
+        line.handle = 0x100;
+        line.basePoint = {1, 2, 3};
+        line.secPoint = {4, 5, 6};
+        line.thickness = 0.5;
+        line.extPoint = {0, 1, 0};
+        DRW_Circle circle;
+        circle.handle = 0x300;
+        circle.basePoint = {21, 22, 23};
+        circle.radious = 4.5;
+        circle.thickness = 1.25;
+        circle.extPoint = {0, 1, 0};
+        DRW_Arc arc;
+        arc.handle = 0x500;
+        arc.basePoint = {31, 32, 33};
+        arc.radious = 5.5;
+        arc.thickness = 1.5;
+        arc.extPoint = {1, 0, 0};
+        arc.staangle = 0.375;
+        arc.endangle = 2.25;
+        ok = writer.writeLine(&line) && writer.writeCircle(&circle)
+            && writer.writeArc(&arc);
+    }
+
+    dwgRW& writer;
+    bool ok = false;
+};
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[2]) == "--legacy-chain") {
+        const auto path = std::string(argv[1]) + "/AC1015.dwg";
+        dwgRW writer(path.c_str());
+        LegacyGeometrySource source(writer);
+        return writer.write(&source, DRW::AC1015, true) && source.ok ? 0 : 1;
+    }
     if (argc != 2)
         return 2;
     const DRW::Version versions[] = {DRW::AC1015, DRW::AC1018, DRW::AC1021,

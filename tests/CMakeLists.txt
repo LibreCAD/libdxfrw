@@ -400,6 +400,23 @@ libdxfrw_add_test(NAME libdxfrw_dwg_basic_geometry_file_roundtrip
     LABELS "dwg;basic-geometry;generated;independent-output"
     TIMEOUT 60)
 
+option(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY
+    "Check generated basic geometry with ODA File Converter and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
+    find_program(LIBDXFRW_BASIC_GEOMETRY_ODA NAMES ODAFileConverter)
+    if(NOT LIBDXFRW_BASIC_GEOMETRY_ODA OR NOT LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+        message(FATAL_ERROR "Native basic geometry control requires ODAFileConverter and dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_basic_geometry_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_basic_geometry_native.py
+            --writer $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda-converter ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;basic-geometry;native;independent-output"
+        TIMEOUT 300)
+endif()
+
 set(_polyline_width_oracle)
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
     list(APPEND _polyline_width_oracle --oracle-python ${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE})

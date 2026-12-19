@@ -737,6 +737,7 @@ tests/dwg_ac1027_empty_view_ucs_controls_tests.cpp
 tests/dwg_ac1027_maintenance_header_tests.cpp
 tests/dwg_ac1027_material_dictionary_wire_tests.cpp
 tests/dwg_appinfo_profile_tests.cpp
+tests/dwg_basic_geometry_native.py
 tests/dwg_basic_geometry_wire_layout_tests.cpp
 tests/dwg_basic_geometry_witness.cpp
 tests/dwg_basic_geometry_witness.py
