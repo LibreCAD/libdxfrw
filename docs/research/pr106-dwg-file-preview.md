@@ -22,5 +22,16 @@ contiguous raw page with separate RS parity and validates both before output.
 Add `--replay-all` to the command above to compare 16 source/target pairs
 against LibreDWG. Bitmap witnesses cover all six targets and PNG witnesses
 cover AC1027 and AC1032. Synthetic tests cover invalid input, repeated calls,
-and corruption of the raw page, parity and CRC. Native consumer qualification
-remains open.
+and corruption of the raw page, parity and CRC.
+
+ODA File Converter 27.1.0.0 opened and resaved the minimal generated file for all
+six versions with audit disabled. The resaved preview chunks matched byte for
+byte. Before the layer-0 hard-pointer fix, AC1015 and AC1027 failed native
+readback even without a preview. This qualifies the minimal default-layer
+profile only. Native qualification of other graphs and entities remains open.
+
+To repeat the native check, add
+`--oda-converter /path/to/ODAFileConverter` to the witness command above.
+The converter is an optional external dependency. The check uses an isolated
+temporary directory and fails if any version is rejected or changes its
+preview.

@@ -52,6 +52,40 @@ def compare(reader, dwgread, path, expected_hash):
     return [(code, len(data)) for code, data in actual]
 
 
+
+def check_oda_replay(reader, converter, source):
+    """Require ODA to open and resave each version with the same preview bytes."""
+    expected = subprocess.check_output([reader, "--dump", str(source)])
+    if not expected:
+        raise ValueError("source has no preview")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        incoming, outgoing = root / "input", root / "output"
+        incoming.mkdir()
+        outgoing.mkdir()
+        for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
+            command = [reader, "--replay", str(source), str(incoming / (version + ".dwg"))]
+            if version != "AC1015":
+                command.append(version)
+            subprocess.run(command, check=True)
+        subprocess.run([converter, str(incoming), str(outgoing), "ACAD2018", "DWG",
+                        "0", "0", "*.dwg"], check=True, timeout=120,
+                       capture_output=True)
+        failures = []
+        for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
+            output = outgoing / (version + ".dwg")
+            error = outgoing / (version + ".dwg.err")
+            if error.exists() or not output.exists():
+                failures.append(version + " rejected by ODA")
+                continue
+            actual = subprocess.run([reader, "--dump", str(output)], capture_output=True)
+            if actual.returncode or actual.stdout != expected:
+                failures.append(version + " preview changed after ODA resave")
+            else:
+                print(version, "ODA preview matches")
+        if failures:
+            raise ValueError("; ".join(failures))
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
@@ -59,6 +93,7 @@ def main():
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--replay-ac1015", action="store_true")
     parser.add_argument("--replay-all", action="store_true")
+    parser.add_argument("--oda-converter", help="also verify native ODA resave of all six versions")
     args = parser.parse_args()
     for version, digest in HASHES.items():
         chunks = compare(args.reader, args.dwgread, args.directory / (version + ".dwg"), digest)
@@ -83,6 +118,8 @@ def main():
                 if dumps[0] != dumps[1]:
                     raise ValueError(f"{version} to {target} replay differs from source")
                 print(version, "to", target, "replay matches")
+    if args.oda_converter:
+        check_oda_replay(args.reader, args.oda_converter, args.directory / "AC1021.dwg")
 
 
 if __name__ == "__main__":

@@ -507,11 +507,12 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
             xrefBlockHandle.code == DRW::DwgHardPointer)
             xref.code = DRW::DwgHardPointer;
         hb->putHandle(xref);
-        // Synthesized layer 0 in AC1018–AC1024 and AC1032 uses role-5
-        // nulls for absent PLOTSTYLE and MATERIAL pointers.
+        // Synthesized layer 0 needs role-5 nulls for absent hard pointers.
+        // ODA rejects the untyped nulls in AC1015 and AC1027 as malformed.
         const bool typedLayerPointers = typedWriterNulls
-            && (version == DRW::AC1018 || version == DRW::AC1021
-                || version == DRW::AC1024 || version == DRW::AC1032);
+            && (version == DRW::AC1015 || version == DRW::AC1018
+                || version == DRW::AC1021 || version == DRW::AC1024
+                || version == DRW::AC1027 || version == DRW::AC1032);
         if (version > DRW::AC1014) {
             auto plotStyle = makeRefW(plotStyleHandle.ref, DRW::DwgHardPointer);
             if (typedLayerPointers)
