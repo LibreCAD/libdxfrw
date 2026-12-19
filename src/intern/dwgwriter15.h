@@ -144,6 +144,7 @@ public:
     bool writeDwgHandles() override;
     bool writeSecondHeader() override;
     bool finalize() override;
+    bool setFilePreview(std::vector<std::uint8_t> bytes);
     std::size_t compactDeferredPlotSettingsEntryCount() const override {
         return m_deferredPlotSettingsEntries.size();
     }
@@ -319,6 +320,7 @@ public:
     bool writeSection(const DRW_Section& section);
 
 protected:
+    std::vector<std::uint8_t> m_filePreview;
     struct ScopedEntityLinetype {
         explicit ScopedEntityLinetype(DRW_Entity &entity) noexcept;
         ~ScopedEntityLinetype();

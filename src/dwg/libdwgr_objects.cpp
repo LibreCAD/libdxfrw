@@ -1685,6 +1685,50 @@ bool dwgRW::writeRawDwgObject(
     return recordWriteResult(WriteSkipKind::RawObject, written);
 }
 
+bool dwgRW::writeDwgFilePreview(
+    const std::vector<DRW_DwgPreviewChunk>& chunks) try {
+    DwgFrameExceptionScope frameExceptionScope(writer);
+    auto* w = asWriter15(writer);
+    if (!w || version != DRW::AC1015 || chunks.empty() || chunks.size() > 255u)
+        return false;
+    std::uint64_t size = 1u + 9u * chunks.size();
+    bool hasImage = false;
+    for (const auto& chunk : chunks) {
+        if (chunk.code < 1u || chunk.code > 3u
+            || chunk.data.size() > dwgSafety::MaxBufferSize - size)
+            return false;
+        size += chunk.data.size();
+        hasImage = hasImage || ((chunk.code == 2u || chunk.code == 3u)
+                                 && !chunk.data.empty());
+    }
+    if (!hasImage || size > dwgSafety::MaxBufferSize - 36u)
+        return false;
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(static_cast<std::size_t>(size + 36u));
+    const auto put32 = [&bytes](std::uint32_t value) {
+        for (unsigned i = 0; i < 4; ++i)
+            bytes.push_back(static_cast<std::uint8_t>(value >> (8u * i)));
+    };
+    bytes.insert(bytes.end(), std::begin(dwgSentinels::PREVIEW_BEGIN),
+                 std::end(dwgSentinels::PREVIEW_BEGIN));
+    put32(static_cast<std::uint32_t>(size));
+    bytes.push_back(static_cast<std::uint8_t>(chunks.size()));
+    std::uint32_t offset = static_cast<std::uint32_t>(21u + 9u * chunks.size());
+    for (const auto& chunk : chunks) {
+        bytes.push_back(chunk.code);
+        put32(offset); // Relative to the preview sentinel until final placement.
+        put32(static_cast<std::uint32_t>(chunk.data.size()));
+        offset += static_cast<std::uint32_t>(chunk.data.size());
+    }
+    for (const auto& chunk : chunks)
+        bytes.insert(bytes.end(), chunk.data.begin(), chunk.data.end());
+    bytes.insert(bytes.end(), std::begin(dwgSentinels::PREVIEW_END),
+                 std::end(dwgSentinels::PREVIEW_END));
+    return w->setFilePreview(std::move(bytes));
+} catch (...) {
+    return false;
+}
+
 bool dwgRW::writeRawDwgSection(const DRW_RawDwgSection *section) {
     DwgFrameExceptionScope frameExceptionScope(writer);
     if (auto* w = asWriter15(writer); w && w->defaultDwgMaterialGraphActive()) {

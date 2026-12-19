@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "libdwgr.h"
+#include "libdxfrw.h"
 #include "test_scratch.h"
 #include <algorithm>
 #include <array>
@@ -12,6 +13,80 @@
 #include <vector>
 
 namespace {
+class PreviewWriter : public DRW_Interface {
+public:
+    dwgRW* writer = nullptr;
+    std::vector<DRW_DwgPreviewChunk> chunks;
+    bool controls = false;
+    bool expectSupported = true;
+    void writeDwgClasses() override {
+        auto invalid = chunks;
+        invalid.clear();
+        const bool empty = writer->writeDwgFilePreview(invalid);
+        invalid = {{1u, {1u}}};
+        const bool noImage = writer->writeDwgFilePreview(invalid);
+        invalid.assign(256u, {2u, {1u}});
+        const bool tooMany = writer->writeDwgFilePreview(invalid);
+        invalid = {{6u, {1u}}};
+        const bool unknown = writer->writeDwgFilePreview(invalid);
+        const bool accepted = writer->writeDwgFilePreview(chunks);
+        const bool duplicate = writer->writeDwgFilePreview(chunks);
+        controls = !empty && !noImage && !tooMany && !unknown
+            && accepted == expectSupported && !duplicate;
+    }
+    void addHeader(const DRW_Header*) override {}
+    void addLType(const DRW_LType&) override {}
+    void addLayer(const DRW_Layer&) override {}
+    void addDimStyle(const DRW_Dimstyle&) override {}
+    void addVport(const DRW_Vport&) override {}
+    void addTextStyle(const DRW_Textstyle&) override {}
+    void addAppId(const DRW_AppId&) override {}
+    void addBlock(const DRW_Block&) override {}
+    void setBlock(int) override {}
+    void endBlock() override {}
+    void addPoint(const DRW_Point&) override {}
+    void addLine(const DRW_Line&) override {}
+    void addRay(const DRW_Ray&) override {}
+    void addXline(const DRW_Xline&) override {}
+    void addArc(const DRW_Arc&) override {}
+    void addCircle(const DRW_Circle&) override {}
+    void addEllipse(const DRW_Ellipse&) override {}
+    void addLWPolyline(const DRW_LWPolyline&) override {}
+    void addPolyline(const DRW_Polyline&) override {}
+    void addSpline(const DRW_Spline*) override {}
+    void addKnot(const DRW_Entity&) override {}
+    void addInsert(const DRW_Insert&) override {}
+    void addTrace(const DRW_Trace&) override {}
+    void add3dFace(const DRW_3Dface&) override {}
+    void addSolid(const DRW_Solid&) override {}
+    void addMText(const DRW_MText&) override {}
+    void addText(const DRW_Text&) override {}
+    void addDimAlign(const DRW_DimAligned*) override {}
+    void addDimLinear(const DRW_DimLinear*) override {}
+    void addDimRadial(const DRW_DimRadial*) override {}
+    void addDimDiametric(const DRW_DimDiametric*) override {}
+    void addDimAngular(const DRW_DimAngular*) override {}
+    void addDimAngular3P(const DRW_DimAngular3p*) override {}
+    void addDimOrdinate(const DRW_DimOrdinate*) override {}
+    void addLeader(const DRW_Leader*) override {}
+    void addHatch(const DRW_Hatch*) override {}
+    void addViewport(const DRW_Viewport&) override {}
+    void addImage(const DRW_Image*) override {}
+    void linkImage(const DRW_ImageDef*) override {}
+    void addComment(const char*) override {}
+    void writeHeader(DRW_Header&) override {}
+    void writeBlocks() override {}
+    void writeBlockRecords() override {}
+    void writeEntities() override {}
+    void writeLTypes() override {}
+    void writeLayers() override {}
+    void writeTextstyles() override {}
+    void writeVports() override {}
+    void writeDimstyles() override {}
+    void writeObjects() override {}
+    void writeAppId() override {}
+};
+
 using Bytes = std::vector<std::uint8_t>;
 constexpr std::array<std::uint8_t, 16> start{{0x1F, 0x25, 0x6D, 0x07, 0xD4, 0x36, 0x28, 0x28, 0x9D,
                                               0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B}};
@@ -71,6 +146,15 @@ bool dump(const char *path) {
 int main(int argc, char **argv) {
     if (argc == 3 && std::string(argv[1]) == "--dump")
         return dump(argv[2]) ? 0 : 1;
+    if (argc == 4 && std::string(argv[1]) == "--replay") {
+        dwgR source(argv[2]);
+        PreviewWriter adapter;
+        if (!source.getPreview(adapter.chunks))
+            return 1;
+        dwgRW writer(argv[3]);
+        adapter.writer = &writer;
+        return writer.write(&adapter, DRW::AC1015, false) && adapter.controls ? 0 : 1;
+    }
     if (argc != 1)
         return 2;
     std::error_code error;
@@ -136,5 +220,34 @@ int main(int argc, char **argv) {
     }
     if (!write(path, valid) || !reader.getPreview(chunks) || chunks.size() != 2u)
         return 8;
+    const auto expected = chunks;
+    const std::string output = (dir / "written.dwg").string();
+    dwgRW writer(output.c_str());
+    PreviewWriter adapter;
+    adapter.writer = &writer;
+    adapter.chunks = expected;
+    if (!writer.write(&adapter, DRW::AC1015, false) || !adapter.controls)
+        return 9;
+    dwgR result(output.c_str());
+    if (!result.getPreview(chunks) || chunks.size() != expected.size() ||
+        !result.read(&adapter, false))
+        return 10;
+    for (std::size_t i = 0; i < chunks.size(); ++i)
+        if (chunks[i].code != expected[i].code || chunks[i].data != expected[i].data)
+            return 11;
+    for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024,
+                               DRW::AC1027, DRW::AC1032}) {
+        const auto unsupported = (dir / (std::to_string(int(version)) + ".dwg")).string();
+        dwgRW other(unsupported.c_str());
+        PreviewWriter refused;
+        refused.writer = &other;
+        refused.chunks = expected;
+        refused.expectSupported = false;
+        if (!other.write(&refused, version, false) || !refused.controls)
+            return 12;
+        dwgR noPreview(unsupported.c_str());
+        if (noPreview.getPreview())
+            return 13;
+    }
     return 0;
 }

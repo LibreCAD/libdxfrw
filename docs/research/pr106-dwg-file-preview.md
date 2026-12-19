@@ -12,4 +12,9 @@ python3 -B tests/dwg_preview_witness.py \
   --dwgread /path/to/dwgread --directory /path/to/witnesses
 ```
 
-This covers file preview reading and raw delivery. DWG preview output and replay are still unqualified.
+`dwgRW::writeDwgFilePreview` writes R2000 previews during the write callbacks.
+It accepts codes 1, 2 and 3, rebuilds physical offsets, and rejects empty or
+oversized directories and unsupported codes. Repeated calls are refused.
+The test also replays the AC1021/24 bitmap witnesses to AC1015 and compares
+the chunks with LibreDWG. Run the command above with `--replay-ac1015` to
+repeat that check. R2004 and later output, including PNG, remains open.

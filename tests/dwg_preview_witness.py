@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import struct
 import subprocess
+import tempfile
 
 HASHES = {
     "AC1021": "70b5efec9a3c230a9892e810154a760fe72311b1e730fb582f22950135da770a",
@@ -17,21 +18,28 @@ HASHES = {
 
 def compare(reader, dwgread, path, expected_hash):
     source = path.read_bytes()
-    if hashlib.sha256(source).hexdigest() != expected_hash:
+    if expected_hash and hashlib.sha256(source).hexdigest() != expected_hash:
         raise ValueError(f"unexpected witness hash: {path}")
     position = struct.unpack_from("<I", source, 13)[0]
     oracle = subprocess.run([dwgread, "-O", "JSON", str(path)], check=True,
                             capture_output=True, text=True)
     chain = bytes.fromhex(json.loads(oracle.stdout)["THUMBNAILIMAGE"]["chain"])
-    if len(chain) != 20 + struct.unpack_from("<I", chain)[0] or chain[-16:] != bytes.fromhex(
-            "E0DA92F82BC9D7D762A835C062BBEFD4"):
+    length = struct.unpack_from("<I", chain)[0]
+    end = bytes.fromhex("E0DA92F82BC9D7D762A835C062BBEFD4")
+    if source[:6] == b"AC1015":
+        valid_chain = (len(chain) == 4 + length
+                       and source[position + 20 + length:position + 36 + length] == end)
+    else:
+        valid_chain = len(chain) == 20 + length and chain[-16:] == end
+    if not valid_chain:
         raise ValueError("unexpected LibreDWG preview chain length")
     count = chain[4]
     expected = []
     for index in range(count):
         code, start, size = struct.unpack_from("<BII", chain, 5 + 9 * index)
         relative = start - (position + 16)
-        if relative < 0 or relative + size > len(chain) - 16:
+        payload_end = len(chain) if source[:6] == b"AC1015" else len(chain) - 16
+        if relative < 0 or relative + size > payload_end:
             raise ValueError("LibreDWG preview directory exceeds chain")
         expected.append((code, chain[relative:relative + size]))
     native = subprocess.check_output([reader, "--dump", str(path)], text=True)
@@ -49,10 +57,21 @@ def main():
     parser.add_argument("--reader", required=True)
     parser.add_argument("--dwgread", required=True)
     parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--replay-ac1015", action="store_true")
     args = parser.parse_args()
     for version, digest in HASHES.items():
         chunks = compare(args.reader, args.dwgread, args.directory / (version + ".dwg"), digest)
         print(version, chunks)
+        if args.replay_ac1015 and version in ("AC1021", "AC1024"):
+            source = args.directory / (version + ".dwg")
+            with tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "replay.dwg"
+                subprocess.run([args.reader, "--replay", str(source), str(output)], check=True)
+                compare(args.reader, args.dwgread, output, None)
+                dumps = [subprocess.check_output([args.reader, "--dump", str(p)])
+                         for p in (source, output)]
+                if dumps[0] != dumps[1]:
+                    raise ValueError("AC1015 replay differs from source")
 
 
 if __name__ == "__main__":

@@ -897,6 +897,10 @@ public:
     bool writeRawDwgObject(DRW_UnsupportedObject *object,
                            const DRW_ModelerGeometry *typedModeler);
     bool writeRawDwgSection(const DRW_RawDwgSection *section);
+    /// Supply an R2000 file preview during the DWG write callbacks. Chunks
+    /// with codes 1, 2 and 3 retain their order and bytes. Physical offsets
+    /// are rebuilt. Returns false for invalid data or a second call.
+    bool writeDwgFilePreview(const std::vector<DRW_DwgPreviewChunk>& chunks);
     bool registerSectionObjectClass(DRW_Section *object);
     bool writeSection(const DRW_Section *section);
     bool registerTvDevicePropertiesObjectClass(DRW_TvDeviceProperties *object);

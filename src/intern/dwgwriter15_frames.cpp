@@ -2397,6 +2397,15 @@ bool dwgWriter15::writeSecondHeader() {
     return true;
 }
 
+bool dwgWriter15::setFilePreview(std::vector<std::uint8_t> bytes) {
+    // Other containers require their own physical page placement and seeker.
+    if (m_version != DRW::AC1015 || !m_filePreview.empty() || bytes.empty()
+        || defaultDwgMaterialGraphActive())
+        return false;
+    m_filePreview = std::move(bytes);
+    return true;
+}
+
 bool dwgWriter15::finalize() {
     if (m_legacyModelChainActive
         && (m_legacyModelChainConflict || !m_blockControlEmitted
@@ -2404,6 +2413,25 @@ bool dwgWriter15::finalize() {
         return false;
     if (objectWriteFailed())
         return false;
+
+    if (!m_filePreview.empty()) {
+        if (m_buf.size() > UINT32_MAX
+            || m_filePreview.size() > UINT32_MAX - m_buf.size())
+            return false;
+        const auto start = static_cast<std::uint32_t>(m_buf.size());
+        m_buf.putBytes(m_filePreview.data(), m_filePreview.size());
+        m_buf.patchRawLong32(13u, start);
+        const unsigned count = m_filePreview[20];
+        for (unsigned i = 0; i < count; ++i) {
+            const std::size_t field = 22u + 9u * i;
+            std::uint32_t relative = 0;
+            for (unsigned j = 0; j < 4; ++j)
+                relative |= std::uint32_t(m_filePreview[field + j]) << (8u * j);
+            m_buf.patchRawLong32(start + field, start + relative);
+        }
+        if (!m_buf.isGood())
+            return false;
+    }
 
     // Patch each section record in the file-header locator table.
     // Each record is 9 bytes: RC recno @ +0, RL address @ +1, RL size @ +5.
