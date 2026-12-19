@@ -53,8 +53,8 @@ PATH. `dwgread` must also be available.
 
 The five AC1018–AC1032 files cover all nine basic entity types and both
 default and nondefault values. AC1015 uses the explicit legacy chain
-provider for LINE, CIRCLE and ARC with nonconsecutive handles. The native
-resave preserves all three entities and their tested fields.
+provider for the same nine types with nonconsecutive handles. The native
+resave preserves all 18 entities and their tested fields.
 
 Unplanned AC1015 output remains unqualified. In a separate native probe,
 single-entity files were rejected with a dictionary-to-entity cast error.

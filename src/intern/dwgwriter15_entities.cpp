@@ -32,6 +32,22 @@ bool isCompoundEntityChild(const DRW_Entity& entity) {
         || dynamic_cast<const DRW_Vertex*>(&entity) != nullptr;
 }
 
+// The same mapping validates both a plan's type and its concrete callback.
+bool isLegacyBasicEntity(DRW::ETYPE type, const DRW_Entity* entity = nullptr) {
+    switch (type) {
+    case DRW::E3DFACE: return entity == nullptr || typeid(*entity) == typeid(DRW_3Dface);
+    case DRW::ARC: return entity == nullptr || typeid(*entity) == typeid(DRW_Arc);
+    case DRW::CIRCLE: return entity == nullptr || typeid(*entity) == typeid(DRW_Circle);
+    case DRW::ELLIPSE: return entity == nullptr || typeid(*entity) == typeid(DRW_Ellipse);
+    case DRW::LINE: return entity == nullptr || typeid(*entity) == typeid(DRW_Line);
+    case DRW::POINT: return entity == nullptr || typeid(*entity) == typeid(DRW_Point);
+    case DRW::RAY: return entity == nullptr || typeid(*entity) == typeid(DRW_Ray);
+    case DRW::SOLID: return entity == nullptr || typeid(*entity) == typeid(DRW_Solid);
+    case DRW::XLINE: return entity == nullptr || typeid(*entity) == typeid(DRW_Xline);
+    default: return false;
+    }
+}
+
 std::uint16_t underlayDefinitionClassNum(
     const DRW_UnderlayDefinition& definition) {
     switch (definition.kind) {
@@ -47,6 +63,10 @@ std::uint16_t underlayDefinitionClassNum(
 }
 
 } // namespace
+
+bool dwgWriter15::isLegacyBasicEntityType(DRW::ETYPE type) noexcept {
+    return isLegacyBasicEntity(type);
+}
 
 // GEODATA (AcDbGeoData, custom class 506) - class registration required.
 // Standard preamble + DRW_GeoData::encodeDwg sandwich. Encoder writes its own
@@ -1945,10 +1965,7 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
             const std::size_t index = m_modelSpaceEntityHandles.size();
             const PendingUserBlock* contentBlock = m_legacyBlockContent.empty()
                 ? nullptr : findUserBlock(m_legacyEmptyBlock.blockRecordHandle);
-            const bool supportedConcreteType =
-                (ent->eType == DRW::LINE && typeid(*ent) == typeid(DRW_Line))
-                || (ent->eType == DRW::CIRCLE && typeid(*ent) == typeid(DRW_Circle))
-                || (ent->eType == DRW::ARC && typeid(*ent) == typeid(DRW_Arc))
+            const bool supportedConcreteType = isLegacyBasicEntity(ent->eType, ent)
                 || (ent->eType == DRW::POLYLINE && typeid(*ent) == typeid(DRW_Polyline)
                     && m_legacyPolylineWriting && legacyPolylinePlan(ent->handle) != nullptr)
                 || (ent->eType == DRW::INSERT && typeid(*ent) == typeid(DRW_Insert)

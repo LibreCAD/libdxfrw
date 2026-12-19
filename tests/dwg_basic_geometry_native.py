@@ -29,13 +29,7 @@ def main():
             path = outgoing / (version + ".dwg")
             if not path.is_file() or path.with_suffix(".dwg.err").exists():
                 raise ValueError(f"ODA rejected {version}")
-            if version == "AC1015":
-                # Only LINE, CIRCLE and ARC have an explicitly planned legacy
-                # model-space chain in this profile.
-                counts = {kind: int(kind in "LCA") for kind in COUNTS}
-                expected = {kind: EXPECTED[kind][:counts[kind]] for kind in COUNTS}
-            else:
-                counts, expected = COUNTS, EXPECTED
+            counts, expected = COUNTS, EXPECTED
             compare(libredwg_geometry(args.dwgread, path), expected,
                     version + " ODA resave", counts)
             print(version, "ODA geometry matches")

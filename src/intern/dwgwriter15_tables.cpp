@@ -567,9 +567,8 @@ bool dwgWriter15::stageLegacyModelChain(
                 || entry.handle == std::numeric_limits<std::uint32_t>::max()
                 || m_handles.isUnavailable(entry.handle)
                 || !seen.insert(entry.handle).second
-                || (entry.type != DRW::LINE && entry.type != DRW::CIRCLE
-                    && entry.type != DRW::ARC && entry.type != DRW::POLYLINE
-                    && entry.type != DRW::INSERT))
+                || (!isLegacyBasicEntityType(entry.type)
+                    && entry.type != DRW::POLYLINE && entry.type != DRW::INSERT))
                 return false;
             if (entry.type == DRW::POLYLINE) polylineParents.insert(entry.handle);
             if (entry.type == DRW::INSERT) insertParents.insert(entry.handle);

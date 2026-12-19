@@ -135,7 +135,7 @@ enum class Mode { Normal, WrongType, WrongOrder, WrongHandle, Missing, Extra,
                   LateGroupAlias, DictionaryAlias, DefaultDictionaryAlias,
                   XrecordOwnerAlias, ImageDefOwnerAlias, IgnoredBlock,
                   IgnoredRawObject, IgnoredRawSection, GroupMember, EmptyPlan, DuplicatePlan,
-                  UnsupportedPlan, ZeroPlan, NoHandlePlan, ReservedPlan };
+                  UnsupportedPlan, ZeroPlan, NoHandlePlan, ReservedPlan, SpoofedBasic };
 
 struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
                  DRW_DwgDefaultPlotStyleProvider {
@@ -149,6 +149,7 @@ struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
         if (mode==Mode::ZeroPlan) plan[1].handle=0;
         if (mode==Mode::NoHandlePlan) plan[1].handle=DRW::NoHandle;
         if (mode==Mode::ReservedPlan) plan[1].handle=0x12u;
+        if (mode==Mode::SpoofedBasic) plan[0].type=DRW::ELLIPSE;
         return plan;
     }
     void writeDwgClasses() override {
@@ -203,6 +204,9 @@ struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
         auto writeArc=[&] { record(output.writeArc(&arc)); };
         if (mode==Mode::WrongOrder) { writeCircle(); writeLine(); writeArc(); return; }
         if (mode==Mode::WrongType) { circle.handle=handles[0]; writeCircle(); return; }
+        if (mode==Mode::SpoofedBasic) {
+            line.eType=DRW::ELLIPSE; writeLine(); return;
+        }
         if (mode==Mode::Polyline) { DRW_Polyline p; p.handle=handles[0]; record(output.writePolyline(&p)); return; }
         if (mode==Mode::Insert) { DRW_Insert i; i.handle=handles[0]; record(output.writeInsert(&i)); return; }
         if (mode==Mode::IgnoredBadPolyline) {
@@ -339,7 +343,8 @@ int main(int argc,char**argv) {
          Mode::LateGroupAlias,Mode::DictionaryAlias,Mode::DefaultDictionaryAlias,
          Mode::XrecordOwnerAlias,Mode::ImageDefOwnerAlias,Mode::IgnoredBlock,
          Mode::IgnoredRawObject,Mode::IgnoredRawSection,Mode::EmptyPlan,
-         Mode::DuplicatePlan,Mode::UnsupportedPlan,Mode::ZeroPlan,Mode::NoHandlePlan,Mode::ReservedPlan}) {
+         Mode::DuplicatePlan,Mode::UnsupportedPlan,Mode::ZeroPlan,Mode::NoHandlePlan,
+         Mode::ReservedPlan,Mode::SpoofedBasic}) {
         {std::ofstream f(path,std::ios::binary);f<<"prior destination";}
         adapter.mode=mode;adapter.rejectedAlias=false;
         if(output.write(&adapter,DRW::AC1015,true)) {std::cerr<<"accepted bad mode="<<int(mode)<<"\n";return 1;}

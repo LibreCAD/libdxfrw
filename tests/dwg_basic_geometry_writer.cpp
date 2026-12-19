@@ -6,12 +6,19 @@
 #include <string>
 
 namespace {
-struct GeometrySource final : LC3CompatCheck {
+struct GeometrySource : LC3CompatCheck {
     explicit GeometrySource(dwgRW& output) : writer(output) {}
 
     void writeHeader(DRW_Header& header) override { header.vars.clear(); }
 
     void writeEntities() override {
+        std::uint32_t nextHandle = 0x100u;
+        const auto assign = [&](DRW_Entity& entity) {
+            if (explicitLegacy) {
+                entity.handle = nextHandle;
+                nextHandle += 0x100u;
+            }
+        };
         for (bool defaults : {false, true}) {
             DRW_Line line;
             line.basePoint = defaults ? DRW_Coord{-1, -2, 0} : DRW_Coord{1, 2, 3};
@@ -63,6 +70,15 @@ struct GeometrySource final : LC3CompatCheck {
             face.thirdPoint = solid.thirdPoint;
             face.fourPoint = solid.fourPoint;
             face.invisibleflag = defaults ? 0 : 5;
+            assign(ellipse);
+            assign(ray);
+            assign(xline);
+            assign(solid);
+            assign(face);
+            assign(line);
+            assign(point);
+            assign(circle);
+            assign(arc);
             ok = writer.writeEllipse(&ellipse) && writer.writeRay(&ray)
                 && writer.writeXline(&xline) && writer.writeSolid(&solid)
                 && writer.write3dface(&face) && ok;
@@ -73,46 +89,29 @@ struct GeometrySource final : LC3CompatCheck {
 
     dwgRW& writer;
     bool ok = true;
+    bool explicitLegacy = false;
 };
 
 // The explicit R2000 chain fixes both boundary links before each frame is
 // emitted. Use nonconsecutive handles to exercise the actual link roles.
-struct LegacyGeometrySource final : LC3CompatCheck, DRW_DwgLegacyModelChainProvider {
-    explicit LegacyGeometrySource(dwgRW& output) : writer(output) {}
+struct LegacyGeometrySource final : GeometrySource, DRW_DwgLegacyModelChainProvider {
+    explicit LegacyGeometrySource(dwgRW& output) : GeometrySource(output) {
+        explicitLegacy = true;
+    }
 
     std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const override {
-        return {{0x100, DRW::LINE}, {0x300, DRW::CIRCLE}, {0x500, DRW::ARC}};
+        const DRW::ETYPE types[] = {DRW::ELLIPSE, DRW::RAY, DRW::XLINE, DRW::SOLID,
+            DRW::E3DFACE, DRW::LINE, DRW::POINT, DRW::CIRCLE, DRW::ARC};
+        std::vector<DRW_DwgLegacyModelChainEntry> plan;
+        std::uint32_t handle = 0x100u;
+        for (int repeat = 0; repeat < 2; ++repeat) {
+            for (auto type : types) {
+                plan.push_back({handle, type});
+                handle += 0x100u;
+            }
+        }
+        return plan;
     }
-
-    void writeHeader(DRW_Header& header) override { header.vars.clear(); }
-
-    void writeEntities() override {
-        DRW_Line line;
-        line.handle = 0x100;
-        line.basePoint = {1, 2, 3};
-        line.secPoint = {4, 5, 6};
-        line.thickness = 0.5;
-        line.extPoint = {0, 1, 0};
-        DRW_Circle circle;
-        circle.handle = 0x300;
-        circle.basePoint = {21, 22, 23};
-        circle.radious = 4.5;
-        circle.thickness = 1.25;
-        circle.extPoint = {0, 1, 0};
-        DRW_Arc arc;
-        arc.handle = 0x500;
-        arc.basePoint = {31, 32, 33};
-        arc.radious = 5.5;
-        arc.thickness = 1.5;
-        arc.extPoint = {1, 0, 0};
-        arc.staangle = 0.375;
-        arc.endangle = 2.25;
-        ok = writer.writeLine(&line) && writer.writeCircle(&circle)
-            && writer.writeArc(&arc);
-    }
-
-    dwgRW& writer;
-    bool ok = false;
 };
 }
 
