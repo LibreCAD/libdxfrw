@@ -155,6 +155,7 @@ dist_noinst_HEADERS = \
     intern/dwgreader_preamble.h \
     intern/dwgwriter15_preamble.h \
     dwg/libdwgr_preamble.h \
+    objects/drw_object_parse_failure.h \
     objects/drw_dwg_output_streams.h \
     objects/drw_objects_detail.h \
     objects/drw_objects_constraint_detail.h \

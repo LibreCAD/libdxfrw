@@ -581,6 +581,7 @@ src/libdxfrw.h
 src/libdxfrw_private_part.h
 src/main_doc.h
 src/objects/drw_dwg_output_streams.h
+src/objects/drw_object_parse_failure.h
 src/objects/drw_objects_associative.cpp
 src/objects/drw_objects_block.cpp
 src/objects/drw_objects_constraint.cpp
