@@ -69,6 +69,7 @@ libdxfrw_la_SOURCES = \
     objects/drw_objects_support.cpp \
     objects/drw_objects_table_style.cpp \
     objects/drw_objects_view.cpp \
+    dwg/dwg_summary_info.cpp \
     dwg/libdwgr_read.cpp \
     dwg/libdwgr_write.cpp \
     dwg/libdwgr_entity_forwarders.cpp \
@@ -134,6 +135,7 @@ library_include_HEADERS = \
     drw_header.h \
     drw_interface.h \
     drw_dxf_capabilities.h \
+    drw_summary_info.h \
     drw_objects.h \
     drw_objects_part_1.h \
     drw_objects_part_2.h \

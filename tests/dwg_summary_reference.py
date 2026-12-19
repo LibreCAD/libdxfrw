@@ -32,8 +32,9 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         native_inputs, native_outputs = root / "native-input", root / "native-output"
-        native_inputs.mkdir()
-        native_outputs.mkdir()
+        edited_inputs, edited_outputs = root / "edited-input", root / "edited-output"
+        for directory in (native_inputs, native_outputs, edited_inputs, edited_outputs):
+            directory.mkdir()
         for version in ("AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             generated = native_inputs / (version + ".dwg")
             subprocess.run([args.probe, "--generate", version, str(generated)],
@@ -57,7 +58,17 @@ def main():
                                check=True, timeout=60)
                 if summary(args.dwgread, source) != summary(args.dwgread, replay):
                     raise ValueError(f"{version}: SummaryInfo changed on replay")
-            print(version, "SummaryInfo matches")
+                edited = root / (version + f"-typed-{index}.dwg")
+                subprocess.run([args.probe, "--typed-edit", str(source), str(edited)],
+                               check=True, timeout=60)
+                expected = summary(args.dwgread, source)
+                expected["TITLE"] = "Café" if version == "AC1018" else "Café 🗺"
+                expected.setdefault("props", []).append({"tag": "Edited", "value": "Åsa"})
+                if summary(args.dwgread, edited) != expected:
+                    raise ValueError(f"{version}: typed edit changed unrelated fields")
+                if index == 0:
+                    (edited_inputs / (version + ".dwg")).write_bytes(edited.read_bytes())
+            print(version, "SummaryInfo and typed edit match")
         if args.oda_converter:
             subprocess.run([args.oda_converter, str(native_inputs), str(native_outputs),
                             "ACAD2018", "DWG", "0", "0", "*.dwg"], check=True, timeout=180,
@@ -70,6 +81,16 @@ def main():
                         or observed.get("props") != [{"tag": "Project", "value": "Example"}]):
                     raise ValueError(f"{source.name}: SummaryInfo changed after ODA resave")
                 print(source.stem, "ODA SummaryInfo matches")
+            subprocess.run([args.oda_converter, str(edited_inputs), str(edited_outputs),
+                            "ACAD2018", "DWG", "0", "0", "*.dwg"], check=True, timeout=180,
+                           capture_output=True)
+            for source in edited_inputs.glob("*.dwg"):
+                observed = summary(args.dwgread, edited_outputs / source.name)
+                title = "Café" if source.stem == "AC1018" else "Café 🗺"
+                if (observed.get("TITLE") != title
+                        or observed.get("props", [])[-1:] != [{"tag": "Edited", "value": "Åsa"}]):
+                    raise ValueError(f"{source.name}: typed edit changed after ODA resave")
+                print(source.stem, "ODA typed edit matches")
 
 
 if __name__ == "__main__":

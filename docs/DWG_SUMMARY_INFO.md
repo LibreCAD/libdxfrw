@@ -10,14 +10,21 @@ Pass the section to `dwgRW::writeRawDwgSection` during `writeObjects` to replay
 it in the same DWG version. The writer checks the known field lengths and
 required footer, rejects encrypted or mismatched versions and duplicate
 sections, and records the physical summary address. The bytes remain opaque
-to the public API. Typed editing and cross-version conversion are unsupported.
+to the raw API. The optional `drw_summary_info.h` helpers decode and edit
+UTF-8 fields, ordered property pairs, time words, footer words and trailing
+bytes. Pass the drawing's exact code page for AC1018. Unavailable mappings,
+invalid text and unrepresentable edits are refused. A decoded model cannot be
+re-encoded under a different DWG version. Raw replay remains the choice when
+byte identity is required.
 
 ODA specification 5.4.1 chapter 13 describes eight strings, three 8-byte time
 fields, a count of property pairs and two 32-bit footer fields. The test
 compares generated files in five versions with LibreDWG and checks four
 hash-pinned source files in AC1021, AC1024, AC1027 and AC1032. Optional ODA
 conversion to AC1032 checks the title, author, hyperlink base and property
-values. This evidence covers the section, not full drawing graph preservation.
+values. Typed edits include non-ASCII text and are compared with LibreDWG
+and ODA in all five versions. The evidence covers the section, not full drawing
+graph preservation.
 
 Run the focused tests with CTest. To enable the external witness and native
 checks, configure with the paths below. The witness directory must contain

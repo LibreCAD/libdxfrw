@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "libdwgr.h"
+#include "drw_summary_info.h"
 #include "libdxfrw.h"
 #include "test_scratch.h"
 #include <cstdint>
@@ -133,6 +134,78 @@ bool writeSummary(const std::string& path, DRW_RawDwgSection section) {
     return writer.write(&adapter, adapter.section.m_version, false)
         && adapter.accepted && adapter.controls;
 }
+bool typedControls() {
+    for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024,
+                               DRW::AC1027, DRW::AC1032}) {
+        DRW_DwgSummaryInfo input;
+        input.version = version;
+        input.codePage = "ANSI_1252";
+        input.title = u8"Café";
+        input.author = version == DRW::AC1018 ? u8"Åsa" : u8"Åsa 🗺";
+        input.properties = {{"same", "one"}, {"same", "two"}};
+        input.created = {123, 456};
+        input.footer = {{7, 8}};
+        input.trailing = {0x12, 0x34};
+        DRW_RawDwgSection raw;
+        DRW_DwgSummaryInfo result;
+        if (!DRW_encodeDwgSummaryInfo(input, raw)
+            || !DRW_decodeDwgSummaryInfo(raw, input.codePage, result)
+            || result.title != input.title || result.author != input.author
+            || result.properties != input.properties
+            || result.created.days != 123 || result.created.milliseconds != 456
+            || result.footer != input.footer || result.trailing != input.trailing)
+            return false;
+        const auto before = raw.m_data;
+        result.version = version == DRW::AC1018 ? DRW::AC1021 : DRW::AC1018;
+        if (DRW_encodeDwgSummaryInfo(result, raw) || raw.m_data != before) return false;
+        result.version = version;
+        for (std::size_t n = 0; n < before.size() - input.trailing.size(); ++n) {
+            auto truncated = raw;
+            truncated.m_data.resize(n);
+            result.title = "sentinel";
+            if (DRW_decodeDwgSummaryInfo(truncated, input.codePage, result)
+                || result.title != "sentinel") return false;
+        }
+        auto encrypted = raw;
+        encrypted.m_encrypted = 1;
+        if (DRW_decodeDwgSummaryInfo(encrypted, input.codePage, result)) return false;
+        if (version >= DRW::AC1021) {
+            auto malformed = raw;
+            malformed.m_data[0] = 2;
+            malformed.m_data[1] = 0;
+            malformed.m_data[2] = 0;
+            malformed.m_data[3] = 0xd8;
+            malformed.m_data[4] = 0;
+            malformed.m_data[5] = 0;
+            if (DRW_decodeDwgSummaryInfo(malformed, input.codePage, result)) return false;
+        }
+        auto oversized = input;
+        oversized.title.assign(65535, 'x');
+        if (DRW_encodeDwgSummaryInfo(oversized, raw) || raw.m_data != before) return false;
+        oversized = input;
+        oversized.properties.resize(65536);
+        if (DRW_encodeDwgSummaryInfo(oversized, raw) || raw.m_data != before) return false;
+        input.title = std::string(1, '\0');
+        if (DRW_encodeDwgSummaryInfo(input, raw) || raw.m_data != before) return false;
+        input.title = std::string("\xc0\x80", 2);
+        if (DRW_encodeDwgSummaryInfo(input, raw) || raw.m_data != before) return false;
+        if (version == DRW::AC1018) {
+            input.title = u8"🗺";
+            if (DRW_encodeDwgSummaryInfo(input, raw) || raw.m_data != before) return false;
+            if (DRW_decodeDwgSummaryInfo(raw, "unknown", result)) return false;
+        }
+    }
+    return true;
+}
+bool typedEdit(const std::string& source, const std::string& destination) {
+    DRW_RawDwgSection raw, encoded;
+    DRW_DwgSummaryInfo info;
+    if (!readSummary(source, raw)
+        || !DRW_decodeDwgSummaryInfo(raw, "ANSI_1252", info)) return false;
+    info.title = info.version == DRW::AC1018 ? u8"Café" : u8"Café 🗺";
+    info.properties.emplace_back("Edited", u8"Åsa");
+    return DRW_encodeDwgSummaryInfo(info, encoded) && writeSummary(destination, encoded);
+}
 bool checksumRetry(const std::string& path) {
     std::fstream file(path, std::ios::in | std::ios::out | std::ios::binary);
     unsigned char addressBytes[4]{};
@@ -164,6 +237,8 @@ bool checksumRetry(const std::string& path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string(argv[1]) == "--typed-edit")
+        return typedEdit(argv[2], argv[3]) ? 0 : 1;
     if (argc == 4 && std::string(argv[1]) == "--replay") {
         DRW_RawDwgSection section;
         return readSummary(argv[2], section) && writeSummary(argv[3], section) ? 0 : 1;
@@ -176,6 +251,7 @@ int main(int argc, char** argv) {
         return version != DRW::UNKNOWNV && writeSummary(argv[3], summary(version)) ? 0 : 1;
     }
     if (argc != 1) return 2;
+    if (!typedControls()) return 7;
     std::error_code error;
     const auto dir = libdxfrw_test::reserveTestScratch(std::filesystem::temp_directory_path(), "dwg-summary", error);
     if (error || dir.empty()) return 3;
