@@ -2398,11 +2398,31 @@ bool dwgWriter15::writeSecondHeader() {
 }
 
 bool dwgWriter15::setFilePreview(std::vector<std::uint8_t> bytes) {
-    // Other containers require their own physical page placement and seeker.
-    if (m_version != DRW::AC1015 || !m_filePreview.empty() || bytes.empty()
+    if (!m_filePreview.empty() || bytes.empty()
+        || (m_version >= DRW::AC1018 && bytes.size() > dwgSafety::MaxPageCap - 1023u)
+        || (m_version == DRW::AC1021 && bytes.size() > dwgSafety::MaxPageCap - 2047u)
         || defaultDwgMaterialGraphActive())
         return false;
     m_filePreview = std::move(bytes);
+    return true;
+}
+
+bool dwgWriter15::placeFilePreview(std::vector<std::uint8_t>& bytes,
+                                     std::uint64_t address) {
+    if (bytes.size() < 21u || address > UINT32_MAX || bytes.size() > UINT32_MAX - address)
+        return false;
+    const unsigned count = bytes[20];
+    if (21u + 9u * count > bytes.size())
+        return false;
+    for (unsigned i = 0; i < count; ++i) {
+        const std::size_t field = 22u + 9u * i;
+        std::uint32_t relative = 0;
+        for (unsigned j = 0; j < 4; ++j)
+            relative |= std::uint32_t(bytes[field + j]) << (8u * j);
+        const auto absolute = static_cast<std::uint32_t>(address + relative);
+        for (unsigned j = 0; j < 4; ++j)
+            bytes[field + j] = static_cast<std::uint8_t>(absolute >> (8u * j));
+    }
     return true;
 }
 
@@ -2419,16 +2439,10 @@ bool dwgWriter15::finalize() {
             || m_filePreview.size() > UINT32_MAX - m_buf.size())
             return false;
         const auto start = static_cast<std::uint32_t>(m_buf.size());
+        if (!placeFilePreview(m_filePreview, start))
+            return false;
         m_buf.putBytes(m_filePreview.data(), m_filePreview.size());
         m_buf.patchRawLong32(13u, start);
-        const unsigned count = m_filePreview[20];
-        for (unsigned i = 0; i < count; ++i) {
-            const std::size_t field = 22u + 9u * i;
-            std::uint32_t relative = 0;
-            for (unsigned j = 0; j < 4; ++j)
-                relative |= std::uint32_t(m_filePreview[field + j]) << (8u * j);
-            m_buf.patchRawLong32(start + field, start + relative);
-        }
         if (!m_buf.isGood())
             return false;
     }

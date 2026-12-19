@@ -421,6 +421,35 @@ ValidationResult validateR2007DataPage(const R2007Section& section,
                            blockCountNumerator))
         return fail(ValidationCategory::Topology);
     const std::uint64_t blockCount = blockCountNumerator / 251;
+    if (section.name == "AcDb:Preview" && section.encoding == 1) {
+        // The preview stores contiguous data followed by parity, so its file
+        // offsets remain physical even when the payload spans RS blocks.
+        if (sectionPage.compressedSize != sectionPage.uncompressedSize
+            || alignedCompressedSize > physicalPage.bytes.size()
+            || blockCount > (physicalPage.bytes.size() - alignedCompressedSize) / 4u
+            || blockCount > UINT32_MAX / 255u)
+            return fail(ValidationCategory::Topology);
+        try {
+            std::vector<std::uint8_t> data(static_cast<std::size_t>(blockCount * 251u), 0u);
+            std::vector<std::uint8_t> encoded(static_cast<std::size_t>(blockCount * 255u));
+            std::copy_n(physicalPage.bytes.begin(), static_cast<std::size_t>(alignedCompressedSize), data.begin());
+            if (!dwgRSCodec::encode251(data.data(), encoded.data(), static_cast<std::uint32_t>(blockCount)))
+                return fail(ValidationCategory::ReedSolomon);
+            for (std::size_t i = 0; i < blockCount; ++i)
+                if (!std::equal(encoded.begin() + i * 255u + 251u,
+                                encoded.begin() + i * 255u + 255u,
+                                physicalPage.bytes.begin() + alignedCompressedSize + i * 4u))
+                    return fail(ValidationCategory::ReedSolomon);
+            const auto size = static_cast<std::size_t>(sectionPage.compressedSize);
+            if (dwgUtil::checksum21(0, data.data(), size) != sectionPage.checksum
+                || dwgUtil::crc64Mirrored(dwgUtil::updateSeed1(kR2007CrcSeed, size),
+                                         data.data(), size) != sectionPage.crc)
+                return fail(ValidationCategory::Checksum);
+        } catch (...) {
+            return fail(ValidationCategory::Topology);
+        }
+        return ok();
+    }
     std::uint64_t encodedSize = 0;
     std::uint64_t decodedSize = 0;
     if (blockCount == 0
@@ -1072,6 +1101,16 @@ ValidationResult validateR2007(const R2007Snapshot& snapshot) {
                     return fail(ValidationCategory::Topology);
                 expectedPhysicalSize &= ~static_cast<std::uint64_t>(
                     kR2007PageAlignment - 1);
+                if (section.name == "AcDb:Preview" && section.encoding == 1) {
+                    std::uint64_t blocks = 0;
+                    if (!dwgSafety::add(section.maxSize, 250u, blocks)
+                        || !dwgSafety::multiply(blocks / 251u, 4u, blocks)
+                        || !dwgSafety::add(section.maxSize, blocks, expectedPhysicalSize)
+                        || !dwgSafety::add(expectedPhysicalSize, kR2007PageAlignment - 1,
+                                           expectedPhysicalSize))
+                        return fail(ValidationCategory::Topology);
+                    expectedPhysicalSize &= ~static_cast<std::uint64_t>(kR2007PageAlignment - 1);
+                }
                 if (sectionPage.compressedSize > physicalPage.bytes.size()
                     || sectionPage.uncompressedSize > sectionPage.pageSize
                     || expectedPhysicalSize != physicalPage.bytes.size())

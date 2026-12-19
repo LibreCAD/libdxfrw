@@ -272,6 +272,8 @@ static std::vector<std::uint8_t> buildDataPage(std::uint64_t pageAddr,
     return pg;
 }
 
+
+
 // Build the decompressed content of the Section Page Map.
 // Each entry: std::int32_t id (RL) + std::uint32_t size (RL).  All IDs are positive
 // (no gap pages needed for a fresh write).
@@ -809,6 +811,13 @@ bool dwgWriter18::finalize() {
         || !appendDataSection("AcDb:Handles", rawPtr + hdlOff, hdlSz))
         return false;
 
+    if (!m_filePreview.empty()) {
+        const auto size = static_cast<std::uint32_t>(m_filePreview.size());
+        const auto capacity = (size + 1023u) & ~1023u;
+        if (!appendDataSection("AcDb:Preview", m_filePreview.data(), size, capacity))
+            return false;
+    }
+
     for (const DRW_RawDwgSection& section : m_rawDwgSections) {
         if (section.m_data.size() > std::numeric_limits<std::uint32_t>::max()
             || (section.m_encoding != 1 && section.m_encoding != 2
@@ -891,7 +900,18 @@ bool dwgWriter18::finalize() {
                       < drw_detail::sectionOrderRank(rhs.name, kR2004StreamOrder);
               });
 
+    std::uint32_t previewAddress = 0;
     for (DataSectionDesc& section : streamSections) {
+        if (section.name == "AcDb:Preview") {
+            if (nextAddr > UINT32_MAX - 32u || !placeFilePreview(section.data, nextAddr + 32u))
+                return false;
+            previewAddress = static_cast<std::uint32_t>(nextAddr + 32u);
+            auto descriptor = std::find_if(sectionDescs.begin(), sectionDescs.end(),
+                [&section](const DataSectionDesc& s) { return s.sectionId == section.sectionId; });
+            if (descriptor == sectionDescs.end())
+                return false;
+            descriptor->data = section.data;
+        }
         std::uint64_t pageCountNumerator = 0;
         if (!dwgSafety::add(section.dataSize,
                             static_cast<std::uint64_t>(section.maxPageSize) - 1,
@@ -1001,6 +1021,8 @@ bool dwgWriter18::finalize() {
                                    lastPageEndAddr, lastPageEndAddr,
                                    static_cast<std::uint32_t>(pageSizes.size()),  // total pages (incl SPM)
                                    fileHeaderVersion(), fileCodePageId());
+    for (unsigned i = 0; i < 4; ++i)
+        fileHdr[13u + i] = static_cast<std::uint8_t>(previewAddress >> (8u * i));
     R2004LayoutReceipt receipt;
     receipt.version = m_version;
     receipt.dataStart = kBase;

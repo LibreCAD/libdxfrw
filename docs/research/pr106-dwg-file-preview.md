@@ -12,9 +12,15 @@ python3 -B tests/dwg_preview_witness.py \
   --dwgread /path/to/dwgread --directory /path/to/witnesses
 ```
 
-`dwgRW::writeDwgFilePreview` writes R2000 previews during the write callbacks.
-It accepts codes 1, 2 and 3, rebuilds physical offsets, and rejects empty or
-oversized directories and unsupported codes. Repeated calls are refused.
-The test also replays the AC1021/24 bitmap witnesses to AC1015 and compares
-the chunks with LibreDWG. Run the command above with `--replay-ac1015` to
-repeat that check. R2004 and later output, including PNG, remains open.
+`dwgRW::writeDwgFilePreview` supplies a file preview during the write callbacks
+for AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032. It rebuilds physical
+offsets and accepts codes 1, 2 and 3, plus code 6 for AC1027 and later.
+Empty, oversized and unsupported directories and repeated calls are refused.
+Modern previews are limited to one bounded section page. AC1021 uses a
+contiguous raw page with separate RS parity and validates both before output.
+
+Add `--replay-all` to the command above to compare 16 source/target pairs
+against LibreDWG. Bitmap witnesses cover all six targets and PNG witnesses
+cover AC1027 and AC1032. Synthetic tests cover invalid input, repeated calls,
+and corruption of the raw page, parity and CRC. Native consumer qualification
+remains open.

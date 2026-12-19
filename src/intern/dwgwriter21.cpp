@@ -391,6 +391,28 @@ bool encodeDataPage(const std::uint8_t* data, std::size_t size,
     }
 }
 
+// Encoding 1 stores the data contiguously, followed by the RS parity. The
+// preview needs this form because its directory uses physical file offsets.
+bool encodePreviewPage(const std::uint8_t* data, std::size_t size,
+                       std::size_t capacity, std::vector<std::uint8_t>& page) {
+    const std::size_t aligned = (size + 7u) & ~std::size_t(7u);
+    const std::size_t blocks = (aligned + 250u) / 251u;
+    const std::size_t capacityBlocks = (capacity + 250u) / 251u;
+    if (!blocks || size > capacity || blocks > UINT32_MAX / 255u)
+        return false;
+    std::vector<std::uint8_t> padded(blocks * 251u, 0u), encoded(blocks * 255u);
+    std::copy_n(data, size, padded.begin());
+    if (!dwgRSCodec::encode251(padded.data(), encoded.data(),
+                               static_cast<std::uint32_t>(blocks)))
+        return false;
+    page.assign((capacity + 4u * capacityBlocks + 31u) & ~std::size_t(31u), 0u);
+    std::copy_n(padded.begin(), aligned, page.begin());
+    for (std::size_t i = 0; i < blocks; ++i)
+        std::copy_n(encoded.begin() + i * 255u + 251u, 4u,
+                    page.begin() + aligned + 4u * i);
+    return true;
+}
+
 void appendLiteralBlock(std::vector<std::uint8_t>& compressed,
                         const std::uint8_t* data, std::size_t size) {
     if (data == nullptr || size == 0 || size > 32)
@@ -1167,7 +1189,8 @@ bool dwgWriter21::finalize() {
                 section.maxSize, static_cast<std::uint64_t>(size) - start));
             // AcDb:AppInfo is the uncompressed encoding-1 metadata profile
             // specified in ODA 5.2. Other sections retain normal compression.
-            const auto compressed = std::strcmp(name, "AcDb:AppInfo") == 0
+            const bool preview = std::strcmp(name, "AcDb:Preview") == 0;
+            const auto compressed = (std::strcmp(name, "AcDb:AppInfo") == 0 || preview)
                 ? std::vector<std::uint8_t>{}
                 : compressDataPage(data + start, chunk);
             const bool isCompressed = !compressed.empty();
@@ -1182,8 +1205,10 @@ bool dwgWriter21::finalize() {
             // Stored pages still use the R2007 RS(255,251) physical envelope;
             // only the section-map cSize/uSize equality distinguishes them
             // from LZ-compressed pages.
-            if (!encodeDataPage(pageData, pageDataSize, section.encoding,
-                                physical.bytes))
+            if (!(preview ? encodePreviewPage(pageData, pageDataSize,
+                                               section.maxSize, physical.bytes)
+                          : encodeDataPage(pageData, pageDataSize, section.encoding,
+                                           physical.bytes)))
                 return false;
             const std::uint64_t pageCrc = dwgUtil::crc64Mirrored(
                 dwgUtil::updateSeed1(0, pageDataSize), pageData, pageDataSize);
@@ -1214,6 +1239,15 @@ bool dwgWriter21::finalize() {
         || !appendSection("AcDb:AcDbObjects", raw.data() + objectsOffset,
                           objectsSize, 4, 0, 0))
         return false;
+
+    if (!m_filePreview.empty()) {
+        const auto size = static_cast<std::uint32_t>(m_filePreview.size());
+        // Leave a full alignment unit after the payload so the raw preview
+        // page cannot be mistaken for an RS-interleaved page of equal size.
+        const auto capacity = ((size + 1023u) & ~1023u) + 1024u;
+        if (!appendSection("AcDb:Preview", m_filePreview.data(), size, 1, 0, capacity))
+            return false;
+    }
 
     for (const DRW_RawDwgSection& section : m_rawDwgSections) {
         if (section.m_data.size() > std::numeric_limits<std::uint32_t>::max())
@@ -1255,6 +1289,47 @@ bool dwgWriter21::finalize() {
     sortSections(streamSections, kR2007StreamOrder);
     if (!reorderPhysicalPagesForStream(streamSections, dataPages))
         return false;
+
+    std::uint32_t previewAddress = 0;
+    if (!m_filePreview.empty()) {
+        auto section = std::find_if(sections.begin(), sections.end(),
+            [](const Section& s) { return s.name == "AcDb:Preview"; });
+        auto stream = std::find_if(streamSections.begin(), streamSections.end(),
+            [](const Section& s) { return s.name == "AcDb:Preview"; });
+        if (section == sections.end() || stream == streamSections.end()
+            || section->pages.size() != 1u)
+            return false;
+        auto& info = section->pages.front();
+        // The two page maps precede the data stream. Their encoded sizes
+        // depend only on the number of pages, not their contents.
+        std::uint64_t mapSize = 0;
+        if (!dwgSafety::multiply(dataPages.size() + 4u, 16u, mapSize)
+            || mapSize > std::numeric_limits<std::size_t>::max())
+            return false;
+        R2007SystemPage mapShape;
+        if (!encodeSystemPage(std::vector<std::uint8_t>(
+                static_cast<std::size_t>(mapSize), 0u), mapShape))
+            return false;
+        std::uint64_t address = kR2007DataStart + 2u * mapShape.bytes.size();
+        auto page = dataPages.begin();
+        for (; page != dataPages.end() && page->id != info.pageId; ++page)
+            if (!dwgSafety::add(address, page->bytes.size(), address))
+                return false;
+        auto preview = m_filePreview;
+        if (page == dataPages.end() || address > UINT32_MAX
+            || !placeFilePreview(preview, address))
+            return false;
+        std::vector<std::uint8_t> encoded;
+        if (!encodePreviewPage(preview.data(), preview.size(), section->maxSize, encoded)
+            || encoded.size() != page->bytes.size())
+            return false;
+        page->bytes = std::move(encoded);
+        info.checksum = dwgUtil::checksum21(0, preview.data(), preview.size());
+        info.crc = dwgUtil::crc64Mirrored(
+            dwgUtil::updateSeed1(0, preview.size()), preview.data(), preview.size());
+        stream->pages.front() = info;
+        previewAddress = static_cast<std::uint32_t>(address);
+    }
 
     const auto sectionMapData = buildSectionMap(sections);
     if (sectionMapData.empty())
@@ -1329,6 +1404,8 @@ bool dwgWriter21::finalize() {
     std::vector<std::uint8_t> metadata(kR2007FileHeaderOffset, 0);
     std::memcpy(metadata.data(), "AC1021", 6);
     metadata[0x0C] = 3;
+    for (unsigned i = 0; i < 4; ++i)
+        metadata[0x0d + i] = static_cast<std::uint8_t>(previewAddress >> (8u * i));
     metadata[0x11] = 0x21;
     metadata[0x12] = 0xFF;
     // ODA 5.2: little-endian offset of the R2007 file header page.

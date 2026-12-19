@@ -18,7 +18,6 @@ public:
     dwgRW* writer = nullptr;
     std::vector<DRW_DwgPreviewChunk> chunks;
     bool controls = false;
-    bool expectSupported = true;
     void writeDwgClasses() override {
         auto invalid = chunks;
         invalid.clear();
@@ -27,12 +26,12 @@ public:
         const bool noImage = writer->writeDwgFilePreview(invalid);
         invalid.assign(256u, {2u, {1u}});
         const bool tooMany = writer->writeDwgFilePreview(invalid);
-        invalid = {{6u, {1u}}};
+        invalid = {{7u, {1u}}};
         const bool unknown = writer->writeDwgFilePreview(invalid);
         const bool accepted = writer->writeDwgFilePreview(chunks);
         const bool duplicate = writer->writeDwgFilePreview(chunks);
         controls = !empty && !noImage && !tooMany && !unknown
-            && accepted == expectSupported && !duplicate;
+            && accepted && !duplicate;
     }
     void addHeader(const DRW_Header*) override {}
     void addLType(const DRW_LType&) override {}
@@ -146,14 +145,24 @@ bool dump(const char *path) {
 int main(int argc, char **argv) {
     if (argc == 3 && std::string(argv[1]) == "--dump")
         return dump(argv[2]) ? 0 : 1;
-    if (argc == 4 && std::string(argv[1]) == "--replay") {
+    if ((argc == 4 || argc == 5) && std::string(argv[1]) == "--replay") {
         dwgR source(argv[2]);
         PreviewWriter adapter;
         if (!source.getPreview(adapter.chunks))
             return 1;
         dwgRW writer(argv[3]);
         adapter.writer = &writer;
-        return writer.write(&adapter, DRW::AC1015, false) && adapter.controls ? 0 : 1;
+        DRW::Version version = DRW::AC1015;
+        if (argc == 5) {
+            const std::string name(argv[4]);
+            if (name == "AC1018") version = DRW::AC1018;
+            else if (name == "AC1021") version = DRW::AC1021;
+            else if (name == "AC1024") version = DRW::AC1024;
+            else if (name == "AC1027") version = DRW::AC1027;
+            else if (name == "AC1032") version = DRW::AC1032;
+            else return 1;
+        }
+        return writer.write(&adapter, version, false) && adapter.controls ? 0 : 1;
     }
     if (argc != 1)
         return 2;
@@ -237,17 +246,26 @@ int main(int argc, char **argv) {
             return 11;
     for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024,
                                DRW::AC1027, DRW::AC1032}) {
-        const auto unsupported = (dir / (std::to_string(int(version)) + ".dwg")).string();
-        dwgRW other(unsupported.c_str());
-        PreviewWriter refused;
-        refused.writer = &other;
-        refused.chunks = expected;
-        refused.expectSupported = false;
-        if (!other.write(&refused, version, false) || !refused.controls)
+        const auto output = (dir / (std::to_string(int(version)) + ".dwg")).string();
+        dwgRW other(output.c_str());
+        PreviewWriter adapter;
+        adapter.writer = &other;
+        adapter.chunks = expected;
+        if (version >= DRW::AC1027) adapter.chunks.back().code = 6u;
+        const bool written = other.write(&adapter, version, false);
+        if (!written || !adapter.controls) {
+            std::cerr << "preview write failed version=" << int(version)
+                      << " written=" << written << " controls=" << adapter.controls << '\n';
             return 12;
-        dwgR noPreview(unsupported.c_str());
-        if (noPreview.getPreview())
+        }
+        dwgR replay(output.c_str());
+        if (!replay.getPreview(chunks) || chunks.size() != adapter.chunks.size()
+            || !replay.read(&adapter, false))
             return 13;
+        for (std::size_t i = 0; i < chunks.size(); ++i)
+            if (chunks[i].code != adapter.chunks[i].code
+                || chunks[i].data != adapter.chunks[i].data)
+                return 14;
     }
     return 0;
 }

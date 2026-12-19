@@ -1689,19 +1689,23 @@ bool dwgRW::writeDwgFilePreview(
     const std::vector<DRW_DwgPreviewChunk>& chunks) try {
     DwgFrameExceptionScope frameExceptionScope(writer);
     auto* w = asWriter15(writer);
-    if (!w || version != DRW::AC1015 || chunks.empty() || chunks.size() > 255u)
+    if (!w || chunks.empty() || chunks.size() > 255u)
         return false;
+    const std::uint64_t limit = version < DRW::AC1018 ? dwgSafety::MaxBufferSize
+        : dwgSafety::MaxPageCap - (version == DRW::AC1021 ? 2047u : 1023u);
     std::uint64_t size = 1u + 9u * chunks.size();
     bool hasImage = false;
     for (const auto& chunk : chunks) {
-        if (chunk.code < 1u || chunk.code > 3u
-            || chunk.data.size() > dwgSafety::MaxBufferSize - size)
+        if ((chunk.code < 1u || chunk.code > 3u)
+            && !(chunk.code == 6u && version >= DRW::AC1027))
+            return false;
+        if (chunk.data.size() > limit - size)
             return false;
         size += chunk.data.size();
-        hasImage = hasImage || ((chunk.code == 2u || chunk.code == 3u)
+        hasImage = hasImage || ((chunk.code == 2u || chunk.code == 3u || chunk.code == 6u)
                                  && !chunk.data.empty());
     }
-    if (!hasImage || size > dwgSafety::MaxBufferSize - 36u)
+    if (!hasImage || size > limit - 36u)
         return false;
     std::vector<std::uint8_t> bytes;
     bytes.reserve(static_cast<std::size_t>(size + 36u));

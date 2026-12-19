@@ -1,6 +1,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -12,10 +13,47 @@
 #include <vector>
 #ifdef DWG_LAYOUT_VALIDATION_TESTS
 #include "intern/dwgwriterlayoutvalidation.h"
+#include "intern/dwgutil.h"
 #endif
 
 namespace {
 #ifdef DWG_LAYOUT_VALIDATION_TESTS
+bool previewPageControls() {
+    using namespace dwgWriterLayoutValidation;
+    R2007Section section;
+    section.name = "AcDb:Preview";
+    section.encoding = 1;
+    section.maxSize = 2048;
+    R2007SectionPage info;
+    info.pageSize = section.maxSize;
+    info.compressedSize = info.uncompressedSize = 603;
+    const std::size_t aligned = (info.compressedSize + 7u) & ~std::size_t(7u);
+    const std::size_t blocks = (aligned + 250u) / 251u;
+    std::vector<std::uint8_t> data(blocks * 251u, 0u), encoded(blocks * 255u);
+    for (std::size_t i = 0; i < info.compressedSize; ++i)
+        data[i] = static_cast<std::uint8_t>(i);
+    if (!dwgRSCodec::encode251(data.data(), encoded.data(), static_cast<std::uint32_t>(blocks)))
+        return false;
+    R2007Page physical;
+    physical.bytes.assign(2112u, 0u);
+    std::copy_n(data.begin(), aligned, physical.bytes.begin());
+    for (std::size_t i = 0; i < blocks; ++i)
+        std::copy_n(encoded.begin() + i * 255u + 251u, 4u,
+                    physical.bytes.begin() + aligned + i * 4u);
+    info.checksum = dwgUtil::checksum21(0, data.data(), info.compressedSize);
+    info.crc = dwgUtil::crc64Mirrored(dwgUtil::updateSeed1(0, info.compressedSize),
+                                      data.data(), info.compressedSize);
+    if (!validateR2007DataPageForTest(section, info, physical)) return false;
+    physical.bytes[aligned] ^= 1u;
+    if (validateR2007DataPageForTest(section, info, physical)) return false;
+    physical.bytes[aligned] ^= 1u;
+    physical.bytes[12] ^= 1u;
+    if (validateR2007DataPageForTest(section, info, physical)) return false;
+    physical.bytes[12] ^= 1u;
+    info.crc ^= 1u;
+    return !validateR2007DataPageForTest(section, info, physical);
+}
+
 std::uint32_t crc32(const std::uint8_t* p, std::size_t n);
 int mutation = 0;
 void corrupt(dwgWriterLayoutValidation::Snapshot& snapshot) {
@@ -109,6 +147,9 @@ bool verify(const std::vector<std::uint8_t>& bytes) {
 }
 
 int main(int argc, char** argv) {
+#ifdef DWG_LAYOUT_VALIDATION_TESTS
+    if (!previewPageControls()) return 1;
+#endif
     const bool keep = argc == 3 && std::string(argv[1]) == "--keep";
     if (argc != 1 && !keep) return 2;
     auto root = keep ? std::filesystem::path(argv[2]) : std::filesystem::temp_directory_path() /

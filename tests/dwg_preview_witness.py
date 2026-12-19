@@ -58,20 +58,31 @@ def main():
     parser.add_argument("--dwgread", required=True)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--replay-ac1015", action="store_true")
+    parser.add_argument("--replay-all", action="store_true")
     args = parser.parse_args()
     for version, digest in HASHES.items():
         chunks = compare(args.reader, args.dwgread, args.directory / (version + ".dwg"), digest)
         print(version, chunks)
+        targets = []
         if args.replay_ac1015 and version in ("AC1021", "AC1024"):
+            targets.append("AC1015")
+        if args.replay_all:
+            targets.extend(("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032")
+                           if version in ("AC1021", "AC1024") else ("AC1027", "AC1032"))
+        for target in dict.fromkeys(targets):
             source = args.directory / (version + ".dwg")
             with tempfile.TemporaryDirectory() as directory:
                 output = Path(directory) / "replay.dwg"
-                subprocess.run([args.reader, "--replay", str(source), str(output)], check=True)
+                command = [args.reader, "--replay", str(source), str(output)]
+                if target != "AC1015":
+                    command.append(target)
+                subprocess.run(command, check=True)
                 compare(args.reader, args.dwgread, output, None)
                 dumps = [subprocess.check_output([args.reader, "--dump", str(p)])
                          for p in (source, output)]
                 if dumps[0] != dumps[1]:
-                    raise ValueError("AC1015 replay differs from source")
+                    raise ValueError(f"{version} to {target} replay differs from source")
+                print(version, "to", target, "replay matches")
 
 
 if __name__ == "__main__":

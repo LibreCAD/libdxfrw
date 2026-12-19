@@ -321,6 +321,7 @@ public:
 
 protected:
     std::vector<std::uint8_t> m_filePreview;
+    static bool placeFilePreview(std::vector<std::uint8_t>& bytes, std::uint64_t address);
     struct ScopedEntityLinetype {
         explicit ScopedEntityLinetype(DRW_Entity &entity) noexcept;
         ~ScopedEntityLinetype();
