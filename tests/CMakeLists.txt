@@ -1234,6 +1234,34 @@ libdxfrw_add_test(NAME libdxfrw_dwg_preview
     COMMAND libdxfrw_dwg_preview_tests
     LABELS "fast;dwg;preview;transaction" TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_summary_section_tests dwg_summary_section_tests.cpp)
+target_compile_features(libdxfrw_dwg_summary_section_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_summary_section_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_summary_section_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_summary_section_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_summary_section
+    COMMAND libdxfrw_dwg_summary_section_tests
+    LABELS "fast;dwg;summary;transaction" TIMEOUT 30)
+
+set(LIBDXFRW_SUMMARY_WITNESS_DIR "" CACHE PATH "Optional pinned SummaryInfo DWG witnesses")
+set(LIBDXFRW_SUMMARY_ODA "" CACHE FILEPATH "Optional ODA converter for SummaryInfo qualification")
+find_package(Python3 COMPONENTS Interpreter QUIET)
+find_program(LIBDXFRW_DWGREAD_EXECUTABLE NAMES dwgread)
+if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
+    set(_summary_witness)
+    if(LIBDXFRW_SUMMARY_WITNESS_DIR)
+        list(APPEND _summary_witness --directory ${LIBDXFRW_SUMMARY_WITNESS_DIR})
+    endif()
+    if(LIBDXFRW_SUMMARY_ODA)
+        list(APPEND _summary_witness --oda-converter ${LIBDXFRW_SUMMARY_ODA})
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_summary_libredwg
+        COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/dwg_summary_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_summary_section_tests>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} ${_summary_witness}
+        LABELS "dwg;fast;summary;external" TIMEOUT 120)
+endif()
+
 add_executable(libdxfrw_dxf_thumbnail_section_tests dxf_thumbnail_section_tests.cpp)
 target_compile_features(libdxfrw_dxf_thumbnail_section_tests PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dxf_thumbnail_section_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})

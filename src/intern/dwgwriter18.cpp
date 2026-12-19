@@ -80,6 +80,35 @@ static void patchRL(std::vector<std::uint8_t>& v, size_t offset, std::uint32_t x
     v[offset+3] = static_cast<std::uint8_t>(x >> 24);
 }
 
+// SummaryInfo contains version-bound strings and dates, without object handles.
+// Check the complete known prefix before allowing an opaque same-version replay.
+static bool validSummaryInfo(const DRW_RawDwgSection& section) {
+    const auto& bytes = section.m_data;
+    std::size_t cursor = 0;
+    const std::size_t width = section.m_version >= DRW::AC1021 ? 2u : 1u;
+    const auto readShort = [&](std::size_t& value) {
+        if (bytes.size() - cursor < 2u) return false;
+        value = bytes[cursor] | (std::size_t(bytes[cursor + 1u]) << 8u);
+        cursor += 2u;
+        return true;
+    };
+    const auto skipText = [&]() {
+        std::size_t length = 0;
+        if (!readShort(length) || length > (bytes.size() - cursor) / width)
+            return false;
+        cursor += length * width;
+        return true;
+    };
+    for (unsigned i = 0; i < 8u; ++i) if (!skipText()) return false;
+    if (bytes.size() - cursor < 24u) return false;
+    cursor += 24u;
+    std::size_t properties = 0;
+    if (!readShort(properties)) return false;
+    for (std::size_t i = 0; i < properties; ++i)
+        if (!skipText() || !skipText()) return false;
+    return bytes.size() - cursor >= 8u;
+}
+
 using DataSectionDesc = dwgWriterLayoutValidation::R2004Section;
 using R2004PhysicalPageReceipt =
     dwgWriterLayoutValidation::R2004PhysicalPage;
@@ -540,10 +569,11 @@ bool dwgWriter18::objectBaseOffset(std::uint32_t& offset) const {
 bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
     if (defaultDwgMaterialGraphActive()) { latchDefaultDwgMaterialConflict(); return false; }
     // Data-section payloads are encoded for their source DWG version. There
-    // is no typed converter for either opaque section, so accepting a
+    // is no typed converter for these opaque sections, so accepting a
     // mismatched (or unknown) source version would create invalid replay.
     const bool supportedName = section.m_name == "AcDb:AcDsPrototype_1b"
-        || section.m_name == "AcDb:VBAProject";
+        || section.m_name == "AcDb:VBAProject"
+        || section.m_name == "AcDb:SummaryInfo";
     const bool standardName = drw_detail::sectionOrderRank(
         section.m_name, kR2004SectionMapOrder) < kR2004SectionMapOrder.size();
     const bool opaqueName = !section.m_name.empty() && !standardName;
@@ -551,8 +581,10 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
         && m_version >= DRW::AC1027;
     const bool vbaAllowed = section.m_name == "AcDb:VBAProject"
         && m_version >= DRW::AC1018;
+    const bool summaryAllowed = section.m_name == "AcDb:SummaryInfo"
+        && m_version >= DRW::AC1018 && validSummaryInfo(section);
     if ((!supportedName && !opaqueName) || section.m_version != m_version
-        || (!opaqueName && !prototypeAllowed && !vbaAllowed)
+        || (!opaqueName && !prototypeAllowed && !vbaAllowed && !summaryAllowed)
         || (m_version < DRW::AC1021 && section.m_name.size() > 63))
         return false;
     if ((section.m_encoding != 1 && section.m_encoding != 2
@@ -900,8 +932,13 @@ bool dwgWriter18::finalize() {
                       < drw_detail::sectionOrderRank(rhs.name, kR2004StreamOrder);
               });
 
-    std::uint32_t previewAddress = 0;
+    std::uint32_t previewAddress = 0, summaryAddress = 0;
     for (DataSectionDesc& section : streamSections) {
+        if (section.name == "AcDb:SummaryInfo") {
+            if (nextAddr > UINT32_MAX - 32u)
+                return false;
+            summaryAddress = static_cast<std::uint32_t>(nextAddr + 32u);
+        }
         if (section.name == "AcDb:Preview") {
             if (nextAddr > UINT32_MAX - 32u || !placeFilePreview(section.data, nextAddr + 32u))
                 return false;
@@ -1021,8 +1058,10 @@ bool dwgWriter18::finalize() {
                                    lastPageEndAddr, lastPageEndAddr,
                                    static_cast<std::uint32_t>(pageSizes.size()),  // total pages (incl SPM)
                                    fileHeaderVersion(), fileCodePageId());
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < 4; ++i) {
         fileHdr[13u + i] = static_cast<std::uint8_t>(previewAddress >> (8u * i));
+        fileHdr[32u + i] = static_cast<std::uint8_t>(summaryAddress >> (8u * i));
+    }
     R2004LayoutReceipt receipt;
     receipt.version = m_version;
     receipt.dataStart = kBase;

@@ -75,6 +75,7 @@ protected:
                       std::int32_t sectionDescriptorId = -1);
     bool parseDataPage(const dwgSectionInfo &si, std::uint8_t *dData);
     bool captureRawDwgDataSections();
+    bool readRawDwgSummaryInfo(DRW_RawDwgSection& section) override;
     /// Decode the R2007 global page map. Signed negative IDs denote physical
     /// gaps and advance the address without becoming resolvable page entries.
     static bool parseSectionPageMap(

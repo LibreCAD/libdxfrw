@@ -100,6 +100,7 @@ protected:
     std::uint64_t uncompSize{0};
 
     bool captureRawDwgDataSections();
+    bool readRawDwgSummaryInfo(DRW_RawDwgSection& section) override;
     bool parseSysPage(
         std::uint8_t *decompSec, std::uint32_t decompSize,
         DwgIntegrityPhase phase = DwgIntegrityPhase::PageMap,

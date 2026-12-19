@@ -915,6 +915,9 @@ public:
     /// Return directory entries in source order, including the header entry.
     /// On failure the caller's vector is unchanged.
     bool getPreview(std::vector<DRW_DwgPreviewChunk>& chunks);
+    /// Read the unencrypted, version-bound SummaryInfo section without reading
+    /// the object graph. The destination remains unchanged on failure.
+    bool getRawDwgSummaryInfo(DRW_RawDwgSection& section);
     DRW::Version getVersion() const {return version;}
 
     /// Return whether the active target writer can encode the modern
@@ -1239,6 +1242,9 @@ public:
     bool getPreview() { return implementation.getPreview(); }
     bool getPreview(std::vector<DRW_DwgPreviewChunk>& chunks) {
         return implementation.getPreview(chunks);
+    }
+    bool getRawDwgSummaryInfo(DRW_RawDwgSection& section) {
+        return implementation.getRawDwgSummaryInfo(section);
     }
     DRW::Version getVersion() const { return implementation.getVersion(); }
     DRW::error getError() const { return implementation.getError(); }

@@ -847,6 +847,8 @@ tests/dwg_sort_ents_table_count_security_tests.cpp
 tests/dwg_sortents_oracle_dump.cpp
 tests/dwg_sortents_reference.py
 tests/dwg_spatial_filter_point_count_security_tests.cpp
+tests/dwg_summary_reference.py
+tests/dwg_summary_section_tests.cpp
 tests/dwg_table_candidate_binding_tests.cpp
 tests/dwg_table_child_xrecord_ac1018_candidate_tests.cpp
 tests/dwg_table_entity_reader_lease_tests.cpp

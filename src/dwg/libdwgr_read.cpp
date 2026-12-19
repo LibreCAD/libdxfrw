@@ -553,6 +553,29 @@ bool dwgRW::getPreview(std::vector<DRW_DwgPreviewChunk>& chunks) {
     return getPreviewImpl(&chunks);
 }
 
+bool dwgRW::getRawDwgSummaryInfo(DRW_RawDwgSection& section) {
+    WholeOperationScope operation(*this);
+    if (!operation.admitted()) return false;
+    beginOperationDiagnostic(DRW::OperationKind::Read);
+    error = DRW::BAD_NONE;
+    std::ifstream filestr;
+    if (!openFile(&filestr)) return false;
+    bool ok = false;
+    try {
+        DRW_RawDwgSection staged;
+        ok = reader->readMetaData() && reader->readFileHeader()
+            && reader->readRawDwgSummaryInfo(staged);
+        if (ok) section = std::move(staged);
+    } catch (...) {
+        ok = false;
+    }
+    if (!ok && error == DRW::BAD_NONE) error = DRW::BAD_READ_FILE_HEADER;
+    if (error != DRW::BAD_NONE) recordOperationDiagnosticForError(error);
+    filestr.close();
+    reader.reset();
+    return ok;
+}
+
 bool dwgRW::getPreviewImpl(std::vector<DRW_DwgPreviewChunk>* chunks) {
     WholeOperationScope operation(*this);
     if (!operation.admitted())

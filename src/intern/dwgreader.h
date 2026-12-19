@@ -725,6 +725,7 @@ protected:
 
   [[nodiscard]] virtual bool readMetaData() = 0;
   [[nodiscard]] bool readPreview(std::vector<DRW_DwgPreviewChunk>* output = nullptr);
+  [[nodiscard]] virtual bool readRawDwgSummaryInfo(DRW_RawDwgSection&) { return false; }
   [[nodiscard]] virtual bool readFileHeader() = 0;
   [[nodiscard]] virtual bool readDwgHeader(DRW_Header &hdr) = 0;
   [[nodiscard]] virtual bool readDwgTemplate(DRW_Header&) { return true; }

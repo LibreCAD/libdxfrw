@@ -1406,6 +1406,26 @@ bool dwgWriter21::finalize() {
     metadata[0x0C] = 3;
     for (unsigned i = 0; i < 4; ++i)
         metadata[0x0d + i] = static_cast<std::uint8_t>(previewAddress >> (8u * i));
+    const auto summarySection = std::find_if(
+        sections.cbegin(), sections.cend(), [](const Section& section) {
+            return section.name == "AcDb:SummaryInfo";
+        });
+    if (summarySection != sections.cend()) {
+        if (summarySection->pages.empty() || summarySection->pages.front().startOffset != 0u)
+            return false;
+        const auto pageId = summarySection->pages.front().pageId;
+        std::uint64_t address = kR2007DataStart;
+        bool found = false;
+        for (const Page& page : pages) {
+            if (page.id == pageId) { found = true; break; }
+            if (!dwgSafety::add(address, page.bytes.size(), address))
+                return false;
+        }
+        if (!found || address > std::numeric_limits<std::uint32_t>::max())
+            return false;
+        for (unsigned i = 0; i < 4u; ++i)
+            metadata[0x20u + i] = static_cast<std::uint8_t>(address >> (8u * i));
+    }
     metadata[0x11] = 0x21;
     metadata[0x12] = 0xFF;
     // ODA 5.2: little-endian offset of the R2007 file header page.

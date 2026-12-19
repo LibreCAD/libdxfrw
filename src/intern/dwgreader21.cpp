@@ -1960,6 +1960,26 @@ bool dwgReader21::readDwgTables(DRW_Header& hdr) {
     return true;
 }
 
+bool dwgReader21::readRawDwgSummaryInfo(DRW_RawDwgSection& output) {
+    const auto it = sections.find(secEnum::SUMARYINFO);
+    if (it == sections.end() || it->second.Id < 0)
+        return false;
+    const auto& info = it->second;
+    if (info.encrypted != 0 || info.size == 0 || info.size > dwgSafety::MaxBufferSize
+        || info.size > static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
+        return false;
+    DRW_RawDwgSection section;
+    section.m_name = "AcDb:SummaryInfo";
+    section.m_version = version;
+    section.m_encoding = info.compressed;
+    section.m_maxSize = info.maxSize;
+    if (!DRW::resize(section.m_data, static_cast<int>(info.size))
+        || !parseDataPage(info, section.m_data.data()))
+        return false;
+    output = std::move(section);
+    return true;
+}
+
 bool dwgReader21::captureRawDwgDataSections() {
     std::vector<DRW_RawDwgSection> stagedRawSections;
     std::vector<DRW_DataStorageSection> stagedDataStorageSections;
@@ -2025,6 +2045,17 @@ bool dwgReader21::captureRawDwgDataSections() {
             || captureSection(it->second, fallbackName, parseDataStorage);
     };
 
+    const auto summary = sections.find(secEnum::SUMARYINFO);
+    if (summary != sections.end() && summary->second.Id >= 0
+        && summary->second.encrypted == 0 && summary->second.size != 0) {
+        DRW_RawDwgSection section;
+        // SummaryInfo is optional metadata and has no object-graph links.
+        // A damaged section must not prevent reading otherwise valid entities.
+        if (readRawDwgSummaryInfo(section))
+            stagedRawSections.push_back(std::move(section));
+        else
+            DRW_DBG("Warning: unable to capture optional SummaryInfo section\n");
+    }
     if (!capture(secEnum::PROTOTYPE, "AcDb:AcDsPrototype_1b", true))
         return false;
     if (!capture(secEnum::VBAPROY, "AcDb:VBAProject", false))

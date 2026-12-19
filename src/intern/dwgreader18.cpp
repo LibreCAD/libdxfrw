@@ -502,6 +502,14 @@ bool dwgReader18::parseDataPage(const dwgSectionInfo& si,
         DRW_DBG("\n      header checksum= "); DRW_DBGH(bufHdr.getRawLong32());
         DRW_DBG("\n      data checksum= "); DRW_DBGH(bufHdr.getRawLong32()); DRW_DBG("\n");
 
+        // Observed stored SummaryInfo pages declare the physical size,
+        // including the 32-byte header, as uSize. The payload is cSize bytes.
+        // Keep the original header intact for checksum validation below.
+        if (si.name == "AcDb:SummaryInfo" && si.compressed == 1
+            && pi.size >= 32u && pi.uSize == pi.size
+            && pi.cSize == pi.size - 32u && pi.cSize == si.maxSize)
+            pi.uSize = pi.cSize;
+
         //get compressed data
         std::uint64_t payloadOffset = 0;
         if (!dwgSafety::add(pi.address, 32, payloadOffset)
@@ -1771,6 +1779,28 @@ bool dwgReader18::readDwgTables(DRW_Header& hdr) {
     return true;
 }
 
+bool dwgReader18::readRawDwgSummaryInfo(DRW_RawDwgSection& output) {
+    const auto it = sections.find(secEnum::SUMARYINFO);
+    if (it == sections.end() || it->second.Id < 0)
+        return false;
+    const auto& info = it->second;
+    if (info.encrypted != 0 || info.size == 0 || info.size > dwgSafety::MaxBufferSize
+        || info.size > static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
+        return false;
+    std::unique_ptr<std::uint8_t[]> data;
+    std::uint64_t size = 0;
+    if (!parseDataPage(info, data, size) || !data || info.size > size)
+        return false;
+    DRW_RawDwgSection section;
+    section.m_name = "AcDb:SummaryInfo";
+    section.m_version = version;
+    section.m_encoding = info.compressed;
+    section.m_maxSize = info.maxSize;
+    section.m_data.assign(data.get(), data.get() + static_cast<std::size_t>(info.size));
+    output = std::move(section);
+    return true;
+}
+
 bool dwgReader18::captureRawDwgDataSections() {
     std::vector<DRW_RawDwgSection> stagedRawSections;
     std::vector<DRW_DataStorageSection> stagedDataStorageSections;
@@ -1882,6 +1912,17 @@ bool dwgReader18::captureRawDwgDataSections() {
             || captureSection(it->second, fallbackName, parseDataStorage);
     };
 
+    const auto summary = sections.find(secEnum::SUMARYINFO);
+    if (summary != sections.end() && summary->second.Id >= 0
+        && summary->second.encrypted == 0 && summary->second.size != 0) {
+        DRW_RawDwgSection section;
+        // SummaryInfo is optional metadata and has no object-graph links.
+        // A damaged section must not prevent reading otherwise valid entities.
+        if (readRawDwgSummaryInfo(section))
+            stagedRawSections.push_back(std::move(section));
+        else
+            DRW_DBG("Warning: unable to capture optional SummaryInfo section\n");
+    }
     if (!capture(secEnum::PROTOTYPE, "AcDb:AcDsPrototype_1b", true))
         return false;
     if (!capture(secEnum::VBAPROY, "AcDb:VBAProject", false))
