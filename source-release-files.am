@@ -30,6 +30,7 @@ EXTRA_DIST = \
     configure.ac \
     docs/3D_CONSUMER_CONTRACT.md \
     docs/3D_SUPPORT_STATUS.md \
+    docs/DWG_SUMMARY_INFO.md \
     docs/SOURCE_RELEASE.md \
     docs/STATUS.md \
     docs/UPGRADE_SUPPORT.md \

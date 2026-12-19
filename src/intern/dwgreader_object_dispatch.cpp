@@ -298,6 +298,568 @@ std::optional<bool> publishExternalObject(const DRW_Class& cls, Publish& publish
 
 } // namespace
 
+template <typename ParseEntry, typename ParseTable, typename Publish,
+          typename MakeRaw, typename RecordSkipped>
+std::optional<bool> dwgReader::readDwgExtendedCustomObject(
+    const DRW_Class* cls, dwgBuffer& buff, std::uint32_t bs, objHandle& obj,
+    DRW_Interface& intfa, std::int16_t oType, DRW_Dictionary& commonObject,
+    DRW_DwgFramePublication& publication, const ParseEntry& parseDwgEntry,
+    const ParseTable& parseTableEntry, const Publish& publishTypedObject,
+    const MakeRaw& makeRawObject, const RecordSkipped& recordSkippedCustomClass) {
+  const std::string& rn = cls->recName;
+  const bool centerLineActionBody = isCenterLineActionBodyClass(cls);
+  bool ret = true;
+  const auto publishRawOnly = [&](const char* reason) {
+    intfa.addUnsupportedObject(makeRawObject(oType, cls, false));
+    recordSkippedCustomClass(*cls);
+    DRW_DBG("["); DRW_DBG(reason); DRW_DBG(" class=");
+    DRW_DBG(cls->className.c_str()); DRW_DBG(" handle=");
+    DRW_DBG(obj.handle); DRW_DBG("]\n");
+    return true;
+  };
+    if (rn == "MATERIAL" || cls->className == "AcDbMaterial") {
+      // The typed MATERIAL prefix is partial; retain the full raw frame.
+      ret = publishTypedObject(DRW_Material{},
+                               &DRW_Interface::addMaterial, cls);
+      return ret;
+    }
+    if (rn == "TABLESTYLE" ||
+        cls->className == "AcDbTableStyle") {
+      DRW_TableStyle e;
+      ret = parseTableEntry(e);
+      // Raw replay preserves the full byte image; native
+      // table writer (when active) claims the handle and
+      // suppresses double-emit. (Phase 2b.2)
+      if (ret) {
+        intfa.addTableStyle(e);
+        // AC1018 TABLESTYLE bodies are not fully typed by
+        // this parser, but the validated frame remains
+        // available through the raw representation.
+        DRW_UnsupportedObject raw = makeRawObject(oType, cls);
+        raw.m_typedPayloadValidated = true;
+        intfa.addUnsupportedObject(raw);
+      }
+      return ret;
+    }
+    if (rn == "TABLECONTENT" ||
+        cls->className == "AcDbTableContent") {
+      DRW_TableContentObject e;
+      const bool tableContentRawOnlyProfile =
+          (version == DRW::AC1018 || version == DRW::AC1021
+           || version == DRW::AC1024
+           || version == DRW::AC1027 || version == DRW::AC1032)
+          && rn == "TABLECONTENT"
+          && cls->className == "AcDbTableContent";
+      // Preserve a pristine cursor for the versioned raw-only
+      // fallback if this body fails typed decoding.
+      dwgBuffer tableContentShellProbe = buff.forkIndependent();
+      ret = parseTableEntry(e);
+      // A bounded parser success may still leave semantic fields
+      // unmodeled. Keep those versioned raw-only profiles on the
+      // raw shelf until the TABLECONTENT value model is complete;
+      // see ODA v5.4.1 §20.4.97 for the standalone object fields.
+      const bool publishTypedTableContent = ret
+          && (!tableContentRawOnlyProfile
+              || e.m_semanticContentComplete);
+      if (publishTypedTableContent) {
+        intfa.addTableContent(e);
+        intfa.addUnsupportedObject(makeRawObject(oType, cls));
+      } else if (tableContentRawOnlyProfile
+                     && RawObjectShell().parseDwg(version, &tableContentShellProbe, bs)
+                     && tableContentShellProbe.isGood()) {
+        // Preserve the validated shell without publishing incomplete typed content.
+        ret = publishRawOnly("table-content-raw-only");
+      } else if (version < DRW::AC1018) {
+        // The common prologue and handle were validated before dispatch.
+        // Legacy TABLECONTENT has no qualified typed body.
+        ret = publishRawOnly("table-content-legacy-raw-only");
+      }
+      return ret;
+    }
+    if (rn == "CELLSTYLEMAP" ||
+        cls->className == "AcDbCellStyleMap") {
+      DRW_CellStyleMap e;
+      const bool cellStyleMapRawOnlyProfile =
+          dwgReaderDetail::isCellStyleMapRawOnlyProfile(
+              version, cls);
+      dwgBuffer cellStyleMapShellProbe = buff.forkIndependent();
+      ret = parseTableEntry(e);
+      if (ret) {
+        intfa.addCellStyleMap(e);
+        // Preserve the complete validated object frame
+        // alongside the typed metadata.
+        DRW_UnsupportedObject raw = makeRawObject(oType, cls);
+        raw.m_typedPayloadValidated = true;
+        intfa.addUnsupportedObject(raw);
+      } else if (cellStyleMapRawOnlyProfile
+                 && RawObjectShell().parseDwg(
+                     version, &cellStyleMapShellProbe, bs)
+                 && cellStyleMapShellProbe.isGood()) {
+        // These observed AC1012/AC1014/AC1015/AC1018 compatibility profiles
+        // carry an AcDbCellStyleMap class, but their body schemas are
+        // not independently established. ODA v5.4.1 §20.4.102 says
+        // CELLSTYLEMAP was introduced in AutoCAD 2008; these
+        // occurrences are therefore out-of-version. Preserve only the
+        // validated common shell and exact source frame. Do not
+        // publish partial typed state or authorize DXF replay.
+        ret = publishRawOnly("cell-style-map-raw-only");
+      }
+      return ret;
+    }
+    if (rn == "DIMASSOC" || cls->className == "AcDbDimAssoc") {
+      DRW_DimensionAssociation e;
+      ret = publishTypedObject(e, &DRW_Interface::addDimensionAssociation, cls);
+      if (!ret && version <= DRW::AC1018 && buff.isGood()) {
+        // DIMASSOC first appears in legacy files, while
+        // this typed body starts at R2007. Keep the older
+        // bounded frame raw until a legacy decoder exists.
+        intfa.addUnsupportedObject(
+            makeRawObject(oType, cls, false));
+        ret = true;
+      }
+      return ret;
+    }
+    if (rn == "ACAD_EVALUATION_GRAPH" ||
+        cls->className == "AcDbEvalGraph") {
+      // Retain the complete raw frame alongside the typed graph.
+      ret = publishTypedObject(DRW_EvaluationGraph{},
+                               &DRW_Interface::addEvaluationGraph, cls);
+      return ret;
+    }
+    if (rn == "SUN" || cls->className == "AcDbSun") {
+      ret = publishTypedObject(DRW_Sun{}, &DRW_Interface::addSun, cls);
+      return ret;
+    }
+    if (isAssociativeDimensionDependencyBodyClass(cls) ||
+        rn.rfind("ACDBASSOC", 0) == 0 ||
+        rn == "ACDBPERSSUBENTMANAGER" || centerLineActionBody) {
+      // Every ACDBASSOC* associativity class (plus the bare
+      // PERSSUBENTMANAGER) routes to the shell parser. The selected
+      // ACDBASSOCDIMDEPENDENCYBODY profile has a typed four-field
+      // body; unmodeled subclasses retain their source body raw:
+      // ACTION/NETWORK/DEPENDENCY/GEOMDEPENDENCY/PERSSUBENT
+      // and the action-param variants decode structured
+      // fields. The AC1024 2d-constraint group has a typed fixed
+      // header/action prefix; unqualified node payloads remain
+      // explicitly partial and raw-preserved. Other
+      // subclasses (surface/array action bodies, generic action
+      // params, value/variable deps) run the shared prefix and are
+      // preserved byte-for-byte by the raw shelf below.
+      DRW_AssociativeObject e(rn);
+      const bool barePersistentManagerRawOnlyProfile =
+          (version == DRW::AC1024 || version == DRW::AC1027
+           || version == DRW::AC1032)
+          && rn == "ACDBPERSSUBENTMANAGER"
+          && cls->className == "AcDbPersSubentManager";
+      const bool osnapActionParamRawOnlyProfile =
+          (version == DRW::AC1027 || version == DRW::AC1032)
+          && rn == "ACDBASSOCOSNAPPOINTREFACTIONPARAM"
+          && cls->className
+              == "AcDbAssocOsnapPointRefActionParam";
+      // Keep a pristine cursor for the narrow raw-shell recovery.
+      // parseDwg invalidates its input when a class-specific body
+      // fails, so the shell must be checked on an independent cursor.
+      dwgBuffer persistentManagerShellProbe = buff.forkIndependent();
+      ret = parseTableEntry(e);
+      if (ret) {
+        intfa.addAssociativeObject(e);
+        // A validated outer frame can retain a typed prefix whose
+        // class-specific tail is incomplete. Keep that raw carrier
+        // explicitly unvalidated so the prefix callback does not
+        // imply semantic completeness.
+        const bool incompletePersistentPrefix = rn == "ACDBPERSSUBENTMANAGER"
+            && std::any_of(e.m_prefixStatuses.begin(), e.m_prefixStatuses.end(),
+                [](const DRW_AssociativePrefixStatus& status) {
+                  return status.m_status
+                      != DRW_AssociativePrefixStatus::ParseStatus::Complete;
+                });
+        const bool partialConstraintGroupBody =
+            rn == "ACDBASSOC2DCONSTRAINTGROUP"
+            && std::any_of(e.m_prefixStatuses.begin(),
+                e.m_prefixStatuses.end(),
+                [](const DRW_AssociativePrefixStatus& status) {
+                  return status.m_kind
+                          == DRW_AssociativePrefixStatus::Kind::AcDbAssoc2dConstraintGroup
+                      && status.m_status
+                          != DRW_AssociativePrefixStatus::ParseStatus::Complete;
+                });
+        intfa.addUnsupportedObject(makeRawObject(
+            oType, cls,
+            !incompletePersistentPrefix && !partialConstraintGroupBody));
+      } else {
+        const bool persistentManagerShellValid =
+            barePersistentManagerRawOnlyProfile
+            && RawObjectShell().parseDwg(
+                version, &persistentManagerShellProbe, bs)
+            && persistentManagerShellProbe.isGood();
+        const bool osnapActionParamShellValid =
+            osnapActionParamRawOnlyProfile
+            && RawObjectShell().parseDwg(
+                version, &persistentManagerShellProbe, bs)
+            && persistentManagerShellProbe.isGood();
+        // The AC1024/AC1027/AC1032 bare manager body layout remains
+        // disputed. If only its class-specific body fails, publish
+        // the exact source frame through the validated raw shell.
+        // This is not typed-body success: the raw carrier is
+        // explicitly unvalidated and strict output continues to
+        // refuse it.
+        intfa.addUnsupportedObject(
+            makeRawObject(oType, cls, false));
+        if (persistentManagerShellValid) {
+          ret = true;
+          recordSkippedCustomClass(*cls);
+          DRW_DBG("[persistent-manager-raw-only class=");
+          DRW_DBG(cls->className.c_str());
+          DRW_DBG(" handle=");
+          DRW_DBG(obj.handle);
+          DRW_DBG("]\n");
+        } else if (osnapActionParamShellValid) {
+          ret = true;
+          recordSkippedCustomClass(*cls);
+          DRW_DBG("[assoc-action-param-raw-only class=");
+          DRW_DBG(cls->className.c_str());
+          DRW_DBG(" handle=");
+          DRW_DBG(obj.handle);
+          DRW_DBG("]\n");
+        } else if (version <= DRW::AC1018 && buff.isGood()) {
+          // Legacy associativity subclasses may have opaque
+          // suffixes and no addressable modern object-data boundary.
+          // Keep the historical soft fallback only when the bounded
+          // parser itself did not invalidate its input.
+          ret = true;
+        }
+      }
+      return ret;
+    }
+    if (rn.rfind("ACSH_", 0) == 0) {
+      // Every ACSH_* solid-history class routes to the shell
+      // parser and is delivered through addAcShHistoryObject.
+      // Structured field decode covers HISTORY, SWEEP/EXTRUSION,
+      // BOX/WEDGE/SPHERE/CYLINDER/CONE, and (dwgTs parity)
+      // BOOLEAN/CHAMFER/FILLET/TORUS/REVOLVE/LOFT. BREP and the
+      // remaining classes run the shared prefix (or nothing) and
+      // are preserved byte-for-byte by the raw shelf below.
+      DRW_AcShHistoryObject e(rn);
+      ret = publishTypedObject(e, &DRW_Interface::addAcShHistoryObject, cls);
+      if (!ret) {
+        // A failed typed history-body decode is still useful as an
+        // opaque, version-bound source frame. Keep ret=false so the
+        // parser failure visible. AC1024 LOFT and REVOLVE frames
+        // have a separately qualified ODA proxy transport, so
+        // publish those exact bodies as raw carriers while retaining
+        // the failure count. The strict writer still validates the
+        // complete source graph and bounded proxy profile before
+        // output.
+        intfa.addUnsupportedObject(
+            makeRawObject(oType, cls, false));
+        const bool ac1024OpaqueBodyProfile =
+            version == DRW::AC1024
+            && ((rn == "ACSH_REVOLVE_CLASS"
+                 && cls->className == "AcDbShRevolve")
+                || (rn == "ACSH_LOFT_CLASS"
+                    && cls->className == "AcDbShLoft"));
+        const bool r14OpaqueRevolve = version == DRW::AC1014
+            && rn == "ACSH_REVOLVE_CLASS"
+            && cls->className == "AcDbShRevolve";
+        if (ac1024OpaqueBodyProfile || r14OpaqueRevolve) {
+          ++m_objectParseFailures;
+          if (r14OpaqueRevolve) {
+            ++m_skippedCustomClasses[cls->className];
+            ++m_skippedUnsupportedObjects[rn];
+          }
+          ret = true;
+          DRW_DBG(r14OpaqueRevolve
+              ? "R14 ACSH REVOLVE retained raw after typed body failure\n"
+              : "AC1024 ACSH LOFT/REVOLVE retained as a qualified opaque source frame after typed body parse failure\n");
+        }
+      }
+      return ret;
+    }
+    if (rn == "ACDB_BLOCKREPRESENTATION_DATA"
+        && cls->className
+            == "AcDbBlockRepresentationData") {
+      // Some AC1024 files store the fixed BLOCKREPRESENTATION body
+      // under its CLASSES ordinal (e.g. type 520) instead of fixed
+      // type 1120. The class identity is source-observed; decode with
+      // the existing typed body parser and keep its raw companion for
+      // source correlation.
+      DRW_BlockRepresentationData e;
+      ret = publishTypedObject(e, &DRW_Interface::addBlockRepresentationData, cls);
+      if (!ret) {
+        intfa.addUnsupportedObject(
+            makeRawObject(oType, cls, false));
+      }
+      return ret;
+    }
+    if (DRW_DynamicBlockObject::isDynamicBlockRecName(rn)) {
+      // The dynamic-block object family (BLOCK*PARAMETER /
+      // BLOCK*ACTION / BLOCK*GRIP / BLOCKGRIPLOCATIONCOMPONENT /
+      // DYNAMICBLOCK* + singletons) — the largest custom-class
+      // family.  Every recName routes to the shell parser: the
+      // shared AcDbEvalExpr (+ AcDbBlockElement/BlockParameter)
+      // prefix decodes typed, BLOCKVISIBILITYPARAMETER /
+      // the verified BLOCK*ACTION subclasses decode fully,
+      // and the rest are preserved byte-for-byte by the raw
+      // shelf below.  parseDwg
+      // graceful-degrades so a drift never drops the object.
+      DRW_DynamicBlockObject e(rn);
+      ret = publishTypedObject(e, &DRW_Interface::addDynamicBlockObject, cls);
+      if (!ret) {
+        // Preserve the bounded source frame for opaque consumers even
+        // when a class-specific dynamic-block decoder cannot complete.
+        // The failed typed parse remains visible to strict readers.
+        intfa.addUnsupportedObject(
+            makeRawObject(oType, cls, false));
+      }
+      return ret;
+    }
+    if (rn == "ACDBDETAILVIEWSTYLE" || rn == "DETAILVIEWSTYLE" ||
+        cls->className == "AcDbDetailViewStyle") {
+      // Raw replay remains restricted to the source version.
+      ret = publishTypedObject(DRW_DetailViewStyle{},
+                               &DRW_Interface::addDetailViewStyle, cls);
+      return ret;
+    }
+    if (auto result = publishSectionObject(*cls, publishTypedObject)) {
+      ret = *result;
+      return ret;
+    }
+    if (rn == "IMAGEDEF_REACTOR" ||
+        cls->className == "AcDbRasterImageDefReactor") {
+      // Retain the reactor referenced by its IMAGE entity.
+      ret = publishTypedObject(DRW_ImageDefinitionReactor{},
+                               &DRW_Interface::addImageDefinitionReactor, cls);
+      return ret;
+    }
+    if (rn == "SPATIAL_FILTER" ||
+        cls->className == "AcDbSpatialFilter") {
+      ret = publishTypedObject(DRW_SpatialFilter{}, &DRW_Interface::addSpatialFilter, cls);
+      return ret;
+    }
+    // INDEX (AcDbIndex) — ODA dwg.spec: TIMEBLL body followed
+    // by the common object handle stream.
+    if (rn == "INDEX" || cls->className == "AcDbIndex") {
+      ret = publishTypedObject(DRW_Index{}, &DRW_Interface::addIndex, cls);
+      return ret;
+    }
+    // Both index types can retain a validated raw frame when their
+    // typed membership is incomplete.
+    const auto publishIndex = [&](auto& entry, auto callback,
+                                  const char *key) {
+      bool typedComplete = false;
+      const bool parsed = entry.parseDwgWithDisposition(
+          version, &buff, bs, typedComplete) && buff.isGood();
+      if (parsed && typedComplete) {
+        parseAttribs(&entry);
+        (intfa.*callback)(entry);
+        intfa.addUnsupportedObject(makeRawObject(oType, cls));
+      } else if (parsed) {
+        ++m_skippedCustomClasses[cls->className.empty()
+            ? rn : cls->className];
+        ++m_skippedUnsupportedObjects[key];
+        intfa.addUnsupportedObject(makeRawObject(oType, cls, false));
+      }
+      return parsed;
+    };
+    if (rn == "IDBUFFER" || cls->className == "AcDbIdBuffer") {
+      DRW_IDBuffer e;
+      ret = publishIndex(e, &DRW_Interface::addIDBuffer, "IDBUFFER");
+      return ret;
+    }
+    if (rn == "LAYER_INDEX" ||
+        cls->className == "AcDbLayerIndex") {
+      DRW_LayerIndex e;
+      ret = publishIndex(e, &DRW_Interface::addLayerIndex, "LAYER_INDEX");
+      return ret;
+    }
+    // SPATIAL_INDEX (AcDbSpatialIndex) — ODA §20.4.95.
+    // Spatial entity index; only timestamps are parsed
+    // (body beyond is opaque per ODA spec).
+    if (rn == "SPATIAL_INDEX" ||
+        cls->className == "AcDbSpatialIndex") {
+      ret = publishTypedObject(DRW_SpatialIndex{}, &DRW_Interface::addSpatialIndex, cls);
+      return ret;
+    }
+    if (rn == "TABLEGEOMETRY" ||
+        cls->className == "AcDbTableGeometry") {
+      DRW_TableGeometry e;
+      const bool legacyTableGeometryRawOnlyProfile =
+          version == DRW::AC1018
+          && rn == "TABLEGEOMETRY"
+          && cls->className == "AcDbTableGeometry";
+      dwgBuffer tableGeometryShellProbe = buff.forkIndependent();
+      ret = parseTableEntry(e);
+      // Raw replay preserves the full byte image. (Phase 2b.4)
+      if (ret) {
+        intfa.addTableGeometry(e);
+        intfa.addUnsupportedObject(makeRawObject(oType, cls));
+      } else if (legacyTableGeometryRawOnlyProfile
+                 && RawObjectShell().parseDwg(
+                     version, &tableGeometryShellProbe, bs)
+                 && tableGeometryShellProbe.isGood()) {
+        // TABLEGEOMETRY postdates R2004. Preserve only its exact
+        // frame and validated AC1018 common shell for this
+        // out-of-version compatibility occurrence.
+        ret = publishRawOnly("table-geometry-raw-only");
+      }
+      return ret;
+    }
+    if (rn == "MLEADERSTYLE") {
+      DRW_MLeaderStyle e;
+      ret = parseTableEntry(e);
+      if (ret) {
+        intfa.addMLeaderStyle(&e);
+        intfa.addUnsupportedObject(makeRawObject(oType, cls));
+      }
+      return ret;
+    }
+    // PLOTSETTINGS — plot configuration object (paper size,
+    // margins, plotter name, etc.). DXF dispatches via
+    // DXF writer; the DWG path used to drop these into
+    // remainingMap. libreDWG dwg.spec:5627 confirms
+    // `DWG_OBJECT (PLOTSETTINGS)`; objects.in:321 marks the
+    // dxfname as "PLOTSETTINGS".  RS_FilterDXFRW already
+    // implements addPlotSettings (margins → m_graphic).
+    if (rn == "PLOTSETTINGS" ||
+        cls->className == "AcDbPlotSettings") {
+      DRW_PlotSettings e;
+      ret = parseDwgEntry(e);
+      if (ret) {
+        // Keep the original roles on the typed snapshot for
+        // source-to-output proof before resolving the EED names.
+        e.dwgEedAppIdReferences = e.pendingAppIdResolutions;
+        e.dwgEedLayerReferences = e.pendingLayerRefResolutions;
+        parseAttribs(&e);
+        // AC1015 keeps common links inline after the typed body. The
+        // typed parser qualifies them only after exact body/tail and
+        // role checks; attach that same bounded evidence to this raw
+        // view and its frame publication without promoting the body.
+        if (version == DRW::AC1015 && e.hasDwgCommonLinkTail()
+            && e.handle == obj.handle
+            && e.reactorCount() == commonObject.reactorCount()
+            && e.extensionDictionaryFlag()
+                   == commonObject.extensionDictionaryFlag()) {
+          commonObject.parentHandle = e.parentHandle;
+          commonObject.reactorHandles = e.reactorHandles;
+          commonObject.xDictHandle = e.xDictHandle;
+          commonObject.setDwgCommonLinkTailValidated(true);
+          publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
+              true, e.parentHandle, e.reactorHandles, e.reactorCount(),
+              e.xDictHandle));
+          publication.m_parentHandle = e.parentHandle;
+          publication.m_reactorHandles = e.reactorHandles;
+          publication.m_xDictHandle = e.xDictHandle;
+        }
+        intfa.addPlotSettings(&e);
+        intfa.addUnsupportedObject(makeRawObject(oType, cls));
+      }
+      return ret;
+    }
+    // OBJECTCONTEXTDATA (annotative per-object context) -
+    // metadata-only shell. Text/MTEXT, dimension-family, leader,
+    // block-reference and FCF contexts are typed for corpus
+    // coverage, but raw DWG bytes are still emitted for lossless
+    // replay. MLeader keeps its version-specific body raw.
+    {
+      DRW_ObjectContextData::Kind contextKind =
+          DRW_ObjectContextData::Kind::Unknown;
+      if (objectContextKindFromClassNames(rn, cls->className,
+                                          contextKind)) {
+        DRW_ObjectContextData e(
+            rn.empty() ? cls->className : rn, contextKind);
+        ret = parseTableEntry(e);
+        if (ret) {
+          intfa.addObjectContextData(e);
+          // Context-data suffixes vary by owning entity and
+          // DWG version. A structurally valid frame can be
+          // preserved even when this decoder cannot type
+          // its version-specific body.
+          intfa.addUnsupportedObject(makeRawObject(oType, cls));
+        }
+        return ret;
+      }
+    }
+    // SCALE (AcDbScale) — annotation-scale entry, ODA §20.4.92.
+    // Lives under ACAD_SCALELIST in the named-object dictionary.
+    // libreDWG dwg2.spec:1195 (DWG_OBJECT (SCALE)).  recName
+    // "SCALE" or className "AcDbScale".  RS_FilterDXFRW currently
+    // discards (no annotation-scale-aware viewport) but the
+    // parser foundation lands so future per-scale resolution
+    // can build on a populated handle map.
+    if (rn == "SCALE" || cls->className == "AcDbScale") {
+      DRW_Scale e;
+      ret = parseTableEntry(e);
+      if (ret) {
+        scaleMap[obj.handle] = e;
+        intfa.addScale(e);
+        intfa.addUnsupportedObject(makeRawObject(oType, cls));
+      }
+      return ret;
+    }
+    // VISUALSTYLE — AcDbVisualStyle; ODA v5.4.1 has no complete
+    // class-specific body layout for this object.
+    // Typed fields are decoded for metadata consumers; the
+    // raw shelf remains the lossless replay representation.
+    // LibreCAD has no 3D consumer. recName "ACDB_VISUALSTYLE_CLASS"
+    // per spec; className fallback for files using the
+    // C++ class spelling.
+    if (rn == "ACDB_VISUALSTYLE_CLASS" ||
+        cls->className == "AcDbVisualStyle") {
+      ret = publishTypedObject(DRW_VisualStyle{}, &DRW_Interface::addVisualStyle, cls);
+      return ret;
+    }
+    // UNDERLAYDEFINITION — AcDb{Pdf,Dgn,Dwf}Definition.
+    // Three flavors share one parser; routed by recName.
+    // Object lives in OBJECTS section AFTER entities are
+    // parsed; LibreCAD filter caches by handle for matching.
+    {
+      const std::string &cn = cls->className;
+      if (rn == "PDFDEFINITION" || rn == "DGNDEFINITION" ||
+          rn == "DWFDEFINITION" || cn == "AcDbPdfDefinition" ||
+          cn == "AcDbDgnDefinition" || cn == "AcDbDwfDefinition") {
+        DRW_UnderlayDefinition e;
+        if (rn == "DGNDEFINITION" || cn == "AcDbDgnDefinition")
+          e.kind = DRW_UnderlayDefinition::DGN;
+        else if (rn == "DWFDEFINITION" || cn == "AcDbDwfDefinition")
+          e.kind = DRW_UnderlayDefinition::DWF;
+        ret = parseTableEntry(e);
+        if (ret) {
+          intfa.linkUnderlay(&e);
+          intfa.addUnsupportedObject(makeRawObject(oType, cls));
+        }
+        return ret;
+      }
+    }
+    if (rn == "POINTCLOUDDEFINITION" ||
+        rn == "POINTCLOUDDEFINITIONEX" ||
+        rn == "POINTCLOUDDEFREACTOR" ||
+        rn == "POINTCLOUDDEFREACTOREX" ||
+        cls->className == "AcDbPointCloudDef" ||
+        cls->className == "AcDbPointCloudDefEx" ||
+        cls->className == "AcDbPointCloudDefReactor" ||
+        cls->className == "AcDbPointCloudDefReactorEx") {
+      DRW_PointCloudDef e;
+      if (rn == "POINTCLOUDDEFINITIONEX" ||
+          cls->className == "AcDbPointCloudDefEx") {
+        e.m_kind = DRW_PointCloudDef::DefinitionEx;
+      } else if (rn == "POINTCLOUDDEFREACTOREX" ||
+                 cls->className ==
+                     "AcDbPointCloudDefReactorEx") {
+        e.m_kind = DRW_PointCloudDef::ReactorEx;
+      } else if (rn == "POINTCLOUDDEFREACTOR" ||
+                 cls->className == "AcDbPointCloudDefReactor") {
+        e.m_kind = DRW_PointCloudDef::Reactor;
+      }
+      ret = publishTypedObject(e, &DRW_Interface::addPointCloudDef, cls);
+      return ret;
+    }
+    if (auto result = publishExternalObject(*cls, publishTypedObject)) {
+      ret = *result;
+      return ret;
+    }
+  return std::nullopt;
+}
+
 bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                               DRW_Interface &intfa, bool *frameFailure,
                               DwgIntegrityAddressSpace offsetSpace) {
@@ -357,8 +919,6 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
     const bool fixedObjectShell = classification.fixedObjectShell;
     const bool rawCustomObjectShell =
         isValidatedRawCustomObjectShell(resolvedClass);
-    const bool centerLineActionBody =
-        isCenterLineActionBodyClass(resolvedClass);
     std::optional<DRW_DwgDictionaryMembership> dictionaryMembership;
     std::optional<DRW_DwgGroupMembership> groupMembership;
     std::optional<DRW_DwgSortEntsMembership> sortEntsMembership;
@@ -1090,583 +1650,10 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
               }
               break;
             }
-            if (rn == "MATERIAL" || cit->second->className == "AcDbMaterial") {
-              // The typed MATERIAL prefix is partial; retain the full raw frame.
-              ret = publishTypedObject(DRW_Material{},
-                                       &DRW_Interface::addMaterial, cit->second);
-              break;
-            }
-            if (rn == "TABLESTYLE" ||
-                cit->second->className == "AcDbTableStyle") {
-              DRW_TableStyle e;
-              ret = parseTableEntry(e);
-              // Raw replay preserves the full byte image; native
-              // table writer (when active) claims the handle and
-              // suppresses double-emit. (Phase 2b.2)
-              if (ret) {
-                intfa.addTableStyle(e);
-                // AC1018 TABLESTYLE bodies are not fully typed by
-                // this parser, but the validated frame remains
-                // available through the raw representation.
-                DRW_UnsupportedObject raw = makeRawObject(oType, cit->second);
-                raw.m_typedPayloadValidated = true;
-                intfa.addUnsupportedObject(raw);
-              }
-              break;
-            }
-            if (rn == "TABLECONTENT" ||
-                cit->second->className == "AcDbTableContent") {
-              DRW_TableContentObject e;
-              const bool tableContentRawOnlyProfile =
-                  (version == DRW::AC1018 || version == DRW::AC1021
-                   || version == DRW::AC1024
-                   || version == DRW::AC1027 || version == DRW::AC1032)
-                  && rn == "TABLECONTENT"
-                  && cit->second->className == "AcDbTableContent";
-              // Preserve a pristine cursor for the versioned raw-only
-              // fallback if this body fails typed decoding.
-              dwgBuffer tableContentShellProbe = buff.forkIndependent();
-              ret = parseTableEntry(e);
-              // A bounded parser success may still leave semantic fields
-              // unmodeled. Keep those versioned raw-only profiles on the
-              // raw shelf until the TABLECONTENT value model is complete;
-              // see ODA v5.4.1 §20.4.97 for the standalone object fields.
-              const bool publishTypedTableContent = ret
-                  && (!tableContentRawOnlyProfile
-                      || e.m_semanticContentComplete);
-              if (publishTypedTableContent) {
-                intfa.addTableContent(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (tableContentRawOnlyProfile
-                         && RawObjectShell().parseDwg(
-                             version, &tableContentShellProbe, bs)
-                         && tableContentShellProbe.isGood()) {
-                // Preserve a validated frame even when its typed
-                // TABLECONTENT body is incomplete or unrecognized. Publish
-                // only the common shell and exact raw frame; do not expose a
-                // partial typed table or qualify DXF output from this fallback.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                recordSkippedCustomClass(*cit->second);
-                ret = true;
-                DRW_DBG("[table-content-raw-only class=");
-                DRW_DBG(cit->second->className.c_str());
-                DRW_DBG(" handle=");
-                DRW_DBG(obj.handle);
-                DRW_DBG("]\n");
-              } else if (version < DRW::AC1018 && commonParsed
-                         && commonObject.handle == obj.handle) {
-                // Legacy R13/R14/R2000 TABLECONTENT bodies remain opaque.
-                // The typed attempt may leave `buff` bad, so use the
-                // independently validated common prologue from the start of
-                // readDwgObject and retain only the bounded raw frame. Never
-                // publish partial typed content or qualify DXF output.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                recordSkippedCustomClass(*cit->second);
-                ret = true;
-                DRW_DBG("[table-content-legacy-raw-only class=");
-                DRW_DBG(cit->second->className.c_str());
-                DRW_DBG(" handle=");
-                DRW_DBG(obj.handle);
-                DRW_DBG("]\n");
-              }
-              break;
-            }
-            if (rn == "CELLSTYLEMAP" ||
-                cit->second->className == "AcDbCellStyleMap") {
-              DRW_CellStyleMap e;
-              const bool cellStyleMapRawOnlyProfile =
-                  dwgReaderDetail::isCellStyleMapRawOnlyProfile(
-                      version, cit->second);
-              dwgBuffer cellStyleMapShellProbe = buff.forkIndependent();
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addCellStyleMap(e);
-                // Preserve the complete validated object frame
-                // alongside the typed metadata.
-                DRW_UnsupportedObject raw = makeRawObject(oType, cit->second);
-                raw.m_typedPayloadValidated = true;
-                intfa.addUnsupportedObject(raw);
-              } else if (cellStyleMapRawOnlyProfile
-                         && RawObjectShell().parseDwg(
-                             version, &cellStyleMapShellProbe, bs)
-                         && cellStyleMapShellProbe.isGood()) {
-                // These observed AC1012/AC1014/AC1015/AC1018 compatibility profiles
-                // carry an AcDbCellStyleMap class, but their body schemas are
-                // not independently established. ODA v5.4.1 §20.4.102 says
-                // CELLSTYLEMAP was introduced in AutoCAD 2008; these
-                // occurrences are therefore out-of-version. Preserve only the
-                // validated common shell and exact source frame. Do not
-                // publish partial typed state or authorize DXF replay.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                recordSkippedCustomClass(*cit->second);
-                ret = true;
-                DRW_DBG("[cell-style-map-raw-only class=");
-                DRW_DBG(cit->second->className.c_str());
-                DRW_DBG(" handle=");
-                DRW_DBG(obj.handle);
-                DRW_DBG("]\n");
-              }
-              break;
-            }
-            if (rn == "DIMASSOC" || cit->second->className == "AcDbDimAssoc") {
-              DRW_DimensionAssociation e;
-              ret = publishTypedObject(e, &DRW_Interface::addDimensionAssociation, cit->second);
-              if (!ret && version <= DRW::AC1018 && buff.isGood()) {
-                // DIMASSOC first appears in legacy files, while
-                // this typed body starts at R2007. Keep the older
-                // bounded frame raw until a legacy decoder exists.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                ret = true;
-              }
-              break;
-            }
-            if (rn == "ACAD_EVALUATION_GRAPH" ||
-                cit->second->className == "AcDbEvalGraph") {
-              // Retain the complete raw frame alongside the typed graph.
-              ret = publishTypedObject(DRW_EvaluationGraph{},
-                                       &DRW_Interface::addEvaluationGraph, cit->second);
-              break;
-            }
-            if (rn == "SUN" || cit->second->className == "AcDbSun") {
-              ret = publishTypedObject(DRW_Sun{}, &DRW_Interface::addSun, cit->second);
-              break;
-            }
-            if (isAssociativeDimensionDependencyBodyClass(cit->second) ||
-                rn.rfind("ACDBASSOC", 0) == 0 ||
-                rn == "ACDBPERSSUBENTMANAGER" || centerLineActionBody) {
-              // Every ACDBASSOC* associativity class (plus the bare
-              // PERSSUBENTMANAGER) routes to the shell parser. The selected
-              // ACDBASSOCDIMDEPENDENCYBODY profile has a typed four-field
-              // body; unmodeled subclasses retain their source body raw:
-              // ACTION/NETWORK/DEPENDENCY/GEOMDEPENDENCY/PERSSUBENT
-              // and the action-param variants decode structured
-              // fields. The AC1024 2d-constraint group has a typed fixed
-              // header/action prefix; unqualified node payloads remain
-              // explicitly partial and raw-preserved. Other
-              // subclasses (surface/array action bodies, generic action
-              // params, value/variable deps) run the shared prefix and are
-              // preserved byte-for-byte by the raw shelf below.
-              DRW_AssociativeObject e(rn);
-              const bool barePersistentManagerRawOnlyProfile =
-                  (version == DRW::AC1024 || version == DRW::AC1027
-                   || version == DRW::AC1032)
-                  && rn == "ACDBPERSSUBENTMANAGER"
-                  && cit->second->className == "AcDbPersSubentManager";
-              const bool osnapActionParamRawOnlyProfile =
-                  (version == DRW::AC1027 || version == DRW::AC1032)
-                  && rn == "ACDBASSOCOSNAPPOINTREFACTIONPARAM"
-                  && cit->second->className
-                      == "AcDbAssocOsnapPointRefActionParam";
-              // Keep a pristine cursor for the narrow raw-shell recovery.
-              // parseDwg invalidates its input when a class-specific body
-              // fails, so the shell must be checked on an independent cursor.
-              dwgBuffer persistentManagerShellProbe = buff.forkIndependent();
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addAssociativeObject(e);
-                // A validated outer frame can retain a typed prefix whose
-                // class-specific tail is incomplete. Keep that raw carrier
-                // explicitly unvalidated so the prefix callback does not
-                // imply semantic completeness.
-                const bool incompletePersistentPrefix = rn == "ACDBPERSSUBENTMANAGER"
-                    && std::any_of(e.m_prefixStatuses.begin(), e.m_prefixStatuses.end(),
-                        [](const DRW_AssociativePrefixStatus& status) {
-                          return status.m_status
-                              != DRW_AssociativePrefixStatus::ParseStatus::Complete;
-                        });
-                const bool partialConstraintGroupBody =
-                    rn == "ACDBASSOC2DCONSTRAINTGROUP"
-                    && std::any_of(e.m_prefixStatuses.begin(),
-                        e.m_prefixStatuses.end(),
-                        [](const DRW_AssociativePrefixStatus& status) {
-                          return status.m_kind
-                                  == DRW_AssociativePrefixStatus::Kind::AcDbAssoc2dConstraintGroup
-                              && status.m_status
-                                  != DRW_AssociativePrefixStatus::ParseStatus::Complete;
-                        });
-                intfa.addUnsupportedObject(makeRawObject(
-                    oType, cit->second,
-                    !incompletePersistentPrefix && !partialConstraintGroupBody));
-              } else {
-                const bool persistentManagerShellValid =
-                    barePersistentManagerRawOnlyProfile
-                    && RawObjectShell().parseDwg(
-                        version, &persistentManagerShellProbe, bs)
-                    && persistentManagerShellProbe.isGood();
-                const bool osnapActionParamShellValid =
-                    osnapActionParamRawOnlyProfile
-                    && RawObjectShell().parseDwg(
-                        version, &persistentManagerShellProbe, bs)
-                    && persistentManagerShellProbe.isGood();
-                // The AC1024/AC1027/AC1032 bare manager body layout remains
-                // disputed. If only its class-specific body fails, publish
-                // the exact source frame through the validated raw shell.
-                // This is not typed-body success: the raw carrier is
-                // explicitly unvalidated and strict output continues to
-                // refuse it.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                if (persistentManagerShellValid) {
-                  ret = true;
-                  recordSkippedCustomClass(*cit->second);
-                  DRW_DBG("[persistent-manager-raw-only class=");
-                  DRW_DBG(cit->second->className.c_str());
-                  DRW_DBG(" handle=");
-                  DRW_DBG(obj.handle);
-                  DRW_DBG("]\n");
-                } else if (osnapActionParamShellValid) {
-                  ret = true;
-                  recordSkippedCustomClass(*cit->second);
-                  DRW_DBG("[assoc-action-param-raw-only class=");
-                  DRW_DBG(cit->second->className.c_str());
-                  DRW_DBG(" handle=");
-                  DRW_DBG(obj.handle);
-                  DRW_DBG("]\n");
-                } else if (version <= DRW::AC1018 && buff.isGood()) {
-                  // Legacy associativity subclasses may have opaque
-                  // suffixes and no addressable modern object-data boundary.
-                  // Keep the historical soft fallback only when the bounded
-                  // parser itself did not invalidate its input.
-                  ret = true;
-                }
-              }
-              break;
-            }
-            if (rn.rfind("ACSH_", 0) == 0) {
-              // Every ACSH_* solid-history class routes to the shell
-              // parser and is delivered through addAcShHistoryObject.
-              // Structured field decode covers HISTORY, SWEEP/EXTRUSION,
-              // BOX/WEDGE/SPHERE/CYLINDER/CONE, and (dwgTs parity)
-              // BOOLEAN/CHAMFER/FILLET/TORUS/REVOLVE/LOFT. BREP and the
-              // remaining classes run the shared prefix (or nothing) and
-              // are preserved byte-for-byte by the raw shelf below.
-              DRW_AcShHistoryObject e(rn);
-              ret = publishTypedObject(e, &DRW_Interface::addAcShHistoryObject, cit->second);
-              if (!ret) {
-                // A failed typed history-body decode is still useful as an
-                // opaque, version-bound source frame. Keep ret=false so the
-                // parser failure visible. AC1024 LOFT and REVOLVE frames
-                // have a separately qualified ODA proxy transport, so
-                // publish those exact bodies as raw carriers while retaining
-                // the failure count. The strict writer still validates the
-                // complete source graph and bounded proxy profile before
-                // output.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                const bool ac1024OpaqueBodyProfile =
-                    version == DRW::AC1024
-                    && ((rn == "ACSH_REVOLVE_CLASS"
-                         && cit->second->className == "AcDbShRevolve")
-                        || (rn == "ACSH_LOFT_CLASS"
-                            && cit->second->className == "AcDbShLoft"));
-                const bool r14OpaqueRevolve = version == DRW::AC1014
-                    && rn == "ACSH_REVOLVE_CLASS"
-                    && cit->second->className == "AcDbShRevolve";
-                if (ac1024OpaqueBodyProfile || r14OpaqueRevolve) {
-                  ++m_objectParseFailures;
-                  if (r14OpaqueRevolve) {
-                    ++m_skippedCustomClasses[cit->second->className];
-                    ++m_skippedUnsupportedObjects[rn];
-                  }
-                  ret = true;
-                  DRW_DBG(r14OpaqueRevolve
-                      ? "R14 ACSH REVOLVE retained raw after typed body failure\n"
-                      : "AC1024 ACSH LOFT/REVOLVE retained as a qualified opaque source frame after typed body parse failure\n");
-                }
-              }
-              break;
-            }
-            if (rn == "ACDB_BLOCKREPRESENTATION_DATA"
-                && cit->second->className
-                    == "AcDbBlockRepresentationData") {
-              // Some AC1024 files store the fixed BLOCKREPRESENTATION body
-              // under its CLASSES ordinal (e.g. type 520) instead of fixed
-              // type 1120. The class identity is source-observed; decode with
-              // the existing typed body parser and keep its raw companion for
-              // source correlation.
-              DRW_BlockRepresentationData e;
-              ret = publishTypedObject(e, &DRW_Interface::addBlockRepresentationData, cit->second);
-              if (!ret) {
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-              }
-              break;
-            }
-            if (DRW_DynamicBlockObject::isDynamicBlockRecName(rn)) {
-              // The dynamic-block object family (BLOCK*PARAMETER /
-              // BLOCK*ACTION / BLOCK*GRIP / BLOCKGRIPLOCATIONCOMPONENT /
-              // DYNAMICBLOCK* + singletons) — the largest custom-class
-              // family.  Every recName routes to the shell parser: the
-              // shared AcDbEvalExpr (+ AcDbBlockElement/BlockParameter)
-              // prefix decodes typed, BLOCKVISIBILITYPARAMETER /
-              // the verified BLOCK*ACTION subclasses decode fully,
-              // and the rest are preserved byte-for-byte by the raw
-              // shelf below.  parseDwg
-              // graceful-degrades so a drift never drops the object.
-              DRW_DynamicBlockObject e(rn);
-              ret = publishTypedObject(e, &DRW_Interface::addDynamicBlockObject, cit->second);
-              if (!ret) {
-                // Preserve the bounded source frame for opaque consumers even
-                // when a class-specific dynamic-block decoder cannot complete.
-                // The failed typed parse remains visible to strict readers.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-              }
-              break;
-            }
-            if (rn == "ACDBDETAILVIEWSTYLE" || rn == "DETAILVIEWSTYLE" ||
-                cit->second->className == "AcDbDetailViewStyle") {
-              // Raw replay remains restricted to the source version.
-              ret = publishTypedObject(DRW_DetailViewStyle{},
-                                       &DRW_Interface::addDetailViewStyle, cit->second);
-              break;
-            }
-            if (auto result = publishSectionObject(*cit->second, publishTypedObject)) {
-              ret = *result;
-              break;
-            }
-            if (rn == "IMAGEDEF_REACTOR" ||
-                cit->second->className == "AcDbRasterImageDefReactor") {
-              // Retain the reactor referenced by its IMAGE entity.
-              ret = publishTypedObject(DRW_ImageDefinitionReactor{},
-                                       &DRW_Interface::addImageDefinitionReactor, cit->second);
-              break;
-            }
-            if (rn == "SPATIAL_FILTER" ||
-                cit->second->className == "AcDbSpatialFilter") {
-              ret = publishTypedObject(DRW_SpatialFilter{}, &DRW_Interface::addSpatialFilter, cit->second);
-              break;
-            }
-            // INDEX (AcDbIndex) — ODA dwg.spec: TIMEBLL body followed
-            // by the common object handle stream.
-            if (rn == "INDEX" || cit->second->className == "AcDbIndex") {
-              ret = publishTypedObject(DRW_Index{}, &DRW_Interface::addIndex, cit->second);
-              break;
-            }
-            // Both index types can retain a validated raw frame when their
-            // typed membership is incomplete.
-            const auto publishIndex = [&](auto& entry, auto callback,
-                                          const char *key) {
-              bool typedComplete = false;
-              const bool parsed = entry.parseDwgWithDisposition(
-                  version, &buff, bs, typedComplete) && buff.isGood();
-              if (parsed && typedComplete) {
-                parseAttribs(&entry);
-                (intfa.*callback)(entry);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (parsed) {
-                ++m_skippedCustomClasses[cit->second->className.empty()
-                    ? rn : cit->second->className];
-                ++m_skippedUnsupportedObjects[key];
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second, false));
-              }
-              return parsed;
-            };
-            if (rn == "IDBUFFER" || cit->second->className == "AcDbIdBuffer") {
-              DRW_IDBuffer e;
-              ret = publishIndex(e, &DRW_Interface::addIDBuffer, "IDBUFFER");
-              break;
-            }
-            if (rn == "LAYER_INDEX" ||
-                cit->second->className == "AcDbLayerIndex") {
-              DRW_LayerIndex e;
-              ret = publishIndex(e, &DRW_Interface::addLayerIndex, "LAYER_INDEX");
-              break;
-            }
-            // SPATIAL_INDEX (AcDbSpatialIndex) — ODA §20.4.95.
-            // Spatial entity index; only timestamps are parsed
-            // (body beyond is opaque per ODA spec).
-            if (rn == "SPATIAL_INDEX" ||
-                cit->second->className == "AcDbSpatialIndex") {
-              ret = publishTypedObject(DRW_SpatialIndex{}, &DRW_Interface::addSpatialIndex, cit->second);
-              break;
-            }
-            if (rn == "TABLEGEOMETRY" ||
-                cit->second->className == "AcDbTableGeometry") {
-              DRW_TableGeometry e;
-              const bool legacyTableGeometryRawOnlyProfile =
-                  version == DRW::AC1018
-                  && rn == "TABLEGEOMETRY"
-                  && cit->second->className == "AcDbTableGeometry";
-              dwgBuffer tableGeometryShellProbe = buff.forkIndependent();
-              ret = parseTableEntry(e);
-              // Raw replay preserves the full byte image. (Phase 2b.4)
-              if (ret) {
-                intfa.addTableGeometry(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              } else if (legacyTableGeometryRawOnlyProfile
-                         && RawObjectShell().parseDwg(
-                             version, &tableGeometryShellProbe, bs)
-                         && tableGeometryShellProbe.isGood()) {
-                // TABLEGEOMETRY postdates R2004. Preserve only its exact
-                // frame and validated AC1018 common shell for this
-                // out-of-version compatibility occurrence.
-                intfa.addUnsupportedObject(
-                    makeRawObject(oType, cit->second, false));
-                recordSkippedCustomClass(*cit->second);
-                ret = true;
-                DRW_DBG("[table-geometry-raw-only class=");
-                DRW_DBG(cit->second->className.c_str());
-                DRW_DBG(" handle=");
-                DRW_DBG(obj.handle);
-                DRW_DBG("]\n");
-              }
-              break;
-            }
-            if (rn == "MLEADERSTYLE") {
-              DRW_MLeaderStyle e;
-              ret = parseTableEntry(e);
-              if (ret) {
-                intfa.addMLeaderStyle(&e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
-              break;
-            }
-            // PLOTSETTINGS — plot configuration object (paper size,
-            // margins, plotter name, etc.). DXF dispatches via
-            // DXF writer; the DWG path used to drop these into
-            // remainingMap. libreDWG dwg.spec:5627 confirms
-            // `DWG_OBJECT (PLOTSETTINGS)`; objects.in:321 marks the
-            // dxfname as "PLOTSETTINGS".  RS_FilterDXFRW already
-            // implements addPlotSettings (margins → m_graphic).
-            if (rn == "PLOTSETTINGS" ||
-                cit->second->className == "AcDbPlotSettings") {
-              DRW_PlotSettings e;
-              ret = parseDwgEntry(e);
-              if (ret) {
-                // Keep the original roles on the typed snapshot for
-                // source-to-output proof before resolving the EED names.
-                e.dwgEedAppIdReferences = e.pendingAppIdResolutions;
-                e.dwgEedLayerReferences = e.pendingLayerRefResolutions;
-                parseAttribs(&e);
-                // AC1015 keeps common links inline after the typed body. The
-                // typed parser qualifies them only after exact body/tail and
-                // role checks; attach that same bounded evidence to this raw
-                // view and its frame publication without promoting the body.
-                if (version == DRW::AC1015 && e.hasDwgCommonLinkTail()
-                    && e.handle == obj.handle
-                    && e.reactorCount() == commonObject.reactorCount()
-                    && e.extensionDictionaryFlag()
-                           == commonObject.extensionDictionaryFlag()) {
-                  commonObject.parentHandle = e.parentHandle;
-                  commonObject.reactorHandles = e.reactorHandles;
-                  commonObject.xDictHandle = e.xDictHandle;
-                  commonObject.setDwgCommonLinkTailValidated(true);
-                  publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-                      true, e.parentHandle, e.reactorHandles, e.reactorCount(),
-                      e.xDictHandle));
-                  publication.m_parentHandle = e.parentHandle;
-                  publication.m_reactorHandles = e.reactorHandles;
-                  publication.m_xDictHandle = e.xDictHandle;
-                }
-                intfa.addPlotSettings(&e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
-              break;
-            }
-            // OBJECTCONTEXTDATA (annotative per-object context) -
-            // metadata-only shell. Text/MTEXT, dimension-family, leader,
-            // block-reference and FCF contexts are typed for corpus
-            // coverage, but raw DWG bytes are still emitted for lossless
-            // replay. MLeader keeps its version-specific body raw.
-            {
-              DRW_ObjectContextData::Kind contextKind =
-                  DRW_ObjectContextData::Kind::Unknown;
-              if (objectContextKindFromClassNames(rn, cit->second->className,
-                                                  contextKind)) {
-                DRW_ObjectContextData e(
-                    rn.empty() ? cit->second->className : rn, contextKind);
-                ret = parseTableEntry(e);
-                if (ret) {
-                  intfa.addObjectContextData(e);
-                  // Context-data suffixes vary by owning entity and
-                  // DWG version. A structurally valid frame can be
-                  // preserved even when this decoder cannot type
-                  // its version-specific body.
-                  intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-                }
-                break;
-              }
-            }
-            // SCALE (AcDbScale) — annotation-scale entry, ODA §20.4.92.
-            // Lives under ACAD_SCALELIST in the named-object dictionary.
-            // libreDWG dwg2.spec:1195 (DWG_OBJECT (SCALE)).  recName
-            // "SCALE" or className "AcDbScale".  RS_FilterDXFRW currently
-            // discards (no annotation-scale-aware viewport) but the
-            // parser foundation lands so future per-scale resolution
-            // can build on a populated handle map.
-            if (rn == "SCALE" || cit->second->className == "AcDbScale") {
-              DRW_Scale e;
-              ret = parseTableEntry(e);
-              if (ret) {
-                scaleMap[obj.handle] = e;
-                intfa.addScale(e);
-                intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-              }
-              break;
-            }
-            // VISUALSTYLE — AcDbVisualStyle; ODA v5.4.1 has no complete
-            // class-specific body layout for this object.
-            // Typed fields are decoded for metadata consumers; the
-            // raw shelf remains the lossless replay representation.
-            // LibreCAD has no 3D consumer. recName "ACDB_VISUALSTYLE_CLASS"
-            // per spec; className fallback for files using the
-            // C++ class spelling.
-            if (rn == "ACDB_VISUALSTYLE_CLASS" ||
-                cit->second->className == "AcDbVisualStyle") {
-              ret = publishTypedObject(DRW_VisualStyle{}, &DRW_Interface::addVisualStyle, cit->second);
-              break;
-            }
-            // UNDERLAYDEFINITION — AcDb{Pdf,Dgn,Dwf}Definition.
-            // Three flavors share one parser; routed by recName.
-            // Object lives in OBJECTS section AFTER entities are
-            // parsed; LibreCAD filter caches by handle for matching.
-            {
-              const std::string &cn = cit->second->className;
-              if (rn == "PDFDEFINITION" || rn == "DGNDEFINITION" ||
-                  rn == "DWFDEFINITION" || cn == "AcDbPdfDefinition" ||
-                  cn == "AcDbDgnDefinition" || cn == "AcDbDwfDefinition") {
-                DRW_UnderlayDefinition e;
-                if (rn == "DGNDEFINITION" || cn == "AcDbDgnDefinition")
-                  e.kind = DRW_UnderlayDefinition::DGN;
-                else if (rn == "DWFDEFINITION" || cn == "AcDbDwfDefinition")
-                  e.kind = DRW_UnderlayDefinition::DWF;
-                ret = parseTableEntry(e);
-                if (ret) {
-                  intfa.linkUnderlay(&e);
-                  intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
-                }
-                break;
-              }
-            }
-            if (rn == "POINTCLOUDDEFINITION" ||
-                rn == "POINTCLOUDDEFINITIONEX" ||
-                rn == "POINTCLOUDDEFREACTOR" ||
-                rn == "POINTCLOUDDEFREACTOREX" ||
-                cit->second->className == "AcDbPointCloudDef" ||
-                cit->second->className == "AcDbPointCloudDefEx" ||
-                cit->second->className == "AcDbPointCloudDefReactor" ||
-                cit->second->className == "AcDbPointCloudDefReactorEx") {
-              DRW_PointCloudDef e;
-              if (rn == "POINTCLOUDDEFINITIONEX" ||
-                  cit->second->className == "AcDbPointCloudDefEx") {
-                e.m_kind = DRW_PointCloudDef::DefinitionEx;
-              } else if (rn == "POINTCLOUDDEFREACTOREX" ||
-                         cit->second->className ==
-                             "AcDbPointCloudDefReactorEx") {
-                e.m_kind = DRW_PointCloudDef::ReactorEx;
-              } else if (rn == "POINTCLOUDDEFREACTOR" ||
-                         cit->second->className == "AcDbPointCloudDefReactor") {
-                e.m_kind = DRW_PointCloudDef::Reactor;
-              }
-              ret = publishTypedObject(e, &DRW_Interface::addPointCloudDef, cit->second);
-              break;
-            }
-            if (auto result = publishExternalObject(*cit->second, publishTypedObject)) {
+            if (auto result = readDwgExtendedCustomObject(
+                    cit->second, buff, bs, obj, intfa, oType, commonObject,
+                    publication, parseDwgEntry, parseTableEntry, publishTypedObject,
+                    makeRawObject, recordSkippedCustomClass)) {
               ret = *result;
               break;
             }

@@ -780,6 +780,14 @@ protected:
       const objHandle& object, const drw_detail::DwgTableDescriptor& descriptor,
       const DRW_ObjControl& control, const DwgSourceFrameId& source,
       std::vector<DRW_DwgFramePublication>& publications, dwgBuffer* dbuf);
+  template <typename ParseEntry, typename ParseTable, typename Publish,
+            typename MakeRaw, typename RecordSkipped>
+  std::optional<bool> readDwgExtendedCustomObject(
+      const DRW_Class* cls, dwgBuffer& buff, std::uint32_t bs, objHandle& obj,
+      DRW_Interface& intfa, std::int16_t oType, DRW_Dictionary& commonObject,
+      DRW_DwgFramePublication& publication, const ParseEntry& parseDwgEntry,
+      const ParseTable& parseTableEntry, const Publish& publishTypedObject,
+      const MakeRaw& makeRawObject, const RecordSkipped& recordSkippedCustomClass);
   [[nodiscard]] bool readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                                    DRW_Interface &intfa,
                                    bool *frameFailure = nullptr,
