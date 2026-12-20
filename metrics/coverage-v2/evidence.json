@@ -3795,5 +3795,41 @@
         "reason": "Four pinned AC1032 records match LibreDWG for the modeled shared and class-specific fields. Producer provenance, graph closure and output remain open."
       }
     }
+  },
+  "core:OBJECT:BLOCKSTRETCHACTION": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_dynamic.cpp",
+        "witnesses": [
+          "tests/dwg_dynamic_block_witness.cpp",
+          "tests/dwg_libredwg_dynamic_reference.py",
+          "docs/research/pr106-dynamic-block-witness.md"
+        ],
+        "reason": "Pinned AC1032 records match LibreDWG fields, ordered dependencies and connections; stretch references and offsets also match. Producer provenance, graph closure and output remain open."
+      }
+    }
+  },
+  "core:OBJECT:BLOCKFLIPACTION": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_dynamic.cpp",
+        "witnesses": [
+          "tests/dwg_dynamic_block_witness.cpp",
+          "tests/dwg_libredwg_dynamic_reference.py",
+          "docs/research/pr106-dynamic-block-witness.md"
+        ],
+        "reason": "Pinned AC1032 records match LibreDWG fields, ordered dependencies and connections; stretch references and offsets also match. Producer provenance, graph closure and output remain open."
+      }
+    }
   }
 }

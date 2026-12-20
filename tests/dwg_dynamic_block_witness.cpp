@@ -79,10 +79,25 @@ std::string jsonString(const std::string &value) {
     return result;
 }
 
+template <typename Values> void writeNumbers(const Values &values) {
+    std::cout << "[";
+    bool first = true;
+    for (const auto &value : values) {
+        if (!first)
+            std::cout << ",";
+        first = false;
+        std::cout << value;
+    }
+    std::cout << "]";
+}
+
 class Probe final : public NullInterface {
   public:
     void addDynamicBlockObject(const DRW_DynamicBlockObject &o) override {
-        if (o.m_recordName != "BLOCKLINEARPARAMETER" && o.m_recordName != "BLOCKLINEARGRIP")
+        const bool action =
+            o.m_recordName == "BLOCKSTRETCHACTION" || o.m_recordName == "BLOCKFLIPACTION";
+        if (!action && o.m_recordName != "BLOCKLINEARPARAMETER" &&
+            o.m_recordName != "BLOCKLINEARGRIP")
             return;
         auto point = [](const DRW_Coord &p) {
             std::cout << "[" << p.x << "," << p.y << "," << p.z << "]";
@@ -140,6 +155,45 @@ class Probe final : public NullInterface {
                 std::cout << o.m_linearValues[i];
             }
             std::cout << "]";
+        } else if (action) {
+            std::cout << ",\"location\":";
+            point(o.m_displayLocation);
+            std::cout << ",\"deps\":";
+            writeNumbers(o.m_dependencyHandles);
+            std::cout << ",\"actions\":";
+            writeNumbers(o.m_actionIndexes);
+            std::cout << ",\"connection_codes\":";
+            writeNumbers(o.m_connectionCodes);
+            std::cout << ",\"connection_names\":[";
+            for (std::size_t i = 0; i < o.m_connectionNames.size(); ++i) {
+                if (i)
+                    std::cout << ",";
+                std::cout << jsonString(o.m_connectionNames[i]);
+            }
+            std::cout << "],\"points\":[";
+            for (std::size_t i = 0; i < o.m_stretchPoints.size(); ++i) {
+                if (i)
+                    std::cout << ",";
+                point(o.m_stretchPoints[i]);
+            }
+            std::cout << "],\"handles\":";
+            writeNumbers(o.m_handleReferenceHandles);
+            std::cout << ",\"handle_indexes\":[";
+            for (std::size_t i = 0; i < o.m_handleReferenceIndexes.size(); ++i) {
+                if (i)
+                    std::cout << ",";
+                writeNumbers(o.m_handleReferenceIndexes[i]);
+            }
+            std::cout << "],\"codes\":";
+            writeNumbers(o.m_codeReferenceCodes);
+            std::cout << ",\"code_indexes\":[";
+            for (std::size_t i = 0; i < o.m_codeReferenceIndexes.size(); ++i) {
+                if (i)
+                    std::cout << ",";
+                writeNumbers(o.m_codeReferenceIndexes[i]);
+            }
+            std::cout << "],\"offset_x\":" << o.m_actionOffsetX
+                      << ",\"offset_y\":" << o.m_actionOffsetY;
         } else {
             std::cout << ",\"v91\":" << o.m_gripValue91 << ",\"v92\":" << o.m_gripValue92
                       << ",\"location\":";

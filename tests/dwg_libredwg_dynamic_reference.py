@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Compare bounded AC1032 linear parameter and grip fields with LibreDWG."""
+"""Compare bounded AC1032 dynamic-block fields with LibreDWG."""
 import argparse
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
 import subprocess
 
 SHA256 = "95cc558d02a2596d13ce2a8da30e22c734a5fba7e0ba990fcf203955674c7f88"
-KINDS = {"BLOCKLINEARPARAMETER", "BLOCKLINEARGRIP"}
+KINDS = {"BLOCKLINEARPARAMETER": 4, "BLOCKLINEARGRIP": 4,
+         "BLOCKSTRETCHACTION": 9, "BLOCKFLIPACTION": 4}
+ACTIONS = {"BLOCKSTRETCHACTION", "BLOCKFLIPACTION"}
 COMMON = {
     "kind": "object", "parent": "evalexpr.parentid", "major": "evalexpr.major",
     "minor": "evalexpr.minor", "value_code": "evalexpr.value_code",
@@ -40,6 +43,30 @@ def equal(a, b):
     return a == b
 
 
+def dxf_actions(data):
+    """Read the action groups that minJSON omits or gives ambiguous names."""
+    records = []
+    current = None
+    lines = iter(io.BytesIO(data))
+    for code in lines:
+        value = next(lines).rstrip(b"\r\n").decode("utf-8")
+        code = int(code)
+        if code == 0:
+            current = [] if value in ACTIONS else None
+            if current is not None:
+                current.append((0, value))
+                records.append(current)
+        elif current is not None:
+            current.append((code, value))
+    result = {}
+    for groups in records:
+        handle = int(next(value for code, value in groups if code == 5), 16)
+        if handle in result:
+            raise ValueError("duplicate DXF action handle")
+        result[handle] = groups
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", required=True)
@@ -54,9 +81,14 @@ def main():
         [args.dwgread, "-O", "minJSON", str(path)], stderr=subprocess.PIPE,
         timeout=120))["OBJECTS"]
     expected = {o["handle"][-1]: o for o in reference if o.get("object") in KINDS}
-    if len(expected) != 8 or any(
-            sum(o["object"] == kind for o in expected.values()) != 4 for kind in KINDS):
+    if len(expected) != sum(KINDS.values()) or any(
+            sum(o["object"] == kind for o in expected.values()) != count
+            for kind, count in KINDS.items()):
         raise ValueError("unexpected reference record inventory")
+    actions = dxf_actions(subprocess.check_output(
+        [args.dwgread, "-O", "DXF", str(path)], stderr=subprocess.PIPE, timeout=120))
+    if actions.keys() != {h for h, o in expected.items() if o["object"] in ACTIONS}:
+        raise ValueError("unexpected DXF action inventory")
     rows = [json.loads(line) for line in subprocess.check_output(
         [args.probe, str(path)], stderr=subprocess.PIPE, timeout=120).splitlines()]
     actual = {o["handle"]: o for o in rows}
@@ -66,7 +98,33 @@ def main():
         source = expected[handle]
         if not all(row.get(key) for key in ("eval", "element", "complete")):
             raise ValueError(f"{handle:X}: incomplete typed decode")
-        fields = COMMON | (PARAMETER if row["kind"] == "BLOCKLINEARPARAMETER" else GRIP)
+        if row["kind"] in ACTIONS:
+            groups = actions[handle]
+            group = lambda code: next(value for key, value in groups if key == code)
+            count = 2 if row["kind"] == "BLOCKSTRETCHACTION" else 4
+            fields = {key: value for key, value in COMMON.items() if key != "name"}
+            action_fields = {
+                "name": group(300), "location": source["display_location"],
+                "deps": [item[-1] for item in source.get("deps", [])],
+                "actions": source.get("actions", []),
+                "connection_codes": [int(group(i)) for i in range(92, 92 + count)],
+                "connection_names": [group(i) for i in range(301, 301 + count)],
+            }
+            if row["kind"] == "BLOCKSTRETCHACTION":
+                action_fields.update(
+                    points=[[*point, 0] for point in source.get("pts", [])],
+                    handles=[item["hdl"][-1] for item in source.get("hdls", [])],
+                    handle_indexes=[item["indexes"] for item in source.get("hdls", [])],
+                    codes=[item["bl95"] for item in source.get("codes", [])],
+                    code_indexes=[item["indexes"] for item in source.get("codes", [])],
+                    offset_x=float(group(140)), offset_y=float(group(141)))
+                if not equal(action_fields["offset_y"], source["angle_offset"]):
+                    raise ValueError(f"{handle:X}: independent angle representations differ")
+            for field, value in action_fields.items():
+                if not equal(row.get(field), value):
+                    raise ValueError(f"{handle:X}: {field} differs")
+        else:
+            fields = COMMON | (PARAMETER if row["kind"] == "BLOCKLINEARPARAMETER" else GRIP)
         for field, key in fields.items():
             if key not in source or not equal(row.get(field), source[key]):
                 raise ValueError(f"{handle:X}: {field} differs from {key}")
@@ -74,9 +132,9 @@ def main():
             groups = [source.get(f"prop{i}.connections", []) for i in range(1, 5)]
             if not equal(row["connections"], groups):
                 raise ValueError(f"{handle:X}: property connections differ")
-        elif not row.get("has_orientation"):
+        elif row["kind"] == "BLOCKLINEARGRIP" and not row.get("has_orientation"):
             raise ValueError(f"{handle:X}: missing grip orientation")
-    print("AC1032: 4 linear parameters and 4 grips match LibreDWG")
+    print("AC1032: 4 linear parameters, 4 grips, 9 stretch and 4 flip actions match LibreDWG")
 
 
 if __name__ == "__main__":
