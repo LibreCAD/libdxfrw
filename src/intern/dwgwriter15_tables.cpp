@@ -1766,7 +1766,8 @@ bool dwgWriter15::emitTableRecord(std::uint32_t handle, const T& source,
                             &appIdRefs, &layerRefs, fileCodePageId()))
         return false;
     if constexpr (std::is_same_v<T, DRW_UCS> || std::is_same_v<T, DRW_View>
-                  || std::is_same_v<T, DRW_Vport> || std::is_same_v<T, DRW_Textstyle>) {
+                  || std::is_same_v<T, DRW_Vport> || std::is_same_v<T, DRW_Textstyle>
+                  || std::is_same_v<T, DRW_AppId>) {
         if (!object.encodeDwgForWriter(m_version, &body, sb, hb, true))
             return false;
     } else if (!object.encodeDwg(m_version, &body, sb, hb)) {
@@ -1908,25 +1909,7 @@ bool dwgWriter15::emitViewportEntityHeaderRecord(
 }
 
 bool dwgWriter15::emitAppIdRecord(std::uint32_t handle, const DRW_AppId& ai) {
-    if (handle != DRW::DwgAcadAppIdHandle || m_version < DRW::AC1015)
-        return emitTableRecord(handle, ai, DRW::DwgAppIdObjectType);
-    DRW_AppId object = ai;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs))
-        return false;
-    dwgBufferW& body = beginObject(handle);
-    dwgBufferW *sb = nullptr, *hb = nullptr;
-    if (!emitRecordPreamble(body, m_version, DRW::DwgAppIdObjectType, handle,
-                            m_objectStrings, m_objectHandles, sb, hb,
-                            object.reactorCount(), object.extensionDictionaryFlag(),
-                            object.hasDataStorageBinaryData(), &object.extData,
-                            &appIdRefs, &layerRefs, fileCodePageId())
-        || !object.encodeDwgForWriter(m_version, &body, sb, hb, true))
-        return false;
-    return finishTableRecord(handle);
+    return emitTableRecord(handle, ai, DRW::DwgAppIdObjectType);
 }
 
 bool dwgWriter15::emitDimstyleRecord(std::uint32_t handle, const DRW_Dimstyle& ds) {

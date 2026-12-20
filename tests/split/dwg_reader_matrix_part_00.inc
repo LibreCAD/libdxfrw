@@ -59,6 +59,24 @@
 
 class DwgBlockRecordXrefWireTestAccess {
 public:
+    static bool appIdTail(dwgWriter15& writer, DRW::Version version,
+                          std::uint32_t handle, bool missing) {
+        const auto it = std::find_if(writer.m_objectMap.begin(), writer.m_objectMap.end(),
+            [handle](const auto& entry) { return entry.first == handle; });
+        auto& bytes = writer.m_buf.data();
+        dwgBuffer input(bytes.data(), bytes.size());
+        DwgObjectFrame frame;
+        if (it == writer.m_objectMap.end() || !frame.readAt(input, version, it->second)) return false;
+        dwgBuffer body(frame.body().data(), frame.body().size());
+        if (body.getObjType(version) != DRW::DwgAppIdObjectType) return false;
+        const auto start = version < DRW::AC1024 ? body.getRawLong32() : frame.objectDataBitSize();
+        if (!body.setPosition(start / 8u)) return false;
+        body.setBitPos(start % 8u);
+        return body.getRawChar8() == 0x41u && body.getRawChar8() == DRW::DwgAppIdControlHandle
+            && (missing || body.getRawChar8() == 0x30u)
+            && body.getRawChar8() == 0x50u && body.isGood();
+    }
+
     static bool ac1015LtypeCount(std::uint16_t count) {
         DRW_Header header;
         dwgWriter15 writer(nullptr, &header);

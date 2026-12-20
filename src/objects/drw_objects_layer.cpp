@@ -83,8 +83,6 @@ double encodeVportAspectRatio(DRW::Version version, double height,
     return ratio * height;
 }
 
-dwgHandle makeNullHandleW() { dwgHandle h; h.code = 0; h.size = 0; h.ref = 0; return h; }
-
 bool readBitLongLongWithinBody(dwgBuffer *buf, DRW::Version version,
                                std::uint32_t objSize,
                                std::uint64_t& value) {
@@ -1978,13 +1976,8 @@ bool DRW_AppId::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
 
         putCommonObjectHandlePrefix(hb, kAppIdControl, reactorCount,
                                     xDictFlag, &reactorHandles, xDictHandle,
-                                    DRW::DwgSoftPointer, false,
-                                    version == DRW::AC1015
-                                        && typedNullReference);
-        dwgHandle xref = makeNullHandleW();
-        if (typedNullReference)
-            xref.code = DRW::DwgHardPointer;
-        hb->putHandle(xref);
+                                    DRW::DwgSoftPointer, false, typedNullReference);
+        hb->putHandle(drw_detail::ObjectReferences{typedNullReference}(0u));
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
 

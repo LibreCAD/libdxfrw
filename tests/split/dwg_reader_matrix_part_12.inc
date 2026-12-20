@@ -307,7 +307,7 @@ void testActiveVportDefaults(TestContext& t, DRW::Version version,
 template<class Writer>
 void testAcadAppIdDefaults(TestContext& t, DRW::Version version,
                            const std::string& label) {
-    for (int mode = 0; mode < 2; ++mode) {
+    for (int mode = 0; mode < (version >= DRW::AC1018 ? 3 : 2); ++mode) {
         std::stringbuf output(std::ios::out | std::ios::binary);
         std::ofstream stream;
         static_cast<std::ostream&>(stream).rdbuf(&output);
@@ -321,8 +321,9 @@ void testAcadAppIdDefaults(TestContext& t, DRW::Version version,
         DRW_AppId caller;
         caller.name = "CUSTOM_APP";
         caller.unknown71 = 7u;
-        caller.setDwgCommonObjectState(0, 0, false);
-        t.expect(writer.addAppId(caller) != 0u, "caller APPID registered: " + label);
+        caller.setDwgCommonObjectState(0, mode == 2, false);
+        const auto handle = writer.addAppId(caller);
+        t.expect(handle != 0u, "caller APPID registered: " + label);
         if (mode == 1) {
             DRW_Textstyle invalid;
             invalid.name = "STANDARD";
@@ -340,7 +341,10 @@ void testAcadAppIdDefaults(TestContext& t, DRW::Version version,
         DRW_Line line;
         line.basePoint = DRW_Coord(1, 2, 3);
         line.secPoint = DRW_Coord(4, 5, 6);
-        const bool published = writer.writeDwgObjects() && writer.encodeEntity(&line)
+        const bool written = writer.writeDwgObjects();
+        t.expect(written && DwgBlockRecordXrefWireTestAccess::appIdTail(writer, version, handle, mode == 2),
+                 "caller APPID control, extension and xref handle bytes: " + label);
+        const bool published = written && writer.encodeEntity(&line)
             && writer.emitDeferredBlockControl() && writer.finalizeHeaderHandseed()
             && writer.writeDwgHandles() && writer.writeSecondHeader() && writer.finalize();
         t.expect(published, "ACAD APPID complete publication: " + label);
@@ -352,7 +356,7 @@ void testAcadAppIdDefaults(TestContext& t, DRW::Version version,
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         t.expect(read && sink.acadAppIds == 1u && sink.customAppIds == 1u
                      && sink.acadAppIdFlag == (version >= DRW::AC1018 ? 1u : 0u)
-                     && sink.customAppIdFlag == 0u && sink.customAppIdUnknown == 7u
+                     && sink.customAppIdFlag == (mode == 2) && sink.customAppIdUnknown == 7u
                      && sink.lines == 1u,
                  "synthetic and caller APPID state with following LINE: " + label);
     }
