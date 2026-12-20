@@ -368,90 +368,68 @@ bool dwgReader::polylineOwnerMapBucketBytes(
          addBucketArray(m_orphanPolylineVertexStates.bucket_count());
 }
 
-bool dwgReader::reservePendingPolylineOwnerMapForOneMore(
-    std::size_t stagedAdditionalBytes) noexcept {
+namespace {
+// Both owner maps share the same retained-byte ledger and bucket accounting.
+template <typename Map, typename BucketBytes>
+bool reservePolylineOwnerMapForOneMore(
+    Map &map, std::size_t &stagingBytes, bool &integrityViolation,
+    std::size_t stagedAdditionalBytes, const BucketBytes &bucketBytes) noexcept {
   std::size_t bucketBytesBefore = 0u;
-  if (!polylineOwnerMapBucketBytes(bucketBytesBefore) ||
-      bucketBytesBefore > m_polylineStagingBytes ||
+  if (!bucketBytes(bucketBytesBefore) ||
+      bucketBytesBefore > stagingBytes ||
       !dwgReaderDetail::fitsByteBudget(
-          m_polylineStagingBytes, stagedAdditionalBytes,
+          stagingBytes, stagedAdditionalBytes,
           dwgSafety::MaxPolylineStagingBytes)) {
     return false;
   }
   const std::size_t availableBucketBytes =
-      dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
+      dwgSafety::MaxPolylineStagingBytes - stagingBytes -
       stagedAdditionalBytes;
   std::size_t addedBucketBytes = 0u;
   const bool reserved =
       dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
-          m_pendingPolylineStates,
+          map,
           static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount),
           availableBucketBytes, availableBucketBytes, addedBucketBytes);
   if (addedBucketBytes <=
-      (std::numeric_limits<std::size_t>::max)() - m_polylineStagingBytes) {
-    m_polylineStagingBytes += addedBucketBytes;
+      (std::numeric_limits<std::size_t>::max)() - stagingBytes) {
+    stagingBytes += addedBucketBytes;
   } else {
-    m_polylineStagingBytes = (std::numeric_limits<std::size_t>::max)();
-    m_dwgFrameCoverageIntegrityViolation = true;
+    stagingBytes = (std::numeric_limits<std::size_t>::max)();
+    integrityViolation = true;
   }
   std::size_t bucketBytesAfter = 0u;
-  if (!polylineOwnerMapBucketBytes(bucketBytesAfter) ||
+  if (!bucketBytes(bucketBytesAfter) ||
       bucketBytesAfter < bucketBytesBefore ||
       bucketBytesAfter - bucketBytesBefore != addedBucketBytes) {
-    m_dwgFrameCoverageIntegrityViolation = true;
+    integrityViolation = true;
     return false;
   }
   if (!reserved || !dwgReaderDetail::fitsByteBudget(
-                       m_polylineStagingBytes, stagedAdditionalBytes,
+                       stagingBytes, stagedAdditionalBytes,
                        dwgSafety::MaxPolylineStagingBytes)) {
-    if (m_polylineStagingBytes > dwgSafety::MaxPolylineStagingBytes)
-      m_dwgFrameCoverageIntegrityViolation = true;
+    if (stagingBytes > dwgSafety::MaxPolylineStagingBytes)
+      integrityViolation = true;
     return false;
   }
   return true;
 }
+} // namespace
+
+bool dwgReader::reservePendingPolylineOwnerMapForOneMore(
+    std::size_t stagedAdditionalBytes) noexcept {
+  return reservePolylineOwnerMapForOneMore(
+      m_pendingPolylineStates, m_polylineStagingBytes,
+      m_dwgFrameCoverageIntegrityViolation, stagedAdditionalBytes,
+      [this](std::size_t &bytes) noexcept { return polylineOwnerMapBucketBytes(bytes); });
+}
 
 bool dwgReader::reserveOrphanPolylineOwnerMapForOneMore(
     std::size_t stagedAdditionalBytes) noexcept {
-  std::size_t bucketBytesBefore = 0u;
-  if (!polylineOwnerMapBucketBytes(bucketBytesBefore) ||
-      bucketBytesBefore > m_polylineStagingBytes ||
-      !dwgReaderDetail::fitsByteBudget(
-          m_polylineStagingBytes, stagedAdditionalBytes,
-          dwgSafety::MaxPolylineStagingBytes)) {
-    return false;
-  }
-  const std::size_t availableBucketBytes =
-      dwgSafety::MaxPolylineStagingBytes - m_polylineStagingBytes -
-      stagedAdditionalBytes;
-  std::size_t addedBucketBytes = 0u;
-  const bool reserved =
-      dwgReaderDetail::reserveUnorderedMapForOneMoreWithinBudget(
-          m_orphanPolylineVertexStates,
-          static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount),
-          availableBucketBytes, availableBucketBytes, addedBucketBytes);
-  if (addedBucketBytes <=
-      (std::numeric_limits<std::size_t>::max)() - m_polylineStagingBytes) {
-    m_polylineStagingBytes += addedBucketBytes;
-  } else {
-    m_polylineStagingBytes = (std::numeric_limits<std::size_t>::max)();
-    m_dwgFrameCoverageIntegrityViolation = true;
-  }
-  std::size_t bucketBytesAfter = 0u;
-  if (!polylineOwnerMapBucketBytes(bucketBytesAfter) ||
-      bucketBytesAfter < bucketBytesBefore ||
-      bucketBytesAfter - bucketBytesBefore != addedBucketBytes) {
-    m_dwgFrameCoverageIntegrityViolation = true;
-    return false;
-  }
-  if (!reserved || !dwgReaderDetail::fitsByteBudget(
-                       m_polylineStagingBytes, stagedAdditionalBytes,
-                       dwgSafety::MaxPolylineStagingBytes)) {
-    if (m_polylineStagingBytes > dwgSafety::MaxPolylineStagingBytes)
-      m_dwgFrameCoverageIntegrityViolation = true;
-    return false;
-  }
-  return true;
+  return reservePolylineOwnerMapForOneMore(
+      m_orphanPolylineVertexStates, m_polylineStagingBytes,
+      m_dwgFrameCoverageIntegrityViolation, stagedAdditionalBytes,
+      [this](std::size_t &bytes) noexcept { return polylineOwnerMapBucketBytes(bytes); });
 }
 
 void dwgReader::releasePolylineStagingBytes(std::size_t &bytes) noexcept {
