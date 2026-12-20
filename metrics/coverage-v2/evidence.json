@@ -3958,7 +3958,7 @@
           "tests/dwg_class_witness.cpp",
           "docs/research/pr106-ucs-oda-witness.md"
         ],
-        "reason": "Six ODA-converted files from independently generated DXF match source and LibreDWG for UCS identity, origin, axes and default elevation, orthographic fields and null references. Nondefault orthographic options, references, graph closure and native output remain open."
+        "reason": "Six ODA-converted DXF files match source and LibreDWG for UCS identity, origin, axes, elevation, two orthographic options and a base UCS reference. Named references, all option types, graph closure and native output remain open."
       }
     }
   },
@@ -3981,7 +3981,7 @@
           "tests/dwg_class_witness.cpp",
           "docs/research/pr106-ucs-oda-witness.md"
         ],
-        "reason": "Six ODA-converted files from independently generated DXF match source and LibreDWG for UCS identity, origin, axes and default elevation, orthographic fields and null references. Nondefault orthographic options, references, graph closure and native output remain open."
+        "reason": "Six ODA-converted DXF files match source and LibreDWG for UCS identity, origin, axes, elevation, two orthographic options and a base UCS reference. Named references, all option types, graph closure and native output remain open."
       }
     }
   }
