@@ -45,7 +45,6 @@ using drw_detail::seekObjectHandleStream;
 using drw_detail::validAmbientColorDxfProjection;
 using drw_detail::validR2007DwgCmcMetadata;
 using drw_detail::validUnsignedBitShort;
-using drw_detail::writeHandleWithCode;
 
 namespace {
 
@@ -445,97 +444,6 @@ bool DRW_PlotSettings::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
 }
 
 
-
-bool DRW_PlotSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                 dwgBufferW *strBuf,
-                                 dwgBufferW *handleBuf) const {
-    if (buf == nullptr
-        || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1
-        || !validUnsignedBitShort(plotLayoutFlags)
-        || !validUnsignedBitShort(paperUnits)
-        || !validUnsignedBitShort(plotRotation)
-        || !validUnsignedBitShort(plotType)
-        || !validUnsignedBitShort(scaleType)
-        || (version >= DRW::AC1018
-            && (!validUnsignedBitShort(shadePlotMode)
-                || !validUnsignedBitShort(shadePlotResLevel)
-                || !validUnsignedBitShort(shadePlotCustomDPI)))
-        || !std::isfinite(marginLeft) || !std::isfinite(marginBottom)
-        || !std::isfinite(marginRight) || !std::isfinite(marginTop)
-        || !std::isfinite(paperWidth) || !std::isfinite(paperHeight)
-        || !std::isfinite(plotOriginX) || !std::isfinite(plotOriginY)
-        || !std::isfinite(windowMinX) || !std::isfinite(windowMinY)
-        || !std::isfinite(windowMaxX) || !std::isfinite(windowMaxY)
-        || !std::isfinite(realWorldUnits) || !std::isfinite(drawingUnits)
-        || !std::isfinite(scaleFactor)
-        || !std::isfinite(paperImageOriginX)
-        || !std::isfinite(paperImageOriginY))
-        return false;
-
-    try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        dwgBufferW& stagedBody = *streams.body();
-        dwgBufferW* const sb = streams.strings();
-        dwgBufferW* const hb = streams.handles();
-        // AcDbPlotSettings data, in the order specified by libreDWG dwg.spec
-        // and shared by the prefix embedded in LAYOUT.
-        sb->putVariableText(version, pageSetupName);
-        sb->putVariableText(version, printerConfig);
-        stagedBody.putBitShort(static_cast<std::uint16_t>(plotLayoutFlags));
-        stagedBody.putBitDouble(marginLeft);
-        stagedBody.putBitDouble(marginBottom);
-        stagedBody.putBitDouble(marginRight);
-        stagedBody.putBitDouble(marginTop);
-        stagedBody.putBitDouble(paperWidth);
-        stagedBody.putBitDouble(paperHeight);
-        sb->putVariableText(version, paperSize);
-        stagedBody.putBitDouble(plotOriginX);
-        stagedBody.putBitDouble(plotOriginY);
-        stagedBody.putBitShort(static_cast<std::uint16_t>(paperUnits));
-        stagedBody.putBitShort(static_cast<std::uint16_t>(plotRotation));
-        stagedBody.putBitShort(static_cast<std::uint16_t>(plotType));
-        stagedBody.putBitDouble(windowMinX);
-        stagedBody.putBitDouble(windowMinY);
-        stagedBody.putBitDouble(windowMaxX);
-        stagedBody.putBitDouble(windowMaxY);
-
-        if (hasLegacyPlotViewName(version))
-            sb->putVariableText(version, plotViewName);
-
-        stagedBody.putBitDouble(realWorldUnits);
-        stagedBody.putBitDouble(drawingUnits);
-        sb->putVariableText(version, currentStyleSheet);
-        stagedBody.putBitShort(static_cast<std::uint16_t>(scaleType));
-        stagedBody.putBitDouble(scaleFactor);
-        stagedBody.putBitDouble(paperImageOriginX);
-        stagedBody.putBitDouble(paperImageOriginY);
-
-        if (version >= DRW::AC1018) {
-            stagedBody.putBitShort(static_cast<std::uint16_t>(shadePlotMode));
-            stagedBody.putBitShort(static_cast<std::uint16_t>(shadePlotResLevel));
-            stagedBody.putBitShort(static_cast<std::uint16_t>(shadePlotCustomDPI));
-        }
-
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        if (version >= DRW::AC1018)
-            hb->putHandle(writeHandleWithCode(
-                plotViewHandle, DRW::DwgHardPointer));
-        if (version > DRW::AC1018)
-            hb->putHandle(writeHandleWithCode(
-                shadePlotHandle, DRW::DwgSoftPointer));
-
-        if (!stagedBody.isGood() || !sb->isGood() || !hb->isGood())
-            return false;
-        streams.commit();
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
 
 bool DRW_UCS::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     switch (code) {

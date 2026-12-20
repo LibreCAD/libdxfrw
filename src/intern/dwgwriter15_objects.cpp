@@ -910,7 +910,7 @@ bool dwgWriter15::emitPlotSettingsObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!plotSettings.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodePlotSettings(plotSettings, m_version, &body, sb, hb))
         return false;
 
     finishObject();

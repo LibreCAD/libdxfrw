@@ -335,6 +335,8 @@ struct ObjectReferences {
 
 // File writers can opt into typed nulls. Standalone codecs retain the
 // original null spelling.
+bool encodePlotSettings(const DRW_PlotSettings& plot, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles);
 bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* body,
                   dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeDictionaryVar(const DRW_DictionaryVar& variable, DRW::Version version,
@@ -430,7 +432,6 @@ void putCommonObjectHandlePrefix(dwgBufferW* hb, std::uint32_t ownerRef,
                                  bool typedNullOwner = false,
                                  bool typedNullXdict = false);
 
-dwgHandle writeHandleWithCode(const dwgHandle& handle, std::uint8_t code);
 
 void seekObjectHandleStream(DRW::Version version, dwgBuffer *buf,
                             std::uint32_t objSize,

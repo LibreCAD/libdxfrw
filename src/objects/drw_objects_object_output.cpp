@@ -14,6 +14,8 @@
 #include "drw_dwg_output_streams.h"
 #include "drw_objects_detail.h"
 
+#include <type_traits>
+
 using drw_detail::Kind;
 using drw_detail::appendRawBits;
 using drw_detail::currentObjectDwgBit;
@@ -68,6 +70,160 @@ bool hasCadValuePayload(DRW::Version version, const DRW_CadValue& value,
         : value.hasDwgPayload(version);
 }
 
+// ODA §20.4.84. Standalone PLOTSETTINGS and the LAYOUT prefix share
+// the same fields and the first handle slots. Keep the handle stream
+// last even when all destinations alias one buffer.
+template<class Plot>
+bool encodePlotRecord(const Plot& plot, DRW::Version version, dwgBufferW* buf,
+                      dwgBufferW* strBuf, dwgBufferW* handleBuf, bool typedNulls) {
+    constexpr bool isLayout = std::is_same_v<Plot, DRW_Layout>;
+    if (buf == nullptr
+        || !dwgSafety::validReactorCount(plot.reactorCount())
+        || plot.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || plot.extensionDictionaryFlag() > 1
+        || !validUnsignedBitShort(plot.plotLayoutFlags)
+        || !validUnsignedBitShort(plot.paperUnits)
+        || !validUnsignedBitShort(plot.plotRotation)
+        || !validUnsignedBitShort(plot.plotType)
+        || !validUnsignedBitShort(plot.scaleType)
+        || (version >= DRW::AC1018
+            && (!validUnsignedBitShort(plot.shadePlotMode)
+                || !validUnsignedBitShort(plot.shadePlotResLevel)
+                || !validUnsignedBitShort(plot.shadePlotCustomDPI)))
+        || !std::isfinite(plot.marginLeft) || !std::isfinite(plot.marginBottom)
+        || !std::isfinite(plot.marginRight) || !std::isfinite(plot.marginTop)
+        || !std::isfinite(plot.paperWidth) || !std::isfinite(plot.paperHeight)
+        || !std::isfinite(plot.plotOriginX) || !std::isfinite(plot.plotOriginY)
+        || !std::isfinite(plot.windowMinX) || !std::isfinite(plot.windowMinY)
+        || !std::isfinite(plot.windowMaxX) || !std::isfinite(plot.windowMaxY)
+        || !std::isfinite(plot.realWorldUnits) || !std::isfinite(plot.drawingUnits)
+        || !std::isfinite(plot.scaleFactor)
+        || !std::isfinite(plot.paperImageOriginX)
+        || !std::isfinite(plot.paperImageOriginY))
+        return false;
+    if constexpr (isLayout) {
+        const auto finiteCoord = [](const DRW_Coord& point) {
+            return std::isfinite(point.x) && std::isfinite(point.y)
+                && std::isfinite(point.z);
+        };
+        if (plot.viewportCount < 0
+            || plot.viewportCount > DRW_Layout::kMaxViewportCount
+            || plot.viewportHandles.size()
+                != static_cast<std::size_t>(plot.viewportCount)
+            || !validUnsignedBitShort(plot.layoutFlags)
+            || !validUnsignedBitShort(plot.orthoViewType)
+            || !finiteCoord(plot.ucsOrigin)
+            || !std::isfinite(plot.limMinX) || !std::isfinite(plot.limMinY)
+            || !std::isfinite(plot.limMaxX) || !std::isfinite(plot.limMaxY)
+            || !finiteCoord(plot.insPoint) || !finiteCoord(plot.ucsXAxis)
+            || !finiteCoord(plot.ucsYAxis) || !std::isfinite(plot.elevation)
+            || !finiteCoord(plot.extMin) || !finiteCoord(plot.extMax))
+            return false;
+    }
+    try {
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        dwgBufferW* const bodyOut = streams.body();
+        dwgBufferW* const stringOut = streams.strings();
+        dwgBufferW* const handleOut = streams.handles();
+
+        // --- PLOTSETTINGS prefix ---
+        stringOut->putVariableText(version, plot.pageSetupName);
+        stringOut->putVariableText(version, plot.printerConfig);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(plot.plotLayoutFlags));
+        bodyOut->putBitDouble(plot.marginLeft);
+        bodyOut->putBitDouble(plot.marginBottom);
+        bodyOut->putBitDouble(plot.marginRight);
+        bodyOut->putBitDouble(plot.marginTop);
+        bodyOut->putBitDouble(plot.paperWidth);
+        bodyOut->putBitDouble(plot.paperHeight);
+        stringOut->putVariableText(version, plot.paperSize);
+        bodyOut->putBitDouble(plot.plotOriginX);
+        bodyOut->putBitDouble(plot.plotOriginY);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(plot.paperUnits));
+        bodyOut->putBitShort(static_cast<std::uint16_t>(plot.plotRotation));
+        bodyOut->putBitShort(static_cast<std::uint16_t>(plot.plotType));
+        bodyOut->putBitDouble(plot.windowMinX);
+        bodyOut->putBitDouble(plot.windowMinY);
+        bodyOut->putBitDouble(plot.windowMaxX);
+        bodyOut->putBitDouble(plot.windowMaxY);
+
+        if (hasLegacyPlotViewName(version)) {
+            // R13-R2000: plot.plotViewName precedes scale fields.
+            stringOut->putVariableText(version, plot.plotViewName);
+        }
+
+        bodyOut->putBitDouble(plot.realWorldUnits);
+        bodyOut->putBitDouble(plot.drawingUnits);
+        stringOut->putVariableText(version, plot.currentStyleSheet);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(plot.scaleType));
+        bodyOut->putBitDouble(plot.scaleFactor);
+        bodyOut->putBitDouble(plot.paperImageOriginX);
+        bodyOut->putBitDouble(plot.paperImageOriginY);
+
+        if (version >= DRW::AC1018) {  // R2004+
+            bodyOut->putBitShort(static_cast<std::uint16_t>(plot.shadePlotMode));
+            bodyOut->putBitShort(static_cast<std::uint16_t>(plot.shadePlotResLevel));
+            bodyOut->putBitShort(static_cast<std::uint16_t>(plot.shadePlotCustomDPI));
+        }
+
+        if constexpr (isLayout) {
+            stringOut->putVariableText(version, plot.name);
+            bodyOut->putBitLong(plot.tabOrder);
+            bodyOut->putBitShort(static_cast<std::uint16_t>(plot.layoutFlags));
+            bodyOut->put3BitDouble(plot.ucsOrigin);
+            bodyOut->putRawDouble(plot.limMinX);
+            bodyOut->putRawDouble(plot.limMinY);
+            bodyOut->putRawDouble(plot.limMaxX);
+            bodyOut->putRawDouble(plot.limMaxY);
+            bodyOut->put3BitDouble(plot.insPoint);
+            bodyOut->put3BitDouble(plot.ucsXAxis);
+            bodyOut->put3BitDouble(plot.ucsYAxis);
+            bodyOut->putBitDouble(plot.elevation);
+            bodyOut->putBitShort(static_cast<std::uint16_t>(plot.orthoViewType));
+            bodyOut->put3BitDouble(plot.extMin);
+            bodyOut->put3BitDouble(plot.extMax);
+
+            if (version >= DRW::AC1018) {
+                // Match the BL representation confirmed by the AC1024 source-sample
+                // trace and LibreDWG FIELD_BL. ODA v5.4.1 §20.4.84 says RL; that
+                // published field-type discrepancy is documented at the reader above.
+                bodyOut->putBitLong(plot.viewportCount);
+            }
+        }
+
+        // ODA §20.4.84. Optional viewport and UCS slots are present even
+        // when they have no target. Keep their roles and order.
+        putCommonObjectHandlePrefix(handleOut, plot.parentHandle, plot.reactorCount(),
+            plot.extensionDictionaryFlag(), &plot.reactorHandles, plot.xDictHandle,
+            DRW::DwgSoftPointer, typedNulls && isLayout, typedNulls);
+        const drw_detail::ObjectReferences reference{typedNulls};
+        const auto put = [&](std::uint32_t ref, std::uint8_t role) {
+            handleOut->putHandle(reference(ref, role));
+        };
+        if (version >= DRW::AC1018)
+            put(plot.plotViewHandle.ref, DRW::DwgHardPointer);
+        if (version > DRW::AC1018)
+            put(plot.shadePlotHandle.ref, DRW::DwgSoftPointer);
+        if constexpr (isLayout) {
+            put(plot.paperSpaceBlockRecordHandle.ref, DRW::DwgSoftPointer);
+            put(plot.lastActiveViewportHandle.ref, DRW::DwgSoftPointer);
+            put(plot.baseUcsHandle.ref, DRW::DwgHardPointer);
+            put(plot.namedUcsHandle.ref, DRW::DwgHardPointer);
+            if (version >= DRW::AC1018)
+                for (const auto h : plot.viewportHandles)
+                    put(h, DRW::DwgSoftPointer);
+        }
+        if (!bodyOut->isGood() || !stringOut->isGood()
+            || !handleOut->isGood())
+            return false;
+
+        streams.commit();
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 } // namespace
 
 bool DRW_Layout::encodeDwg(DRW::Version version, dwgBufferW *buf,
@@ -79,145 +235,17 @@ bool DRW_Layout::encodeDwg(DRW::Version version, dwgBufferW *buf,
 bool drw_detail::encodeLayout(const DRW_Layout& layout, DRW::Version version,
                               dwgBufferW* buf, dwgBufferW* strBuf,
                               dwgBufferW* handleBuf, bool typedNulls) {
-    const auto finiteCoord = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    if (buf == nullptr
-        || layout.viewportCount < 0
-        || layout.viewportCount > DRW_Layout::kMaxViewportCount
-        || layout.viewportHandles.size()
-            != static_cast<std::size_t>(layout.viewportCount)
-        || !dwgSafety::validReactorCount(layout.reactorCount())
-        || layout.reactorHandles.size() > dwgSafety::MaxReactorCount
-        || layout.extensionDictionaryFlag() > 1
-        || !validUnsignedBitShort(layout.plotLayoutFlags)
-        || !validUnsignedBitShort(layout.paperUnits)
-        || !validUnsignedBitShort(layout.plotRotation)
-        || !validUnsignedBitShort(layout.plotType)
-        || !validUnsignedBitShort(layout.scaleType)
-        || !validUnsignedBitShort(layout.layoutFlags)
-        || !validUnsignedBitShort(layout.orthoViewType)
-        || (version >= DRW::AC1018
-            && (!validUnsignedBitShort(layout.shadePlotMode)
-                || !validUnsignedBitShort(layout.shadePlotResLevel)
-                || !validUnsignedBitShort(layout.shadePlotCustomDPI)))
-        || !std::isfinite(layout.marginLeft) || !std::isfinite(layout.marginBottom)
-        || !std::isfinite(layout.marginRight) || !std::isfinite(layout.marginTop)
-        || !std::isfinite(layout.paperWidth) || !std::isfinite(layout.paperHeight)
-        || !std::isfinite(layout.plotOriginX) || !std::isfinite(layout.plotOriginY)
-        || !std::isfinite(layout.windowMinX) || !std::isfinite(layout.windowMinY)
-        || !std::isfinite(layout.windowMaxX) || !std::isfinite(layout.windowMaxY)
-        || !std::isfinite(layout.realWorldUnits) || !std::isfinite(layout.drawingUnits)
-        || !std::isfinite(layout.scaleFactor)
-        || !std::isfinite(layout.paperImageOriginX)
-        || !std::isfinite(layout.paperImageOriginY)
-        || !finiteCoord(layout.ucsOrigin)
-        || !std::isfinite(layout.limMinX) || !std::isfinite(layout.limMinY)
-        || !std::isfinite(layout.limMaxX) || !std::isfinite(layout.limMaxY)
-        || !finiteCoord(layout.insPoint) || !finiteCoord(layout.ucsXAxis)
-        || !finiteCoord(layout.ucsYAxis) || !std::isfinite(layout.elevation)
-        || !finiteCoord(layout.extMin) || !finiteCoord(layout.extMax))
-        return false;
-    try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        dwgBufferW* const bodyOut = streams.body();
-        dwgBufferW* const stringOut = streams.strings();
-        dwgBufferW* const handleOut = streams.handles();
+    return encodePlotRecord(layout, version, buf, strBuf, handleBuf, typedNulls);
+}
 
-        // --- PLOTSETTINGS prefix ---
-        stringOut->putVariableText(version, layout.pageSetupName);
-        stringOut->putVariableText(version, layout.printerConfig);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.plotLayoutFlags));
-        bodyOut->putBitDouble(layout.marginLeft);
-        bodyOut->putBitDouble(layout.marginBottom);
-        bodyOut->putBitDouble(layout.marginRight);
-        bodyOut->putBitDouble(layout.marginTop);
-        bodyOut->putBitDouble(layout.paperWidth);
-        bodyOut->putBitDouble(layout.paperHeight);
-        stringOut->putVariableText(version, layout.paperSize);
-        bodyOut->putBitDouble(layout.plotOriginX);
-        bodyOut->putBitDouble(layout.plotOriginY);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.paperUnits));
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.plotRotation));
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.plotType));
-        bodyOut->putBitDouble(layout.windowMinX);
-        bodyOut->putBitDouble(layout.windowMinY);
-        bodyOut->putBitDouble(layout.windowMaxX);
-        bodyOut->putBitDouble(layout.windowMaxY);
+bool DRW_PlotSettings::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                                 dwgBufferW* strBuf, dwgBufferW* handleBuf) const {
+    return encodePlotRecord(*this, version, buf, strBuf, handleBuf, false);
+}
 
-        if (hasLegacyPlotViewName(version)) {
-            // R13-R2000: layout.plotViewName precedes scale fields.
-            stringOut->putVariableText(version, layout.plotViewName);
-        }
-
-        bodyOut->putBitDouble(layout.realWorldUnits);
-        bodyOut->putBitDouble(layout.drawingUnits);
-        stringOut->putVariableText(version, layout.currentStyleSheet);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.scaleType));
-        bodyOut->putBitDouble(layout.scaleFactor);
-        bodyOut->putBitDouble(layout.paperImageOriginX);
-        bodyOut->putBitDouble(layout.paperImageOriginY);
-
-        if (version >= DRW::AC1018) {  // R2004+
-            bodyOut->putBitShort(static_cast<std::uint16_t>(layout.shadePlotMode));
-            bodyOut->putBitShort(static_cast<std::uint16_t>(layout.shadePlotResLevel));
-            bodyOut->putBitShort(static_cast<std::uint16_t>(layout.shadePlotCustomDPI));
-        }
-
-        // --- LAYOUT-specific fields ---
-        stringOut->putVariableText(version, layout.name);
-        bodyOut->putBitLong(layout.tabOrder);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.layoutFlags));
-        bodyOut->put3BitDouble(layout.ucsOrigin);
-        bodyOut->putRawDouble(layout.limMinX);
-        bodyOut->putRawDouble(layout.limMinY);
-        bodyOut->putRawDouble(layout.limMaxX);
-        bodyOut->putRawDouble(layout.limMaxY);
-        bodyOut->put3BitDouble(layout.insPoint);
-        bodyOut->put3BitDouble(layout.ucsXAxis);
-        bodyOut->put3BitDouble(layout.ucsYAxis);
-        bodyOut->putBitDouble(layout.elevation);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.orthoViewType));
-        bodyOut->put3BitDouble(layout.extMin);
-        bodyOut->put3BitDouble(layout.extMax);
-
-        if (version >= DRW::AC1018) {
-            // Match the BL representation confirmed by the AC1024 source-sample
-            // trace and LibreDWG FIELD_BL. ODA v5.4.1 §20.4.84 says RL; that
-            // published field-type discrepancy is documented at the reader above.
-            bodyOut->putBitLong(layout.viewportCount);
-        }
-
-        // ODA §20.4.84. Optional viewport and UCS slots are present even
-        // when they have no target. Keep their roles and order.
-        putCommonObjectHandlePrefix(handleOut, layout.parentHandle, layout.reactorCount(),
-            layout.extensionDictionaryFlag(), &layout.reactorHandles, layout.xDictHandle,
-            DRW::DwgSoftPointer, typedNulls, typedNulls);
-        const ObjectReferences reference{typedNulls};
-        const auto put = [&](std::uint32_t ref, std::uint8_t role) {
-            handleOut->putHandle(reference(ref, role));
-        };
-        if (version >= DRW::AC1018)
-            put(layout.plotViewHandle.ref, DRW::DwgHardPointer);
-        if (version > DRW::AC1018)
-            put(layout.shadePlotHandle.ref, DRW::DwgSoftPointer);
-        put(layout.paperSpaceBlockRecordHandle.ref, DRW::DwgSoftPointer);
-        put(layout.lastActiveViewportHandle.ref, DRW::DwgSoftPointer);
-        put(layout.baseUcsHandle.ref, DRW::DwgHardPointer);
-        put(layout.namedUcsHandle.ref, DRW::DwgHardPointer);
-        if (version >= DRW::AC1018)
-            for (const auto h : layout.viewportHandles)
-                put(h, DRW::DwgSoftPointer);
-        if (!bodyOut->isGood() || !stringOut->isGood()
-            || !handleOut->isGood())
-            return false;
-
-        streams.commit();
-        return true;
-    } catch (...) {
-        return false;
-    }
+bool drw_detail::encodePlotSettings(const DRW_PlotSettings& plot, DRW::Version version,
+                                    dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles) {
+    return encodePlotRecord(plot, version, body, strings, handles, true);
 }
 
 // DICTIONARY (AcDbDictionary) encoder — ODA §20.4.44.  Inverts parseDwg

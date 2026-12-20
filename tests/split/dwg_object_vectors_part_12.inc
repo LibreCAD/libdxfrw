@@ -192,6 +192,37 @@ void populatePlotSettings(DRW_PlotSettings& object) {
 }
 
 void testPlotSettingsVectors(TestContext& t) {
+    DRW_Header header;
+    const auto slots = [&](dwgWriter15& writer, DRW::Version version, std::vector<std::uint8_t> codes) {
+        PlotSettingsEncodeProbe plot;
+        plot.handle = 0xA603;
+        plot.parentHandle = 0xA605;
+        plot.reactorHandles = {0xA606};
+        plot.setDwgCommonObjectState(1, 0, false);
+        dwgBufferW body, handles;
+        DRW::DwgObjectFrameReceipt frame;
+        if (!plot.encodeDwg(version, &body, nullptr, &handles)
+            || !writer.registerDwgNamedObjectDictionaryEntry("ACAD_PLOTSETTINGS", plot.parentHandle)
+            || !writer.registerPlotSettingsObjectClass(plot.handle) || !writer.writePlotSettings(plot)
+            || !writer.getLastDwgObjectFrame(frame) || frame.occurrences.size() != codes.size() + 3
+            || frame.occurrences[1].token.reference != plot.parentHandle
+            || frame.occurrences[2].token.reference != plot.reactorHandles.front()
+            || handles.handleOccurrences().size() != codes.size() + 2)
+            return false;
+        for (std::size_t i = 0; i < codes.size(); ++i) {
+            const auto& token = frame.occurrences[i + 3].token;
+            if (token.code != codes[i] || token.reference || handles.handleOccurrences()[i + 2].code)
+                return false;
+        }
+        return true;
+    };
+    dwgWriter15 r2000(nullptr, &header);
+    dwgWriter18 r2004(nullptr, &header);
+    dwgWriter21 r2007(nullptr, &header);
+    t.expect(slots(r2000, DRW::AC1015, {3}), "PLOTSETTINGS R2000 extension dictionary slot");
+    t.expect(slots(r2004, DRW::AC1018, {3, 5}), "PLOTSETTINGS R2004 adds plot view slot");
+    t.expect(slots(r2007, DRW::AC1021, {3, 5, 4}), "PLOTSETTINGS R2007 adds shade plot slot");
+
     for (DRW::Version version : kVersions) {
         PlotSettingsEncodeProbe object;
         populatePlotSettings(object);

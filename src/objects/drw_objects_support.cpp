@@ -297,10 +297,6 @@ void putCommonObjectHandlePrefix(dwgBufferW* hb, std::uint32_t ownerRef,
     }
 }
 
-dwgHandle writeHandleWithCode(const dwgHandle& handle, std::uint8_t code) {
-    return makeRefW(handle.ref, code);
-}
-
 void seekObjectHandleStream(DRW::Version version, dwgBuffer *buf,
                             std::uint32_t objSize,
                             bool includeLegacyObjectSize) {
