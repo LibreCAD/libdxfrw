@@ -10,7 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from bounded_process import OutputLimitExceeded, ProcessCapabilityError, _PosixChild, run_bounded
@@ -78,6 +78,22 @@ class BoundedProcessTests(unittest.TestCase):
                     self.assertLessEqual(len(context.exception.stdout), 128)
                     self.assertLessEqual(len(context.exception.stderr), 128)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX process group cleanup")
+    def test_reaped_group_must_be_gone_after_two_denials(self):
+        child = _PosixChild.__new__(_PosixChild)
+        child.process = Mock(pid=123)
+        child.process.wait.return_value = 0
+        for probe in (ProcessLookupError(), None, PermissionError()):
+            with self.subTest(probe=probe), patch("bounded_process.os.killpg",
+                    side_effect=[PermissionError(), PermissionError(), probe]) as kill:
+                if isinstance(probe, ProcessLookupError):
+                    child.cleanup()
+                else:
+                    with self.assertRaises(ProcessCapabilityError):
+                        child.cleanup()
+                self.assertEqual(kill.call_args_list, [call(123, signal.SIGKILL),
+                                                      call(123, signal.SIGKILL), call(123, 0)])
+
     @unittest.skipUnless(os.name == "posix", "POSIX cleanup capability control")
     def test_permission_retry_still_fails_closed(self):
         child = _PosixChild.__new__(_PosixChild)
@@ -86,8 +102,14 @@ class BoundedProcessTests(unittest.TestCase):
         with patch("bounded_process.os.killpg", side_effect=PermissionError("denied")) as kill:
             with self.assertRaises(ProcessCapabilityError):
                 child.cleanup()
-        self.assertEqual(kill.call_count, 2)
+        self.assertEqual(kill.call_args_list, [call(123, signal.SIGKILL),
+                                              call(123, signal.SIGKILL), call(123, 0)])
         self.assertTrue(child.process.wait.called)
+        with patch("bounded_process.time.monotonic", side_effect=[0, 0, 1]), \
+                patch("bounded_process.os.killpg", side_effect=PermissionError("denied")) as kill:
+            with self.assertRaises(ProcessCapabilityError):
+                child.cleanup()
+        self.assertEqual(kill.call_count, 2)
         child.process.wait.side_effect = subprocess.TimeoutExpired(["control"], .25)
         with patch("bounded_process.os.killpg", side_effect=PermissionError("denied")) as kill:
             with self.assertRaises(ProcessCapabilityError):

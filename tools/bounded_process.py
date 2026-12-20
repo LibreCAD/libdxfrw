@@ -77,6 +77,19 @@ class _PosixChild:
             except ProcessLookupError:
                 pass
             except PermissionError as exc:
+                # Darwin can still report EPERM just after wait returned.
+                # Allow one poll interval for teardown, then check existence
+                # without sending another termination signal. A live group
+                # or a denied probe must still fail cleanup.
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    time.sleep(min(POLL_SECONDS, remaining))
+                    try:
+                        os.killpg(self.process.pid, 0)
+                    except ProcessLookupError:
+                        return
+                    except PermissionError:
+                        pass
                 raise ProcessCapabilityError("owned POSIX process group cleanup was denied") from exc
         reap()
 
