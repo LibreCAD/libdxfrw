@@ -872,14 +872,8 @@ bool DRW_MLeader::validateDxf() const {
 }
 
 bool DRW_MLeader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1711,14 +1705,8 @@ bool drwHasEncodableDwgViewportAngles(const DRW_Viewport& viewport) noexcept {
 }
 
 bool DRW_Viewport::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 

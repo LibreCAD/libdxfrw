@@ -398,14 +398,8 @@ bool DRW_MText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     // A reader may reuse an entity carrier while walking a compound stream.
     // R2018 context data is version-gated, so clear it before parsing an
     // older MTEXT or stale column/annotative state can leak into the result.
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -904,14 +898,8 @@ bool DRW_Polyline::isDwgVertexCompatible(
 }
 
 bool DRW_Polyline::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
 
     if (sourceBuf == nullptr)
         return fail();
@@ -1164,14 +1152,8 @@ bool DRW_Vertex::validatePayloadFields() const {
 }
 
 bool DRW_Vertex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs, double el){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
 
     if (sourceBuf == nullptr)
         return fail();

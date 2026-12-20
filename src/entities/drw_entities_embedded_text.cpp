@@ -679,14 +679,8 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     UTF8STRING* definitionPrompt = definition ? &definition->prompt : nullptr;
     if (definitionPrompt)
         definitionPrompt->clear();
-    resetAttribDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetAttribDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetAttribDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 

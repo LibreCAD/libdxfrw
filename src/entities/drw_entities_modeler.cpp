@@ -183,14 +183,8 @@ void DRW_Mesh::resetDwgState() {
 }
 
 bool DRW_Mesh::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -784,14 +778,8 @@ void DRW_Shape::resetDwgState() {
 }
 
 bool DRW_Shape::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1110,14 +1098,8 @@ void DRW_Ole2Frame::resetDwgState() {
 }
 
 bool DRW_Ole2Frame::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1261,14 +1243,8 @@ void DRW_OleFrame::resetDwgState() {
 
 bool DRW_OleFrame::parseDwg(DRW::Version version, dwgBuffer *buf,
                             std::uint32_t bs) {
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1509,14 +1485,8 @@ bool DRW_Light::parseCode(int code,
 }
 
 bool DRW_Light::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1742,14 +1712,8 @@ void DRW_Camera::resetDwgState() {
 
 bool DRW_Camera::parseDwg(DRW::Version v, dwgBuffer *buf,
                           std::uint32_t bs) {
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr || v < DRW::AC1015)
         return fail();
 

@@ -746,14 +746,8 @@ bool DRW_MLine::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
 bool DRW_MLine::parseDwgForReader(DRW::Version version, dwgBuffer *buf,
                                   std::uint32_t bs, bool &rawOnly){
     rawOnly = false;
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1085,14 +1079,8 @@ bool DRW_Underlay::validatePayloadFields() const {
 }
 
 bool DRW_Underlay::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1345,14 +1333,8 @@ void DRW_Text::resetDwgState() {
 }
 
 bool DRW_Text::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1874,14 +1856,8 @@ void DRW_ArcAlignedText::resetDwgState() {
 bool DRW_ArcAlignedText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     // The arc reference is an optional trailer whose position depends on the
     // DWG version. Never carry it across a reused or truncated record.
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 

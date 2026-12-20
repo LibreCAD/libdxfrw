@@ -25,14 +25,8 @@ constexpr std::int32_t kMaxMInsertCount =
 
 bool DRW_GeoPositionMarker::parseDwg(DRW::Version v, dwgBuffer *buf,
                                      std::uint32_t bs) {
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr || v < DRW::AC1027)
         return fail();
 
@@ -388,14 +382,8 @@ void DRW_SectionObject::resetDwgState() {
 
 bool DRW_SectionObject::parseDwg(DRW::Version v, dwgBuffer *buf,
                                  std::uint32_t bs) {
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -692,14 +680,8 @@ void DRW_Tolerance::resetDwgState() {
 
 bool DRW_Tolerance::parseDwg(DRW::Version v, dwgBuffer *buf,
                              std::uint32_t bs) {
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 

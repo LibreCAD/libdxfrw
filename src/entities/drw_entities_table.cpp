@@ -143,14 +143,8 @@ void DRW_Insert::resetDwgState() {
 }
 
 bool DRW_Insert::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
@@ -1082,13 +1076,7 @@ bool DRW_Table::parseDwgWithR21Profile(DRW::Version version, dwgBuffer *buf,
                                        std::uint32_t bs,
                                        bool autoCad2007Profile,
                                        bool legacyGridRequested) {
-    resetDwgState();
-    auto fail = [this, buf]() {
-        if (buf != nullptr)
-            buf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(buf, [this]() { resetDwgState(); });
     if (buf == nullptr || version < DRW::AC1012)
         return fail();
 
@@ -2040,14 +2028,8 @@ bool DRW_LWPolyline::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_
         m_dxfVertexCountSeen = false;
         m_dxfVertexFieldCounts.fill(0);
     };
-    resetState();
     dwgBuffer *sourceBuf = buf;
-    const auto fail = [sourceBuf, resetState]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, resetState);
     if (sourceBuf == nullptr)
         return fail();
 

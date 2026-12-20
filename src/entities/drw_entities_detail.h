@@ -52,6 +52,7 @@
 #include "intern/dwgreader.h"
 #include "intern/dwgsafety.h"
 #include "intern/dwg_appdata.h"
+#include "objects/drw_object_parse_failure.h"
 
 
 
@@ -61,6 +62,14 @@
 
 
 namespace drw_detail {
+
+// Capture the caller's cursor before a parser rebinds its local buffer to
+// a probe. Use the same class-specific reset on entry and on rejection.
+template <typename Reset>
+auto beginDwgEntityRead(dwgBuffer* source, Reset reset) {
+    reset();
+    return makeDwgObjectParseFailure(source, reset);
+}
 
 struct TableContentCandidateTrace {
     DwgTableContentAc1018Candidate::Result* result{nullptr};

@@ -13,7 +13,6 @@
 ******************************************************************************/
 
 #include "drw_entities_preamble.h"
-#include "objects/drw_object_parse_failure.h"
 #line 53
 
 namespace {
@@ -29,8 +28,7 @@ template<class Reset, class ReadFields, class ReadHandles>
 bool readDimension(dwgBuffer* source, DRW::Version version, std::uint32_t bs,
                    const std::uint32_t& objectSize, const char* handleError,
                    Reset reset, ReadFields fields, ReadHandles handles) {
-    reset();
-    const auto fail = drw_detail::makeDwgObjectParseFailure(source, reset);
+    const auto fail = drw_detail::beginDwgEntityRead(source, reset);
     if (source == nullptr)
         return fail();
     dwgBuffer probe = source->forkIndependent();
@@ -1076,14 +1074,8 @@ void DRW_Leader::resetDwgState() {
 }
 
 bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
     dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
         return fail();
 
