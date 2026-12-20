@@ -1,28 +1,142 @@
 namespace {
 
-template<typename Shape, typename CellMapIterator, typename MapHandle>
+// Keep each source and its emitted owner together, keyed by the emitted handle.
+template<class T>
+struct StagedTableRecord {
+    std::uint32_t owner;
+    const T* source;
+};
+
+template<class T>
+using StagedTableRecords = std::map<std::uint32_t, StagedTableRecord<T>>;
+
+struct TableStyleOutputIndex {
+    StagedTableRecords<DRW_Dictionary> dictionaries;
+    StagedTableRecords<DRW_Dictionary> extensions;
+    StagedTableRecords<DRW_CellStyleMap> cellMaps;
+    StagedTableRecords<DRW_TableStyle> styles;
+
+    bool collect(const OutputHandleMapper& mapHandle,
+                 const std::map<std::uint32_t, DRW_Dictionary>& owners,
+                 const std::map<std::uint32_t, DRW_Dictionary>& cellMapOwners,
+                 const std::map<std::uint32_t, DRW_CellStyleMap>& maps,
+                 const std::map<std::uint32_t, DRW_TableStyle>& tableStyles) {
+        const auto& writer = mapHandle.writer;
+        const auto add = [&](const auto& source, auto& rows, const char* type,
+                             const StagedTableRecords<DRW_Dictionary>* parents = nullptr,
+                             const char* diagnostic = nullptr) {
+            using Row = typename std::decay_t<decltype(rows)>::mapped_type;
+            std::uint32_t emitted = 0u, owner = 0u;
+            if (!mapHandle(source.first, emitted)
+                || !mapHandle(static_cast<std::uint32_t>(source.second.parentHandle), owner)
+                || (parents && parents->count(owner) != 1u)
+                || !rows.emplace(emitted, Row{owner, &source.second}).second
+                || !writer.dxfWriteRecordHasIdentity(emitted, type, "OBJECTS")
+                || !writer.dxfWriteRecordHasOwner(emitted, owner)) {
+                if (diagnostic) {
+                    DRW_DBG(diagnostic); DRW_DBGH(emitted);
+                    DRW_DBG(" owner="); DRW_DBGH(owner); DRW_DBG("\n");
+                }
+                return false;
+            }
+            return true;
+        };
+        for (const auto& source : owners)
+            if (!add(source, dictionaries, "DICTIONARY"))
+                return false;
+        for (const auto& source : cellMapOwners)
+            if (!add(source, extensions, "DICTIONARY", nullptr,
+                     "TABLESTYLE CELLSTYLEMAP extension dictionary staged identity/owner mismatch handle="))
+                return false;
+        for (const auto& source : maps) {
+            if (!add(source, cellMaps, "CELLSTYLEMAP", &extensions,
+                     "TABLESTYLE CELLSTYLEMAP staged identity/owner mismatch handle="))
+                return false;
+            for (const auto& cell : source.second.m_cellStyles) {
+                if (!cell.m_hasData)
+                    continue;
+                std::uint32_t text = 0u;
+                if (!mapHandle(cell.m_contentFormat.m_textStyleHandle, text)
+                    || (text != 0u && writer.dxfWriteRecordHandleCount(text) != 1u)
+                    || !writer.dxfWriteRecordHasIdentity(text, "STYLE", "TABLES"))
+                    return false;
+                for (const auto& border : cell.m_borders) {
+                    std::uint32_t line = 0u;
+                    if (!mapHandle(border.m_lineTypeHandle, line)
+                        || (line != 0u && (writer.dxfWriteRecordHandleCount(line) != 1u
+                            || !writer.dxfWriteRecordHasIdentity(line, "LTYPE", "TABLES"))))
+                        return false;
+                }
+            }
+        }
+        const auto checkTextStyle = [&](std::uint32_t handle) {
+            std::uint32_t text = 0u;
+            return handle == 0u || (mapHandle(handle, text)
+                && writer.dxfWriteRecordHandleCount(text) == 1u
+                && writer.dxfWriteRecordHasIdentity(text, "STYLE", "TABLES"));
+        };
+        for (const auto& source : tableStyles) {
+            const auto& style = source.second;
+            if (!add(source, styles, "TABLESTYLE", &dictionaries)
+                || !checkTextStyle(style.m_tableCellStyle.m_contentFormat.m_textStyleHandle))
+                return false;
+            for (const auto& cell : style.m_cellStyles)
+                if (!checkTextStyle(cell.m_contentFormat.m_textStyleHandle))
+                    return false;
+            for (const auto& row : style.m_rowStyles)
+                if (!checkTextStyle(row.m_textStyleHandle))
+                    return false;
+        }
+        return !dictionaries.empty() && !styles.empty();
+    }
+};
+
+bool inspectTableStyleDictionary(
+        const dxfRW::DxfObjectsWriteView& view, std::string_view body,
+        std::uint32_t handle, const DRW_Dictionary& expected,
+        const OutputHandleMapper& mapHandle) {
+    dx_standard_output::Decoder decoder(view);
+    return decoder.decodeRecord<DRW_Dictionary>(
+        body, [&](const DRW_Dictionary& actual) {
+            std::uint32_t parent = 0u;
+            if (!mapHandle(static_cast<std::uint32_t>(expected.parentHandle), parent)
+                || actual.handle != handle || actual.parentHandle != parent
+                || actual.hardOwner != expected.hardOwner || actual.cloning != expected.cloning
+                || actual.m_entries.size() != expected.m_entries.size())
+                return false;
+            std::unordered_map<UTF8STRING, const DRW_Dictionary::Entry*> entries;
+            for (const auto& entry : actual.m_entries)
+                if (!entries.emplace(entry.m_name, &entry).second)
+                    return false;
+            using Role = DRW_Dictionary::Entry::DxfHandleCode;
+            for (const auto& entry : expected.m_entries) {
+                const auto found = entries.find(entry.m_name);
+                std::uint32_t target = 0u;
+                const auto role = entry.m_dxfHandleCode == Role::Unspecified
+                    ? (expected.hardOwner ? Role::HardOwner : Role::SoftOwner)
+                    : entry.m_dxfHandleCode;
+                if (found == entries.end() || !mapHandle(entry.m_handle, target)
+                    || found->second->m_handle != target || found->second->m_dxfHandleCode != role)
+                    return false;
+            }
+            return true;
+        });
+}
+
 bool inspectDwgTableStyleCellMapBody(
         const dxfRW::DxfObjectsWriteView& view, std::string_view body,
-        const Shape& shape, const CellMapIterator& cellMap,
-        const std::map<std::uint32_t, const DRW_CellStyleMap*>& emittedCellMapSources,
-        std::unordered_set<std::uint32_t>& seenCellMaps,
-        const MapHandle& mapHandle) {
-    if (!seenCellMaps.insert(shape.handle).second)
-        return false;
-    const auto source = emittedCellMapSources.find(
-        cellMap->first);
-    if (source == emittedCellMapSources.end())
+        std::uint32_t handle, const StagedTableRecord<DRW_CellStyleMap>& cellMap,
+        std::unordered_set<std::uint32_t>& seenCellMaps, const OutputHandleMapper& mapHandle) {
+    if (!seenCellMaps.insert(handle).second)
         return false;
     dx_standard_output::Decoder decoder(view);
     const bool decoded = decoder.decodeRecord<DRW_CellStyleMap>(
         body, [&](const DRW_CellStyleMap& actual) {
-            DRW_CellStyleMap expected = *source->second;
-            expected.handle = cellMap->first;
-            expected.parentHandle = cellMap->second;
+            DRW_CellStyleMap expected = *cellMap.source;
+            expected.handle = handle;
+            expected.parentHandle = cellMap.owner;
             expected.xDictHandle = 0u;
-            expected.reactorHandles.clear();
-            expected.reactorHandles.push_back(
-                cellMap->second);
+            expected.reactorHandles = {cellMap.owner};
             expected.m_subrecordRanges.clear();
             std::size_t reactorGroups = 0u;
             for (const auto& group : actual.appData) {
@@ -85,276 +199,205 @@ bool inspectDwgTableStyleCellMapBody(
     return decoded;
 }
 
-template<typename Shape, typename MapHandle>
-bool inspectDwgTableStyleBody(
+bool inspectR24TableStyleBody(
         const dxfRW::DxfObjectsWriteView& view, std::string_view body,
-        const Shape& shape, DRW::Version outputSourceVersion,
-        dx_data* cData, dxfRW* dxfW,
-        const std::map<std::uint32_t, std::uint32_t>& expectedStyles,
-        const std::map<std::uint32_t, const DRW_TableStyle*>& emittedStyleSources,
-        std::unordered_set<std::uint32_t>& seenStyles,
-        const MapHandle& mapHandle) {
-    const auto style = expectedStyles.find(shape.handle);
-    if (style == expectedStyles.end()
-        || !seenStyles.insert(shape.handle).second
-        || shape.kind != dx_standard_output::Family::Other)
+        std::uint32_t handle, const StagedTableRecord<DRW_TableStyle>& style,
+        const OutputHandleMapper& mapHandle) {
+    const auto& original = *style.source;
+    const auto& writer = mapHandle.writer;
+    // The selected source profile has only the common DWG
+    // reactor and extension-dictionary scopes. Arbitrary
+    // application data needs a separate transport proof.
+    if (!original.m_r24PrefixPresent
+        || !original.appData.empty()
+        || !original.extData.empty())
         return false;
-    const auto source = emittedStyleSources.find(style->first);
-    if (source == emittedStyleSources.end())
-        return false;
-    if (outputSourceVersion == DRW::AC1024
-        && view.version == DRW::AC1024) {
-        const DRW_TableStyle& original = *source->second;
-        // The selected source profile has only the common DWG
-        // reactor and extension-dictionary scopes. Arbitrary
-        // application data needs a separate transport proof.
-        if (!original.m_r24PrefixPresent
-            || !original.appData.empty()
-            || !original.extData.empty())
-            return false;
-        dx_standard_output::Decoder decoder(view);
-        return decoder.decodeR24TableStyle(body,
-            [&](const DRW_TableStyle& actual) {
-                std::uint32_t extension = 0u;
-                if (!mapHandle(original.xDictHandle, extension)
-                    || actual.handle != style->first
-                    || actual.parentHandle != style->second
-                    || actual.xDictHandle != extension
-                    || actual.m_name != original.m_name
-                    || actual.m_flowDirection
-                        != original.m_flowDirection
-                    || !actual.extData.empty()
-                    || actual.m_cellStyles.size()
-                        != original.m_cellStyles.size())
+    dx_standard_output::Decoder decoder(view);
+    return decoder.decodeR24TableStyle(body,
+        [&](const DRW_TableStyle& actual) {
+            std::uint32_t extension = 0u;
+            if (!mapHandle(original.xDictHandle, extension)
+                || actual.handle != handle
+                || actual.parentHandle != style.owner
+                || actual.xDictHandle != extension
+                || actual.m_name != original.m_name
+                || actual.m_flowDirection
+                    != original.m_flowDirection
+                || !actual.extData.empty()
+                || actual.m_cellStyles.size()
+                    != original.m_cellStyles.size())
+                return false;
+            std::vector<std::uint32_t> reactors;
+            for (const auto reactor : original.reactorHandles) {
+                std::uint32_t emitted = 0u;
+                if (!mapHandle(reactor, emitted) || !emitted)
                     return false;
-                std::vector<std::uint32_t> reactors;
-                for (const auto handle : original.reactorHandles) {
-                    std::uint32_t emitted = 0u;
-                    if (!mapHandle(handle, emitted) || !emitted)
-                        return false;
-                    reactors.push_back(emitted);
-                }
-                if (actual.reactorHandles != reactors)
-                    return false;
-                std::size_t reactorGroups = 0u, dictionaryGroups = 0u;
-                for (const auto& group : actual.appData) {
-                    const auto name = dx_standard_output::appName(group);
-                    if (name == "ACAD_REACTORS") {
-                        if (++reactorGroups != 1u
-                            || !dx_standard_output::reservedGroupExact(
-                                group, actual, true)) return false;
-                    } else if (name == "ACAD_XDICTIONARY") {
-                        if (++dictionaryGroups != 1u
-                            || !dx_standard_output::reservedGroupExact(
-                                group, actual, false)) return false;
-                    } else return false;
-                }
-                if (reactorGroups != (reactors.empty() ? 0u : 1u)
-                    || dictionaryGroups != (extension ? 1u : 0u))
-                    return false;
+                reactors.push_back(emitted);
+            }
+            if (actual.reactorHandles != reactors)
+                return false;
+            std::size_t reactorGroups = 0u, dictionaryGroups = 0u;
+            for (const auto& group : actual.appData) {
+                const auto name = dx_standard_output::appName(group);
+                if (name == "ACAD_REACTORS") {
+                    if (++reactorGroups != 1u
+                        || !dx_standard_output::reservedGroupExact(
+                            group, actual, true)) return false;
+                } else if (name == "ACAD_XDICTIONARY") {
+                    if (++dictionaryGroups != 1u
+                        || !dx_standard_output::reservedGroupExact(
+                            group, actual, false)) return false;
+                } else return false;
+            }
+            if (reactorGroups != (reactors.empty() ? 0u : 1u)
+                || dictionaryGroups != (extension ? 1u : 0u))
+                return false;
 
-                const auto normalizeColor = [](int index,
-                        DRW_TableStyleCmcColor& color) {
-                    // The DXF color tuple does not carry the DWG
-                    // packed CMC method or its opaque C8 payload.
-                    if (color.m_method == 0xC8u) {
-                        color.m_rgb = -1;
-                        color.m_method = 0xC0u;
-                    } else if (color.m_rgb >= 0) {
-                        color.m_method = 0xC2u;
-                    } else {
-                        color.m_method = index == 0 ? 0xC1u
-                            : index == 256 ? 0xC0u : 0xC3u;
-                    }
-                    color.m_flags = static_cast<std::uint8_t>(
-                        (color.m_name.empty() ? 0u : 1u)
-                        | (color.m_bookName.empty() ? 0u : 2u));
-                    color.m_reservedIndex = 0u;
-                };
-                const auto projectCell = [&](DRW_TableStyleCellStyle& cell) {
-                    auto& format = cell.m_contentFormat;
-                    std::uint32_t text = 0u;
-                    if (!mapHandle(format.m_textStyleHandle, text)
-                        || (text && (dxfW->dxfWriteRecordHandleCount(text) != 1u
-                            || !dxfW->dxfWriteRecordHasIdentity(text, "STYLE", "TABLES"))))
-                        return false;
-                    format.m_textStyleHandle = text;
-                    normalizeColor(cell.m_backgroundColor, cell.m_backgroundColorCmc);
-                    normalizeColor(format.m_contentColor, format.m_contentColorCmc);
-                    for (auto& border : cell.m_borders) {
-                        if (border.m_lineTypeHandle) {
-                            const auto line = dxfW->dxfWriteSourceLinetypeTargetHandle(border.m_lineTypeHandle);
-                            if (!line || line == DRW::NoHandle
-                                || dxfW->dxfWriteRecordHandleCount(line) != 1u
-                                || !dxfW->dxfWriteRecordHasIdentity(line, "LTYPE", "TABLES"))
-                                return false;
-                            border.m_lineTypeHandle = line;
-                        }
-                        normalizeColor(border.m_color, border.m_colorCmc);
-                    }
-                    return true;
-                };
-                DRW_TableStyleCellStyle table = original.m_tableCellStyle;
-                if (!projectCell(table)
-                    || !retainedCellStyleEqual(table, actual.m_tableCellStyle))
+            const auto normalizeColor = [](int index,
+                    DRW_TableStyleCmcColor& color) {
+                // The DXF color tuple does not carry the DWG
+                // packed CMC method or its opaque C8 payload.
+                if (color.m_method == 0xC8u) {
+                    color.m_rgb = -1;
+                    color.m_method = 0xC0u;
+                } else if (color.m_rgb >= 0) {
+                    color.m_method = 0xC2u;
+                } else {
+                    color.m_method = index == 0 ? 0xC1u
+                        : index == 256 ? 0xC0u : 0xC3u;
+                }
+                color.m_flags = static_cast<std::uint8_t>(
+                    (color.m_name.empty() ? 0u : 1u)
+                    | (color.m_bookName.empty() ? 0u : 2u));
+                color.m_reservedIndex = 0u;
+            };
+            const auto projectCell = [&](DRW_TableStyleCellStyle& cell) {
+                auto& format = cell.m_contentFormat;
+                std::uint32_t text = 0u;
+                if (!mapHandle(format.m_textStyleHandle, text)
+                    || (text && (writer.dxfWriteRecordHandleCount(text) != 1u
+                        || !writer.dxfWriteRecordHasIdentity(text, "STYLE", "TABLES"))))
                     return false;
-                for (std::size_t i = 0u; i < original.m_cellStyles.size(); ++i) {
-                    DRW_TableStyleCellStyle cell = original.m_cellStyles[i];
-                    if (!projectCell(cell)
-                        || !retainedCellStyleEqual(cell, actual.m_cellStyles[i]))
-                        return false;
+                format.m_textStyleHandle = text;
+                normalizeColor(cell.m_backgroundColor, cell.m_backgroundColorCmc);
+                normalizeColor(format.m_contentColor, format.m_contentColorCmc);
+                for (auto& border : cell.m_borders) {
+                    if (border.m_lineTypeHandle) {
+                        const auto line = writer.dxfWriteSourceLinetypeTargetHandle(border.m_lineTypeHandle);
+                        if (!line || line == DRW::NoHandle
+                            || writer.dxfWriteRecordHandleCount(line) != 1u
+                            || !writer.dxfWriteRecordHasIdentity(line, "LTYPE", "TABLES"))
+                            return false;
+                        border.m_lineTypeHandle = line;
+                    }
+                    normalizeColor(border.m_color, border.m_colorCmc);
                 }
                 return true;
-            });
-    }
-    if (view.version != DRW::AC1021)
-        return !body.empty();
-    dx_standard_output::Decoder decoder(view);
-    const bool styleDecoded = decoder.decodeRecord<DRW_TableStyle>(
-        body, [&](const DRW_TableStyle& actual) {
-            const DRW_TableStyle& expected = *source->second;
-            if (actual.handle != style->first
-                || actual.parentHandle != style->second
-                || actual.m_name != expected.m_name
-                || actual.m_flowDirection
-                    != expected.m_flowDirection
-                || actual.m_flags != expected.m_flags
-                || actual.m_horizontalCellMargin
-                    != expected.m_horizontalCellMargin
-                || actual.m_verticalCellMargin
-                    != expected.m_verticalCellMargin
-                || actual.m_titleSuppressed
-                    != expected.m_titleSuppressed
-                || actual.m_headerSuppressed
-                    != expected.m_headerSuppressed
-                || actual.m_r24PrefixPresent
-                    != expected.m_r24PrefixPresent
-                || actual.m_tableCellStyle.m_hasData
-                    != expected.m_tableCellStyle.m_hasData
-                || actual.m_tableCellStyle.m_id
-                    != expected.m_tableCellStyle.m_id
-                || actual.m_tableCellStyle.m_styleClass
-                    != expected.m_tableCellStyle.m_styleClass
-                || actual.m_tableCellStyle.m_name
-                    != expected.m_tableCellStyle.m_name
-                || actual.m_tableCellStyle.m_borders.size()
-                    != expected.m_tableCellStyle.m_borders.size()
-                || actual.m_rowStyles.size()
-                    != expected.m_rowStyles.size()
-                || actual.m_cellStyles.size()
-                    != expected.m_cellStyles.size())
+            };
+            DRW_TableStyleCellStyle table = original.m_tableCellStyle;
+            if (!projectCell(table)
+                || !retainedCellStyleEqual(table, actual.m_tableCellStyle))
                 return false;
-            for (std::size_t rowIndex = 0u;
-                 rowIndex < expected.m_rowStyles.size();
-                 ++rowIndex) {
-                const DRW_TableStyleRowStyle& expectedRow =
-                    expected.m_rowStyles[rowIndex];
-                const DRW_TableStyleRowStyle& actualRow =
-                    actual.m_rowStyles[rowIndex];
-                std::string expectedTextStyleName =
-                    expectedRow.m_textStyleName;
-                if (expectedTextStyleName.empty()) {
-                    const auto textStyle = std::find_if(
-                        cData->textStyles.begin(),
-                        cData->textStyles.end(),
-                        [&expectedRow](
-                            const DRW_Textstyle& candidate) {
-                                return candidate.handle
-                                    == expectedRow
-                                        .m_textStyleHandle;
-                        });
-                    if (textStyle == cData->textStyles.end())
-                        return false;
-                    expectedTextStyleName = textStyle->name;
-                }
-                const auto outputTextStyle = std::find_if(
-                    cData->textStyles.begin(),
-                    cData->textStyles.end(),
-                    [&expectedTextStyleName](
-                        const DRW_Textstyle& candidate) {
-                            return candidate.name
-                                == expectedTextStyleName;
-                        });
-                const std::size_t outputTextStyleCount =
-                    static_cast<std::size_t>(std::count_if(
-                        cData->textStyles.begin(),
-                        cData->textStyles.end(),
-                        [&expectedTextStyleName](
-                            const DRW_Textstyle& candidate) {
-                            return candidate.name
-                                == expectedTextStyleName;
-                        }));
-                if (outputTextStyle == cData->textStyles.end()
-                    || outputTextStyleCount != 1u
-                    || actualRow.m_textStyleName
-                        != expectedTextStyleName
-                    || actualRow.m_textHeight
-                        != expectedRow.m_textHeight
-                    || actualRow.m_textAlignment
-                        != expectedRow.m_textAlignment
-                    || actualRow.m_textColor
-                        != (expectedRow.m_textColorCmc.m_method
-                                == 0xC8u
-                            ? 257 : expectedRow.m_textColor)
-                    || actualRow.m_fillColor
-                        != (expectedRow.m_fillColorCmc.m_method
-                                == 0xC8u
-                            ? 257 : expectedRow.m_fillColor)
-                    || actualRow.m_hasBackgroundColor
-                        != expectedRow.m_hasBackgroundColor
-                    || actualRow.m_valueDataType
-                        != expectedRow.m_valueDataType
-                    || actualRow.m_valueUnitType
-                        != expectedRow.m_valueUnitType
-                    || actualRow.m_valueFormatString
-                        != expectedRow.m_valueFormatString
-                    || actualRow.m_borders.size()
-                        != expectedRow.m_borders.size())
+            for (std::size_t i = 0u; i < original.m_cellStyles.size(); ++i) {
+                DRW_TableStyleCellStyle cell = original.m_cellStyles[i];
+                if (!projectCell(cell)
+                    || !retainedCellStyleEqual(cell, actual.m_cellStyles[i]))
                     return false;
-                for (std::size_t borderIndex = 0u;
-                     borderIndex < expectedRow.m_borders.size();
-                     ++borderIndex) {
-                    const DRW_TableStyleBorder& expectedBorder =
-                        expectedRow.m_borders[borderIndex];
-                    const DRW_TableStyleBorder& actualBorder =
-                        actualRow.m_borders[borderIndex];
-                    std::uint32_t expectedLineType = 0u;
-                    if (!mapHandle(
-                            expectedBorder.m_lineTypeHandle,
-                            expectedLineType))
-                        return false;
-                    if (actualBorder.m_edgeFlags
-                            != expectedBorder.m_edgeFlags
-                        || actualBorder.m_propertyOverrideFlags
-                            != expectedBorder
-                                .m_propertyOverrideFlags
-                        || actualBorder.m_borderType
-                            != expectedBorder.m_borderType
-                        || actualBorder.m_color
-                            != (expectedBorder.m_colorCmc
-                                        .m_method == 0xC8u
-                                ? 257 : expectedBorder.m_color)
-                        || actualBorder.m_lineWeight
-                            != expectedBorder.m_lineWeight
-                        || actualBorder.m_visible
-                            != expectedBorder.m_visible
-                        || actualBorder.m_doubleLineSpacing
-                            != expectedBorder
-                                .m_doubleLineSpacing
-                        || actualBorder.m_lineTypeHandle
-                            != expectedLineType)
-                        return false;
-                }
             }
             return true;
         });
-    if (!styleDecoded)
+}
+
+bool tableStyleRowMatches(const DRW_TableStyleRowStyle& actual,
+                          const DRW_TableStyleRowStyle& expected, const dx_data& data,
+                          const OutputHandleMapper& mapHandle) {
+    const auto& textStyles = data.textStyles;
+    auto name = expected.m_textStyleName;
+    if (name.empty()) {
+        const auto style = std::find_if(textStyles.begin(), textStyles.end(),
+            [&](const DRW_Textstyle& candidate) { return candidate.handle == expected.m_textStyleHandle; });
+        if (style == textStyles.end())
+            return false;
+        name = style->name;
+    }
+    const auto matches = std::count_if(textStyles.begin(), textStyles.end(),
+        [&](const DRW_Textstyle& candidate) { return candidate.name == name; });
+    const auto color = [](int index, const DRW_TableStyleCmcColor& cmc) {
+        return cmc.m_method == 0xC8u ? 257 : index;
+    };
+    if (matches != 1 || actual.m_textStyleName != name
+        || actual.m_textHeight != expected.m_textHeight
+        || actual.m_textAlignment != expected.m_textAlignment
+        || actual.m_textColor != color(expected.m_textColor, expected.m_textColorCmc)
+        || actual.m_fillColor != color(expected.m_fillColor, expected.m_fillColorCmc)
+        || actual.m_hasBackgroundColor != expected.m_hasBackgroundColor
+        || actual.m_valueDataType != expected.m_valueDataType
+        || actual.m_valueUnitType != expected.m_valueUnitType
+        || actual.m_valueFormatString != expected.m_valueFormatString
+        || actual.m_borders.size() != expected.m_borders.size())
+        return false;
+    for (std::size_t i = 0; i < expected.m_borders.size(); ++i) {
+        const auto& original = expected.m_borders[i];
+        const auto& border = actual.m_borders[i];
+        std::uint32_t line = 0u;
+        if (!mapHandle(original.m_lineTypeHandle, line)
+            || border.m_edgeFlags != original.m_edgeFlags
+            || border.m_propertyOverrideFlags != original.m_propertyOverrideFlags
+            || border.m_borderType != original.m_borderType
+            || border.m_color != color(original.m_color, original.m_colorCmc)
+            || border.m_lineWeight != original.m_lineWeight
+            || border.m_visible != original.m_visible
+            || border.m_doubleLineSpacing != original.m_doubleLineSpacing
+            || border.m_lineTypeHandle != line)
+            return false;
+    }
+    return true;
+}
+
+bool inspectDwgTableStyleBody(
+        const dxfRW::DxfObjectsWriteView& view, std::string_view body,
+        const dx_standard_output::Shape& shape, DRW::Version outputSourceVersion,
+        const dx_data& data, const StagedTableRecords<DRW_TableStyle>& styles,
+        std::unordered_set<std::uint32_t>& seenStyles, const OutputHandleMapper& mapHandle) {
+    const auto style = styles.find(shape.handle);
+    if (style == styles.end() || !seenStyles.insert(shape.handle).second
+        || shape.kind != dx_standard_output::Family::Other)
+        return false;
+    if (outputSourceVersion == DRW::AC1024 && view.version == DRW::AC1024)
+        return inspectR24TableStyleBody(view, body, shape.handle, style->second, mapHandle);
+    if (view.version != DRW::AC1021)
+        return !body.empty();
+    const auto& expected = *style->second.source;
+    dx_standard_output::Decoder decoder(view);
+    const bool decoded = decoder.decodeRecord<DRW_TableStyle>(
+        body, [&](const DRW_TableStyle& actual) {
+            if (actual.handle != shape.handle || actual.parentHandle != style->second.owner
+                || actual.m_name != expected.m_name || actual.m_flowDirection != expected.m_flowDirection
+                || actual.m_flags != expected.m_flags
+                || actual.m_horizontalCellMargin != expected.m_horizontalCellMargin
+                || actual.m_verticalCellMargin != expected.m_verticalCellMargin
+                || actual.m_titleSuppressed != expected.m_titleSuppressed
+                || actual.m_headerSuppressed != expected.m_headerSuppressed
+                || actual.m_r24PrefixPresent != expected.m_r24PrefixPresent
+                || actual.m_tableCellStyle.m_hasData != expected.m_tableCellStyle.m_hasData
+                || actual.m_tableCellStyle.m_id != expected.m_tableCellStyle.m_id
+                || actual.m_tableCellStyle.m_styleClass != expected.m_tableCellStyle.m_styleClass
+                || actual.m_tableCellStyle.m_name != expected.m_tableCellStyle.m_name
+                || actual.m_tableCellStyle.m_borders.size() != expected.m_tableCellStyle.m_borders.size()
+                || actual.m_rowStyles.size() != expected.m_rowStyles.size()
+                || actual.m_cellStyles.size() != expected.m_cellStyles.size())
+                return false;
+            for (std::size_t i = 0; i < expected.m_rowStyles.size(); ++i)
+                if (!tableStyleRowMatches(actual.m_rowStyles[i], expected.m_rowStyles[i], data, mapHandle))
+                    return false;
+            return true;
+        });
+    if (!decoded)
         DRW_DBG("TABLESTYLE staged TABLESTYLE field/body decode mismatch\n");
-    return styleDecoded;
+    return decoded;
 }
 
 } // namespace
-
 
 bool dx_iface::inspectDwgTableStylesOutput(
         const dxfRW::DxfObjectsWriteView& view) noexcept {
@@ -374,132 +417,14 @@ bool dx_iface::inspectDwgTableStylesOutput(
                 emittedNod, "DICTIONARY", "OBJECTS"))
             return false;
 
-        std::map<std::uint32_t, std::uint32_t> expectedStyles;
-        std::map<std::uint32_t, const DRW_TableStyle*>
-            emittedStyleSources;
-        std::map<std::uint32_t, std::uint32_t> expectedDictionaries;
-        std::map<std::uint32_t, const DRW_Dictionary*>
-            emittedDictionarySources;
-        std::map<std::uint32_t, std::uint32_t>
-            expectedCellMapDictionaries;
-        std::map<std::uint32_t, const DRW_Dictionary*>
-            emittedCellMapDictionarySources;
-        std::map<std::uint32_t, std::uint32_t> expectedCellMaps;
-        std::map<std::uint32_t, const DRW_CellStyleMap*>
-            emittedCellMapSources;
-        for (const auto& source : m_dwgTableStyleDictionarySources) {
-            std::uint32_t emitted = 0u, owner = 0u;
-            if (!mapHandle(source.first, emitted)
-                || !mapHandle(static_cast<std::uint32_t>(
-                    source.second.parentHandle), owner)
-                || !expectedDictionaries.emplace(emitted, owner).second
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    emitted, "DICTIONARY", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(emitted, owner))
-                return false;
-            emittedDictionarySources.emplace(emitted, &source.second);
-        }
-        for (const auto& source :
-             m_dwgTableStyleCellMapDictionarySources) {
-            std::uint32_t emitted = 0u, owner = 0u;
-            if (!mapHandle(source.first, emitted)
-                || !mapHandle(static_cast<std::uint32_t>(
-                    source.second.parentHandle), owner)
-                || !expectedCellMapDictionaries.emplace(
-                    emitted, owner).second
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    emitted, "DICTIONARY", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(emitted, owner)) {
-                DRW_DBG("TABLESTYLE CELLSTYLEMAP extension dictionary staged identity/owner mismatch handle=");
-                DRW_DBGH(emitted); DRW_DBG(" owner="); DRW_DBGH(owner);
-                DRW_DBG("\n");
-                return false;
-            }
-            emittedCellMapDictionarySources.emplace(
-                emitted, &source.second);
-        }
-        for (const auto& source : m_dwgTableStyleCellMapSources) {
-            std::uint32_t emitted = 0u, owner = 0u;
-            if (!mapHandle(source.first, emitted)
-                || !mapHandle(source.second.parentHandle, owner)
-                || expectedCellMapDictionaries.count(owner) != 1u
-                || !expectedCellMaps.emplace(emitted, owner).second
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    emitted, "CELLSTYLEMAP", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(emitted, owner)) {
-                DRW_DBG("TABLESTYLE CELLSTYLEMAP staged identity/owner mismatch handle=");
-                DRW_DBGH(emitted); DRW_DBG(" owner="); DRW_DBGH(owner);
-                DRW_DBG("\n");
-                return false;
-            }
-            for (const DRW_TableStyleCellStyle& cell :
-                 source.second.m_cellStyles) {
-                if (!cell.m_hasData)
-                    continue;
-                std::uint32_t textStyle = 0u;
-                if (!mapHandle(
-                        cell.m_contentFormat.m_textStyleHandle,
-                        textStyle)
-                    || (textStyle != 0u
-                        && dxfW->dxfWriteRecordHandleCount(textStyle) != 1u)
-                    || !dxfW->dxfWriteRecordHasIdentity(
-                        textStyle, "STYLE", "TABLES"))
-                    return false;
-                for (const DRW_TableStyleBorder& border : cell.m_borders) {
-                    std::uint32_t lineType = 0u;
-                    if (!mapHandle(border.m_lineTypeHandle, lineType)
-                        || (lineType != 0u
-                            && (dxfW->dxfWriteRecordHandleCount(lineType)
-                                    != 1u
-                                || !dxfW->dxfWriteRecordHasIdentity(
-                                    lineType, "LTYPE", "TABLES"))))
-                        return false;
-                }
-            }
-            emittedCellMapSources.emplace(emitted, &source.second);
-        }
-        for (const auto& source : m_dwgTableStyleOutputSources) {
-            const DRW_TableStyle& style = source.second;
-            std::uint32_t emitted = 0u, owner = 0u;
-            if (!mapHandle(source.first, emitted)
-                || !mapHandle(static_cast<std::uint32_t>(
-                    style.parentHandle), owner)
-                || expectedDictionaries.count(owner) != 1u
-                || !expectedStyles.emplace(emitted, owner).second
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    emitted, "TABLESTYLE", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(emitted, owner))
-                return false;
-            emittedStyleSources.emplace(emitted, &style);
-            const auto checkTextStyle = [&](std::uint32_t handle) {
-                if (handle == 0u)
-                    return true;
-                std::uint32_t emittedTextStyle = 0u;
-                return mapHandle(handle, emittedTextStyle)
-                    && dxfW->dxfWriteRecordHandleCount(
-                        emittedTextStyle) == 1u
-                    && dxfW->dxfWriteRecordHasIdentity(
-                        emittedTextStyle, "STYLE", "TABLES");
-            };
-            if (!checkTextStyle(
-                    style.m_tableCellStyle.m_contentFormat
-                        .m_textStyleHandle))
-                return false;
-            for (const DRW_TableStyleCellStyle& cell : style.m_cellStyles)
-                if (!checkTextStyle(
-                        cell.m_contentFormat.m_textStyleHandle))
-                    return false;
-            for (const DRW_TableStyleRowStyle& row : style.m_rowStyles)
-                if (!checkTextStyle(row.m_textStyleHandle))
-                    return false;
-        }
-        const std::uint32_t tableStyleDictionary =
-            expectedDictionaries.begin()->first;
-        const std::uint32_t emittedNodOwner =
-            expectedDictionaries.begin()->second;
-        if (tableStyleDictionary == emittedNod
-            || emittedNodOwner != emittedNod
-            || expectedStyles.empty())
+        TableStyleOutputIndex index;
+        if (!index.collect(mapHandle, m_dwgTableStyleDictionarySources,
+                           m_dwgTableStyleCellMapDictionarySources, m_dwgTableStyleCellMapSources,
+                           m_dwgTableStyleOutputSources))
+            return false;
+        const auto& root = *index.dictionaries.begin();
+        const std::uint32_t tableStyleDictionary = root.first;
+        if (tableStyleDictionary == emittedNod || root.second.owner != emittedNod)
             return false;
 
         std::uint32_t aerialExtension = 0u, aerialStyle = 0u;
@@ -509,7 +434,7 @@ bool dx_iface::inspectDwgTableStylesOutput(
                 || !hasQualifiedAc1024AerialDwgTableStyle(*cData, &row)
                 || !dxfW->dxfWriteClassMatches(row)
                 || !mapHandle(0x238u, aerialExtension) || !mapHandle(0x87u, aerialStyle)
-                || expectedStyles.count(aerialStyle) != 1u
+                || index.styles.count(aerialStyle) != 1u
                 || dxfW->dxfWriteRecordHandleCount(aerialExtension) != 1u
                 || !dxfW->dxfWriteRecordHasIdentity(aerialExtension, "DICTIONARY", "OBJECTS")
                 || !dxfW->dxfWriteRecordHasOwner(aerialExtension, aerialStyle))
@@ -523,23 +448,16 @@ bool dx_iface::inspectDwgTableStylesOutput(
         const bool inspected = dx_standard_output::inspectSelected(
             view,
             [&](std::string_view name, std::uint32_t handle) {
-                const bool style = expectedStyles.count(handle) != 0u;
-                const bool dictionary =
-                    expectedDictionaries.count(handle) != 0u;
-                const bool cellMapDictionary =
-                    expectedCellMapDictionaries.count(handle) != 0u;
-                const bool cellMap = expectedCellMaps.count(handle) != 0u;
-                const bool nod = handle == emittedNod;
-                const bool emptyExtension = aerialExtension != 0u && handle == aerialExtension;
-                if ((style
-                        && !asciiIdentifierEquals(name, "TABLESTYLE"))
-                    || ((dictionary || cellMapDictionary || nod || emptyExtension)
-                        && !asciiIdentifierEquals(name, "DICTIONARY")))
+                const bool style = index.styles.count(handle) != 0u;
+                const bool cellMap = index.cellMaps.count(handle) != 0u;
+                const bool dictionary = handle == emittedNod
+                    || (aerialExtension != 0u && handle == aerialExtension)
+                    || index.dictionaries.count(handle) != 0u || index.extensions.count(handle) != 0u;
+                if ((style && !asciiIdentifierEquals(name, "TABLESTYLE"))
+                    || (dictionary && !asciiIdentifierEquals(name, "DICTIONARY"))
+                    || (cellMap && !asciiIdentifierEquals(name, "CELLSTYLEMAP")))
                     namesMatch = false;
-                if (cellMap && !asciiIdentifierEquals(name, "CELLSTYLEMAP"))
-                    namesMatch = false;
-                return style || dictionary || cellMapDictionary
-                    || cellMap || nod || emptyExtension;
+                return style || dictionary || cellMap;
             },
             [&](const auto& shape, std::string_view body) {
                 if (aerialExtension != 0u && shape.handle == aerialExtension) {
@@ -575,146 +493,47 @@ bool dx_iface::inspectDwgTableStylesOutput(
                         DRW_DBG("TABLESTYLE staged NOD body mismatch\n");
                     return decoded;
                 }
-                const auto dictionary =
-                    expectedDictionaries.find(shape.handle);
-                if (dictionary != expectedDictionaries.end()) {
+                const auto owner = index.dictionaries.find(shape.handle);
+                const auto extension = index.extensions.find(shape.handle);
+                if (owner != index.dictionaries.end() || extension != index.extensions.end()) {
                     if (!seenDictionaries.insert(shape.handle).second)
                         return false;
-                    const auto source =
-                        emittedDictionarySources.find(dictionary->first);
-                    if (source == emittedDictionarySources.end())
-                        return false;
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
-                        body, [&](const DRW_Dictionary& actual) {
-                            const DRW_Dictionary& expected =
-                                *source->second;
-                            std::uint32_t expectedParent = 0u;
-                            if (!mapHandle(
-                                    static_cast<std::uint32_t>(
-                                        expected.parentHandle),
-                                    expectedParent)
-                                || actual.handle != dictionary->first
-                                || actual.parentHandle != expectedParent
-                                || actual.hardOwner != expected.hardOwner
-                                || actual.cloning != expected.cloning
-                                || actual.m_entries.size()
-                                    != expected.m_entries.size())
-                                return false;
-                            std::unordered_map<UTF8STRING,
-                                const DRW_Dictionary::Entry*> entries;
-                            for (const auto& entry : actual.m_entries)
-                                if (!entries.emplace(entry.m_name,
-                                                     &entry).second)
-                                    return false;
-                            for (const auto& entry : expected.m_entries) {
-                                const auto found = entries.find(entry.m_name);
-                                std::uint32_t target = 0u;
-                                if (found == entries.end()
-                                    || !mapHandle(entry.m_handle, target)
-                                    || found->second->m_handle != target)
-                                    return false;
-                                using Role =
-                                    DRW_Dictionary::Entry::DxfHandleCode;
-                                const Role role =
-                                    entry.m_dxfHandleCode == Role::Unspecified
-                                    ? (expected.hardOwner
-                                        ? Role::HardOwner : Role::SoftOwner)
-                                    : entry.m_dxfHandleCode;
-                                if (found->second->m_dxfHandleCode != role)
-                                    return false;
-                            }
-                            return true;
-                        });
-                    if (!decoded)
-                        DRW_DBG("TABLESTYLE staged owner dictionary body mismatch\n");
+                    const bool isOwner = owner != index.dictionaries.end();
+                    const auto& record = isOwner ? owner->second : extension->second;
+                    const bool decoded = inspectTableStyleDictionary(
+                        view, body, shape.handle, *record.source, mapHandle);
+                    if (!decoded) {
+                        if (isOwner)
+                            DRW_DBG("TABLESTYLE staged owner dictionary body mismatch\n");
+                        else
+                            DRW_DBG("TABLESTYLE staged extension dictionary body mismatch\n");
+                    }
                     return decoded;
                 }
-                const auto cellMapDictionary =
-                    expectedCellMapDictionaries.find(shape.handle);
-                if (cellMapDictionary
-                    != expectedCellMapDictionaries.end()) {
-                    if (!seenDictionaries.insert(shape.handle).second)
-                        return false;
-                    const auto source =
-                        emittedCellMapDictionarySources.find(
-                            cellMapDictionary->first);
-                    if (source == emittedCellMapDictionarySources.end())
-                        return false;
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
-                        body, [&](const DRW_Dictionary& actual) {
-                            const DRW_Dictionary& expected =
-                                *source->second;
-                            std::uint32_t expectedParent = 0u;
-                            if (!mapHandle(
-                                    static_cast<std::uint32_t>(
-                                        expected.parentHandle),
-                                    expectedParent)
-                                || actual.handle != cellMapDictionary->first
-                                || actual.parentHandle != expectedParent
-                                || actual.hardOwner != expected.hardOwner
-                                || actual.cloning != expected.cloning
-                                || actual.m_entries.size()
-                                    != expected.m_entries.size())
-                                return false;
-                            std::unordered_map<UTF8STRING,
-                                const DRW_Dictionary::Entry*> entries;
-                            for (const auto& entry : actual.m_entries)
-                                if (!entries.emplace(entry.m_name,
-                                                     &entry).second)
-                                    return false;
-                            for (const auto& entry : expected.m_entries) {
-                                const auto found = entries.find(entry.m_name);
-                                std::uint32_t target = 0u;
-                                if (found == entries.end()
-                                    || !mapHandle(entry.m_handle, target)
-                                    || found->second->m_handle != target)
-                                    return false;
-                                using Role =
-                                    DRW_Dictionary::Entry::DxfHandleCode;
-                                const Role role =
-                                    entry.m_dxfHandleCode == Role::Unspecified
-                                    ? (expected.hardOwner
-                                        ? Role::HardOwner : Role::SoftOwner)
-                                    : entry.m_dxfHandleCode;
-                                if (found->second->m_dxfHandleCode != role)
-                                    return false;
-                            }
-                            return true;
-                        });
-                    if (!decoded)
-                        DRW_DBG("TABLESTYLE staged extension dictionary body mismatch\n");
-                    return decoded;
-                }
-                const auto cellMap = expectedCellMaps.find(shape.handle);
-                if (cellMap != expectedCellMaps.end()) {
+                const auto cellMap = index.cellMaps.find(shape.handle);
+                if (cellMap != index.cellMaps.end())
                     return inspectDwgTableStyleCellMapBody(
-                        view, body, shape, cellMap, emittedCellMapSources,
-                        seenCellMaps, mapHandle);
-                }
+                        view, body, shape.handle, cellMap->second, seenCellMaps, mapHandle);
                 return inspectDwgTableStyleBody(
                     view, body, shape, m_dwgTableStyleOutputSourceVersion,
-                    cData, dxfW, expectedStyles, emittedStyleSources,
-                    seenStyles, mapHandle);
+                    *cData, index.styles, seenStyles, mapHandle);
             });
+        const auto expectedDictionaryCount = index.dictionaries.size() + index.extensions.size()
+            + (aerialExtension != 0u ? 1u : 0u);
         if (!inspected || !namesMatch || !rootKeyMatched
-            || seenDictionaries.size() != expectedDictionaries.size()
-                    + expectedCellMapDictionaries.size()
-                    + (aerialExtension != 0u ? 1u : 0u)
-            || seenStyles.size() != expectedStyles.size()
-            || seenCellMaps.size() != expectedCellMaps.size()) {
+            || seenDictionaries.size() != expectedDictionaryCount
+            || seenStyles.size() != index.styles.size()
+            || seenCellMaps.size() != index.cellMaps.size()) {
             DRW_DBG("TABLESTYLE staged body proof failed inspected=");
             DRW_DBG(inspected); DRW_DBG(" names="); DRW_DBG(namesMatch);
             DRW_DBG(" nod-edge="); DRW_DBG(rootKeyMatched);
             DRW_DBG(" dictionaries=");
             DRW_DBG(seenDictionaries.size()); DRW_DBG("/");
-            DRW_DBG(expectedDictionaries.size()
-                + expectedCellMapDictionaries.size() + (aerialExtension != 0u ? 1u : 0u));
+            DRW_DBG(expectedDictionaryCount);
             DRW_DBG(" styles="); DRW_DBG(seenStyles.size()); DRW_DBG("/");
-            DRW_DBG(expectedStyles.size()); DRW_DBG(" cellmaps=");
+            DRW_DBG(index.styles.size()); DRW_DBG(" cellmaps=");
             DRW_DBG(seenCellMaps.size()); DRW_DBG("/");
-            DRW_DBG(expectedCellMaps.size()); DRW_DBG("\n");
+            DRW_DBG(index.cellMaps.size()); DRW_DBG("\n");
             return false;
         }
         m_dwgTableStylesInspected = true;
