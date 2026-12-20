@@ -67,13 +67,25 @@ filter syntax without editing the dirty LibreCAD checkout.
 
 The application integration probe at LibreCAD revision
 `078aac8922874eddd7fa46590b5f306e3aee6423` found additional migration work.
-The bundled application links and the installed filter compiles. The package
-installs `intern/drw_textcodec.h` for the SHP and JWW filter compatibility
-include. Its codec is exercised by the relocated package probe. Full installed
-application qualification remains separate. The DWG
-fast tests also depend on fork private interfaces. The stock DXF fast suite
-passes 412 cases; after adapting its private writer override, the candidate
-passes 325 and fails 87. These results do not establish consumer parity.
+The bundled application links. The installed package supplies
+`intern/drw_textcodec.h` for the SHP and JWW filter compatibility includes.
+Its codec is exercised by the relocated package probe. A clean macOS
+application build linked against the installed shared library with no
+bundled libdxfrw include or source paths. The runtime loaded the staged
+3.0.0 library.
+
+The scratch consumer registered source canonical linetype metadata before
+DXF export. With that adaptation, the AC1021 ordinary-entity witness with
+SHA-256 `00b4f1e9757236304c2f7c17b56c12c7ee217f8bc8cb9fdc9b97cda39ac3d136`
+exported three LINEs and two layers. Independent ezdxf audit reported zero
+errors and fixes, and LibreCAD imported the DXF for SVG output. Three other
+local AC1021 samples failed export with and without the adaptation. Their
+first failure causes remain unqualified.
+
+The DWG fast tests also depend on fork private interfaces. The stock DXF fast
+suite passes 412 cases. After adapting its private writer override, the
+candidate passes 325 and fails 87. These results do not establish consumer
+parity.
 
 For DWG to DXF output, the LibreCAD adapter must pass the source fixed
 linetype table metadata to `setCanonicalLineTypeMetadata` before writing.
