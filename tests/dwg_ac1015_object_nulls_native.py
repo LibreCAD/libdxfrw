@@ -288,6 +288,20 @@ def main():
                             or clip["transform"] != matrix or clip["inverse_transform"] != matrix[:3] + [-1.25] + matrix[4:]
                             or (folder == source and clip.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
                         raise ValueError(f"incorrect clipping boundary or transform in {name}")
+                    geo, = [o for o in objects if o.get("object") == "GEODATA"]
+                    if (root["items"]["Geo"][-1] != 864 or geo["handle"][-1] != 864
+                            or geo["ownerhandle"][-1] != 12 or geo["host_block"] != [4, 1, 23, 23]
+                            or geo["class_version"] != (1 if folder == source else 3) or geo["coord_type"] != 1
+                            or (folder == source and geo.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
+                        raise ValueError(f"incorrect GEODATA revision or links in {name}")
+                    # LibreDWG 0.15 interprets revision 1 as revision 2 geometry
+                    # in R2010+ containers. Require library source readback below
+                    # and independently check every ODA resave (revision 3).
+                    if folder == target or version in ("AC1015", "AC1018", "AC1021"):
+                        if (geo["design_pt"] != [100, 200, 300] or geo["ref_pt"] != [10, 20, 30]
+                                or geo["units_value_horiz"] != 2 or geo["unit_scale_horiz"] != 1.5
+                                or geo["coord_system_def"] != "LOCAL_COORD_SYS" or geo["observation_coverage_tag"] != "AREA"):
+                            raise ValueError(f"incorrect GEODATA coordinates, tags or units in {name}")
                     # ODA consumes the spatial index but omits it on resave. Require
                     # source fields, and validate any retained reference on output.
                     indexes = [o for o in objects if o.get("object") == "SPATIAL_INDEX"]

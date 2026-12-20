@@ -7,7 +7,7 @@ void LocalDwgInterface::addGeoData(const DRW_GeoData& data)  {
                 && data.xDictHandle == 0xA601u
                 && data.m_version == 1
                 && data.m_hostBlockHandle == 0x17u
-                && data.m_coordinatesType == 0
+                && data.m_coordinatesType == 1
                 && data.m_designPoint.x == 100.0
                 && data.m_referencePoint.y == 20.0
                 && data.m_horizontalUnitScale == 1.5
@@ -17,13 +17,13 @@ void LocalDwgInterface::addGeoData(const DRW_GeoData& data)  {
                 && data.m_observationFromTag == "LOCAL_FROM"
                 && data.m_observationToTag == "LOCAL_TO"
                 && data.m_observationCoverageTag == "LOCAL_COVERAGE"
-                && data.m_civilTail.m_present == expectedCivilTail
+                && data.m_civilTail.m_present
+                && data.m_civilTail.m_hasCivilData
                 && (!expectedCivilTail
-                    || (data.m_civilTail.m_hasCivilData
+                    || (data.m_civilTail.m_scaleEstimationMethod == 3
                         && data.m_civilTail.m_northDirectionDegrees == 30.0
                         && std::abs(data.m_civilTail.m_northDirectionRadians
                                     - M_PI / 6.0) < 1e-14
-                        && data.m_civilTail.m_scaleEstimationMethod == 3
                         && data.m_civilTail.m_userSpecifiedScaleFactor == 2.75
                         && data.m_civilTail.m_enableSeaLevelCorrection
                         && data.m_civilTail.m_seaLevelElevation == 123.5

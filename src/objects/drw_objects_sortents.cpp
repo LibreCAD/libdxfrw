@@ -1069,293 +1069,184 @@ void DRW_GeoData::reset() {
     m_dxfRetainedTextBytes.fill(0u);
 }
 
-bool DRW_GeoData::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
+namespace {
+// §20.4.78. Keep the scalar, mesh and CIVIL reads inside the declared
+// object boundary. Only R2007 and later have a separate text cursor.
+struct GeoBody {
+    DRW::Version version;
+    dwgBuffer body;
+    dwgBuffer strings;
+    std::uint32_t end, stringEnd;
+
+    bool integer(std::int32_t& value) {
+        return readBitLongWithinBody(&body, version, end, value);
+    }
+    bool flag(bool& value) { return readBitWithinBody(&body, version, end, value); }
+    bool number(double& value) {
+        return readBitDoubleWithinBody(&body, version, end, value) && std::isfinite(value);
+    }
+    bool point(DRW_Coord& value, bool raw = false) {
+        const bool ok = raw ? read2RawDoubleWithinBody(&body, version, end, value)
+                            : read3BitDoubleWithinBody(&body, version, end, value);
+        return ok && std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+    }
+    bool text(UTF8STRING& value) {
+        return readVariableTextWithinBounds(&body, version > DRW::AC1018 ? &strings : &body,
+                                            version, end, stringEnd, value);
+    }
+
+    bool geometry(DRW_GeoData& g) {
+        if (g.m_version >= 2)
+            return point(g.m_designPoint) && point(g.m_referencePoint)
+                && number(g.m_horizontalUnitScale) && integer(g.m_horizontalUnits)
+                && number(g.m_verticalUnitScale) && integer(g.m_verticalUnits)
+                && point(g.m_upDirection) && point(g.m_northDirection, true)
+                && integer(g.m_scaleEstimationMethod) && number(g.m_userSpecifiedScaleFactor)
+                && flag(g.m_enableSeaLevelCorrection) && number(g.m_seaLevelElevation)
+                && number(g.m_coordinateProjectionRadius) && text(g.m_coordinateSystemDefinition)
+                && text(g.m_geoRssTag);
+
+        DRW_Coord ignored;
+        double angle = 0;
+        UTF8STRING discarded;
+        if (!point(g.m_referencePoint) || !integer(g.m_horizontalUnits)
+            || !point(g.m_designPoint) || !point(ignored) || !point(g.m_upDirection)
+            || !number(angle) || !point(ignored) || !text(g.m_coordinateSystemDefinition)
+            || !text(g.m_geoRssTag) || !number(g.m_horizontalUnitScale)
+            || !text(discarded) || !text(discarded))
+            return false;
+        g.m_verticalUnits = g.m_horizontalUnits;
+        g.m_verticalUnitScale = g.m_horizontalUnitScale;
+        g.m_northDirection = {std::cos(M_PI / 2.0 - angle), std::sin(M_PI / 2.0 - angle), 0};
+        return true;
+    }
+
+    template<typename Item, typename Reader>
+    bool mesh(std::vector<Item>& items, std::uint32_t bits, Reader read) {
+        std::int32_t count = 0;
+        items.clear();
+        if (!integer(count) || count < 0 || count > DRW_GeoData::kMaxMeshItems
+            || !countFitsObjectBody(&body, version, end, count, bits)
+            || !DRW::reserve(items, count))
+            return false;
+        for (int i = 0; i < count; ++i) {
+            Item item{};
+            if (!read(item))
+                return false;
+            items.push_back(item);
+        }
+        return true;
+    }
+
+    bool civil(DRW_GeoCivilTail& t) {
+        t.m_present = true;
+        if (!flag(t.m_hasCivilData) || !flag(t.m_reservedFlag1))
+            return false;
+        const auto coordinates = [&](std::array<double, 4>& values) {
+            for (double& v : values)
+                if (!readRawDoubleWithinBody(&body, version, end, v) || !std::isfinite(v))
+                    return false;
+            return true;
+        };
+        return coordinates(t.m_referenceCoordinates) && integer(t.m_reservedLongs[0])
+            && integer(t.m_reservedLongs[1]) && coordinates(t.m_reservedCoordinates)
+            && flag(t.m_reservedFlag2) && number(t.m_northDirectionDegrees)
+            && number(t.m_northDirectionRadians) && integer(t.m_scaleEstimationMethod)
+            && number(t.m_userSpecifiedScaleFactor) && flag(t.m_enableSeaLevelCorrection)
+            && number(t.m_seaLevelElevation) && number(t.m_coordinateProjectionRadius);
+    }
+
+    bool read(DRW_GeoData& g, bool historical) {
+        if (historical && version <= DRW::AC1018) {
+            dwgHandle host;
+            if (!readHandleWithinBody(&body, version, end, g.handle, false, host)
+                || (host.code != DRW::DwgSoftPointer && (host.code != 0 || host.ref != 0)))
+                return false;
+            g.m_hostBlockHandle = host.ref;
+        }
+        std::int32_t type = 0;
+        if ((!historical || g.m_version >= 2)
+            && !readBitShortWithinBody(&body, version, end, type))
+            return false;
+        g.m_coordinatesType = static_cast<std::int16_t>(type);
+        if (!geometry(g) || !text(g.m_observationFromTag) || !text(g.m_observationToTag)
+            || !text(g.m_observationCoverageTag)
+            || !mesh(g.m_points, 256, [&](DRW_GeoMeshPoint& p) {
+                return point(p.m_source, true) && point(p.m_destination, true);
+            })
+            || !mesh(g.m_faces, 6, [&](DRW_GeoMeshFace& f) {
+                return integer(f.m_index1) && integer(f.m_index2) && integer(f.m_index3);
+            }))
+            return false;
+
+        // An observed R2010 revision 2 frame ends exactly after the mesh.
+        // The first CIVIL bit is a value, not a presence flag.
+        const bool noTail = version == DRW::AC1024 && g.m_version == 2
+            && currentObjectDwgBit(&body) == end;
+        g.m_civilTail = {};
+        if (!noTail && (hasGeoDataCivilTail(version) || (!historical && g.m_version == 1))
+            && !civil(g.m_civilTail))
+            return false;
+        // Validate padding on a copy to preserve the exact body cursor. The
+        // string stream may carry both byte alignment and seven trailer bits.
+        auto padding = body.forkIndependent();
+        return body.isGood() && strings.isGood()
+            && (!end || consumeZeroPaddingWithinBounds(&padding, end, 7u))
+            && (version <= DRW::AC1018 || !stringEnd
+                || consumeZeroPaddingWithinBounds(&strings, stringEnd, 14u));
+    }
+};
+} // namespace
+
+bool DRW_GeoData::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    const auto fail = drw_detail::makeDwgObjectParseFailure(buf, [this]() { reset(); });
     reset();
-    if (buf == nullptr)
+    if (!buf)
         return fail();
     try {
-
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, sBuf, bs))
-        return fail();
-    DRW_DBG("\n***************************** parsing GEODATA ***************************\n");
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *sBuf;
-    dwgBuffer *bodyBuf = &bodyBuffer;
-    dwgBuffer *bodyStringBuf = sBuf != buf ? &bodyStringBuffer
-                                           : &bodyBuffer;
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-    const auto readLong = [&](std::int32_t& value) {
-        return readBitLongWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readShort = [&](std::int32_t& value) {
-        return readBitShortWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readBit = [&](bool& value) {
-        return readBitWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readDouble = [&](double& value) {
-        return readBitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && std::isfinite(value);
-    };
-    const auto readPoint = [&](DRW_Coord& value) {
-        return read3BitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && finite(value);
-    };
-    const auto readRawPoint = [&](DRW_Coord& value) {
-        return read2RawDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && finite(value);
-    };
-    const auto readText = [&](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodyStringBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-
-    std::int32_t parsedVersion = 0;
-    if (!readLong(parsedVersion) || parsedVersion < 1 || parsedVersion > 3)
-        return fail();
-
-    std::uint32_t parsedHostBlockHandle = 0;
-    if (version <= DRW::AC1018) {
-        dwgHandle hostBlockHandle;
-        if (!readHandleWithinBody(bodyBuf, version, bodyEnd, handle, false,
-                                  hostBlockHandle))
+        dwgBuffer strings = *buf;
+        if (!DRW_TableEntry::parseDwg(version, buf, version > DRW::AC1018 ? &strings : buf, bs))
             return fail();
-        parsedHostBlockHandle = hostBlockHandle.ref;
-    }
-
-    std::int32_t parsedCoordinatesType = 0;
-    if (parsedVersion >= 2 && !readShort(parsedCoordinatesType))
-        return fail();
-    DRW_Coord parsedDesignPoint{0.0, 0.0, 0.0};
-    DRW_Coord parsedReferencePoint{0.0, 0.0, 0.0};
-    DRW_Coord parsedUpDirection{0.0, 0.0, 1.0};
-    DRW_Coord parsedNorthDirection{0.0, 1.0, 0.0};
-    double parsedHorizontalUnitScale = 1.0;
-    double parsedVerticalUnitScale = 1.0;
-    std::int32_t parsedHorizontalUnits = 0;
-    std::int32_t parsedVerticalUnits = 0;
-    std::int32_t parsedScaleEstimationMethod = 0;
-    double parsedUserSpecifiedScaleFactor = 1.0;
-    bool parsedEnableSeaLevelCorrection = false;
-    double parsedSeaLevelElevation = 0.0;
-    double parsedCoordinateProjectionRadius = 0.0;
-    UTF8STRING parsedCoordinateSystemDefinition;
-    UTF8STRING parsedGeoRssTag;
-
-    if (parsedVersion == 1) {
-        DRW_Coord ignoredPoint;
-        double angleValue = 0.0;
-        UTF8STRING ignoredText;
-        if (!readPoint(parsedReferencePoint)
-            || !readLong(parsedHorizontalUnits)
-            || !readPoint(parsedDesignPoint)
-            || !readPoint(ignoredPoint)
-            || !readPoint(parsedUpDirection)
-            || !readDouble(angleValue)
-            || !readPoint(ignoredPoint)
-            || !readText(parsedCoordinateSystemDefinition)
-            || !readText(parsedGeoRssTag)
-            || !readDouble(parsedHorizontalUnitScale)
-            || !readText(ignoredText) || !readText(ignoredText))
+        DRW_DBG("\n***************************** parsing GEODATA ***************************\n");
+        std::uint32_t end = 0, stringEnd = 0;
+        if (!resolveR2007StreamBounds(version, strings, objSize, end, stringEnd)
+            || !readBitLongWithinBody(buf, version, end, m_version)
+            || m_version < 1 || m_version > 3)
             return fail();
-        parsedVerticalUnits = parsedHorizontalUnits;
-        const double angle = M_PI / 2.0 - angleValue;
-        parsedNorthDirection = DRW_Coord(std::cos(angle), std::sin(angle), 0.0);
-        parsedVerticalUnitScale = parsedHorizontalUnitScale;
-    } else {
-        if (!readPoint(parsedDesignPoint) || !readPoint(parsedReferencePoint)
-            || !readDouble(parsedHorizontalUnitScale)
-            || !readLong(parsedHorizontalUnits)
-            || !readDouble(parsedVerticalUnitScale)
-            || !readLong(parsedVerticalUnits) || !readPoint(parsedUpDirection)
-            || !readRawPoint(parsedNorthDirection)
-            || !readLong(parsedScaleEstimationMethod)
-            || !readDouble(parsedUserSpecifiedScaleFactor)
-            || !readBit(parsedEnableSeaLevelCorrection)
-            || !readDouble(parsedSeaLevelElevation)
-            || !readDouble(parsedCoordinateProjectionRadius)
-            || !readText(parsedCoordinateSystemDefinition)
-            || !readText(parsedGeoRssTag))
-            return fail();
-    }
 
-    UTF8STRING parsedObservationFromTag;
-    UTF8STRING parsedObservationToTag;
-    UTF8STRING parsedObservationCoverageTag;
-    if (!readText(parsedObservationFromTag)
-        || !readText(parsedObservationToTag)
-        || !readText(parsedObservationCoverageTag))
-        return fail();
-
-    std::int32_t pointCount = 0;
-    if (!readLong(pointCount) || pointCount < 0
-        || pointCount > kMaxMeshItems
-        || !countFitsObjectBody(bodyBuf, version, bodyEnd, pointCount, 256))
-        return fail();
-    std::vector<DRW_GeoMeshPoint> parsedPoints;
-    if (!DRW::reserve(parsedPoints, pointCount))
-        return fail();
-    for (std::int32_t i = 0; i < pointCount; ++i) {
-        DRW_GeoMeshPoint point;
-        if (!read2RawDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                      point.m_source)
-            || !read2RawDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                         point.m_destination)
-            || !finite(point.m_source) || !finite(point.m_destination))
-            return fail();
-        parsedPoints.push_back(point);
-    }
-
-    std::int32_t faceCount = 0;
-    if (!readLong(faceCount) || faceCount < 0 || faceCount > kMaxMeshItems
-        || !countFitsObjectBody(bodyBuf, version, bodyEnd, faceCount, 6))
-        return fail();
-    std::vector<DRW_GeoMeshFace> parsedFaces;
-    if (!DRW::reserve(parsedFaces, faceCount))
-        return fail();
-    for (std::int32_t i = 0; i < faceCount; ++i) {
-        DRW_GeoMeshFace face;
-        if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, face.m_index1)
-            || !readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                      face.m_index2)
-            || !readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                      face.m_index3))
-            return fail();
-        parsedFaces.push_back(face);
-    }
-
-    // ODA §20.4.78 gates this fixed-length block on the target DWG release,
-    // not the GEODATA object version.  The leading bit is data, not a tail
-    // presence discriminator; consume every field whenever the target gate
-    // says the block exists, even when that bit is false.
-    DRW_GeoCivilTail parsedCivilTail;
-    // AC1024 producers disagree on the target-release rule in §20.4.78.
-    // A source-bound AutoCAD 2010 v2 frame ends exactly after its mesh, while
-    // §20.4.78 and the generated present-tail control also admit a tail at
-    // this target release. Admit the observed no-tail v2 variant only when
-    // the physical object-body boundary proves there are no trailing bits;
-    // keep decoding a present tail normally and do not generalize this to
-    // v1 or later releases.
-    const bool ac1024V2BodyEndsAfterMesh =
-        version == DRW::AC1024 && parsedVersion == 2
-        && currentObjectDwgBit(bodyBuf) == bodyEnd;
-    if (hasGeoDataCivilTail(version) && !ac1024V2BodyEndsAfterMesh) {
-        parsedCivilTail.m_present = true;
-        if (!readBit(parsedCivilTail.m_hasCivilData)
-            || !readBit(parsedCivilTail.m_reservedFlag1))
-            return fail();
-        for (double& value : parsedCivilTail.m_referenceCoordinates) {
-            if (!readRawDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-                || !std::isfinite(value))
+        GeoBody fields{version, buf->forkIndependent(), strings.forkIndependent(), end, stringEnd};
+        // Earlier library files put the host inline through R2004 and omitted
+        // the coordinate type on revision 1. Retry only those profiles, from
+        // untouched cursors, and require the complete body and string bounds.
+        bool historical = !end && (version <= DRW::AC1018 || m_version == 1);
+        if (!fields.read(*this, historical)) {
+            if (historical || (version > DRW::AC1018 && m_version != 1))
+                return fail();
+            historical = true;
+            fields.body = buf->forkIndependent();
+            fields.strings = strings.forkIndependent();
+            if (!fields.read(*this, true))
                 return fail();
         }
-        for (std::int32_t& value : parsedCivilTail.m_reservedLongs) {
-            if (!readLong(value))
-                return fail();
-        }
-        for (double& value : parsedCivilTail.m_reservedCoordinates) {
-            if (!readRawDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-                || !std::isfinite(value))
-                return fail();
-        }
-        if (!readBit(parsedCivilTail.m_reservedFlag2)
-            || !readDouble(parsedCivilTail.m_northDirectionDegrees)
-            || !readDouble(parsedCivilTail.m_northDirectionRadians)
-            || !readLong(parsedCivilTail.m_scaleEstimationMethod)
-            || !readDouble(parsedCivilTail.m_userSpecifiedScaleFactor)
-            || !readBit(parsedCivilTail.m_enableSeaLevelCorrection)
-            || !readDouble(parsedCivilTail.m_seaLevelElevation)
-            || !readDouble(parsedCivilTail.m_coordinateProjectionRadius))
+        *buf = fields.body;
+        dwgBuffer deferred = *buf;
+        dwgBuffer* handles = version > DRW::AC1018 ? &deferred : buf;
+        std::uint64_t limit = 0;
+        if (!getDwgHandleEndBit(version, *handles, limit))
             return fail();
-    }
-
-    const std::uint64_t bodyBitOffset = currentObjectDwgBit(bodyBuf);
-    if (!bodyBuf->isGood() || !bodyStringBuf->isGood()
-        || !objectBodyFitsSize(bodyBitOffset, bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-
-    if (!finite(parsedDesignPoint) || !finite(parsedReferencePoint)
-        || !finite(parsedUpDirection) || !finite(parsedNorthDirection)
-        || !std::isfinite(parsedHorizontalUnitScale)
-        || !std::isfinite(parsedVerticalUnitScale)
-        || !std::isfinite(parsedUserSpecifiedScaleFactor)
-        || !std::isfinite(parsedSeaLevelElevation)
-        || !std::isfinite(parsedCoordinateProjectionRadius))
-        return fail();
-
-    *buf = *bodyBuf;
-    if (sBuf != buf)
-        *sBuf = *bodyStringBuf;
-
-    // For R2007+, the deferred handle stream starts with the common
-    // owner/reactor/xDictionary prefix and ends with FIELD_HANDLE(host_block).
-    // For AC1015/AC1018 hBuf is the inline cursor, already positioned after
-    // the body above, where the host handle was consumed before the body.
-    dwgBuffer hBuff = *buf;
-    dwgBuffer *hBuf = (version > DRW::AC1018) ? &hBuff : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!getDwgHandleEndBit(version, *hBuf, handleEndBit))
-        return fail();
-    if (version > DRW::AC1018)
-        seekObjectHandleStream(version, hBuf, objSize);
-    if (!hBuf->isGood())
-        return fail();
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!this->readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-    if (version > DRW::AC1018)
-        parsedHostBlockHandle = readObjectHandleRef(hBuf, handleEndBit);
-    if (!buf->isGood() || !sBuf->isGood() || !hBuf->isGood())
-        return fail();
-
-    m_version = parsedVersion;
-    m_hostBlockHandle = parsedHostBlockHandle;
-    m_coordinatesType = parsedCoordinatesType;
-    m_designPoint = parsedDesignPoint;
-    m_referencePoint = parsedReferencePoint;
-    m_upDirection = parsedUpDirection;
-    m_northDirection = parsedNorthDirection;
-    m_horizontalUnitScale = parsedHorizontalUnitScale;
-    m_verticalUnitScale = parsedVerticalUnitScale;
-    m_horizontalUnits = parsedHorizontalUnits;
-    m_verticalUnits = parsedVerticalUnits;
-    m_scaleEstimationMethod = parsedScaleEstimationMethod;
-    m_userSpecifiedScaleFactor = parsedUserSpecifiedScaleFactor;
-    m_enableSeaLevelCorrection = parsedEnableSeaLevelCorrection;
-    m_seaLevelElevation = parsedSeaLevelElevation;
-    m_coordinateProjectionRadius = parsedCoordinateProjectionRadius;
-    m_coordinateSystemDefinition = std::move(parsedCoordinateSystemDefinition);
-    m_geoRssTag = std::move(parsedGeoRssTag);
-    m_observationFromTag = parsedObservationFromTag;
-    m_observationToTag = parsedObservationToTag;
-    m_observationCoverageTag = parsedObservationCoverageTag;
-    m_points = std::move(parsedPoints);
-    m_faces = std::move(parsedFaces);
-    m_civilTail = parsedCivilTail;
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-
-    DRW_DBG("GEODATA version: "); DRW_DBG(m_version);
-    DRW_DBG(" points: "); DRW_DBG(static_cast<int>(m_points.size()));
-    DRW_DBG(" faces: "); DRW_DBG(static_cast<int>(m_faces.size())); DRW_DBG("\n");
-    return true;
+        if (version > DRW::AC1018)
+            seekObjectHandleStream(version, handles, objSize);
+        if (!handles->isGood()
+            || !readDwgObjectCommonHandles(version, handles, &parentHandle, &reactorHandles, &xDictHandle))
+            return fail();
+        if (!historical || version > DRW::AC1018)
+            m_hostBlockHandle = readObjectHandleRef(handles, limit);
+        if (!handles->isGood() || !buf->isGood())
+            return fail();
+        DRW_DBG("GEODATA version: "); DRW_DBG(m_version);
+        DRW_DBG(" points: "); DRW_DBG(static_cast<int>(m_points.size()));
+        DRW_DBG(" faces: "); DRW_DBG(static_cast<int>(m_faces.size())); DRW_DBG("\n");
+        return true;
     } catch (...) {
         return fail();
     }

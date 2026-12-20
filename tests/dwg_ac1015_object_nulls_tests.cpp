@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.91, 20.4.93, 20.4.94, 20.4.95 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–78, 20.4.84, 20.4.87, 20.4.91, 20.4.93, 20.4.94, 20.4.95 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
@@ -213,6 +213,17 @@ struct IndexSource final : LC3CompatCheck {
         filter.m_insertTransform = {1, 0, 0, 1.25, 0, 1, 0, 0, 0, 0, 1, 0};
         filter.m_inverseInsertTransform = filter.m_insertTransform;
         filter.m_inverseInsertTransform[3] = -1.25;
+        geo.handle = 0x360u;
+        geo.parentHandle = spatial.parentHandle;
+        geo.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        geo.m_version = geo.m_coordinatesType = 1;
+        geo.m_hostBlockHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        geo.m_designPoint = {100, 200, 300};
+        geo.m_referencePoint = {10, 20, 30};
+        geo.m_horizontalUnits = 2;
+        geo.m_horizontalUnitScale = 1.5;
+        geo.m_coordinateSystemDefinition = "LOCAL_COORD_SYS";
+        geo.m_observationCoverageTag = "AREA";
         ids.parentHandle = index.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         ids.setDwgCommonObjectState(0, missing ? 1 : 0, false);
         index.setDwgCommonObjectState(0, missing ? 1 : 0, false);
@@ -230,18 +241,22 @@ struct IndexSource final : LC3CompatCheck {
             && writer.registerDwgNamedObjectDictionaryEntry("Location", spatial.handle)
             && writer.registerSpatialIndexObjectClass(&spatial)
             && writer.registerDwgNamedObjectDictionaryEntry("Boundary", filter.handle)
-            && writer.registerSpatialFilterObjectClass(&filter);
+            && writer.registerSpatialFilterObjectClass(&filter)
+            && writer.registerDwgNamedObjectDictionaryEntry("Geo", geo.handle)
+            && writer.registerGeoDataObjectClass(&geo);
     }
     void writeEntities() override { ok = ok && writer.writeLine(&line); }
     void writeObjects() override {
         ok = ok && writer.writeIDBuffer(&ids) && writer.writeLayerIndex(&index)
-            && writer.writeSpatialIndex(&spatial) && writer.writeSpatialFilter(&filter);
+            && writer.writeSpatialIndex(&spatial) && writer.writeSpatialFilter(&filter)
+            && writer.writeGeoData(&geo);
     }
     dwgRW& writer;
     DRW_IDBuffer ids;
     DRW_LayerIndex index;
     DRW_SpatialIndex spatial;
     DRW_SpatialFilter filter;
+    DRW_GeoData geo;
     DRW_Line line;
     bool ok = false;
 };
@@ -285,7 +300,17 @@ struct IndexReader final : LC3CompatCheck {
             && data.m_insertTransform.size() == 12 && data.m_insertTransform[3] == 1.25
             && data.m_inverseInsertTransform.size() == 12 && data.m_inverseInsertTransform[3] == -1.25;
     }
-    unsigned buffers = 0, indexes = 0, spatial = 0, filters = 0;
+    void addGeoData(const DRW_GeoData& g) override {
+        ++locations;
+        ok = ok && g.handle == 0x360u && g.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && g.m_hostBlockHandle == DRW::DwgModelSpaceBlockRecordHandle && g.m_coordinatesType == 1
+            && g.m_designPoint.z == 300 && g.m_referencePoint.y == 20
+            && g.m_horizontalUnits == 2 && g.m_verticalUnits == 2
+            && g.m_horizontalUnitScale == 1.5 && g.m_verticalUnitScale == 1.5
+            && g.m_coordinateSystemDefinition == "LOCAL_COORD_SYS" && g.m_observationCoverageTag == "AREA"
+            && ((g.m_version == 1 && g.m_civilTail.m_present) || (g.m_version == 3 && !g.m_civilTail.m_present));
+    }
+    unsigned buffers = 0, indexes = 0, spatial = 0, filters = 0, locations = 0;
     bool ok = true;
 };
 
@@ -689,7 +714,9 @@ bool checkRoles() {
         || !writer.writeSpatialIndex(indexes.spatial)
         || !writer.links(indexes.spatial.handle, {{4, owner}, {3, 0}})
         || !writer.writeSpatialFilter(indexes.filter)
-        || !writer.links(indexes.filter.handle, {{4, owner}, {3, 0}}))
+        || !writer.links(indexes.filter.handle, {{4, owner}, {3, 0}})
+        || !writer.writeGeoData(indexes.geo)
+        || !writer.links(indexes.geo.handle, {{4, owner}, {3, 0}, {4, DRW::DwgModelSpaceBlockRecordHandle}}))
         return false;
     LightSource lights(source.writer, false, false);
     lights.list.handle = 0x330u;
@@ -742,6 +769,7 @@ int main(int argc, char** argv) {
             if (version.first == std::string(argv[3]))
                 data.version = version.second;
         return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1 && data.filters == 1
+            && data.locations == 1
             && data.version != DRW::UNKNOWNV && std::to_string(data.spatial) == argv[4] ? 0 : 1;
     }
     if (argc == 4 && std::string(argv[2]) == "--read-record") {
@@ -770,7 +798,7 @@ int main(int argc, char** argv) {
             }
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);
-                return write(source, source.filter);
+                return write(source, source.geo);
             }
             if (std::string(argv[2]) == "--write-lights") {
                 LightSource source(writer, missing, version.second >= DRW::AC1021);

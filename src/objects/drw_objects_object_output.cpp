@@ -460,201 +460,189 @@ bool drw_detail::encodeSpatialFilter(const DRW_SpatialFilter& filter, DRW::Versi
         });
 }
 
-// GEODATA (AcDbGeoData) encoder — ODA §20.4.78.  Inverts parseDwg below.
-// AC1015/AC1018 keep the type-specific host-block handle inline before the
-// body.  R2007+ places the common owner/reactor/xDictionary prefix first in
-// the deferred handle stream, followed by the host-block handle.
-//
-// Mesh points + faces follow the object-version body; the target-version-
-// gated CIVIL tail follows those arrays for AC1021 and AC1024.
-bool DRW_GeoData::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                             dwgBufferW *strBuf,
-                             dwgBufferW *handleBuf) const {
-    const bool writesCivilTail = hasGeoDataCivilTail(version);
-    if (buf == nullptr
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1
+bool DRW_GeoData::encodeDwg(DRW::Version version, dwgBufferW* body,
+                            dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodeGeoData(*this, version, body, strings, handles, false);
+}
+
+namespace {
+bool validGeoDataOutput(const DRW_GeoData& geo, bool framed, bool writesCivilTail) {
+    if (geo.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || geo.extensionDictionaryFlag() > 1
         || (!writesCivilTail
-            && geoDataCivilTailHasUnrepresentedData(m_civilTail)))
+            && geoDataCivilTailHasUnrepresentedData(geo.m_civilTail)))
         return false;
-    if (m_version < 1 || m_version > 3
-        || (m_version >= 2
-            && (m_coordinatesType < 0 || m_coordinatesType > 3))
-        || m_points.size() > static_cast<std::size_t>(kMaxMeshItems)
-        || m_faces.size() > static_cast<std::size_t>(kMaxMeshItems))
+    if (geo.m_version < 1 || geo.m_version > 3
+        || ((framed || geo.m_version >= 2)
+            && (geo.m_coordinatesType < 0 || geo.m_coordinatesType > 3))
+        || geo.m_points.size() > static_cast<std::size_t>(DRW_GeoData::kMaxMeshItems)
+        || geo.m_faces.size() > static_cast<std::size_t>(DRW_GeoData::kMaxMeshItems))
         return false;
-    if ((m_version == 1 && m_scaleEstimationMethod != 1)
-        || (m_version >= 2 && (m_scaleEstimationMethod < 1
-                               || m_scaleEstimationMethod > 4)))
+    if ((geo.m_version == 1 && geo.m_scaleEstimationMethod != 1)
+        || (geo.m_version >= 2 && (geo.m_scaleEstimationMethod < 1
+                               || geo.m_scaleEstimationMethod > 4)))
         return false;
-    if (m_version >= 2
-        && (m_horizontalUnits < 0 || m_horizontalUnits > 24
-            || m_verticalUnits < 0 || m_verticalUnits > 24))
+    if (geo.m_version >= 2
+        && (geo.m_horizontalUnits < 0 || geo.m_horizontalUnits > 24
+            || geo.m_verticalUnits < 0 || geo.m_verticalUnits > 24))
         return false;
     const auto finite = [](const DRW_Coord& point) {
         return std::isfinite(point.x) && std::isfinite(point.y)
             && std::isfinite(point.z);
     };
-    if (!finite(m_designPoint) || !finite(m_referencePoint)
-        || !finite(m_upDirection) || !finite(m_northDirection)
-        || !std::isfinite(m_horizontalUnitScale)
-        || !std::isfinite(m_verticalUnitScale)
-        || !std::isfinite(m_userSpecifiedScaleFactor)
-        || !std::isfinite(m_seaLevelElevation)
-        || !std::isfinite(m_coordinateProjectionRadius)) {
+    if (!finite(geo.m_designPoint) || !finite(geo.m_referencePoint)
+        || !finite(geo.m_upDirection) || !finite(geo.m_northDirection)
+        || !std::isfinite(geo.m_horizontalUnitScale)
+        || !std::isfinite(geo.m_verticalUnitScale)
+        || !std::isfinite(geo.m_userSpecifiedScaleFactor)
+        || !std::isfinite(geo.m_seaLevelElevation)
+        || !std::isfinite(geo.m_coordinateProjectionRadius)) {
         return false;
     }
     if (writesCivilTail) {
-        if (!m_civilTail.m_hasCivilData || m_civilTail.m_reservedFlag1
-            || m_civilTail.m_reservedFlag2
-            || m_civilTail.m_scaleEstimationMethod < 1
-            || m_civilTail.m_scaleEstimationMethod > 4
-            || std::any_of(m_civilTail.m_reservedLongs.cbegin(),
-                           m_civilTail.m_reservedLongs.cend(),
+        const auto& civil = geo.m_civilTail;
+        if (!civil.m_hasCivilData || civil.m_reservedFlag1
+            || civil.m_reservedFlag2
+            || civil.m_scaleEstimationMethod < 1
+            || civil.m_scaleEstimationMethod > 4
+            || std::any_of(civil.m_reservedLongs.cbegin(),
+                           civil.m_reservedLongs.cend(),
                            [](std::int32_t value) { return value != 0; })
-            || std::any_of(m_civilTail.m_reservedCoordinates.cbegin(),
-                           m_civilTail.m_reservedCoordinates.cend(),
+            || std::any_of(civil.m_reservedCoordinates.cbegin(),
+                           civil.m_reservedCoordinates.cend(),
                            [](double value) { return value != 0.0; }))
             return false;
-        for (const double value : m_civilTail.m_referenceCoordinates) {
+        for (const double value : civil.m_referenceCoordinates) {
             if (!std::isfinite(value))
                 return false;
         }
-        for (const double value : m_civilTail.m_reservedCoordinates) {
-            if (!std::isfinite(value))
-                return false;
-        }
-        if (!std::isfinite(m_civilTail.m_northDirectionDegrees)
-            || !std::isfinite(m_civilTail.m_northDirectionRadians)
-            || !std::isfinite(m_civilTail.m_userSpecifiedScaleFactor)
-            || !std::isfinite(m_civilTail.m_seaLevelElevation)
-            || !std::isfinite(m_civilTail.m_coordinateProjectionRadius))
+        if (!std::isfinite(civil.m_northDirectionDegrees)
+            || !std::isfinite(civil.m_northDirectionRadians)
+            || !std::isfinite(civil.m_userSpecifiedScaleFactor)
+            || !std::isfinite(civil.m_seaLevelElevation)
+            || !std::isfinite(civil.m_coordinateProjectionRadius))
             return false;
     }
-    for (const DRW_GeoMeshPoint& point : m_points) {
+    for (const DRW_GeoMeshPoint& point : geo.m_points) {
         if (!finite(point.m_source) || !finite(point.m_destination))
             return false;
     }
-    try {
-    drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-    buf = streams.body();
-    strBuf = streams.strings();
-    handleBuf = streams.handles();
-    dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
-        ? strBuf : buf;
-    dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
-        ? handleBuf : buf;
-    // GEODATA keeps its type-specific host-block handle in the body through
-    // AC1018; only the common object-handle tail uses the staged buffer there.
-    dwgBufferW *hostBuf = (handleBuf != nullptr && version > DRW::AC1018)
-        ? handleBuf : buf;
-
-    buf->putBitLong(m_version);
-    // AC1015/AC1018 keep the host-block handle inline at this position.
-    // R2007+ stores it after the common owner/reactor/xdictionary prefix in
-    // the deferred handle stream (ODA §20.4.78).
-    if (version <= DRW::AC1018)
-        hostBuf->putHandle(makeRefW(m_hostBlockHandle, DRW::DwgSoftPointer));
-    // ODA §20.4.78 adds Design coordinate type only for GEODATA object
-    // versions 2/3 (AutoCAD 2010+). Version 1 begins directly with the
-    // legacy reference-point fields.
-    if (m_version >= 2)
-        buf->putBitShort(m_coordinatesType);
-
-    if (m_version == 1) {
-        buf->put3BitDouble(m_referencePoint);
-        buf->putBitLong(m_horizontalUnits);
-        buf->put3BitDouble(m_designPoint);
-        buf->put3BitDouble(DRW_Coord{0.0, 0.0, 0.0});   // obsolete
-        buf->put3BitDouble(m_upDirection);
-        // Parser computes angle = pi/2 - bitDouble, then
-        // northDirection = (cos(angle), sin(angle), 0).  Round-trip the
-        // angle directly by inverting: angle = atan2(north.y, north.x).
-        const double angle = std::atan2(m_northDirection.y, m_northDirection.x);
-        buf->putBitDouble(M_PI / 2.0 - angle);
-        buf->put3BitDouble(DRW_Coord{1.0, 1.0, 1.0});   // obsolete
-        sb->putVariableText(version, m_coordinateSystemDefinition);
-        sb->putVariableText(version, m_geoRssTag);
-        buf->putBitDouble(m_horizontalUnitScale);
-        sb->putVariableText(version, std::string());     // obsolete datum
-        sb->putVariableText(version, std::string());     // obsolete WKT
-    } else if (m_version == 2 || m_version == 3) {
-        buf->put3BitDouble(m_designPoint);
-        buf->put3BitDouble(m_referencePoint);
-        buf->putBitDouble(m_horizontalUnitScale);
-        buf->putBitLong(m_horizontalUnits);
-        buf->putBitDouble(m_verticalUnitScale);
-        buf->putBitLong(m_verticalUnits);
-        buf->put3BitDouble(m_upDirection);
-        buf->put2RawDouble(m_northDirection);
-        buf->putBitLong(m_scaleEstimationMethod);
-        buf->putBitDouble(m_userSpecifiedScaleFactor);
-        buf->putBit(m_enableSeaLevelCorrection ? 1 : 0);
-        buf->putBitDouble(m_seaLevelElevation);
-        buf->putBitDouble(m_coordinateProjectionRadius);
-        sb->putVariableText(version, m_coordinateSystemDefinition);
-        sb->putVariableText(version, m_geoRssTag);
-    } else {
-        return false;
-    }
-
-    sb->putVariableText(version, m_observationFromTag);
-    sb->putVariableText(version, m_observationToTag);
-    sb->putVariableText(version, m_observationCoverageTag);
-
-    const std::int32_t pointCount = static_cast<std::int32_t>(m_points.size());
-    buf->putBitLong(pointCount);
-    for (const auto& p : m_points) {
-        buf->put2RawDouble(p.m_source);
-        buf->put2RawDouble(p.m_destination);
-    }
-
-    const std::int32_t faceCount = static_cast<std::int32_t>(m_faces.size());
-    buf->putBitLong(faceCount);
-    for (const auto& f : m_faces) {
-        buf->putBitLong(f.m_index1);
-        buf->putBitLong(f.m_index2);
-        buf->putBitLong(f.m_index3);
-    }
-
-    // ODA §20.4.78's CIVIL tail is selected by the target DWG release, not
-    // by m_version. Keep the fixed fields verbatim and separate from their
-    // similar-looking main-body counterparts.
-    if (writesCivilTail) {
-        buf->putBit(m_civilTail.m_hasCivilData ? 1u : 0u);
-        buf->putBit(m_civilTail.m_reservedFlag1 ? 1u : 0u);
-        for (const double value : m_civilTail.m_referenceCoordinates)
-            buf->putRawDouble(value);
-        for (const std::int32_t value : m_civilTail.m_reservedLongs)
-            buf->putBitLong(value);
-        for (const double value : m_civilTail.m_reservedCoordinates)
-            buf->putRawDouble(value);
-        buf->putBit(m_civilTail.m_reservedFlag2 ? 1u : 0u);
-        buf->putBitDouble(m_civilTail.m_northDirectionDegrees);
-        buf->putBitDouble(m_civilTail.m_northDirectionRadians);
-        buf->putBitLong(m_civilTail.m_scaleEstimationMethod);
-        buf->putBitDouble(m_civilTail.m_userSpecifiedScaleFactor);
-        buf->putBit(m_civilTail.m_enableSeaLevelCorrection ? 1u : 0u);
-        buf->putBitDouble(m_civilTail.m_seaLevelElevation);
-        buf->putBitDouble(m_civilTail.m_coordinateProjectionRadius);
-    }
-
-    // START_OBJECT_HANDLE_STREAM: R2007+ common handles precede the deferred
-    // type-specific host-block reference; legacy versions keep the inline
-    // host handle before the body.
-    const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-        ? extensionDictionaryFlag() : 0;
-    putCommonObjectHandlePrefix(
-        hb, static_cast<std::uint32_t>(parentHandle),
-        static_cast<std::int32_t>(reactorHandles.size()),
-        effectiveXDictFlag, &reactorHandles, xDictHandle);
-    if (version > DRW::AC1018)
-        hb->putHandle(makeRefW(m_hostBlockHandle, DRW::DwgSoftPointer));
-    if (!buf->isGood() || !sb->isGood() || !hb->isGood())
-        return false;
-
-    streams.commit();
     return true;
+}
+} // namespace
+
+// ODA §20.4.78. File records carry a coordinate type for every revision and
+// a soft pointer to the host after the common handles. Revision 1 also needs
+// the CIVIL fields on newer and older targets. Preserve standalone vectors.
+bool drw_detail::encodeGeoData(const DRW_GeoData& geo, DRW::Version version, dwgBufferW* buf,
+                               dwgBufferW* strBuf, dwgBufferW* handleBuf, bool framed) {
+    const bool writesCivilTail = hasGeoDataCivilTail(version) || (framed && geo.m_version == 1);
+    if (!buf || !validGeoDataOutput(geo, framed, writesCivilTail))
+        return false;
+    try {
+        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        buf = streams.body();
+        strBuf = streams.strings();
+        handleBuf = streams.handles();
+        dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
+            ? strBuf : buf;
+        dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
+            ? handleBuf : buf;
+        const bool inlineHost = !framed && version <= DRW::AC1018;
+        buf->putBitLong(geo.m_version);
+        if (inlineHost)
+            buf->putHandle(makeRefW(geo.m_hostBlockHandle, DRW::DwgSoftPointer));
+        if (framed || geo.m_version >= 2)
+            buf->putBitShort(geo.m_coordinatesType);
+
+        if (geo.m_version == 1) {
+            buf->put3BitDouble(geo.m_referencePoint);
+            buf->putBitLong(geo.m_horizontalUnits);
+            buf->put3BitDouble(geo.m_designPoint);
+            buf->put3BitDouble(DRW_Coord{0.0, 0.0, 0.0});   // obsolete
+            buf->put3BitDouble(geo.m_upDirection);
+            // Parser computes angle = pi/2 - bitDouble, then
+            // northDirection = (cos(angle), sin(angle), 0).  Round-trip the
+            // angle directly by inverting: angle = atan2(north.y, north.x).
+            const double angle = std::atan2(geo.m_northDirection.y, geo.m_northDirection.x);
+            buf->putBitDouble(M_PI / 2.0 - angle);
+            buf->put3BitDouble(DRW_Coord{1.0, 1.0, 1.0});   // obsolete
+            sb->putVariableText(version, geo.m_coordinateSystemDefinition);
+            sb->putVariableText(version, geo.m_geoRssTag);
+            buf->putBitDouble(geo.m_horizontalUnitScale);
+            sb->putVariableText(version, std::string());     // obsolete datum
+            sb->putVariableText(version, std::string());     // obsolete WKT
+        } else {
+            buf->put3BitDouble(geo.m_designPoint);
+            buf->put3BitDouble(geo.m_referencePoint);
+            buf->putBitDouble(geo.m_horizontalUnitScale);
+            buf->putBitLong(geo.m_horizontalUnits);
+            buf->putBitDouble(geo.m_verticalUnitScale);
+            buf->putBitLong(geo.m_verticalUnits);
+            buf->put3BitDouble(geo.m_upDirection);
+            buf->put2RawDouble(geo.m_northDirection);
+            buf->putBitLong(geo.m_scaleEstimationMethod);
+            buf->putBitDouble(geo.m_userSpecifiedScaleFactor);
+            buf->putBit(geo.m_enableSeaLevelCorrection ? 1 : 0);
+            buf->putBitDouble(geo.m_seaLevelElevation);
+            buf->putBitDouble(geo.m_coordinateProjectionRadius);
+            sb->putVariableText(version, geo.m_coordinateSystemDefinition);
+            sb->putVariableText(version, geo.m_geoRssTag);
+        }
+
+        sb->putVariableText(version, geo.m_observationFromTag);
+        sb->putVariableText(version, geo.m_observationToTag);
+        sb->putVariableText(version, geo.m_observationCoverageTag);
+
+        const std::int32_t pointCount = static_cast<std::int32_t>(geo.m_points.size());
+        buf->putBitLong(pointCount);
+        for (const auto& p : geo.m_points) {
+            buf->put2RawDouble(p.m_source);
+            buf->put2RawDouble(p.m_destination);
+        }
+
+        const std::int32_t faceCount = static_cast<std::int32_t>(geo.m_faces.size());
+        buf->putBitLong(faceCount);
+        for (const auto& f : geo.m_faces) {
+            buf->putBitLong(f.m_index1);
+            buf->putBitLong(f.m_index2);
+            buf->putBitLong(f.m_index3);
+        }
+
+        // CIVIL data has separate scale, angle and correction fields.
+        if (writesCivilTail) {
+            const auto& civil = geo.m_civilTail;
+            buf->putBit(civil.m_hasCivilData ? 1u : 0u);
+            buf->putBit(civil.m_reservedFlag1 ? 1u : 0u);
+            for (const double value : civil.m_referenceCoordinates)
+                buf->putRawDouble(value);
+            for (const std::int32_t value : civil.m_reservedLongs)
+                buf->putBitLong(value);
+            for (const double value : civil.m_reservedCoordinates)
+                buf->putRawDouble(value);
+            buf->putBit(civil.m_reservedFlag2 ? 1u : 0u);
+            buf->putBitDouble(civil.m_northDirectionDegrees);
+            buf->putBitDouble(civil.m_northDirectionRadians);
+            buf->putBitLong(civil.m_scaleEstimationMethod);
+            buf->putBitDouble(civil.m_userSpecifiedScaleFactor);
+            buf->putBit(civil.m_enableSeaLevelCorrection ? 1u : 0u);
+            buf->putBitDouble(civil.m_seaLevelElevation);
+            buf->putBitDouble(civil.m_coordinateProjectionRadius);
+        }
+
+        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
+            ? geo.extensionDictionaryFlag() : 0;
+        putCommonObjectHandlePrefix(
+            hb, static_cast<std::uint32_t>(geo.parentHandle),
+            static_cast<std::int32_t>(geo.reactorHandles.size()),
+            effectiveXDictFlag, &geo.reactorHandles, geo.xDictHandle, DRW::DwgSoftPointer, false, framed);
+        if (!inlineHost)
+            hb->putHandle(makeRefW(geo.m_hostBlockHandle, DRW::DwgSoftPointer));
+        if (!buf->isGood() || !sb->isGood() || !hb->isGood())
+            return false;
+
+        streams.commit();
+        return true;
     } catch (...) {
         return false;
     }

@@ -359,6 +359,8 @@ bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
 bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodeGeoData(const DRW_GeoData& geo, DRW::Version version, dwgBufferW* body,
+                   dwgBufferW* strings, dwgBufferW* handles, bool framed);
 bool encodeSpatialFilter(const DRW_SpatialFilter& filter, DRW::Version version,
                          dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
 bool encodeSpatialIndex(const DRW_SpatialIndex& index, DRW::Version version,

@@ -96,7 +96,7 @@ bool dwgWriter15::emitGeoDataObject(
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!geoData.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeGeoData(geoData, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();
@@ -104,15 +104,11 @@ bool dwgWriter15::emitGeoDataObject(
 }
 
 bool dwgWriter15::writeGeoData(const DRW_GeoData& geoData) {
-    // PR 13f — broaden gate from AC1021+ to AC1015+.  Encoder is
-    // version-clean (only the standard sb/hb = version > AC1018 split-
-    // buffer routing).  Parser mirrors the same shape.
     if (m_version < DRW::AC1015
         || geoData.reactorHandles.size() > dwgSafety::MaxReactorCount
         || geoData.extensionDictionaryFlag() > 1)
         return false;
-    if (geoData.m_version >= 2
-        && (geoData.m_coordinatesType < 0 || geoData.m_coordinatesType > 3))
+    if (geoData.m_coordinatesType < 0 || geoData.m_coordinatesType > 3)
         return false;
     if ((geoData.m_version == 1
             && geoData.m_scaleEstimationMethod != 1)
