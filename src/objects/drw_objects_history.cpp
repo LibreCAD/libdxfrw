@@ -652,491 +652,354 @@ void DRW_AcShHistoryObject::reset() {
     m_prefixStatuses.clear();
 }
 
-bool DRW_AcShHistoryObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
+namespace {
+
+struct AcShReader {
+    using Status = DRW_AssociativePrefixStatus;
+    using Kind = Status::Kind;
+    DRW_AcShHistoryObject& object;
+    DRW::Version version;
+    dwgBuffer* body;
+    dwgBuffer* strings;
+    dwgBuffer& handles;
+    const drw_detail::AssocObjectFrame& frame;
+    std::uint32_t objectSize;
+
+    bool bodyFits() const {
+        return objectBodyFitsSize(currentObjectDwgBit(body), frame.bodyEnd)
+            && objectBodyFitsSize(currentObjectDwgBit(strings), frame.stringEnd);
+    }
+
+    bool readLong(std::int32_t& value) {
+        return readBitLongWithinBody(body, version, frame.bodyEnd, value);
+    }
+
+    bool readDouble(double& value) {
+        return readBitDoubleWithinBody(body, version, frame.bodyEnd, value);
+    }
+
+    bool readVersion() {
+        std::int32_t major = 0, minor = 0;
+        if (!readLong(major) || !readLong(minor))
+            return false;
+        object.m_major = static_cast<std::uint32_t>(major);
+        object.m_minor = static_cast<std::uint32_t>(minor);
+        return true;
+    }
+
+    void appendStatus(Kind kind, std::uint64_t start, Status::ParseStatus status, std::uint16_t revision,
+                      std::size_t handleCount = 0, std::size_t valueCount = 0, std::int32_t count = 0) {
+        object.m_prefixStatuses.push_back(makeAssocPrefixStatus(
+            kind, start, currentObjectDwgBit(body), status, revision, handleCount, valueCount, count));
+    }
+
+    bool readHistory() {
+        const auto start = currentObjectDwgBit(body);
+        dwgBuffer probe = *body;
+        std::int32_t major = 0, minor = 0, id = 0;
+        bool show = false, record = false;
+        const bool modern = version > DRW::AC1018;
+        const auto end = modern ? frame.bodyEnd : objectSize;
+        const bool complete = (!modern || frame.bodyEndKnown)
+            && readBitLongWithinBody(&probe, version, end, major)
+            && readBitLongWithinBody(&probe, version, end, minor)
+            && readBitLongWithinBody(&probe, version, end, id)
+            && readBitWithinBody(&probe, version, end, show)
+            && readBitWithinBody(&probe, version, end, record)
+            && probe.isGood() && objectBodyFitsSize(currentObjectDwgBit(&probe), end)
+            && objectBodyFitsSize(currentObjectDwgBit(strings), frame.stringEnd);
+        const auto owner = readObjectHandleRef(&handles, frame.handleEnd);
+        const bool handlesComplete = handles.isGood();
+        appendStatus(Kind::AcDbShHistoryNode, start, prefixStatusFromGood(complete && handlesComplete),
+                     static_cast<std::uint16_t>(major), handlesComplete ? 1u : 0u);
+        if (!complete || !handlesComplete)
+            return false;
+        *body = probe;
+        object.m_major = static_cast<std::uint32_t>(major);
+        object.m_minor = static_cast<std::uint32_t>(minor);
+        object.m_ownerHandle = owner;
+        object.m_historyNodeId = static_cast<std::uint32_t>(id);
+        object.m_showHistory = show;
+        object.m_recordHistory = record;
+        return true;
+    }
+
+    bool readPrefix() {
+        auto& expression = object.m_evalExprPrefix;
+        auto& history = object.m_historyNodePrefix;
+        const auto evalStart = currentObjectDwgBit(body);
+        const bool evalOk = readEvalExprPrefix(version, body, strings, &handles, frame.bodyEnd,
+                                               objectSize, expression, frame.handleEnd);
+        appendStatus(Kind::AcDbEvalExpr, evalStart, prefixStatusFromGood(evalOk && bodyFits()), 0,
+                     evalOk && expression.m_valueCode == 91 ? 1u : 0u,
+                     evalOk && expression.m_hasEvaluatedValue ? 1u : 0u, evalOk ? expression.m_valueCode : 0);
+        const auto historyStart = currentObjectDwgBit(body);
+        const bool historyOk = evalOk && readShHistoryNodePrefix(
+            version, body, strings, &handles, frame.bodyEnd, objectSize, history, frame.handleEnd);
+        appendStatus(Kind::AcDbShHistoryNode, historyStart, prefixStatusFromGood(historyOk && bodyFits()), 0,
+                     historyOk ? 1u : 0u, historyOk ? 20u : 0u, historyOk ? history.m_nodeValue : 0);
+        return historyOk;
+    }
+
+    template<class ParseSweep>
+    void readSweep(ParseSweep parseSweep) {
+        // The shared sweep/extrusion capture retains the two embedded entities
+        // and any opaque suffix. An unclassified suffix keeps the status Partial.
+        const auto start = currentObjectDwgBit(body);
+        DRW_AcShHistoryObject::SweepActionBodyCapture parsed;
+        auto end = start;
+        const bool ok = parseSweep(version, body, frame.bodyEnd, parsed, end);
+        auto& sweep = object.m_sweepActionBody;
+        if (ok) {
+            sweep = std::move(parsed);
+            object.m_major = static_cast<std::uint32_t>(sweep.m_operationMajor);
+            object.m_minor = static_cast<std::uint32_t>(sweep.m_operationMinor);
+            object.m_direction = sweep.m_direction;
+            object.m_draftAngle = sweep.m_scalars[0];
+            object.m_startDraftDistance = sweep.m_scalars[1];
+            object.m_endDraftDistance = sweep.m_scalars[2];
+            object.m_twistAngle = sweep.m_scalars[3];
+            object.m_scaleFactor = sweep.m_scalars[4];
+            object.m_alignAngle = sweep.m_scalars[5];
+            object.m_binaryBlob1 = sweep.m_profileBits;
+            object.m_binaryBlob2 = sweep.m_pathBits;
+        }
+        const auto status = ok && sweep.m_exactBodyEnd && bodyFits()
+            ? Status::ParseStatus::Complete : Status::ParseStatus::Partial;
+        appendStatus(Kind::AcShActionBody, start, status, static_cast<std::uint16_t>(object.m_major), 0,
+                     object.m_binaryBlob1.size() + object.m_binaryBlob2.size(),
+                     ok ? static_cast<std::int32_t>(sweep.m_profileBitSize) : -1);
+        object.m_prefixStatuses.back().m_sourceAssumption = "ACadRust peer + hash-bound AC1027 cursor trace";
+    }
+
+    std::size_t dimensions() const {
+        const auto& name = object.m_recordName;
+        if (name == "ACSH_BOX_CLASS" || name == "ACSH_WEDGE_CLASS") return 3;
+        if (name == "ACSH_SPHERE_CLASS") return 1;
+        if (name == "ACSH_CYLINDER_CLASS" || name == "ACSH_CONE_CLASS") return 4;
+        return 0;
+    }
+
+    void readPrimitive(std::size_t count) {
+        // A short primitive retains the dimensions already decoded.
+        const auto start = currentObjectDwgBit(body);
+        const bool versionOk = readVersion();
+        auto& values = object.m_shapeParams;
+        values.clear();
+        values.reserve(count);
+        for (std::size_t i = 0; versionOk && i < count; ++i) {
+            double value = 0.0;
+            if (!readDouble(value))
+                break;
+            values.push_back(value);
+        }
+        const bool complete = versionOk && body->isGood() && bodyFits() && values.size() == count;
+        appendStatus(Kind::AcShActionBody, start, prefixStatusFromGood(complete),
+                     static_cast<std::uint16_t>(object.m_major), 0, values.size(), static_cast<std::int32_t>(count));
+    }
+
+    bool readDoubles(std::int32_t count, std::vector<double>& values) {
+        if (!isValidAssocCount(count) || !DRW::reserve(values, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            double value = 0.0;
+            if (!readDouble(value))
+                return false;
+            values.push_back(value);
+        }
+        return true;
+    }
+
+    bool readEdges(bool chamfer) {
+        std::int32_t bl92 = 0, count = 0;
+        double base = 0.0, other = 0.0;
+        std::vector<std::uint32_t> edges;
+        if (!readLong(bl92) || (chamfer && (!readDouble(base) || !readDouble(other)))
+            || !readLong(count) || !isValidAssocCount(count) || !DRW::reserve(edges, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            std::int32_t edge = 0;
+            if (!readLong(edge))
+                return false;
+            edges.push_back(static_cast<std::uint32_t>(edge));
+        }
+        if (chamfer) {
+            std::int32_t bl95 = 0;
+            if (!readLong(bl95))
+                return false;
+            object.m_baseDist = base;
+            object.m_otherDist = other;
+            object.m_bl95 = static_cast<std::uint32_t>(bl95);
+        } else {
+            std::int32_t radii = 0, starts = 0, ends = 0;
+            std::vector<double> values, startSetbacks, endSetbacks;
+            // Counts are start then end. The value arrays appear in reverse order.
+            if (!readLong(radii) || !readDoubles(radii, values)
+                || !readLong(starts) || !readLong(ends)
+                || !readDoubles(ends, endSetbacks) || !readDoubles(starts, startSetbacks))
+                return false;
+            object.m_radiuses = std::move(values);
+            object.m_endSetbacks = std::move(endSetbacks);
+            object.m_startSetbacks = std::move(startSetbacks);
+        }
+        object.m_bl92 = static_cast<std::uint32_t>(bl92);
+        object.m_edges = std::move(edges);
+        return true;
+    }
+
+    bool readRevolve() {
+        const auto fieldFailed = [this](const char* field) {
+            DRW_DBG("ACSH_REVOLVE_CLASS field failed at body bit ");
+            DRW_DBG(currentObjectDwgBit(body)); DRW_DBG(": "); DRW_DBG(field); DRW_DBG("\n");
+            return false;
+        };
+        DRW_DBG("ACSH_REVOLVE_CLASS shared prefix ends at body bit ");
+        DRW_DBG(currentObjectDwgBit(body)); DRW_DBG("\n");
+        auto& axis = object.m_axisPoint;
+        auto& direction = object.m_revolveDirection;
+        if (!read3BitDoubleWithinBody(body, version, frame.bodyEnd, axis))
+            return fieldFailed("axis point");
+        DRW_DBG("ACSH_REVOLVE_CLASS axis point end=");
+        DRW_DBG(currentObjectDwgBit(body)); DRW_DBG(" value=");
+        DRW_DBG(axis.x); DRW_DBG(","); DRW_DBG(axis.y); DRW_DBG(","); DRW_DBG(axis.z); DRW_DBG("\n");
+        if (!read2RawDoubleWithinBody(body, version, frame.bodyEnd, direction))
+            return fieldFailed("direction");
+        DRW_DBG("ACSH_REVOLVE_CLASS direction end=");
+        DRW_DBG(currentObjectDwgBit(body)); DRW_DBG(" value=");
+        DRW_DBG(direction.x); DRW_DBG(","); DRW_DBG(direction.y); DRW_DBG("\n");
+        const auto start = currentObjectDwgBit(body);
+        dwgBuffer probe = body->forkIndependent();
+        const auto code = probe.get2Bits();
+        const bool ok = readDouble(object.m_revolveAngle);
+        DRW_DBG("ACSH_REVOLVE_CLASS trace revolve angle start="); DRW_DBG(start);
+        DRW_DBG(" code="); DRW_DBG(static_cast<unsigned>(code));
+        DRW_DBG(" ok="); DRW_DBG(ok); DRW_DBG(" end="); DRW_DBG(currentObjectDwgBit(body));
+        DRW_DBG(" value="); DRW_DBG(object.m_revolveAngle); DRW_DBG("\n");
+        if (!ok)
+            return fieldFailed("revolve angle");
+        if (!readDouble(object.m_startAngle))
+            return fieldFailed("start angle");
+        if (!readDouble(object.m_draftAngle))
+            return fieldFailed("draft angle");
+        if (!readDouble(object.m_bd44) || !readDouble(object.m_bd45))
+            return fieldFailed("bd44/bd45");
+        if (!readDouble(object.m_twistAngle))
+            return fieldFailed("twist angle");
+        if (!readBitWithinBody(body, version, frame.bodyEnd, object.m_b290)
+            || !readBitWithinBody(body, version, frame.bodyEnd, object.m_isCloseToAxis))
+            return fieldFailed("boolean flags");
+        return true;
+    }
+
+    bool readLoft() {
+        const auto readCount = [this](const char* field, std::int32_t& value) {
+            const auto start = currentObjectDwgBit(body);
+            const bool ok = readLong(value);
+            DRW_DBG("ACSH_LOFT_CLASS trace "); DRW_DBG(field);
+            DRW_DBG(" start="); DRW_DBG(start); DRW_DBG(" ok="); DRW_DBG(ok);
+            DRW_DBG(" value="); DRW_DBG(value); DRW_DBG(" end="); DRW_DBG(currentObjectDwgBit(body));
+            DRW_DBG("\n");
+            return ok;
+        };
+        std::int32_t cross = 0, guides = 0;
+        if (!readCount("numCrossSections", cross) || !readCount("numGuides", guides))
+            return false;
+        // Cross-section and guide handles are outside the data stream.
+        const bool valid = isValidAssocCount(cross) && isValidAssocCount(guides);
+        DRW_DBG("ACSH_LOFT_CLASS count validation cross=");
+        DRW_DBG(cross); DRW_DBG(" guides="); DRW_DBG(guides);
+        DRW_DBG(" valid="); DRW_DBG(valid); DRW_DBG("\n");
+        if (!valid)
+            return false;
+        object.m_numCrossSections = static_cast<std::uint32_t>(cross);
+        object.m_numGuides = static_cast<std::uint32_t>(guides);
+        return true;
+    }
+
+    bool readOperation() {
+        const auto start = currentObjectDwgBit(body);
+        if (!readVersion())
+            return false;
+        const auto& name = object.m_recordName;
+        if (name == "ACSH_BOOLEAN_CLASS") {
+            std::uint8_t operation = 0;
+            std::int32_t first = 0, second = 0;
+            if (!readRawCharWithinBody(body, version, frame.bodyEnd, operation)
+                || !readLong(first) || !readLong(second))
+                return false;
+            object.m_operation = static_cast<std::int8_t>(operation); // RCd
+            object.m_operand1 = static_cast<std::uint32_t>(first);
+            object.m_operand2 = static_cast<std::uint32_t>(second);
+        } else if (name == "ACSH_TORUS_CLASS") {
+            double major = 0.0, minor = 0.0;
+            if (!readDouble(major) || !readDouble(minor))
+                return false;
+            object.m_shapeParams.push_back(major);
+            object.m_shapeParams.push_back(minor);
+        } else if (name == "ACSH_REVOLVE_CLASS") {
+            if (!readRevolve())
+                return false;
+        } else if (name == "ACSH_LOFT_CLASS") {
+            if (!readLoft())
+                return false;
+        } else if (!readEdges(name == "ACSH_CHAMFER_CLASS")) {
+            return false;
+        }
+        appendStatus(Kind::AcShActionBody, start, prefixStatusFromGood(body->isGood() && bodyFits()),
+                     static_cast<std::uint16_t>(object.m_major));
+        return true;
+    }
+};
+
+} // namespace
+
+bool DRW_AcShHistoryObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
+    const auto fail = drw_detail::makeDwgObjectParseFailure(buf, [this]() { reset(); });
+    if (!buf)
         return fail();
     try {
-    reset();
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
-    bool ret = DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing ACSH shell ************************\n");
-    if (!ret)
-        return fail();
-
-    dwgBuffer hBuff = *buf;
-    drw_detail::AssocObjectFrame frame;
-    if (!drw_detail::readAssocObjectFrame(frame, version, buf, sBuf, hBuff,
-                                         objSize, bs, handle, numReactors, xDictFlag))
-        return fail();
-    const auto objectDataEndKnown = frame.bodyEndKnown;
-    const auto boundedBodyEnd = frame.bodyEnd;
-    const auto stringDataEnd = frame.stringEnd;
-    const auto handleEndBit = frame.handleEnd;
-    const auto commonHandlesOk = frame.commonHandlesOk;
-    const auto parsedParentHandle = frame.parent;
-    const auto parsedXDictHandle = frame.xdict;
-    auto& parsedReactors = frame.reactors;
-    const auto bodyFits = [buf, sBuf, boundedBodyEnd, stringDataEnd]() {
-        return objectBodyFitsSize(currentObjectDwgBit(buf), boundedBodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringDataEnd);
-    };
-    const auto readBodyLong = [buf, version, boundedBodyEnd](
-                                  std::int32_t& value) {
-        return readBitLongWithinBody(buf, version, boundedBodyEnd, value);
-    };
-    const auto readBodyBit = [buf, version, boundedBodyEnd](bool& value) {
-        return readBitWithinBody(buf, version, boundedBodyEnd, value);
-    };
-    const auto readBodyDouble = [buf, version, boundedBodyEnd](double& value) {
-        return readBitDoubleWithinBody(buf, version, boundedBodyEnd, value);
-    };
-    const auto readBodyPoint = [buf, version, boundedBodyEnd](DRW_Coord& value) {
-        return read3BitDoubleWithinBody(buf, version, boundedBodyEnd, value);
-    };
-    const auto readBodyRawPoint = [buf, version, boundedBodyEnd](DRW_Coord& value) {
-        return read2RawDoubleWithinBody(buf, version, boundedBodyEnd, value);
-    };
-    auto appendPrefixStatus = [&](DRW_AssociativePrefixStatus::Kind kind,
-                                  std::uint64_t startBit,
-                                  DRW_AssociativePrefixStatus::ParseStatus status,
-                                  std::uint16_t classVersion,
-                                  size_t decodedHandleCount = 0,
-                                  size_t decodedValueCount = 0,
-                                  std::int32_t decodedCountValue = 0) {
-        m_prefixStatuses.push_back(makeAssocPrefixStatus(
-            kind, startBit, currentObjectDwgBit(buf), status, classVersion,
-            decodedHandleCount, decodedValueCount, decodedCountValue));
-    };
-    if (m_recordName == "ACSH_HISTORY_CLASS") {
-        const std::uint64_t startBit = currentObjectDwgBit(buf);
-        dwgBuffer bodyBuff = *buf;
-        std::int32_t major = 0;
-        std::int32_t minor = 0;
-        std::int32_t historyNodeId = 0;
-        bool showHistory = false;
-        bool recordHistory = false;
-        const bool modern = version > DRW::AC1018;
-        const std::uint32_t bodyEnd = modern ? boundedBodyEnd : objSize;
-        const bool bodyComplete =
-            (!modern || objectDataEndKnown)
-            && readBitLongWithinBody(&bodyBuff, version, bodyEnd, major)
-            && readBitLongWithinBody(&bodyBuff, version, bodyEnd, minor)
-            && readBitLongWithinBody(&bodyBuff, version, bodyEnd, historyNodeId)
-            && readBitWithinBody(&bodyBuff, version, bodyEnd, showHistory)
-            && readBitWithinBody(&bodyBuff, version, bodyEnd, recordHistory)
-            && bodyBuff.isGood()
-            && objectBodyFitsSize(currentObjectDwgBit(&bodyBuff), bodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringDataEnd);
-        const std::uint32_t ownerHandle =
-            readObjectHandleRef(&hBuff, handleEndBit);
-        const bool handlesComplete = hBuff.isGood();
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbShHistoryNode, startBit,
-            prefixStatusFromGood(bodyComplete && handlesComplete),
-            static_cast<std::uint16_t>(major), handlesComplete ? 1u : 0u,
-            0, 0);
-        if (!bodyComplete || !handlesComplete) {
+        reset();
+        dwgBuffer stringBuffer = *buf;
+        dwgBuffer* strings = version > DRW::AC1018 ? &stringBuffer : buf;
+        const bool parsed = DRW_TableEntry::parseDwg(version, buf, strings, bs);
+        DRW_DBG("\n***************************** parsing ACSH shell ************************\n");
+        if (!parsed)
             return fail();
-        }
-        *buf = bodyBuff;
-        m_major = static_cast<std::uint32_t>(major);
-        m_minor = static_cast<std::uint32_t>(minor);
-        m_ownerHandle = ownerHandle;
-        m_historyNodeId = static_cast<std::uint32_t>(historyNodeId);
-        m_showHistory = showHistory;
-        m_recordHistory = recordHistory;
-    } else if (m_recordName == "ACSH_SWEEP_CLASS"
-               || m_recordName == "ACSH_EXTRUSION_CLASS") {
-        // ACSH_EXTRUSION_CLASS and ACSH_SWEEP_CLASS share this candidate
-        // AcDbShSweepBase action-body order. parseSweepActionBody bounds every
-        // read, captures both embedded entity bit strings and preserves any
-        // unclassified suffix; an opaque suffix keeps the prefix Partial and
-        // the profile remains excluded from strict output.
-        const std::uint64_t evalStartBit = currentObjectDwgBit(buf);
-        const bool evalParsed = readEvalExprPrefix(
-            version, buf, sBuf, &hBuff, boundedBodyEnd, objSize,
-            m_evalExprPrefix, handleEndBit);
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbEvalExpr, evalStartBit,
-            prefixStatusFromGood(evalParsed && bodyFits()), 0,
-            evalParsed && m_evalExprPrefix.m_valueCode == 91 ? 1u : 0u,
-            evalParsed && m_evalExprPrefix.m_hasEvaluatedValue ? 1u : 0u,
-            evalParsed ? m_evalExprPrefix.m_valueCode : 0);
-        const std::uint64_t historyStartBit = currentObjectDwgBit(buf);
-        const bool historyParsed = evalParsed
-            && readShHistoryNodePrefix(version, buf, sBuf, &hBuff,
-                                       boundedBodyEnd, objSize,
-                                       m_historyNodePrefix, handleEndBit);
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbShHistoryNode,
-            historyStartBit,
-            prefixStatusFromGood(historyParsed && bodyFits()), 0,
-            historyParsed ? 1u : 0u, historyParsed ? 20u : 0u,
-            historyParsed ? m_historyNodePrefix.m_nodeValue : 0);
-        if (evalParsed && historyParsed) {
-            const std::uint64_t actionBodyStartBit = currentObjectDwgBit(buf);
-            SweepActionBodyCapture parsed;
-            std::uint64_t parsedEndBit = actionBodyStartBit;
-            const bool sweepTailOk = parseSweepActionBody(
-                version, buf, boundedBodyEnd, parsed, parsedEndBit);
-            if (sweepTailOk) {
-                m_sweepActionBody = std::move(parsed);
-                m_major = static_cast<std::uint32_t>(
-                    m_sweepActionBody.m_operationMajor);
-                m_minor = static_cast<std::uint32_t>(
-                    m_sweepActionBody.m_operationMinor);
-                m_direction = m_sweepActionBody.m_direction;
-                m_draftAngle = m_sweepActionBody.m_scalars[0];
-                m_startDraftDistance = m_sweepActionBody.m_scalars[1];
-                m_endDraftDistance = m_sweepActionBody.m_scalars[2];
-                m_twistAngle = m_sweepActionBody.m_scalars[3];
-                m_scaleFactor = m_sweepActionBody.m_scalars[4];
-                m_alignAngle = m_sweepActionBody.m_scalars[5];
-                m_binaryBlob1 = m_sweepActionBody.m_profileBits;
-                m_binaryBlob2 = m_sweepActionBody.m_pathBits;
-            }
-            const auto actionStatus = sweepTailOk
-                && m_sweepActionBody.m_exactBodyEnd && bodyFits()
-                ? DRW_AssociativePrefixStatus::ParseStatus::Complete
-                : DRW_AssociativePrefixStatus::ParseStatus::Partial;
-            appendPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcShActionBody,
-                actionBodyStartBit, actionStatus,
-                static_cast<std::uint16_t>(m_major), 0,
-                m_binaryBlob1.size() + m_binaryBlob2.size(),
-                sweepTailOk ? static_cast<std::int32_t>(
-                    m_sweepActionBody.m_profileBitSize) : -1);
-            if (!m_prefixStatuses.empty())
-                m_prefixStatuses.back().m_sourceAssumption =
-                    "ACadRust peer + hash-bound AC1027 cursor trace";
-        }
-    } else if (m_recordName == "ACSH_BOX_CLASS"
-               || m_recordName == "ACSH_WEDGE_CLASS"
-               || m_recordName == "ACSH_SPHERE_CLASS"
-               || m_recordName == "ACSH_CYLINDER_CLASS"
-               || m_recordName == "ACSH_CONE_CLASS") {
-        // Primitive-shape body = AcDbEvalExpr_fields + AcDbShHistoryNode_fields
-        // + major BL + minor BL + per-class dims (BD). Reuses the shared prefix
-        // skips from the SWEEP arm; matches dwgTs parseAcshBoxOrWedgeBody /
-        // parseAcshSphereClass / parseAcshCylinderOrConeBody.
-        const std::uint64_t evalStartBit = currentObjectDwgBit(buf);
-        const bool evalParsed = readEvalExprPrefix(
-            version, buf, sBuf, &hBuff, boundedBodyEnd, objSize,
-            m_evalExprPrefix, handleEndBit);
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbEvalExpr, evalStartBit,
-            prefixStatusFromGood(evalParsed && bodyFits()), 0,
-            evalParsed && m_evalExprPrefix.m_valueCode == 91 ? 1u : 0u,
-            evalParsed && m_evalExprPrefix.m_hasEvaluatedValue ? 1u : 0u,
-            evalParsed ? m_evalExprPrefix.m_valueCode : 0);
-        const std::uint64_t historyStartBit = currentObjectDwgBit(buf);
-        const bool historyParsed = evalParsed
-            && readShHistoryNodePrefix(version, buf, sBuf, &hBuff,
-                                       boundedBodyEnd, objSize,
-                                       m_historyNodePrefix, handleEndBit);
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbShHistoryNode,
-            historyStartBit,
-            prefixStatusFromGood(historyParsed && bodyFits()), 0,
-            historyParsed ? 1u : 0u, historyParsed ? 20u : 0u,
-            historyParsed ? m_historyNodePrefix.m_nodeValue : 0);
-        if (evalParsed && historyParsed && buf->isGood()) {
-            const std::uint64_t shapeStartBit = currentObjectDwgBit(buf);
-            std::int32_t major = 0;
-            std::int32_t minor = 0;
-            const bool majorMinorOk = readBodyLong(major)
-                && readBodyLong(minor);
-            if (majorMinorOk) {
-                m_major = static_cast<std::uint32_t>(major);
-                m_minor = static_cast<std::uint32_t>(minor);
-            }
-            int dimCount = 3;                                   // box / wedge
-            if (m_recordName == "ACSH_SPHERE_CLASS")
-                dimCount = 1;                                   // radius
-            else if (m_recordName == "ACSH_CYLINDER_CLASS"
-                     || m_recordName == "ACSH_CONE_CLASS")
-                dimCount = 4;   // height, majorRadius, minorRadius, xRadius
-            m_shapeParams.clear();
-            m_shapeParams.reserve(static_cast<size_t>(dimCount));
-            for (int i = 0; majorMinorOk && i < dimCount; ++i) {
-                double value = 0.0;
-                if (!readBodyDouble(value))
-                    break;
-                m_shapeParams.push_back(value);
-            }
-            const bool shapeOk = majorMinorOk && buf->isGood() && bodyFits()
-                && static_cast<int>(m_shapeParams.size()) == dimCount;
-            appendPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcShActionBody,
-                shapeStartBit, prefixStatusFromGood(shapeOk),
-                static_cast<std::uint16_t>(m_major), 0,
-                m_shapeParams.size(), dimCount);
-        }
-    } else if (m_recordName == "ACSH_BOOLEAN_CLASS"
-               || m_recordName == "ACSH_CHAMFER_CLASS"
-               || m_recordName == "ACSH_FILLET_CLASS"
-               || m_recordName == "ACSH_TORUS_CLASS"
-               || m_recordName == "ACSH_REVOLVE_CLASS"
-               || m_recordName == "ACSH_LOFT_CLASS") {
-        // ACSH shape bodies whose fields are scalar and oracle-validatable
-        // (dwgread -O JSON). All share the AcDbEvalExpr_fields +
-        // AcDbShHistoryNode_fields prefix, then per-class dims. Matches dwgTs
-        // parseAcshBooleanClass / parseAcshChamferClass / parseAcshFilletClass /
-        // parseAcshTorusClass / parseAcshRevolveClass / parseAcshLoftClass.
-        // (ACSH_BREP_CLASS is deliberately excluded: its body past the prefix is
-        //  an ACIS solid payload, not scalar fields — dwg2.spec even flags
-        //  "major // also in DWG?" — so it stays prefix-only + raw-shelved.)
-        auto parseSharedPrefix = [&]() -> bool {
-            const std::uint64_t evalStartBit = currentObjectDwgBit(buf);
-            const bool evalParsed = readEvalExprPrefix(
-                version, buf, sBuf, &hBuff, boundedBodyEnd, objSize,
-                m_evalExprPrefix, handleEndBit);
-            appendPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcDbEvalExpr, evalStartBit,
-                prefixStatusFromGood(evalParsed && bodyFits()), 0,
-                evalParsed && m_evalExprPrefix.m_valueCode == 91 ? 1u : 0u,
-                evalParsed && m_evalExprPrefix.m_hasEvaluatedValue ? 1u : 0u,
-                evalParsed ? m_evalExprPrefix.m_valueCode : 0);
-            const std::uint64_t historyStartBit = currentObjectDwgBit(buf);
-            const bool historyParsed = evalParsed
-                && readShHistoryNodePrefix(version, buf, sBuf, &hBuff,
-                                           boundedBodyEnd, objSize,
-                                           m_historyNodePrefix,
-                                           handleEndBit);
-            appendPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcDbShHistoryNode,
-                historyStartBit,
-                prefixStatusFromGood(historyParsed && bodyFits()), 0,
-                historyParsed ? 1u : 0u, historyParsed ? 20u : 0u,
-                historyParsed ? m_historyNodePrefix.m_nodeValue : 0);
-            return evalParsed && historyParsed && buf->isGood();
-        };
-        // Bounded vector<double> reader (BD elements), graceful on short read.
-        auto readBoundedDoubles = [&](std::int32_t count,
-                                      std::vector<double>& out) {
-            out.clear();
-            if (!isValidAssocCount(count))
-                return false;
-            if (!DRW::reserve(out, count))
-                return false;
-            for (std::int32_t i = 0; i < count; ++i) {
-                double value = 0.0;
-                if (!readBodyDouble(value))
-                    return false;
-                out.push_back(value);
-            }
-            return true;
-        };
 
-        if (parseSharedPrefix()) {
-            const std::uint64_t bodyStartBit = currentObjectDwgBit(buf);
-            std::int32_t major = 0;
-            std::int32_t minor = 0;
-            if (!readBodyLong(major) || !readBodyLong(minor))
+        dwgBuffer handles = *buf;
+        drw_detail::AssocObjectFrame frame;
+        if (!drw_detail::readAssocObjectFrame(frame, version, buf, strings, handles,
+                                             objSize, bs, handle, numReactors, xDictFlag))
+            return fail();
+        AcShReader reader{*this, version, buf, strings, handles, frame, objSize};
+        if (m_recordName == "ACSH_HISTORY_CLASS") {
+            if (!reader.readHistory())
                 return fail();
-            m_major = static_cast<std::uint32_t>(major);
-            m_minor = static_cast<std::uint32_t>(minor);
-
-            if (m_recordName == "ACSH_BOOLEAN_CLASS") {
-                std::uint8_t operation = 0;
-                std::int32_t operand1 = 0;
-                std::int32_t operand2 = 0;
-                if (!readRawCharWithinBody(buf, version, boundedBodyEnd,
-                                           operation)
-                    || !readBodyLong(operand1) || !readBodyLong(operand2))
-                    return fail();
-                m_operation = static_cast<std::int32_t>(
-                    static_cast<std::int8_t>(operation));  // RCd
-                m_operand1 = static_cast<std::uint32_t>(operand1);
-                m_operand2 = static_cast<std::uint32_t>(operand2);
-            } else if (m_recordName == "ACSH_CHAMFER_CLASS") {
-                std::int32_t bl92 = 0;
-                std::int32_t numEdges = 0;
-                std::int32_t bl95 = 0;
-                double baseDist = 0.0;
-                double otherDist = 0.0;
-                std::vector<std::uint32_t> edges;
-                if (!readBodyLong(bl92) || !readBodyDouble(baseDist)
-                    || !readBodyDouble(otherDist) || !readBodyLong(numEdges)
-                    || !isValidAssocCount(numEdges))
-                    return fail();
-                if (!DRW::reserve(edges, numEdges))
-                    return fail();
-                for (std::int32_t i = 0; i < numEdges; ++i) {
-                    std::int32_t edge = 0;
-                    if (!readBodyLong(edge))
+        } else {
+            const auto dimensions = reader.dimensions();
+            const bool sweep = m_recordName == "ACSH_SWEEP_CLASS" || m_recordName == "ACSH_EXTRUSION_CLASS";
+            // BREP carries an ACIS payload and remains outside the scalar projection.
+            const bool operation = m_recordName == "ACSH_BOOLEAN_CLASS" || m_recordName == "ACSH_CHAMFER_CLASS"
+                || m_recordName == "ACSH_FILLET_CLASS" || m_recordName == "ACSH_TORUS_CLASS"
+                || m_recordName == "ACSH_REVOLVE_CLASS" || m_recordName == "ACSH_LOFT_CLASS";
+            if ((dimensions || sweep || operation) && reader.readPrefix()) {
+                if (sweep)
+                    reader.readSweep(parseSweepActionBody);
+                else if (buf->isGood()) {
+                    if (dimensions)
+                        reader.readPrimitive(dimensions);
+                    else if (!reader.readOperation())
                         return fail();
-                    edges.push_back(static_cast<std::uint32_t>(edge));
                 }
-                if (!readBodyLong(bl95))
-                    return fail();
-                m_bl92 = static_cast<std::uint32_t>(bl92);
-                m_baseDist = baseDist;
-                m_otherDist = otherDist;
-                m_edges = std::move(edges);
-                m_bl95 = static_cast<std::uint32_t>(bl95);
-            } else if (m_recordName == "ACSH_FILLET_CLASS") {
-                std::int32_t bl92 = 0;
-                std::int32_t numEdges = 0;
-                if (!readBodyLong(bl92) || !readBodyLong(numEdges)
-                    || !isValidAssocCount(numEdges))
-                    return fail();
-                std::vector<std::uint32_t> edges;
-                if (!DRW::reserve(edges, numEdges))
-                    return fail();
-                for (std::int32_t i = 0; i < numEdges; ++i) {
-                    std::int32_t edge = 0;
-                    if (!readBodyLong(edge))
-                        return fail();
-                    edges.push_back(static_cast<std::uint32_t>(edge));
-                }
-                std::int32_t numRadiuses = 0;
-                std::int32_t numStartsetbacks = 0;
-                std::int32_t numEndsetbacks = 0;
-                std::vector<double> radiuses;
-                std::vector<double> startSetbacks;
-                std::vector<double> endSetbacks;
-                if (!readBodyLong(numRadiuses)
-                    || !readBoundedDoubles(numRadiuses, radiuses)
-                    || !readBodyLong(numStartsetbacks)
-                    || !readBodyLong(numEndsetbacks))
-                    return fail();
-                // spec order: endsetbacks[num_endsetbacks] then
-                // startsetbacks[num_startsetbacks].
-                if (!readBoundedDoubles(numEndsetbacks, endSetbacks)
-                    || !readBoundedDoubles(numStartsetbacks, startSetbacks))
-                    return fail();
-                m_bl92 = static_cast<std::uint32_t>(bl92);
-                m_edges = std::move(edges);
-                m_radiuses = std::move(radiuses);
-                m_endSetbacks = std::move(endSetbacks);
-                m_startSetbacks = std::move(startSetbacks);
-            } else if (m_recordName == "ACSH_TORUS_CLASS") {
-                m_shapeParams.clear();
-                double majorRadius = 0.0;
-                double minorRadius = 0.0;
-                if (!readBodyDouble(majorRadius)
-                    || !readBodyDouble(minorRadius))
-                    return fail();
-                m_shapeParams.push_back(majorRadius);  // major_radius
-                m_shapeParams.push_back(minorRadius);  // minor_radius
-            } else if (m_recordName == "ACSH_REVOLVE_CLASS") {
-                DRW_Coord axisPoint;
-                DRW_Coord revolveDirection;
-                double revolveAngle = 0.0;
-                double startAngle = 0.0;
-                double draftAngle = 0.0;
-                double bd44 = 0.0;
-                double bd45 = 0.0;
-                double twistAngle = 0.0;
-                bool b290 = false;
-                bool isCloseToAxis = false;
-                DRW_DBG("ACSH_REVOLVE_CLASS shared prefix ends at body bit ");
-                DRW_DBG(currentObjectDwgBit(buf)); DRW_DBG("\n");
-                const auto logDwgBitDouble = [buf, &readBodyDouble](
-                    const char* field, double& value) {
-                    const std::uint64_t startBit = currentObjectDwgBit(buf);
-                    dwgBuffer codeProbe = buf->forkIndependent();
-                    const std::uint8_t code = codeProbe.get2Bits();
-                    const bool ok = readBodyDouble(value);
-                    DRW_DBG("ACSH_REVOLVE_CLASS trace "); DRW_DBG(field);
-                    DRW_DBG(" start="); DRW_DBG(startBit);
-                    DRW_DBG(" code="); DRW_DBG(static_cast<unsigned>(code));
-                    DRW_DBG(" ok="); DRW_DBG(ok);
-                    DRW_DBG(" end="); DRW_DBG(currentObjectDwgBit(buf));
-                    DRW_DBG(" value="); DRW_DBG(value); DRW_DBG("\n");
-                    return ok;
-                };
-                const auto failRevolveField = [buf, &fail](const char* field) {
-                    DRW_DBG("ACSH_REVOLVE_CLASS field failed at body bit ");
-                    DRW_DBG(currentObjectDwgBit(buf)); DRW_DBG(": ");
-                    DRW_DBG(field); DRW_DBG("\n");
-                    return fail();
-                };
-                if (!readBodyPoint(axisPoint))
-                    return failRevolveField("axis point");
-                DRW_DBG("ACSH_REVOLVE_CLASS axis point end=");
-                DRW_DBG(currentObjectDwgBit(buf)); DRW_DBG(" value=");
-                DRW_DBG(axisPoint.x); DRW_DBG(","); DRW_DBG(axisPoint.y);
-                DRW_DBG(","); DRW_DBG(axisPoint.z); DRW_DBG("\n");
-                if (!readBodyRawPoint(revolveDirection))
-                    return failRevolveField("direction");
-                DRW_DBG("ACSH_REVOLVE_CLASS direction end=");
-                DRW_DBG(currentObjectDwgBit(buf)); DRW_DBG(" value=");
-                DRW_DBG(revolveDirection.x); DRW_DBG(",");
-                DRW_DBG(revolveDirection.y); DRW_DBG("\n");
-                if (!logDwgBitDouble("revolve angle", revolveAngle))
-                    return failRevolveField("revolve angle");
-                if (!readBodyDouble(startAngle))
-                    return failRevolveField("start angle");
-                if (!readBodyDouble(draftAngle))
-                    return failRevolveField("draft angle");
-                if (!readBodyDouble(bd44) || !readBodyDouble(bd45))
-                    return failRevolveField("bd44/bd45");
-                if (!readBodyDouble(twistAngle))
-                    return failRevolveField("twist angle");
-                if (!readBodyBit(b290) || !readBodyBit(isCloseToAxis))
-                    return failRevolveField("boolean flags");
-                m_axisPoint = axisPoint;
-                m_revolveDirection = revolveDirection;
-                m_revolveAngle = revolveAngle;
-                m_startAngle = startAngle;
-                m_draftAngle = draftAngle;
-                m_bd44 = bd44;
-                m_bd45 = bd45;
-                m_twistAngle = twistAngle;
-                m_b290 = b290;
-                m_isCloseToAxis = isCloseToAxis;
-            } else if (m_recordName == "ACSH_LOFT_CLASS") {
-                std::int32_t numCross = 0;
-                std::int32_t numGuides = 0;
-                const auto logLoftLong = [buf, &readBodyLong](
-                    const char* field, std::int32_t& value) {
-                    const std::uint64_t startBit = currentObjectDwgBit(buf);
-                    const bool ok = readBodyLong(value);
-                    DRW_DBG("ACSH_LOFT_CLASS trace "); DRW_DBG(field);
-                    DRW_DBG(" start="); DRW_DBG(startBit);
-                    DRW_DBG(" ok="); DRW_DBG(ok);
-                    DRW_DBG(" value="); DRW_DBG(value);
-                    DRW_DBG(" end="); DRW_DBG(currentObjectDwgBit(buf));
-                    DRW_DBG("\n");
-                    return ok;
-                };
-                if (!logLoftLong("numCrossSections", numCross)
-                    || !logLoftLong("numGuides", numGuides))
-                    return fail();
-                // crosssects[] / guides[] are CALL_SUBENT decode NOPs — the
-                // per-element handles are not in the data stream (dwgTs).
-                const bool validCounts = isValidAssocCount(numCross)
-                    && isValidAssocCount(numGuides);
-                DRW_DBG("ACSH_LOFT_CLASS count validation cross=");
-                DRW_DBG(numCross); DRW_DBG(" guides=");
-                DRW_DBG(numGuides); DRW_DBG(" valid=");
-                DRW_DBG(validCounts); DRW_DBG("\n");
-                if (!validCounts)
-                    return fail();
-                m_numCrossSections = static_cast<std::uint32_t>(numCross);
-                m_numGuides = static_cast<std::uint32_t>(numGuides);
             }
-
-            appendPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcShActionBody, bodyStartBit,
-                prefixStatusFromGood(buf->isGood() && bodyFits()),
-                static_cast<std::uint16_t>(m_major), 0, 0, 0);
         }
-    }
-
-    DRW_UNUSED(sBuf);
-    if (commonHandlesOk) {
-        parentHandle = parsedParentHandle;
-        reactorHandles = std::move(parsedReactors);
-        xDictHandle = parsedXDictHandle;
-    }
-    DRW_DBG("ACSH shell: "); DRW_DBG(m_recordName.c_str()); DRW_DBG("\n");
-    return ret;
+        if (frame.commonHandlesOk) {
+            parentHandle = frame.parent;
+            reactorHandles = std::move(frame.reactors);
+            xDictHandle = frame.xdict;
+        }
+        DRW_DBG("ACSH shell: "); DRW_DBG(m_recordName.c_str()); DRW_DBG("\n");
+        return true;
     } catch (...) {
         return fail();
     }
