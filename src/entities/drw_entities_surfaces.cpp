@@ -15,26 +15,81 @@
 #include "drw_entities_preamble.h"
 #line 53
 #include "drw_entities_surfaces_detail.h"
+#include <optional>
 
+namespace {
+void surfaceMarker(std::string_view marker, std::string_view subtype, bool& active) {
+    if (marker == subtype)
+        active = true;
+    else if (marker == "AcDbModelerGeometry" || marker == "AcDbSurface")
+        active = false;
+}
 
+bool appendSurfaceBytes(std::vector<std::uint8_t>& data, std::string_view hex,
+                        bool hasSize, std::uint32_t declared) {
+    if ((hex.size() & 1u) || (hasSize && (data.size() > declared
+        || hex.size() / 2u > declared - data.size())))
+        return false;
+    return appendHexBytesChecked(data, hex, DRW::kMaxDxfBinaryPayloadBytes);
+}
 
+template<class Matrix>
+bool readSurfaceMatrixValue(Matrix& matrix, std::size_t& count, dxfReader& reader) {
+    if (count >= matrix.size())
+        return false;
+    matrix[count++] = reader.getDouble();
+    return true;
+}
 
+// The two sweep subtypes share the options below, but use different
+// matrices for groups 40 and 41. Unhandled codes go to the base surface.
+template<class Surface>
+std::optional<bool> readSweepOption(Surface& s, int code, const std::unique_ptr<dxfReader>& reader,
+                                    std::size_t& sweepCount, std::size_t& pathCount) {
+    switch (code) {
+    case 11: s.referenceVector.x = reader->getDouble(); break;
+    case 21: s.referenceVector.y = reader->getDouble(); break;
+    case 31: s.referenceVector.z = reader->getDouble(); break;
+    case 42: s.draftAngle = reader->getDouble(); break;
+    case 43: s.draftStartDistance = reader->getDouble(); break;
+    case 44: s.draftEndDistance = reader->getDouble(); break;
+    case 45: s.twistAngle = reader->getDouble(); break;
+    case 46: return readSurfaceMatrixValue(s.sweepEntityTransform, sweepCount, *reader);
+    case 47: return readSurfaceMatrixValue(s.pathEntityTransform, pathCount, *reader);
+    case 48: s.scaleFactor = reader->getDouble(); break;
+    case 49: s.alignAngle = reader->getDouble(); break;
+    case 70:
+    case 71: {
+        const auto value = reader->getInt32();
+        if (value < 0 || value > (code == 70 ? 3 : std::numeric_limits<std::int16_t>::max()))
+            return false;
+        (code == 70 ? s.sweepAlignmentFlags : s.pathFlags) = value;
+        break;
+    }
+    case 290: return readDxfBool(reader, s.solid);
+    case 292: return readDxfBool(reader, s.alignStart);
+    case 293: return readDxfBool(reader, s.bank);
+    case 294: return readDxfBool(reader, s.basePointSet);
+    case 295: return readDxfBool(reader, s.sweepEntityTransformComputed);
+    case 296: return readDxfBool(reader, s.pathEntityTransformComputed);
+    default: return std::nullopt;
+    }
+    return true;
+}
+} // namespace
 
 bool DRW_ExtrudedSurface::parseCode(
         int code, const std::unique_ptr<dxfReader>& reader) {
-    switch (code) {
-    case 100: {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "AcDbExtrudedSurface")
-            m_dxfInSubtype = true;
-        else if (marker == "AcDbModelerGeometry"
-                 || marker == "AcDbSurface")
-            m_dxfInSubtype = false;
-        break;
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbExtrudedSurface", m_dxfInSubtype);
+        return true;
     }
+    // These codes are shared with the base record. Other extruded
+    // fields have historically been recognized before the marker.
+    if (!m_dxfInSubtype && (code == 90 || code == 310 || code == 42 || code == 70 || code == 71))
+        return DRW_Surface::parseCode(code, reader);
+    switch (code) {
     case 90:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         {
             const std::int32_t value = reader->getInt32();
             if (value < 0)
@@ -54,125 +109,17 @@ bool DRW_ExtrudedSurface::parseCode(
         }
         break;
     case 310:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        {
-            const std::string_view hex = reader->getStringView();
-            if ((hex.size() & 1u) != 0u)
-                return false;
-            const std::size_t byteCount = hex.size() / 2u;
-            if ((m_dxfDataSizeSeen
-                 && (dxfBinaryData.size() > m_dxfDeclaredDataSize
-                     || byteCount > m_dxfDeclaredDataSize
-                                        - dxfBinaryData.size()))
-                || !appendHexBytesChecked(dxfBinaryData, hex,
-                                          DRW::kMaxDxfBinaryPayloadBytes))
-                return false;
-        }
-        break;
-    case 10:
-        sweepVector.x = reader->getDouble();
-        break;
-    case 20:
-        sweepVector.y = reader->getDouble();
-        break;
-    case 30:
-        sweepVector.z = reader->getDouble();
-        break;
-    case 11:
-        referenceVector.x = reader->getDouble();
-        break;
-    case 21:
-        referenceVector.y = reader->getDouble();
-        break;
-    case 31:
-        referenceVector.z = reader->getDouble();
-        break;
-    case 40:
-        if (m_dxfExtrudedTransformCount >= extrudedTransform.size())
-            return false;
-        extrudedTransform[m_dxfExtrudedTransformCount++] = reader->getDouble();
-        break;
-    case 41:
-        // Code 41 is not part of the AcDbExtrudedSurface mapping. Keep an
-        // unexpected value out of the common entity state.
-        return false;
-    case 42:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        draftAngle = reader->getDouble();
-        break;
-    case 43:
-        draftStartDistance = reader->getDouble();
-        break;
-    case 44:
-        draftEndDistance = reader->getDouble();
-        break;
-    case 45:
-        twistAngle = reader->getDouble();
-        break;
-    case 46:
-        if (m_dxfSweepTransformCount >= sweepEntityTransform.size())
-            return false;
-        sweepEntityTransform[m_dxfSweepTransformCount++] = reader->getDouble();
-        break;
-    case 47:
-        if (m_dxfPathTransformCount >= pathEntityTransform.size())
-            return false;
-        pathEntityTransform[m_dxfPathTransformCount++] = reader->getDouble();
-        break;
-    case 48:
-        scaleFactor = reader->getDouble();
-        break;
-    case 49:
-        alignAngle = reader->getDouble();
-        break;
-    case 70:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0 || value > 3)
-                return false;
-            sweepAlignmentFlags = value;
-        }
-        break;
-    case 71:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0
-                || value > std::numeric_limits<std::int16_t>::max())
-                return false;
-            pathFlags = value;
-        }
-        break;
-    case 290:
-        if (!readDxfBool(reader, solid))
-            return false;
-        break;
-    case 292:
-        if (!readDxfBool(reader, alignStart))
-            return false;
-        break;
-    case 293:
-        if (!readDxfBool(reader, bank))
-            return false;
-        break;
-    case 294:
-        if (!readDxfBool(reader, basePointSet))
-            return false;
-        break;
-    case 295:
-        if (!readDxfBool(reader, sweepEntityTransformComputed))
-            return false;
-        break;
-    case 296:
-        if (!readDxfBool(reader, pathEntityTransformComputed))
-            return false;
-        break;
+        return appendSurfaceBytes(dxfBinaryData, reader->getStringView(),
+                                  m_dxfDataSizeSeen, m_dxfDeclaredDataSize);
+    case 10: sweepVector.x = reader->getDouble(); break;
+    case 20: sweepVector.y = reader->getDouble(); break;
+    case 30: sweepVector.z = reader->getDouble(); break;
+    case 40: return readSurfaceMatrixValue(extrudedTransform, m_dxfExtrudedTransformCount, *reader);
+    case 41: return false; // No path matrix in the extruded mapping.
     default:
+        if (auto valid = readSweepOption(*this, code, reader, m_dxfSweepTransformCount,
+                                         m_dxfPathTransformCount))
+            return *valid;
         return DRW_Surface::parseCode(code, reader);
     }
     return true;
@@ -201,19 +148,14 @@ bool DRW_ExtrudedSurface::finalizeDxf() const {
 
 bool DRW_SweptSurface::parseCode(
         int code, const std::unique_ptr<dxfReader>& reader) {
-    switch (code) {
-    case 100: {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "AcDbSweptSurface")
-            m_dxfInSubtype = true;
-        else if (marker == "AcDbModelerGeometry"
-                 || marker == "AcDbSurface")
-            m_dxfInSubtype = false;
-        break;
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbSweptSurface", m_dxfInSubtype);
+        return true;
     }
+    if (!m_dxfInSubtype)
+        return DRW_Surface::parseCode(code, reader);
+    switch (code) {
     case 90:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
         {
             const std::int32_t value = reader->getInt32();
@@ -245,8 +187,6 @@ bool DRW_SweptSurface::parseCode(
         }
         break;
     case 91:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         if (m_dxfPathEntityIdSeen)
             return false;
         m_dxfTypedFieldSeen = true;
@@ -260,182 +200,25 @@ bool DRW_SweptSurface::parseCode(
             m_dxfPathEntityIdSeen = true;
         }
         break;
-    case 310: {
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
+    case 310:
         m_dxfTypedFieldSeen = true;
-        const std::string_view hex = reader->getStringView();
-        if ((hex.size() & 1u) != 0u)
-            return false;
-        auto& destination = m_dxfPathEntityIdSeen ? pathData : sweepData;
-        const bool hasDeclaredSize = m_dxfPathEntityIdSeen
-            ? m_dxfPathDataSizeSeen : m_dxfSweepDataSizeSeen;
-        const std::uint32_t declaredSize = m_dxfPathEntityIdSeen
-            ? m_dxfPathDataSize : m_dxfSweepDataSize;
-        const std::size_t byteCount = hex.size() / 2u;
-        if (hasDeclaredSize
-            && (destination.size() > declaredSize
-                || byteCount > declaredSize - destination.size()))
-            return false;
-        if (!appendHexBytesChecked(destination, hex,
-                                   DRW::kMaxDxfBinaryPayloadBytes))
-            return false;
-        break;
-    }
-    case 11:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        referenceVector.x = reader->getDouble();
-        break;
-    case 21:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        referenceVector.y = reader->getDouble();
-        break;
-    case 31:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        referenceVector.z = reader->getDouble();
-        break;
+        if (m_dxfPathEntityIdSeen)
+            return appendSurfaceBytes(pathData, reader->getStringView(),
+                                      m_dxfPathDataSizeSeen, m_dxfPathDataSize);
+        return appendSurfaceBytes(sweepData, reader->getStringView(),
+                                  m_dxfSweepDataSizeSeen, m_dxfSweepDataSize);
     case 40:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
-        if (m_dxfSweepTransformCount >= sweepEntityTransformed.size())
-            return false;
-        sweepEntityTransformed[m_dxfSweepTransformCount++] = reader->getDouble();
-        break;
+        return readSurfaceMatrixValue(sweepEntityTransformed, m_dxfSweepTransformCount, *reader);
     case 41:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
-        if (m_dxfPathTransformCount >= pathEntityTransformed.size())
-            return false;
-        pathEntityTransformed[m_dxfPathTransformCount++] = reader->getDouble();
-        break;
-    case 42:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        draftAngle = reader->getDouble();
-        break;
-    case 43:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        draftStartDistance = reader->getDouble();
-        break;
-    case 44:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        draftEndDistance = reader->getDouble();
-        break;
-    case 45:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        twistAngle = reader->getDouble();
-        break;
-    case 46:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (m_dxfSweepEntityTransformedCount >= sweepEntityTransform.size())
-            return false;
-        sweepEntityTransform[m_dxfSweepEntityTransformedCount++] =
-            reader->getDouble();
-        break;
-    case 47:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (m_dxfPathEntityTransformedCount >= pathEntityTransform.size())
-            return false;
-        pathEntityTransform[m_dxfPathEntityTransformedCount++] =
-            reader->getDouble();
-        break;
-    case 48:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        scaleFactor = reader->getDouble();
-        break;
-    case 49:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        alignAngle = reader->getDouble();
-        break;
-    case 70:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0 || value > 3)
-                return false;
-            sweepAlignmentFlags = value;
-        }
-        break;
-    case 71:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0
-                || value > std::numeric_limits<std::int16_t>::max())
-                return false;
-            pathFlags = value;
-        }
-        break;
-    case 290:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (!readDxfBool(reader, solid))
-            return false;
-        break;
-    case 292:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (!readDxfBool(reader, alignStart))
-            return false;
-        break;
-    case 293:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (!readDxfBool(reader, bank))
-            return false;
-        break;
-    case 294:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (!readDxfBool(reader, basePointSet))
-            return false;
-        break;
-    case 295:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (!readDxfBool(reader, sweepEntityTransformComputed))
-            return false;
-        break;
-    case 296:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (!readDxfBool(reader, pathEntityTransformComputed))
-            return false;
-        break;
+        return readSurfaceMatrixValue(pathEntityTransformed, m_dxfPathTransformCount, *reader);
     default:
+        if (auto valid = readSweepOption(*this, code, reader, m_dxfSweepEntityTransformedCount,
+                                         m_dxfPathEntityTransformedCount)) {
+            m_dxfTypedFieldSeen = true;
+            return *valid;
+        }
         return DRW_Surface::parseCode(code, reader);
     }
     return true;
@@ -470,57 +253,45 @@ bool DRW_SweptSurface::finalizeDxf() const {
 
 bool DRW_LoftedSurface::parseCode(
         int code, const std::unique_ptr<dxfReader>& reader) {
-    switch (code) {
-    case 100: {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "AcDbLoftedSurface")
-            m_dxfInSubtype = true;
-        else if (marker == "AcDbModelerGeometry"
-                 || marker == "AcDbSurface")
-            m_dxfInSubtype = false;
-        break;
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbLoftedSurface", m_dxfInSubtype);
+        return true;
     }
-    case 40:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        m_dxfTypedFieldSeen = true;
-        if (m_dxfTransformCount >= loftEntityTransform.size())
+    if (!m_dxfInSubtype)
+        return DRW_Surface::parseCode(code, reader);
+    if (code >= 290 && code <= 297) {
+        bool* const flags[] = {&arcLengthParameterization, &noTwist, &alignDirection,
+                               &simpleSurfaces, &closedSurfaces, &solid, &ruledSurface, &virtualGuide};
+        if (!readDxfBool(reader, *flags[code - 290]))
             return false;
-        loftEntityTransform[m_dxfTransformCount++] = reader->getDouble();
-        break;
+        m_dxfTypedFieldSeen = true;
+        return true;
+    }
+    switch (code) {
+    case 40:
+        m_dxfTypedFieldSeen = true;
+        return readSurfaceMatrixValue(loftEntityTransform, m_dxfTransformCount, *reader);
     case 70:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
         planeNormalLoftingType = reader->getInt32();
         break;
     case 41:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
         startDraftAngle = reader->getDouble();
         break;
     case 42:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
         endDraftAngle = reader->getDouble();
         break;
     case 43:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
         startDraftMagnitude = reader->getDouble();
         break;
     case 44:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         m_dxfTypedFieldSeen = true;
         endDraftMagnitude = reader->getDouble();
         break;
     case 90: {
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         if (m_dxfReferenceTokenCount >= kMaxReferenceTokenCount)
             return false;
         if (!reader->chargeTypedVariantNode())
@@ -535,8 +306,6 @@ bool DRW_LoftedSurface::parseCode(
         break;
     }
     case 310: {
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         if (m_dxfReferenceTokenCount >= kMaxReferenceTokenCount
             || !reader->chargeTypedVariantNode())
             return false;
@@ -557,65 +326,7 @@ bool DRW_LoftedSurface::parseCode(
         ++m_dxfReferenceTokenCount;
         break;
     }
-    case 290:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, arcLengthParameterization))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 291:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, noTwist))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 292:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, alignDirection))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 293:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, simpleSurfaces))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 294:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, closedSurfaces))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 295:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, solid))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 296:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, ruledSurface))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
-    case 297:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
-        if (!readDxfBool(reader, virtualGuide))
-            return false;
-        m_dxfTypedFieldSeen = true;
-        break;
     case 5:
-        if (!m_dxfInSubtype)
-            return DRW_Surface::parseCode(code, reader);
         if (!reader->isValidHandleString())
             return false;
         m_dxfTypedFieldSeen = true;
@@ -642,16 +353,11 @@ bool DRW_LoftedSurface::finalizeDxf() const {
 
 bool DRW_NurbsSurface::parseCode(
         int code, const std::unique_ptr<dxfReader>& reader) {
-    switch (code) {
-    case 100: {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "AcDbNurbSurface")
-            m_dxfInSubtype = true;
-        else if (marker == "AcDbModelerGeometry"
-                 || marker == "AcDbSurface")
-            m_dxfInSubtype = false;
-        break;
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbNurbSurface", m_dxfInSubtype);
+        return true;
     }
+    switch (code) {
     case 170:
         if (!m_dxfInSubtype)
             return DRW_Surface::parseCode(code, reader);
@@ -785,33 +491,16 @@ bool DRW_NurbsSurface::finalizeDxf() const {
 
 bool DRW_RevolvedSurface::parseCode(
         int code, const std::unique_ptr<dxfReader>& reader) {
-    switch (code) {
-    case 100: {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "AcDbRevolvedSurface")
-            m_dxfInSubtype = true;
-        else if (marker == "AcDbModelerGeometry"
-                 || marker == "AcDbSurface")
-            m_dxfInSubtype = false;
-        break;
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbRevolvedSurface", m_dxfInSubtype);
+        return true;
     }
+    switch (code) {
     case 310:
         if (!m_dxfInSubtype)
             return DRW_Surface::parseCode(code, reader);
-        {
-            const std::string_view hex = reader->getStringView();
-            if ((hex.size() & 1u) != 0u)
-                return false;
-            const std::size_t byteCount = hex.size() / 2u;
-            if ((m_dxfDataSizeSeen
-                 && (dxfBinaryData.size() > m_dxfDeclaredDataSize
-                     || byteCount > m_dxfDeclaredDataSize
-                                        - dxfBinaryData.size()))
-                || !appendHexBytesChecked(dxfBinaryData, hex,
-                                          DRW::kMaxDxfBinaryPayloadBytes))
-                return false;
-        }
-        break;
+        return appendSurfaceBytes(dxfBinaryData, reader->getStringView(),
+                                  m_dxfDataSizeSeen, m_dxfDeclaredDataSize);
     case 90:
         if (!m_dxfInSubtype)
             return DRW_Surface::parseCode(code, reader);
