@@ -3383,6 +3383,7 @@
         "depth": 0,
         "versions": [
           "AC1015",
+          "AC1018",
           "AC1021",
           "AC1024",
           "AC1027",
@@ -3394,9 +3395,11 @@
           "tests/dwg_ac1024_dictionary_source_verify_tests.cpp",
           "tests/split/dwg_object_vectors_part_11.inc",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Local and bundled controls plus 31/162/37 Tika AC1024/AC1027/AC1032 dictionaries match identity, owner, flags and name-to-target mappings. JSON does not establish entry order, native provenance or graph closure; one earlier AC1021 record lacks oracle entries.",
+        "reason": "Local and bundled controls plus 31/162/37 Tika AC1024/AC1027/AC1032 dictionaries match identity, owner, flags and name-to-target mappings. JSON does not establish entry order, native provenance or graph closure; one earlier AC1021 record lacks oracle entries. A rooted six-version graph retains the soft-owner link to the XRECORD across ODA resave. Explicit empty items are checked on the source only.",
         "owner": "src/objects/drw_objects_dictionary.cpp"
       },
       "dwg_encode": {
@@ -3415,7 +3418,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. AC1015 empty item slots retain their soft-owner role in the source. ODA drops these empty slots on resave. Other graphs and producers remain open.",
+        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. AC1015 empty item slots retain their soft-owner role in the source. ODA drops these empty slots on resave. Other graphs and producers remain open. A rooted six-version graph retains the soft-owner link to the XRECORD across ODA resave. Explicit empty items are checked on the source only.",
         "owner": "src/objects/drw_objects_object_output.cpp"
       },
       "dxf_read": {
@@ -3451,17 +3454,21 @@
         "depth": 0,
         "versions": [
           "AC1015",
+          "AC1018",
           "AC1021",
           "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
           "tests/dwg_dictionary_oracle_dump.cpp",
           "tests/dwg_dictionary_reference.py",
           "tests/dwg_ac1024_dictionary_source_verify_tests.cpp",
-          "tests/split/dwg_object_vectors_part_11.inc"
+          "tests/split/dwg_object_vectors_part_11.inc",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "LibreDWG 0.15 matches dictionary identity, parent, cloning, hard-owner and name-to-target mapping on 399 AC1024 records in nine local files and scoped bundled AC1015/AC1021/AC1032 controls. One AC1021 oracle record omits its items and is excluded from entry comparison. JSON does not establish entry order, native provenance or graph closure.",
+        "reason": "LibreDWG 0.15 matches dictionary identity, parent, cloning, hard-owner and name-to-target mapping on 399 AC1024 records in nine local files and scoped bundled AC1015/AC1021/AC1032 controls. One AC1021 oracle record omits its items and is excluded from entry comparison. JSON does not establish entry order, native provenance or graph closure. A rooted six-version graph retains the soft-owner link to the XRECORD across ODA resave. Explicit empty items are checked on the source only.",
         "owner": "src/objects/drw_objects_dictionary.cpp"
       },
       "dwg_encode": {
@@ -3480,7 +3487,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. AC1015 empty item slots retain their soft-owner role in the source. ODA drops these empty slots on resave. Other graphs and producers remain open.",
+        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. AC1015 empty item slots retain their soft-owner role in the source. ODA drops these empty slots on resave. Other graphs and producers remain open. A rooted six-version graph retains the soft-owner link to the XRECORD across ODA resave. Explicit empty items are checked on the source only.",
         "owner": "src/objects/drw_objects_object_output.cpp"
       },
       "dxf_read": {
@@ -3516,6 +3523,8 @@
         "depth": 0,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -3526,22 +3535,29 @@
           "tests/dwg_xrecord_oracle_dump.cpp",
           "docs/research/pr106-xrecord-libredwg-witness.json",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Opaque replay and graph closure remain unqualified."
+        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Opaque replay and graph closure remain unqualified. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_dictionary.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open."
+        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
       }
     }
   },
@@ -3552,28 +3568,39 @@
         "depth": 0,
         "versions": [
           "AC1015",
-          "AC1024"
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_dictionary.cpp",
         "witnesses": [
           "tests/dwg_xrecord_reference.py",
           "tests/dwg_xrecord_oracle_dump.cpp",
-          "docs/research/pr106-xrecord-libredwg-witness.json"
+          "docs/research/pr106-xrecord-libredwg-witness.json",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified."
+        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_dictionary.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open."
+        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
       }
     }
   },
@@ -4077,9 +4104,31 @@
         "witnesses": [
           "tests/dwg_table_style_witness.cpp",
           "tests/dwg_libredwg_table_style_reference.py",
-          "docs/research/pr106-table-style-witness.md"
+          "docs/research/pr106-table-style-witness.md",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_10.inc"
         ],
-        "reason": "Six hash-pinned example files match LibreDWG for selected legacy row fields or modern cell fields and owner links. Complete nested fields, graph closure and native output remain open."
+        "reason": "Six hash-pinned example files match LibreDWG for selected legacy row fields or modern cell fields and owner links. Complete nested fields, graph closure and native output remain open. Six generated file controls check a selected row or cell profile and owner. They do not establish arbitrary nested styles."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_10.inc"
+        ],
+        "owner": "src/objects/drw_objects_table_style.cpp",
+        "reason": "Generated row and cell profiles include the extension dictionary owner slot where present. File output and library readback do not establish full TABLE graph support or rendering."
       }
     }
   },
@@ -4813,6 +4862,176 @@
         ],
         "owner": "src/objects/drw_objects_context.cpp",
         "reason": "Generated rooted lists through ODA resave cover empty AC1015 and AC1018 records and a named LIGHT target on AC1021 through AC1032. The inline reference is checked in ODA DXF and library readback. LibreDWG 0.15 does not expose that handle reliably. General membership, producer and rendering behavior remain open."
+      }
+    }
+  },
+  "core:OBJECT:SPATIAL_INDEX": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "reason": "Generated files check the owner and timestamps. The remaining tree bytes are opaque. ODA omits the index on resave."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Empty indexes carry six zero bounds and empty tree, member and binary data. Present and omitted extension dictionary slots are checked where supported. Unmodeled handle tails refuse replay. ODA omits the index on resave."
+      }
+    }
+  },
+  "oda:20.4.95:SPATIAL_INDEX": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "reason": "Generated files check the owner and timestamps. The remaining tree bytes are opaque. ODA omits the index on resave."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Empty indexes carry six zero bounds and empty tree, member and binary data. Present and omitted extension dictionary slots are checked where supported. Unmodeled handle tails refuse replay. ODA omits the index on resave."
+      }
+    }
+  },
+  "core:OBJECT:RAPIDRTRENDERSETTINGS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Generated subclass revision 3 retains an explicit predefined flag. Revision 2 omits the flag and refuses explicit flag edits. No claim about the renderer or arbitrary preset tails."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Generated subclass revision 3 retains an explicit predefined flag. Revision 2 omits the flag and refuses explicit flag edits. No claim about the renderer or arbitrary preset tails."
+      }
+    }
+  },
+  "oda:20.4.101:TABLESTYLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_10.inc"
+        ],
+        "owner": "src/objects/drw_objects_table_style.cpp",
+        "reason": "Six generated file controls check a selected row or cell profile and owner. They do not establish arbitrary nested styles."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_10.inc"
+        ],
+        "owner": "src/objects/drw_objects_table_style.cpp",
+        "reason": "Generated row and cell profiles include the extension dictionary owner slot where present. File output and library readback do not establish full TABLE graph support or rendering."
       }
     }
   }
