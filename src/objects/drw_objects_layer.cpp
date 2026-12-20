@@ -47,6 +47,17 @@ using drw_detail::vxObjectBodyDataEnd;
 
 namespace {
 
+// Table writers can preserve the role of a null handle for ODA readers.
+struct TableReferences {
+    bool typedNulls;
+    dwgHandle operator()(std::uint32_t ref, std::uint8_t role = DRW::DwgHardPointer) const {
+        dwgHandle value = makeRefW(ref, role);
+        if (typedNulls && ref == 0u)
+            value.code = role;
+        return value;
+    }
+};
+
 // VIEW and VPORT share the same R2007 lighting and ambient CMC encoding.
 struct EncodedViewLighting {
     std::uint8_t method = 0u, flags = 0u;
@@ -872,24 +883,19 @@ bool DRW_Dimstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                 effectiveXDictFlag, &reactorHandles, xDictHandle,
                                 DRW::DwgSoftPointer, false,
                                 version == DRW::AC1015 && typedNullReferences);
-    const auto hardReference = [typedNullReferences](std::uint32_t ref) {
-        dwgHandle value = makeRefW(ref, DRW::DwgHardPointer);
-        if (typedNullReferences && ref == 0u)
-            value.code = DRW::DwgHardPointer;
-        return value;
-    };
-    hb->putHandle(hardReference(xrefBlockHandle.ref));
-    hb->putHandle(hardReference(dimtxstyH.ref));
+    const TableReferences reference{typedNullReferences};
+    hb->putHandle(reference(xrefBlockHandle.ref));
+    hb->putHandle(reference(dimtxstyH.ref));
     if (version >= DRW::AC1015) {
-        hb->putHandle(hardReference(dimldrblkH.ref));
-        hb->putHandle(hardReference(dimblkH.ref));
-        hb->putHandle(hardReference(dimblk1H.ref));
-        hb->putHandle(hardReference(dimblk2H.ref));
+        hb->putHandle(reference(dimldrblkH.ref));
+        hb->putHandle(reference(dimblkH.ref));
+        hb->putHandle(reference(dimblk1H.ref));
+        hb->putHandle(reference(dimblk2H.ref));
     }
     if (version >= DRW::AC1021) {
-        hb->putHandle(hardReference(dimltypeH.ref));
-        hb->putHandle(hardReference(dimltex1H.ref));
-        hb->putHandle(hardReference(dimltex2H.ref));
+        hb->putHandle(reference(dimltypeH.ref));
+        hb->putHandle(reference(dimltex1H.ref));
+        hb->putHandle(reference(dimltex2H.ref));
     }
     if (!buf->isGood() || !sb->isGood() || !hb->isGood())
         return false;
@@ -950,17 +956,12 @@ bool DRW_UCS::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
             hb, kUcsControl, reactorCount, xDictFlag, &reactorHandles,
             xDictHandle, DRW::DwgSoftPointer, false, typedNullReferences);
         // ODA writes typed nulls for the UCS hard-pointer fields and XDic.
-        const auto hardReference = [typedNullReferences](std::uint32_t ref) {
-            dwgHandle value = makeRefW(ref, DRW::DwgHardPointer);
-            if (typedNullReferences && ref == 0u)
-                value.code = DRW::DwgHardPointer;
-            return value;
-        };
-        hb->putHandle(hardReference(xrefBlockHandle.ref));
+        const TableReferences reference{typedNullReferences};
+        hb->putHandle(reference(xrefBlockHandle.ref));
 
         if (version > DRW::AC1014) {
-            hb->putHandle(hardReference(baseUcsHandle.ref));
-            hb->putHandle(hardReference(namedUcsHandle.ref));
+            hb->putHandle(reference(baseUcsHandle.ref));
+            hb->putHandle(reference(namedUcsHandle.ref));
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
@@ -1057,31 +1058,19 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                 &reactorHandles, xDictHandle,
                                 DRW::DwgSoftPointer, false,
                                 typedNullReferences);
-    const auto hardReference = [typedNullReferences](std::uint32_t ref) {
-        dwgHandle value = makeRefW(ref, DRW::DwgHardPointer);
-        if (typedNullReferences && ref == 0u)
-            value.code = DRW::DwgHardPointer;
-        return value;
-    };
-    hb->putHandle(hardReference(xrefBlockHandle.ref));
+    const TableReferences reference{typedNullReferences};
+    hb->putHandle(reference(xrefBlockHandle.ref));
     if (version > DRW::AC1018) {
-        const auto reference = [version, typedNullReferences](std::uint32_t ref,
-                                                              std::uint8_t role) {
-            dwgHandle value = makeRefW(ref, role);
-            // Modern ODA records store typed nulls for these resources.
-            if ((version == DRW::AC1021 || version == DRW::AC1024
-                 || version == DRW::AC1027 || version == DRW::AC1032)
-                && typedNullReferences && ref == 0u)
-                value.code = role;
-            return value;
-        };
-        hb->putHandle(reference(backgroundHandle, DRW::DwgSoftPointer));
-        hb->putHandle(reference(visualStyleHandle, DRW::DwgHardPointer));
-        hb->putHandle(reference(m_sunHandle, DRW::DwgHardOwnership));
+        const TableReferences resourceReference{typedNullReferences &&
+            (version == DRW::AC1021 || version == DRW::AC1024
+             || version == DRW::AC1027 || version == DRW::AC1032)};
+        hb->putHandle(resourceReference(backgroundHandle, DRW::DwgSoftPointer));
+        hb->putHandle(resourceReference(visualStyleHandle, DRW::DwgHardPointer));
+        hb->putHandle(resourceReference(m_sunHandle, DRW::DwgHardOwnership));
     }
     if (version > DRW::AC1014) {
-        hb->putHandle(hardReference(namedUcsHandle));
-        hb->putHandle(hardReference(baseUcsHandle));
+        hb->putHandle(reference(namedUcsHandle));
+        hb->putHandle(reference(baseUcsHandle));
     }
     if (!buf->isGood() || !sb->isGood() || !hb->isGood())
         return false;
@@ -1962,12 +1951,7 @@ bool DRW_View::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         putCommonObjectHandlePrefix(hb, kViewControl, reactorCount, xDictFlag,
                                     &reactorHandles, xDictHandle,
                                     DRW::DwgSoftPointer, false, typedNullReferences);
-        const auto reference = [typedNullReferences](std::uint32_t ref, std::uint8_t role) {
-            dwgHandle value = makeRefW(ref, role);
-            if (typedNullReferences && ref == 0u)
-                value.code = role;
-            return value;
-        };
+        const TableReferences reference{typedNullReferences};
         hb->putHandle(reference(xrefBlockHandle.ref, DRW::DwgHardPointer));
         if (version > DRW::AC1018) {
             hb->putHandle(reference(m_backgroundHandle, DRW::DwgSoftPointer));
