@@ -1847,6 +1847,23 @@ bool dwgWriter15::resolveEntityLinetype(DRW_Entity &entity) {
     return true;
 }
 
+// Compound parents need their identity before their children are encoded.
+// Apply the same R2000 owner boundary as for single-frame entities.
+std::uint32_t dwgWriter15::nextEntityHandle(const DRW_Entity& entity) {
+    const auto handle = m_handles.next();
+    if (m_version != DRW::AC1015 || m_legacyModelChainActive
+        || !hasEmittedDwgObjectHandle(handle - 1u))
+        return handle;
+
+    auto owner = m_activeUserBlockRecordHandle;
+    if (!owner && entity.parentHandle && findUserBlock(entity.parentHandle))
+        owner = entity.parentHandle;
+    if (!owner)
+        owner = entity.space == DRW::PaperSpace ? reservedHandle::BLOCK_PAPER_SPACE
+                                                : reservedHandle::BLOCK_MODEL_SPACE;
+    return m_blockOwnedEntityHandles.count({owner, handle - 1u}) ? handle : m_handles.next();
+}
+
 bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
     return encodeEntityWithSurface(ent, nullptr);
 }
@@ -2006,20 +2023,7 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     // for a different entity.
     std::uint32_t handle = ent->handle;
     if (handle == 0) {
-        handle = m_handles.next();
-        // An implicit R2000 link must not lead into another owner's chain.
-        // Leave a gap at owner changes without rewriting committed frames.
-        if (m_version == DRW::AC1015 && !m_legacyModelChainActive
-            && hasEmittedDwgObjectHandle(handle - 1u)) {
-            auto owner = m_activeUserBlockRecordHandle;
-            if (!owner && ent->parentHandle && findUserBlock(ent->parentHandle))
-                owner = ent->parentHandle;
-            if (!owner)
-                owner = ent->space == DRW::PaperSpace ? reservedHandle::BLOCK_PAPER_SPACE
-                                                      : reservedHandle::BLOCK_MODEL_SPACE;
-            if (!m_blockOwnedEntityHandles.count({owner, handle - 1u}))
-                handle = m_handles.next();
-        }
+        handle = nextEntityHandle(*ent);
         ent->handle = handle;
     } else {
         m_handles.reserve(handle);

@@ -255,11 +255,7 @@ bool dwgWriter15::writeTypedObject(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     if (!(this->*registerClass)(object.handle))
         return false;
 

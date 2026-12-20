@@ -17,15 +17,36 @@ def check_owners(reader, path, profile):
     records = [o for o in objects if o.get("entity") == "LINE"]
     blocks = [o for o in objects if o.get("object") == "BLOCK_HEADER"]
     lines = {o["handle"][-1]: o for o in records}
-    owners = {o["name"]: [lines[h[-1]]["start"][0] for h in o.get("entities", [])]
-              for o in blocks}
+    members = {h: o["start"][0] for h, o in lines.items()}
     expected = {"*Model_Space": [1], "*Paper_Space": []}
+    if profile == "reverse":
+        expected["*Model_Space"] = [1, 2]
+    if profile == "insert":
+        insert, = [o for o in objects if o.get("entity") == "INSERT"]
+        target, = [o for o in blocks if o["name"] == "BOUNDARY"]
+        if insert["block_header"][-1] != target["handle"][-1] or insert["ins_pt"] != [7, 8, 0]:
+            raise ValueError("INSERT target or position changed")
+        members[insert["handle"][-1]] = "INSERT"
+        expected = {"*Model_Space": ["INSERT"], "*Paper_Space": [], "BOUNDARY": [5]}
+    if profile in ("attrib", "polyline"):
+        # Verify the owner transition only. Native compound child membership
+        # needs separate qualification for R2000 implicit chains.
+        prior, = [o for o in blocks if o["name"] == ("BOUNDARY" if profile == "attrib" else "*Paper_Space")]
+        model, = [o for o in blocks if o["name"] == "*Model_Space"]
+        kind = "INSERT" if profile == "attrib" else "POLYLINE_2D"
+        parent, = [o for o in objects if o.get("entity") == kind]
+        line, = records
+        if ([h[-1] for h in prior["entities"]] != [line["handle"][-1]]
+                or model["entities"][0][-1] != parent["handle"][-1]):
+            raise ValueError(f"{profile} crossed the previous owner boundary")
+        return
+    owners = {o["name"]: [members[h[-1]] for h in o.get("entities", [])] for o in blocks}
     if profile in ("mixed", "auto"):
         expected = {"*Model_Space": [1, 2], "*Paper_Space": [3, 4], "BOUNDARY": [5]}
     if profile == "auto":
         expected["OTHER"] = [6]
     if (owners != expected or len(blocks) != len(owners) or len(records) != len(lines)
-            or len(lines) != sum(map(len, expected.values()))
+            or len(members) != sum(map(len, expected.values()))
             or any(o["start"][1:] != [2, 3] or o["end"] != [4, 5, 6] for o in lines.values())):
         raise ValueError(f"{profile} owner or geometry mismatch: {owners}")
 
@@ -47,7 +68,8 @@ def main():
         subprocess.run([args.oda_converter, str(incoming), str(outgoing), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, timeout=180,
                        capture_output=True)
-        for version in (*VERSIONS, "default", "single", "mixed", "auto", "retry", "seed", "object"):
+        for version in (*VERSIONS, "default", "single", "mixed", "auto", "retry", "seed", "object",
+                        "reverse", "insert", "attrib", "polyline"):
             path = outgoing / (version + ".dwg")
             if not path.is_file() or path.with_suffix(".dwg.err").exists():
                 raise ValueError(f"ODA rejected {version}")
@@ -56,6 +78,8 @@ def main():
                         version + " ODA resave", COUNTS)
             else:
                 check_owners(args.dwgread, path, version)
+                print(version, "ODA owner boundary matches")
+                continue
             print(version, "ODA geometry matches")
 
 

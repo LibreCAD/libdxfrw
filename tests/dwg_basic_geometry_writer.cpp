@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iostream>
-#include <utility>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -156,7 +156,7 @@ struct BoundarySource final : LC3CompatCheck {
     }
 
     void writeBlocks() override {
-        if (mode != "mixed" && mode != "auto") return;
+        if (mode != "mixed" && mode != "auto" && mode != "insert" && mode != "attrib") return;
         const auto block = writer.defineBlock("BOUNDARY", DRW_Coord{});
         ok = ok && block && writer.beginBlockContent(block);
         line(5, mode == "mixed" ? 0x300u : 0u);
@@ -170,7 +170,7 @@ struct BoundarySource final : LC3CompatCheck {
     }
 
     void writeObjects() override {
-        if (mode != "object") return;
+        if (mode != "object" && mode != "reverse") return;
         DRW_AcDbPlaceholder placeholder;
         placeholder.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         DRW::DwgObjectFrameReceipt frame;
@@ -178,8 +178,50 @@ struct BoundarySource final : LC3CompatCheck {
             && writer.getLastDwgObjectFrame(frame) && frame.objectHandle > highest + 1u;
     }
 
+    void compound(std::uint32_t parent, DRW::DwgCompoundEntityFrameRole child, unsigned count) {
+        using Role = DRW::DwgCompoundEntityFrameRole;
+        DRW::DwgCompoundEntityWriteReceipt receipt;
+        ok = ok && parent == highest + 2u && writer.getLastDwgCompoundEntityWriteReceipt(receipt)
+            && receipt.valid && receipt.parentHandle == parent && receipt.frames.size() == count;
+        for (unsigned i = 0; ok && i < count; ++i) {
+            const auto& frame = receipt.frames[i];
+            ok = frame.frame.valid && frame.frame.objectHandle == parent + i
+                && frame.role == (i == 0 ? Role::Parent : i + 1u == count ? Role::SeqEnd : child);
+        }
+        highest = parent + count - 1u;
+    }
+
     void writeEntities() override {
-        if (mode == "mixed") {
+        if (mode == "reverse") {
+            line(2, 0x101u);
+            line(1, 0x100u);
+        } else if (mode == "insert" || mode == "attrib") {
+            DRW_Insert insert;
+            insert.name = "BOUNDARY";
+            insert.basePoint = {7, 8, 0};
+            if (mode == "attrib") {
+                auto attribute = std::make_shared<DRW_Attrib>();
+                attribute->tag = "TAG";
+                attribute->text = "Value";
+                attribute->height = 1;
+                insert.attlist.push_back(attribute);
+            }
+            ok = ok && writer.writeInsert(&insert) && insert.handle == highest + 2u;
+            if (mode == "attrib")
+                compound(insert.handle, DRW::DwgCompoundEntityFrameRole::Attribute, 3);
+            else
+                highest = insert.handle;
+        } else if (mode == "polyline") {
+            line(1, 0, true);
+            DRW_Polyline polyline;
+            DRW_Vertex vertex;
+            for (int i : {1, 2, 3}) {
+                vertex.basePoint = {static_cast<double>(i), 2, 0};
+                polyline.addVertex(vertex);
+            }
+            ok = ok && writer.writePolyline(&polyline);
+            compound(polyline.handle, DRW::DwgCompoundEntityFrameRole::Vertex, 5);
+        } else if (mode == "mixed") {
             line(2, 0x101u);
             line(3, 0x200u, true);
             line(1, 0x100u);
@@ -221,7 +263,8 @@ bool boundaries(const std::string& directory) {
             return false;
         }
     }
-    for (const char* mode : {"single", "mixed", "auto", "retry", "seed", "object"}) {
+    for (const char* mode : {"single", "mixed", "auto", "retry", "seed", "object",
+                             "reverse", "insert", "attrib", "polyline"}) {
         const auto path = directory + "/" + mode + ".dwg";
         dwgRW writer(path.c_str());
         BoundarySource source(writer, mode);

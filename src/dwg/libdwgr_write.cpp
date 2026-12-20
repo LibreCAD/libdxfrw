@@ -1459,7 +1459,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
         const DwgEntityWriteState originalState =
             captureEntityWriteState(ent);
         if (ent->handle == 0)
-            ent->handle = writer->allocNextHandle();
+            ent->handle = legacyWriter ? legacyWriter->nextEntityHandle(*ent) : writer->allocNextHandle();
         else
             writer->reserveHandle(ent->handle);
         if (ent->handle == DRW::NoHandle) {
@@ -1546,7 +1546,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
         return fail();
 
     if (ent->handle == 0)
-        ent->handle = writer->allocNextHandle();
+        ent->handle = objectWriter ? objectWriter->nextEntityHandle(*ent) : writer->allocNextHandle();
     else
         writer->reserveHandle(ent->handle);
 
@@ -2082,7 +2082,7 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     // Pre-allocate the polyline handle before vertex handles so entity-sweep
     // ordering can stage the parent and its owned children as one aggregate.
     if (ent->handle == 0)
-        ent->handle = writer->allocNextHandle();
+        ent->handle = objectWriter ? objectWriter->nextEntityHandle(*ent) : writer->allocNextHandle();
     else
         writer->reserveHandle(ent->handle);
     const bool isPolyface = (ent->flags & 64) != 0;

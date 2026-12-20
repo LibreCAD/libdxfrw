@@ -620,11 +620,13 @@ protected:
         }
         const auto handle = m_handles.next();
         if (m_version == DRW::AC1015 && !m_legacyModelChainActive
-            && m_lastEntityWriteCheckpointValid
-            && m_lastEntityFrameCheckpoint.entityHandle == handle - 1u)
+            && !m_blockOwnedEntityHandles.empty()
+            && m_blockOwnedEntityHandles.rbegin()->second == handle - 1u)
             return m_handles.next();
         return handle;
     }
+
+    std::uint32_t nextEntityHandle(const DRW_Entity& entity);
 
     /// Apply the active BLOCK content scope to one entity and resolve a named
     /// INSERT to its registered BLOCK_RECORD handle when needed.
@@ -1042,11 +1044,15 @@ private:
     std::vector<std::uint32_t> m_paperSpaceEntityHandles;
     std::vector<std::uint32_t> m_modelSpaceInsertHandles;
     std::vector<std::uint32_t> m_paperSpaceInsertHandles;
-    // Mirrors entity ownership lists for insertion-time duplicate checks.
-    // Keeping the owner in the key preserves the historical per-list
-    // semantics while avoiding repeated linear scans of large blocks.
-    std::set<std::pair<std::uint32_t, std::uint32_t>>
-        m_blockOwnedEntityHandles;
+    // Order by entity first so the monotonic allocator can inspect its
+    // predecessor in constant time even after out-of-order callbacks or rollback.
+    using OwnedHandle = std::pair<std::uint32_t, std::uint32_t>; // owner, entity
+    struct ByEntityHandle {
+        bool operator()(const OwnedHandle& a, const OwnedHandle& b) const noexcept {
+            return a.second == b.second ? a.first < b.first : a.second < b.second;
+        }
+    };
+    std::set<OwnedHandle, ByEntityHandle> m_blockOwnedEntityHandles;
     // Reverse INSERT references are indexed by target BLOCK_RECORD and
     // INSERT handle so list admission and rollback remain bounded.
     std::unordered_set<std::uint64_t> m_blockInsertReferenceHandles;

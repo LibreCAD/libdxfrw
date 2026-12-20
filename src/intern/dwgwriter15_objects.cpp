@@ -1483,7 +1483,6 @@ bool dwgWriter15::ensureDwgGroupMemberTargetIndex() {
         handles.reserve(m_blockOwnedEntityHandles.size());
         for (const auto& ownerAndHandle : m_blockOwnedEntityHandles)
             handles.push_back(ownerAndHandle.second);
-        std::sort(handles.begin(), handles.end());
     } catch (...) {
         return false;
     }
