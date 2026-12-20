@@ -98,14 +98,23 @@
         std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
         std::vector<DRW_Dictionary>& materialDictionaries,
         std::vector<std::pair<std::string, std::string>>& materialRootEntries);
+    bool runDxfExport(const std::string& file, DRW::Version, bool binary, dx_data*,
+        bool debug, bool requireResolvedOwners, dx_dxfSourceTextPolicy, DRW::DxfTextWritePolicy,
+        dx_dxfProxyGraphicsPolicy, dx_dwgReadCompletenessPolicy, bool ac1027GuardStrict,
+        const char*& exportStage, bool& exportComplete);
     bool prepareDxfExportWriterInputPlan(
         const std::string& file, DRW::Version version, bool binary, bool debug,
         bool requireResolvedOwners, DRW::DxfTextWritePolicy targetTextPolicy,
         const char*& exportStage,
         const DRW_Dictionary*& sourceImageDictionary);
     bool reserveDxfExportSourceHandles(const std::vector<DRW_AssociativeObject>*);
-    template<typename Plan,typename Report> bool prepareDxfExportObjectInspectors(
-        const DRW_Dictionary*,bool,bool,bool,bool,bool,bool,Plan&,const Report&);
+    struct DxfExportInspection;
+    bool prepareDxfExportInspectors(const DRW_Dictionary*, bool debug, bool requireResolvedOwners,
+                                    const char*& exportStage);
+    bool prepareDxfExportTableInspectors(const DxfExportInspection&);
+    bool prepareDxfExportObjectInspectors(const DRW_Dictionary*, DxfExportInspection);
+    bool inspectDxfExportObjects(const dxfRW::DxfObjectsWriteView&, const DxfExportInspection&,
+                                 const std::vector<DRW_UnderlayDefinition>&);
     bool prepareDxfExportOutputAndWrite(
         DRW::Version version, bool binary, bool debug,
         bool requireResolvedOwners, const char*& exportStage,

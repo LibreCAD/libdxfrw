@@ -1,131 +1,36 @@
 
-bool dx_iface::prepareDxfExportWriterInputPlan(
-        const std::string& file, DRW::Version v, bool binary, bool debug,
-        bool requireResolvedOwners, DRW::DxfTextWritePolicy targetTextPolicy,
-        const char*& exportStage,
-        const DRW_Dictionary*& sourceImageDictionary) {
-    const auto reportPreflightFailure = [debug, requireResolvedOwners](
-            const std::string& stage) {
-        if (debug || requireResolvedOwners) {
+namespace {
+struct DxfPreflightFailure {
+    bool enabled;
+    bool operator()(const std::string& stage) const {
+        if (enabled)
             std::cerr << "DXF export preflight failed: " << stage << '\n';
+        return false;
+    }
+};
+
+bool rejectDxfWriterSetup(dxfRW*& writer) {
+    delete writer;
+    writer = nullptr;
+    return false;
+}
+
+bool installImageDefinitionPlan(dx_data* cData, dxfRW*& dxfW, const DRW_Dictionary*& sourceImageDictionary,
+                                DxfPreflightFailure reportPreflightFailure) {
+    using Entry = dxfRW::ImageDefinitionPlanEntry;
+    std::map<dxfRW::ImageDefinitionKey, Entry> imageDefinitionsToPlan;
+    const auto select = [&](const dxfRW::ImageDefinitionKey& key, const DRW_ImageDef& definition) -> Entry& {
+        auto inserted = imageDefinitionsToPlan.emplace(key, Entry{});
+        auto& entry = inserted.first->second;
+        if (inserted.second) {
+            entry.importGeneration = key.first;
+            entry.sourceHandle = key.second;
+            entry.definition = definition;
         }
+        return entry;
     };
-    if (!prepareDxfRenderPresetSources(v, binary)) {
-        reportPreflightFailure("RenderSettings body edit is ambiguous, unsupported or over budget");
-        return false;
-    }
-    const char* renderSettingsFailure = nullptr;
-    if (!validateRenderSettingsGraph(*cData, v, &renderSettingsFailure)) {
-        reportPreflightFailure(renderSettingsFailure != nullptr
-                                   ? renderSettingsFailure
-                                   : "RenderSettings graph closure");
-        return false;
-    }
-    const char* plotSettingsFailure = nullptr;
-    if (!validatePlotSettingsGraph(*cData, v, &plotSettingsFailure)) {
-        reportPreflightFailure(plotSettingsFailure != nullptr
-                                   ? plotSettingsFailure
-                                   : "standalone PLOTSETTINGS graph closure");
-        return false;
-    }
-    if (!prepareDwgIdBufferOutput(v)) {
-        reportPreflightFailure("IDBUFFER physical source and member graph");
-        return false;
-    }
-    if (!prepareDxfHeaderMaterial(v)) {
-        reportPreflightFailure("HEADER material carrier capture incomplete, unsupported, or over budget");
-        return false;
-    }
-    if (!prepareDxfLayerMaterials(v)) {
-        reportPreflightFailure("LAYER material carrier capture incomplete, unsupported, or over budget");
-        return false;
-    }
-    if (!prepareDxfLayerPlot(v, requireResolvedOwners)) {
-        reportPreflightFailure("LAYER plot-style carrier capture incomplete, unsupported, or over budget");
-        return false;
-    }
-    if (cData->m_dxfWideProjection
-        && (!m_dxfLayerMaterialState.auditedDefaultPlotSource
-            || !hasUnchangedDxfWideProjection(false))) {
-        reportPreflightFailure("wide DXF graph source/alias binding is incomplete or changed");
-        return false;
-    }
-    if (!prepareDxfFullStyles(v)) {
-        reportPreflightFailure("STYLE carrier capture incomplete, unsupported, or over budget");
-        return false;
-    }
-    if (!prepareDxfCommonReferences(v, 347, m_dxfMaterialReferenceState)) {
-        reportPreflightFailure("common material reference capture incomplete, unsupported, or over budget");
-        return false;
-    }
-    if (!prepareDxfShadeConsumers(v)) {
-        reportPreflightFailure("shade consumer binding capture incomplete or over budget");
-        return false;
-    }
-    if (!cData->dataStorageSections.empty()
-        && (!cData->rawProxyObjects.empty()
-            || !cData->dxfClasses.empty()
-            || cData->dwgProxyEntityPresent)) {
-        // The narrow DWG DataStorage projection owns its four CLASS ordinal
-        // slots. Do not silently discard unrelated custom classes/proxies.
-        reportPreflightFailure("mixed source DXF classes/proxies with ACDS data");
-        return false;
-    }
-    exportStage = "writer setup and source-output planning";
-    dxfW = new dxfRW(file.c_str());
-    if (needsDxfMLineNoRawSectionsGuard()
-        && !dxfW->setDxfNoRawSectionsWriteGuard(true)) {
-        reportPreflightFailure("MLINE geometry edit requires the qualified no-raw-section profile");
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    const DRW_Block* modelSpaceBlock = nullptr;
-    const DRW_Block* paperSpaceBlock = nullptr;
-    const DRW_Block* modelSpaceFooter = nullptr;
-    const DRW_Block* paperSpaceFooter = nullptr;
-    bool fixedBlockIdentityAmbiguous = false;
-    bool fixedFooterIdentityAmbiguous = false;
-    for (const dx_ifaceBlock* block : cData->blocks) {
-        if (block == nullptr || !isFixedSpaceBlock(block))
-            continue;
-        std::string name = block->name;
-        for (char& ch : name) {
-            if (ch >= 'a' && ch <= 'z')
-                ch = static_cast<char>(ch - 'a' + 'A');
-        }
-        const DRW_Block** selectedBlock = name == "*MODEL_SPACE"
-            ? &modelSpaceBlock : &paperSpaceBlock;
-        if (*selectedBlock != nullptr) {
-            fixedBlockIdentityAmbiguous = true;
-            break;
-        }
-        *selectedBlock = block;
-        if (!block->hasEndBlockData)
-            continue;
-        const DRW_Block** selected = name == "*MODEL_SPACE"
-            ? &modelSpaceFooter : &paperSpaceFooter;
-        if (*selected != nullptr) {
-            fixedFooterIdentityAmbiguous = true;
-            break;
-        }
-        *selected = &block->endBlockData;
-    }
-    if (fixedBlockIdentityAmbiguous || fixedFooterIdentityAmbiguous
-        || !dxfW->setFixedSpaceBlockBeginCarriers(modelSpaceBlock,
-                                                  paperSpaceBlock)
-        || !dxfW->setFixedSpaceBlockEndCarriers(modelSpaceFooter,
-                                                paperSpaceFooter)) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    dxfW->setDxfTextWritePolicy(targetTextPolicy);
-    std::map<dxfRW::ImageDefinitionKey, dxfRW::ImageDefinitionPlanEntry> imageDefinitionsToPlan;
     bool imageDefinitionPlanValid = true;
-    const auto collectImageDefinitions = [this, &imageDefinitionsToPlan,
-                                           &imageDefinitionPlanValid](
-            const std::list<DRW_Entity*>& entities) {
+    const auto collectImageDefinitions = [&](const std::list<DRW_Entity*>& entities) {
         for (const DRW_Entity* entity : entities) {
             if (entity == nullptr || entity->eType != DRW::IMAGE)
                 continue;
@@ -154,13 +59,7 @@ bool dx_iface::prepareDxfExportWriterInputPlan(
                 continue;
             }
             try {
-                auto inserted = imageDefinitionsToPlan.emplace(key, dxfRW::ImageDefinitionPlanEntry{});
-                auto& planned = inserted.first->second;
-                if (inserted.second) {
-                    planned.importGeneration = key.first;
-                    planned.sourceHandle = key.second;
-                    planned.definition = *definition;
-                }
+                auto& planned = select(key, *definition);
                 if (image->m_imageDefReactorHandle != 0u) {
                     const auto reactor = cData->imageDefinitionReactors.find(
                         {key.first, image->m_imageDefReactorHandle});
@@ -191,31 +90,23 @@ bool dx_iface::prepareDxfExportWriterInputPlan(
             for (const auto& entry : rooted) {
                 std::size_t bytes = 0u;
                 if (!addImageDefinitionRetainedBytes(*entry.second, bytes)
-                    || bytes > ImageDefinitionCaptureMaxRetainedBytes - retained) {
+                    || bytes > dx_iface::ImageDefinitionCaptureMaxRetainedBytes - retained) {
                     imageDefinitionPlanValid = false; break;
                 }
                 retained += bytes;
             }
             if (!imageDefinitionPlanValid) {
                 reportPreflightFailure("IMAGE dictionary definition inventory is incomplete or over budget");
-                delete dxfW; dxfW = nullptr; return false;
+                return rejectDxfWriterSetup(dxfW);
             }
-            for (const auto& entry : rooted) {
-                auto inserted = imageDefinitionsToPlan.emplace(entry.first, dxfRW::ImageDefinitionPlanEntry{});
-                if (inserted.second) {
-                    inserted.first->second.importGeneration = entry.first.first;
-                    inserted.first->second.sourceHandle = entry.first.second;
-                    inserted.first->second.definition = *entry.second;
-                }
-            }
+            for (const auto& entry : rooted)
+                select(entry.first, *entry.second);
         } catch (...) { imageDefinitionPlanValid = false; }
     }
     if (!imageDefinitionPlanValid) {
         reportPreflightFailure(
             "IMAGE source-definition identity/metadata graph is ambiguous");
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
+        return rejectDxfWriterSetup(dxfW);
     }
     std::vector<dxfRW::ImageDefinitionPlanEntry> imageDefinitionPlan;
     try {
@@ -238,360 +129,420 @@ bool dx_iface::prepareDxfExportWriterInputPlan(
     std::vector<dxfRW::ImageDefinitionPlanEntry>().swap(imageDefinitionPlan);
     if (!imageDefinitionPlanInstalled) {
         reportPreflightFailure("IMAGE source-definition plan setup failed");
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
+        return rejectDxfWriterSetup(dxfW);
     }
-
-
-
     return true;
+}
+} // namespace
+
+bool dx_iface::prepareDxfExportWriterInputPlan(
+        const std::string& file, DRW::Version v, bool binary, bool debug,
+        bool requireResolvedOwners, DRW::DxfTextWritePolicy targetTextPolicy,
+        const char*& exportStage,
+        const DRW_Dictionary*& sourceImageDictionary) {
+    const DxfPreflightFailure reportPreflightFailure{debug || requireResolvedOwners};
+    if (!prepareDxfRenderPresetSources(v, binary)) {
+        return reportPreflightFailure("RenderSettings body edit is ambiguous, unsupported or over budget");
+    }
+    const char* renderSettingsFailure = nullptr;
+    if (!validateRenderSettingsGraph(*cData, v, &renderSettingsFailure)) {
+        return reportPreflightFailure(renderSettingsFailure != nullptr
+                                   ? renderSettingsFailure
+                                   : "RenderSettings graph closure");
+    }
+    const char* plotSettingsFailure = nullptr;
+    if (!validatePlotSettingsGraph(*cData, v, &plotSettingsFailure)) {
+        return reportPreflightFailure(plotSettingsFailure != nullptr
+                                   ? plotSettingsFailure
+                                   : "standalone PLOTSETTINGS graph closure");
+    }
+    if (!prepareDwgIdBufferOutput(v)) {
+        return reportPreflightFailure("IDBUFFER physical source and member graph");
+    }
+    if (!prepareDxfHeaderMaterial(v)) {
+        return reportPreflightFailure("HEADER material carrier capture incomplete, unsupported, or over budget");
+    }
+    if (!prepareDxfLayerMaterials(v)) {
+        return reportPreflightFailure("LAYER material carrier capture incomplete, unsupported, or over budget");
+    }
+    if (!prepareDxfLayerPlot(v, requireResolvedOwners)) {
+        return reportPreflightFailure("LAYER plot-style carrier capture incomplete, unsupported, or over budget");
+    }
+    if (cData->m_dxfWideProjection
+        && (!m_dxfLayerMaterialState.auditedDefaultPlotSource
+            || !hasUnchangedDxfWideProjection(false))) {
+        return reportPreflightFailure("wide DXF graph source/alias binding is incomplete or changed");
+    }
+    if (!prepareDxfFullStyles(v)) {
+        return reportPreflightFailure("STYLE carrier capture incomplete, unsupported, or over budget");
+    }
+    if (!prepareDxfCommonReferences(v, 347, m_dxfMaterialReferenceState)) {
+        return reportPreflightFailure("common material reference capture incomplete, unsupported, or over budget");
+    }
+    if (!prepareDxfShadeConsumers(v)) {
+        return reportPreflightFailure("shade consumer binding capture incomplete or over budget");
+    }
+    if (!cData->dataStorageSections.empty()
+        && (!cData->rawProxyObjects.empty()
+            || !cData->dxfClasses.empty()
+            || cData->dwgProxyEntityPresent)) {
+        // The narrow DWG DataStorage projection owns its four CLASS ordinal
+        // slots. Do not silently discard unrelated custom classes/proxies.
+        return reportPreflightFailure("mixed source DXF classes/proxies with ACDS data");
+    }
+    exportStage = "writer setup and source-output planning";
+    dxfW = new dxfRW(file.c_str());
+    if (needsDxfMLineNoRawSectionsGuard()
+        && !dxfW->setDxfNoRawSectionsWriteGuard(true)) {
+        reportPreflightFailure("MLINE geometry edit requires the qualified no-raw-section profile");
+        return rejectDxfWriterSetup(dxfW);
+    }
+    const DRW_Block* modelSpaceBlock = nullptr;
+    const DRW_Block* paperSpaceBlock = nullptr;
+    const DRW_Block* modelSpaceFooter = nullptr;
+    const DRW_Block* paperSpaceFooter = nullptr;
+    for (const auto* block : cData->blocks) {
+        if (!isFixedSpaceBlock(block))
+            continue;
+        const bool model = asciiIdentifierEquals(block->name, "*MODEL_SPACE");
+        auto& selected = model ? modelSpaceBlock : paperSpaceBlock;
+        auto& footer = model ? modelSpaceFooter : paperSpaceFooter;
+        if (selected)
+            return rejectDxfWriterSetup(dxfW);
+        selected = block;
+        if (block->hasEndBlockData)
+            footer = &block->endBlockData;
+    }
+    if (!dxfW->setFixedSpaceBlockBeginCarriers(modelSpaceBlock, paperSpaceBlock)
+        || !dxfW->setFixedSpaceBlockEndCarriers(modelSpaceFooter, paperSpaceFooter))
+        return rejectDxfWriterSetup(dxfW);
+    dxfW->setDxfTextWritePolicy(targetTextPolicy);
+    return installImageDefinitionPlan(cData, dxfW, sourceImageDictionary, reportPreflightFailure);
 }
 
 bool dx_iface::reserveDxfExportSourceHandles(
         const std::vector<DRW_AssociativeObject>* associativeSourceObjects) {
+    const auto reserveRequired = [this](const auto& records) {
+        for (const auto& record : records) {
+            if (!record.handle || record.handle == DRW::NoHandle || !dxfW->reserveHandle(record.handle))
+                return false;
+        }
+        return true;
+    };
+    const auto reserveNonzero = [this](const auto& records) {
+        for (const auto& record : records) {
+            if (record.handle && !dxfW->reserveHandle(record.handle))
+                return false;
+        }
+        return true;
+    };
+    const auto reserveRecords = [this](const auto& records) {
+        for (const auto& record : records) {
+            if (!dxfW->reserveHandle(record.handle))
+                return false;
+        }
+        return true;
+    };
+    const auto reserveHandles = [this](const auto& handles) {
+        for (const auto handle : handles) {
+            if (!dxfW->reserveHandle(handle))
+                return false;
+        }
+        return true;
+    };
     // Associative source IDs participate in the shared DXF identity space,
     // even while strict graph closure still keeps these records from output.
     // Reserve them before collision replacements and generated records mint IDs.
-    if (associativeSourceObjects != nullptr) {
-        for (const DRW_AssociativeObject& object :
-             *associativeSourceObjects) {
-            if (object.handle == 0u || object.handle == DRW::NoHandle
-                || !dxfW->reserveHandle(object.handle)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        }
-    }
-    for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-        if (dictionary.handle != 0 && !dxfW->reserveHandle(dictionary.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_DictionaryWithDefault& dictionary :
-         cData->dictionaryWithDefaults) {
-        if (dictionary.handle == 0 || dictionary.handle == DRW::NoHandle
-            || !dxfW->reserveHandle(dictionary.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
+    if ((associativeSourceObjects && !reserveRequired(*associativeSourceObjects))
+        || !reserveNonzero(cData->dictionaries)
+        || !reserveRequired(cData->dictionaryWithDefaults))
+        return rejectDxfWriterSetup(dxfW);
     for (const auto& output : m_dwgIdBufferState.outputs) {
-        if (!dxfW->reserveHandle(output.object.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
+        if (!dxfW->reserveHandle(output.object.handle))
+            return rejectDxfWriterSetup(dxfW);
     }
-    for (const DRW_AcDbPlaceholder& placeholder : cData->placeholders) {
-        if (placeholder.handle == 0 || placeholder.handle == DRW::NoHandle
-            || !dxfW->reserveHandle(placeholder.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_RawDxfObject& placeholder : cData->rawPlaceholders) {
-        if (placeholder.handle == 0 || placeholder.handle == DRW::NoHandle
-            || !dxfW->reserveHandle(placeholder.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_Layout& layout : cData->layouts) {
-        if (layout.handle != 0 && !dxfW->reserveHandle(layout.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_PlotSettings& settings : cData->plotSettings) {
-        if (!dxfW->reserveHandle(settings.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionGeoDataHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionRasterVariablesHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionWipeoutVariablesHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionSunStudyHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW; dxfW = nullptr; return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudExDefinitionHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudExReactorHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudClassicDefinitionHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_pointCloudClassicReactorHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_UCS& ucs : cData->ucsList) {
-        if (ucs.handle != 0 && ucs.handle != DRW::NoHandle
-            && !dxfW->reserveHandle(ucs.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_XRecord& record : cData->xRecords) {
-        if (record.handle != 0 && !dxfW->reserveHandle(record.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
+    if (!reserveRequired(cData->placeholders) || !reserveRequired(cData->rawPlaceholders)
+        || !reserveNonzero(cData->layouts) || !reserveRecords(cData->plotSettings)
+        || !reserveHandles(m_extensionGeoDataHandles)
+        || !reserveHandles(m_extensionRasterVariablesHandles)
+        || !reserveHandles(m_extensionWipeoutVariablesHandles)
+        || !reserveHandles(m_extensionSunStudyHandles)
+        || !reserveHandles(m_pointCloudExDefinitionHandles)
+        || !reserveHandles(m_pointCloudExReactorHandles)
+        || !reserveHandles(m_pointCloudClassicDefinitionHandles)
+        || !reserveHandles(m_pointCloudClassicReactorHandles))
+        return rejectDxfWriterSetup(dxfW);
+    for (const auto& ucs : cData->ucsList) {
+        if (ucs.handle && ucs.handle != DRW::NoHandle && !dxfW->reserveHandle(ucs.handle))
+            return rejectDxfWriterSetup(dxfW);
     }
     // Reserve named-resource source identities before collision replacements
     // or generated records advance the allocator. A peer's metadata variable
     // can otherwise share the replacement selected for an earlier dictionary.
-    for (const auto* handles : {&m_extensionDictionaryVarHandles, &m_extensionScaleHandles}) {
-        for (const auto handle : *handles) {
-            if (!dxfW->reserveHandle(handle)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        }
-    }
-    for (const DRW_SortEntsTable& table : cData->sortEntsTables) {
-        if (!dxfW->reserveHandle(table.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_VisualStyle& style : cData->visualStyles) {
-        if (!dxfW->reserveHandle(style.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
+    if (!reserveNonzero(cData->xRecords) || !reserveHandles(m_extensionDictionaryVarHandles)
+        || !reserveHandles(m_extensionScaleHandles) || !reserveRecords(cData->sortEntsTables)
+        || !reserveRecords(cData->visualStyles))
+        return rejectDxfWriterSetup(dxfW);
     // Reserve selected render-preset identities before generated BLOCK/table
     // handles advance the allocator. Collision remapping alone only covers
     // fixed low handles; an unchanged source ID can otherwise be allocated
     // first to generated output and fail when its raw preset is emitted.
-    for (const std::uint32_t handle : m_extensionRenderSettingsHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_backgroundHandlesToWrite) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_sunHandlesToWrite) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_liveSectionHandlesToWrite) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_dxfMaterialHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle : m_extensionMaterialHandles) {
-        if (!dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_MLineStyle& style : cData->mLineStyles) {
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !dxfW->reserveHandle(style.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_MLeaderStyle& style : cData->mLeaderStyles) {
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !dxfW->reserveHandle(style.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
+    if (!reserveHandles(m_extensionRenderSettingsHandles) || !reserveHandles(m_backgroundHandlesToWrite)
+        || !reserveHandles(m_sunHandlesToWrite) || !reserveHandles(m_liveSectionHandlesToWrite)
+        || !reserveHandles(m_dxfMaterialHandles) || !reserveHandles(m_extensionMaterialHandles)
+        || !reserveRequired(cData->mLineStyles) || !reserveRequired(cData->mLeaderStyles))
+        return rejectDxfWriterSetup(dxfW);
+
     std::unordered_set<std::uint32_t> proxyHandles;
-    for (const DRW_RawDxfObject& object : cData->rawProxyObjects) {
-        if (object.handle == 0 || !proxyHandles.insert(object.handle).second
-            || !dxfW->reserveHandle(object.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const DRW_DynamicBlockObject& object : cData->dynamicBlockObjects) {
-        if (object.handle == 0 || object.handle == DRW::NoHandle
-            || !proxyHandles.insert(object.handle).second
-            || !dxfW->reserveHandle(object.handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const std::uint32_t handle :
-         m_extensionBlockRepresentationDataHandles) {
-        if (handle == 0u || handle == DRW::NoHandle
-            || !proxyHandles.insert(handle).second
-            || !dxfW->reserveHandle(handle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    for (const auto& row : m_acdsDxfHistoryObjects) {
-        if (!dxfW->reserveHandle(row.handle)) {
-            delete dxfW; dxfW = nullptr; return false;
-        }
-    }
-    for (const DRW_EvaluationGraph& graph : cData->evaluationGraphs) {
-        if (cData->dataStorageSections.empty()
-            && (graph.handle == 0
-                || !proxyHandles.insert(graph.handle).second
-                || !dxfW->reserveHandle(graph.handle))) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    if (!cData->dataStorageSections.empty()
-        || !m_acdsTypedHistoryObjects.empty()) {
-        for (const DRW_RawDxfObject& object : m_acdsHistoryObjects) {
-            if (!proxyHandles.insert(object.handle).second
-                || !dxfW->reserveHandle(object.handle)) {
-                delete dxfW;
-                dxfW = nullptr;
+    const auto reserveUnique = [&](std::uint32_t handle) {
+        return proxyHandles.insert(handle).second && dxfW->reserveHandle(handle);
+    };
+    const auto reserveProxyRecords = [&](const auto& records) {
+        for (const auto& record : records) {
+            if (!record.handle || !reserveUnique(record.handle))
                 return false;
-            }
         }
-        for (const DRW_RawDxfObject& object : m_acdsTypedHistoryObjects) {
-            if (object.handle == 0
-                || !proxyHandles.insert(object.handle).second
-                || !dxfW->reserveHandle(object.handle)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        }
-        if (!cData->dataStorageSections.empty()) {
-            for (const DRW_EvaluationGraph& graph :
-                 m_acdsTypedEvaluationGraphs) {
-                if (graph.handle == 0
-                    || !proxyHandles.insert(graph.handle).second
-                    || !dxfW->reserveHandle(graph.handle)) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-            }
-        }
-        for (const std::uint32_t handle : m_acdsMaterialHandles) {
-            if (!dxfW->reserveHandle(handle)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        }
+        return true;
+    };
+    if (!reserveProxyRecords(cData->rawProxyObjects))
+        return rejectDxfWriterSetup(dxfW);
+    for (const auto& object : cData->dynamicBlockObjects) {
+        if (!object.handle || object.handle == DRW::NoHandle || !reserveUnique(object.handle))
+            return rejectDxfWriterSetup(dxfW);
     }
-    std::unordered_set<std::uint32_t>().swap(proxyHandles);
+    for (const auto handle : m_extensionBlockRepresentationDataHandles) {
+        if (!handle || handle == DRW::NoHandle || !reserveUnique(handle))
+            return rejectDxfWriterSetup(dxfW);
+    }
+    if (!reserveRecords(m_acdsDxfHistoryObjects)
+        || (cData->dataStorageSections.empty() && !reserveProxyRecords(cData->evaluationGraphs)))
+        return rejectDxfWriterSetup(dxfW);
+    if (!cData->dataStorageSections.empty() || !m_acdsTypedHistoryObjects.empty()) {
+        for (const auto& object : m_acdsHistoryObjects) {
+            if (!reserveUnique(object.handle))
+                return rejectDxfWriterSetup(dxfW);
+        }
+        if (!reserveProxyRecords(m_acdsTypedHistoryObjects)
+            || (!cData->dataStorageSections.empty() && !reserveProxyRecords(m_acdsTypedEvaluationGraphs))
+            || !reserveHandles(m_acdsMaterialHandles))
+            return rejectDxfWriterSetup(dxfW);
+    }
     return true;
 }
 
-template<typename Plan,typename Report>
-bool dx_iface::prepareDxfExportObjectInspectors(
-        const DRW_Dictionary* sourceImageDictionary,bool debug,bool requireResolvedOwners,
-        bool needsShadeOutput,bool needsDwgLayoutsOutput,bool needsLegacyLayoutOutput,
-        bool needsDwgLayerStateOutput,Plan& underlayPlan,const Report& reportPreflightFailure) {
-    const bool needsRasterOutput = !cData->imageDefinitions.empty() || sourceImageDictionary;
+// Only capture the inspection choices made before serialization. Source
+// snapshots and emitted records remain live and are checked by the callbacks.
+struct dx_iface::DxfExportInspection {
+    bool debug = false;
+    bool verbose = false;
+    bool raster = false;
+    bool generatedRoots = false;
+    bool shade = false;
+    bool visualStyles = false;
+    bool dwgDictionaryVars = false;
+    bool dwgScales = false;
+    bool dwgMLeaderStyles = false;
+    bool dwgMLineStyles = false;
+    bool dwgLayouts = false;
+    bool legacyLayouts = false;
+    bool layerStates = false;
+    bool dwgVariables = false;
+    bool dwgDependencies = false;
+    bool blockRepresentations = false;
+    bool dynamicBlocks = false;
+    bool dynamicReplay = false;
+    bool associativeReplay = false;
+};
+
+bool dx_iface::inspectDxfExportObjects(const dxfRW::DxfObjectsWriteView& view,
+        const DxfExportInspection& checks,
+        const std::vector<DRW_UnderlayDefinition>& underlayDefinitions) {
+    const auto reject = [&checks](const char* stage) {
+        if (checks.verbose)
+            std::cerr << "DXF OBJECTS output inspection failed: " << stage << '\n';
+        return false;
+    };
+    if (!hasUnchangedExtensionDictionaryOwnerSources())
+        return reject("extension DICTIONARY owner source snapshot");
+    if (!inspectDwgGeoDataObjects(view))
+        return reject("GEODATA graph and fields");
+    if (!hasUnchangedXrecordWriteSources())
+        return reject("XRECORD source snapshot");
+    if (checks.shade
+        && !inspectDxfShadeConsumers(view, "OBJECTS"))
+        return reject("shade consumer references");
+    if (!inspectDxfRenderSettingsOutput(view))
+        return reject("render settings");
+    if (!inspectDwgIdBufferOutput(view))
+        return reject("IDBUFFER emitted owner and members");
+    if (!inspectDxfMaterialOutput(view))
+        return reject("MATERIAL");
+    if (!inspectLegacyPlotObjects(view) || !inspectDxfLayerPlotObjects(view))
+        return reject("LAYER plotstyle graph");
+    if (!inspectDwgTableStylesOutput(view))
+        return reject("TABLESTYLE DWG physical source/output binding");
+    if (!inspectDwgModelDocViewStylesOutput(view))
+        return reject(
+            "ModelDocViewStyle DWG physical source/output binding");
+    if (!inspectDwgDictionaryDefaultOutput(view))
+        return reject("DICTIONARYWDFLT/PLACEHOLDER DWG physical source/output binding");
+    if (!inspectDwgSortEntsOutput(
+            view, checks.verbose))
+        return reject("SORTENTSTABLE DWG physical source/output binding");
+    if (checks.blockRepresentations
+        && !inspectDwgBlockRepresentationDataOutput(
+            view, checks.verbose))
+        return reject(
+            "BLOCKREPRESENTATIONDATA source/reference/output binding");
+    if (!inspectDxfAssociativeGeometryOutput(view))
+        return reject("associative geometry-dependency source/reference mapping");
+    if (!inspectDxfAssociativeValueOutput(view))
+        return reject("associative value-dependency source/reference mapping");
+    if (checks.dwgVariables
+        && !inspectDwgAssociativeVariables(view, checks.debug))
+        return reject("ACDBASSOCVARIABLE physical source/output binding");
+    if (checks.dwgDependencies
+        && !inspectDwgAssociativeDimensionDependencies(view, checks.debug))
+        return reject("ACDBASSOCDEPENDENCY/body physical source/output binding");
+    if (!inspectDxfDictionaryVars(view))
+        return reject("DICTIONARYVAR");
+    if (!inspectDxfScales(view))
+        return reject("SCALE");
+    if (!m_extensionSunStudyHandles.empty() && !inspectDxfSunStudyOutput(view))
+        return reject("SUNSTUDY source/output graph");
+    if (checks.dwgDictionaryVars
+        && !inspectDwgDictionaryVars(view, checks.debug))
+        return reject("DICTIONARYVAR DWG physical source/output binding");
+    if (checks.dwgScales
+        && !inspectDwgScales(view, checks.debug))
+        return reject("SCALE DWG source identity/field binding");
+    if (!inspectDxfMLineStyles(view))
+        return reject("MLINESTYLE");
+    if (!inspectDxfMLeaderStyles(view))
+        return reject("MLEADERSTYLE");
+    if (checks.dwgMLeaderStyles
+        && !inspectDwgMLeaderStyles(view))
+        return reject("MLEADERSTYLE DWG physical source/output binding");
+    if (checks.dwgMLineStyles
+        && !inspectDwgMLineStyles(
+            view, checks.verbose))
+        return reject("MLINESTYLE DWG physical source/output binding");
+    if (checks.dwgLayouts
+        && !inspectDwgLayouts(
+            view, checks.verbose))
+        return reject("LAYOUT DWG physical source/output binding");
+    if (checks.legacyLayouts && !inspectLegacyLayoutObjects(view, checks.verbose))
+        return reject("legacy LAYOUT OBJECTS output proof");
+    if (checks.layerStates
+        && !inspectDwgLayerStateOutput(
+            view, checks.verbose))
+        return reject("LayerStates DWG physical source/output binding");
+    if (checks.visualStyles
+        && !inspectDxfVisualStyles(view, checks.debug))
+        return reject("VISUALSTYLE physical source identity/field binding");
+    if (!inspectAcdsDxfHistory(view))
+        return reject("ACDS history");
+    if (checks.dynamicReplay
+        && !inspectDxfDynamicBlockReplay(
+            view, checks.verbose))
+        return reject("DXF dynamic typed/raw staged-body replay");
+    if (checks.associativeReplay
+        && !inspectDxfAssociativeReplay(
+            view, checks.verbose))
+        return reject("DXF associative typed/raw staged-body replay");
+    if (cData->sourceFormat == dx_source_format::DWG
+        && cData->dwgReadOutcome.attempted
+        && !inspectDwgPlotSettingsOutput(view))
+        return reject("PLOTSETTINGS DWG source/output field and reference proof");
+    if (checks.dynamicBlocks
+        && !inspectDwgDynamicBlockOutput(
+            view, checks.verbose))
+        return reject(
+            "dynamic-block graph/object/entity source-to-output binding");
+    if (!inspectDwgViewportXrecords(view))
+        return reject("VIEWPORT extension XRECORD physical source/output binding");
+    if (checks.raster && !inspectRasterOutput(view))
+        return reject("raster objects");
+    if (!underlayDefinitions.empty()) {
+        try {
+            if (!UnderlayOutputPlan::inspectDefinitions(*dxfW, view, underlayDefinitions))
+                return reject("underlay definition output links");
+        } catch (...) {
+            return reject("underlay definition output inspection");
+        }
+    }
+    // Inspect the generated root projection before generic standard
+    // object comparison. The NOD's exact source-to-output projection
+    // is then available to qualify its one intentionally generated
+    // root record without weakening other DICTIONARY comparisons.
+    if (checks.generatedRoots
+        && !inspectGeneratedRootOutput(view))
+        return reject("generated NOD roots");
+    if (!cData->m_standardDwgObjectFrames.empty()
+        && !inspectStandardDwgOutput(view))
+        return reject("standard DWG object frame");
+    return true;
+}
+
+namespace {
+bool canInspectUnderlayReferences(const dx_data& data) noexcept {
+    if (data.underlays.empty() || data.underlays.size() > UnderlayOutputPlan::maxRecords)
+        return false;
+    try {
+        std::set<std::uint32_t> identities;
+        for (const auto* underlay : data.underlays) {
+            if (!underlay || !underlay->handle || underlay->handle == DRW::NoHandle
+                || underlay->sourceImportGeneration != data.importGeneration
+                || !identities.insert(underlay->handle).second)
+                return false;
+        }
+        const auto hasRawUnderlay = [](const dx_ifaceBlock* block) {
+            if (!block) return false;
+            for (const auto& event : block->rawEntities) {
+                const auto name = layoutSymbolKey(event.record.name);
+                if (name == "PDFUNDERLAY" || name == "DGNUNDERLAY" || name == "DWFUNDERLAY") return true;
+            }
+            return false;
+        };
+        return !hasRawUnderlay(data.mBlock)
+            && std::none_of(data.blocks.begin(), data.blocks.end(), hasRawUnderlay);
+    } catch (...) {
+        return false;
+    }
+}
+} // namespace
+
+bool dx_iface::prepareDxfExportObjectInspectors(const DRW_Dictionary* sourceImageDictionary,
+        DxfExportInspection checks) {
+    const DxfPreflightFailure reportPreflightFailure{checks.verbose};
+    UnderlayOutputPlan underlayPlan;
+    checks.raster = !cData->imageDefinitions.empty() || sourceImageDictionary;
     const bool needsDwgOle2FrameOutput =
         cData->sourceFormat == dx_source_format::DWG
         && std::any_of(cData->m_dwgOle2FrameSources.begin(),
             cData->m_dwgOle2FrameSources.end(), [&](const auto& source) {
                 return source.first.first == cData->importGeneration;
             });
-    const bool needsGeneratedRoots = cData->hasNamedObjectDictionary;
+    checks.generatedRoots = cData->hasNamedObjectDictionary;
     const bool needsRenderingOutput = !cData->renderSettings.empty();
-    const bool needsVisualStyleOutput = !m_dxfVisualStyles.empty();
-    const bool needsDwgDictionaryVarOutput =
+    checks.visualStyles = !m_dxfVisualStyles.empty();
+    checks.dwgDictionaryVars =
         !m_dwgDictionaryVarOutputSources.empty();
-    const bool needsDwgScaleOutput = !m_dwgScaleOutputSources.empty();
-    const bool needsDwgMLeaderStyleOutput =
+    checks.dwgScales = !m_dwgScaleOutputSources.empty();
+    checks.dwgMLeaderStyles =
         !m_dwgMLeaderStyleOutputSources.empty();
-    const bool needsDwgMLineStyleOutput =
+    checks.dwgMLineStyles =
         !m_dwgMLineStyleOutputSources.empty();
-    const bool needsDwgAssociativeVariableOutput =
+    checks.dwgVariables =
         !m_dwgAssociativeVariableSources.empty();
-    const bool needsDwgAssociativeDimensionDependencyOutput =
+    checks.dwgDependencies =
         !m_dwgAssociativeDimensionDependencies.empty();
-    const bool needsDwgBlockRepresentationDataOutput =
+    checks.blockRepresentations =
         !m_extensionBlockRepresentationDataHandles.empty();
-    const bool needsDwgDynamicBlockOutput =
+    checks.dynamicBlocks =
         m_dwgDynamicBlockOutputPrepared;
-    const bool needsDxfDynamicReplay = m_dxfDynamicReplayPrepared;
-    const bool needsDxfAssociativeReplay =
+    checks.dynamicReplay = m_dxfDynamicReplayPrepared;
+    checks.associativeReplay =
         m_dxfAssociativeReplayPrepared;
     const auto underlayDefinitionCount = static_cast<std::size_t>(std::count_if(
         cData->underlayDefinitions.begin(), cData->underlayDefinitions.end(),
@@ -605,341 +556,87 @@ bool dx_iface::prepareDxfExportObjectInspectors(
             underlayPlan.captureDefinitions(*cData, underlayDefinitionCount);
         } catch (...) {
             reportPreflightFailure("underlay definition output snapshot");
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
+            return rejectDxfWriterSetup(dxfW);
         }
     }
-    if ((!m_dwgIdBufferState.outputs.empty() || !cData->m_standardDwgObjectFrames.empty() || needsRasterOutput || needsGeneratedRoots || needsRenderingOutput || needsShadeOutput || !m_extensionDictionaryHandles.empty() || !m_extensionSunStudyHandles.empty() || !m_acdsDxfHistoryObjects.empty()
-            || needsUnderlayDefinitions
-            || !m_dxfScales.empty() || !m_dxfDictionaryVars.empty()
-            || needsDwgDictionaryVarOutput
-            || needsDwgScaleOutput
-            || !m_dxfMLineStyles.empty() || !m_dxfMLeaderStyles.empty()
-            || needsDwgMLeaderStyleOutput
-            || needsDwgMLineStyleOutput
-            || needsDwgLayoutsOutput || needsLegacyLayoutOutput
-            || needsDwgLayerStateOutput
-            || needsVisualStyleOutput
-            || needsDwgAssociativeVariableOutput
-            || needsDwgAssociativeDimensionDependencyOutput
-            || !m_extensionMaterialHandles.empty()
-            || !m_dxfMaterialWriteSources.empty()
-            || !m_dwgDictionaryDefaultOutputSources.empty()
-            || !m_dwgTableStyleOutputSources.empty()
-            || m_dwgModelDocViewStyleRootCaptured
-            || !m_dwgSortEntsOutputSources.empty()
-            || !m_dxfAssociativeGeometrySources.empty()
-            || !m_dxfAssociativeValueSources.empty()
-            || needsDwgBlockRepresentationDataOutput
-            || needsDwgDynamicBlockOutput
-            || needsDxfDynamicReplay || needsDxfAssociativeReplay
-            || m_dxfLayerMaterialState.legacyPlotCrossVersion
-            || m_dxfLayerMaterialState.auditedDefaultPlotSource)
-        && !dxfW->setDxfObjectsWriteInspector([this, underlayDefinitions = std::move(underlayPlan.definitions), needsRasterOutput, needsGeneratedRoots, needsShadeOutput, needsVisualStyleOutput, needsDwgDictionaryVarOutput, needsDwgScaleOutput, needsDwgMLeaderStyleOutput, needsDwgMLineStyleOutput, needsDwgLayoutsOutput, needsLegacyLayoutOutput, needsDwgLayerStateOutput, needsDwgAssociativeVariableOutput, needsDwgAssociativeDimensionDependencyOutput, needsDwgBlockRepresentationDataOutput, needsDwgDynamicBlockOutput, needsDxfDynamicReplay, needsDxfAssociativeReplay, debug, requireResolvedOwners](const auto& view) {
-            const auto reject = [debug, requireResolvedOwners](
-                    const char* stage) {
-                if (debug || requireResolvedOwners)
-                    std::cerr << "DXF OBJECTS output inspection failed: "
-                              << stage << '\n';
-                return false;
-            };
-            if (!hasUnchangedExtensionDictionaryOwnerSources())
-                return reject("extension DICTIONARY owner source snapshot");
-            if (!inspectDwgGeoDataObjects(view))
-                return reject("GEODATA graph and fields");
-            if (!hasUnchangedXrecordWriteSources())
-                return reject("XRECORD source snapshot");
-            if (needsShadeOutput
-                && !inspectDxfShadeConsumers(view, "OBJECTS"))
-                return reject("shade consumer references");
-            if (!inspectDxfRenderSettingsOutput(view))
-                return reject("render settings");
-            if (!inspectDwgIdBufferOutput(view))
-                return reject("IDBUFFER emitted owner and members");
-            if (!inspectDxfMaterialOutput(view))
-                return reject("MATERIAL");
-            if (!inspectLegacyPlotObjects(view) || !inspectDxfLayerPlotObjects(view))
-                return reject("LAYER plotstyle graph");
-            if (!inspectDwgTableStylesOutput(view))
-                return reject("TABLESTYLE DWG physical source/output binding");
-            if (!inspectDwgModelDocViewStylesOutput(view))
-                return reject(
-                    "ModelDocViewStyle DWG physical source/output binding");
-            if (!inspectDwgDictionaryDefaultOutput(view))
-                return reject("DICTIONARYWDFLT/PLACEHOLDER DWG physical source/output binding");
-            if (!inspectDwgSortEntsOutput(
-                    view, debug || requireResolvedOwners))
-                return reject("SORTENTSTABLE DWG physical source/output binding");
-            if (needsDwgBlockRepresentationDataOutput
-                && !inspectDwgBlockRepresentationDataOutput(
-                    view, debug || requireResolvedOwners))
-                return reject(
-                    "BLOCKREPRESENTATIONDATA source/reference/output binding");
-            if (!inspectDxfAssociativeGeometryOutput(view))
-                return reject("associative geometry-dependency source/reference mapping");
-            if (!inspectDxfAssociativeValueOutput(view))
-                return reject("associative value-dependency source/reference mapping");
-            if (needsDwgAssociativeVariableOutput
-                && !inspectDwgAssociativeVariables(view, debug))
-                return reject("ACDBASSOCVARIABLE physical source/output binding");
-            if (needsDwgAssociativeDimensionDependencyOutput
-                && !inspectDwgAssociativeDimensionDependencies(view, debug))
-                return reject("ACDBASSOCDEPENDENCY/body physical source/output binding");
-            if (!inspectDxfDictionaryVars(view))
-                return reject("DICTIONARYVAR");
-            if (!inspectDxfScales(view))
-                return reject("SCALE");
-            if (!m_extensionSunStudyHandles.empty() && !inspectDxfSunStudyOutput(view))
-                return reject("SUNSTUDY source/output graph");
-            if (needsDwgDictionaryVarOutput
-                && !inspectDwgDictionaryVars(view, debug))
-                return reject("DICTIONARYVAR DWG physical source/output binding");
-            if (needsDwgScaleOutput
-                && !inspectDwgScales(view, debug))
-                return reject("SCALE DWG source identity/field binding");
-            if (!inspectDxfMLineStyles(view))
-                return reject("MLINESTYLE");
-            if (!inspectDxfMLeaderStyles(view))
-                return reject("MLEADERSTYLE");
-            if (needsDwgMLeaderStyleOutput
-                && !inspectDwgMLeaderStyles(view))
-                return reject("MLEADERSTYLE DWG physical source/output binding");
-            if (needsDwgMLineStyleOutput
-                && !inspectDwgMLineStyles(
-                    view, debug || requireResolvedOwners))
-                return reject("MLINESTYLE DWG physical source/output binding");
-            if (needsDwgLayoutsOutput
-                && !inspectDwgLayouts(
-                    view, debug || requireResolvedOwners))
-                return reject("LAYOUT DWG physical source/output binding");
-            if (needsLegacyLayoutOutput && !inspectLegacyLayoutObjects(view, debug || requireResolvedOwners))
-                return reject("legacy LAYOUT OBJECTS output proof");
-            if (needsDwgLayerStateOutput
-                && !inspectDwgLayerStateOutput(
-                    view, debug || requireResolvedOwners))
-                return reject("LayerStates DWG physical source/output binding");
-            if (needsVisualStyleOutput
-                && !inspectDxfVisualStyles(view, debug))
-                return reject("VISUALSTYLE physical source identity/field binding");
-            if (!inspectAcdsDxfHistory(view))
-                return reject("ACDS history");
-            if (needsDxfDynamicReplay
-                && !inspectDxfDynamicBlockReplay(
-                    view, debug || requireResolvedOwners))
-                return reject("DXF dynamic typed/raw staged-body replay");
-            if (needsDxfAssociativeReplay
-                && !inspectDxfAssociativeReplay(
-                    view, debug || requireResolvedOwners))
-                return reject("DXF associative typed/raw staged-body replay");
-            if (cData->sourceFormat == dx_source_format::DWG
-                && cData->dwgReadOutcome.attempted
-                && !inspectDwgPlotSettingsOutput(view))
-                return reject("PLOTSETTINGS DWG source/output field and reference proof");
-            if (needsDwgDynamicBlockOutput
-                && !inspectDwgDynamicBlockOutput(
-                    view, debug || requireResolvedOwners))
-                return reject(
-                    "dynamic-block graph/object/entity source-to-output binding");
-            if (!inspectDwgViewportXrecords(view))
-                return reject("VIEWPORT extension XRECORD physical source/output binding");
-            if (needsRasterOutput && !inspectRasterOutput(view))
-                return reject("raster objects");
-            if (!underlayDefinitions.empty()) {
-                try {
-                    if (!UnderlayOutputPlan::inspectDefinitions(*dxfW, view, underlayDefinitions))
-                        return reject("underlay definition output links");
-                } catch (...) {
-                    return reject("underlay definition output inspection");
-                }
-            }
-            // Inspect the generated root projection before generic standard
-            // object comparison. The NOD's exact source-to-output projection
-            // is then available to qualify its one intentionally generated
-            // root record without weakening other DICTIONARY comparisons.
-            if (needsGeneratedRoots
-                && !inspectGeneratedRootOutput(view))
-                return reject("generated NOD roots");
-            if (!cData->m_standardDwgObjectFrames.empty()
-                && !inspectStandardDwgOutput(view))
-                return reject("standard DWG object frame");
-            return true;
-        })) {
-        delete dxfW; dxfW = nullptr; return false;
-    }
+    const bool needsObjects = !m_dwgIdBufferState.outputs.empty() || !cData->m_standardDwgObjectFrames.empty()
+        || checks.raster || checks.generatedRoots || needsRenderingOutput || checks.shade
+        || !m_extensionDictionaryHandles.empty() || !m_extensionSunStudyHandles.empty()
+        || !m_acdsDxfHistoryObjects.empty()
+        || needsUnderlayDefinitions
+        || !m_dxfScales.empty() || !m_dxfDictionaryVars.empty()
+        || checks.dwgDictionaryVars
+        || checks.dwgScales
+        || !m_dxfMLineStyles.empty() || !m_dxfMLeaderStyles.empty()
+        || checks.dwgMLeaderStyles
+        || checks.dwgMLineStyles
+        || checks.dwgLayouts || checks.legacyLayouts
+        || checks.layerStates
+        || checks.visualStyles
+        || checks.dwgVariables
+        || checks.dwgDependencies
+        || !m_extensionMaterialHandles.empty()
+        || !m_dxfMaterialWriteSources.empty()
+        || !m_dwgDictionaryDefaultOutputSources.empty()
+        || !m_dwgTableStyleOutputSources.empty()
+        || m_dwgModelDocViewStyleRootCaptured
+        || !m_dwgSortEntsOutputSources.empty()
+        || !m_dxfAssociativeGeometrySources.empty()
+        || !m_dxfAssociativeValueSources.empty()
+        || checks.blockRepresentations
+        || checks.dynamicBlocks
+        || checks.dynamicReplay || checks.associativeReplay
+        || m_dxfLayerMaterialState.legacyPlotCrossVersion
+        || m_dxfLayerMaterialState.auditedDefaultPlotSource;
+    if (needsObjects && !dxfW->setDxfObjectsWriteInspector(
+            [this, checks, definitions = std::move(underlayPlan.definitions)](const auto& view) {
+                return inspectDxfExportObjects(view, checks, definitions);
+            }))
+        return rejectDxfWriterSetup(dxfW);
     const bool needsShadeEntities = m_dxfShadeConsumerEntities;
     const bool needsFullStyles=!m_dxfFullStyleState.sources.empty();
     const bool needsMaterialReferences=!m_dxfMaterialReferenceState.sources.empty();
     const bool needsMlines=needsDxfMLineConsumerInspection();
-    bool needsUnderlayReferences = !cData->underlays.empty()
-        && cData->underlays.size() <= UnderlayOutputPlan::maxRecords;
-    if (needsUnderlayReferences) try {
-        std::set<std::uint32_t> identities;
-        for (const auto* underlay : cData->underlays) {
-            if (!underlay || !underlay->handle || underlay->handle == DRW::NoHandle ||
-                underlay->sourceImportGeneration != cData->importGeneration ||
-                !identities.insert(underlay->handle).second) {
-                needsUnderlayReferences = false;
-                break;
-            }
-        }
-        const auto hasRawUnderlay = [](const dx_ifaceBlock* block) {
-            if (!block) return false;
-            for (const auto& event : block->rawEntities) {
-                const auto name = layoutSymbolKey(event.record.name);
-                if (name == "PDFUNDERLAY" || name == "DGNUNDERLAY" || name == "DWFUNDERLAY") return true;
-            }
-            return false;
-        };
-        if (needsUnderlayReferences && hasRawUnderlay(cData->mBlock)) needsUnderlayReferences = false;
-        for (const auto* block : cData->blocks) {
-            if (!needsUnderlayReferences) break;
-            if (hasRawUnderlay(block)) needsUnderlayReferences = false;
-        }
-    } catch (...) { needsUnderlayReferences = false; }
+    const bool needsUnderlayReferences = canInspectUnderlayReferences(*cData);
     if (needsUnderlayReferences) {
         bool captured = false;
         try { captured = underlayPlan.captureReferences(*cData); }
         catch (...) {}
         if (!captured) {
             reportPreflightFailure("underlay reference output snapshot");
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
+            return rejectDxfWriterSetup(dxfW);
         }
     }
-    if ((needsUnderlayReferences || needsRasterOutput || needsDwgOle2FrameOutput || needsShadeEntities || needsFullStyles || needsMaterialReferences || needsMlines || m_ac1024BoundLineRequired)
-        && !dxfW->setDxfEntitySectionsWriteInspector([this, underlayReferences = std::move(underlayPlan.references), needsUnderlayReferences, needsRasterOutput, needsDwgOle2FrameOutput, needsShadeEntities, needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
-            if (needsUnderlayReferences) {
-                try {
-                    if (section != "BLOCKS" && section != "ENTITIES") return false;
-                    const auto& expected = section == "BLOCKS"
-                        ? underlayReferences.blocks : underlayReferences.entities;
-                    if (!UnderlayOutputPlan::inspectReferences(*dxfW, view, expected)) return false;
-                } catch (...) { return false; }
-            }
-            return inspectAc1024BoundLineEntity(view,section)
-                && (!needsMlines || inspectDxfMLineConsumers(view,section))
-                && (!needsFullStyles || inspectDxfFullStyles(view,section))
-                && (!needsMaterialReferences || inspectDxfCommonReferences(view,section,347,m_dxfMaterialReferenceState))
-                && (!needsRasterOutput || inspectRasterImageEdges(view, section))
-                && (!needsDwgOle2FrameOutput
-                    || inspectDwgOle2FrameOutput(view, section))
-                && (!needsShadeEntities || inspectDxfShadeConsumers(view, section));
-        })) {
-        delete dxfW; dxfW = nullptr; return false;
+    if ((needsUnderlayReferences || checks.raster || needsDwgOle2FrameOutput || needsShadeEntities
+         || needsFullStyles || needsMaterialReferences || needsMlines || m_ac1024BoundLineRequired)
+        && !dxfW->setDxfEntitySectionsWriteInspector(
+            [this, underlayReferences = std::move(underlayPlan.references), needsUnderlayReferences,
+             needsRasterOutput = checks.raster, needsDwgOle2FrameOutput, needsShadeEntities,
+             needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
+                if (needsUnderlayReferences) {
+                    try {
+                        if (section != "BLOCKS" && section != "ENTITIES") return false;
+                        const auto& expected = section == "BLOCKS"
+                            ? underlayReferences.blocks : underlayReferences.entities;
+                        if (!UnderlayOutputPlan::inspectReferences(*dxfW, view, expected)) return false;
+                    } catch (...) { return false; }
+                }
+                return inspectAc1024BoundLineEntity(view,section)
+                    && (!needsMlines || inspectDxfMLineConsumers(view,section))
+                    && (!needsFullStyles || inspectDxfFullStyles(view,section))
+                    && (!needsMaterialReferences || inspectDxfCommonReferences(view,section,347,m_dxfMaterialReferenceState))
+                    && (!needsRasterOutput || inspectRasterImageEdges(view, section))
+                    && (!needsDwgOle2FrameOutput
+                        || inspectDwgOle2FrameOutput(view, section))
+                    && (!needsShadeEntities || inspectDxfShadeConsumers(view, section));
+            })) {
+        return rejectDxfWriterSetup(dxfW);
     }
     return true;
 }
 
-bool dx_iface::prepareDxfExportOutputAndWrite(
-        DRW::Version v, bool binary, bool debug, bool requireResolvedOwners,
-        const char*& exportStage, bool& exportComplete,
-        DxfExportPreflightState& preflightState,
-        const DRW_Dictionary* sourceImageDictionary,
-        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
-        std::vector<DRW_Dictionary>& materialDictionaries,
-        std::vector<std::pair<std::string, std::string>>& materialRootEntries,
-        bool appendedAcdsDataSection) {
-    const auto reportPreflightFailure = [debug, requireResolvedOwners](
-            const std::string& stage) {
-        if (debug || requireResolvedOwners) {
-            std::cerr << "DXF export preflight failed: " << stage << '\n';
-        }
-    };
-    const std::vector<DRW_AssociativeObject>* associativeSourceObjects =
-        nullptr;
-    if (cData->sourceFormat == dx_source_format::DWG)
-        associativeSourceObjects = &cData->dwgAssociativeObjects;
-    else if (cData->sourceFormat == dx_source_format::DXF)
-        associativeSourceObjects = &cData->associativeObjects;
-    if (!reserveDxfExportSourceHandles(associativeSourceObjects)) return false;
-    if (!prepareDxfExportHandleRemap(
-            sourceImageDictionary, associativeSourceObjects))
-        return false;
-    for (const DRW_Section& section : cData->sectionRecords) {
-        const std::uint32_t emittedHandle =
-            dxfW->remapHandle(section.handle);
-        if (emittedHandle == 0u || emittedHandle == DRW::NoHandle
-            || !dxfW->reserveHandle(emittedHandle)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    // Keep the adapter's selection list intact: writeTables() must preallocate
-    // these source identities before table-record handles are minted, while
-    // the DXF writer also needs the same list to validate TABLE code 342.
-    dxfW->setResolvedTableStyleHandles(m_tableStylesToEmit);
-    dxfW->setResolvedTableStyleBaseIds(
-        std::move(m_extensionTableStyleBaseIds));
-    const auto hasRawXdataHandle = [](const dx_ifaceBlock* block) {
-        if (block == nullptr)
-            return false;
-        for (const dx_ifaceRawEntityEvent& event : block->rawEntities) {
-            for (const DRW_Variant& group : event.record.groups) {
-                if (group.code() == 1005)
-                    return true;
-            }
-        }
-        return false;
-    };
-    bool rawXdataHandleInventory = hasRawXdataHandle(cData->mBlock);
-    for (const dx_ifaceBlock* block : cData->blocks)
-        rawXdataHandleInventory = rawXdataHandleInventory
-            || hasRawXdataHandle(block);
-    const bool blockRecordInsertInventory = std::any_of(
-        cData->blockRecords.cbegin(), cData->blockRecords.cend(),
-        [](const DRW_Block_Record& record) {
-            return !record.insertHandles.empty();
-        });
-    const bool needsShadeOutput = m_dxfShadeConsumerEntities
-        || std::any_of(m_dxfShadeConsumers.begin(), m_dxfShadeConsumers.end(),
-            [](const auto& source) { return source.kind != DxfShadeConsumerSource::Viewport; });
-    const auto dimensionAssociationBegin =
-        cData->dwgDimensionAssociations.lower_bound(
-            {cData->importGeneration, 0u});
-    const bool needsDimensionAssociationInventory =
-        dimensionAssociationBegin != cData->dwgDimensionAssociations.end()
-        && dimensionAssociationBegin->first.first == cData->importGeneration;
-    exportStage = "dynamic-block immutable output-source capture";
-    if (!prepareDwgDynamicBlockOutputSources(
-            debug || requireResolvedOwners)) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    exportStage = "DXF output inspector setup";
-    dxfW->setDxfWriteRecordInventoryEnabled(
-        !m_dwgIdBufferState.outputs.empty() || !m_hatchTargets.empty() || rawXdataHandleInventory
-        || blockRecordInsertInventory || !m_acdsDxfHistoryObjects.empty()
-        || !cData->m_standardDwgObjectFrames.empty()
-        || !m_dwgLayoutOutputSources.empty()
-        || m_dwgDynamicBlockOutputPrepared
-        || m_dxfDynamicReplayPrepared
-        || m_dxfAssociativeReplayPrepared
-        || sourceImageDictionary != nullptr || !cData->imageDefinitions.empty()
-        || cData->hasNamedObjectDictionary || needsShadeOutput || !m_dxfFullStyleState.sources.empty() || m_dxfLayerMaterialState.active
-        || !m_dxfMLineLinetypes.empty()
-        || !m_dxfAssociativeGeometrySources.empty()
-        || !m_dxfAssociativeValueSources.empty()
-        || needsDimensionAssociationInventory
-        || cData->m_verifiedStyleResourceSource != nullptr
-        || cData->dwgProxyEntityPresent
-        || !m_dwgAssociativeDimensionDependencies.empty());
-    if ((!m_dxfMLineStyles.empty() || needsDxfMLineConsumerInspection()
-         || (cData->sourceFormat == dx_source_format::DWG
-             && dx_legacy_dwg_wire::supported(cData->sourceVersion) && !cData->layouts.empty()))
-        && !dxfW->setDxfStagedOutputAuthentication(true)) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    if (m_dxfHeaderMaterialState.active && !dxfW->setDxfHeaderWriteInspector([this](const auto& view) {
-            return inspectDxfHeaderMaterial(view);
-        })) {
-        delete dxfW; dxfW=nullptr; return false;
-    }
+bool dx_iface::prepareDxfExportTableInspectors(const DxfExportInspection& checks) {
+    const DxfPreflightFailure reportPreflightFailure{checks.verbose};
     const bool needsPlotSettingsNames = std::any_of(
         cData->m_dwgPlotSettingsSources.begin(),
         cData->m_dwgPlotSettingsSources.end(),
@@ -968,93 +665,186 @@ bool dx_iface::prepareDxfExportOutputAndWrite(
             layerControlSourceHandle, layerControlSourceDictionary)
         && layerControlSourceHandle != 0u
         && layerControlSourceDictionary != 0u;
-    const bool needsDwgLayoutsOutput =
-        !m_dwgLayoutOutputSources.empty();
-    const bool needsLegacyLayoutOutput = cData->sourceFormat == dx_source_format::DWG
-        && dx_legacy_dwg_wire::supported(cData->sourceVersion)
-        && !cData->layouts.empty();
-    const bool needsDwgLayerStateOutput =
-        m_dwgLayerStateOutputPrepared;
     const bool needsAerialTableStyleOutput = m_dwgTableStyleOutputSources.count(0x87u) != 0u
         && requiresAc1024AerialDwgTableStyleProof(*cData);
     const bool needsAerialGlobalMaterialEedOutput =
         requiresAc1024AerialGlobalMaterialEedOutput();
     if ((needsStandardNames || needsRawEntityNameReferences
             || needsLayerControlOutput
-            || needsAerialGlobalMaterialEedOutput || needsDwgLayerStateOutput
+            || needsAerialGlobalMaterialEedOutput || checks.layerStates
             || m_dwgAerialMLeaderProofRequired
             || needsAerialTableStyleOutput
             || m_dwgLtypeControlOutputRequired
             || m_dxfLayerMaterialState.active || m_dxfLayerMaterialState.legacyPlotCrossVersion || !m_dxfMLineLinetypes.empty()
-            || needsDwgLayoutsOutput || needsLegacyLayoutOutput || !m_dwgGeoDataGraphs.empty() || usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile()) && !dxfW->setDxfTablesWriteInspector([this, needsStandardNames, needsRawEntityNameReferences, needsLayerControlOutput, needsAerialGlobalMaterialEedOutput, needsDwgLayerStateOutput, needsDwgLayoutsOutput, needsLegacyLayoutOutput, debug, requireResolvedOwners, &reportPreflightFailure](const auto& view) {
-            if (needsDwgLayerStateOutput && !inspectDwgLayerStateAppIdTables(view)) {
-                reportPreflightFailure("LayerStates APPID table dependency");
-                return false;
-            }
-            if (!inspectAerialDwgMLeaderStyleTables(view)) {
-                reportPreflightFailure("DWG MLEADERSTYLE table dependencies");
-                return false;
-            }
-            if (!inspectAerialDwgTableStyleTables(view)) {
-                reportPreflightFailure("DWG TABLESTYLE table dependencies");
-                return false;
-            }
-            if (needsAerialGlobalMaterialEedOutput
-                && !inspectAc1024AerialGlobalMaterialEedTables(view)) {
-                reportPreflightFailure(
-                    "Global MATERIAL APPID table dependency");
-                return false;
-            }
-            if (m_dwgLtypeControlOutputRequired
-                && !inspectDwgLineTypeControlOutput(view)) {
-                reportPreflightFailure(
-                    "LTYPE_CONTROL emitted table-row identity and reference closure");
-                return false;
-            }
-            if (!inspectDwgGeoDataTables(view)) {
-                reportPreflightFailure("GEODATA table-row identity");
-                return false;
-            }
-            if (!inspectLegacyPlotTables(view) || !inspectDxfLayerMaterials(view) || !inspectAc1027DefaultLayerOutput(view)
-                || !inspectAc1024DefaultLayersOutput(view) || !inspectAc1024BoundLineLayer(view)) {
-                reportPreflightFailure(
-                    "LAYER material or source-bound default-layer output proof");
-                return false;
-            }
-            if (!inspectDxfMLineLinetypes(view)) {
-                reportPreflightFailure("MLINE LTYPE table-row identity");
-                return false;
-            }
-            if ((needsStandardNames || needsLayerControlOutput)
-                && !inspectStandardDwgTablesOutput(view)) {
-                reportPreflightFailure(
-                    "standard DWG table-name reference output proof");
-                return false;
-            }
-            if (needsDwgLayoutsOutput
-                && !inspectDwgLayoutBlockRecords(
-                    view, debug || requireResolvedOwners)) {
-                reportPreflightFailure("LAYOUT BLOCK_RECORD output proof");
-                return false;
-            }
-            if (needsLegacyLayoutOutput && !inspectLegacyLayoutBlockRecords(view)) {
-                reportPreflightFailure("legacy LAYOUT BLOCK_RECORD output proof");
-                return false;
-            }
-            if (needsRawEntityNameReferences
-                && !inspectRawEntityTableNameReferences(*cData, view)) {
-                reportPreflightFailure(
-                    "raw entity table-name reference output proof");
-                return false;
-            }
-            return true;
-        })) {
-        delete dxfW; dxfW = nullptr; return false;
+            || checks.dwgLayouts || checks.legacyLayouts || !m_dwgGeoDataGraphs.empty()
+            || usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile())
+        && !dxfW->setDxfTablesWriteInspector(
+            [this, needsStandardNames, needsRawEntityNameReferences, needsLayerControlOutput,
+             needsAerialGlobalMaterialEedOutput, checks, reportPreflightFailure](const auto& view) {
+                if (checks.layerStates && !inspectDwgLayerStateAppIdTables(view)) {
+                    return reportPreflightFailure("LayerStates APPID table dependency");
+                }
+                if (!inspectAerialDwgMLeaderStyleTables(view)) {
+                    return reportPreflightFailure("DWG MLEADERSTYLE table dependencies");
+                }
+                if (!inspectAerialDwgTableStyleTables(view)) {
+                    return reportPreflightFailure("DWG TABLESTYLE table dependencies");
+                }
+                if (needsAerialGlobalMaterialEedOutput
+                    && !inspectAc1024AerialGlobalMaterialEedTables(view)) {
+                    return reportPreflightFailure("Global MATERIAL APPID table dependency");
+                }
+                if (m_dwgLtypeControlOutputRequired
+                    && !inspectDwgLineTypeControlOutput(view)) {
+                    return reportPreflightFailure("LTYPE_CONTROL emitted table-row identity and reference closure");
+                }
+                if (!inspectDwgGeoDataTables(view)) {
+                    return reportPreflightFailure("GEODATA table-row identity");
+                }
+                if (!inspectLegacyPlotTables(view) || !inspectDxfLayerMaterials(view) || !inspectAc1027DefaultLayerOutput(view)
+                    || !inspectAc1024DefaultLayersOutput(view) || !inspectAc1024BoundLineLayer(view)) {
+                    return reportPreflightFailure("LAYER material or source-bound default-layer output proof");
+                }
+                if (!inspectDxfMLineLinetypes(view)) {
+                    return reportPreflightFailure("MLINE LTYPE table-row identity");
+                }
+                if ((needsStandardNames || needsLayerControlOutput)
+                    && !inspectStandardDwgTablesOutput(view)) {
+                    return reportPreflightFailure("standard DWG table-name reference output proof");
+                }
+                if (checks.dwgLayouts
+                    && !inspectDwgLayoutBlockRecords(
+                        view, checks.verbose)) {
+                    return reportPreflightFailure("LAYOUT BLOCK_RECORD output proof");
+                }
+                if (checks.legacyLayouts && !inspectLegacyLayoutBlockRecords(view)) {
+                    return reportPreflightFailure("legacy LAYOUT BLOCK_RECORD output proof");
+                }
+                if (needsRawEntityNameReferences
+                    && !inspectRawEntityTableNameReferences(*cData, view)) {
+                    return reportPreflightFailure("raw entity table-name reference output proof");
+                }
+                return true;
+            })) {
+        return rejectDxfWriterSetup(dxfW);
     }
-    UnderlayOutputPlan underlayPlan;
-    if (!prepareDxfExportObjectInspectors(sourceImageDictionary,debug,requireResolvedOwners,
-            needsShadeOutput,needsDwgLayoutsOutput,needsLegacyLayoutOutput,
-            needsDwgLayerStateOutput,underlayPlan,reportPreflightFailure)) return false;
+    return true;
+}
+
+bool dx_iface::prepareDxfExportInspectors(const DRW_Dictionary* sourceImageDictionary, bool debug,
+        bool requireResolvedOwners, const char*& exportStage) {
+    DxfExportInspection checks;
+    checks.debug = debug;
+    checks.verbose = debug || requireResolvedOwners;
+    // Keep the adapter's selection list intact: writeTables() must preallocate
+    // these source identities before table-record handles are minted, while
+    // the DXF writer also needs the same list to validate TABLE code 342.
+    dxfW->setResolvedTableStyleHandles(m_tableStylesToEmit);
+    dxfW->setResolvedTableStyleBaseIds(
+        std::move(m_extensionTableStyleBaseIds));
+    const auto hasRawXdataHandle = [](const dx_ifaceBlock* block) {
+        if (block == nullptr)
+            return false;
+        for (const dx_ifaceRawEntityEvent& event : block->rawEntities) {
+            for (const DRW_Variant& group : event.record.groups) {
+                if (group.code() == 1005)
+                    return true;
+            }
+        }
+        return false;
+    };
+    bool rawXdataHandleInventory = hasRawXdataHandle(cData->mBlock);
+    for (const dx_ifaceBlock* block : cData->blocks)
+        rawXdataHandleInventory = rawXdataHandleInventory
+            || hasRawXdataHandle(block);
+    const bool blockRecordInsertInventory = std::any_of(
+        cData->blockRecords.cbegin(), cData->blockRecords.cend(),
+        [](const DRW_Block_Record& record) {
+            return !record.insertHandles.empty();
+        });
+    checks.shade = m_dxfShadeConsumerEntities
+        || std::any_of(m_dxfShadeConsumers.begin(), m_dxfShadeConsumers.end(),
+            [](const auto& source) { return source.kind != DxfShadeConsumerSource::Viewport; });
+    const auto dimensionAssociationBegin =
+        cData->dwgDimensionAssociations.lower_bound(
+            {cData->importGeneration, 0u});
+    const bool needsDimensionAssociationInventory =
+        dimensionAssociationBegin != cData->dwgDimensionAssociations.end()
+        && dimensionAssociationBegin->first.first == cData->importGeneration;
+    exportStage = "dynamic-block immutable output-source capture";
+    if (!prepareDwgDynamicBlockOutputSources(
+            checks.verbose)) {
+        return rejectDxfWriterSetup(dxfW);
+    }
+    exportStage = "DXF output inspector setup";
+    dxfW->setDxfWriteRecordInventoryEnabled(
+        !m_dwgIdBufferState.outputs.empty() || !m_hatchTargets.empty() || rawXdataHandleInventory
+        || blockRecordInsertInventory || !m_acdsDxfHistoryObjects.empty()
+        || !cData->m_standardDwgObjectFrames.empty()
+        || !m_dwgLayoutOutputSources.empty()
+        || m_dwgDynamicBlockOutputPrepared
+        || m_dxfDynamicReplayPrepared
+        || m_dxfAssociativeReplayPrepared
+        || sourceImageDictionary != nullptr || !cData->imageDefinitions.empty()
+        || cData->hasNamedObjectDictionary || checks.shade || !m_dxfFullStyleState.sources.empty() || m_dxfLayerMaterialState.active
+        || !m_dxfMLineLinetypes.empty()
+        || !m_dxfAssociativeGeometrySources.empty()
+        || !m_dxfAssociativeValueSources.empty()
+        || needsDimensionAssociationInventory
+        || cData->m_verifiedStyleResourceSource != nullptr
+        || cData->dwgProxyEntityPresent
+        || !m_dwgAssociativeDimensionDependencies.empty());
+    if ((!m_dxfMLineStyles.empty() || needsDxfMLineConsumerInspection()
+         || (cData->sourceFormat == dx_source_format::DWG
+             && dx_legacy_dwg_wire::supported(cData->sourceVersion) && !cData->layouts.empty()))
+        && !dxfW->setDxfStagedOutputAuthentication(true)) {
+        return rejectDxfWriterSetup(dxfW);
+    }
+    if (m_dxfHeaderMaterialState.active && !dxfW->setDxfHeaderWriteInspector([this](const auto& view) {
+            return inspectDxfHeaderMaterial(view);
+        })) {
+        return rejectDxfWriterSetup(dxfW);
+    }
+    checks.dwgLayouts =
+        !m_dwgLayoutOutputSources.empty();
+    checks.legacyLayouts = cData->sourceFormat == dx_source_format::DWG
+        && dx_legacy_dwg_wire::supported(cData->sourceVersion)
+        && !cData->layouts.empty();
+    checks.layerStates =
+        m_dwgLayerStateOutputPrepared;
+    return prepareDxfExportTableInspectors(checks)
+        && prepareDxfExportObjectInspectors(sourceImageDictionary, checks);
+}
+
+bool dx_iface::prepareDxfExportOutputAndWrite(
+        DRW::Version v, bool binary, bool debug, bool requireResolvedOwners,
+        const char*& exportStage, bool& exportComplete,
+        DxfExportPreflightState& preflightState,
+        const DRW_Dictionary* sourceImageDictionary,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries,
+        bool appendedAcdsDataSection) {
+    const std::vector<DRW_AssociativeObject>* associativeSourceObjects =
+        nullptr;
+    if (cData->sourceFormat == dx_source_format::DWG)
+        associativeSourceObjects = &cData->dwgAssociativeObjects;
+    else if (cData->sourceFormat == dx_source_format::DXF)
+        associativeSourceObjects = &cData->associativeObjects;
+    if (!reserveDxfExportSourceHandles(associativeSourceObjects)) return false;
+    if (!prepareDxfExportHandleRemap(
+            sourceImageDictionary, associativeSourceObjects))
+        return false;
+    for (const DRW_Section& section : cData->sectionRecords) {
+        const std::uint32_t emittedHandle =
+            dxfW->remapHandle(section.handle);
+        if (emittedHandle == 0u || emittedHandle == DRW::NoHandle
+            || !dxfW->reserveHandle(emittedHandle)) {
+            return rejectDxfWriterSetup(dxfW);
+        }
+    }
+    if (!prepareDxfExportInspectors(sourceImageDictionary, debug, requireResolvedOwners, exportStage))
+        return false;
     exportStage = "named-object dictionary output closure";
     if (!prepareDxfExportRootDictionaryOutput(
             v, debug, requireResolvedOwners, preflightState,
@@ -1065,15 +855,11 @@ bool dx_iface::prepareDxfExportOutputAndWrite(
         && !dxfW->setDxfDefaultPlotStyleSourceHandles(
             m_dxfLayerMaterialState.defaultPlotDictionarySource,
             m_dxfLayerMaterialState.defaultPlotPlaceholderSource)) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
+        return rejectDxfWriterSetup(dxfW);
     }
     exportStage = "GROUP output preparation";
     if (cData->groups.size() > GroupCaptureMaxRecords) {
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
+        return rejectDxfWriterSetup(dxfW);
     }
     // GROUP members use source entity IDs even after an earlier export. The
     // scoped identity guard already used for HATCH references must also apply
@@ -1095,9 +881,7 @@ bool dx_iface::prepareDxfExportOutputAndWrite(
         success = dxfW->write(this, v, binary);
     } else {
         if (!dxfW->adoptGroupsForWrite(cData->groups)) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
+            return rejectDxfWriterSetup(dxfW);
         }
         m_standardDwgBorrowedGroups = &dxfW->groupsForWrite();
         struct GroupsRestore {
@@ -1799,26 +1583,44 @@ bool dx_iface::validateDxfMLineReferenceGraph(
     return true;
 }
 
+namespace {
+struct DxfFlagOverride {
+    bool& flag;
+    bool saved;
+    DxfFlagOverride(bool& target, bool value) : flag(target), saved(target) { flag = value; }
+    ~DxfFlagOverride() { flag = saved; }
+};
+
+// Reset each snapshot on entry and again on every exit, unwinding in reverse
+// order. Large output projections can reuse storage on entry but release it on
+// exit. Snapshot guards themselves never allocate.
+template<typename Reset>
+class DxfSnapshotScope {
+    Reset reset;
+public:
+    explicit DxfSnapshotScope(Reset action) : reset(action) { reset(false); }
+    DxfSnapshotScope(const DxfSnapshotScope&) = delete;
+    DxfSnapshotScope& operator=(const DxfSnapshotScope&) = delete;
+    ~DxfSnapshotScope() { reset(true); }
+};
+
+template<typename Container>
+void resetDxfSnapshot(Container& records, bool release) {
+    if (release)
+        Container{}.swap(records);
+    else
+        records.clear();
+}
+} // namespace
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
                           DRW::DxfTextWritePolicy targetTextPolicy,
                           dx_dxfProxyGraphicsPolicy proxyGraphicsPolicy,
                           dx_dwgReadCompletenessPolicy readCompletenessPolicy){
-    const bool previousOutputQualificationDebug =
-        m_debugDwgOutputQualification;
-    m_debugDwgOutputQualification = debug;
-    struct OutputQualificationDebugScope {
-        bool& value;
-        bool previous;
-        ~OutputQualificationDebugScope() { value = previous; }
-    } outputQualificationDebugScope{
-        m_debugDwgOutputQualification, previousOutputQualificationDebug};
+    DxfFlagOverride outputQualificationDebugScope(m_debugDwgOutputQualification, debug);
     const bool ac1027GuardStrict = readCompletenessPolicy!=dx_dwgReadCompletenessPolicy::Legacy || requireResolvedOwners;
-    const bool requireCompleteDwgRead =
-        readCompletenessPolicy == dx_dwgReadCompletenessPolicy::RequireComplete
-        || (readCompletenessPolicy == dx_dwgReadCompletenessPolicy::Legacy
-            && requireResolvedOwners);
     StrictDxfExportLease strictExportLease(fData,ac1027GuardStrict);
     m_dwgLtypeControlOutputRequired = false;
     m_dwgLtypeControlOutputInspected = false;
@@ -1846,152 +1648,85 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         }
     } exportStageDiagnostic{exportStage, exportComplete,
                             debug || requireResolvedOwners};
-    const bool previousCompleteOutputRequirement =
-        m_requireCompleteDwgOutputQualification;
-    m_requireCompleteDwgOutputQualification = false;
-    struct CompleteOutputRequirementScope {
-        bool& value;
-        bool previous;
-        ~CompleteOutputRequirementScope() { value = previous; }
-    } completeOutputRequirementScope{
-        m_requireCompleteDwgOutputQualification,
-        previousCompleteOutputRequirement};
+    DxfFlagOverride completeOutputRequirementScope(m_requireCompleteDwgOutputQualification, false);
     m_pendingOpaqueDwgOutputQualificationFrameIdentities.clear();
-    m_dwgProxyEntityClassIdToOutput.clear();
-    m_dwgProxyEntityTargets.clear();
-    m_dwgProxyEntityOutputs.clear();
-    m_dwgProxyEntityGraphPlanned = false;
-    struct DwgProxyClassOutputScope {
-        dx_iface& owner;
-        ~DwgProxyClassOutputScope() {
-            owner.m_dwgProxyEntityClassIdToOutput.clear();
-            owner.m_dwgProxyEntityTargets.clear();
-            owner.m_dwgProxyEntityOutputs.clear();
-            owner.m_dwgProxyEntityGraphPlanned = false;
-        }
-    } dwgProxyClassOutputScope{*this};
+    DxfSnapshotScope proxyClasses([this](bool) {
+        m_dwgProxyEntityClassIdToOutput.clear();
+        m_dwgProxyEntityTargets.clear();
+        m_dwgProxyEntityOutputs.clear();
+        m_dwgProxyEntityGraphPlanned = false;
+    });
     struct PendingOutputQualificationScope {
         std::set<OpaqueDwgOutputKey>& identities;
         ~PendingOutputQualificationScope() { identities.clear(); }
     } pendingOutputQualificationScope{
         m_pendingOpaqueDwgOutputQualificationFrameIdentities};
     m_dxfMLineDependencySourceLivePreflightPassed=false;
-    m_dwgIdBufferState = {};
-    struct DwgIdBufferOutputScope {
-        DwgIdBufferState& state;
-        ~DwgIdBufferOutputScope() { state = {}; }
-    } dwgIdBufferOutputScope{m_dwgIdBufferState};
-    m_dxfHeaderMaterialState={};
-    m_dxfLayerMaterialState.clear();
-    m_dxfFullStyleState.clear();m_dxfMaterialReferenceState.clear();
-    struct CommonReferenceScope {dx_iface& owner;~CommonReferenceScope(){
-        owner.m_dxfHeaderMaterialState={};
-        owner.m_dxfLayerMaterialState.clear();
-        owner.m_dxfFullStyleState.clear();owner.m_dxfMaterialReferenceState.clear();
-    }} commonReferenceScope{*this};
-    m_dxfRenderPresetSources.clear(); m_dxfRenderPresetOwner = nullptr;
-    m_dxfRenderPresetCount = 0u; m_dxfRenderPresetBytes = 0u; m_dxfRenderPresetInspected = false;
-    struct RenderPresetScope {
-        dx_iface& owner;
-        ~RenderPresetScope() {
-            decltype(owner.m_dxfRenderPresetSources){}.swap(owner.m_dxfRenderPresetSources);
-            owner.m_dxfRenderPresetOwner = nullptr; owner.m_dxfRenderPresetGeneration = 0u;
-            owner.m_dxfRenderPresetCount = 0u; owner.m_dxfRenderPresetBytes = 0u; owner.m_dxfRenderPresetInspected = false;
+    DxfSnapshotScope idBuffers([this](bool) { m_dwgIdBufferState = {}; });
+    DxfSnapshotScope commonReferences([this](bool) {
+        m_dxfHeaderMaterialState = {};
+        m_dxfLayerMaterialState.clear();
+        m_dxfFullStyleState.clear();
+        m_dxfMaterialReferenceState.clear();
+    });
+    DxfSnapshotScope renderPresets([this](bool release) {
+        resetDxfSnapshot(m_dxfRenderPresetSources, release);
+        m_dxfRenderPresetOwner = nullptr;
+        if (release) m_dxfRenderPresetGeneration = 0u;
+        m_dxfRenderPresetCount = 0u;
+        m_dxfRenderPresetBytes = 0u;
+        m_dxfRenderPresetInspected = false;
+    });
+    DxfSnapshotScope visualStyles([this](bool release) {
+        resetDxfSnapshot(m_dxfVisualStyles, release);
+        m_dxfVisualStyleOwner = nullptr;
+        m_dxfVisualStyleGeneration = 0u;
+        m_dxfVisualStyleOutputVersion = DRW::UNKNOWNV;
+        m_dxfVisualStyleOutputBinary = false;
+        m_dxfVisualStylesInspected = false;
+        m_dxfVisualStyleOutputBytes = 0u;
+    });
+    DxfSnapshotScope dictionaryVars([this](bool release) {
+        resetDxfSnapshot(m_dwgDictionaryVarOutputSources, release);
+        resetDxfSnapshot(m_dwgDictionaryVarOutputDictionaries, release);
+        m_dwgDictionaryVarOutputOwner = nullptr;
+        m_dwgDictionaryVarOutputGeneration = 0u;
+        m_dwgDictionaryVarOutputVersion = DRW::UNKNOWNV;
+        m_dwgDictionaryVarTargetVersion = DRW::UNKNOWNV;
+        m_dwgDictionaryVarOutputBinary = false;
+        m_dwgDictionaryVarsInspected = false;
+        m_dwgDictionaryVarOutputBytes = 0u;
+    });
+    DxfSnapshotScope scales([this](bool release) {
+        resetDxfSnapshot(m_dwgScaleOutputSources, release);
+        resetDxfSnapshot(m_dwgScaleOutputDictionaries, release);
+        m_dwgScaleOutputOwner = nullptr;
+        m_dwgScaleOutputGeneration = 0u;
+        m_dwgScaleOutputVersion = DRW::UNKNOWNV;
+        m_dwgScaleTargetVersion = DRW::UNKNOWNV;
+        m_dwgScaleOutputBinary = false;
+        m_dwgScalesInspected = false;
+        m_dwgScaleOutputBytes = 0u;
+    });
+    DxfSnapshotScope shadeConsumers([this](bool release) {
+        resetDxfSnapshot(m_dxfShadeConsumers, release);
+        m_dxfShadeConsumerOwner = nullptr;
+        if (release) {
+            m_dxfShadeConsumerGeneration = 0u;
+            m_dxfShadeConsumerActive = false;
         }
-    } renderPresetScope{*this};
-    m_dxfVisualStyles.clear(); m_dxfVisualStyleOwner = nullptr;
-    m_dxfVisualStyleGeneration = 0u;
-    m_dxfVisualStyleOutputVersion = DRW::UNKNOWNV;
-    m_dxfVisualStyleOutputBinary = false;
-    m_dxfVisualStylesInspected = false;
-    m_dxfVisualStyleOutputBytes = 0u;
-    struct VisualStyleScope {
-        dx_iface& owner;
-        ~VisualStyleScope() {
-            decltype(owner.m_dxfVisualStyles){}.swap(owner.m_dxfVisualStyles);
-            owner.m_dxfVisualStyleOwner = nullptr;
-            owner.m_dxfVisualStyleGeneration = 0u;
-            owner.m_dxfVisualStyleOutputVersion = DRW::UNKNOWNV;
-            owner.m_dxfVisualStyleOutputBinary = false;
-            owner.m_dxfVisualStylesInspected = false;
-            owner.m_dxfVisualStyleOutputBytes = 0u;
-        }
-    } visualStyleScope{*this};
-    m_dwgDictionaryVarOutputSources.clear();
-    m_dwgDictionaryVarOutputDictionaries.clear();
-    m_dwgDictionaryVarOutputOwner = nullptr;
-    m_dwgDictionaryVarOutputGeneration = 0u;
-    m_dwgDictionaryVarOutputVersion = DRW::UNKNOWNV;
-    m_dwgDictionaryVarTargetVersion = DRW::UNKNOWNV;
-    m_dwgDictionaryVarOutputBinary = false;
-    m_dwgDictionaryVarsInspected = false;
-    m_dwgDictionaryVarOutputBytes = 0u;
-    struct DwgDictionaryVarOutputScope {
-        dx_iface& owner;
-        ~DwgDictionaryVarOutputScope() {
-            decltype(owner.m_dwgDictionaryVarOutputSources){}.swap(
-                owner.m_dwgDictionaryVarOutputSources);
-            decltype(owner.m_dwgDictionaryVarOutputDictionaries){}.swap(
-                owner.m_dwgDictionaryVarOutputDictionaries);
-            owner.m_dwgDictionaryVarOutputOwner = nullptr;
-            owner.m_dwgDictionaryVarOutputGeneration = 0u;
-            owner.m_dwgDictionaryVarOutputVersion = DRW::UNKNOWNV;
-            owner.m_dwgDictionaryVarTargetVersion = DRW::UNKNOWNV;
-            owner.m_dwgDictionaryVarOutputBinary = false;
-            owner.m_dwgDictionaryVarsInspected = false;
-            owner.m_dwgDictionaryVarOutputBytes = 0u;
-        }
-    } dwgDictionaryVarOutputScope{*this};
-    m_dwgScaleOutputSources.clear();
-    m_dwgScaleOutputDictionaries.clear();
-    m_dwgScaleOutputOwner = nullptr;
-    m_dwgScaleOutputGeneration = 0u;
-    m_dwgScaleOutputVersion = DRW::UNKNOWNV;
-    m_dwgScaleTargetVersion = DRW::UNKNOWNV;
-    m_dwgScaleOutputBinary = false;
-    m_dwgScalesInspected = false;
-    m_dwgScaleOutputBytes = 0u;
-    struct DwgScaleOutputScope {
-        dx_iface& owner;
-        ~DwgScaleOutputScope() {
-            decltype(owner.m_dwgScaleOutputSources){}.swap(
-                owner.m_dwgScaleOutputSources);
-            decltype(owner.m_dwgScaleOutputDictionaries){}.swap(
-                owner.m_dwgScaleOutputDictionaries);
-            owner.m_dwgScaleOutputOwner = nullptr;
-            owner.m_dwgScaleOutputGeneration = 0u;
-            owner.m_dwgScaleOutputVersion = DRW::UNKNOWNV;
-            owner.m_dwgScaleTargetVersion = DRW::UNKNOWNV;
-            owner.m_dwgScaleOutputBinary = false;
-            owner.m_dwgScalesInspected = false;
-            owner.m_dwgScaleOutputBytes = 0u;
-        }
-    } dwgScaleOutputScope{*this};
-    m_dxfShadeConsumers.clear(); m_dxfShadeConsumerOwner = nullptr;
-    m_dxfShadeConsumerBytes = 0u; m_dxfShadeConsumerSections = 0u; m_dxfShadeConsumerEntities = false;
-    struct ShadeConsumerScope {
-        dx_iface& owner;
-        ~ShadeConsumerScope() {
-            std::vector<DxfShadeConsumerSource>().swap(owner.m_dxfShadeConsumers);
-            owner.m_dxfShadeConsumerOwner = nullptr; owner.m_dxfShadeConsumerGeneration = 0u;
-            owner.m_dxfShadeConsumerBytes = 0u; owner.m_dxfShadeConsumerSections = 0u;
-            owner.m_dxfShadeConsumerActive = false;
-            owner.m_dxfShadeConsumerEntities = false;
-        }
-    } shadeConsumerScope{*this};
-    m_xrecordWriteSources.clear(); m_xrecordWriteSourceHandles.clear(); m_xrecordWriteSourceOwner = nullptr; m_xrecordWriteSourceBytes = 0u;
-    m_xrecordWriteDictionaries.clear(); m_xrecordWriteDictionaryHandles.clear();
-    struct XrecordSourceScope {
-        dx_iface& owner;
-        ~XrecordSourceScope() {
-            std::vector<DRW_XRecord>().swap(owner.m_xrecordWriteSources);
-            std::vector<std::uint32_t>().swap(owner.m_xrecordWriteSourceHandles);
-            std::vector<DRW_Dictionary>().swap(owner.m_xrecordWriteDictionaries);
-            std::vector<std::uint32_t>().swap(owner.m_xrecordWriteDictionaryHandles);
-            owner.m_xrecordWriteSourceOwner = nullptr;
-            owner.m_xrecordWriteSourceBytes = 0u;
-        }
-    } xrecordSourceScope{*this};
+        m_dxfShadeConsumerBytes = 0u;
+        m_dxfShadeConsumerSections = 0u;
+        m_dxfShadeConsumerEntities = false;
+    });
+    DxfSnapshotScope xrecords([this](bool release) {
+        resetDxfSnapshot(m_xrecordWriteSources, release);
+        resetDxfSnapshot(m_xrecordWriteSourceHandles, release);
+        resetDxfSnapshot(m_xrecordWriteDictionaries, release);
+        resetDxfSnapshot(m_xrecordWriteDictionaryHandles, release);
+        m_xrecordWriteSourceOwner = nullptr;
+        m_xrecordWriteSourceBytes = 0u;
+    });
     resetStandardDwgOutputProofs();
     struct OutputProofScope {
         dx_iface& owner;
@@ -2000,26 +1735,27 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         }
     } outputProofScope{*this};
     m_standardDwgBorrowedGroups = nullptr;
-    m_dwgViewportProjections.clear();
-    m_dwgViewportXrecordOutputProofs.clear();
-    m_dwgViewportXrecordsInspected = false;
-    struct ViewportProjectionScope {
-        decltype(m_dwgViewportProjections)& projections;
-        decltype(m_dwgViewportXrecordOutputProofs)& xrecordProofs;
-        bool& xrecordsInspected;
-        ~ViewportProjectionScope() {
-            projections.clear();
-            xrecordProofs.clear();
-            xrecordsInspected = false;
-        }
-    } viewportProjectionScope{m_dwgViewportProjections,
-        m_dwgViewportXrecordOutputProofs, m_dwgViewportXrecordsInspected};
-    m_mlineStyleNamesToWrite.clear();
-    struct MLineStyleNameScope {
-        decltype(m_mlineStyleNamesToWrite)& names;
-        ~MLineStyleNameScope() { names.clear(); }
-    } mlineStyleNameScope{m_mlineStyleNamesToWrite};
+    DxfSnapshotScope viewportProjections([this](bool) {
+        m_dwgViewportProjections.clear();
+        m_dwgViewportXrecordOutputProofs.clear();
+        m_dwgViewportXrecordsInspected = false;
+    });
+    DxfSnapshotScope mlineNames([this](bool) { m_mlineStyleNamesToWrite.clear(); });
     resetDxfExportStyleAndSortState();
+    return runDxfExport(file, v, binary, fData, debug, requireResolvedOwners, sourceTextPolicy,
+        targetTextPolicy, proxyGraphicsPolicy, readCompletenessPolicy, ac1027GuardStrict,
+        exportStage, exportComplete);
+}
+
+bool dx_iface::runDxfExport(const std::string& file, DRW::Version v, bool binary, dx_data* fData,
+        bool debug, bool requireResolvedOwners, dx_dxfSourceTextPolicy sourceTextPolicy,
+        DRW::DxfTextWritePolicy targetTextPolicy, dx_dxfProxyGraphicsPolicy proxyGraphicsPolicy,
+        dx_dwgReadCompletenessPolicy readCompletenessPolicy, bool ac1027GuardStrict,
+        const char*& exportStage, bool& exportComplete) {
+    const bool requireCompleteDwgRead =
+        readCompletenessPolicy == dx_dwgReadCompletenessPolicy::RequireComplete
+        || (readCompletenessPolicy == dx_dwgReadCompletenessPolicy::Legacy
+            && requireResolvedOwners);
     if (sourceTextPolicy == dx_dxfSourceTextPolicy::RequireValidSource) {
         m_sourceTextAdmission = fData == nullptr
             ? dx_dxfSourceTextAdmission{dx_dxfSourceTextStatus::EvidenceUnavailable, 0}
@@ -2038,28 +1774,15 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             return false;
         }
     }
-    m_hatchSourceHandles.clear();
-    m_hatchTargets.clear();
-    m_hatchOwnerAliases.clear();
-    m_hatchOwnerBlocks.clear();
-    m_hatchOwnerContext.clear();
-    m_hatchPlanningFailed = false;
-    m_preserveGraphSourceIdentities = false;
-    struct HatchPlanScope {
-        std::vector<std::uint32_t>& handles;
-        std::unordered_map<std::uint32_t, HatchPublication>& targets;
-        std::unordered_map<std::uint32_t, std::string>& aliases;
-        std::unordered_map<std::string, bool>& blocks;
-        std::string& context;
-        bool& failed;
-        bool& preserveIdentities;
-        ~HatchPlanScope() {
-            handles.clear(); targets.clear(); aliases.clear(); blocks.clear();
-            context.clear(); failed = false; preserveIdentities = false;
-        }
-    } hatchPlanScope{m_hatchSourceHandles, m_hatchTargets, m_hatchOwnerAliases,
-                     m_hatchOwnerBlocks, m_hatchOwnerContext, m_hatchPlanningFailed,
-                     m_preserveGraphSourceIdentities};
+    DxfSnapshotScope hatchPlan([this](bool) {
+        m_hatchSourceHandles.clear();
+        m_hatchTargets.clear();
+        m_hatchOwnerAliases.clear();
+        m_hatchOwnerBlocks.clear();
+        m_hatchOwnerContext.clear();
+        m_hatchPlanningFailed = false;
+        m_preserveGraphSourceIdentities = false;
+    });
     cData = fData;
     m_ac1024BoundLineRequired = fData && v==DRW::AC1024 && ac1027GuardStrict
         && fData->m_ac1024LineLayerReadToken
@@ -2068,50 +1791,27 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     m_ac1024BoundLineLayerInspected = false;
     m_ac1024BoundLineEntitiesInspected = false;
     m_ac1024BoundLineEmitted = m_ac1024BoundLayerEmitted = 0u;
-    m_dwgDynamicBlockOutputSources.clear();
-    m_dwgDynamicAssociativeDependencies.clear();
-    m_dwgDynamicAssociativeGroups.clear();
-    m_dwgDynamicAssociativeOutputProofs.clear();
-    m_dwgDynamicBlockSourceFrameSnapshots.clear();
-    m_dwgDynamicBlockEntityOutputSources.clear();
-    m_dwgDynamicBlockOutputDictionaries.clear();
-    m_dwgDynamicBlockOutputBlocks.clear();
-    m_dwgDynamicBlockOutputOwners.clear();
-    m_dwgDynamicBlockOutputSourceOwner = nullptr;
-    m_dwgDynamicBlockOutputGeneration = 0u;
-    m_dwgDynamicBlockOutputDictionary = 0u;
-    m_dwgDynamicBlockOutputBlock = 0u;
-    m_dwgDynamicBlockOutputPrepared = false;
-    m_dwgDynamicBlockOutputInspected = false;
-    struct DwgDynamicBlockOutputScope {
-        dx_iface& owner;
-        ~DwgDynamicBlockOutputScope() {
-            owner.m_dwgDynamicBlockOutputSources.clear();
-            owner.m_dwgDynamicAssociativeDependencies.clear();
-            owner.m_dwgDynamicAssociativeGroups.clear();
-            owner.m_dwgDynamicAssociativeOutputProofs.clear();
-            owner.m_dwgDynamicBlockSourceFrameSnapshots.clear();
-            owner.m_dwgDynamicBlockEntityOutputSources.clear();
-            owner.m_dwgDynamicBlockOutputDictionaries.clear();
-            owner.m_dwgDynamicBlockOutputBlocks.clear();
-            owner.m_dwgDynamicBlockOutputOwners.clear();
-            owner.m_dwgDynamicBlockOutputSourceOwner = nullptr;
-            owner.m_dwgDynamicBlockOutputGeneration = 0u;
-            owner.m_dwgDynamicBlockOutputDictionary = 0u;
-            owner.m_dwgDynamicBlockOutputBlock = 0u;
-            owner.m_dwgDynamicBlockOutputPrepared = false;
-            owner.m_dwgDynamicBlockOutputInspected = false;
-        }
-    } dwgDynamicBlockOutputScope{*this};
+    DxfSnapshotScope dynamicBlocks([this](bool) {
+        m_dwgDynamicBlockOutputSources.clear();
+        m_dwgDynamicAssociativeDependencies.clear();
+        m_dwgDynamicAssociativeGroups.clear();
+        m_dwgDynamicAssociativeOutputProofs.clear();
+        m_dwgDynamicBlockSourceFrameSnapshots.clear();
+        m_dwgDynamicBlockEntityOutputSources.clear();
+        m_dwgDynamicBlockOutputDictionaries.clear();
+        m_dwgDynamicBlockOutputBlocks.clear();
+        m_dwgDynamicBlockOutputOwners.clear();
+        m_dwgDynamicBlockOutputSourceOwner = nullptr;
+        m_dwgDynamicBlockOutputGeneration = 0u;
+        m_dwgDynamicBlockOutputDictionary = 0u;
+        m_dwgDynamicBlockOutputBlock = 0u;
+        m_dwgDynamicBlockOutputPrepared = false;
+        m_dwgDynamicBlockOutputInspected = false;
+    });
     std::map<std::uint32_t,std::uint32_t> selectedBlockRecordXdicts;
     std::vector<std::pair<std::string, std::uint32_t>> backgroundRootEntries;
     resetDxfExportGraphPreparationState();
-    const auto reportPreflightFailure = [debug, requireResolvedOwners](
-            const std::string& stage) {
-        if (debug || requireResolvedOwners) {
-            std::cerr << "DXF export preflight failed: " << stage << '\n';
-        }
-    };
+    const DxfPreflightFailure reportPreflightFailure{debug || requireResolvedOwners};
     DxfExportPreflightState preflightState;
     if (!prepareDxfExportPreflight(
             cData, v, binary, debug, requireResolvedOwners,
@@ -2121,10 +1821,8 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     std::string backgroundSunPairingFailure;
     if (!validateBackgroundSunCarrierPairs(
             *cData, backgroundSunPairingFailure)) {
-        reportPreflightFailure(
-            "Background/SUN typed/raw carrier pairing: "
+        return reportPreflightFailure("Background/SUN typed/raw carrier pairing: "
             + backgroundSunPairingFailure);
-        return false;
     }
     std::string sunGraphFailure;
     std::vector<std::uint32_t> sunDictionaryHandles;
@@ -2141,29 +1839,23 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         && !validateDxfMLineReferenceGraph(debug, requireResolvedOwners))
         return false;
     if (!prepareDxfMLineConsumers(v,binary)) {
-        reportPreflightFailure("MLINE original redundant-name/reference binding");
-        return false;
+        return reportPreflightFailure("MLINE original redundant-name/reference binding");
     }
-    for (const std::uint32_t handle : m_tableStyleDictionaryHandles) {
-        if (std::find(m_extensionDictionaryHandles.begin(),
-                      m_extensionDictionaryHandles.end(), handle)
-            == m_extensionDictionaryHandles.end())
-            m_extensionDictionaryHandles.push_back(handle);
-    }
-    for (const std::uint32_t handle : m_tableStylesToEmit) {
-        if (std::find(m_extensionTableStyleHandles.begin(),
-                      m_extensionTableStyleHandles.end(), handle)
-            == m_extensionTableStyleHandles.end())
-            m_extensionTableStyleHandles.push_back(handle);
-    }
+    const auto includeMissing = [](auto& selected, const auto& required) {
+        for (const auto handle : required) {
+            if (std::find(selected.begin(), selected.end(), handle) == selected.end())
+                selected.push_back(handle);
+        }
+    };
+    includeMissing(m_extensionDictionaryHandles, m_tableStyleDictionaryHandles);
+    includeMissing(m_extensionTableStyleHandles, m_tableStylesToEmit);
     if (preflightState.includeNamedObjectRoot) {
         const char* visualStyleFailure = nullptr;
         if (!validateVisualStyleReferences(*cData, v,
                                            &visualStyleFailure)) {
-            reportPreflightFailure(visualStyleFailure != nullptr
+            return reportPreflightFailure(visualStyleFailure != nullptr
                                        ? visualStyleFailure
                                        : "VISUALSTYLE reference closure");
-            return false;
         }
     }
     const DRW_Dictionary* sourceImageDictionary = nullptr;
