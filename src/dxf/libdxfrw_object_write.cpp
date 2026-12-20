@@ -38,6 +38,37 @@ bool dxfRW::commitDxfObjectRecord(DxfWriterRecordScope& record,
     return true;
 }
 
+// The state checkpoint precedes handle reservation. Only then can the byte
+// scope start, so an aborted record discards bytes before restoring handles.
+template<class Body>
+bool dxfRW::RecordStateScope::writeObject(dxfRW& output, DRW_TableEntry& entry,
+                                          const char* name, ObjectOrder order, Body body) {
+    const std::uint32_t source = entry.handle;
+    std::uint32_t emitted = source == 0u ? 0u : output.remapObjectHandle(source);
+    if (!drw_detail::validDxfObjectHandle(source, emitted))
+        return output.failDxfWrite();
+    RecordStateScope state(output, &entry);
+    if (!output.reserveDxfObjectRecordHandle(source, emitted))
+        return false;
+    DxfWriterRecordScope record(*output.writer);
+    output.writer->writeString(0, name);
+    output.writer->writeString(5, output.toHexStr(emitted));
+
+    if (order != ObjectOrder::AppDataFirst) {
+        output.writeObjectOwner(static_cast<std::uint32_t>(entry.parentHandle));
+        if (order == ObjectOrder::CheckedOwnerFirst && output.m_writeError)
+            return false;
+    }
+    if (!output.writeTableEntryAppData(entry))
+        return false;
+    if (order == ObjectOrder::AppDataFirst)
+        output.writeObjectOwner(static_cast<std::uint32_t>(entry.parentHandle));
+    body();
+    if (!entry.extData.empty() && !output.writeExtData(entry.extData))
+        return false;
+    return output.commitDxfObjectRecord(record, state, source, emitted);
+}
+
 namespace {
 class LightListResolverScope final {
 public:
@@ -943,26 +974,12 @@ bool dxfRW::writeWipeoutVariables(DRW_WipeoutVariables *ent) {
     if (ent == nullptr || writer == nullptr || ent->m_classVersion != 0
         || ent->m_displayFrame > 1u || !preflightTableEntry(ent))
         return false;
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "WIPEOUTVARIABLES");
-    writer->writeString(5, toHexStr(emittedHandle));
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    writer->writeString(100, "AcDbWipeoutVariables");
-    writer->writeInt32(90, ent->m_classVersion);
-    writer->writeInt16(70, ent->m_displayFrame);
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, "WIPEOUTVARIABLES",
+        RecordStateScope::ObjectOrder::AppDataFirst, [&]() {
+        writer->writeString(100, "AcDbWipeoutVariables");
+        writer->writeInt32(90, ent->m_classVersion);
+        writer->writeInt16(70, ent->m_displayFrame);
+    });
 }
 
 bool dxfRW::writeMaterial(DRW_Material *ent) {
@@ -1040,97 +1057,75 @@ bool dxfRW::writeBackground(DRW_Background *ent, const char *recordName) {
         if (emittedSunHandle == 0 || emittedSunHandle == DRW::NoHandle)
             return failDxfWrite();
     }
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, recordName);
-    writer->writeString(5, toHexStr(emittedHandle));
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    switch (ent->m_kind) {
-    case DRW_Background::Gradient:
-        writer->writeString(100, "AcDbGradientBackground");
-        break;
-    case DRW_Background::GroundPlane:
-        writer->writeString(100, "AcDbGroundPlaneBackground");
-        break;
-    case DRW_Background::Image:
-        writer->writeString(100, "AcDbImageBackground");
-        break;
-    case DRW_Background::Ibl:
-        writer->writeString(100, "AcDbIBLBackground");
-        break;
-    case DRW_Background::Skylight:
-        writer->writeString(100, "AcDbSkyBackground");
-        break;
-    case DRW_Background::Solid:
-    default:
-        writer->writeString(100, "AcDbSolidBackground");
-        break;
-    }
-    writer->writeInt32(90, ent->m_classVersion);
-    switch (ent->m_kind) {
-    case DRW_Background::Solid:
-        writer->writeInt32(90, ent->m_solidColor);
-        break;
-    case DRW_Background::Gradient:
-        writer->writeInt32(90, ent->m_colorTop);
-        writer->writeInt32(91, ent->m_colorMiddle);
-        writer->writeInt32(92, ent->m_colorBottom);
-        writer->writeDouble(140, ent->m_horizon);
-        writer->writeDouble(141, ent->m_height);
-        writer->writeDouble(142, ent->m_rotation);
-        break;
-    case DRW_Background::GroundPlane:
-        writer->writeInt32(90, ent->m_colorSkyZenith);
-        writer->writeInt32(91, ent->m_colorSkyHorizon);
-        writer->writeInt32(92, ent->m_colorUndergroundHorizon);
-        writer->writeInt32(93, ent->m_colorUndergroundAzimuth);
-        writer->writeInt32(94, ent->m_colorNear);
-        writer->writeInt32(95, ent->m_colorFar);
-        break;
-    case DRW_Background::Image:
-        writer->writeUtf8String(300, ent->m_fileName);
-        writer->writeBool(290, ent->m_fitToScreen);
-        writer->writeBool(291, ent->m_maintainAspect);
-        writer->writeBool(292, ent->m_useTiling);
-        writer->writeDouble(140, ent->m_offset.x);
-        writer->writeDouble(141, ent->m_offset.y);
-        writer->writeDouble(142, ent->m_scale.x);
-        writer->writeDouble(143, ent->m_scale.y);
-        break;
-    case DRW_Background::Ibl:
-        writer->writeBool(290, ent->m_enabled);
-        writer->writeUtf8String(1, ent->m_iblName);
-        writer->writeDouble(40, ent->m_rotation);
-        writer->writeBool(290, ent->m_displayImage);
-        if (ent->m_secondaryBackgroundHandle != 0)
-            writer->writeString(340, toHexStr(
-                static_cast<int>(emittedSecondaryBackground)));
-        break;
-    case DRW_Background::Skylight:
-        if (ent->m_sunHandle != 0)
-            writer->writeString(340, toHexStr(emittedSunHandle));
-        break;
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    if (!preflightDxfWrite()
-        || (sourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
-        || !record.commit()) {
-        m_writeError = true;
-        return false;
-    }
-    state.commit();
-    return true;
+    return RecordStateScope::writeObject(*this, *ent, recordName,
+        RecordStateScope::ObjectOrder::AppDataFirst, [&]() {
+        switch (ent->m_kind) {
+        case DRW_Background::Gradient:
+            writer->writeString(100, "AcDbGradientBackground");
+            break;
+        case DRW_Background::GroundPlane:
+            writer->writeString(100, "AcDbGroundPlaneBackground");
+            break;
+        case DRW_Background::Image:
+            writer->writeString(100, "AcDbImageBackground");
+            break;
+        case DRW_Background::Ibl:
+            writer->writeString(100, "AcDbIBLBackground");
+            break;
+        case DRW_Background::Skylight:
+            writer->writeString(100, "AcDbSkyBackground");
+            break;
+        case DRW_Background::Solid:
+        default:
+            writer->writeString(100, "AcDbSolidBackground");
+            break;
+        }
+        writer->writeInt32(90, ent->m_classVersion);
+        switch (ent->m_kind) {
+        case DRW_Background::Solid:
+            writer->writeInt32(90, ent->m_solidColor);
+            break;
+        case DRW_Background::Gradient:
+            writer->writeInt32(90, ent->m_colorTop);
+            writer->writeInt32(91, ent->m_colorMiddle);
+            writer->writeInt32(92, ent->m_colorBottom);
+            writer->writeDouble(140, ent->m_horizon);
+            writer->writeDouble(141, ent->m_height);
+            writer->writeDouble(142, ent->m_rotation);
+            break;
+        case DRW_Background::GroundPlane:
+            writer->writeInt32(90, ent->m_colorSkyZenith);
+            writer->writeInt32(91, ent->m_colorSkyHorizon);
+            writer->writeInt32(92, ent->m_colorUndergroundHorizon);
+            writer->writeInt32(93, ent->m_colorUndergroundAzimuth);
+            writer->writeInt32(94, ent->m_colorNear);
+            writer->writeInt32(95, ent->m_colorFar);
+            break;
+        case DRW_Background::Image:
+            writer->writeUtf8String(300, ent->m_fileName);
+            writer->writeBool(290, ent->m_fitToScreen);
+            writer->writeBool(291, ent->m_maintainAspect);
+            writer->writeBool(292, ent->m_useTiling);
+            writer->writeDouble(140, ent->m_offset.x);
+            writer->writeDouble(141, ent->m_offset.y);
+            writer->writeDouble(142, ent->m_scale.x);
+            writer->writeDouble(143, ent->m_scale.y);
+            break;
+        case DRW_Background::Ibl:
+            writer->writeBool(290, ent->m_enabled);
+            writer->writeUtf8String(1, ent->m_iblName);
+            writer->writeDouble(40, ent->m_rotation);
+            writer->writeBool(290, ent->m_displayImage);
+            if (ent->m_secondaryBackgroundHandle != 0)
+                writer->writeString(340, toHexStr(
+                    static_cast<int>(emittedSecondaryBackground)));
+            break;
+        case DRW_Background::Skylight:
+            if (ent->m_sunHandle != 0)
+                writer->writeString(340, toHexStr(emittedSunHandle));
+            break;
+        }
+    });
 }
 
 bool dxfRW::writeLightList(DRW_LightList *ent) {
@@ -1391,65 +1386,49 @@ bool dxfRW::writeSunStudy(DRW_SunStudy *ent) {
         || !isResolvedOptional(ent->m_visualStyleHandle, visualStyleHandle)
         || !isResolvedOptional(ent->m_textStyleHandle, textStyleHandle))
         return failDxfWrite();
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "SUNSTUDY");
-    writer->writeString(5, toHexStr(emittedHandle));
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    if (m_writeError)
-        return false;
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writer->writeString(100, "AcDbSunStudy");
-    writer->writeInt32(90, ent->m_classVersion);
-    writer->writeUtf8String(1, ent->m_setupName);
-    writer->writeUtf8String(2, ent->m_description);
-    writer->writeInt16(70, ent->m_outputType);
-    if (ent->m_outputType == 0) {
-        writer->writeBool(290, ent->m_useSubset);
-        writer->writeUtf8String(3, ent->m_sheetSetName);
-        writer->writeUtf8String(4, ent->m_sheetSubsetName);
-    }
-    writer->writeBool(291, ent->m_selectDatesFromCalendar);
-    writer->writeInt32(91, static_cast<std::int32_t>(ent->m_dates.size()));
-    for (const DRW_SunStudyDate& date : ent->m_dates) {
-        writer->writeInt32(90, date.m_julianDay);
-        writer->writeInt32(90, date.m_milliseconds / 1000);
-    }
-    writer->writeBool(292, ent->m_selectRangeOfDates);
-    if (ent->m_selectRangeOfDates) {
-        writer->writeInt32(93, ent->m_startTime);
-        writer->writeInt32(94, ent->m_endTime);
-        writer->writeInt32(95, ent->m_interval);
-    }
-    writer->writeInt16(73, static_cast<std::int16_t>(ent->m_hours.size()));
-    for (bool hour : ent->m_hours)
-        writer->writeBool(290, hour);
-    writer->writeInt16(74, ent->m_shadePlotType);
-    writer->writeInt16(75, ent->m_viewportCount);
-    writer->writeInt16(76, ent->m_rowCount);
-    writer->writeInt16(77, ent->m_columnCount);
-    writer->writeDouble(40, ent->m_spacing);
-    writer->writeBool(293, ent->m_lockViewports);
-    writer->writeBool(294, ent->m_labelViewports);
-    if (ent->m_pageSetupWizardHandle != 0)
-        writer->writeString(340, toHexStr(pageSetupWizardHandle));
-    if (ent->m_viewHandle != 0)
-        writer->writeString(341, toHexStr(viewHandle));
-    if (ent->m_visualStyleHandle != 0)
-        writer->writeString(342, toHexStr(visualStyleHandle));
-    if (ent->m_textStyleHandle != 0)
-        writer->writeString(343, toHexStr(textStyleHandle));
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, "SUNSTUDY",
+        RecordStateScope::ObjectOrder::CheckedOwnerFirst, [&]() {
+        writer->writeString(100, "AcDbSunStudy");
+        writer->writeInt32(90, ent->m_classVersion);
+        writer->writeUtf8String(1, ent->m_setupName);
+        writer->writeUtf8String(2, ent->m_description);
+        writer->writeInt16(70, ent->m_outputType);
+        if (ent->m_outputType == 0) {
+            writer->writeBool(290, ent->m_useSubset);
+            writer->writeUtf8String(3, ent->m_sheetSetName);
+            writer->writeUtf8String(4, ent->m_sheetSubsetName);
+        }
+        writer->writeBool(291, ent->m_selectDatesFromCalendar);
+        writer->writeInt32(91, static_cast<std::int32_t>(ent->m_dates.size()));
+        for (const DRW_SunStudyDate& date : ent->m_dates) {
+            writer->writeInt32(90, date.m_julianDay);
+            writer->writeInt32(90, date.m_milliseconds / 1000);
+        }
+        writer->writeBool(292, ent->m_selectRangeOfDates);
+        if (ent->m_selectRangeOfDates) {
+            writer->writeInt32(93, ent->m_startTime);
+            writer->writeInt32(94, ent->m_endTime);
+            writer->writeInt32(95, ent->m_interval);
+        }
+        writer->writeInt16(73, static_cast<std::int16_t>(ent->m_hours.size()));
+        for (bool hour : ent->m_hours)
+            writer->writeBool(290, hour);
+        writer->writeInt16(74, ent->m_shadePlotType);
+        writer->writeInt16(75, ent->m_viewportCount);
+        writer->writeInt16(76, ent->m_rowCount);
+        writer->writeInt16(77, ent->m_columnCount);
+        writer->writeDouble(40, ent->m_spacing);
+        writer->writeBool(293, ent->m_lockViewports);
+        writer->writeBool(294, ent->m_labelViewports);
+        if (ent->m_pageSetupWizardHandle != 0)
+            writer->writeString(340, toHexStr(pageSetupWizardHandle));
+        if (ent->m_viewHandle != 0)
+            writer->writeString(341, toHexStr(viewHandle));
+        if (ent->m_visualStyleHandle != 0)
+            writer->writeString(342, toHexStr(visualStyleHandle));
+        if (ent->m_textStyleHandle != 0)
+            writer->writeString(343, toHexStr(textStyleHandle));
+    });
 }
 
 bool dxfRW::writeMotionPath(DRW_MotionPath *ent) {
@@ -1477,33 +1456,17 @@ bool dxfRW::writeMotionPath(DRW_MotionPath *ent) {
         || !isResolvedOptional(ent->m_targetPathHandle, targetPathHandle)
         || !isResolvedOptional(ent->m_viewTableHandle, viewTableHandle))
         return failDxfWrite();
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "MOTIONPATH");
-    writer->writeString(5, toHexStr(emittedHandle));
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    if (m_writeError)
-        return false;
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writer->writeString(100, "AcDbMotionPath");
-    writer->writeInt32(90, ent->m_classVersion);
-    writer->writeString(340, toHexStr(cameraPathHandle));
-    writer->writeString(340, toHexStr(targetPathHandle));
-    writer->writeString(340, toHexStr(viewTableHandle));
-    writer->writeInt32(90, ent->m_frames);
-    writer->writeInt32(90, ent->m_frameRate);
-    writer->writeBool(290, ent->m_cornerDeceleration);
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, "MOTIONPATH",
+        RecordStateScope::ObjectOrder::CheckedOwnerFirst, [&]() {
+        writer->writeString(100, "AcDbMotionPath");
+        writer->writeInt32(90, ent->m_classVersion);
+        writer->writeString(340, toHexStr(cameraPathHandle));
+        writer->writeString(340, toHexStr(targetPathHandle));
+        writer->writeString(340, toHexStr(viewTableHandle));
+        writer->writeInt32(90, ent->m_frames);
+        writer->writeInt32(90, ent->m_frameRate);
+        writer->writeBool(290, ent->m_cornerDeceleration);
+    });
 }
 
 bool dxfRW::writeCurvePath(DRW_CurvePath *ent) {
@@ -1517,77 +1480,32 @@ bool dxfRW::writeCurvePath(DRW_CurvePath *ent) {
         && (ent->m_entityHandle == DRW::NoHandle
             || entityHandle == 0u || entityHandle == DRW::NoHandle))
         return failDxfWrite();
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "ACDBCURVEPATH");
-    writer->writeString(5, toHexStr(emittedHandle));
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    if (m_writeError)
-        return false;
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writer->writeString(100, "AcDbCurvePath");
-    writer->writeInt32(90, ent->m_classVersion);
-    writer->writeString(340, toHexStr(entityHandle));
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, "ACDBCURVEPATH",
+        RecordStateScope::ObjectOrder::CheckedOwnerFirst, [&]() {
+        writer->writeString(100, "AcDbCurvePath");
+        writer->writeInt32(90, ent->m_classVersion);
+        writer->writeString(340, toHexStr(entityHandle));
+    });
 }
 
 bool dxfRW::writePointPath(DRW_PointPath *ent) {
     if (!preflightTableEntry(ent) || writer == nullptr)
         return false;
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "ACDBPOINTPATH");
-    writer->writeString(5, toHexStr(emittedHandle));
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writer->writeString(100, "AcDbPointPath");
-    writer->writeInt32(90, ent->m_classVersion);
-    writer->writeDouble(10, ent->m_point.x);
-    writer->writeDouble(20, ent->m_point.y);
-    writer->writeDouble(30, ent->m_point.z);
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, "ACDBPOINTPATH",
+        RecordStateScope::ObjectOrder::OwnerFirst, [&]() {
+        writer->writeString(100, "AcDbPointPath");
+        writer->writeInt32(90, ent->m_classVersion);
+        writer->writeDouble(10, ent->m_point.x);
+        writer->writeDouble(20, ent->m_point.y);
+        writer->writeDouble(30, ent->m_point.z);
+    });
 }
 
 bool dxfRW::writeObjectPtr(DRW_ObjectPtr *ent) {
     if (!preflightTableEntry(ent) || writer == nullptr)
         return false;
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, "OBJECT_PTR");
-    writer->writeString(5, toHexStr(emittedHandle));
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, "OBJECT_PTR",
+        RecordStateScope::ObjectOrder::AppDataFirst, []() {});
 }
 
 bool dxfRW::writePartialViewingIndex(DRW_PartialViewingIndex *ent) {
@@ -1705,68 +1623,54 @@ bool dxfRW::writeRenderSettings(DRW_RenderSettings *ent,
         return false;
     if (recordName == nullptr || *recordName == '\0')
         return failDxfWrite();
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, recordName);
-    writer->writeString(5, toHexStr(emittedHandle));
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    const bool globalWitness = version == DRW::AC1024
-        && dxfRenderSettings::isAc1024GlobalWitness(*ent)
-        && (dxfKeywordEquals(recordName, "RENDERGLOBAL")
-            || dxfKeywordEquals(recordName, "ACDBRENDERGLOBAL"));
-    if (globalWitness) {
-        dxfRenderSettings::writeAc1024GlobalWitness(*writer, *ent);
-    } else if (preset || base) {
-        dxfRenderSettings::writePresetBody(*writer, *ent, profile);
-    } else {
-        switch (ent->m_kind) {
-        case DRW_RenderSettings::Global:
-            writer->writeString(100, "AcDbRenderGlobal"); break;
-        case DRW_RenderSettings::Environment:
-            writer->writeString(100, "AcDbRenderEnvironment"); break;
-        case DRW_RenderSettings::Entry:
-            writer->writeString(100, "AcDbRenderEntry"); break;
-        case DRW_RenderSettings::RapidRT:
-            writer->writeString(100, "AcDbRapidRTRenderSettings"); break;
-        case DRW_RenderSettings::MentalRay:
-            writer->writeString(100, "AcDbMentalRayRenderSettings"); break;
-        case DRW_RenderSettings::Settings:
-        default:
-            writer->writeString(100, "AcDbRenderSettings"); break;
-        }
-        const bool hasVectors = !ent->m_longs.empty()
-            || !ent->m_strings.empty() || !ent->m_bools.empty()
-            || !ent->m_shorts.empty() || !ent->m_bytes.empty()
-            || !ent->m_doubles.empty();
-        if (hasVectors) {
-            for (std::int32_t value : ent->m_longs)
-                writer->writeInt32(90, value);
-            for (const UTF8STRING &value : ent->m_strings)
-                writer->writeUtf8String(1, value);
-            for (bool value : ent->m_bools) writer->writeBool(290, value);
-            for (std::int32_t value : ent->m_shorts)
-                writer->writeInt16(70, value);
-            for (std::int32_t value : ent->m_bytes)
-                writer->writeInt16(280, value);
-            for (double value : ent->m_doubles)
-                writer->writeDouble(40, value);
+    return RecordStateScope::writeObject(*this, *ent, recordName,
+        RecordStateScope::ObjectOrder::AppDataFirst, [&]() {
+        const bool globalWitness = version == DRW::AC1024
+            && dxfRenderSettings::isAc1024GlobalWitness(*ent)
+            && (dxfKeywordEquals(recordName, "RENDERGLOBAL")
+                || dxfKeywordEquals(recordName, "ACDBRENDERGLOBAL"));
+        if (globalWitness) {
+            dxfRenderSettings::writeAc1024GlobalWitness(*writer, *ent);
+        } else if (preset || base) {
+            dxfRenderSettings::writePresetBody(*writer, *ent, profile);
         } else {
-            writer->writeInt32(90, ent->m_classVersion);
-            writer->writeUtf8String(1, ent->m_name);
+            switch (ent->m_kind) {
+            case DRW_RenderSettings::Global:
+                writer->writeString(100, "AcDbRenderGlobal"); break;
+            case DRW_RenderSettings::Environment:
+                writer->writeString(100, "AcDbRenderEnvironment"); break;
+            case DRW_RenderSettings::Entry:
+                writer->writeString(100, "AcDbRenderEntry"); break;
+            case DRW_RenderSettings::RapidRT:
+                writer->writeString(100, "AcDbRapidRTRenderSettings"); break;
+            case DRW_RenderSettings::MentalRay:
+                writer->writeString(100, "AcDbMentalRayRenderSettings"); break;
+            case DRW_RenderSettings::Settings:
+            default:
+                writer->writeString(100, "AcDbRenderSettings"); break;
+            }
+            const bool hasVectors = !ent->m_longs.empty()
+                || !ent->m_strings.empty() || !ent->m_bools.empty()
+                || !ent->m_shorts.empty() || !ent->m_bytes.empty()
+                || !ent->m_doubles.empty();
+            if (hasVectors) {
+                for (std::int32_t value : ent->m_longs)
+                    writer->writeInt32(90, value);
+                for (const UTF8STRING &value : ent->m_strings)
+                    writer->writeUtf8String(1, value);
+                for (bool value : ent->m_bools) writer->writeBool(290, value);
+                for (std::int32_t value : ent->m_shorts)
+                    writer->writeInt16(70, value);
+                for (std::int32_t value : ent->m_bytes)
+                    writer->writeInt16(280, value);
+                for (double value : ent->m_doubles)
+                    writer->writeDouble(40, value);
+            } else {
+                writer->writeInt32(90, ent->m_classVersion);
+                writer->writeUtf8String(1, ent->m_name);
+            }
         }
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    });
 }
 
 bool dxfRW::writeSection(DRW_Section *ent, const char *recordName) {
@@ -1990,32 +1894,18 @@ bool dxfRW::writeDbColor(DRW_DbColor *ent, const char *recordName) {
     // not publish values outside that documented domain.
     if (writeColorIndex && ent->colorIndex > 256u)
         return failDxfWrite();
-    const std::uint32_t sourceHandle = ent->handle;
-    std::uint32_t emittedHandle = sourceHandle == 0u
-        ? 0u : remapObjectHandle(sourceHandle);
-    if (!drw_detail::validDxfObjectHandle(sourceHandle, emittedHandle))
-        return failDxfWrite();
-    RecordStateScope state(*this, ent);
-    if (!reserveDxfObjectRecordHandle(sourceHandle, emittedHandle))
-        return false;
-    DxfWriterRecordScope record(*writer);
-    writer->writeString(0, recordName);
-    writer->writeString(5, toHexStr(emittedHandle));
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    writer->writeString(100, "AcDbColor");
-    if (writeColorIndex)
-        writer->writeInt16(62, static_cast<int>(ent->colorIndex));
-    if (ent->rgb >= 0)
-        writer->writeInt32(420, ent->rgb);
-    if (!ent->bookName.empty() || !ent->name.empty()) {
-        const UTF8STRING value = ent->bookName.empty()
-            ? ent->name
-            : ent->bookName + "$" + ent->name;
-        writer->writeUtf8String(430, value);
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return commitDxfObjectRecord(record, state, sourceHandle, emittedHandle);
+    return RecordStateScope::writeObject(*this, *ent, recordName,
+        RecordStateScope::ObjectOrder::AppDataFirst, [&]() {
+        writer->writeString(100, "AcDbColor");
+        if (writeColorIndex)
+            writer->writeInt16(62, static_cast<int>(ent->colorIndex));
+        if (ent->rgb >= 0)
+            writer->writeInt32(420, ent->rgb);
+        if (!ent->bookName.empty() || !ent->name.empty()) {
+            const UTF8STRING value = ent->bookName.empty()
+                ? ent->name
+                : ent->bookName + "$" + ent->name;
+            writer->writeUtf8String(430, value);
+        }
+    });
 }

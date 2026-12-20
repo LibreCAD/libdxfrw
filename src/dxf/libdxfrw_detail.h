@@ -594,6 +594,11 @@ static inline bool writeDxfFieldValue(dxfWriter* writer, DRW::Version version,
 
 class dxfRW::RecordStateScope final {
 public:
+    enum class ObjectOrder { AppDataFirst, OwnerFirst, CheckedOwnerFirst };
+    template<class Body>
+    static bool writeObject(dxfRW& output, DRW_TableEntry& entry, const char* name,
+                            ObjectOrder order, Body body);
+
     explicit RecordStateScope(dxfRW& owner, DRW_TableEntry *entry = nullptr)
         : m_owner(owner), m_entity(nullptr), m_entry(entry),
           m_handle(entry != nullptr ? entry->handle : 0),
