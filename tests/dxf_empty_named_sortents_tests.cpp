@@ -125,6 +125,26 @@ bool readback(const std::filesystem::path& path) {
     }
     return sawSort && sawExtra;
 }
+bool roundTripVersion(const std::filesystem::path& path, DRW::Version version,
+                      bool binary) {
+    dxfRW codec(path.string().c_str());
+    codec.setSourceBlockRecords({makeBlock()}, true);
+    codec.setNamedDictObjects({makeDictionary()});
+    Author author(codec);
+    return check(codec.write(&author, version, binary) && author.ok
+                 && readback(path), "versioned graph round trip failed");
+}
+bool emitVersions(const std::filesystem::path& dir) {
+    const DRW::Version versions[] = {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                                    DRW::AC1024, DRW::AC1027, DRW::AC1032};
+    const char* names[] = {"AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"};
+    for (std::size_t i = 0; i < sizeof(versions) / sizeof(versions[0]); ++i) {
+        const std::string name = names[i];
+        if (!roundTripVersion(dir / (name + "-ascii.dxf"), versions[i], false)
+            || !roundTripVersion(dir / (name + "-binary.dxf"), versions[i], true)) return false;
+    }
+    return true;
+}
 bool run(const std::filesystem::path& path, bool binary) {
     constexpr long calibrate = 1000000;
     dxfRW baseline(path.string().c_str()); baseline.setSourceBlockRecords({makeBlock()}, true);
@@ -178,6 +198,8 @@ bool run(const std::filesystem::path& path, bool binary) {
 }
 }
 int main(int argc, char **argv) {
+    if (argc == 3 && std::string(argv[1]) == "--emit")
+        return emitVersions(argv[2]) ? 0 : 1;
     if (argc > 2 || (argc == 2 && std::string(argv[1]) != "--keep")) return 2;
     const bool keep = argc == 2;
     const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -189,6 +211,7 @@ int main(int argc, char **argv) {
         std::filesystem::path path; bool keep;
         ~Cleanup() { if (!keep) { std::error_code e; std::filesystem::remove_all(path, e); } }
     } cleanup{dir, keep};
+    if (!emitVersions(dir)) return 1;
     if (!run(dir / "ascii.dxf", false) || !run(dir / "binary.dxf", true)) return 1;
     if (keep) std::cout << "generated files: " << dir.string() << '\n';
     return 0;

@@ -3600,27 +3600,39 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dxf/libdxfrw_raw_objects.cpp",
         "witnesses": [
           "tests/dxf_empty_named_sortents_tests.cpp",
+          "tests/dxf_empty_named_sortents_reference.py",
           "LIBRECAD_SYNC.md"
         ],
-        "reason": "Generated ASCII/binary named-block empty-table controls check the typed table, block and dictionary identities. Nonempty named-block ownership remains unqualified."
+        "reason": "Six-version ASCII/binary empty named-block controls check typed identities and dictionary ownership with ezdxf 1.4.4. Nonempty named-block ownership remains unqualified."
       },
       "dxf_write": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dxf/libdxfrw_object_write.cpp",
         "witnesses": [
           "tests/dxf_empty_named_sortents_tests.cpp",
+          "tests/dxf_empty_named_sortents_reference.py",
           "LIBRECAD_SYNC.md"
         ],
-        "reason": "The opt-in empty named-block profile passes graph and atomic retry controls in ASCII/binary. General named-block and document graph closure remain open."
+        "reason": "The opt-in empty named-block profile passes six-version ASCII/binary graph checks and ezdxf audit. AC1024 atomic retry controls pass. General named-block and document graph closure remain open."
       }
     }
   },

@@ -107,6 +107,13 @@ code 73 after a complete diffuse matrix and gloss field. The
 uses 76, which remains the typed output spelling. Sparse records without the
 matrix retain their existing raw-replay restrictions.
 
+Empty named-block SORTENTSTABLE output remains opt-in. Generated ASCII and
+binary DXF files across AC1015–AC1032 retain the block, extension dictionary,
+table and sibling record ownership. ezdxf 1.4.4 audits all 12 files without
+errors or fixes. The independent check runs with
+`LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE`. Nonempty named-block tables remain
+unsupported pending per-entity ownership proof.
+
 ## Fixture and licensing boundary
 
 No external DWG/DXF payloads are part of this upgrade. Any protected corpus is

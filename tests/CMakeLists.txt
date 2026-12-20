@@ -4946,6 +4946,11 @@ libdxfrw_add_test(NAME libdxfrw_field_retained_owner_budget
     TIMEOUT 30)
 
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_empty_named_sortents_output
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_empty_named_sortents_reference.py $<TARGET_FILE:libdxfrw_dxf_empty_named_sortents_tests>
+    LABELS "advisory;independent;dxf;sortents;generated"
+    TIMEOUT 40)
+
 libdxfrw_add_test(NAME libdxfrw_independent_object_ptr_output
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_object_ptr_reference_oracle.py $<TARGET_FILE:libdxfrw_dxf_object_ptr_reference_tests>
     LABELS "advisory;independent;dxf;object-ptr;generated"
