@@ -678,7 +678,7 @@ void testVertexPolylineDwgEncodeAllocationRollback(TestContext &t) {
 
 void testLeaderDwgEncodeAllocationRollback(TestContext &t) {
   for (const DRW::Version version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
-                                     DRW::AC1024}) {
+                                     DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
     LeaderCodecProbe leader;
     leader.handle = 0xB010u + static_cast<std::uint32_t>(version);
     leader.parentHandle = 0xB020u;
@@ -697,12 +697,24 @@ void testLeaderDwgEncodeAllocationRollback(TestContext &t) {
     leader.vertexlist = {
         std::make_shared<DRW_Coord>(DRW_Coord(1.0, 2.0, 3.0)),
         std::make_shared<DRW_Coord>(DRW_Coord(4.0, 5.0, 6.0))};
-    checkEntityDwgEncodeAllocationRollback(
-        t, leader, version, 45u,
-        version == DRW::AC1015 ? "AC1015 LEADER"
-                               : version == DRW::AC1018 ? "AC1018 LEADER"
-                               : version == DRW::AC1021 ? "AC1021 LEADER"
-                                                        : "AC1024 LEADER");
+    const std::string label = "LEADER version " + std::to_string(version);
+    checkEntityDwgEncodeAllocationRollback(t, leader, version, 45u, label);
+
+    dwgBufferW body, strings, handles;
+    leader.annotHandle = 0xB050u;
+    t.expect(!leader.encodeDwg(version, &body, 0, &strings, &handles)
+                 && leader.dwgType() == 0x777 && body.bitCount() == 0
+                 && strings.bitCount() == 0 && handles.bitCount() == 0,
+             label + " refuses unresolved annotation before writing");
+    leader.annotHandle = 0;
+    const bool ok = leader.encodeDwg(version, &body, 0, &strings, &handles);
+    const auto& links = handles.handleOccurrences();
+    t.expect(ok && links.size() >= 2
+                 && links[links.size() - 2].code == DRW::DwgHardPointer
+                 && links[links.size() - 2].reference == 0
+                 && links.back().code == DRW::DwgHardPointer
+                 && links.back().reference == 0x15u,
+             label + " writes hard pointers for absent annotation and STANDARD");
   }
 }
 

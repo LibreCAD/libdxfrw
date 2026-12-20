@@ -1897,8 +1897,8 @@ bool DRW_Leader::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t 
                 return false;
             dwgBufferW *const handleOutput =
                 handles != nullptr ? handles : body;
-            putNullableDwgReference(handleOutput, DRW::DwgHardPointer, 0);
-            putNullableDwgReference(handleOutput, DRW::DwgHardPointer,
+            putDwgReference(handleOutput, DRW::DwgHardPointer, 0);
+            putDwgReference(handleOutput, DRW::DwgHardPointer,
                                     dimStyleH.ref == 0u ? 0x15u : dimStyleH.ref);
             return true;
         });
