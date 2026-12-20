@@ -1,273 +1,4 @@
 
-bool dx_iface::prepareDwgRasterVariablesOutput(DRW::Version targetVersion,
-                                               bool debug) {
-    const auto fail = [debug](const char* reason) {
-        if (debug)
-            std::cerr << "RASTERVARIABLES output profile failed: "
-                      << reason << '\n';
-        return false;
-    };
-    if (cData == nullptr)
-        return fail("missing adapter data");
-    if (cData->sourceFormat != dx_source_format::DWG)
-        return true;
-    if (cData->rasterVariablesCaptureFailed)
-        return fail("typed callback capture failed");
-
-    const std::uint64_t generation = cData->importGeneration;
-    const auto first = cData->dwgRasterVariables.lower_bound({generation, 0u});
-    std::size_t typedCount = 0u;
-    for (auto current = first;
-         current != cData->dwgRasterVariables.end()
-             && current->first.first == generation;
-         ++current)
-        ++typedCount;
-    const bool supportedRevision = cData->sourceVersion == DRW::AC1018
-        || cData->sourceVersion == DRW::AC1021
-        || cData->sourceVersion == DRW::AC1024
-        || cData->sourceVersion == DRW::AC1027
-        || cData->sourceVersion == DRW::AC1032;
-    if (typedCount != 0u
-        && (!supportedRevision || targetVersion != cData->sourceVersion))
-        return fail(
-            "output requires a qualified same-revision source and target");
-
-    const auto matchesFamily = [](const std::string& className,
-                                  const std::string& recordName) noexcept {
-        return asciiIdentifierEquals(className, "ACDBRASTERVARIABLES")
-            || asciiIdentifierEquals(recordName, "RASTERVARIABLES")
-            || asciiIdentifierEquals(recordName, "ACDBRASTERVARIABLES");
-    };
-    const bool completeClassReport = cData->dwgClassCoverage.m_complete
-        && cData->dwgClassCoverage.m_status
-            == DRW_DwgClassCoverageStatus::FinalizedComplete
-        && cData->hasUnchangedDwgClassEvidence();
-    if (!completeClassReport) {
-        if (typedCount != 0u || countDwgClassFamilyFrames(
-                cData->m_opaqueDwgSourceFrames, generation, nullptr, matchesFamily) != 0u)
-            return fail("complete unchanged DWG CLASS evidence unavailable");
-        return true;
-    }
-
-    const auto isRasterVariablesClass = [&matchesFamily](
-            const DRW_DwgClassCoverageEntry& entry) {
-        return matchesFamily(entry.m_className, entry.m_recordName);
-    };
-    const DRW_DwgClassCoverageEntry* sourceClass = nullptr;
-    for (const DRW_DwgClassCoverageEntry& entry :
-         cData->dwgClassCoverage.m_entries) {
-        if (!isRasterVariablesClass(entry))
-            continue;
-        if (sourceClass != nullptr)
-            return fail("ambiguous source RASTERVARIABLES CLASS rows");
-        sourceClass = &entry;
-    }
-
-    const std::size_t sourceFrameCount = countDwgClassFamilyFrames(
-        cData->m_opaqueDwgSourceFrames, generation, sourceClass, matchesFamily);
-
-    if (sourceClass == nullptr) {
-        return typedCount == 0u && sourceFrameCount == 0u
-            ? true : fail("typed or source frames lack a matching CLASS row");
-    }
-    if (hasBoundLegacyEmptyClass(*sourceClass)) return true;
-    if (sourceClass->m_state != DRW_DwgClassCoverageState::Published
-        || sourceClass->m_reason != DRW_DwgClassCoverageReason::None
-        || sourceClass->m_instanceCount < 0
-        || sourceClass->m_wasAProxyFlag != 0
-        || sourceClass->m_entityFlag != 0
-        || !sameAsciiName(sourceClass->m_className,
-                          "AcDbRasterVariables")
-        || (!sameAsciiName(sourceClass->m_recordName, "RASTERVARIABLES")
-            && !sameAsciiName(sourceClass->m_recordName,
-                              "ACDBRASTERVARIABLES")))
-        return fail("source CLASS is unpublished, proxy, entity, or unsupported name");
-
-    DRW_Class canonicalClass;
-    if (!dxfRW::dxfClassForRecordName("RASTERVARIABLES", canonicalClass)
-        || !sameAsciiName(canonicalClass.className,
-                          sourceClass->m_className)
-        || !sameAsciiName(canonicalClass.appName, sourceClass->m_appName))
-        return fail("source CLASS metadata differs from canonical RASTERVARIABLES");
-
-    if (static_cast<std::size_t>(sourceClass->m_instanceCount)
-            != sourceFrameCount
-        || sourceFrameCount != typedCount)
-        return fail("CLASS instance count, opaque frames, and typed callbacks differ");
-    if (typedCount == 0u)
-        return true;
-    if (generation == 0u || !cData->hasNamedObjectDictionary
-        || cData->namedObjectDictionary.handle == 0u
-        || cData->namedObjectDictionary.handle == DRW::NoHandle
-        || !cData->namedObjectDictionary.hasCompleteDwgEntries())
-        return fail("missing complete named-object root graph");
-
-    std::unordered_set<std::uint32_t> outputHandles;
-    try {
-        outputHandles.reserve(typedCount);
-        for (auto current = first;
-             current != cData->dwgRasterVariables.end()
-                 && current->first.first == generation;
-             ++current) {
-            const DRW_RasterVariables& variables = current->second;
-            // Autodesk documents RASTERVARIABLES group 90 as fixed 0.
-            const bool noReactors = variables.reactorHandles.empty()
-                && variables.reactorCount() == 0;
-            const bool exactDirectNodReactor =
-                (cData->sourceVersion == DRW::AC1018
-                    || cData->sourceVersion == DRW::AC1021
-                    || cData->sourceVersion == DRW::AC1024
-                    || cData->sourceVersion == DRW::AC1027
-                    || cData->sourceVersion == DRW::AC1032)
-                && cData->hasNamedObjectDictionary
-                && variables.parentHandle
-                    == cData->namedObjectDictionary.handle
-                && variables.reactorCount() == 1
-                && variables.reactorHandles.size() == 1u
-                && variables.reactorHandles.front()
-                    == cData->namedObjectDictionary.handle;
-            if (current->first.second == 0u
-                || current->first.second == DRW::NoHandle
-                || variables.handle != current->first.second
-                || variables.m_classVersion != 0
-                || variables.m_imageFrame
-                    < std::numeric_limits<std::int16_t>::min()
-                || variables.m_imageFrame
-                    > std::numeric_limits<std::int16_t>::max()
-                || variables.m_imageQuality
-                    < std::numeric_limits<std::int16_t>::min()
-                || variables.m_imageQuality
-                    > std::numeric_limits<std::int16_t>::max()
-                || variables.m_units
-                    < std::numeric_limits<std::int16_t>::min()
-                || variables.m_units
-                    > std::numeric_limits<std::int16_t>::max()
-                || variables.parentHandle == 0u
-                || variables.parentHandle == DRW::NoHandle
-                || (!noReactors && !exactDirectNodReactor)
-                || ((cData->sourceVersion == DRW::AC1018
-                     || cData->sourceVersion == DRW::AC1024
-                     || cData->sourceVersion == DRW::AC1032)
-                    && (!exactDirectNodReactor
-                        || variables.extensionDictionaryFlag() != 1u
-                        || (variables.m_imageFrame != 0
-                            && ((cData->sourceVersion != DRW::AC1018 && cData->sourceVersion != DRW::AC1024 && cData->sourceVersion != DRW::AC1032)
-                                || variables.m_imageFrame != 1))
-                        || variables.m_imageQuality != 1
-                        || variables.m_units != 3))
-                || variables.xDictHandle != 0u
-                || variables.extensionDictionaryFlag() > 1u
-                || variables.hasDataStorageBinaryData()
-                || !variables.appData.empty() || !variables.extData.empty()
-                || !outputHandles.insert(variables.handle).second)
-                return fail("field, owner, common metadata, or identity is outside the closed profile");
-
-            const dx_data::StandardDwgFrameKey sourceKey{
-                generation, variables.handle};
-            const auto raw = cData->m_opaqueDwgSourceFrames.find(sourceKey);
-            if (raw == cData->m_opaqueDwgSourceFrames.end())
-                return fail("typed record lacks a retained source frame");
-            const DRW_UnsupportedObject& sourceFrame = raw->second;
-            if (!sourceFrame.m_isCustomClass || sourceFrame.m_isEntity
-                || !sourceFrame.m_hasClassDefinition
-                || sourceFrame.m_objectType != sourceClass->m_classNumber
-                || !sameAsciiName(sourceFrame.m_className,
-                                  sourceClass->m_className)
-                || !sameAsciiName(sourceFrame.m_recordName,
-                                  sourceClass->m_recordName))
-                return fail("source frame/class binding mismatch");
-            const bool inlineWitness = cData->sourceVersion == DRW::AC1018
-                && exactDirectNodReactor
-                && sourceFrame.m_commonLinkEvidence == DRW_DwgCommonLinkEvidence::Unknown
-                && !sourceFrame.m_commonHandleDataValidated
-                && cData->hasAc1018RasterRootGroupSource(cData->namedObjectDictionary.handle)
-                && matchesAc1018DirectRasterWire(sourceFrame, variables.parentHandle, variables.m_imageFrame);
-            if (!inlineWitness && (!sourceFrame.m_commonHandleDataValidated
-                || !drwDwgCommonLinkEvidenceValidated(
-                    sourceFrame.m_commonLinkEvidence)))
-                return fail("source frame common-link evidence is unvalidated");
-            if ((!inlineWitness && (sourceFrame.m_parentHandle != variables.parentHandle
-                || sourceFrame.m_reactorHandles
-                    != variables.reactorHandles
-                || sourceFrame.m_numReactors != variables.reactorCount()
-                || sourceFrame.m_xDictHandle != 0u
-                || sourceFrame.m_xDictFlag
-                    != variables.extensionDictionaryFlag()))
-                || ((cData->sourceVersion == DRW::AC1024
-                     || cData->sourceVersion == DRW::AC1032)
-                    && (sourceFrame.m_version != cData->sourceVersion
-                        || !matchesDirectNodRasterWire(
-                            sourceFrame, cData->namedObjectDictionary.handle,
-                            variables.m_imageFrame))))
-                return fail("source frame common metadata differs from typed record");
-
-            const DRW_Dictionary* owner = nullptr;
-            std::size_t ownerCount = 0u;
-            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                if (dictionary.handle != variables.parentHandle)
-                    continue;
-                owner = &dictionary;
-                ++ownerCount;
-            }
-            const auto countEntry = [](std::uint32_t target,
-                                       const auto& entries) {
-                return std::count_if(entries.begin(), entries.end(),
-                    [target](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_handle == target;
-                    });
-            };
-            const bool dictionaryOwner = ownerCount == 1u && owner != nullptr
-                && owner->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && owner->hasCompleteDwgEntries()
-                && countEntry(variables.handle, owner->m_entries) == 1
-                && countEntry(owner->handle,
-                    cData->namedObjectDictionary.m_entries) == 1;
-            const auto isDirectRasterVariablesRootEntry =
-                [&variables](const DRW_Dictionary::Entry& entry) {
-                    return sameAsciiName(entry.m_name, "ACAD_IMAGE_VARS")
-                        && entry.m_handle == variables.handle;
-                };
-            const std::size_t directRootEntryCount = static_cast<std::size_t>(
-                std::count_if(
-                    cData->namedObjectDictionary.m_entries.begin(),
-                    cData->namedObjectDictionary.m_entries.end(),
-                    isDirectRasterVariablesRootEntry));
-            const bool directRootOwner = ownerCount == 0u && owner == nullptr
-                && variables.parentHandle
-                    == cData->namedObjectDictionary.handle
-                && directRootEntryCount == 1u
-                && countEntry(variables.handle,
-                    cData->namedObjectDictionary.m_entries) == 1;
-            if (!dictionaryOwner && !directRootOwner) {
-                return fail(
-                    "parent is neither one complete NOD-owned DICTIONARY "
-                    "nor the uniquely keyed ACAD_IMAGE_VARS NOD entry");
-            }
-
-            const std::size_t stagedDictionaryCount = dictionaryOwner
-                ? static_cast<std::size_t>(std::count(
-                    m_extensionDictionaryHandles.begin(),
-                    m_extensionDictionaryHandles.end(), owner->handle))
-                : 0u;
-            const std::size_t stagedObjectCount = static_cast<std::size_t>(
-                std::count(m_extensionRasterVariablesHandles.begin(),
-                           m_extensionRasterVariablesHandles.end(),
-                           variables.handle));
-            if ((dictionaryOwner && stagedDictionaryCount != 1u)
-                || (!dictionaryOwner && stagedDictionaryCount != 0u)
-                || stagedObjectCount != 1u) {
-                return fail(
-                    "RasterVariables owner and typed object are not staged "
-                    "exactly once by the graph");
-            }
-        }
-    } catch (...) {
-        return fail("allocation failure while preparing output bindings");
-    }
-    return m_extensionRasterVariablesHandles.size() == typedCount;
-}
-
 // Verify independently witnessed AC1018/AC1021/AC1024/AC1027/AC1032 direct-NOD WIPEOUTVARIABLES
 // frame before granting its graph profile. The DWG parent and reactor are
 // distinct typed references even when they have the same numeric target.
@@ -331,245 +62,292 @@ static bool matchesDirectNodWipeoutWire(const DRW_UnsupportedObject& raw,
     return handles.good;
 }
 
+namespace {
+// RASTERVARIABLES and WIPEOUTVARIABLES share the same import, CLASS and
+// ownership proof. The two payloads have distinct field and wire profiles.
+template<typename Variables>
+struct DwgImageVariableOutput {
+    static constexpr bool raster = std::is_same_v<Variables, DRW_RasterVariables>;
+    static constexpr auto record = raster ? "RASTERVARIABLES" : "WIPEOUTVARIABLES";
+    static constexpr auto fullName = raster ? "ACDBRASTERVARIABLES" : "ACDBWIPEOUTVARIABLES";
+    using Key = std::pair<std::uint64_t, std::uint32_t>;
+    using Row = DRW_DwgClassCoverageEntry;
+    const dx_data& data;
+    const std::map<Key, DRW_UnsupportedObject>& frames;
+    const std::vector<std::uint32_t>& stagedDictionaries;
+    const std::vector<std::uint32_t>& stagedObjects;
+    bool debug;
+
+    static bool fail(bool trace, const char* reason) {
+        if (trace)
+            std::cerr << record << " output profile failed: " << reason << '\n';
+        return false;
+    }
+
+    static bool matchesFamily(const std::string& className,
+                              const std::string& recordName) noexcept {
+        return asciiIdentifierEquals(className, fullName)
+            || asciiIdentifierEquals(recordName, record)
+            || asciiIdentifierEquals(recordName, fullName);
+    }
+
+    static bool canonical(const Row& row) {
+        DRW_Class expected;
+        return dxfRW::dxfClassForRecordName(record, expected)
+            && sameAsciiName(expected.className, row.m_className)
+            && sameAsciiName(expected.appName, row.m_appName);
+    }
+
+    template<typename LegacyEmpty>
+    bool checkClass(std::size_t typedCount, LegacyEmpty legacyEmpty,
+                    const Row*& source) const {
+        const auto& coverage = data.dwgClassCoverage;
+        if (!coverage.m_complete
+            || coverage.m_status != DRW_DwgClassCoverageStatus::FinalizedComplete
+            || !data.hasUnchangedDwgClassEvidence()) {
+            if (typedCount != 0u || countDwgClassFamilyFrames(
+                    frames, data.importGeneration, nullptr, matchesFamily) != 0u)
+                return fail(debug, "complete unchanged DWG CLASS evidence unavailable");
+            return true;
+        }
+        const Row* row = nullptr;
+        for (const Row& entry : coverage.m_entries) {
+            if (!matchesFamily(entry.m_className, entry.m_recordName))
+                continue;
+            if (row)
+                return fail(debug, raster ? "ambiguous source RASTERVARIABLES CLASS rows"
+                                          : "ambiguous source WIPEOUTVARIABLES CLASS rows");
+            row = &entry;
+        }
+        const auto count = countDwgClassFamilyFrames(
+            frames, data.importGeneration, row, matchesFamily);
+        if (!row)
+            return (typedCount == 0u && count == 0u)
+                || fail(debug, "typed or source frames lack a matching CLASS row");
+        if (legacyEmpty(*row))
+            return true;
+        if (row->m_state != DRW_DwgClassCoverageState::Published
+            || row->m_reason != DRW_DwgClassCoverageReason::None
+            || row->m_instanceCount < 0 || row->m_wasAProxyFlag != 0
+            || row->m_entityFlag != 0 || !sameAsciiName(row->m_className, fullName)
+            || (!sameAsciiName(row->m_recordName, record)
+                && !sameAsciiName(row->m_recordName, fullName)))
+            return fail(debug, "source CLASS is unpublished, proxy, entity, or unsupported name");
+
+        // Raster checks canonical identity even on a published, empty CLASS.
+        if (raster && !canonical(*row))
+            return fail(debug, "source CLASS metadata differs from canonical RASTERVARIABLES");
+        if (static_cast<std::size_t>(row->m_instanceCount) != count || count != typedCount)
+            return fail(debug, "CLASS instance count, opaque frames, and typed callbacks differ");
+        if (typedCount == 0u)
+            return true;
+        if (!raster && !canonical(*row))
+            return fail(debug, "source CLASS identity differs from canonical WIPEOUTVARIABLES");
+        source = row;
+        return true;
+    }
+
+    bool validFields(const Variables& item, bool direct) const {
+        const auto version = data.sourceVersion;
+        const bool noReactors = item.reactorHandles.empty() && item.reactorCount() == 0;
+        if constexpr (raster) {
+            const auto fitsShort = [](int value) {
+                return value >= std::numeric_limits<std::int16_t>::min()
+                    && value <= std::numeric_limits<std::int16_t>::max();
+            };
+            // Autodesk documents RASTERVARIABLES group 90 as fixed 0.
+            if (item.m_classVersion != 0 || !fitsShort(item.m_imageFrame)
+                || !fitsShort(item.m_imageQuality) || !fitsShort(item.m_units)
+                || item.extensionDictionaryFlag() > 1u)
+                return false;
+            if (version == DRW::AC1018 || version == DRW::AC1024 || version == DRW::AC1032)
+                return direct && item.extensionDictionaryFlag() == 1u
+                    && (item.m_imageFrame == 0 || item.m_imageFrame == 1)
+                    && item.m_imageQuality == 1 && item.m_units == 3;
+            return noReactors || direct;
+        } else {
+            if (item.m_displayFrame > 1u)
+                return false;
+            if (direct)
+                return item.extensionDictionaryFlag() == 1u
+                    && (item.m_displayFrame == 0u || version != DRW::AC1021);
+            return version == DRW::AC1027 && noReactors
+                && item.extensionDictionaryFlag() == 0u;
+        }
+    }
+
+    template<typename RootSource>
+    bool checkFrame(const Variables& item, bool direct, const Row& row,
+                    RootSource rootSource) const {
+        const auto found = frames.find({data.importGeneration, item.handle});
+        if (found == frames.end())
+            return fail(debug, "typed record lacks a retained source frame");
+        const auto& frame = found->second;
+        if (!frame.m_isCustomClass || frame.m_isEntity || !frame.m_hasClassDefinition
+            || frame.m_objectType != row.m_classNumber
+            || !sameAsciiName(frame.m_className, row.m_className)
+            || !sameAsciiName(frame.m_recordName, row.m_recordName))
+            return fail(debug, "source frame/class binding mismatch");
+        if (!raster && frame.m_version != data.sourceVersion)
+            return fail(debug, "WIPEOUTVARIABLES source frame version differs from drawing");
+
+        bool inlineWitness = false;
+        if (data.sourceVersion == DRW::AC1018 && direct
+            && frame.m_commonLinkEvidence == DRW_DwgCommonLinkEvidence::Unknown
+            && !frame.m_commonHandleDataValidated && rootSource(item.parentHandle)) {
+            if constexpr (raster)
+                inlineWitness = matchesAc1018DirectRasterWire(
+                    frame, item.parentHandle, item.m_imageFrame);
+            else
+                inlineWitness = matchesAc1018DirectWipeoutWire(
+                    frame, item.parentHandle, item.m_displayFrame);
+        }
+        if (!inlineWitness && (!frame.m_commonHandleDataValidated
+            || !drwDwgCommonLinkEvidenceValidated(frame.m_commonLinkEvidence)))
+            return fail(debug, "source frame common-link evidence is unvalidated");
+        bool matches = inlineWitness || (frame.m_parentHandle == item.parentHandle
+            && frame.m_reactorHandles == item.reactorHandles
+            && frame.m_numReactors == item.reactorCount() && frame.m_xDictHandle == 0u
+            && frame.m_xDictFlag == item.extensionDictionaryFlag());
+        if constexpr (raster) {
+            if (data.sourceVersion == DRW::AC1024 || data.sourceVersion == DRW::AC1032)
+                matches = matches && frame.m_version == data.sourceVersion
+                    && matchesDirectNodRasterWire(frame, data.namedObjectDictionary.handle,
+                                                  item.m_imageFrame);
+        } else {
+            matches = matches && frame.m_hasDataStorage == item.hasDataStorageBinaryData()
+                && (!direct || matchesDirectNodWipeoutWire(
+                    frame, item.parentHandle, item.m_displayFrame));
+        }
+        return matches || fail(debug, "source frame common metadata differs from typed record");
+    }
+
+    bool checkOwner(const Variables& item, bool direct) const {
+        const auto& root = data.namedObjectDictionary;
+        const DRW_Dictionary* owner = nullptr;
+        std::size_t owners = 0u;
+        for (const auto& dictionary : data.dictionaries) {
+            if (dictionary.handle == item.parentHandle) {
+                owner = &dictionary;
+                ++owners;
+            }
+        }
+        const auto uniqueEntry = [](const DRW_Dictionary& dictionary,
+                                    std::uint32_t handle, const char* key = nullptr) {
+            return std::count_if(dictionary.m_entries.begin(), dictionary.m_entries.end(),
+                [=](const auto& entry) {
+                    return entry.m_handle == handle && (!key || sameAsciiName(entry.m_name, key));
+                }) == 1;
+        };
+        bool nested = owners == 1u && owner->parentHandle == root.handle
+            && owner->hasCompleteDwgEntries() && uniqueEntry(root, owner->handle);
+        if constexpr (raster) {
+            nested = nested && uniqueEntry(*owner, item.handle);
+        } else {
+            nested = nested && !direct && uniqueEntry(root, owner->handle, "ACAD_IMAGE_VARS")
+                && std::count_if(owner->m_entries.begin(), owner->m_entries.end(),
+                    [&](const auto& entry) {
+                        return entry.m_handle == item.handle
+                            && (sameAsciiName(entry.m_name, record)
+                                || sameAsciiName(entry.m_name, fullName));
+                    }) == 1;
+        }
+        const bool rooted = owners == 0u && item.parentHandle == root.handle
+            && (raster || direct) && uniqueEntry(root, item.handle)
+            && uniqueEntry(root, item.handle, raster ? "ACAD_IMAGE_VARS" : "ACAD_WIPEOUT_VARS");
+        if (!nested && !rooted)
+            return fail(debug, raster
+                ? "parent is neither one complete NOD-owned DICTIONARY "
+                  "nor the uniquely keyed ACAD_IMAGE_VARS NOD entry"
+                : "WIPEOUTVARIABLES root and owner path are not unique");
+        const auto stagedOnce = [](const auto& handles, std::uint32_t handle) {
+            return std::count(handles.begin(), handles.end(), handle) == 1;
+        };
+        if ((nested && !stagedOnce(stagedDictionaries, owner->handle))
+            || !stagedOnce(stagedObjects, item.handle))
+            return fail(debug, raster
+                ? "RasterVariables owner and typed object are not staged exactly once by the graph"
+                : "owner dictionary and typed object are not staged exactly once by the graph");
+        return true;
+    }
+
+    template<typename LegacyEmpty, typename RootSource>
+    bool prepare(DRW::Version target, const std::map<Key, Variables>& records,
+                 LegacyEmpty legacyEmpty, RootSource rootSource) const {
+        if (data.sourceFormat != dx_source_format::DWG)
+            return true;
+        if (raster ? data.rasterVariablesCaptureFailed : data.wipeoutVariablesCaptureFailed)
+            return fail(debug, "typed callback capture failed");
+        const auto generation = data.importGeneration;
+        const auto first = records.lower_bound({generation, 0u});
+        const auto last = records.upper_bound({generation,
+            std::numeric_limits<std::uint32_t>::max()});
+        const auto count = static_cast<std::size_t>(std::distance(first, last));
+        const auto version = data.sourceVersion;
+        if (count && (target != version
+            || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024
+                && version != DRW::AC1027 && version != DRW::AC1032)))
+            return fail(debug, raster
+                ? "output requires a qualified same-revision source and target"
+                : "output requires same-revision AC1018, AC1021, AC1024, AC1027 or AC1032 source and target");
+        const Row* row = nullptr;
+        if (!checkClass(count, legacyEmpty, row))
+            return false;
+        if (!row)
+            return true;
+        const auto& root = data.namedObjectDictionary;
+        if (generation == 0u || !data.hasNamedObjectDictionary
+            || root.handle == 0u || root.handle == DRW::NoHandle || !root.hasCompleteDwgEntries())
+            return fail(debug, "missing complete named-object root graph");
+
+        try {
+            // A handle equal to its generation-scoped map key is already unique.
+            for (auto current = first; current != last; ++current) {
+                const auto& item = current->second;
+                const bool direct = item.parentHandle == root.handle
+                    && item.reactorCount() == 1 && item.reactorHandles.size() == 1u
+                    && item.reactorHandles.front() == root.handle;
+                if (item.handle == 0u || item.handle == DRW::NoHandle
+                    || item.handle != current->first.second || item.parentHandle == 0u
+                    || item.parentHandle == DRW::NoHandle || !validFields(item, direct)
+                    || item.xDictHandle != 0u || item.hasDataStorageBinaryData()
+                    || !item.appData.empty() || !item.extData.empty())
+                    return fail(debug, raster
+                        ? "field, owner, common metadata, or identity is outside the closed profile"
+                        : "identity, DXF display mode, owner, or common metadata is outside the closed profile");
+                if (!checkFrame(item, direct, *row, rootSource) || !checkOwner(item, direct))
+                    return false;
+            }
+        } catch (...) {
+            return fail(debug, "allocation failure while preparing output bindings");
+        }
+        return stagedObjects.size() == count;
+    }
+};
+}
+
+bool dx_iface::prepareDwgRasterVariablesOutput(DRW::Version targetVersion,
+                                               bool debug) {
+    using Output = DwgImageVariableOutput<DRW_RasterVariables>;
+    if (!cData)
+        return Output::fail(debug, "missing adapter data");
+    const Output output{*cData, cData->m_opaqueDwgSourceFrames,
+                        m_extensionDictionaryHandles, m_extensionRasterVariablesHandles, debug};
+    return output.prepare(targetVersion, cData->dwgRasterVariables,
+        [this](const auto& row) { return hasBoundLegacyEmptyClass(row); },
+        [this](std::uint32_t handle) { return cData->hasAc1018RasterRootGroupSource(handle); });
+}
+
 bool dx_iface::prepareDwgWipeoutVariablesOutput(DRW::Version targetVersion,
                                                 bool debug) {
-    const auto fail = [debug](const char* reason) {
-        if (debug)
-            std::cerr << "WIPEOUTVARIABLES output profile failed: "
-                      << reason << '\n';
-        return false;
-    };
-    if (cData == nullptr)
-        return fail("missing adapter data");
-    if (cData->sourceFormat != dx_source_format::DWG)
-        return true;
-    if (cData->wipeoutVariablesCaptureFailed)
-        return fail("typed callback capture failed");
-
-    const std::uint64_t generation = cData->importGeneration;
-    const auto first = cData->dwgWipeoutVariables.lower_bound(
-        {generation, 0u});
-    std::size_t typedCount = 0u;
-    for (auto current = first;
-         current != cData->dwgWipeoutVariables.end()
-             && current->first.first == generation;
-         ++current)
-        ++typedCount;
-    if (typedCount != 0u
-        && ((cData->sourceVersion != DRW::AC1018
-             && cData->sourceVersion != DRW::AC1021
-             && cData->sourceVersion != DRW::AC1024
-             && cData->sourceVersion != DRW::AC1027
-             && cData->sourceVersion != DRW::AC1032)
-            || targetVersion != cData->sourceVersion))
-        return fail("output requires same-revision AC1018, AC1021, AC1024, AC1027 or AC1032 source and target");
-
-    const auto matchesFamily = [](const std::string& className,
-                                  const std::string& recordName) noexcept {
-        return asciiIdentifierEquals(className, "ACDBWIPEOUTVARIABLES")
-            || asciiIdentifierEquals(recordName, "WIPEOUTVARIABLES")
-            || asciiIdentifierEquals(recordName, "ACDBWIPEOUTVARIABLES");
-    };
-    const bool completeClassReport = cData->dwgClassCoverage.m_complete
-        && cData->dwgClassCoverage.m_status
-            == DRW_DwgClassCoverageStatus::FinalizedComplete
-        && cData->hasUnchangedDwgClassEvidence();
-    if (!completeClassReport) {
-        if (typedCount != 0u || countDwgClassFamilyFrames(
-                cData->m_opaqueDwgSourceFrames, generation, nullptr, matchesFamily) != 0u)
-            return fail("complete unchanged DWG CLASS evidence unavailable");
-        return true;
-    }
-
-    const auto isWipeoutVariablesClass = [&matchesFamily](
-            const DRW_DwgClassCoverageEntry& entry) {
-        return matchesFamily(entry.m_className, entry.m_recordName);
-    };
-    const DRW_DwgClassCoverageEntry* sourceClass = nullptr;
-    for (const DRW_DwgClassCoverageEntry& entry :
-         cData->dwgClassCoverage.m_entries) {
-        if (!isWipeoutVariablesClass(entry))
-            continue;
-        if (sourceClass != nullptr)
-            return fail("ambiguous source WIPEOUTVARIABLES CLASS rows");
-        sourceClass = &entry;
-    }
-
-    const std::size_t sourceFrameCount = countDwgClassFamilyFrames(
-        cData->m_opaqueDwgSourceFrames, generation, sourceClass, matchesFamily);
-    if (sourceClass == nullptr) {
-        return typedCount == 0u && sourceFrameCount == 0u
-            ? true : fail("typed or source frames lack a matching CLASS row");
-    }
-    if (hasBoundLegacyEmptyClass(*sourceClass)) return true;
-    if (sourceClass->m_state != DRW_DwgClassCoverageState::Published
-        || sourceClass->m_reason != DRW_DwgClassCoverageReason::None
-        || sourceClass->m_instanceCount < 0
-        || sourceClass->m_wasAProxyFlag != 0
-        || sourceClass->m_entityFlag != 0
-        || !sameAsciiName(sourceClass->m_className,
-                          "AcDbWipeoutVariables")
-        || (!sameAsciiName(sourceClass->m_recordName, "WIPEOUTVARIABLES")
-            && !sameAsciiName(sourceClass->m_recordName,
-                              "ACDBWIPEOUTVARIABLES")))
-        return fail("source CLASS is unpublished, proxy, entity, or unsupported name");
-
-    if (static_cast<std::size_t>(sourceClass->m_instanceCount)
-            != sourceFrameCount
-        || sourceFrameCount != typedCount)
-        return fail("CLASS instance count, opaque frames, and typed callbacks differ");
-    if (typedCount == 0u)
-        return true;
-
-    DRW_Class canonicalClass;
-    if (!dxfRW::dxfClassForRecordName("WIPEOUTVARIABLES", canonicalClass)
-        || !sameAsciiName(canonicalClass.className,
-                          sourceClass->m_className)
-        || !sameAsciiName(canonicalClass.appName, sourceClass->m_appName))
-        return fail("source CLASS identity differs from canonical WIPEOUTVARIABLES");
-    if (generation == 0u || !cData->hasNamedObjectDictionary
-        || cData->namedObjectDictionary.handle == 0u
-        || cData->namedObjectDictionary.handle == DRW::NoHandle
-        || !cData->namedObjectDictionary.hasCompleteDwgEntries())
-        return fail("missing complete named-object root graph");
-
-    std::unordered_set<std::uint32_t> outputHandles;
-    try {
-        outputHandles.reserve(typedCount);
-        for (auto current = first;
-             current != cData->dwgWipeoutVariables.end()
-                 && current->first.first == generation;
-             ++current) {
-            const DRW_WipeoutVariables& variables = current->second;
-            const bool directNod = variables.parentHandle
-                    == cData->namedObjectDictionary.handle
-                && variables.reactorCount() == 1
-                && variables.reactorHandles.size() == 1u
-                && variables.reactorHandles.front() == variables.parentHandle
-                && variables.extensionDictionaryFlag() == 1u
-                && (variables.m_displayFrame == 0u
-                    || ((cData->sourceVersion == DRW::AC1018
-                         || cData->sourceVersion == DRW::AC1024
-                         || cData->sourceVersion == DRW::AC1027
-                         || cData->sourceVersion == DRW::AC1032)
-                        && variables.m_displayFrame == 1u));
-            const bool nested = cData->sourceVersion == DRW::AC1027
-                && variables.reactorCount() == 0
-                && variables.reactorHandles.empty()
-                && variables.extensionDictionaryFlag() == 0u;
-            if (current->first.second == 0u
-                || current->first.second == DRW::NoHandle
-                || variables.handle != current->first.second
-                || variables.m_displayFrame > 1u
-                || variables.parentHandle == 0u
-                || variables.parentHandle == DRW::NoHandle
-                || (!directNod && !nested)
-                || variables.xDictHandle != 0u
-                || variables.hasDataStorageBinaryData()
-                || !variables.appData.empty() || !variables.extData.empty()
-                || !outputHandles.insert(variables.handle).second)
-                return fail("identity, DXF display mode, owner, or common metadata is outside the closed profile");
-
-            const dx_data::StandardDwgFrameKey sourceKey{
-                generation, variables.handle};
-            const auto raw = cData->m_opaqueDwgSourceFrames.find(sourceKey);
-            if (raw == cData->m_opaqueDwgSourceFrames.end())
-                return fail("typed record lacks a retained source frame");
-            const DRW_UnsupportedObject& sourceFrame = raw->second;
-            if (!sourceFrame.m_isCustomClass || sourceFrame.m_isEntity
-                || !sourceFrame.m_hasClassDefinition
-                || sourceFrame.m_objectType != sourceClass->m_classNumber
-                || !sameAsciiName(sourceFrame.m_className,
-                                  sourceClass->m_className)
-                || !sameAsciiName(sourceFrame.m_recordName,
-                                  sourceClass->m_recordName))
-                return fail("source frame/class binding mismatch");
-            if (sourceFrame.m_version != cData->sourceVersion)
-                return fail("WIPEOUTVARIABLES source frame version differs from drawing");
-            const bool inlineWitness = cData->sourceVersion == DRW::AC1018 && directNod
-                && sourceFrame.m_commonLinkEvidence == DRW_DwgCommonLinkEvidence::Unknown
-                && !sourceFrame.m_commonHandleDataValidated
-                && cData->hasAc1018WipeoutRootGroupSource(cData->namedObjectDictionary.handle)
-                && matchesAc1018DirectWipeoutWire(sourceFrame, variables.parentHandle,
-                                                   variables.m_displayFrame);
-            if (!inlineWitness && (!sourceFrame.m_commonHandleDataValidated
-                || !drwDwgCommonLinkEvidenceValidated(sourceFrame.m_commonLinkEvidence)))
-                return fail("source frame common-link evidence is unvalidated");
-            if ((!inlineWitness && (sourceFrame.m_parentHandle != variables.parentHandle
-                || sourceFrame.m_reactorHandles != variables.reactorHandles
-                || sourceFrame.m_numReactors != variables.reactorCount()
-                || sourceFrame.m_xDictHandle != 0u
-                || sourceFrame.m_xDictFlag != variables.extensionDictionaryFlag()))
-                || sourceFrame.m_hasDataStorage != variables.hasDataStorageBinaryData()
-                || (directNod && !matchesDirectNodWipeoutWire(
-                    sourceFrame, cData->namedObjectDictionary.handle,
-                    variables.m_displayFrame)))
-                return fail("source frame common metadata differs from typed record");
-
-            const DRW_Dictionary* owner = nullptr;
-            std::size_t ownerCount = 0u;
-            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                if (dictionary.handle != variables.parentHandle)
-                    continue;
-                owner = &dictionary;
-                ++ownerCount;
-            }
-            const auto countHandle = [](
-                    std::uint32_t target, const auto& entries) {
-                return std::count_if(entries.begin(), entries.end(),
-                    [target](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_handle == target;
-                    });
-            };
-            const auto isVariablesEntry = [handle = variables.handle](
-                    const DRW_Dictionary::Entry& entry) {
-                return entry.m_handle == handle
-                    && (sameAsciiName(entry.m_name, "WIPEOUTVARIABLES")
-                        || sameAsciiName(entry.m_name,
-                                         "ACDBWIPEOUTVARIABLES"));
-            };
-            const bool nestedOwner = nested && ownerCount == 1u && owner
-                && owner->parentHandle == cData->namedObjectDictionary.handle
-                && owner->hasCompleteDwgEntries()
-                && std::count_if(owner->m_entries.begin(), owner->m_entries.end(),
-                                 isVariablesEntry) == 1
-                && countHandle(owner->handle, cData->namedObjectDictionary.m_entries) == 1
-                && std::count_if(cData->namedObjectDictionary.m_entries.begin(),
-                    cData->namedObjectDictionary.m_entries.end(),
-                    [&owner](const DRW_Dictionary::Entry& entry) {
-                        return sameAsciiName(entry.m_name, "ACAD_IMAGE_VARS")
-                            && entry.m_handle == owner->handle;
-                    }) == 1;
-            const std::size_t directRootCount = static_cast<std::size_t>(
-                std::count_if(
-                    cData->namedObjectDictionary.m_entries.begin(),
-                    cData->namedObjectDictionary.m_entries.end(),
-                    [&variables](const DRW_Dictionary::Entry& entry) {
-                        return sameAsciiName(entry.m_name, "ACAD_WIPEOUT_VARS")
-                            && entry.m_handle == variables.handle;
-                    }));
-            const bool directOwner = directNod && ownerCount == 0u && !owner
-                && directRootCount == 1u
-                && countHandle(variables.handle, cData->namedObjectDictionary.m_entries) == 1;
-            if (!nestedOwner && !directOwner)
-                return fail("WIPEOUTVARIABLES root and owner path are not unique");
-
-            const std::size_t stagedDictionaryCount = nestedOwner ?
-                static_cast<std::size_t>(std::count(
-                    m_extensionDictionaryHandles.begin(),
-                    m_extensionDictionaryHandles.end(), owner->handle)) : 0u;
-            const std::size_t stagedObjectCount =
-                static_cast<std::size_t>(std::count(
-                    m_extensionWipeoutVariablesHandles.begin(),
-                    m_extensionWipeoutVariablesHandles.end(),
-                    variables.handle));
-            if ((nestedOwner && stagedDictionaryCount != 1u) || stagedObjectCount != 1u)
-                return fail("owner dictionary and typed object are not staged exactly once by the graph");
-        }
-    } catch (...) {
-        return fail("allocation failure while preparing output bindings");
-    }
-    return m_extensionWipeoutVariablesHandles.size() == typedCount;
+    using Output = DwgImageVariableOutput<DRW_WipeoutVariables>;
+    if (!cData)
+        return Output::fail(debug, "missing adapter data");
+    const Output output{*cData, cData->m_opaqueDwgSourceFrames,
+                        m_extensionDictionaryHandles, m_extensionWipeoutVariablesHandles, debug};
+    return output.prepare(targetVersion, cData->dwgWipeoutVariables,
+        [this](const auto& row) { return hasBoundLegacyEmptyClass(row); },
+        [this](std::uint32_t handle) { return cData->hasAc1018WipeoutRootGroupSource(handle); });
 }
 
 bool dx_iface::hasUnchangedSelectedDwgAssociativeNetworks() const noexcept {
