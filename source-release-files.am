@@ -49,6 +49,8 @@ EXTRA_DIST = \
     docs/research/pr106-table-style-witness.md \
     docs/research/pr106-tablegeometry-ac1021-witness.md \
     docs/research/pr106-tika-source-witness.md \
+    docs/research/pr106-ucs-oda-witness.md \
+    docs/research/pr106-view-table-witness.md \
     docs/research/pr106-xrecord-libredwg-witness.json \
     dwg2dxf/CMakeLists.txt \
     dwg2dxf/Makefile.am \
@@ -886,8 +888,10 @@ EXTRA_DIST = \
     tests/dwg_text_witness.py \
     tests/dwg_tika_source_reference.py \
     tests/dwg_tilted_mline_callback_tests.cpp \
+    tests/dwg_ucs_oda_witness.py \
     tests/dwg_vertex_tangent_units_tests.cpp \
     tests/dwg_view_angle_units_tests.cpp \
+    tests/dwg_view_table_witness.py \
     tests/dwg_viewport_angle_units_tests.cpp \
     tests/dwg_vport_angle_units_tests.cpp \
     tests/dwg_xrecord_oracle_dump.cpp \

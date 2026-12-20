@@ -417,6 +417,29 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
         TIMEOUT 300)
 endif()
 
+option(LIBDXFRW_ENABLE_ODA_UCS_WITNESS
+    "Check generated UCS records with ODA File Converter and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_ODA_UCS_WITNESS)
+    find_program(LIBDXFRW_UCS_ODA NAMES ODAFileConverter)
+    if(NOT LIBDXFRW_UCS_ODA OR NOT LIBDXFRW_BASIC_GEOMETRY_DWGREAD
+       OR NOT EXISTS "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}")
+        message(FATAL_ERROR "UCS witness requires ODAFileConverter, dwgread and LIBDXFRW_EZDXF_PYTHON_EXECUTABLE")
+    endif()
+    execute_process(COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B -c "import ezdxf"
+        RESULT_VARIABLE _ucs_ezdxf_result)
+    if(NOT _ucs_ezdxf_result EQUAL 0)
+        message(FATAL_ERROR "UCS witness Python must import ezdxf")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_ucs_oda_witness
+        COMMAND ${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE} -I -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ucs_oda_witness.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_class_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda-converter ${LIBDXFRW_UCS_ODA}
+        LABELS "dwg;ucs;native;source-witness"
+        TIMEOUT 600)
+endif()
+
 set(_polyline_width_oracle)
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
     list(APPEND _polyline_width_oracle --oracle-python ${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE})

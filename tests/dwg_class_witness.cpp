@@ -49,7 +49,8 @@ struct ClassCapture final : LC3CompatCheck {
 };
 // Emit the shared geometric fields of VIEW and VPORT without projecting
 // source graph identities into a new drawing.
-struct ViewCapture final : LC3CompatCheck {
+struct TableCapture final : LC3CompatCheck {
+    bool ucsOnly = false;
     void point(const DRW_Coord& p) {
         std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
     }
@@ -59,7 +60,22 @@ struct ViewCapture final : LC3CompatCheck {
                   << ' ' << std::quoted(entry.name);
     }
 
+    void addUCS(const DRW_UCS& e) override {
+        if (!ucsOnly) return;
+        prefix("UCS", e);
+        point(e.origin); point(e.xAxisDirection); point(e.yAxisDirection);
+        std::cout << ' ' << e.elevation << ' ' << e.orthoType
+                  << ' ' << e.xrefBlockHandle.ref << ' ' << e.baseUcsHandle.ref
+                  << ' ' << e.namedUcsHandle.ref << ' ' << e.orthographicOptions.size();
+        for (const auto& option : e.orthographicOptions) {
+            std::cout << ' ' << option.type;
+            point(option.point);
+        }
+        std::cout << '\n';
+    }
+
     void addVport(const DRW_Vport& e) override {
+        if (ucsOnly) return;
         prefix("VPORT", e);
         point(e.center); point(e.viewTarget); point(e.viewDir);
         std::cout << ' ' << e.height << ' ' << e.ratio << ' ' << e.lensHeight
@@ -68,6 +84,7 @@ struct ViewCapture final : LC3CompatCheck {
     }
 
     void addView(const DRW_View& e) override {
+        if (ucsOnly) return;
         prefix("VIEW", e);
         point(e.center); point(e.targetPoint); point(e.viewDirectionFromTarget);
         std::cout << ' ' << e.size.y << ' ' << e.size.x << ' ' << e.lensLen
@@ -80,8 +97,10 @@ struct ViewCapture final : LC3CompatCheck {
 }
 
 int main(int argc, char** argv) {
-    if (argc == 3 && std::string(argv[1]) == "--views") {
-        ViewCapture capture;
+    if (argc == 3 && (std::string(argv[1]) == "--views"
+                      || std::string(argv[1]) == "--ucs")) {
+        TableCapture capture;
+        capture.ucsOnly = std::string(argv[1]) == "--ucs";
         std::cout << std::setprecision(17);
         dwgR reader(argv[2]);
         return reader.read(&capture, false) ? 0 : 1;

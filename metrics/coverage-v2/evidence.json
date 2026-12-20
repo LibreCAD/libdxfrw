@@ -3938,5 +3938,51 @@
         "reason": "Four pinned ACadSharp files match LibreDWG for VIEW/VPORT identity, selected geometry, view flags and render mode. VPORT also has generated six-version controls where listed. Other fields, graph closure and native output remain open."
       }
     }
+  },
+  "core:OBJECT:UCS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "witnesses": [
+          "tests/dwg_ucs_oda_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-ucs-oda-witness.md"
+        ],
+        "reason": "Six ODA-converted files from independently generated DXF match source and LibreDWG for UCS identity, origin, axes and default elevation, orthographic fields and null references. Nondefault orthographic options, references, graph closure and native output remain open."
+      }
+    }
+  },
+  "oda:20.4.62:UCS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "witnesses": [
+          "tests/dwg_ucs_oda_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-ucs-oda-witness.md"
+        ],
+        "reason": "Six ODA-converted files from independently generated DXF match source and LibreDWG for UCS identity, origin, axes and default elevation, orthographic fields and null references. Nondefault orthographic options, references, graph closure and native output remain open."
+      }
+    }
   }
 }
