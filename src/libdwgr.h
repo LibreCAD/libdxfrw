@@ -1104,6 +1104,8 @@ private:
     LIBDXFRW_NODISCARD DwgTableWriteState captureTableWriteState(
         DRW_TableEntry *entry) const;
     void restoreEntityWriteState(const DwgEntityWriteState& state);
+    void restoreCompoundEntityWriteStatesOnException(
+        std::vector<DwgEntityWriteState>& states) noexcept;
     void restoreTableCallerWriteStatesNoAlloc() noexcept;
     void restoreTableWriteState(const DwgTableWriteState& state);
     void restoreEntityWriteStates(

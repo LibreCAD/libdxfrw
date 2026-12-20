@@ -215,6 +215,25 @@ void dwgRW::restoreEntityWriteStates(
         restoreEntityWriteState(*it);
 }
 
+void dwgRW::restoreCompoundEntityWriteStatesOnException(
+    std::vector<DwgEntityWriteState>& states) noexcept {
+    for (auto it = states.rbegin(); it != states.rend(); ++it) {
+        auto appRefs = std::move(it->eedAppIdRefs);
+        auto layerRefs = std::move(it->eedLayerRefs);
+        auto attribHandles = std::move(it->insertAttributeHandles);
+        try { restoreEntityWriteState(*it); }
+        catch (...) { writer->markObjectWriteFailure(); }
+        if (it->entity == nullptr)
+            continue;
+        it->entity->dwgEedAppIdWriteRefs.swap(appRefs);
+        it->entity->dwgEedLayerWriteRefs.swap(layerRefs);
+        if (it->hasInsertState) {
+            auto* insert = dynamic_cast<DRW_Insert*>(it->entity);
+            if (insert != nullptr) insert->attribHandles.swap(attribHandles);
+        }
+    }
+}
+
 void dwgRW::restoreTableCallerWriteStatesNoAlloc() noexcept {
     for (auto it = m_pendingTableCallerWriteStates.rbegin();
          it != m_pendingTableCallerWriteStates.rend(); ++it) {
@@ -776,16 +795,7 @@ bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
     const auto undoLegacyException = [&]() noexcept {
         try { writer->rollbackCompoundWrite(legacyCheckpoint); }
         catch (...) { writer->markObjectWriteFailure(); }
-        for (auto it = mutations.rbegin(); it != mutations.rend(); ++it) {
-            auto appRefs = std::move(it->eedAppIdRefs);
-            auto layerRefs = std::move(it->eedLayerRefs);
-            try { restoreEntityWriteState(*it); }
-            catch (...) { writer->markObjectWriteFailure(); }
-            if (it->entity != nullptr) {
-                it->entity->dwgEedAppIdWriteRefs.swap(appRefs);
-                it->entity->dwgEedLayerWriteRefs.swap(layerRefs);
-            }
-        }
+        restoreCompoundEntityWriteStatesOnException(mutations);
         if (tracksMutations && !m_dwgWriteTransactions.empty()) {
             auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
             if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
@@ -1499,21 +1509,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     const auto undoLegacyException = [&]() noexcept {
         try { writer->rollbackCompoundWrite(checkpoint); }
         catch (...) { writer->markObjectWriteFailure(); }
-        for (auto it = mutations.rbegin(); it != mutations.rend(); ++it) {
-            auto appRefs = std::move(it->eedAppIdRefs);
-            auto layerRefs = std::move(it->eedLayerRefs);
-            auto attribHandles = std::move(it->insertAttributeHandles);
-            try { restoreEntityWriteState(*it); }
-            catch (...) { writer->markObjectWriteFailure(); }
-            if (it->entity != nullptr) {
-                it->entity->dwgEedAppIdWriteRefs.swap(appRefs);
-                it->entity->dwgEedLayerWriteRefs.swap(layerRefs);
-                if (it->hasInsertState) {
-                    auto* insert = dynamic_cast<DRW_Insert*>(it->entity);
-                    if (insert != nullptr) insert->attribHandles.swap(attribHandles);
-                }
-            }
-        }
+        restoreCompoundEntityWriteStatesOnException(mutations);
         if (tracksMutations && !m_dwgWriteTransactions.empty()) {
             auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
             if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
@@ -2043,16 +2039,7 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         // POLYLINE/VERTEX snapshots contain no image or INSERT state. Move
         // their saved EED vectors aside so primitive restoration needs no
         // allocation, then swap the complete original raw references back.
-        for (auto it = mutations.rbegin(); it != mutations.rend(); ++it) {
-            auto appRefs = std::move(it->eedAppIdRefs);
-            auto layerRefs = std::move(it->eedLayerRefs);
-            try { restoreEntityWriteState(*it); }
-            catch (...) { writer->markObjectWriteFailure(); }
-            if (it->entity != nullptr) {
-                it->entity->dwgEedAppIdWriteRefs.swap(appRefs);
-                it->entity->dwgEedLayerWriteRefs.swap(layerRefs);
-            }
-        }
+        restoreCompoundEntityWriteStatesOnException(mutations);
         if (tracksMutations && !m_dwgWriteTransactions.empty()) {
             auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
             if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
