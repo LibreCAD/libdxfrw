@@ -958,6 +958,8 @@ private:
     std::uint64_t m_sunStudyRawGeneration{0};
     // Source-bound proof for the exact AC1018 minimal NOD/ACAD_GROUP pair.
     bool hasAc1018MinimalRootGroupSource(std::uint32_t handle) const noexcept;
+    enum class VariablesProfile { Raster, Wipeout };
+    bool hasAc1018VariablesRootGroupSource(std::uint32_t handle, VariablesProfile profile) const noexcept;
     bool hasAc1018WipeoutRootGroupSource(std::uint32_t handle) const noexcept;
     bool hasAc1018RasterRootGroupSource(std::uint32_t handle) const noexcept;
     // Immutable import-time version and host roles for DWG GEODATA. The
