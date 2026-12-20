@@ -1407,6 +1407,94 @@ bool dxfRW::writeHelix(DRW_Helix *ent){
     return !writer->hasWriteError();
 }
 
+namespace {
+// HATCH and MPOLYGON share the same edge-path wire grammar. Polyline
+// projection and boundary-handle emission remain specific to each entity.
+template <typename NormalizeEllipse>
+void writeHatchBoundaryEdges(dxfWriter* writer, const DRW_HatchLoop& loop,
+                             NormalizeEllipse normalizeEllipse) {
+    const int edgeCount = static_cast<int>(loop.objlist.size());
+    writer->writeInt32(93, edgeCount);
+    for (int j = 0; j < edgeCount; ++j) {
+        switch ((loop.objlist.at(j))->eType) {
+        case DRW::LINE: {
+            writer->writeInt16(72, 1);
+            DRW_Line* l = (DRW_Line*)loop.objlist.at(j).get();
+            writer->writeDouble(10, l->basePoint.x);
+            writer->writeDouble(20, l->basePoint.y);
+            writer->writeDouble(11, l->secPoint.x);
+            writer->writeDouble(21, l->secPoint.y);
+            break; }
+        case DRW::ARC: {
+            writer->writeInt16(72, 2);
+            DRW_Arc* a = (DRW_Arc*)loop.objlist.at(j).get();
+            writer->writeDouble(10, a->basePoint.x);
+            writer->writeDouble(20, a->basePoint.y);
+            writer->writeDouble(40, a->radious);
+            writer->writeDouble(50, a->staangle*ARAD);
+            writer->writeDouble(51, a->endangle*ARAD);
+            writer->writeInt16(73, a->isccw);
+            break; }
+        case DRW::ELLIPSE: {
+            writer->writeInt16(72, 3);
+            DRW_Ellipse* a = (DRW_Ellipse*)loop.objlist.at(j).get();
+            DRW_Ellipse normalized = *a;
+            normalizeEllipse(normalized);
+            writer->writeDouble(10, normalized.basePoint.x);
+            writer->writeDouble(20, normalized.basePoint.y);
+            writer->writeDouble(11, normalized.secPoint.x);
+            writer->writeDouble(21, normalized.secPoint.y);
+            writer->writeDouble(40, normalized.ratio);
+            writer->writeDouble(50, normalized.staparam*ARAD);
+            writer->writeDouble(51, normalized.endparam*ARAD);
+            writer->writeInt16(73, normalized.isccw);
+            break; }
+        case DRW::SPLINE: {
+            writer->writeInt16(72, 4);
+            DRW_Spline* sp = (DRW_Spline*)loop.objlist.at(j).get();
+            writer->writeInt32(94, sp->degree);
+            // Boundary splines must retain supplied weights even when
+            // the rational flag is clear.
+            const bool rational = (sp->flags & 0x4) != 0
+                || !sp->weightlist.empty();
+            const bool periodic = (sp->flags & 0x2) != 0;
+            writer->writeInt16(73, rational ? 1 : 0);
+            writer->writeInt16(74, periodic ? 1 : 0);
+            writer->writeInt32(95, static_cast<int>(sp->knotslist.size()));
+            writer->writeInt32(96, static_cast<int>(sp->controllist.size()));
+            for (double k : sp->knotslist)
+                writer->writeDouble(40, k);
+            for (size_t k = 0; k < sp->controllist.size(); ++k) {
+                const auto& cp = sp->controllist[k];
+                if (!cp) continue;
+                writer->writeDouble(10, cp->x);
+                writer->writeDouble(20, cp->y);
+                if (!sp->weightlist.empty()) {
+                    writer->writeDouble(42, sp->weightlist[k]);
+                }
+            }
+            writer->writeInt32(97, static_cast<int>(sp->fitlist.size()));
+            for (const auto& fp : sp->fitlist) {
+                if (!fp) continue;
+                writer->writeDouble(11, fp->x);
+                writer->writeDouble(21, fp->y);
+            }
+            if (sp->tgStart.x != 0.0 || sp->tgStart.y != 0.0) {
+                writer->writeDouble(12, sp->tgStart.x);
+                writer->writeDouble(22, sp->tgStart.y);
+            }
+            if (sp->tgEnd.x != 0.0 || sp->tgEnd.y != 0.0) {
+                writer->writeDouble(13, sp->tgEnd.x);
+                writer->writeDouble(23, sp->tgEnd.y);
+            }
+            break; }
+        default:
+            break;
+        }
+    }
+}
+}
+
 bool dxfRW::writeHatch(DRW_Hatch *ent){
     if (ent != nullptr && typeid(*ent) == typeid(DRW_MPolygon))
         return ent->eType == DRW::MPOLYGON
@@ -1490,93 +1578,8 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
                     return false;
             } else {
                 //boundary path
-                const int edgeCount = static_cast<int>(loop->objlist.size());
-                writer->writeInt32(93, edgeCount);
-                for (int j = 0; j < edgeCount; ++j) {
-                    switch ((loop->objlist.at(j))->eType) {
-                        case DRW::LINE: {
-                        writer->writeInt16(72, 1);
-                        DRW_Line* l = (DRW_Line*)loop->objlist.at(j).get();
-                        writer->writeDouble(10, l->basePoint.x);
-                        writer->writeDouble(20, l->basePoint.y);
-                        writer->writeDouble(11, l->secPoint.x);
-                        writer->writeDouble(21, l->secPoint.y);
-                            break;
-                        }
-                        case DRW::ARC: {
-                        writer->writeInt16(72, 2);
-                        DRW_Arc* a = (DRW_Arc*)loop->objlist.at(j).get();
-                        writer->writeDouble(10, a->basePoint.x);
-                        writer->writeDouble(20, a->basePoint.y);
-                        writer->writeDouble(40, a->radious);
-                        writer->writeDouble(50, a->staangle*ARAD);
-                        writer->writeDouble(51, a->endangle*ARAD);
-                        writer->writeInt16(73, a->isccw);
-                            break;
-                        }
-                        case DRW::ELLIPSE: {
-                        writer->writeInt16(72, 3);
-                        DRW_Ellipse* a = (DRW_Ellipse*)loop->objlist.at(j).get();
-                        DRW_Ellipse normalized = *a;
-                        normalized.correctAxis();
-                        writer->writeDouble(10, normalized.basePoint.x);
-                        writer->writeDouble(20, normalized.basePoint.y);
-                        writer->writeDouble(11, normalized.secPoint.x);
-                        writer->writeDouble(21, normalized.secPoint.y);
-                        writer->writeDouble(40, normalized.ratio);
-                        writer->writeDouble(50, normalized.staparam*ARAD);
-                        writer->writeDouble(51, normalized.endparam*ARAD);
-                        writer->writeInt16(73, normalized.isccw);
-                            break;
-                        }
-                        case DRW::SPLINE:{
-                        writer->writeInt16(72, 4);
-                            DRW_Spline* sp = (DRW_Spline*)loop->objlist.at(j).get();
-                        writer->writeInt32(94, sp->degree);
-                            // Unlike standalone SPLINE, HATCH emits weights
-                            // only when its rational flag is set. Infer that
-                            // wire flag for every supplied complete array so
-                            // even a nearly-unit weight is never discarded.
-                            const bool rational = (sp->flags & 0x4) != 0
-                                || !sp->weightlist.empty();
-                            const bool periodic = (sp->flags & 0x2) != 0;
-                        writer->writeInt16(73, rational ? 1 : 0);
-                        writer->writeInt16(74, periodic ? 1 : 0);
-                        writer->writeInt32(95, static_cast<int>(sp->knotslist.size()));
-                        writer->writeInt32(96, static_cast<int>(sp->controllist.size()));
-                            for (double k : sp->knotslist) {
-                            writer->writeDouble(40, k);
-                            }
-                        for (size_t k = 0; k < sp->controllist.size(); ++k) {
-                                const auto& cp = sp->controllist[k];
-                                if (!cp) continue;
-                            writer->writeDouble(10, cp->x);
-                            writer->writeDouble(20, cp->y);
-                                if (!sp->weightlist.empty()) {
-                                writer->writeDouble(42, sp->weightlist[k]);
-                                }
-                            }
-                        writer->writeInt32(97, static_cast<int>(sp->fitlist.size()));
-                            for (const auto& fp : sp->fitlist) {
-                                if (!fp) continue;
-                            writer->writeDouble(11, fp->x);
-                            writer->writeDouble(21, fp->y);
-                            }
-                        // start/end tangents (codes 12/22, 13/23)
-                        if (sp->tgStart.x != 0.0 || sp->tgStart.y != 0.0) {
-                            writer->writeDouble(12, sp->tgStart.x);
-                            writer->writeDouble(22, sp->tgStart.y);
-                        }
-                        if (sp->tgEnd.x != 0.0 || sp->tgEnd.y != 0.0) {
-                            writer->writeDouble(13, sp->tgEnd.x);
-                            writer->writeDouble(23, sp->tgEnd.y);
-                        }
-                            break;
-                        }
-                        default:
-                            break;
-                    }
-                }
+                writeHatchBoundaryEdges(writer.get(), *loop,
+                    [](DRW_Ellipse& ellipse) { ellipse.correctAxis(); });
                 if (!writeBoundaryHandles(*loop))
                     return false;
             }
@@ -1911,85 +1914,8 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                 if (!writeBoundaryHandles(*loop))
                     return false;
             } else {
-                const int edgeCount = static_cast<int>(loop->objlist.size());
-                writer->writeInt32(93, edgeCount);
-                for (int j = 0; j < edgeCount; ++j) {
-                    switch ((loop->objlist.at(j))->eType) {
-                    case DRW::LINE: {
-                        writer->writeInt16(72, 1);
-                        DRW_Line* l = (DRW_Line*)loop->objlist.at(j).get();
-                        writer->writeDouble(10, l->basePoint.x);
-                        writer->writeDouble(20, l->basePoint.y);
-                        writer->writeDouble(11, l->secPoint.x);
-                        writer->writeDouble(21, l->secPoint.y);
-                        break; }
-                    case DRW::ARC: {
-                        writer->writeInt16(72, 2);
-                        DRW_Arc* a = (DRW_Arc*)loop->objlist.at(j).get();
-                        writer->writeDouble(10, a->basePoint.x);
-                        writer->writeDouble(20, a->basePoint.y);
-                        writer->writeDouble(40, a->radious);
-                        writer->writeDouble(50, a->staangle*ARAD);
-                        writer->writeDouble(51, a->endangle*ARAD);
-                        writer->writeInt16(73, a->isccw);
-                        break; }
-                    case DRW::ELLIPSE: {
-                        writer->writeInt16(72, 3);
-                        DRW_Ellipse* a = (DRW_Ellipse*)loop->objlist.at(j).get();
-                        DRW_Ellipse normalized = *a;
-                        normalized.correctAxis();
-                        writer->writeDouble(10, normalized.basePoint.x);
-                        writer->writeDouble(20, normalized.basePoint.y);
-                        writer->writeDouble(11, normalized.secPoint.x);
-                        writer->writeDouble(21, normalized.secPoint.y);
-                        writer->writeDouble(40, normalized.ratio);
-                        writer->writeDouble(50, normalized.staparam*ARAD);
-                        writer->writeDouble(51, normalized.endparam*ARAD);
-                        writer->writeInt16(73, normalized.isccw);
-                        break; }
-                    case DRW::SPLINE: {
-                        writer->writeInt16(72, 4);
-                        DRW_Spline* sp = (DRW_Spline*)loop->objlist.at(j).get();
-                        writer->writeInt32(94, sp->degree);
-                        // MPOLYGON uses the same boundary spline grammar and
-                        // must not drop supplied weights when flag 4 is clear.
-                        const bool rational = (sp->flags & 0x4) != 0
-                            || !sp->weightlist.empty();
-                        const bool periodic = (sp->flags & 0x2) != 0;
-                        writer->writeInt16(73, rational ? 1 : 0);
-                        writer->writeInt16(74, periodic ? 1 : 0);
-                        writer->writeInt32(95, static_cast<int>(sp->knotslist.size()));
-                        writer->writeInt32(96, static_cast<int>(sp->controllist.size()));
-                        for (double k : sp->knotslist)
-                            writer->writeDouble(40, k);
-                        for (size_t k = 0; k < sp->controllist.size(); ++k) {
-                            const auto& cp = sp->controllist[k];
-                            if (!cp) continue;
-                            writer->writeDouble(10, cp->x);
-                            writer->writeDouble(20, cp->y);
-                            if (!sp->weightlist.empty()) {
-                                writer->writeDouble(42, sp->weightlist[k]);
-                            }
-                        }
-                        writer->writeInt32(97, static_cast<int>(sp->fitlist.size()));
-                        for (const auto& fp : sp->fitlist) {
-                            if (!fp) continue;
-                            writer->writeDouble(11, fp->x);
-                            writer->writeDouble(21, fp->y);
-                        }
-                        if (sp->tgStart.x != 0.0 || sp->tgStart.y != 0.0) {
-                            writer->writeDouble(12, sp->tgStart.x);
-                            writer->writeDouble(22, sp->tgStart.y);
-                        }
-                        if (sp->tgEnd.x != 0.0 || sp->tgEnd.y != 0.0) {
-                            writer->writeDouble(13, sp->tgEnd.x);
-                            writer->writeDouble(23, sp->tgEnd.y);
-                        }
-                        break; }
-                    default:
-                        break;
-                    }
-                }
+                writeHatchBoundaryEdges(writer.get(), *loop,
+                    [](DRW_Ellipse& ellipse) { ellipse.correctAxis(); });
                 if (!writeBoundaryHandles(*loop))
                     return false;
             }
