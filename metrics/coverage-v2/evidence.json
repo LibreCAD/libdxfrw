@@ -3848,6 +3848,9 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -3858,22 +3861,33 @@
           "tests/dwg_layout_oracle_dump.cpp",
           "docs/research/pr106-layout-libredwg-witness.json",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/split/dwg_local_roundtrip_part_15.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "22 local AC1024 and 3/2/2 Tika AC1024/AC1027/AC1032 records match scoped layout and embedded plot fields and handles. Graph closure and native output remain unqualified."
+        "reason": "22 local AC1024 and 3/2/2 Tika AC1024/AC1027/AC1032 records match scoped layout and embedded plot fields and handles. Graph closure and native output remain unqualified. Across six releases the generated controls check ordered plot view, shade plot, block, viewport and UCS slots where present. General paper space and plotting fidelity remain open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_15.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open."
+        "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open. Across six releases the generated controls check ordered plot view, shade plot, block, viewport and UCS slots where present. General paper space and plotting fidelity remain open."
       }
     }
   },
@@ -3883,6 +3897,8 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
           "AC1024",
           "AC1027",
@@ -3894,22 +3910,35 @@
           "tests/dwg_mlinestyle_oracle_dump.cpp",
           "docs/research/pr106-mlinestyle-libredwg-witness.json",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Four local records and one per Tika AC1024/AC1027/AC1032 file match scoped fields and canonical ByLayer elements, including R2018 linetype handles. Other colors, graph closure and native output remain unqualified."
+        "reason": "Four local records and one per Tika AC1024/AC1027/AC1032 file match scoped fields and canonical ByLayer elements, including R2018 linetype handles. Other colors, graph closure and native output remain unqualified. Six-release controls check the extension owner, pre-R2018 indices and R2018 linetype handle slots. A null hard pointer remains distinct from an explicit Continuous target."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 output preserves the extension dictionary role. ODA resave and LibreDWG readback retain the dictionary key, style identity, description, two offsets, angles, indexed colors and resolved Continuous linetype in one rooted style. Other linetypes, real drawings and wider graphs remain open."
+        "reason": "AC1015 output preserves the extension dictionary role. ODA resave and LibreDWG readback retain the dictionary key, style identity, description, two offsets, angles, indexed colors and resolved Continuous linetype in one rooted style. Other linetypes, real drawings and wider graphs remain open. Six-release controls check the extension owner, pre-R2018 indices and R2018 linetype handle slots. A null hard pointer remains distinct from an explicit Continuous target."
       }
     }
   },
@@ -4434,14 +4463,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 whole-file output retains the ACAD_GROUP dictionary key, group identity, description, hard-pointer member and LINE coordinates through ODA resave. Other member types, reciprocal reactors and broader graphs remain open."
+        "reason": "AC1015 whole-file output retains the ACAD_GROUP dictionary key, group identity, description, hard-pointer member and LINE coordinates through ODA resave. Other member types, reciprocal reactors and broader graphs remain open. Generated groups cover ordered member roles and both extension dictionary profiles. The strict R2004 export control checks the historical null and hard owner, refusal of wrong roles and padding, and successful retry."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "Generated groups cover ordered member roles and both extension dictionary profiles. The strict R2004 export control checks the historical null and hard owner, refusal of wrong roles and padding, and successful retry."
       }
     }
   },
@@ -4451,14 +4507,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 whole-file output retains the ACAD_GROUP dictionary key, group identity, description, hard-pointer member and LINE coordinates through ODA resave. Other member types, reciprocal reactors and broader graphs remain open."
+        "reason": "AC1015 whole-file output retains the ACAD_GROUP dictionary key, group identity, description, hard-pointer member and LINE coordinates through ODA resave. Other member types, reciprocal reactors and broader graphs remain open. Generated groups cover ordered member roles and both extension dictionary profiles. The strict R2004 export control checks the historical null and hard owner, refusal of wrong roles and padding, and successful retry."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "Generated groups cover ordered member roles and both extension dictionary profiles. The strict R2004 export control checks the historical null and hard owner, refusal of wrong roles and padding, and successful retry."
       }
     }
   },
@@ -4468,14 +4551,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_15.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open."
+        "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open. Across six releases the generated controls check ordered plot view, shade plot, block, viewport and UCS slots where present. General paper space and plotting fidelity remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_15.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "reason": "Across six releases the generated controls check ordered plot view, shade plot, block, viewport and UCS slots where present. General paper space and plotting fidelity remain open."
       }
     }
   },
@@ -4587,14 +4697,43 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 output preserves the extension dictionary role. ODA resave and LibreDWG readback retain the dictionary key, style identity, description, two offsets, angles, indexed colors and resolved Continuous linetype in one rooted style. Other linetypes, real drawings and wider graphs remain open."
+        "reason": "AC1015 output preserves the extension dictionary role. ODA resave and LibreDWG readback retain the dictionary key, style identity, description, two offsets, angles, indexed colors and resolved Continuous linetype in one rooted style. Other linetypes, real drawings and wider graphs remain open. Six-release controls check the extension owner, pre-R2018 indices and R2018 linetype handle slots. A null hard pointer remains distinct from an explicit Continuous target."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "reason": "Six-release controls check the extension owner, pre-R2018 indices and R2018 linetype handle slots. A null hard pointer remains distinct from an explicit Continuous target."
       }
     }
   },
@@ -5032,6 +5171,486 @@
         ],
         "owner": "src/objects/drw_objects_table_style.cpp",
         "reason": "Generated row and cell profiles include the extension dictionary owner slot where present. File output and library readback do not establish full TABLE graph support or rendering."
+      }
+    }
+  },
+  "core:OBJECT:SPATIAL_FILTER": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "reason": "Six generated releases cover a clip boundary, origin, both clipping planes and inverse and forward matrices. The independent check includes an ODA resave. External reference attachment and clipping behavior remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Six generated releases cover a clip boundary, origin, both clipping planes and inverse and forward matrices. The independent check includes an ODA resave. External reference attachment and clipping behavior remain open."
+      }
+    }
+  },
+  "oda:20.4.94:SPATIAL_FILTER": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "reason": "Six generated releases cover a clip boundary, origin, both clipping planes and inverse and forward matrices. The independent check includes an ODA resave. External reference attachment and clipping behavior remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Six generated releases cover a clip boundary, origin, both clipping planes and inverse and forward matrices. The independent check includes an ODA resave. External reference attachment and clipping behavior remain open."
+      }
+    }
+  },
+  "core:OBJECT:GEODATA": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "reason": "Generated files and readback cover revision 1 coordinates, host, units, tags and CIVIL fields. Earlier standalone vectors retain their profile. ODA promotes revision 1 to 3. LibreDWG 0.15 misinterprets revision 1 geometry in R2010 and later, so use the source callback and independently check the ODA resave. General mesh, coordinate system and producer interoperability remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Generated files and readback cover revision 1 coordinates, host, units, tags and CIVIL fields. Earlier standalone vectors retain their profile. ODA promotes revision 1 to 3. LibreDWG 0.15 misinterprets revision 1 geometry in R2010 and later, so use the source callback and independently check the ODA resave. General mesh, coordinate system and producer interoperability remain open."
+      }
+    }
+  },
+  "oda:20.4.78:GEODATA": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "reason": "Generated files and readback cover revision 1 coordinates, host, units, tags and CIVIL fields. Earlier standalone vectors retain their profile. ODA promotes revision 1 to 3. LibreDWG 0.15 misinterprets revision 1 geometry in R2010 and later, so use the source callback and independently check the ODA resave. General mesh, coordinate system and producer interoperability remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Generated files and readback cover revision 1 coordinates, host, units, tags and CIVIL fields. Earlier standalone vectors retain their profile. ODA promotes revision 1 to 3. LibreDWG 0.15 misinterprets revision 1 geometry in R2010 and later, so use the source callback and independently check the ODA resave. General mesh, coordinate system and producer interoperability remain open."
+      }
+    }
+  },
+  "core:OBJECT:DGNDEFINITION": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "A rooted six-release definition retains its filename, sheet name and owner after ODA resave. The definition alone gives no evidence for external file loading, placement or rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "A rooted six-release definition retains its filename, sheet name and owner after ODA resave. The definition alone gives no evidence for external file loading, placement or rendering."
+      }
+    }
+  },
+  "core:OBJECT:DWFDEFINITION": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "A rooted six-release definition retains its filename, sheet name and owner after ODA resave. The definition alone gives no evidence for external file loading, placement or rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "A rooted six-release definition retains its filename, sheet name and owner after ODA resave. The definition alone gives no evidence for external file loading, placement or rendering."
+      }
+    }
+  },
+  "core:OBJECT:PDFDEFINITION": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "A rooted six-release definition retains its filename, sheet name and owner after ODA resave. The definition alone gives no evidence for external file loading, placement or rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "A rooted six-release definition retains its filename, sheet name and owner after ODA resave. The definition alone gives no evidence for external file loading, placement or rendering."
+      }
+    }
+  },
+  "core:OBJECT:STYLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_07.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "reason": "The six-release controls distinguish shape from vertical text through R2004 and check extension owner and xref roles on caller records. Font substitution and arbitrary styles remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_07.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "The six-release controls distinguish shape from vertical text through R2004 and check extension owner and xref roles on caller records. Font substitution and arbitrary styles remain open."
+      }
+    }
+  },
+  "oda:20.4.56:STYLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_07.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "reason": "The six-release controls distinguish shape from vertical text through R2004 and check extension owner and xref roles on caller records. Font substitution and arbitrary styles remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_07.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "The six-release controls distinguish shape from vertical text through R2004 and check extension owner and xref roles on caller records. Font substitution and arbitrary styles remain open."
+      }
+    }
+  },
+  "core:OBJECT:APPID": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "reason": "Six-version caller and ACAD controls check extension and xref roles, rollback and the application byte on readback. This is not general XDATA graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Six-version caller and ACAD controls check extension and xref roles, rollback and the application byte on readback. This is not general XDATA graph closure."
+      }
+    }
+  },
+  "oda:20.4.66:APPID": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "reason": "Six-version caller and ACAD controls check extension and xref roles, rollback and the application byte on readback. This is not general XDATA graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Six-version caller and ACAD controls check extension and xref roles, rollback and the application byte on readback. This is not general XDATA graph closure."
       }
     }
   }
