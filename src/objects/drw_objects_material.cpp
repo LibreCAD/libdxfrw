@@ -1647,53 +1647,196 @@ bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-bool DRW_TableStyle::parseDxfR24NestedStyle(
-        int code, const std::unique_ptr<dxfReader>& reader, bool& handled) {
-    handled = false;
-    const DRW::Version sourceVersion = reader->hasSourceVersion()
-        ? reader->getSourceVersion()
-        : static_cast<DRW::Version>(reader->getVersion());
-    const auto fail = [this, &handled]() {
-        m_dxfR24NestedStylesValid = false;
-        m_dxfR24Section = DxfR24Section::Invalid;
-        handled = true;
+namespace {
+
+// R24 TABLESTYLE fields are positional. A subrecord resumes at a specific
+// field of the enclosing table, even when optional margins or grids are absent.
+template<class Section, class Target>
+struct TableStyleDxfFields {
+    DRW_TableStyleCellStyle& style;
+    Section& section;
+    Target& target;
+    std::size_t& field;
+    std::size_t& borderCount;
+    std::size_t& borderIndex;
+    int code;
+    dxfReader& reader;
+
+    bool marker(int expected, std::string_view text) const {
+        return code == expected && reader.getStringView() == text;
+    }
+
+    bool enter(Section next, std::size_t index = 0u) const {
+        section = next;
+        field = index;
         return true;
-    };
-    const auto textIs = [&reader, code](int expectedCode,
-                                        std::string_view expected) {
-        return code == expectedCode
-            && reader->getStringView() == expected;
-    };
-    const auto readColor = [&reader, code](int expectedCode, int& value,
-            DRW_TableStyleCmcColor& cmc) {
-        if (code != expectedCode)
+    }
+
+    bool integer(int expected, int& value) const {
+        if (code != expected)
             return false;
-        const int dxfColor = reader->getInt32();
+        value = reader.getInt32();
+        return true;
+    }
+
+    // Flags are published after validation. Numeric payloads retain
+    // the decoded value for diagnostics on a domain failure.
+    template<class T>
+    bool flags(int expected, T& destination, int maximum = std::numeric_limits<int>::max()) const {
+        int value = 0;
+        if (!integer(expected, value) || value < 0 || value > maximum)
+            return false;
+        destination = static_cast<T>(value);
+        return true;
+    }
+
+    bool real(int expected, double& value) const {
+        if (code != expected)
+            return false;
+        value = reader.getDouble();
+        return std::isfinite(value);
+    }
+
+    bool handle(std::uint32_t& destination) const {
+        if (code != 340)
+            return false;
+        destination = reader.getHandleString();
+        return true;
+    }
+
+    bool color(Target owner, int& index, DRW_TableStyleCmcColor& cmc) const {
+        target = owner;
+        if (code != 62)
+            return false;
+        const int value = reader.getInt32();
         cmc = DRW_TableStyleCmcColor();
-        if (dxfColor == 257) {
-            value = 256;
-            cmc.m_method = dwgColor::BYLAYER;
-        } else if (dxfColor >= 0 && dxfColor <= 256) {
-            value = dxfColor;
-            cmc.m_method = dxfColor == 0 ? dwgColor::BYBLOCK
-                : dxfColor == 256 ? dwgColor::BYLAYER : dwgColor::ACIS;
-        } else {
+        if (value < 0 || value > 257)
+            return false;
+        index = value == 257 ? 256 : value;
+        cmc.m_method = index == 0 ? dwgColor::BYBLOCK
+            : index == 256 ? dwgColor::BYLAYER : dwgColor::ACIS;
+        return true;
+    }
+
+    bool beginBorders() const {
+        int count = 0;
+        if (!flags(94, count, 6))
+            return false;
+        try {
+            style.m_borders.resize(static_cast<std::size_t>(count));
+        } catch (...) {
             return false;
         }
+        borderCount = static_cast<std::size_t>(count);
+        borderIndex = 0;
+        return count ? enter(Section::Border) : enter(Section::Table, 12);
+    }
+
+    bool table() const {
+        switch (field) {
+        case 0: return integer(90, style.m_type) && style.m_type >= 1 && style.m_type <= 5;
+        case 1: return flags(170, style.m_hasData, 1);
+        case 2: return flags(91, style.m_propertyOverrideFlags);
+        case 3: return flags(92, style.m_mergeFlags);
+        case 4: return color(Target::Background, style.m_backgroundColor, style.m_backgroundColorCmc);
+        case 5: return flags(93, style.m_contentLayout);
+        case 6: return marker(300, "CONTENTFORMAT");
+        case 7: return marker(1, "CONTENTFORMAT_BEGIN") && enter(Section::Content);
+        case 8: return flags(171, style.m_marginOverrideFlags, 1);
+        case 9:
+            if (style.m_marginOverrideFlags == 0 && code == 94)
+                return beginBorders();
+            return marker(301, "MARGIN");
+        case 10: return marker(1, "CELLMARGIN_BEGIN") && enter(Section::Margin);
+        case 11: return beginBorders();
+        case 12: return marker(309, "TABLEFORMAT_END");
+        case 13: return marker(1, "CELLSTYLE_BEGIN") && enter(Section::Identity);
+        default: return false;
+        }
+    }
+
+    bool content(DRW::Version version) const {
+        auto& format = style.m_contentFormat;
+        switch (field) {
+        case 0: return flags(90, format.m_propertyOverrideFlags, 0x7FFFF);
+        case 1: return flags(91, format.m_propertyFlags);
+        case 2:
+            return integer(92, format.m_valueDataType)
+                && validTableStyleValueDataType(version, format.m_valueDataType);
+        case 3:
+            return integer(93, format.m_valueUnitType)
+                && validTableStyleValueUnitType(version, format.m_valueUnitType);
+        // Field 4 is the retained format string read by DRW_TableStyle.
+        case 5: return real(40, format.m_rotation);
+        case 6: return real(140, format.m_blockScale);
+        case 7:
+            return integer(94, format.m_cellAlignment)
+                && format.m_cellAlignment >= 1 && format.m_cellAlignment <= 9;
+        case 8: return color(Target::Content, format.m_contentColor, format.m_contentColorCmc);
+        case 9: return handle(format.m_textStyleHandle);
+        case 10: return real(144, format.m_textHeight);
+        case 11: return marker(309, "CONTENTFORMAT_END") && enter(Section::Table, 8);
+        default: return false;
+        }
+    }
+
+    bool margin() const {
+        double* margins[] = {&style.m_verticalMargin, &style.m_horizontalMargin,
+            &style.m_bottomMargin, &style.m_rightMargin,
+            &style.m_marginHorizontalSpacing, &style.m_marginVerticalSpacing};
+        if (field < 6u)
+            return real(40, *margins[field]);
+        return field == 6u && marker(309, "CELLMARGIN_END") && enter(Section::Table, 11);
+    }
+
+    bool border() const {
+        if (borderIndex >= style.m_borders.size())
+            return false;
+        auto& edge = style.m_borders[borderIndex];
+        switch (field) {
+        case 0: return integer(95, edge.m_edgeFlags) && edge.m_edgeFlags >= 0 && edge.m_edgeFlags <= 0x3F;
+        case 1: return marker(302, "GRIDFORMAT");
+        case 2: return marker(1, "GRIDFORMAT_BEGIN");
+        case 3: return flags(90, edge.m_propertyOverrideFlags);
+        case 4: return integer(91, edge.m_borderType);
+        case 5: return color(Target::Border, edge.m_color, edge.m_colorCmc);
+        case 6: return integer(92, edge.m_lineWeight);
+        case 7: return handle(edge.m_lineTypeHandle);
+        case 8: return integer(93, edge.m_visible) && edge.m_visible >= 0 && edge.m_visible <= 1;
+        case 9: return real(40, edge.m_doubleLineSpacing);
+        case 10:
+            if (!marker(309, "GRIDFORMAT_END"))
+                return false;
+            ++borderIndex;
+            return borderIndex == borderCount ? enter(Section::Table, 12) : enter(Section::Border);
+        default: return false;
+        }
+    }
+};
+
+} // namespace
+
+bool DRW_TableStyle::parseDxfR24NestedStyle(
+    int code, const std::unique_ptr<dxfReader>& reader, bool& handled) {
+    const auto version = reader->hasSourceVersion()
+        ? reader->getSourceVersion() : static_cast<DRW::Version>(reader->getVersion());
+    handled = true;
+    // Invalid structure disables typed publication but preserves raw replay.
+    // Retained text failures instead return false without advancing the field.
+    const auto fail = [this]() {
+        m_dxfR24NestedStylesValid = false;
+        m_dxfR24Section = DxfR24Section::Invalid;
         return true;
     };
-    const auto currentStyle = [this]() -> DRW_TableStyleCellStyle* {
-        if (m_dxfR24StyleCount == 0u)
-            return &m_tableCellStyle;
-        if (m_cellStyles.empty())
-            return nullptr;
-        return &m_cellStyles.back();
-    };
-    const auto startStyle = [this, &handled, &fail, sourceVersion]() {
-        if (m_dxfR24NestedStylesComplete || m_dxfR24StyleCount >= 4u)
-            return fail();
-        if (m_dxfR24SourceVersion != DRW::UNKNOWNV
-            && m_dxfR24SourceVersion != sourceVersion)
+    if (m_dxfR24Section == DxfR24Section::Invalid)
+        return true;
+    if (m_dxfR24Section == DxfR24Section::None) {
+        if (code != 1 || reader->getStringView() != "TABLEFORMAT_BEGIN") {
+            handled = false;
+            return true;
+        }
+        if (m_dxfR24NestedStylesComplete || m_dxfR24StyleCount >= 4u
+            || (m_dxfR24SourceVersion != DRW::UNKNOWNV && m_dxfR24SourceVersion != version))
             return fail();
         try {
             if (m_dxfR24StyleCount == 0u)
@@ -1704,393 +1847,107 @@ bool DRW_TableStyle::parseDxfR24NestedStyle(
             return fail();
         }
         m_dxfR24NestedStylesSeen = true;
-        m_dxfR24SourceVersion = sourceVersion;
+        m_dxfR24SourceVersion = version;
         m_dxfR24Section = DxfR24Section::Table;
-        m_dxfR24FieldIndex = 0u;
-        m_dxfR24BorderCount = 0u;
-        m_dxfR24BorderIndex = 0u;
-        handled = true;
-        return true;
-    };
-
-    if (m_dxfR24Section == DxfR24Section::Invalid) {
-        handled = true;
-        return true;
-    }
-    if (m_dxfR24Section == DxfR24Section::None) {
-        if (textIs(1, "TABLEFORMAT_BEGIN"))
-            return startStyle();
+        m_dxfR24FieldIndex = m_dxfR24BorderCount = m_dxfR24BorderIndex = 0u;
         return true;
     }
 
-    handled = true;
-    DRW_TableStyleCellStyle* style = currentStyle();
-    if (style == nullptr)
+    if (m_dxfR24StyleCount && m_cellStyles.empty())
         return fail();
-    if (code != 420 && code != 430) {
-        m_dxfColorTarget = DxfColorTarget::None;
-        m_dxfR24ColorFieldsPresent = 0u;
-    }
+    auto& style = m_dxfR24StyleCount ? m_cellStyles.back() : m_tableCellStyle;
+    auto& format = style.m_contentFormat;
     if (code == 420 || code == 430) {
-        DRW_TableStyleCmcColor* cmc = nullptr;
+        DRW_TableStyleCmcColor* color = nullptr;
         if (m_dxfColorTarget == DxfColorTarget::Background)
-            cmc = &style->m_backgroundColorCmc;
+            color = &style.m_backgroundColorCmc;
         else if (m_dxfColorTarget == DxfColorTarget::Content)
-            cmc = &style->m_contentFormat.m_contentColorCmc;
-        else if (m_dxfColorTarget == DxfColorTarget::Border
-                 && m_dxfR24BorderIndex < style->m_borders.size())
-            cmc = &style->m_borders[m_dxfR24BorderIndex].m_colorCmc;
-        if (cmc == nullptr)
+            color = &format.m_contentColorCmc;
+        else if (m_dxfColorTarget == DxfColorTarget::Border && m_dxfR24BorderIndex < style.m_borders.size())
+            color = &style.m_borders[m_dxfR24BorderIndex].m_colorCmc;
+        if (!color)
             return fail();
         if (code == 420) {
             const int rgb = reader->getInt32();
-            if (rgb < 0 || rgb > 0xFFFFFF
-                || (m_dxfR24ColorFieldsPresent & 0x01u) != 0u
-                || cmc->m_rgb >= 0)
+            if (rgb < 0 || rgb > 0xFFFFFF || (m_dxfR24ColorFieldsPresent & 1u) || color->m_rgb >= 0)
                 return fail();
-            cmc->m_rgb = rgb;
-            cmc->m_method = 0xC2u;
-            m_dxfR24ColorFieldsPresent |= 0x01u;
-            handled = true;
+            color->m_rgb = rgb;
+            color->m_method = 0xC2u;
+            m_dxfR24ColorFieldsPresent |= 1u;
             return true;
         }
-        const std::string value = reader->takeString();
-        const std::size_t separator = value.find('$');
-        if (value.empty()
-            || (separator != std::string::npos
-                && (separator == 0u || separator + 1u >= value.size()
-                    || value.find('$', separator + 1u)
-                        != std::string::npos))
-            || (m_dxfR24ColorFieldsPresent & 0x02u) != 0u
-            || cmc->m_rgb < 0 || cmc->m_dxfNamePresent
-            || cmc->m_dxfBookNamePresent)
+        const auto value = reader->takeString();
+        const auto split = value.find('$');
+        const bool hasBook = split != std::string::npos;
+        if (value.empty() || (hasBook && (split == 0u || split + 1u >= value.size()
+                             || value.find('$', split + 1u) != std::string::npos))
+            || (m_dxfR24ColorFieldsPresent & 2u) || color->m_rgb < 0
+            || color->m_dxfNamePresent || color->m_dxfBookNamePresent)
             return fail();
-        const std::string bookName = separator == std::string::npos
-            ? std::string{} : value.substr(0u, separator);
-        const std::string name = separator == std::string::npos
-            ? value : value.substr(separator + 1u);
-        if (separator != std::string::npos
-            && !replaceDxfRetainedStringField(reader,
-                    cmc->m_dxfRetainedBookNameBytes,
-                    cmc->m_bookName, bookName))
+        const auto book = hasBook ? value.substr(0u, split) : std::string{};
+        const auto name = hasBook ? value.substr(split + 1u) : value;
+        if (hasBook && !replaceDxfRetainedStringField(
+                reader, color->m_dxfRetainedBookNameBytes, color->m_bookName, book))
             return false;
+        if (!replaceDxfRetainedStringField(reader, color->m_dxfRetainedNameBytes, color->m_name, name))
+            return false;
+        color->m_dxfBookNamePresent = hasBook;
+        color->m_dxfNamePresent = true;
+        color->m_flags = hasBook ? 3u : 1u;
+        color->m_method = 0xC2u;
+        m_dxfR24ColorFieldsPresent |= 2u;
+        return true;
+    }
+    m_dxfColorTarget = DxfColorTarget::None;
+    m_dxfR24ColorFieldsPresent = 0u;
+    const TableStyleDxfFields<DxfR24Section, DxfColorTarget> record{
+        style, m_dxfR24Section, m_dxfColorTarget, m_dxfR24FieldIndex,
+        m_dxfR24BorderCount, m_dxfR24BorderIndex, code, *reader};
+
+    const auto section = m_dxfR24Section;
+    const auto index = m_dxfR24FieldIndex;
+    if ((section == DxfR24Section::Identity && index == 2u)
+        || (section == DxfR24Section::Content && index == 4u)) {
+        if (code != 300)
+            return fail();
+        const bool name = section == DxfR24Section::Identity;
         if (!replaceDxfRetainedStringField(reader,
-                cmc->m_dxfRetainedNameBytes, cmc->m_name, name))
+                name ? style.m_dxfRetainedNameBytes : format.m_dxfRetainedValueFormatBytes,
+                name ? style.m_name : format.m_valueFormatString, reader->getUtf8String()))
             return false;
-        cmc->m_dxfBookNamePresent = separator != std::string::npos;
-        cmc->m_dxfNamePresent = true;
-        cmc->m_flags = static_cast<std::uint8_t>(0x01u
-            | (separator == std::string::npos ? 0u : 0x02u));
-        cmc->m_method = 0xC2u;
-        m_dxfR24ColorFieldsPresent |= 0x02u;
-        handled = true;
-        return true;
-    }
-    const auto expectCode = [code](int expected) {
-        return code == expected;
-    };
-    const auto next = [this]() { ++m_dxfR24FieldIndex; };
-    const auto readBorderCount = [this, &reader, &expectCode, &fail,
-                                  &handled, &style]() {
-        int count = 0;
-        if (!expectCode(94) || !reader || (count = reader->getInt32()) < 0
-            || count > 6)
-            return fail();
-        try {
-            style->m_borders.resize(static_cast<std::size_t>(count));
-        } catch (...) {
-            return fail();
-        }
-        m_dxfR24BorderCount = static_cast<std::size_t>(count);
-        m_dxfR24BorderIndex = 0u;
-        if (count != 0) {
-            m_dxfR24Section = DxfR24Section::Border;
-            m_dxfR24FieldIndex = 0u;
-        } else {
-            m_dxfR24FieldIndex = 12u;
-        }
-        handled = true;
-        return true;
-    };
-    const auto readInteger = [&reader, &expectCode](int expectedCode,
-                                                     int& destination) {
-        if (!expectCode(expectedCode))
-            return false;
-        destination = reader->getInt32();
-        return true;
-    };
-    const auto readDouble = [&reader, &expectCode](int expectedCode,
-                                                    double& destination) {
-        if (!expectCode(expectedCode))
-            return false;
-        destination = reader->getDouble();
-        return std::isfinite(destination);
-    };
-    switch (m_dxfR24Section) {
-    case DxfR24Section::Table:
-        switch (m_dxfR24FieldIndex) {
-        case 0:
-            if (!readInteger(90, style->m_type)
-                || style->m_type < 1 || style->m_type > 5)
+    } else {
+        switch (section) {
+        case DxfR24Section::Table:
+            if (!record.table())
                 return fail();
-            next(); return true;
-        case 1: {
-            int hasData = 0;
-            if (!readInteger(170, hasData) || (hasData != 0 && hasData != 1))
+            break;
+        case DxfR24Section::Content:
+            if (!record.content(version))
                 return fail();
-            style->m_hasData = hasData != 0;
-            next(); return true;
-        }
-        case 2: {
-            int flags = 0;
-            if (!readInteger(91, flags) || flags < 0)
+            break;
+        case DxfR24Section::Margin:
+            if (!record.margin())
                 return fail();
-            style->m_propertyOverrideFlags = static_cast<std::uint32_t>(flags);
-            next(); return true;
-        }
-        case 3: {
-            int flags = 0;
-            if (!readInteger(92, flags) || flags < 0)
+            break;
+        case DxfR24Section::Border:
+            if (!record.border())
                 return fail();
-            style->m_mergeFlags = static_cast<std::uint32_t>(flags);
-            next(); return true;
-        }
-        case 4:
-            m_dxfColorTarget = DxfColorTarget::Background;
-            if (!readColor(62, style->m_backgroundColor,
-                           style->m_backgroundColorCmc))
-                return fail();
-            next(); return true;
-        case 5: {
-            int layout = 0;
-            if (!readInteger(93, layout) || layout < 0)
-                return fail();
-            style->m_contentLayout = static_cast<std::uint32_t>(layout);
-            next(); return true;
-        }
-        case 6:
-            if (!textIs(300, "CONTENTFORMAT"))
-                return fail();
-            next(); return true;
-        case 7:
-            if (!textIs(1, "CONTENTFORMAT_BEGIN"))
-                return fail();
-            m_dxfR24Section = DxfR24Section::Content;
-            m_dxfR24FieldIndex = 0u;
-            return true;
-        case 8: {
-            int flags = 0;
-            if (!readInteger(171, flags) || flags < 0 || flags > 1)
-                return fail();
-            style->m_marginOverrideFlags = flags;
-            next(); return true;
-        }
-        case 9:
-            if (style->m_marginOverrideFlags == 0 && expectCode(94))
-                return readBorderCount();
-            if (!textIs(301, "MARGIN"))
-                return fail();
-            next(); return true;
-        case 10:
-            if (!textIs(1, "CELLMARGIN_BEGIN"))
-                return fail();
-            m_dxfR24Section = DxfR24Section::Margin;
-            m_dxfR24FieldIndex = 0u;
-            return true;
-        case 11:
-            return readBorderCount();
-        case 12:
-            if (!textIs(309, "TABLEFORMAT_END"))
-                return fail();
-            next(); return true;
-        case 13:
-            if (!textIs(1, "CELLSTYLE_BEGIN"))
-                return fail();
-            m_dxfR24Section = DxfR24Section::Identity;
-            m_dxfR24FieldIndex = 0u;
-            return true;
-        default:
-            return fail();
-        }
-    case DxfR24Section::Content: {
-        DRW_TableStyleContentFormat& format = style->m_contentFormat;
-        switch (m_dxfR24FieldIndex) {
-        case 0:
-        {
-            int flags = 0;
-            if (!readInteger(90, flags) || flags < 0
-                || (static_cast<std::uint32_t>(flags) & ~0x7FFFFu) != 0u)
-                return fail();
-            format.m_propertyOverrideFlags = static_cast<std::uint32_t>(flags);
-            next(); return true;
-        }
-        case 1: {
-            int flags = 0;
-            if (!readInteger(91, flags) || flags < 0)
-                return fail();
-            format.m_propertyFlags = static_cast<std::uint32_t>(flags);
-            next(); return true;
-        }
-        case 2:
-            if (!readInteger(92, format.m_valueDataType)
-                || !validTableStyleValueDataType(
-                    sourceVersion, format.m_valueDataType))
-                return fail();
-            next(); return true;
-        case 3:
-            if (!readInteger(93, format.m_valueUnitType)
-                || !validTableStyleValueUnitType(
-                    sourceVersion, format.m_valueUnitType))
-                return fail();
-            next(); return true;
-        case 4:
-            if (!expectCode(300)) return fail();
-            if (!replaceDxfRetainedStringField(
-                    reader, format.m_dxfRetainedValueFormatBytes,
-                    format.m_valueFormatString, reader->getUtf8String()))
-                return false;
-            next(); return true;
-        case 5:
-            if (!readDouble(40, format.m_rotation)) return fail();
-            next(); return true;
-        case 6:
-            if (!readDouble(140, format.m_blockScale)) return fail();
-            next(); return true;
-        case 7:
-            if (!readInteger(94, format.m_cellAlignment)
-                || format.m_cellAlignment < 1 || format.m_cellAlignment > 9)
-                return fail();
-            next(); return true;
-        case 8:
-            m_dxfColorTarget = DxfColorTarget::Content;
-            if (!readColor(62, format.m_contentColor,
-                           format.m_contentColorCmc))
-                return fail();
-            next(); return true;
-        case 9:
-            if (!expectCode(340)) return fail();
-            format.m_textStyleHandle = reader->getHandleString();
-            next(); return true;
-        case 10:
-            if (!readDouble(144, format.m_textHeight)) return fail();
-            next(); return true;
-        case 11:
-            if (!textIs(309, "CONTENTFORMAT_END")) return fail();
-            m_dxfR24Section = DxfR24Section::Table;
-            m_dxfR24FieldIndex = 8u;
-            return true;
-        default:
-            return fail();
-        }
-    }
-    case DxfR24Section::Margin:
-        if (m_dxfR24FieldIndex < 6u) {
-            double* margins[] = {&style->m_verticalMargin,
-                &style->m_horizontalMargin, &style->m_bottomMargin,
-                &style->m_rightMargin, &style->m_marginHorizontalSpacing,
-                &style->m_marginVerticalSpacing};
-            if (!readDouble(40, *margins[m_dxfR24FieldIndex]))
-                return fail();
-            next(); return true;
-        }
-        if (m_dxfR24FieldIndex != 6u
-            || !textIs(309, "CELLMARGIN_END"))
-            return fail();
-        m_dxfR24Section = DxfR24Section::Table;
-        m_dxfR24FieldIndex = 11u;
-        return true;
-    case DxfR24Section::Border: {
-        if (m_dxfR24BorderIndex >= style->m_borders.size())
-            return fail();
-        DRW_TableStyleBorder& border =
-            style->m_borders[m_dxfR24BorderIndex];
-        switch (m_dxfR24FieldIndex) {
-        case 0:
-            if (!readInteger(95, border.m_edgeFlags)
-                || border.m_edgeFlags < 0 || border.m_edgeFlags > 0x3F)
-                return fail();
-            next(); return true;
-        case 1:
-            if (!textIs(302, "GRIDFORMAT")) return fail();
-            next(); return true;
-        case 2:
-            if (!textIs(1, "GRIDFORMAT_BEGIN")) return fail();
-            next(); return true;
-        case 3: {
-            int flags = 0;
-            if (!readInteger(90, flags) || flags < 0)
-                return fail();
-            border.m_propertyOverrideFlags = flags;
-            next(); return true;
-        }
-        case 4:
-            if (!readInteger(91, border.m_borderType)) return fail();
-            next(); return true;
-        case 5:
-            m_dxfColorTarget = DxfColorTarget::Border;
-            if (!readColor(62, border.m_color, border.m_colorCmc))
-                return fail();
-            next(); return true;
-        case 6:
-            if (!readInteger(92, border.m_lineWeight)) return fail();
-            next(); return true;
-        case 7:
-            if (!expectCode(340)) return fail();
-            border.m_lineTypeHandle = reader->getHandleString();
-            next(); return true;
-        case 8:
-            if (!readInteger(93, border.m_visible)
-                || border.m_visible < 0 || border.m_visible > 1)
-                return fail();
-            next(); return true;
-        case 9:
-            if (!readDouble(40, border.m_doubleLineSpacing)) return fail();
-            next(); return true;
-        case 10:
-            if (!textIs(309, "GRIDFORMAT_END")) return fail();
-            ++m_dxfR24BorderIndex;
-            if (m_dxfR24BorderIndex == m_dxfR24BorderCount) {
-                m_dxfR24Section = DxfR24Section::Table;
-                m_dxfR24FieldIndex = 12u;
+            break;
+        case DxfR24Section::Identity:
+            if (index == 3u && record.marker(309, "CELLSTYLE_END")) {
+                ++m_dxfR24StyleCount;
+                m_dxfR24NestedStylesComplete = m_dxfR24StyleCount == 4u;
+                return record.enter(DxfR24Section::None);
             }
-            m_dxfR24FieldIndex = m_dxfR24BorderIndex
-                    == m_dxfR24BorderCount
-                ? 12u : 0u;
-            return true;
-        default:
-            return fail();
+            if (index > 1u || !record.integer(index == 0u ? 90 : 91,
+                                             index == 0u ? style.m_id : style.m_styleClass))
+                return fail();
+            break;
+        default: return fail();
         }
     }
-    case DxfR24Section::Identity:
-        switch (m_dxfR24FieldIndex) {
-        case 0:
-            if (!readInteger(90, style->m_id))
-                return fail();
-            next(); return true;
-        case 1:
-            if (!readInteger(91, style->m_styleClass))
-                return fail();
-            next(); return true;
-        case 2:
-            if (!expectCode(300)) return fail();
-            if (!replaceDxfRetainedStringField(
-                    reader, style->m_dxfRetainedNameBytes, style->m_name,
-                    reader->getUtf8String()))
-                return false;
-            next(); return true;
-        case 3:
-            if (!textIs(309, "CELLSTYLE_END")) return fail();
-            ++m_dxfR24StyleCount;
-            m_dxfR24Section = DxfR24Section::None;
-            m_dxfR24FieldIndex = 0u;
-            m_dxfR24NestedStylesComplete = m_dxfR24StyleCount == 4u;
-            return true;
-        default:
-            return fail();
-        }
-    case DxfR24Section::None:
-    case DxfR24Section::Invalid:
-        return fail();
-    }
-    return fail();
+    // A transition already positioned the cursor for the next group.
+    if (section == m_dxfR24Section && index == m_dxfR24FieldIndex)
+        ++m_dxfR24FieldIndex;
+    return true;
 }
