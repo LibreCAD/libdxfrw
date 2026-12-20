@@ -2969,14 +2969,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/intern/dwgwriter15_entities.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A dictionary in the named object dictionary retains its cloning and ownership flags, soft item, hard default and DICTIONARYVAR target. The source preserves roles for empty slots. ODA removes the empty entry on resave. Other versions, arbitrary graph closure and source retention remain open."
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A dictionary in the named object dictionary retains its cloning and ownership flags, soft item, hard default and DICTIONARYVAR target. The source preserves roles for empty slots. ODA removes the empty entry on resave. Other versions, arbitrary graph closure and source retention remain open. Generated controls in six versions check hard default reference, owner, named entries and the empty source member. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "reason": "Generated controls in six versions check hard default reference, owner, named entries and the empty source member. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -3016,14 +3043,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/intern/dwgwriter15_entities.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A dictionary in the named object dictionary retains its cloning and ownership flags, soft item, hard default and DICTIONARYVAR target. The source preserves roles for empty slots. ODA removes the empty entry on resave. Other versions, arbitrary graph closure and source retention remain open."
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A dictionary in the named object dictionary retains its cloning and ownership flags, soft item, hard default and DICTIONARYVAR target. The source preserves roles for empty slots. ODA removes the empty entry on resave. Other versions, arbitrary graph closure and source retention remain open. Generated controls in six versions check hard default reference, owner, named entries and the empty source member. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "reason": "Generated controls in six versions check hard default reference, owner, named entries and the empty source member. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -3654,6 +3708,8 @@
         "depth": 0,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -3664,22 +3720,33 @@
           "tests/dwg_dictionaryvar_oracle_dump.cpp",
           "docs/research/pr106-dictionaryvar-libredwg-witness.json",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Local and bundled controls plus 9/10/12 Tika AC1024/AC1027/AC1032 records match identity, owner, schema and value. Native output and graph closure remain unqualified."
+        "reason": "Local and bundled controls plus 9/10/12 Tika AC1024/AC1027/AC1032 records match identity, owner, schema and value. Native output and graph closure remain unqualified. Generated controls in six versions check schema and string value. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A rooted caption retains its soft ownership link, schema 7 and text after native resave. An additional named variable retains the Metric value in a default dictionary. Other versions, arbitrary graph closure and source retention remain open."
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A rooted caption retains its soft ownership link, schema 7 and text after native resave. An additional named variable retains the Metric value in a default dictionary. Other versions, arbitrary graph closure and source retention remain open. Generated controls in six versions check schema and string value. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -3690,29 +3757,43 @@
         "depth": 0,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_dictionary.cpp",
         "witnesses": [
           "tests/dwg_dictionaryvar_reference.py",
           "tests/dwg_dictionaryvar_oracle_dump.cpp",
-          "docs/research/pr106-dictionaryvar-libredwg-witness.json"
+          "docs/research/pr106-dictionaryvar-libredwg-witness.json",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "LibreDWG compares identity, owner, schema and value in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
+        "reason": "LibreDWG compares identity, owner, schema and value in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified. Generated controls in six versions check schema and string value. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A rooted caption retains its soft ownership link, schema 7 and text after native resave. An additional named variable retains the Metric value in a default dictionary. Other versions, arbitrary graph closure and source retention remain open."
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A rooted caption retains its soft ownership link, schema 7 and text after native resave. An additional named variable retains the Metric value in a default dictionary. Other versions, arbitrary graph closure and source retention remain open. Generated controls in six versions check schema and string value. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -3722,6 +3803,9 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -3732,9 +3816,13 @@
           "tests/dwg_sortents_oracle_dump.cpp",
           "docs/research/pr106-sortents-libredwg-witness.json",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Generated empty and local AC1024 controls plus 2/1 Tika AC1027/AC1032 records match identity, ownership and ordered sort/entity handles. Native output and graph closure remain unqualified."
+        "reason": "Generated empty and local AC1024 controls plus 2/1 Tika AC1027/AC1032 records match identity, ownership and ordered sort/entity handles. Native output and graph closure remain unqualified. Generated controls in six versions check ordered inline keys, entity references and model-space membership. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -3778,14 +3866,21 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "A custom dictionary owns a generated AC1015 sort table for two model-space lines. Frame checks distinguish inline code-zero keys from soft entity pointers. ODA resave and LibreDWG retain the reversed keys, owner, line pairing and geometry. Named blocks, the standard block extension graph and display order remain open."
+        "reason": "A custom dictionary owns a generated AC1015 sort table for two model-space lines. Frame checks distinguish inline code-zero keys from soft entity pointers. ODA resave and LibreDWG retain the reversed keys, owner, line pairing and geometry. Named blocks, the standard block extension graph and display order remain open. Generated controls in six versions check ordered inline keys, entity references and model-space membership. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -3795,28 +3890,44 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_render.cpp",
         "witnesses": [
           "tests/dwg_sortents_reference.py",
           "tests/dwg_sortents_oracle_dump.cpp",
-          "docs/research/pr106-sortents-libredwg-witness.json"
+          "docs/research/pr106-sortents-libredwg-witness.json",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Generated empty and eight local AC1024 files agree with LibreDWG on identity, ownership and ordered sort/entity handles. Other versions, native output and graph closure remain unqualified."
+        "reason": "Generated empty and eight local AC1024 files agree with LibreDWG on identity, ownership and ordered sort/entity handles. Other versions, native output and graph closure remain unqualified. Generated controls in six versions check ordered inline keys, entity references and model-space membership. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "A custom dictionary owns a generated AC1015 sort table for two model-space lines. Frame checks distinguish inline code-zero keys from soft entity pointers. ODA resave and LibreDWG retain the reversed keys, owner, line pairing and geometry. Named blocks, the standard block extension graph and display order remain open."
+        "reason": "A custom dictionary owns a generated AC1015 sort table for two model-space lines. Frame checks distinguish inline code-zero keys from soft entity pointers. ODA resave and LibreDWG retain the reversed keys, owner, line pairing and geometry. Named blocks, the standard block extension graph and display order remain open. Generated controls in six versions check ordered inline keys, entity references and model-space membership. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4743,14 +4854,43 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open."
+        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open. Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. Unmarked R2007 revision 1 readback and general resource resolution remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "reason": "Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. Unmarked R2007 revision 1 readback and general resource resolution remain open."
       }
     }
   },
@@ -4760,14 +4900,43 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open."
+        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open. Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. Unmarked R2007 revision 1 readback and general resource resolution remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_reader_matrix_part_00.inc",
+          "tests/split/dwg_reader_matrix_part_12.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "reason": "Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. Unmarked R2007 revision 1 readback and general resource resolution remain open."
       }
     }
   },
@@ -4777,14 +4946,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "A generated AC1015 ACAD_FIELDLIST root entry retains its owner, flag and one soft FIELD pointer before and after ODA resave and LibreDWG readback. Other list shapes, native R2000 producer evidence and field evaluation remain open."
+        "reason": "A generated AC1015 ACAD_FIELDLIST root entry retains its owner, flag and one soft FIELD pointer before and after ODA resave and LibreDWG readback. Other list shapes, native R2000 producer evidence and field evaluation remain open. Generated controls in six versions check list ownership and a single soft pointer to a field. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "reason": "Generated controls in six versions check list ownership and a single soft pointer to a field. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4794,14 +4990,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "A generated AC1015 ACAD_FIELDLIST root entry retains its owner, flag and one soft FIELD pointer before and after ODA resave and LibreDWG readback. Other list shapes, native R2000 producer evidence and field evaluation remain open."
+        "reason": "A generated AC1015 ACAD_FIELDLIST root entry retains its owner, flag and one soft FIELD pointer before and after ODA resave and LibreDWG readback. Other list shapes, native R2000 producer evidence and field evaluation remain open. Generated controls in six versions check list ownership and a single soft pointer to a field. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "reason": "Generated controls in six versions check list ownership and a single soft pointer to a field. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4811,14 +5034,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "One custom FIELD in generated AC1015 output retains its owning dictionary entry, ACAD evaluator ID, code and integer value 42 with its display string through ODA resave and LibreDWG readback. Child fields, evaluation, other value types and native R2000 producer evidence remain open."
+        "reason": "One custom FIELD in generated AC1015 output retains its owning dictionary entry, ACAD evaluator ID, code and integer value 42 with its display string through ODA resave and LibreDWG readback. Child fields, evaluation, other value types and native R2000 producer evidence remain open. Generated controls in six versions check evaluator, code and stored integer and text. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "reason": "Generated controls in six versions check evaluator, code and stored integer and text. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4828,14 +5078,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "One custom FIELD in generated AC1015 output retains its owning dictionary entry, ACAD evaluator ID, code and integer value 42 with its display string through ODA resave and LibreDWG readback. Child fields, evaluation, other value types and native R2000 producer evidence remain open."
+        "reason": "One custom FIELD in generated AC1015 output retains its owning dictionary entry, ACAD evaluator ID, code and integer value 42 with its display string through ODA resave and LibreDWG readback. Child fields, evaluation, other value types and native R2000 producer evidence remain open. Generated controls in six versions check evaluator, code and stored integer and text. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "reason": "Generated controls in six versions check evaluator, code and stored integer and text. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4845,14 +5122,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Generated AC1015 ACAD_IMAGE_VARS retains its root dictionary slot, owner, version, frame, image quality and units through ODA resave and LibreDWG readback. Other settings, IMAGE linkage and rendering remain open."
+        "reason": "Generated AC1015 ACAD_IMAGE_VARS retains its root dictionary slot, owner, version, frame, image quality and units through ODA resave and LibreDWG readback. Other settings, IMAGE linkage and rendering remain open. Generated controls in six versions check frame, quality and units. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Generated controls in six versions check frame, quality and units. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4862,14 +5166,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Generated AC1015 ACAD_IMAGE_VARS retains its root dictionary slot, owner, version, frame, image quality and units through ODA resave and LibreDWG readback. Other settings, IMAGE linkage and rendering remain open."
+        "reason": "Generated AC1015 ACAD_IMAGE_VARS retains its root dictionary slot, owner, version, frame, image quality and units through ODA resave and LibreDWG readback. Other settings, IMAGE linkage and rendering remain open. Generated controls in six versions check frame, quality and units. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Generated controls in six versions check frame, quality and units. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4879,14 +5210,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "Generated AC1015 ACAD_WIPEOUT_VARS retains the root dictionary slot, owner and display-frame flag through ODA resave and LibreDWG readback. WIPEOUT geometry, rendering and producer qualification remain open."
+        "reason": "Generated AC1015 ACAD_WIPEOUT_VARS retains the root dictionary slot, owner and display-frame flag through ODA resave and LibreDWG readback. WIPEOUT geometry, rendering and producer qualification remain open. Generated controls in six versions check display frame and root entry. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Generated controls in six versions check display frame and root entry. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -4896,14 +5254,41 @@
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_style.cpp",
         "witnesses": [
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "A custom dictionary entry retains selected AC1015 face, edge, description, integer brightness and display fields through ODA resave and LibreDWG readback. Fractional legacy brightness, modern companion data and rendered appearance remain outside this check."
+        "reason": "A custom dictionary entry retains selected AC1015 face, edge, description, integer brightness and display fields through ODA resave and LibreDWG readback. Fractional legacy brightness, modern companion data and rendered appearance remain outside this check. Generated controls in six versions check face, edge and versioned brightness settings. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc"
+        ],
+        "owner": "src/objects/drw_objects_style.cpp",
+        "reason": "Generated controls in six versions check face, edge and versioned brightness settings. The isolated output also checks present and omitted slots where supported, with independent ODA resave and LibreDWG readback. General graph closure and application behavior remain open."
       }
     }
   },
@@ -5651,6 +6036,270 @@
         ],
         "owner": "src/objects/drw_objects_layer.cpp",
         "reason": "Six-version caller and ACAD controls check extension and xref roles, rollback and the application byte on readback. This is not general XDATA graph closure."
+      }
+    }
+  },
+  "core:OBJECT:POINTCLOUDDEF": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed definitions check filename, count and bounds. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed definitions check filename, count and bounds. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      }
+    }
+  },
+  "core:OBJECT:POINTCLOUDDEFEX": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed extended definitions check filename, count and bounds. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed extended definitions check filename, count and bounds. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      }
+    }
+  },
+  "core:OBJECT:POINTCLOUDDEF_REACTOR": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed reactors check class revision and owner. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed reactors check class revision and owner. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      }
+    }
+  },
+  "core:OBJECT:POINTCLOUDDEF_REACTOR_EX": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed extended reactors check class revision and owner. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed extended reactors check class revision and owner. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      }
+    }
+  },
+  "core:OBJECT:POINTCLOUDCOLORMAP": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed checks cover intensity, elevation and classification names and ramp counts. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Six generated DWG versions exercise both extension slot profiles where applicable. Typed checks cover intensity, elevation and classification names and ramp counts. ODA converts older inputs to proxies on AC1032 resave. Only the proxy envelope and dictionary links are checked there. External files, rendering and general graph semantics remain open."
+      }
+    }
+  },
+  "core:OBJECT:NAVISWORKSMODELDEF": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Generated definitions check file path, flags, extents and owner through native resave in six versions. No linked model is opened."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Generated definitions check file path, flags, extents and owner through native resave in six versions. No linked model is opened."
       }
     }
   }
