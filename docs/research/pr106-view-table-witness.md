@@ -16,8 +16,9 @@ records in six versions, then checks their selected fields and identities
 against the source and LibreDWG before and after ODA resave. The writer
 uses typed null handles for view resources and extension dictionaries.
 The test is enabled by `LIBDXFRW_ENABLE_ODA_UCS_WITNESS` and uses its ODA
-converter and LibreDWG settings. Nondefault UCS links and other resource
-fields remain unqualified.
+converter and LibreDWG settings. The witness also checks a caller-supplied `*ACTIVE` viewport, nondefault
+UCS geometry and distinct base and named UCS links against the reader and
+LibreDWG. Other resource fields and graph closure remain unqualified.
 
 Configure `LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR` with the pinned DWG/DXF
 pairs and make `dwgread` available. Run

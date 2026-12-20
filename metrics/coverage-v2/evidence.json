@@ -382,9 +382,10 @@
           "tests/dwg_vport_angle_units_tests.cpp",
           "tests/dwg_view_table_witness.py",
           "tests/dwg_class_witness.cpp",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_view_native_witness.py"
         ],
-        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW/VPORT identity, selected geometry, view flags and render mode. VPORT also has generated six-version controls where listed. Other fields, graph closure and native output remain open."
+        "reason": "Four pinned ACadSharp files and six native ODA resaves match LibreDWG for selected VIEW/VPORT fields, including UCS links in the native controls. Other fields and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -401,9 +402,10 @@
         "witnesses": [
           "tests/dwg_view_native_writer.cpp",
           "tests/dwg_view_native_witness.py",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_class_witness.cpp"
         ],
-        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
+        "reason": "Named VIEW and VPORT records and a caller-supplied active viewport survive native ODA resave in six versions. Source and LibreDWG checks cover selected geometry, flags, UCS axes, elevation and distinct base/named references. Other resources and graph closure remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -3893,9 +3895,10 @@
         "witnesses": [
           "tests/dwg_view_table_witness.py",
           "tests/dwg_class_witness.cpp",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_view_native_witness.py"
         ],
-        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW identity, selected geometry, view flags and render mode. Other fields, graph closure and native output remain open."
+        "reason": "Four pinned ACadSharp files and six native ODA resaves match LibreDWG for selected VIEW/VPORT fields, including UCS links in the native controls. Other fields and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3912,9 +3915,10 @@
         "witnesses": [
           "tests/dwg_view_native_writer.cpp",
           "tests/dwg_view_native_witness.py",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_class_witness.cpp"
         ],
-        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
+        "reason": "Named VIEW and VPORT records and a caller-supplied active viewport survive native ODA resave in six versions. Source and LibreDWG checks cover selected geometry, flags, UCS axes, elevation and distinct base/named references. Other resources and graph closure remain open."
       }
     }
   },
@@ -3933,9 +3937,10 @@
         "witnesses": [
           "tests/dwg_view_table_witness.py",
           "tests/dwg_class_witness.cpp",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_view_native_witness.py"
         ],
-        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW identity, selected geometry, view flags and render mode. Other fields, graph closure and native output remain open."
+        "reason": "Four pinned ACadSharp files and six native ODA resaves match LibreDWG for selected VIEW/VPORT fields, including UCS links in the native controls. Other fields and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3952,9 +3957,10 @@
         "witnesses": [
           "tests/dwg_view_native_writer.cpp",
           "tests/dwg_view_native_witness.py",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_class_witness.cpp"
         ],
-        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
+        "reason": "Named VIEW and VPORT records and a caller-supplied active viewport survive native ODA resave in six versions. Source and LibreDWG checks cover selected geometry, flags, UCS axes, elevation and distinct base/named references. Other resources and graph closure remain open."
       }
     }
   },
@@ -3973,9 +3979,10 @@
         "witnesses": [
           "tests/dwg_view_table_witness.py",
           "tests/dwg_class_witness.cpp",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_view_native_witness.py"
         ],
-        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW/VPORT identity, selected geometry, view flags and render mode. VPORT also has generated six-version controls where listed. Other fields, graph closure and native output remain open."
+        "reason": "Four pinned ACadSharp files and six native ODA resaves match LibreDWG for selected VIEW/VPORT fields, including UCS links in the native controls. Other fields and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3992,9 +3999,10 @@
         "witnesses": [
           "tests/dwg_view_native_writer.cpp",
           "tests/dwg_view_native_witness.py",
-          "docs/research/pr106-view-table-witness.md"
+          "docs/research/pr106-view-table-witness.md",
+          "tests/dwg_class_witness.cpp"
         ],
-        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
+        "reason": "Named VIEW and VPORT records and a caller-supplied active viewport survive native ODA resave in six versions. Source and LibreDWG checks cover selected geometry, flags, UCS axes, elevation and distinct base/named references. Other resources and graph closure remain open."
       }
     }
   },

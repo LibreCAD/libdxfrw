@@ -250,9 +250,11 @@ void testActiveVportDefaults(TestContext& t, DRW::Version version,
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         const bool synthesized = mode == 0 && version >= DRW::AC1015;
+        // The wire uses a typed hard null while the caller retains code 0.
         t.expect(read && sink.activeVports == 1u && sink.lines == 1u
                      && sink.activeVportFlag == ((synthesized && version >= DRW::AC1018) ? 1u : 0u)
-                     && sink.activeVportXrefCode == (synthesized ? DRW::DwgHardPointer : 0u)
+                     && sink.activeVportXrefCode == DRW::DwgHardPointer
+                     && caller.xrefBlockHandle.code == 0u
                      && sink.activeVportNamed == 0u && sink.activeVportBase == 0u,
                  "*ACTIVE caller state and following LINE survive readback: " + label);
     }

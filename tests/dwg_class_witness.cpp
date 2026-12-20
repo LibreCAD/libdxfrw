@@ -50,7 +50,7 @@ struct ClassCapture final : LC3CompatCheck {
 // Emit the shared geometric fields of VIEW and VPORT without projecting
 // source graph identities into a new drawing.
 struct TableCapture final : LC3CompatCheck {
-    bool ucsOnly = false;
+    bool ucsOnly = false, viewUcsOnly = false;
     void point(const DRW_Coord& p) {
         std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
     }
@@ -77,6 +77,13 @@ struct TableCapture final : LC3CompatCheck {
     void addVport(const DRW_Vport& e) override {
         if (ucsOnly) return;
         prefix("VPORT", e);
+        if (viewUcsOnly) {
+            std::cout << ' ' << e.ucsPerVP;
+            point(e.ucsOrigin); point(e.ucsXAxis); point(e.ucsYAxis);
+            std::cout << ' ' << e.ucsElevation << ' ' << e.ucsOrthoType
+                      << ' ' << e.baseUcsHandle << ' ' << e.namedUcsHandle << '\n';
+            return;
+        }
         point(e.center); point(e.viewTarget); point(e.viewDir);
         std::cout << ' ' << e.height << ' ' << e.ratio << ' ' << e.lensHeight
                   << ' ' << e.frontClip << ' ' << e.backClip << ' ' << e.twistAngle
@@ -86,6 +93,13 @@ struct TableCapture final : LC3CompatCheck {
     void addView(const DRW_View& e) override {
         if (ucsOnly) return;
         prefix("VIEW", e);
+        if (viewUcsOnly) {
+            std::cout << ' ' << e.hasUCS;
+            point(e.ucsOrigin); point(e.ucsXAxis); point(e.ucsYAxis);
+            std::cout << ' ' << e.ucsElevation << ' ' << e.ucsOrthoType
+                      << ' ' << e.baseUCS_ID << ' ' << e.namedUCS_ID << '\n';
+            return;
+        }
         point(e.center); point(e.targetPoint); point(e.viewDirectionFromTarget);
         std::cout << ' ' << e.size.y << ' ' << e.size.x << ' ' << e.lensLen
                   << ' ' << e.frontClippingPlaneOffset
@@ -98,9 +112,11 @@ struct TableCapture final : LC3CompatCheck {
 
 int main(int argc, char** argv) {
     if (argc == 3 && (std::string(argv[1]) == "--views"
-                      || std::string(argv[1]) == "--ucs")) {
+                      || std::string(argv[1]) == "--ucs"
+                      || std::string(argv[1]) == "--view-ucs")) {
         TableCapture capture;
         capture.ucsOnly = std::string(argv[1]) == "--ucs";
+        capture.viewUcsOnly = std::string(argv[1]) == "--view-ucs";
         std::cout << std::setprecision(17);
         dwgR reader(argv[2]);
         return reader.read(&capture, false) ? 0 : 1;
