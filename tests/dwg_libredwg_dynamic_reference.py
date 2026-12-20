@@ -11,7 +11,7 @@ import subprocess
 
 SHA256 = "95cc558d02a2596d13ce2a8da30e22c734a5fba7e0ba990fcf203955674c7f88"
 KINDS = {"BLOCKLINEARPARAMETER": 4, "BLOCKLINEARGRIP": 4,
-         "BLOCKSTRETCHACTION": 9, "BLOCKFLIPACTION": 4}
+         "BLOCKSTRETCHACTION": 9, "BLOCKFLIPACTION": 4, "EVALUATION_GRAPH": 6}
 ACTIONS = {"BLOCKSTRETCHACTION", "BLOCKFLIPACTION"}
 COMMON = {
     "kind": "object", "parent": "evalexpr.parentid", "major": "evalexpr.major",
@@ -94,8 +94,29 @@ def main():
     actual = {o["handle"]: o for o in rows}
     if len(actual) != len(rows) or actual.keys() != expected.keys():
         raise ValueError("duplicate, missing or extra dynamic-block handles")
+    by_handle = {o["handle"][-1]: o for o in reference if o.get("handle")}
+    if len(by_handle) != sum(bool(o.get("handle")) for o in reference):
+        raise ValueError("duplicate reference handles")
+    graph_nodes = set()
+    graph_sizes = [0, 0]
     for handle, row in actual.items():
         source = expected[handle]
+        if row["kind"] != source["object"] or row["owner"] != source["ownerhandle"][-1]:
+            raise ValueError(f"{handle:X}: type or owner differs")
+        if row["kind"] == "EVALUATION_GRAPH":
+            nodes = [[n["id"], n["edge_flags"], n["nextid"], n["evalexpr"][-1], *n["node"]]
+                     for n in source["nodes"]]
+            edge_keys = ["id", "nextid", "incoming_edge", "source_node", "destination_node"]
+            edge_keys += [f"out_edge[{i}]" for i in range(5)]
+            edges = [[e[k] for k in edge_keys] for e in source["edges"]]
+            if (row["v96"] != source["first_nodeid"]
+                    or row["v97"] != source["first_nodeid_copy"]
+                    or row["nodes"] != nodes or row["edges"] != edges):
+                raise ValueError(f"{handle:X}: evaluation graph differs")
+            graph_nodes.update((handle, n[3]) for n in row["nodes"])
+            graph_sizes[0] += len(nodes)
+            graph_sizes[1] += len(edges)
+            continue
         if not all(row.get(key) for key in ("eval", "element", "complete")):
             raise ValueError(f"{handle:X}: incomplete typed decode")
         if row["kind"] in ACTIONS:
@@ -134,7 +155,22 @@ def main():
                 raise ValueError(f"{handle:X}: property connections differ")
         elif row["kind"] == "BLOCKLINEARGRIP" and not row.get("has_orientation"):
             raise ValueError(f"{handle:X}: missing grip orientation")
-    print("AC1032: 4 linear parameters, 4 grips, 9 stretch and 4 flip actions match LibreDWG")
+    if graph_sizes != [83, 78]:
+        raise ValueError(f"unexpected graph sizes {graph_sizes}")
+    linked = 0
+    for handle, row in actual.items():
+        if row["kind"] == "EVALUATION_GRAPH":
+            continue
+        if ((row["owner"], handle) not in graph_nodes
+                or by_handle.get(row["owner"], {}).get("object") != "EVALUATION_GRAPH"):
+            raise ValueError(f"{handle:X}: missing owning evaluation graph node")
+        if row["kind"] in ACTIONS:
+            if any(ref not in by_handle for ref in row["deps"] + row["handles"]):
+                raise ValueError(f"{handle:X}: unresolved source dependency")
+        linked += 1
+    if linked != 21:
+        raise ValueError("unexpected linked record count")
+    print("AC1032: 21 dynamic records and 6 evaluation graphs match LibreDWG")
 
 
 if __name__ == "__main__":

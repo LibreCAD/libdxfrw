@@ -93,6 +93,33 @@ template <typename Values> void writeNumbers(const Values &values) {
 
 class Probe final : public NullInterface {
   public:
+    void addEvaluationGraph(const DRW_EvaluationGraph &g) override {
+        std::cout << "{\"kind\":\"EVALUATION_GRAPH\",\"handle\":" << g.handle
+                  << ",\"owner\":" << g.parentHandle << ",\"v96\":" << g.m_value96
+                  << ",\"v97\":" << g.m_value97 << ",\"nodes\":[";
+        bool first = true;
+        for (const auto &n : g.m_nodes) {
+            if (!first)
+                std::cout << ",";
+            first = false;
+            std::cout << "[" << n.m_index << "," << n.m_flags << "," << n.m_nextNodeIndex << ","
+                      << n.m_expressionHandle << "," << n.m_data1 << "," << n.m_data2 << ","
+                      << n.m_data3 << "," << n.m_data4 << "]";
+        }
+        std::cout << "],\"edges\":[";
+        first = true;
+        for (const auto &e : g.m_edges) {
+            if (!first)
+                std::cout << ",";
+            first = false;
+            std::cout << "[" << e.m_value92 << "," << e.m_value93 << "," << e.m_value94 << ","
+                      << e.m_value91a << "," << e.m_value91b << "," << e.m_value92a << ","
+                      << e.m_value92b << "," << e.m_value92c << "," << e.m_value92d << ","
+                      << e.m_value92e << "]";
+        }
+        std::cout << "]}\n";
+    }
+
     void addDynamicBlockObject(const DRW_DynamicBlockObject &o) override {
         const bool action =
             o.m_recordName == "BLOCKSTRETCHACTION" || o.m_recordName == "BLOCKFLIPACTION";
@@ -103,8 +130,8 @@ class Probe final : public NullInterface {
             std::cout << "[" << p.x << "," << p.y << "," << p.z << "]";
         };
         std::cout << std::setprecision(17) << "{\"kind\":" << jsonString(o.m_recordName)
-                  << ",\"handle\":" << o.handle << ",\"eval\":" << o.m_evalExprParsed
-                  << ",\"complete\":" << o.m_bodyFullyDecoded
+                  << ",\"owner\":" << o.parentHandle << ",\"handle\":" << o.handle
+                  << ",\"eval\":" << o.m_evalExprParsed << ",\"complete\":" << o.m_bodyFullyDecoded
                   << ",\"element\":" << o.m_elementParsed << ",\"parent\":"
                   << (static_cast<std::int64_t>(o.m_parentId) -
                       (o.m_parentId > 0x7fffffffu ? 0x100000000LL : 0LL))

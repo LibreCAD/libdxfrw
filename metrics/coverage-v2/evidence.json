@@ -3774,7 +3774,7 @@
           "tests/dwg_libredwg_dynamic_reference.py",
           "docs/research/pr106-dynamic-block-witness.md"
         ],
-        "reason": "Four pinned AC1032 records match LibreDWG for the modeled shared and class-specific fields. Producer provenance, graph closure and output remain open."
+        "reason": "Four pinned AC1032 records match LibreDWG for the modeled shared and class-specific fields. The pinned source owner resolves to a matching evaluation graph node. Producer provenance, complete graph closure and output remain open."
       }
     }
   },
@@ -3792,7 +3792,7 @@
           "tests/dwg_libredwg_dynamic_reference.py",
           "docs/research/pr106-dynamic-block-witness.md"
         ],
-        "reason": "Four pinned AC1032 records match LibreDWG for the modeled shared and class-specific fields. Producer provenance, graph closure and output remain open."
+        "reason": "Four pinned AC1032 records match LibreDWG for the modeled shared and class-specific fields. The pinned source owner resolves to a matching evaluation graph node. Producer provenance, complete graph closure and output remain open."
       }
     }
   },
@@ -3810,7 +3810,7 @@
           "tests/dwg_libredwg_dynamic_reference.py",
           "docs/research/pr106-dynamic-block-witness.md"
         ],
-        "reason": "Pinned AC1032 records match LibreDWG fields, ordered dependencies and connections; stretch references and offsets also match. Producer provenance, graph closure and output remain open."
+        "reason": "Pinned AC1032 records match LibreDWG fields, ordered dependencies and connections; stretch references and offsets also match. The pinned source owner resolves to a matching evaluation graph node. Producer provenance, complete graph closure and output remain open."
       }
     }
   },
@@ -3828,7 +3828,25 @@
           "tests/dwg_libredwg_dynamic_reference.py",
           "docs/research/pr106-dynamic-block-witness.md"
         ],
-        "reason": "Pinned AC1032 records match LibreDWG fields, ordered dependencies and connections; stretch references and offsets also match. Producer provenance, graph closure and output remain open."
+        "reason": "Pinned AC1032 records match LibreDWG fields, ordered dependencies and connections; stretch references and offsets also match. The pinned source owner resolves to a matching evaluation graph node. Producer provenance, complete graph closure and output remain open."
+      }
+    }
+  },
+  "core:OBJECT:EVALUATION_GRAPH": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_sortents.cpp",
+        "witnesses": [
+          "tests/dwg_dynamic_block_witness.cpp",
+          "tests/dwg_libredwg_dynamic_reference.py",
+          "docs/research/pr106-dynamic-block-witness.md"
+        ],
+        "reason": "Six pinned AC1032 graphs match LibreDWG for graph fields, 83 ordered nodes and 78 ordered edges. Selected dynamic records link to their owner nodes. Complete graph closure and output remain open."
       }
     }
   }
