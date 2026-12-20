@@ -99,6 +99,14 @@ def check_graph(objects, root, dictionary, version):
             or variable["ownerhandle"] != [4, 2, 256, 256]
             or variable["schema"] != 7 or variable["strvalue"] != "Bridge deck"):
         raise ValueError("incorrect DICTIONARYVAR owner, schema or value")
+    defaults, unit = get("DICTIONARYWDFLT", 526), get("DICTIONARYVAR", 527)
+    if (root["items"]["Defaults"][-1] != 526 or defaults["ownerhandle"][-1] != 12
+            or defaults["cloning"] != 1 or defaults["is_hardowner"] != 1
+            or defaults["items"]["Units"] != [2, 2, 527, 527]
+            or defaults["defaultid"] != [5, 2, 527, 527]
+            or unit["ownerhandle"][-1] != 526 or unit["strvalue"] != "Metric"
+            or (version == b"AC1015" and defaults["items"]["Empty"] != [2, 0, 0, 0])):
+        raise ValueError("incorrect DICTIONARYWDFLT items, default pointer or value")
 
 
 def main():

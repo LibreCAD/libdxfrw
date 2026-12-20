@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.84, 20.4.87 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.84, 20.4.87 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
@@ -107,6 +107,15 @@ struct GraphSource final : Source {
         variable.m_schema = 7;
         variable.m_value = "Bridge deck";
         dictionary.m_entries.push_back({variable.name, variable.handle});
+        defaults.handle = 0x20eu;
+        defaults.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        defaults.cloning = defaults.hardOwner = 1;
+        unit.handle = 0x20fu;
+        unit.parentHandle = defaults.handle;
+        unit.name = "Units";
+        unit.m_value = "Metric";
+        defaults.m_entries = {{unit.name, unit.handle}, {"Empty", 0}};
+        defaults.m_defaultEntryHandle = unit.handle;
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
@@ -114,7 +123,10 @@ struct GraphSource final : Source {
             && writer.registerDwgGroupDictionaryEntry(group.name, group.handle)
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", styles.handle)
             && writer.registerMLeaderStyleObjectClass(&leader)
-            && writer.registerDictionaryVarObjectClass(&variable);
+            && writer.registerDictionaryVarObjectClass(&variable)
+            && writer.registerDwgNamedObjectDictionaryEntry("Defaults", defaults.handle)
+            && writer.registerDictionaryWithDefaultObjectClass(&defaults)
+            && writer.registerDictionaryVarObjectClass(&unit);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -127,7 +139,8 @@ struct GraphSource final : Source {
         ok = ok && writer.writeDictionary(&layouts)
             && writer.writeLayout(&layout) && writer.writeGroup(&group)
             && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
-            && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable);
+            && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable)
+            && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -135,7 +148,10 @@ struct GraphSource final : Source {
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
-    DRW_DictionaryVar variable;
+    DRW_DictionaryVar variable, unit;
+    struct Defaults : DRW_DictionaryWithDefault {
+        using DRW_DictionaryWithDefault::encodeDwg;
+    } defaults;
 };
 
 // Standalone encoders retain their original null handle spelling.
@@ -223,6 +239,17 @@ bool checkRoles() {
     if (!writer.writeDictionaryVar(graph.variable)
         || !writer.links(graph.variable.handle, {{4, dictionaryHandle}, {4, dictionaryHandle}, {3, 0x20du}}))
         return false;
+    dwgBufferW defaultBody, defaultHandles;
+    const auto& refs = defaultHandles.handleOccurrences();
+    if (!graph.defaults.encodeDwg(DRW::AC1015, &defaultBody, nullptr, &defaultHandles)
+        || refs.size() != 5u || refs[1].code != 0u || refs[3].code != 0u)
+        return false;
+    if (!writer.writeDictionaryWithDefault(graph.defaults)
+        || !writer.links(graph.defaults.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle},
+                {3, 0}, {2, graph.unit.handle}, {2, 0}, {5, graph.unit.handle}})) {
+        std::cerr << "Unexpected R2000 DICTIONARYWDFLT handles\n";
+        return false;
+    }
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -241,7 +268,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.variable.handle)
+        return writer.reserveHandle(graph.unit.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;

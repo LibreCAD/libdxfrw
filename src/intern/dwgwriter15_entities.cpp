@@ -429,10 +429,9 @@ bool dwgWriter15::emitDictionaryWithDefaultObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    const bool typedLegacyNulls = m_version == DRW::AC1015
-        && m_defaultPlotStyleDictionaryHandle != 0u
-        && handle == m_defaultPlotStyleDictionaryHandle;
-    if (!dictionary.encodeDwgForWriter(m_version, &body, sb, hb, typedLegacyNulls))
+    // ODA §§20.4.44–45. DICTIONARYWDFLT inherits both the extension
+    // dictionary and item owner roles, including R2000 null slots.
+    if (!dictionary.encodeDwgForWriter(m_version, &body, sb, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();
