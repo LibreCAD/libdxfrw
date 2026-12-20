@@ -1022,95 +1022,239 @@ void DRW_LightList::reset() {
     m_dxfRetainedLightNameBytes = 0u;
 }
 
-bool DRW_LightList::parseDwg(DRW::Version version, dwgBuffer *buf,
-                             std::uint32_t bs) {
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
+namespace {
 
-    try {
-    reset();
-    dwgBuffer stringBuffer = *buf;
-    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
-        return fail();
+// These objects share a bounded data stream and (from R2007) separate
+// text and handle streams. Their bodies still choose when to read handles.
+template<class ReadHandles>
+struct ContextObjectReader {
+    DRW::Version version;
+    dwgBuffer* source;
+    dwgBuffer* strings;
+    std::uint32_t size;
+    ReadHandles readHandles;
+    dwgBuffer dataCopy = *source;
+    dwgBuffer textCopy = *strings;
+    dwgBuffer* body = version > DRW::AC1018 ? &dataCopy : source;
+    dwgBuffer* text = version > DRW::AC1018 ? &textCopy : source;
+    std::uint32_t bodyEnd = 0, textEnd = 0;
+    std::uint32_t parent = 0, dictionary = 0;
+    std::vector<std::uint32_t> reactors{};
 
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *stringBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-    dwgBuffer *bodyStringBuf = version > DRW::AC1018
-        ? &bodyStringBuffer : buf;
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-    std::int32_t classVersion = 0;
-    std::int32_t lightCount = 0;
-    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, classVersion)
-        || !readBitLongWithinBody(bodyBuf, version, bodyEnd, lightCount)
-        || classVersion < 0 || lightCount < 0
-        || static_cast<std::uint32_t>(lightCount) > kMaxLightCount)
-        return fail();
-
-    const std::uint32_t minimumLightBits = bodyBuf == bodyStringBuf ? 10u : 8u;
-    if (!countFitsObjectBody(bodyBuf, version, bodyEnd, lightCount,
-                             minimumLightBits)
-        || (bodyBuf != bodyStringBuf
-            && !countFitsObjectBody(bodyStringBuf, version, stringEnd,
-                                    lightCount,
-                                    2u)))
-        return fail();
-
-    std::vector<DRW_LightListEntry> lights;
-    if (!DRW::reserve(lights, lightCount))
-        return fail();
-    for (std::int32_t i = 0; i < lightCount; ++i) {
-        dwgHandle lightHandle;
-        if (!readHandleWithinBody(bodyBuf, version, bodyEnd, handle, false,
-                                  lightHandle))
-            return fail();
-        DRW_LightListEntry entry;
-        entry.m_handle = lightHandle.ref;
-        if (!readVariableTextWithinBounds(bodyBuf, bodyStringBuf, version,
-                                          bodyEnd, stringEnd, entry.m_name))
-            return fail();
-        if (!bodyStringBuf->isGood()
-            || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-            || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-            return fail();
-        lights.push_back(std::move(entry));
+    bool fits() const {
+        return objectBodyFitsSize(currentObjectDwgBit(body), bodyEnd)
+            && objectBodyFitsSize(currentObjectDwgBit(text), textEnd);
     }
 
-    if (!bodyBuf->isGood() || !bodyStringBuf->isGood()
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
+    bool readText(UTF8STRING& value) const {
+        return readVariableTextWithinBounds(body, text, version, bodyEnd, textEnd, value);
+    }
 
-    dwgBuffer handleBuffer = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    if (version > DRW::AC1018)
-        seekObjectHandleStream(version, handleBuf, objSize);
+    bool readLong(std::int32_t& value) const {
+        return readBitLongWithinBody(body, version, bodyEnd, value);
+    }
 
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!handleBuf->isGood()
-        || !this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
+    bool readShort(std::int32_t& value) const {
+        return readBitShortWithinBody(body, version, bodyEnd, value);
+    }
 
-    if (!buf->isGood() || !stringBuf->isGood() || !handleBuf->isGood())
+    // A handle needs at least eight bits and a text length at least two.
+    bool handleTextPairsFit(std::int32_t count) const {
+        return countFitsObjectBody(body, version, bodyEnd, count, body == text ? 10u : 8u)
+            && (body == text || countFitsObjectBody(text, version, textEnd, count, 2u));
+    }
+
+    bool readReference(std::uint32_t owner, std::uint32_t& value) const {
+        dwgHandle ref;
+        if (!readHandleWithinBody(body, version, bodyEnd, owner, false, ref))
+            return false;
+        value = ref.ref;
+        return true;
+    }
+
+    enum class Tail { Seek, LightList, DataLink };
+
+    bool finish(DRW_TableEntry& record, Tail tail = Tail::Seek) {
+        // DATALINK publishes its body cursor. Other modern records keep the
+        // caller at the header. Legacy LIGHTLIST reads its handles inline.
+        if (tail == Tail::DataLink) {
+            *source = *body;
+            if (strings != source)
+                *strings = *text;
+        }
+        dwgBuffer handleCopy = *source;
+        if (tail == Tail::Seek && version <= DRW::AC1018)
+            handleCopy = *body;
+        dwgBuffer* handles = version > DRW::AC1018 ? &handleCopy : source;
+        if (tail != Tail::LightList || version > DRW::AC1018)
+            seekObjectHandleStream(version, handles, size);
+        return handles->isGood()
+            && (record.*readHandles)(version, handles, &parent, &reactors, &dictionary,
+                                     false, false)
+            && source->isGood() && handles->isGood()
+            && (tail == Tail::Seek || strings->isGood())
+            && (tail != Tail::DataLink || fits());
+    }
+
+    bool read(DRW_LightList& list) {
+        std::int32_t classVersion = 0, count = 0;
+        if (!readLong(classVersion) || !readLong(count) || classVersion < 0 || count < 0
+            || static_cast<std::uint32_t>(count) > list.kMaxLightCount
+            || !handleTextPairsFit(count))
+            return false;
+        std::vector<DRW_LightListEntry> lights;
+        if (!DRW::reserve(lights, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            DRW_LightListEntry entry;
+            if (!readReference(list.handle, entry.m_handle) || !readText(entry.m_name)
+                || !text->isGood() || !fits())
+                return false;
+            lights.push_back(std::move(entry));
+        }
+        if (!body->isGood() || !text->isGood() || !fits() || !finish(list, Tail::LightList))
+            return false;
+        list.m_classVersion = static_cast<std::uint32_t>(classVersion);
+        list.m_lightCount = static_cast<std::uint32_t>(count);
+        list.m_lights = std::move(lights);
+        return true;
+    }
+
+    bool read(DRW_LayerFilter& filter) {
+        std::int32_t count = 0;
+        if (!readLong(count) || count < 0
+            || static_cast<std::uint32_t>(count) > filter.kMaxNameCount
+            || !countFitsObjectBody(text, version, textEnd, count, 2u))
+            return false;
+        std::vector<UTF8STRING> names;
+        if (!DRW::reserve(names, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            UTF8STRING name;
+            if (!readText(name))
+                return false;
+            names.push_back(std::move(name));
+        }
+        if (!fits() || !finish(filter))
+            return false;
+        filter.m_nameCount = static_cast<std::uint32_t>(names.size());
+        filter.m_names = std::move(names);
+        return true;
+    }
+
+    bool read(DRW_DataLink& link) {
+        UTF8STRING adapter, description, tooltip, connection, status;
+        std::int32_t option = 0, update = 0, value92 = 0, value93 = 0;
+        std::int32_t year = 0, month = 0, day = 0, hour = 0, minute = 0;
+        std::int32_t seconds = 0, milliseconds = 0, path = 0, count = 0;
+        if (!readText(adapter) || !readText(description) || !readText(tooltip)
+            || !readText(connection) || !readLong(option) || !readLong(update)
+            || !readLong(value92) || !readShort(year) || !readShort(month)
+            || !readShort(day) || !readShort(hour) || !readShort(minute)
+            || !readShort(seconds) || !readShort(milliseconds) || !readShort(path)
+            || !readLong(value93) || !readText(status) || !readLong(count)
+            || count < 0 || count > link.kMaxCustomDataCount || !handleTextPairsFit(count))
+            return false;
+        std::vector<DRW_DataLinkCustomData> customData;
+        if (!DRW::reserve(customData, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            DRW_DataLinkCustomData item;
+            if (!readReference(link.handle, item.m_targetHandle) || !readText(item.m_text))
+                return false;
+            customData.push_back(std::move(item));
+        }
+        std::uint32_t owner = 0;
+        if (!readReference(link.handle, owner) || !body->isGood() || !text->isGood()
+            || !fits() || !finish(link, Tail::DataLink))
+            return false;
+        link.m_dataAdapter = adapter;
+        link.m_description = description;
+        link.m_tooltip = tooltip;
+        link.m_connectionString = connection;
+        link.m_option = option;
+        link.m_updateOption = update;
+        link.m_value92 = value92;
+        link.m_year = year;
+        link.m_month = month;
+        link.m_day = day;
+        link.m_hour = hour;
+        link.m_minute = minute;
+        link.m_seconds = seconds;
+        link.m_milliseconds = milliseconds;
+        link.m_pathOption = path;
+        link.m_value93 = value93;
+        link.m_updateStatus = status;
+        link.m_customDataCount = count;
+        link.m_customData = std::move(customData);
+        link.m_hardOwnerHandle = owner;
+        return true;
+    }
+
+    bool read(DRW_GeoMapImage& image) {
+        std::int32_t classVersion = 0, properties = 0;
+        DRW_Coord insertion, extent;
+        bool clipping = false;
+        std::uint8_t brightness = 0, contrast = 0, fade = 0;
+        if (!readLong(classVersion)
+            || !read3BitDoubleWithinBody(body, version, bodyEnd, insertion)
+            || !read2RawDoubleWithinBody(body, version, bodyEnd, extent)
+            || !readShort(properties) || !readBitWithinBody(body, version, bodyEnd, clipping)
+            || !readRawCharWithinBody(body, version, bodyEnd, brightness)
+            || !readRawCharWithinBody(body, version, bodyEnd, contrast)
+            || !readRawCharWithinBody(body, version, bodyEnd, fade)
+            || !body->isGood() || !text->isGood()
+            || classVersion < 0 || classVersion > 10 || properties < 0
+            || !std::isfinite(insertion.x) || !std::isfinite(insertion.y)
+            || !std::isfinite(insertion.z) || !std::isfinite(extent.x)
+            || !std::isfinite(extent.y) || !fits() || !finish(image))
+            return false;
+        image.m_classVersion = classVersion;
+        image.m_insertionPoint = insertion;
+        image.m_imageSize = extent;
+        image.m_displayProps = static_cast<std::uint16_t>(properties);
+        image.m_clipping = clipping;
+        image.m_brightness = brightness;
+        image.m_contrast = contrast;
+        image.m_fade = fade;
+        return true;
+    }
+};
+
+template<class Record, class ReadHeader, class ReadHandles>
+bool readContextObject(Record& record, DRW::Version version, dwgBuffer* source,
+                       const std::uint32_t& objectSize, ReadHeader readHeader,
+                       ReadHandles readHandles) {
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        source, [&record]() { record.reset(); });
+    if (!source)
         return fail();
-    m_classVersion = static_cast<std::uint32_t>(classVersion);
-    m_lightCount = static_cast<std::uint32_t>(lightCount);
-    m_lights = std::move(lights);
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    return true;
+    try {
+        record.reset();
+        dwgBuffer stringCopy = *source;
+        dwgBuffer* strings = version > DRW::AC1018 ? &stringCopy : source;
+        if (!readHeader(strings))
+            return fail();
+        ContextObjectReader<ReadHandles> input{version, source, strings, objectSize, readHandles};
+        if (!resolveR2007StreamBounds(version, input.textCopy, objectSize,
+                                      input.bodyEnd, input.textEnd)
+            || !input.read(record))
+            return fail();
+        record.parentHandle = input.parent;
+        record.reactorHandles = std::move(input.reactors);
+        record.xDictHandle = input.dictionary;
+        return true;
     } catch (...) {
         return fail();
     }
+}
+
+} // namespace
+
+bool DRW_LightList::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    return readContextObject(*this, version, buf, objSize,
+        [&](dwgBuffer* strings) { return DRW_TableEntry::parseDwg(version, buf, strings, bs); },
+        &DRW_LightList::readDwgObjectCommonHandles);
 }
 
 bool DRW_LightList::encodeDwg(DRW::Version version, dwgBufferW *buf,
@@ -1171,82 +1315,10 @@ bool DRW_LayerFilter::parseCode(
     return DRW_TableEntry::parseCode(code, reader);
 }
 
-bool DRW_LayerFilter::parseDwg(DRW::Version version, dwgBuffer *buf,
-                               std::uint32_t bs) {
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
-
-    try {
-    reset();
-    dwgBuffer stringBuffer = *buf;
-    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *stringBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-    dwgBuffer *bodyStringBuf = version > DRW::AC1018
-        ? &bodyStringBuffer : buf;
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-    std::int32_t nameCount = 0;
-    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, nameCount)
-        || nameCount < 0
-        || static_cast<std::uint32_t>(nameCount) > kMaxNameCount)
-        return fail();
-
-    // Each variable-text name starts with at least a two-bit length selector.
-    // Check the active string stream before reserving for a file-controlled
-    // count; modern DWG stores names in the detached string stream.
-    if (!countFitsObjectBody(bodyStringBuf, version, stringEnd, nameCount, 2u))
-        return fail();
-
-    std::vector<UTF8STRING> names;
-    if (!DRW::reserve(names, nameCount))
-        return fail();
-    const auto readText = [&](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodyStringBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-    for (std::int32_t i = 0; i < nameCount; ++i) {
-        UTF8STRING name;
-        if (!readText(name))
-            return fail();
-        names.push_back(std::move(name));
-    }
-
-    if (!objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-
-    dwgBuffer handleBuffer = *buf;
-    if (version <= DRW::AC1018)
-        handleBuffer = *bodyBuf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    seekObjectHandleStream(version, handleBuf, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!handleBuf->isGood()
-        || !this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    if (!buf->isGood() || !handleBuf->isGood())
-        return fail();
-    m_nameCount = static_cast<std::uint32_t>(names.size());
-    m_names = std::move(names);
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    return true;
-    } catch (...) {
-        return fail();
-    }
+bool DRW_LayerFilter::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    return readContextObject(*this, version, buf, objSize,
+        [&](dwgBuffer* strings) { return DRW_TableEntry::parseDwg(version, buf, strings, bs); },
+        &DRW_LayerFilter::readDwgObjectCommonHandles);
 }
 
 bool DRW_DataLink::parseCode(
@@ -1372,150 +1444,10 @@ bool DRW_DataLink::parseCode(
     }
 }
 
-bool DRW_DataLink::parseDwg(DRW::Version version, dwgBuffer *buf,
-                            std::uint32_t bs) {
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
-
-    try {
-    reset();
-    dwgBuffer stringBuffer = *buf;
-    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *stringBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-    dwgBuffer *bodyStringBuf = version > DRW::AC1018
-        ? &bodyStringBuffer : buf;
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-    const auto readText = [&](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodyStringBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-    const auto readLong = [&](std::int32_t& value) {
-        return readBitLongWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readShort = [&](std::int32_t& value) {
-        return readBitShortWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-
-    UTF8STRING dataAdapter;
-    UTF8STRING description;
-    UTF8STRING tooltip;
-    UTF8STRING connectionString;
-    std::int32_t option = 0;
-    std::int32_t updateOption = 0;
-    std::int32_t value92 = 0;
-    std::int32_t year = 0;
-    std::int32_t month = 0;
-    std::int32_t day = 0;
-    std::int32_t hour = 0;
-    std::int32_t minute = 0;
-    std::int32_t seconds = 0;
-    std::int32_t milliseconds = 0;
-    std::int32_t pathOption = 0;
-    std::int32_t value93 = 0;
-    UTF8STRING updateStatus;
-    if (!readText(dataAdapter) || !readText(description)
-        || !readText(tooltip) || !readText(connectionString)
-        || !readLong(option) || !readLong(updateOption) || !readLong(value92)
-        || !readShort(year) || !readShort(month) || !readShort(day)
-        || !readShort(hour) || !readShort(minute) || !readShort(seconds)
-        || !readShort(milliseconds) || !readShort(pathOption)
-        || !readLong(value93) || !readText(updateStatus))
-        return fail();
-
-    std::int32_t customDataCount = 0;
-    if (!readLong(customDataCount)
-        || customDataCount < 0 || customDataCount > kMaxCustomDataCount)
-        return fail();
-
-    const std::uint32_t minimumCustomDataBits = bodyStringBuf == bodyBuf
-        ? 10u : 8u;
-    if (!countFitsObjectBody(bodyBuf, version, bodyEnd, customDataCount,
-                             minimumCustomDataBits)
-        || (bodyStringBuf != bodyBuf
-            && !countFitsObjectBody(bodyStringBuf, version, stringEnd,
-                                    customDataCount, 2u)))
-        return fail();
-
-    std::vector<DRW_DataLinkCustomData> customData;
-    if (!DRW::reserve(customData, customDataCount))
-        return fail();
-    for (std::int32_t i = 0; i < customDataCount; ++i) {
-        dwgHandle targetHandle;
-        if (!readHandleWithinBody(bodyBuf, version, bodyEnd, handle, false,
-                                  targetHandle))
-            return fail();
-        DRW_DataLinkCustomData custom;
-        custom.m_targetHandle = targetHandle.ref;
-        if (!readText(custom.m_text))
-            return fail();
-        customData.push_back(std::move(custom));
-    }
-
-    dwgHandle hardOwner;
-    if (!readHandleWithinBody(bodyBuf, version, bodyEnd, handle, false,
-                              hardOwner))
-        return fail();
-
-    if (!bodyBuf->isGood() || !bodyStringBuf->isGood()
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-
-    *buf = *bodyBuf;
-    if (stringBuf != buf)
-        *stringBuf = *bodyStringBuf;
-
-    dwgBuffer handleBuffer = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    seekObjectHandleStream(version, handleBuf, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!handleBuf->isGood()
-        || !this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    if (!buf->isGood() || !stringBuf->isGood() || !handleBuf->isGood()
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-    m_dataAdapter = dataAdapter;
-    m_description = description;
-    m_tooltip = tooltip;
-    m_connectionString = connectionString;
-    m_option = option;
-    m_updateOption = updateOption;
-    m_value92 = value92;
-    m_year = year;
-    m_month = month;
-    m_day = day;
-    m_hour = hour;
-    m_minute = minute;
-    m_seconds = seconds;
-    m_milliseconds = milliseconds;
-    m_pathOption = pathOption;
-    m_value93 = value93;
-    m_updateStatus = updateStatus;
-    m_customDataCount = customDataCount;
-    m_customData = std::move(customData);
-    m_hardOwnerHandle = hardOwner.ref;
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    return true;
-    } catch (...) {
-        return fail();
-    }
+bool DRW_DataLink::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    return readContextObject(*this, version, buf, objSize,
+        [&](dwgBuffer* strings) { return DRW_TableEntry::parseDwg(version, buf, strings, bs); },
+        &DRW_DataLink::readDwgObjectCommonHandles);
 }
 
 bool DRW_GeoMapImage::parseCode(
@@ -1565,95 +1497,10 @@ bool DRW_GeoMapImage::parseCode(
     }
 }
 
-bool DRW_GeoMapImage::parseDwg(DRW::Version version, dwgBuffer *buf,
-                               std::uint32_t bs) {
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
-
-    try {
-    reset();
-    dwgBuffer stringBuffer = *buf;
-    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
-    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
-        return fail();
-
-    dwgBuffer bodyBuffer = *buf;
-    dwgBuffer bodyStringBuffer = *stringBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuffer : buf;
-    dwgBuffer *bodyStringBuf = version > DRW::AC1018
-        ? &bodyStringBuffer : buf;
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
-        return fail();
-    std::int32_t classVersion = 0;
-    DRW_Coord insertionPoint;
-    DRW_Coord imageSize;
-    std::int32_t displayProps = 0;
-    bool clipping = false;
-    std::uint8_t brightness = 0;
-    std::uint8_t contrast = 0;
-    std::uint8_t fade = 0;
-    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, classVersion)
-        || !read3BitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                     insertionPoint)
-        || !read2RawDoubleWithinBody(bodyBuf, version, bodyEnd, imageSize)
-        || !readBitShortWithinBody(bodyBuf, version, bodyEnd, displayProps)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd, clipping)
-        || !readRawCharWithinBody(bodyBuf, version, bodyEnd, brightness)
-        || !readRawCharWithinBody(bodyBuf, version, bodyEnd, contrast)
-        || !readRawCharWithinBody(bodyBuf, version, bodyEnd, fade))
-        return fail();
-
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    const auto finite2 = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y);
-    };
-    if (!bodyBuf->isGood() || !bodyStringBuf->isGood() || classVersion < 0
-        || classVersion > 10
-        || displayProps < 0 || !finite(insertionPoint)
-        || !finite2(imageSize))
-        return fail();
-
-    const std::uint64_t bodyBitOffset = currentObjectDwgBit(bodyBuf);
-    if (!objectBodyFitsSize(bodyBitOffset, bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
-        return fail();
-
-    dwgBuffer handleBuffer = *buf;
-    if (version <= DRW::AC1018)
-        handleBuffer = *bodyBuf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuffer : buf;
-    seekObjectHandleStream(version, handleBuf, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!handleBuf->isGood()
-        || !this->readDwgObjectCommonHandles(version, handleBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    if (!buf->isGood() || !handleBuf->isGood())
-        return fail();
-    m_classVersion = classVersion;
-    m_insertionPoint = insertionPoint;
-    m_imageSize = imageSize;
-    m_displayProps = static_cast<std::uint16_t>(displayProps);
-    m_clipping = clipping;
-    m_brightness = brightness;
-    m_contrast = contrast;
-    m_fade = fade;
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    return true;
-    } catch (...) {
-        return fail();
-    }
+bool DRW_GeoMapImage::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    return readContextObject(*this, version, buf, objSize,
+        [&](dwgBuffer* strings) { return DRW_TableEntry::parseDwg(version, buf, strings, bs); },
+        &DRW_GeoMapImage::readDwgObjectCommonHandles);
 }
 
 bool DRW_DimensionAssociation::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
