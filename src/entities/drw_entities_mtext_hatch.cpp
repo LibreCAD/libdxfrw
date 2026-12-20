@@ -1293,724 +1293,479 @@ bool DRW_Vertex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     return true;
 }
 
-bool DRW_Hatch::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
-    try {
-    const bool isCoordinateX = code >= 10 && code <= 13;
-    if (!isValidDxfCoordinateTransition(code))
+namespace {
+
+bool hatchRoom(std::size_t size, int expected) {
+    return size < static_cast<std::size_t>(kMaxHatchItems)
+        && (expected < 0 || size < static_cast<std::size_t>(expected));
+}
+
+template<class T>
+bool reserveHatchItem(std::vector<T>& items, int expected) {
+    return hatchRoom(items.size(), expected)
+        && DRW::reserve(items, static_cast<int>(items.size() + 1u));
+}
+
+template<class T>
+bool reserveHatchCount(std::vector<T>& items, int count) {
+    return isValidCount(count, kMaxHatchItems)
+        && items.size() <= static_cast<std::size_t>(count) && DRW::reserve(items, count);
+}
+
+template<class T>
+bool declareHatchCount(std::vector<T>& items, int count, int& expected, bool& seen) {
+    if (seen || !reserveHatchCount(items, count))
         return false;
-    const bool isSplinePointComponent = spline
-        && (code == 10 || code == 20 || code == 11 || code == 21);
-    const auto commitCoordinateTransition = [this, code, isCoordinateX,
-                                               isSplinePointComponent]() {
-        if (isCoordinateX && !isSplinePointComponent)
-            m_dxfPendingCoordinateGroup = code;
-        else if (m_dxfPendingCoordinateGroup != 0)
-            m_dxfPendingCoordinateGroup = 0;
-    };
+    expected = count;
+    seen = true;
+    return true;
+}
 
-    const auto splinePointAt = [](
-            std::vector<std::shared_ptr<DRW_Coord>>& points,
-            std::uint32_t index, int expectedCount)
-            -> std::shared_ptr<DRW_Coord> {
-        if (index >= static_cast<std::uint32_t>(kMaxHatchItems)
-            || (expectedCount >= 0
-                && index >= static_cast<std::uint32_t>(expectedCount)))
-            return nullptr;
-        const std::size_t required = static_cast<std::size_t>(index) + 1u;
-        if (required > points.size()) {
-            if (static_cast<std::size_t>(index) != points.size()
-                || !DRW::reserve(points, static_cast<int>(required)))
-                return nullptr;
-            std::shared_ptr<DRW_Coord> point = makeCoordNoThrow();
+// Control and fit coordinates each have independent X and Y streams.
+// Publish the component cursor only after successfully storing the value.
+struct DxfHatchPoints {
+    std::vector<std::shared_ptr<DRW_Coord>>& points;
+    int& expected;
+    std::uint32_t& x;
+    std::uint32_t& y;
+
+    bool component(bool isX, double value) const {
+        auto& index = isX ? x : y;
+        if (!hatchRoom(index, expected))
+            return false;
+        if (index == points.size()) {
+            if (!DRW::reserve(points, static_cast<int>(index + 1u)))
+                return false;
+            auto point = makeCoordNoThrow();
             if (!point)
-                return nullptr;
-            points.push_back(point);
-        }
-        return points[index];
-    };
-
-    switch (code) {
-    case 2:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedNameBytes, name,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 70:
-        {
-            const int value = reader->getInt32();
-            if (value != 0 && value != 1)
                 return false;
-            solid = value;
+            points.push_back(std::move(point));
         }
-        break;
-    case 71:
-        {
-            const int value = reader->getInt32();
-            if (value != 0 && value != 1)
-                return false;
-            associative = value;
-        }
-        break;
-    case 72: {      /*edge type*/
-        if (ispol){ // polyline path: 72 is the has-bulge flag. Do NOT fold it
-            // into pline->flags — bit 0 there is the *closed* flag (set by code
-            // 73), and the per-vertex bulges arrive via code 42 regardless. Some
-            // writers (e.g. ezdxf MPOLYGON) emit 73 before 72; the old code let
-            // 72 clear the closed bit 73 had just set, leaving the boundary open
-            // so RS_Hatch::validate() rejected the area.
-            break;
-        }
-        if (spline && !validateCurrentSplineDxf())
+        if (index >= points.size() || !points[index])
             return false;
-        if (!loop
-            || loop->objlist.size() >= static_cast<std::size_t>(kMaxHatchItems)
-            || (m_dxfLoopEdgeCountExpected >= 0
-                && loop->objlist.size()
-                    >= static_cast<std::size_t>(m_dxfLoopEdgeCountExpected)))
-            return false;
-        const int edgeType = reader->getInt32();
-        if (edgeType < 1 || edgeType > 4)
-            return false;
-
-        const std::size_t required = loop->objlist.size() + 1u;
-        if (!DRW::reserve(loop->objlist, static_cast<int>(required)))
-            return false;
-        if (edgeType == 1) { // line
-            const auto next = std::make_shared<DRW_Line>();
-            loop->objlist.push_back(next);
-            clearEntities();
-            line = next;
-            pt = next;
-        } else if (edgeType == 2) { // arc
-            const auto next = std::make_shared<DRW_Arc>();
-            loop->objlist.push_back(next);
-            clearEntities();
-            arc = next;
-            pt = next;
-        } else if (edgeType == 3) { // elliptic arc
-            const auto next = std::make_shared<DRW_Ellipse>();
-            loop->objlist.push_back(next);
-            clearEntities();
-            ellipse = next;
-            pt = next;
-        } else { // spline
-            const auto next = std::make_shared<DRW_Spline>();
-            loop->objlist.push_back(next);
-            clearEntities();
-            spline = next;
-        }
-        break;
+        auto& point = *points[index];
+        (isX ? point.x : point.y) = value;
+        ++index;
+        return true;
     }
-    case 10:
-        // Spline edge: 10 is a control-point x-coord.
-        if (spline) {
-            if (m_dxfSplineControlXCount
-                    >= static_cast<std::uint32_t>(kMaxHatchItems)
-                || (m_dxfSplineControlCountExpected >= 0
-                    && m_dxfSplineControlXCount
-                        >= static_cast<std::uint32_t>(m_dxfSplineControlCountExpected)))
-                return false;
-            const std::uint32_t index = m_dxfSplineControlXCount;
-            const auto point = splinePointAt(
-                spline->controllist, index, m_dxfSplineControlCountExpected);
-            if (!point)
-                return false;
-            point->x = reader->getDouble();
-            ++m_dxfSplineControlXCount;
-            break;
-        }
-        if (pt) pt->basePoint.x = reader->getDouble();
-        else if (pline) {
-            if (pline->vertlist.size() >= static_cast<std::size_t>(kMaxHatchItems)
-                || (m_dxfPolylineVertexCountExpected >= 0
-                    && pline->vertlist.size()
-                        >= static_cast<std::size_t>(m_dxfPolylineVertexCountExpected)))
-                return false;
-            const std::size_t required = pline->vertlist.size() + 1u;
-            if (!DRW::reserve(pline->vertlist, static_cast<int>(required)))
-                return false;
-            plvert = pline->addVertex();
-            plvert->x = reader->getDouble();
-        } else if (m_dxfSeedPointsExpected < 0) {
-            const bool parsed = DRW_Point::parseCode(code, reader);
-            if (parsed)
-                commitCoordinateTransition();
-            return parsed;
-        } else {
-            // After group 98 the boundary path is closed; seed-point
-            // coords arrive as group-10/20 pairs.
-            if (seedPoints.size() >= static_cast<std::size_t>(m_dxfSeedPointsExpected))
-                return false;
-            const std::size_t required = seedPoints.size() + 1u;
-            if (!DRW::reserve(seedPoints, static_cast<int>(required)))
-                return false;
-            DRW_Coord seed;
-            seed.x = reader->getDouble();
-            seedPoints.push_back(seed);
-        }
-        break;
-    case 20:
-        if (spline) {
-            if (m_dxfSplineControlYCount
-                    >= static_cast<std::uint32_t>(kMaxHatchItems)
-                || (m_dxfSplineControlCountExpected >= 0
-                    && m_dxfSplineControlYCount
-                        >= static_cast<std::uint32_t>(m_dxfSplineControlCountExpected)))
-                return false;
-            const std::uint32_t index = m_dxfSplineControlYCount;
-            const auto point = splinePointAt(
-                spline->controllist, index, m_dxfSplineControlCountExpected);
-            if (!point)
-                return false;
-            point->y = reader->getDouble();
-            ++m_dxfSplineControlYCount;
-            break;
-        }
-        if (pt) pt->basePoint.y = reader->getDouble();
-        else if (plvert) plvert ->y = reader->getDouble();
-        else if (m_dxfSeedPointsExpected >= 0) {
-            if (seedPoints.empty())
-                return false;
-            seedPoints.back().y = reader->getDouble();
-        } else {
-            const bool parsed = DRW_Point::parseCode(code, reader);
-            if (parsed)
-                commitCoordinateTransition();
-            return parsed;
-        }
-        break;
-    case 11:
-        // Spline edge: 11 is a fit-point x-coord.
-        if (spline) {
-            if (m_dxfSplineFitXCount
-                    >= static_cast<std::uint32_t>(kMaxHatchItems)
-                || (m_dxfSplineFitCountExpected >= 0
-                    && m_dxfSplineFitXCount
-                        >= static_cast<std::uint32_t>(m_dxfSplineFitCountExpected)))
-                return false;
-            const std::uint32_t index = m_dxfSplineFitXCount;
-            const auto point = splinePointAt(
-                spline->fitlist, index, m_dxfSplineFitCountExpected);
-            if (!point)
-                return false;
-            point->x = reader->getDouble();
-            ++m_dxfSplineFitXCount;
-            break;
-        }
-        if (line) line->secPoint.x = reader->getDouble();
-        else if (ellipse) ellipse->secPoint.x = reader->getDouble();
-        break;
-    case 21:
-        if (spline) {
-            if (m_dxfSplineFitYCount
-                    >= static_cast<std::uint32_t>(kMaxHatchItems)
-                || (m_dxfSplineFitCountExpected >= 0
-                    && m_dxfSplineFitYCount
-                        >= static_cast<std::uint32_t>(m_dxfSplineFitCountExpected)))
-                return false;
-            const std::uint32_t index = m_dxfSplineFitYCount;
-            const auto point = splinePointAt(
-                spline->fitlist, index, m_dxfSplineFitCountExpected);
-            if (!point)
-                return false;
-            point->y = reader->getDouble();
-            ++m_dxfSplineFitYCount;
-            break;
-        }
-        if (line) line->secPoint.y = reader->getDouble();
-        else if (ellipse) ellipse->secPoint.y = reader->getDouble();
-        break;
-    case 12:
-        if (spline) { spline->tgStart.x = reader->getDouble(); break; }
-        break;
-    case 22:
-        if (spline) { spline->tgStart.y = reader->getDouble(); break; }
-        break;
-    case 13:
-        if (spline) { spline->tgEnd.x = reader->getDouble(); break; }
-        break;
-    case 23:
-        if (spline) { spline->tgEnd.y = reader->getDouble(); break; }
-        break;
-    case 40:
-        // Spline edge: 40 is a knot value (occurs nknots times).
-        if (spline) {
-            if (spline->knotslist.size() >= static_cast<std::size_t>(kMaxHatchItems)
-                || (m_dxfSplineKnotCountExpected >= 0
-                    && spline->knotslist.size()
-                        >= static_cast<std::size_t>(m_dxfSplineKnotCountExpected)))
-                return false;
-            const std::size_t required = spline->knotslist.size() + 1u;
-            if (!DRW::reserve(spline->knotslist,
-                              static_cast<int>(required)))
-                return false;
-            spline->knotslist.push_back(reader->getDouble());
-            break;
-        }
-        if (arc) arc->radious = reader->getDouble();
-        else if (ellipse) ellipse->ratio = reader->getDouble();
-        break;
-    case 41:
-        scale = reader->getDouble();
-        break;
-    case 42:
-        // Spline edge: 42 is a per-control-point weight.
-        if (spline) {
-            if (spline->weightlist.size() >= static_cast<std::size_t>(kMaxHatchItems)
-                || (m_dxfSplineControlCountExpected >= 0
-                    && spline->weightlist.size()
-                        >= static_cast<std::size_t>(m_dxfSplineControlCountExpected)))
-                return false;
-            const std::size_t required = spline->weightlist.size() + 1u;
-            if (!DRW::reserve(spline->weightlist,
-                              static_cast<int>(required)))
-                return false;
-            spline->weightlist.push_back(reader->getDouble());
-            break;
-        }
-        if (plvert) plvert ->bulge = reader->getDouble();
-        break;
-    case 50:
-        if (arc) arc->staangle = reader->getDouble()/ARAD;
-        else if (ellipse) ellipse->staparam = reader->getDouble()/ARAD;
-        break;
-    case 51:
-        if (arc) arc->endangle = reader->getDouble()/ARAD;
-        else if (ellipse) ellipse->endparam = reader->getDouble()/ARAD;
-        break;
-    case 47:
-        pixelSize = reader->getDouble();
-        break;
-    case 52:
-        angle = reader->getDouble() / ARAD;
-        break;
-    case 53: // pattern line angle — starts a new PatternLine record
-        if (!validateCurrentPatternLineDxf())
+
+    bool declare(int count, std::int32_t& published) const {
+        if (expected >= 0 || count < 0 || x > static_cast<std::uint32_t>(count)
+            || y > static_cast<std::uint32_t>(count) || !reserveHatchCount(points, count))
             return false;
-        if (m_dxfPatternLineCountExpected >= 0
-            && patternLines.size() >= static_cast<std::size_t>(m_dxfPatternLineCountExpected))
-            return false;
-        if (patternLines.size() >= static_cast<std::size_t>(kMaxHatchItems))
-            return false;
-        patternLines.push_back(PatternLine());
-        patternLines.back().angle = reader->getDouble() / ARAD;
-        m_dxfPatternDashCountExpected = -1;
-        m_dxfPatternDashCountSeen = false;
-        break;
-    case 43:
-        if (!patternLines.empty()) patternLines.back().baseX = reader->getDouble();
-        break;
-    case 44:
-        if (!patternLines.empty()) patternLines.back().baseY = reader->getDouble();
-        break;
-    case 45:
-        if (!patternLines.empty()) patternLines.back().offsetX = reader->getDouble();
-        break;
-    case 46:
-        if (!patternLines.empty()) patternLines.back().offsetY = reader->getDouble();
-        break;
-    case 79: // dash count — the 49s that follow will accumulate
-        if (patternLines.empty() || m_dxfPatternDashCountSeen)
-            return false;
-        {
-            const int count = reader->getInt32();
-            auto& dashes = patternLines.back().dashList;
-            if (!isValidCount(count, kMaxHatchItems)
-                || dashes.size() > static_cast<std::size_t>(count)
-                || !DRW::reserve(dashes, count))
+        published = expected = count;
+        return true;
+    }
+};
+
+struct DxfHatchSpline {
+    DRW_Spline& edge;
+    int& knots;
+    DxfHatchPoints controls;
+    DxfHatchPoints fits;
+
+    bool read(int code, dxfReader& reader) const {
+        switch (code) {
+        case 10: case 20:
+            return controls.component(code == 10, reader.getDouble());
+        case 11: case 21:
+            return fits.component(code == 11, reader.getDouble());
+        case 40: case 42: {
+            auto& items = code == 40 ? edge.knotslist : edge.weightlist;
+            if (!reserveHatchItem(items, code == 40 ? knots : controls.expected))
                 return false;
-            m_dxfPatternDashCountExpected = count;
-            m_dxfPatternDashCountSeen = true;
+            items.push_back(reader.getDouble());
+            return true;
+        }
+        case 73: case 74:
+            if (reader.getInt32())
+                edge.flags |= code == 73 ? 0x4 : 0x2; // rational, periodic
+            return true;
+        case 94:
+            edge.degree = reader.getInt32();
+            return isValidCount(edge.degree, kMaxSplineDegree) && edge.degree != 0;
+        case 95:
+            if (knots >= 0 || !reserveHatchCount(edge.knotslist, reader.getInt32()))
+                return false;
+            edge.nknots = knots = reader.getInt32();
+            return true;
+        case 96: {
+            const int count = reader.getInt32();
+            return count >= 0 && edge.weightlist.size() <= static_cast<std::size_t>(count)
+                && controls.declare(count, edge.ncontrol);
+        }
+        case 97:
+            return fits.declare(reader.getInt32(), edge.nfit);
+        default:
+            return false;
+        }
+    }
+};
+
+struct DxfHatchPath {
+    std::shared_ptr<DRW_HatchLoop>& loop;
+    std::shared_ptr<DRW_Line>& line;
+    std::shared_ptr<DRW_Arc>& arc;
+    std::shared_ptr<DRW_Ellipse>& ellipse;
+    std::shared_ptr<DRW_Spline>& spline;
+    std::shared_ptr<DRW_Point>& point;
+    std::shared_ptr<DRW_LWPolyline>& polyline;
+    std::shared_ptr<DRW_Vertex2D>& vertex;
+    int& edgeCount;
+    int& vertexCount;
+
+    // Reserve and append before clearing the preceding edge. An allocation
+    // failure must leave that edge available for a retry.
+    template<class Edge, class Clear>
+    void append(std::shared_ptr<Edge>& target, Clear clear) const {
+        auto next = std::make_shared<Edge>();
+        loop->objlist.push_back(next);
+        clear();
+        target = std::move(next);
+    }
+
+    template<class Clear>
+    bool startEdge(int type, Clear clear) const {
+        if (!loop || type < 1 || type > 4 || !reserveHatchItem(loop->objlist, edgeCount))
+            return false;
+        switch (type) {
+        case 1: append(line, clear); point = line; break;
+        case 2: append(arc, clear); point = arc; break;
+        case 3: append(ellipse, clear); point = ellipse; break;
+        case 4: append(spline, clear); break;
         }
         return true;
-    case 49:
-        if (patternLines.empty()
-            || patternLines.back().dashList.size() >= static_cast<std::size_t>(kMaxHatchItems)
-            || (m_dxfPatternDashCountExpected >= 0
-                && patternLines.back().dashList.size()
-                    >= static_cast<std::size_t>(m_dxfPatternDashCountExpected)))
-            return false;
-        patternLines.back().dashList.push_back(reader->getDouble());
-        break;
-    case 73:
-        // Spline edge: 73 is the rational flag (1 = rational).
-        if (spline) {
-            if (reader->getInt32()) spline->flags |= 0x4;
-            break;
-        }
-        if (arc) arc->isccw = reader->getInt32();
-        else if (ellipse) ellipse->isccw = reader->getInt32();
-        // polyline path: 73 is the is-closed flag -> set bit 0 only, leaving the
-        // rest of pline->flags untouched (order-independent vs code 72).
-        else if (pline) pline->flags = (pline->flags & ~1) | (reader->getInt32() ? 1 : 0);
-        break;
-    case 74:
-        // Spline edge: 74 is the periodic flag (1 = periodic/closed).
-        if (spline) {
-            if (reader->getInt32()) spline->flags |= 0x2;
-        }
-        break;
-    case 94:
-        // Spline edge degree.
-        if (spline) {
-            spline->degree = reader->getInt32();
-            return isValidCount(spline->degree, kMaxSplineDegree)
-                && spline->degree != 0;
-        }
-        break;
-    case 95:
-        // Spline edge number of knots.
-        if (spline) {
-            if (m_dxfSplineKnotCountExpected >= 0)
-                return false;
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems)
-                || spline->knotslist.size()
-                    > static_cast<std::size_t>(count)
-                || !DRW::reserve(spline->knotslist, count))
-                return false;
-            spline->nknots = count;
-            m_dxfSplineKnotCountExpected = count;
-            return true;
-        }
-        break;
-    case 96:
-        // Spline edge number of control points.
-        if (spline) {
-            if (m_dxfSplineControlCountExpected >= 0)
-                return false;
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems))
-                return false;
-            if (m_dxfSplineControlXCount
-                    > static_cast<std::uint32_t>(count)
-                || m_dxfSplineControlYCount
-                    > static_cast<std::uint32_t>(count)
-                || spline->controllist.size()
-                    > static_cast<std::size_t>(count)
-                || spline->weightlist.size()
-                    > static_cast<std::size_t>(count)
-                || !DRW::reserve(spline->controllist, count))
-                return false;
-            spline->ncontrol = count;
-            m_dxfSplineControlCountExpected = count;
-            return true;
-        }
-        break;
-    case 97:
-        if (spline) {
-            if (!m_splineNfitSet) {
-                // First 97 in this spline edge = fit-point count (nfit).
-                const int count = reader->getInt32();
-                if (!isValidCount(count, kMaxHatchItems))
-                    return false;
-                if (m_dxfSplineFitCountExpected >= 0)
-                    return false;
-                if (m_dxfSplineFitXCount
-                        > static_cast<std::uint32_t>(count)
-                    || m_dxfSplineFitYCount
-                        > static_cast<std::uint32_t>(count)
-                    || spline->fitlist.size()
-                        > static_cast<std::size_t>(count)
-                    || !DRW::reserve(spline->fitlist, count))
-                    return false;
-                spline->nfit = count;
-                m_dxfSplineFitCountExpected = count;
-                // Fit-count consumption is independent of edge lifetime.
-                // Optional tangents may follow even when nfit is zero. Keep
-                // the spline active until a new edge or the second group 97
-                // ends it, then validate the completed control/fit payload.
-                m_splineNfitSet = true;
-            } else {
-                // Second 97 while spline is active = loop boundary handle count.
-                if (!validateCurrentSplineDxf())
-                    return false;
-                const int count = reader->getInt32();
-                if (!isValidCount(count, kMaxHatchItems)
-                    || m_dxfBoundaryHandleCountSeen
-                    || (count > 0 && loop
-                        && !DRW::reserve(loop->m_boundaryHandles, count)))
-                    return false;
-                spline.reset();
-                m_splineNfitSet = false;
-                m_boundaryHandleCount = count;
-                m_dxfBoundaryHandleCountSeen = true;
-            }
-            break;
-        }
-        // No active spline: this is the loop boundary handle count.
-        if (m_dxfBoundaryHandleCountSeen)
-            return false;
-        {
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems)
-                || (count > 0 && loop
-                    && !DRW::reserve(loop->m_boundaryHandles, count)))
-                return false;
-            m_splineNfitSet = false;
-            m_boundaryHandleCount = count;
-        }
-        m_dxfBoundaryHandleCountSeen = true;
-        break;
-    case 330:
-        if (m_boundaryHandleCount > 0 && loop) {
-            // getHandleString() converts the hex string to int for us.
-            loop->m_boundaryHandles.push_back(
-                static_cast<std::uint32_t>(reader->getHandleString()));
-            --m_boundaryHandleCount;
-            break;
-        }
-        if (m_dxfBoundaryHandleCountSeen)
-            return false;
-        return DRW_Point::parseCode(code, reader);
-    case 75:
-        {
-            const int value = reader->getInt32();
-            if (value < 0 || value > 2)
-                return false;
-            hstyle = value;
-        }
-        break;
-    case 76:
-        {
-            const int value = reader->getInt32();
-            if (value < 0 || value > 2)
-                return false;
-            hpattern = value;
-        }
-        m_dxfPatternTypeSeen = true;
-        break;
-    case 77:
-        {
-            const int value = reader->getInt32();
-            if (value != 0 && value != 1)
-                return false;
-            doubleflag = value;
-        }
-        break;
-    case 78:
-        if (m_dxfPatternLineCountSeen)
-            return false;
-        {
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems)
-                || patternLines.size() > static_cast<std::size_t>(count))
-                return false;
-            deflines = count;
-            m_dxfPatternLineCountExpected = count;
-            m_dxfPatternLineCountSeen = true;
-        }
-        break;
-    case 91:
-        if (m_dxfLoopCountSeen)
-            return false;
-        {
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems)
-                || looplist.size() > static_cast<std::size_t>(count)
-                || !DRW::reserve(looplist, count))
-                return false;
-            loopsnum = count;
-            m_dxfLoopCountExpected = count;
-            m_dxfLoopCountSeen = true;
-        }
-        break;
-    case 92: {
-        if (!validateCurrentBoundaryPathDxf())
-            return false;
-        if (m_dxfLoopCountExpected >= 0
-            && looplist.size() >= static_cast<std::size_t>(m_dxfLoopCountExpected))
-            return false;
-        if (looplist.size() >= static_cast<std::size_t>(kMaxHatchItems))
-            return false;
-        const int loopType = reader->getInt32();
-        std::shared_ptr<DRW_HatchLoop> nextLoop =
-            std::make_shared<DRW_HatchLoop>(loopType);
-        std::shared_ptr<DRW_LWPolyline> nextPolyline;
-        if (loopType & 2) {
-            nextPolyline = std::make_shared<DRW_LWPolyline>();
-            if (!DRW::reserve(nextLoop->objlist, 1))
-                return false;
-            nextLoop->objlist.push_back(nextPolyline);
-        }
-        const std::size_t requiredLoopCount = looplist.size() + 1u;
-        if (!DRW::reserve(looplist, static_cast<int>(requiredLoopCount)))
-            return false;
-
-        clearEntities();
-        m_dxfLoopEdgeCountExpected = -1;
-        m_dxfLoopEdgeCountSeen = false;
-        m_dxfPolylineVertexCountExpected = -1;
-        m_dxfPolylineVertexCountSeen = false;
-        m_dxfBoundaryHandleCountSeen = false;
-        m_boundaryHandleCount = 0;
-        looplist.push_back(nextLoop);
-        loop = std::move(nextLoop);
-        pline = std::move(nextPolyline);
-        ispol = (loopType & 2) != 0;
-        break;
     }
-    case 93:
-        if (pline) {
-            if (m_dxfPolylineVertexCountSeen)
+
+    template<class Clear>
+    bool startLoop(DRW_Hatch& hatch, int type, int expected, Clear clear) const {
+        if (!hatchRoom(hatch.looplist.size(), expected))
+            return false;
+        auto next = std::make_shared<DRW_HatchLoop>(type);
+        std::shared_ptr<DRW_LWPolyline> path;
+        if (type & 2) {
+            path = std::make_shared<DRW_LWPolyline>();
+            if (!DRW::reserve(next->objlist, 1))
                 return false;
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems)
-                || pline->vertlist.size() > static_cast<std::size_t>(count)
-                || !DRW::reserve(pline->vertlist, count))
+            next->objlist.push_back(path);
+        }
+        if (!DRW::reserve(hatch.looplist, static_cast<int>(hatch.looplist.size() + 1u)))
+            return false;
+        clear();
+        edgeCount = vertexCount = -1;
+        hatch.looplist.push_back(next);
+        loop = std::move(next);
+        polyline = std::move(path);
+        return true;
+    }
+
+    bool declare(int count, bool& verticesSeen, bool& edgesSeen) const {
+        if (polyline) {
+            if (!declareHatchCount(polyline->vertlist, count, vertexCount, verticesSeen))
                 return false;
-            pline->vertexnum = count;
-            m_dxfPolylineVertexCountExpected = count;
-            m_dxfPolylineVertexCountSeen = true;
+            polyline->vertexnum = count;
         } else if (loop) {
-            if (m_dxfLoopEdgeCountSeen)
-                return false;
-            const int count = reader->getInt32();
-            if (!isValidCount(count, kMaxHatchItems))
-                return false;
-            if (loop->objlist.size() > static_cast<std::size_t>(count)
-                || !DRW::reserve(loop->objlist, count))
+            if (!declareHatchCount(loop->objlist, count, edgeCount, edgesSeen))
                 return false;
             loop->numedges = count;
-            m_dxfLoopEdgeCountExpected = count;
-            m_dxfLoopEdgeCountSeen = true;
         }
-        break;
-    case 98: { // seed-point count; coords follow as group-10/20 pairs
-        if (!validateCurrentBoundaryPathDxf() || !validateCurrentPatternLineDxf())
-            return false;
-        if (m_dxfSeedPointCountSeen)
-            return false;
-        const int count = reader->getInt32();
-        if (!isValidCount(count, kMaxHatchItems)
-            || seedPoints.size() > static_cast<std::size_t>(count)
-            || !DRW::reserve(seedPoints, count))
-            return false;
-        clearEntities();
-        m_dxfSeedPointsExpected = count;
-        m_dxfSeedPointCountSeen = true;
-        break;
-    }
-    case 450:
-        if (!noteDxfGradientField(DxfGradient450))
-            return false;
-        isGradient = reader->getInt32();
-        break;
-    case 451:
-        if (!noteDxfGradientField(DxfGradient451))
-            return false;
-        gradReserved = reader->getInt32();
-        break;
-    case 452:
-        if (!noteDxfGradientField(DxfGradient452))
-            return false;
-        singleColor = reader->getInt32();
-        break;
-    case 453: {
-        const std::uint16_t field = static_cast<std::uint16_t>(
-            DxfGradient453);
-        if ((m_dxfGradientFieldsSeen & field) != 0u)
-            return false;
-        const int n = reader->getInt32();
-        if (!isValidCount(n, kMaxHatchItems)
-            || gradColors.size() > static_cast<std::size_t>(n)
-            || !DRW::reserve(gradColors, n))
-            return false;
-        m_dxfGradientColorCountExpected = n;
-        m_dxfGradientFieldsSeen = static_cast<std::uint16_t>(
-            m_dxfGradientFieldsSeen | field);
-        break;
-    }
-    case 460:
-        if (!noteDxfGradientField(DxfGradient460))
-            return false;
-        gradAngle = reader->getDouble();
-        break;
-    case 461:
-        if (!noteDxfGradientField(DxfGradient461))
-            return false;
-        gradShift = reader->getDouble();
-        break;
-    case 462:
-        if (!noteDxfGradientField(DxfGradient462))
-            return false;
-        gradTint = reader->getDouble();
-        break;
-    case 463: {
-        if (m_dxfGradientColorCountExpected >= 0
-            && gradColors.size() >= static_cast<std::size_t>(m_dxfGradientColorCountExpected))
-            return false;
-        if (gradColors.size() >= static_cast<std::size_t>(kMaxHatchItems))
-            return false;
-        const std::size_t required = gradColors.size() + 1u;
-        if (!DRW::reserve(gradColors, static_cast<int>(required)))
-            return false;
-        DRW_Hatch::GradientStop stop;
-        stop.value = reader->getDouble();
-        gradColors.push_back(stop);
-        m_dxfGradientFieldsSeen = static_cast<std::uint16_t>(
-            m_dxfGradientFieldsSeen | DxfGradient463);
-        break;
-    }
-    case 421:
-        if (!gradColors.empty()) {
-            const int rgb = reader->getInt32();
-            if (rgb < 0 || rgb > 0x00FFFFFF)
-                return false;
-            gradColors.back().rgb = rgb;
-            gradColors.back().colorMethod = 0xC2u;
-        }
-        break;
-    case 63:
-        if (!gradColors.empty()) {
-            const int colorIndex = reader->getInt32();
-            if (colorIndex < 0 || colorIndex > 256)
-                return false;
-            gradColors.back().aciColor = colorIndex;
-            gradColors.back().colorMethod = colorIndex == 0 ? 0xC1u
-                : colorIndex == 256 ? 0xC0u : 0xC3u;
-        } else {
-            return DRW_Point::parseCode(code, reader);
-        }
-        break;
-    case 432:
-        if (gradColors.empty())
-            return false;
-        if (!replaceDxfRetainedStringField(
-                reader, gradColors.back().m_dxfRetainedColorNameBytes,
-                gradColors.back().colorName, reader->getUtf8String()))
-            return false;
-        break;
-    case 433:
-        if (gradColors.empty())
-            return false;
-        if (!replaceDxfRetainedStringField(
-                reader, gradColors.back().m_dxfRetainedColorBookNameBytes,
-                gradColors.back().colorBookName, reader->getUtf8String()))
-            return false;
-        break;
-    case 470:
-        // Preserve the existing last-value-wins behavior for this retained
-        // text field. The Autodesk contract establishes presence when group
-        // 450 is present, but does not define duplicate handling; rejecting a
-        // later 470 would also bypass the transactional retained-text budget
-        // replacement path used by this parser.
-        m_dxfGradientFieldsSeen = static_cast<std::uint16_t>(
-            m_dxfGradientFieldsSeen | DxfGradient470);
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedGradientNameBytes, gradName,
-                reader->getUtf8String()))
-            return false;
-        break;
-    default:
-        return DRW_Point::parseCode(code, reader);
+        return true;
     }
 
-    commitCoordinateTransition();
-    return true;
+    template<class BasePoint>
+    bool coordinate(int code, double value, std::vector<DRW_Coord>& seeds,
+                    int expectedSeeds, BasePoint parseBase) const {
+        switch (code) {
+        case 10:
+            if (point) {
+                point->basePoint.x = value;
+            } else if (polyline) {
+                if (!reserveHatchItem(polyline->vertlist, vertexCount))
+                    return false;
+                vertex = polyline->addVertex();
+                vertex->x = value;
+            } else if (expectedSeeds < 0) {
+                return parseBase();
+            } else {
+                if (!reserveHatchItem(seeds, expectedSeeds))
+                    return false;
+                DRW_Coord seed;
+                seed.x = value;
+                seeds.push_back(seed);
+            }
+            break;
+        case 20:
+            if (point)
+                point->basePoint.y = value;
+            else if (vertex)
+                vertex->y = value;
+            else if (expectedSeeds < 0)
+                return parseBase();
+            else if (seeds.empty())
+                return false;
+            else
+                seeds.back().y = value;
+            break;
+        case 11: case 21:
+            if (line)
+                (code == 11 ? line->secPoint.x : line->secPoint.y) = value;
+            else if (ellipse)
+                (code == 11 ? ellipse->secPoint.x : ellipse->secPoint.y) = value;
+            break;
+        case 12: case 22:
+            if (spline)
+                (code == 12 ? spline->tgStart.x : spline->tgStart.y) = value;
+            break;
+        case 13: case 23:
+            if (spline)
+                (code == 13 ? spline->tgEnd.x : spline->tgEnd.y) = value;
+            break;
+        }
+        return true;
     }
-    catch (...) {
+
+    bool edgeField(int code, dxfReader& reader) const {
+        switch (code) {
+        case 40:
+            if (arc) arc->radious = reader.getDouble();
+            else if (ellipse) ellipse->ratio = reader.getDouble();
+            break;
+        case 42:
+            if (vertex) vertex->bulge = reader.getDouble();
+            break;
+        case 50: case 51:
+            if (arc) (code == 50 ? arc->staangle : arc->endangle) = reader.getDouble() / ARAD;
+            else if (ellipse) (code == 50 ? ellipse->staparam : ellipse->endparam) = reader.getDouble() / ARAD;
+            break;
+        case 73:
+            if (arc) arc->isccw = reader.getInt32();
+            else if (ellipse) ellipse->isccw = reader.getInt32();
+            else if (polyline) polyline->flags = (polyline->flags & ~1) | (reader.getInt32() ? 1 : 0);
+            break;
+        }
+        return true;
+    }
+};
+
+struct DxfHatchPattern {
+    DRW_Hatch& hatch;
+    int& lines;
+    bool& linesSeen;
+    int& dashes;
+    bool& dashesSeen;
+
+    bool read(int code, dxfReader& reader) const {
+        auto& pattern = hatch.patternLines;
+        if (code == 78) {
+            const int count = reader.getInt32();
+            if (linesSeen || !isValidCount(count, kMaxHatchItems)
+                || pattern.size() > static_cast<std::size_t>(count))
+                return false;
+            hatch.deflines = lines = count;
+            linesSeen = true;
+            return true;
+        }
+        if (code == 53) {
+            if (!hatchRoom(pattern.size(), lines))
+                return false;
+            pattern.push_back(DRW_Hatch::PatternLine());
+            pattern.back().angle = reader.getDouble() / ARAD;
+            dashes = -1;
+            dashesSeen = false;
+            return true;
+        }
+        if (pattern.empty())
+            return code != 49 && code != 79;
+        auto& line = pattern.back();
+        switch (code) {
+        case 43: line.baseX = reader.getDouble(); break;
+        case 44: line.baseY = reader.getDouble(); break;
+        case 45: line.offsetX = reader.getDouble(); break;
+        case 46: line.offsetY = reader.getDouble(); break;
+        case 79:
+            return declareHatchCount(line.dashList, reader.getInt32(), dashes, dashesSeen);
+        case 49:
+            if (!hatchRoom(line.dashList.size(), dashes))
+                return false;
+            line.dashList.push_back(reader.getDouble());
+            break;
+        }
+        return true;
+    }
+};
+
+bool hatchGradientColor(std::vector<DRW_Hatch::GradientStop>& colors, int code, int value) {
+    if (colors.empty())
+        return code == 421;
+    auto& stop = colors.back();
+    if (code == 421) {
+        if (value < 0 || value > 0x00FFFFFF)
+            return false;
+        stop.rgb = value;
+        stop.colorMethod = 0xC2u;
+    } else {
+        if (value < 0 || value > 256)
+            return false;
+        stop.aciColor = value;
+        stop.colorMethod = value == 0 ? 0xC1u : value == 256 ? 0xC0u : 0xC3u;
+    }
+    return true;
+}
+
+bool hatchFlag(int& target, int value, int maximum = 1) {
+    if (value < 0 || value > maximum)
+        return false;
+    target = value;
+    return true;
+}
+
+} // namespace
+
+bool DRW_Hatch::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
+    try {
+        if (!isValidDxfCoordinateTransition(code))
+            return false;
+        const bool splinePoint = code == 10 || code == 20 || code == 11 || code == 21;
+        const bool firstFitCount = code == 97 && !m_splineNfitSet;
+        if (spline && (splinePoint || code == 40 || code == 42 || code == 73 || code == 74
+                       || (code >= 94 && code <= 96) || firstFitCount)) {
+            const DxfHatchSpline edge{*spline, m_dxfSplineKnotCountExpected,
+                {spline->controllist, m_dxfSplineControlCountExpected,
+                 m_dxfSplineControlXCount, m_dxfSplineControlYCount},
+                {spline->fitlist, m_dxfSplineFitCountExpected,
+                 m_dxfSplineFitXCount, m_dxfSplineFitYCount}};
+            if (!edge.read(code, *reader))
+                return false;
+            // A zero fit count still permits optional tangents before the
+            // second 97 closes this edge and starts the handle list.
+            if (firstFitCount)
+                m_splineNfitSet = true;
+            return true;
+        }
+
+        const DxfHatchPath path{loop, line, arc, ellipse, spline, pt, pline, plvert,
+            m_dxfLoopEdgeCountExpected, m_dxfPolylineVertexCountExpected};
+        const auto clear = [this]() { clearEntities(); };
+        const auto base = [&]() { return DRW_Point::parseCode(code, reader); };
+        const auto text = [&](std::size_t& bytes, UTF8STRING& target) {
+            return replaceDxfRetainedStringField(reader, bytes, target, reader->getUtf8String());
+        };
+        const auto gradient = [&](DxfGradientField field, auto& target, auto value) {
+            if (!noteDxfGradientField(field))
+                return false;
+            target = value;
+            return true;
+        };
+
+        switch (code) {
+        case 2: return text(m_dxfRetainedNameBytes, name);
+        case 70: return hatchFlag(solid, reader->getInt32());
+        case 71: return hatchFlag(associative, reader->getInt32());
+        case 75: return hatchFlag(hstyle, reader->getInt32(), 2);
+        case 76:
+            if (!hatchFlag(hpattern, reader->getInt32(), 2))
+                return false;
+            m_dxfPatternTypeSeen = true;
+            return true;
+        case 77: return hatchFlag(doubleflag, reader->getInt32());
+        case 72:
+            // On polyline paths 72 is the bulge flag. Group 73 owns the
+            // closed bit even when the producer sends it before 72.
+            return ispol || (validateCurrentSplineDxf() && path.startEdge(reader->getInt32(), clear));
+        case 10: case 11: case 12: case 13: case 20: case 21: case 22: case 23:
+            if (!path.coordinate(code, reader->getDouble(), seedPoints, m_dxfSeedPointsExpected, base))
+                return false;
+            m_dxfPendingCoordinateGroup = code < 20 ? code : 0;
+            return true;
+        case 40: case 42: case 50: case 51: case 73:
+            return path.edgeField(code, *reader);
+        case 74: case 94: case 95: case 96:
+            return true; // Spline-only fields outside an active spline.
+        case 41: scale = reader->getDouble(); return true;
+        case 47: pixelSize = reader->getDouble(); return true;
+        case 52: angle = reader->getDouble() / ARAD; return true;
+        case 43: case 44: case 45: case 46: case 49: case 53: case 78: case 79: {
+            const DxfHatchPattern pattern{*this, m_dxfPatternLineCountExpected,
+                m_dxfPatternLineCountSeen, m_dxfPatternDashCountExpected, m_dxfPatternDashCountSeen};
+            return (code != 53 || validateCurrentPatternLineDxf()) && pattern.read(code, *reader);
+        }
+        case 91:
+            if (!declareHatchCount(looplist, reader->getInt32(), m_dxfLoopCountExpected, m_dxfLoopCountSeen))
+                return false;
+            loopsnum = m_dxfLoopCountExpected;
+            return true;
+        case 92:
+            if (!validateCurrentBoundaryPathDxf()
+                || !path.startLoop(*this, reader->getInt32(), m_dxfLoopCountExpected, clear))
+                return false;
+            m_dxfLoopEdgeCountSeen = m_dxfPolylineVertexCountSeen = false;
+            m_dxfBoundaryHandleCountSeen = false;
+            m_boundaryHandleCount = 0;
+            ispol = (loop->type & 2) != 0;
+            return true;
+        case 93:
+            return path.declare(reader->getInt32(), m_dxfPolylineVertexCountSeen, m_dxfLoopEdgeCountSeen);
+        case 97: {
+            const int count = reader->getInt32();
+            if (!validateCurrentSplineDxf() || m_dxfBoundaryHandleCountSeen
+                || !isValidCount(count, kMaxHatchItems)
+                || (count > 0 && loop && !DRW::reserve(loop->m_boundaryHandles, count)))
+                return false;
+            spline.reset();
+            m_splineNfitSet = false;
+            m_boundaryHandleCount = count;
+            m_dxfBoundaryHandleCountSeen = true;
+            return true;
+        }
+        case 330:
+            if (m_boundaryHandleCount <= 0 || !loop)
+                return !m_dxfBoundaryHandleCountSeen && base();
+            loop->m_boundaryHandles.push_back(reader->getHandleString());
+            --m_boundaryHandleCount;
+            return true;
+        case 98:
+            if (!validateCurrentBoundaryPathDxf() || !validateCurrentPatternLineDxf()
+                || !declareHatchCount(seedPoints, reader->getInt32(),
+                                      m_dxfSeedPointsExpected, m_dxfSeedPointCountSeen))
+                return false;
+            clearEntities();
+            return true;
+        case 450: return gradient(DxfGradient450, isGradient, reader->getInt32());
+        case 451: return gradient(DxfGradient451, gradReserved, reader->getInt32());
+        case 452: return gradient(DxfGradient452, singleColor, reader->getInt32());
+        case 460: return gradient(DxfGradient460, gradAngle, reader->getDouble());
+        case 461: return gradient(DxfGradient461, gradShift, reader->getDouble());
+        case 462: return gradient(DxfGradient462, gradTint, reader->getDouble());
+        case 453:
+            if ((m_dxfGradientFieldsSeen & DxfGradient453)
+                || !reserveHatchCount(gradColors, reader->getInt32()))
+                return false;
+            m_dxfGradientColorCountExpected = reader->getInt32();
+            return noteDxfGradientField(DxfGradient453);
+        case 463:
+            if (!reserveHatchItem(gradColors, m_dxfGradientColorCountExpected))
+                return false;
+            gradColors.emplace_back(reader->getDouble());
+            m_dxfGradientFieldsSeen |= DxfGradient463;
+            return true;
+        case 63: case 421:
+            if (code == 63 && gradColors.empty())
+                return base();
+            return hatchGradientColor(gradColors, code, reader->getInt32());
+        case 432: case 433:
+            if (gradColors.empty())
+                return false;
+            return code == 432
+                ? text(gradColors.back().m_dxfRetainedColorNameBytes, gradColors.back().colorName)
+                : text(gradColors.back().m_dxfRetainedColorBookNameBytes, gradColors.back().colorBookName);
+        case 470:
+            // Repeated names replace the retained text and its charge.
+            m_dxfGradientFieldsSeen |= DxfGradient470;
+            return text(m_dxfRetainedGradientNameBytes, gradName);
+        default:
+            return base();
+        }
+    } catch (...) {
         return false;
     }
 }
