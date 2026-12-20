@@ -39,6 +39,284 @@ bool validTableStyleDxfBackgroundColor(
             && cmc.m_bookName.empty() && cmc.m_method == 0xC8u
             && cmc.m_flags == 0u && cmc.m_reservedIndex == 0u);
 }
+
+enum class CellStyleOwner { TableStyle, CellStyleMap };
+
+bool safeCellStyleText(const std::string& value) {
+    return value.size() <= 1024u * 1024u && isSafeDxfRecordText(value);
+}
+
+bool validCellContentFields(const DRW_TableStyleContentFormat& format,
+                            CellStyleOwner owner) {
+    const bool isMap = owner == CellStyleOwner::CellStyleMap;
+    const std::uint32_t overrideMask = isMap ? 0x7FFFFu : 0x1FFu;
+    const int unit = format.m_valueUnitType;
+    return (format.m_propertyOverrideFlags & ~overrideMask) == 0u
+        && (format.m_propertyFlags & ~std::uint32_t{0x100u}) == 0u
+        // AutoScale's value flag requires the corresponding override.
+        && (format.m_propertyFlags & ~format.m_propertyOverrideFlags) == 0u
+        && drw_detail::validTableStyleValueDataType(format.m_valueDataType)
+        && (isMap ? drw_detail::validTableStyleValueUnitType(unit)
+                  : unit == 0 || unit == 1 || unit == 2 || unit == 4 || unit == 8)
+        && safeCellStyleText(format.m_valueFormatString)
+        && std::isfinite(format.m_rotation)
+        && std::isfinite(format.m_blockScale)
+        && format.m_cellAlignment >= 1 && format.m_cellAlignment <= 9
+        && validTableStyleDxfColor(format.m_contentColor, format.m_contentColorCmc);
+}
+
+template <typename TextStyleSupported, typename LineTypeSupported>
+bool validR24CellStyle(const DRW_TableStyleCellStyle& style,
+                       int expectedId, int expectedClass, const char* expectedName,
+                       std::size_t expectedBorderCount, bool hasTextStyle,
+                       const TextStyleSupported& r24TextStyleHandleSupported,
+                       const LineTypeSupported& r24BorderLineTypeSupported) {
+    const auto& format = style.m_contentFormat;
+    if (style.m_type != 5 || !style.m_hasData
+        || (style.m_propertyOverrideFlags & ~std::uint32_t{0x7FFFFu}) != 0u
+        || (style.m_mergeFlags & ~std::uint32_t{0x18000u}) != 0u
+        || !validTableStyleDxfBackgroundColor(style.m_backgroundColor,
+                                              style.m_backgroundColorCmc)
+        || (style.m_contentLayout != 1u && style.m_contentLayout != 2u
+            && style.m_contentLayout != 4u)
+        || !validCellContentFields(format, CellStyleOwner::TableStyle)
+        || !r24TextStyleHandleSupported(
+            format.m_textStyleHandle)
+        || ((format.m_textStyleHandle != 0u) != hasTextStyle)
+        || !std::isfinite(format.m_textHeight)
+        || format.m_textHeight < 0.0
+        || !drw_detail::tableStyleMarginsAreValid(style)
+        || style.m_id != expectedId
+        || style.m_styleClass != expectedClass
+        || style.m_name != expectedName
+        || style.m_borders.size() != expectedBorderCount)
+        return false;
+    for (std::size_t index = 0; index < style.m_borders.size();
+         ++index) {
+        const DRW_TableStyleBorder& border = style.m_borders[index];
+        if (border.m_edgeFlags != (1 << index)
+            || (border.m_propertyOverrideFlags & ~0x3F) != 0
+            || (border.m_borderType != 1
+                && border.m_borderType != 2)
+            || !validTableStyleDxfColor(border.m_color, border.m_colorCmc)
+            || !drw_detail::validTableStyleLineWeight(border.m_lineWeight)
+            || !r24BorderLineTypeSupported(border)
+            || (border.m_visible != 0 && border.m_visible != 1)
+            || !std::isfinite(border.m_doubleLineSpacing)
+            || border.m_doubleLineSpacing < 0.0)
+            return false;
+    }
+    return true;
+}
+
+const char* invalidCellStyleMapEntry(const DRW_TableStyleCellStyle& style) {
+    const auto colorIsDefault = drw_detail::tableStyleCmcIsDefault;
+    const auto& format = style.m_contentFormat;
+    if (style.m_type < 1 || style.m_type > 5)
+        return "CELLSTYLEMAP cell-style type is outside 1-5";
+    if (!style.m_hasData) {
+        const bool noDataIsDefault = style.m_propertyOverrideFlags == 0u
+            && style.m_mergeFlags == 0u
+            && style.m_backgroundColor == 0
+            && colorIsDefault(style.m_backgroundColorCmc)
+            && style.m_contentLayout == 0u
+            && drw_detail::tableStyleContentFormatIsDefault(format)
+            && style.m_marginOverrideFlags == 0
+            && drw_detail::tableStyleMarginsAreValid(style)
+            && style.m_borders.empty();
+        return noDataIsDefault ? nullptr
+            : "CELLSTYLEMAP absent cell-style data has non-default payload";
+    }
+    if ((style.m_propertyOverrideFlags & ~std::uint32_t{0x7FFFFu})
+            != 0u
+        || (style.m_mergeFlags & ~std::uint32_t{0x18000u}) != 0u
+        || (style.m_contentLayout & ~std::uint32_t{0x7u}) != 0u
+        || !validTableStyleDxfBackgroundColor(style.m_backgroundColor,
+                                              style.m_backgroundColorCmc))
+        return "CELLSTYLEMAP cell-style flags or background color invalid";
+    if (!validCellContentFields(format, CellStyleOwner::CellStyleMap)
+        || format.m_textStyleHandle == DRW::NoHandle || !std::isfinite(format.m_textHeight))
+        return "CELLSTYLEMAP content-format fields are invalid";
+    if (style.m_marginOverrideFlags < 0
+        || (style.m_marginOverrideFlags & ~0x1) != 0
+        || style.m_borders.size() > 6u)
+        return "CELLSTYLEMAP margin flags or border count invalid";
+    if (style.m_marginOverrideFlags == 0 && !drw_detail::tableStyleMarginsAreValid(style))
+        return "CELLSTYLEMAP unflagged margins contain data";
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (!finite(style.m_verticalMargin)
+        || !finite(style.m_horizontalMargin)
+        || !finite(style.m_bottomMargin) || !finite(style.m_rightMargin)
+        || !finite(style.m_marginHorizontalSpacing)
+        || !finite(style.m_marginVerticalSpacing))
+        return "CELLSTYLEMAP margin contains a non-finite value";
+    for (const DRW_TableStyleBorder& border : style.m_borders) {
+        if (border.m_edgeFlags < 0 || border.m_edgeFlags > 0x3F
+            || (border.m_propertyOverrideFlags & ~0x3F) != 0)
+            return "CELLSTYLEMAP border flags are invalid";
+        if ((border.m_propertyOverrideFlags & 0x1) != 0
+                ? border.m_borderType < 1 || border.m_borderType > 2
+                : border.m_borderType < 0 || border.m_borderType > 2)
+            return "CELLSTYLEMAP border type is invalid";
+        if (!validTableStyleDxfColor(border.m_color, border.m_colorCmc))
+            return "CELLSTYLEMAP border color is invalid";
+        if (!drw_detail::validTableStyleLineWeight(border.m_lineWeight))
+            return "CELLSTYLEMAP border lineweight is invalid";
+        if (border.m_visible < 0 || border.m_visible > 1
+            || !finite(border.m_doubleLineSpacing))
+            return "CELLSTYLEMAP border visibility or spacing is invalid";
+        if (border.m_edgeFlags == 0
+            && (border.m_propertyOverrideFlags != 0
+                || border.m_borderType != 0 || border.m_color != 0
+                || !colorIsDefault(border.m_colorCmc)
+                || border.m_lineWeight != 0
+                || border.m_lineTypeHandle != 0
+                || border.m_visible != 0
+                || border.m_doubleLineSpacing != 0.0))
+            return "CELLSTYLEMAP empty border contains payload";
+    }
+    return nullptr;
+}
+
+bool writeCellColor(dxfWriter& writer, int index, const DRW_TableStyleCmcColor& cmc) {
+    const int dxfIndex = cmc.m_method == 0xC8u ? 257 : index;
+    if (!writer.writeInt16(62, static_cast<std::int16_t>(dxfIndex)))
+        return false;
+    if (cmc.m_method != 0xC8u && cmc.m_rgb >= 0
+        && !writer.writeInt32(420, cmc.m_rgb))
+        return false;
+    if (cmc.m_name.empty())
+        return cmc.m_bookName.empty();
+    // DXF represents a color-book CMC as one BOOK$ENTRY group 430 string.
+    std::string colorName;
+    try {
+        if (!cmc.m_bookName.empty()) {
+            colorName.reserve(cmc.m_bookName.size() + 1u
+                + cmc.m_name.size());
+            colorName.append(cmc.m_bookName);
+            colorName.push_back('$');
+        }
+        colorName.append(cmc.m_name);
+    } catch (...) {
+        return false;
+    }
+    return writer.writeUtf8String(430, colorName);
+}
+
+template <typename ResolveTextStyle, typename Hex>
+bool writeCellContent(dxfWriter& writer, const DRW_TableStyleContentFormat& format,
+                      CellStyleOwner owner, const ResolveTextStyle& resolveTextStyle,
+                      const Hex& hex) {
+    std::uint32_t textStyleHandle = 0;
+    if (!resolveTextStyle(format.m_textStyleHandle, textStyleHandle)) {
+        if (owner == CellStyleOwner::TableStyle)
+            DRW_DBG("DXF R24 TABLESTYLE unresolved content text style\n");
+        return false;
+    }
+    const auto step = [owner](const char* field, bool ok) {
+        if (!ok && owner == CellStyleOwner::TableStyle) {
+            DRW_DBG("DXF R24 TABLESTYLE content-format field failed: ");
+            DRW_DBG(field); DRW_DBG("\n");
+        }
+        return ok;
+    };
+    return step("marker", writer.writeString(300, "CONTENTFORMAT"))
+        && step("begin", writer.writeString(1, "CONTENTFORMAT_BEGIN"))
+        && step("property overrides", writer.writeInt32(90,
+            static_cast<std::int32_t>(format.m_propertyOverrideFlags)))
+        && step("property flags", writer.writeInt32(91,
+            static_cast<std::int32_t>(format.m_propertyFlags)))
+        && step("data type", writer.writeInt32(92, format.m_valueDataType))
+        && step("unit type", writer.writeInt32(93, format.m_valueUnitType))
+        && step("format string", writer.writeUtf8String(300, format.m_valueFormatString))
+        && step("rotation", writer.writeDouble(40, format.m_rotation))
+        && step("block scale", writer.writeDouble(140, format.m_blockScale))
+        && step("alignment", writer.writeInt32(94, format.m_cellAlignment))
+        && step("content color", writeCellColor(writer, format.m_contentColor,
+                                               format.m_contentColorCmc))
+        && step("text style handle", writer.writeString(340, hex(textStyleHandle)))
+        && step("text height", writer.writeDouble(144, format.m_textHeight))
+        && step("end", writer.writeString(309, "CONTENTFORMAT_END"));
+}
+
+// TABLESTYLE requires data and full grid records. CELLSTYLEMAP also admits
+// absent data and empty edges, and uses a separate CELLSTYLE marker.
+template <typename ResolveTextStyle, typename ResolveLineType, typename Hex>
+bool writeCellStyle(dxfWriter& writer, const DRW_TableStyleCellStyle& style,
+                    CellStyleOwner owner, bool written,
+                    const ResolveTextStyle& resolveTextStyle,
+                    const ResolveLineType& resolveLineType, const Hex& hex) {
+    const bool isMap = owner == CellStyleOwner::CellStyleMap;
+    written = written && (!isMap || writer.writeUtf8String(300, "CELLSTYLE"))
+        && writer.writeString(1, "TABLEFORMAT_BEGIN")
+        && writer.writeInt32(90, style.m_type)
+        && writer.writeInt16(170, style.m_hasData ? 1 : 0);
+    if (!isMap || style.m_hasData) {
+        written = written
+            && writer.writeInt32(91,
+                static_cast<std::int32_t>(style.m_propertyOverrideFlags))
+            && writer.writeInt32(92,
+                static_cast<std::int32_t>(style.m_mergeFlags))
+            && writeCellColor(writer, style.m_backgroundColor,
+                              style.m_backgroundColorCmc)
+            && writer.writeInt32(93,
+                static_cast<std::int32_t>(style.m_contentLayout))
+            && writeCellContent(writer, style.m_contentFormat, owner, resolveTextStyle, hex)
+            && writer.writeInt16(171,
+                static_cast<std::int16_t>(style.m_marginOverrideFlags));
+        if (style.m_marginOverrideFlags != 0) {
+            written = written && writer.writeString(301, "MARGIN")
+                && writer.writeString(1, "CELLMARGIN_BEGIN")
+                && writer.writeDouble(40, style.m_verticalMargin)
+                && writer.writeDouble(40, style.m_horizontalMargin)
+                && writer.writeDouble(40, style.m_bottomMargin)
+                && writer.writeDouble(40, style.m_rightMargin)
+                && writer.writeDouble(40,
+                    style.m_marginHorizontalSpacing)
+                && writer.writeDouble(40,
+                    style.m_marginVerticalSpacing)
+                && writer.writeString(309, "CELLMARGIN_END");
+        }
+        written = written && writer.writeInt32(94,
+            static_cast<std::int32_t>(style.m_borders.size()));
+        for (const DRW_TableStyleBorder& border : style.m_borders) {
+            if (isMap && border.m_edgeFlags == 0) {
+                written = written && writer.writeInt32(95, 0)
+                    && writer.writeString(309, "GRIDFORMAT_END");
+                continue;
+            }
+            std::uint32_t lineTypeHandle = 0;
+            // Preserve resolver order even after a field write has failed.
+            if (!resolveLineType(border.m_lineTypeHandle, lineTypeHandle))
+                return false;
+            written = written && writer.writeInt32(95, border.m_edgeFlags)
+                && writer.writeString(302, "GRIDFORMAT")
+                && writer.writeString(1, "GRIDFORMAT_BEGIN")
+                && writer.writeInt32(90,
+                    border.m_propertyOverrideFlags)
+                && writer.writeInt32(91, border.m_borderType)
+                && writeCellColor(writer, border.m_color, border.m_colorCmc)
+                && writer.writeInt32(92, border.m_lineWeight)
+                && writer.writeString(340, hex(lineTypeHandle))
+                && writer.writeInt32(93, border.m_visible)
+                && writer.writeDouble(40,
+                    border.m_doubleLineSpacing)
+                && writer.writeString(309, "GRIDFORMAT_END");
+        }
+    }
+    written = written && writer.writeString(309, "TABLEFORMAT_END")
+        && writer.writeString(1, "CELLSTYLE_BEGIN")
+        && writer.writeInt32(90, style.m_id)
+        && writer.writeInt32(91, style.m_styleClass)
+        && writer.writeUtf8String(300, style.m_name)
+        && writer.writeString(309, "CELLSTYLE_END");
+    if (!written && !isMap) {
+        DRW_DBG("DXF R24 TABLESTYLE style serialization failed id=");
+        DRW_DBG(style.m_id); DRW_DBG("\n");
+    }
+    return written;
+}
+
 } // namespace
 
 bool dxfRW::writeTableStyle(
@@ -65,36 +343,8 @@ bool dxfRW::writeTableStyle(
         return cmc.m_rgb == -1 && common
             && (cmc.m_method == 0 || cmc.m_method == canonical);
     };
-    const auto contentFormatColorIsDxfRepresentable =
-        [&scalarColorIsDxfRepresentable](
-            const DRW_TableStyleContentFormat& format) {
-            return scalarColorIsDxfRepresentable(
-                format.m_contentColor, format.m_contentColorCmc);
-        };
     const auto validValueDataType = drw_detail::validTableStyleValueDataType;
     const auto validValueUnitType = drw_detail::validTableStyleValueUnitType;
-    const auto validR24ValueUnitType = [](int value) {
-        return value == 0 || value == 1 || value == 2
-            || value == 4 || value == 8;
-    };
-    const auto validR24ContentLayout = [](std::uint32_t value) {
-        return value == 1u || value == 2u || value == 4u;
-    };
-    const auto validR24CellAlignment = [](int value) {
-        return value >= 1 && value <= 9;
-    };
-    const auto validR24StyleOverrides = [](std::uint32_t value) {
-        return (value & ~std::uint32_t{0x7FFFFu}) == 0u;
-    };
-    const auto validR24LineWeight = drw_detail::validTableStyleLineWeight;
-    const auto validR24ContentOverrides = [](
-            const DRW_TableStyleContentFormat& format) {
-        return (format.m_propertyOverrideFlags
-                    & ~std::uint32_t{0x1FFu}) == 0u
-            && (format.m_propertyFlags & ~std::uint32_t{0x100u}) == 0u
-            && (format.m_propertyFlags
-                & ~format.m_propertyOverrideFlags) == 0u;
-    };
     if (!preflightDxfWrite())
         return reject("TABLESTYLE writer is already in a failed state");
     if (ent == nullptr)
@@ -111,9 +361,6 @@ bool dxfRW::writeTableStyle(
         return reject("TABLESTYLE name has unsupported DXF text");
 
     if (ent->m_r24PrefixPresent) {
-        const auto failR24 = [&reject](const char *message) {
-            return reject(message);
-        };
         const auto r24TextStyleHandleSupported = [this, &textStyles](
                 std::uint32_t sourceHandle) {
             if (sourceHandle == 0u)
@@ -144,59 +391,8 @@ bool dxfRW::writeTableStyle(
                 || dxfWriteSourceLinetypeTargetHandle(
                     border.m_lineTypeHandle) != 0u;
         };
-        const auto validR24Style = [&](
-                const DRW_TableStyleCellStyle& style,
-                int expectedId, int expectedClass,
-                const char *expectedName, std::size_t expectedBorderCount,
-                bool hasTextStyle) {
-            const DRW_TableStyleContentFormat& format =
-                style.m_contentFormat;
-            if (style.m_type != 5 || !style.m_hasData
-                || !validR24StyleOverrides(style.m_propertyOverrideFlags)
-                || (style.m_mergeFlags & ~std::uint32_t{0x18000u}) != 0u
-                || !validTableStyleDxfBackgroundColor(style.m_backgroundColor,
-                                            style.m_backgroundColorCmc)
-                || !validR24ContentLayout(style.m_contentLayout)
-                || !validR24ContentOverrides(format)
-                || !validValueDataType(format.m_valueDataType)
-                || !validR24ValueUnitType(format.m_valueUnitType)
-                || format.m_valueFormatString.size() > 1024u * 1024u
-                || !isSafeDxfRecordText(format.m_valueFormatString)
-                || !std::isfinite(format.m_rotation)
-                || !std::isfinite(format.m_blockScale)
-                || !validR24CellAlignment(format.m_cellAlignment)
-                || !validTableStyleDxfColor(format.m_contentColor,
-                                  format.m_contentColorCmc)
-                || !r24TextStyleHandleSupported(
-                    format.m_textStyleHandle)
-                || ((format.m_textStyleHandle != 0u) != hasTextStyle)
-                || !std::isfinite(format.m_textHeight)
-                || format.m_textHeight < 0.0
-                || !drw_detail::tableStyleMarginsAreValid(style)
-                || style.m_id != expectedId
-                || style.m_styleClass != expectedClass
-                || style.m_name != expectedName
-                || style.m_borders.size() != expectedBorderCount)
-                return false;
-            for (std::size_t index = 0; index < style.m_borders.size();
-                 ++index) {
-                const DRW_TableStyleBorder& border = style.m_borders[index];
-                if (border.m_edgeFlags != (1 << index)
-                    || (border.m_propertyOverrideFlags & ~0x3F) != 0
-                    || (border.m_borderType != 1
-                        && border.m_borderType != 2)
-                    || !validTableStyleDxfColor(border.m_color, border.m_colorCmc)
-                    || !validR24LineWeight(border.m_lineWeight)
-                    || !r24BorderLineTypeSupported(border)
-                    || (border.m_visible != 0 && border.m_visible != 1)
-                    || !std::isfinite(border.m_doubleLineSpacing)
-                    || border.m_doubleLineSpacing < 0.0)
-                    return false;
-            }
-            return true;
-        };
         if (version < DRW::AC1024)
-            return failR24("R24 TABLESTYLE requires DXF R2010 or later");
+            return reject("R24 TABLESTYLE requires DXF R2010 or later");
         if (ent->m_r24ClassVersion != 0u
             || (ent->m_r24UnknownValue1 != 0
                 && ent->m_r24UnknownValue1 != 8)
@@ -213,14 +409,14 @@ bool dxfRW::writeTableStyle(
             DRW_DBG(" handle-ref=");
             DRW_DBGH(ent->m_unknownHandle);
             DRW_DBG("\n");
-            return failR24("R24 TABLESTYLE prefix is outside the witnessed source profile");
+            return reject("R24 TABLESTYLE prefix is outside the witnessed source profile");
         }
         if (ent->m_flowDirection != 0 || ent->m_flags != 0
             || ent->m_horizontalCellMargin != 0.0
             || ent->m_verticalCellMargin != 0.0
             || ent->m_titleSuppressed || ent->m_headerSuppressed
             || !ent->m_rowStyles.empty() || ent->m_cellStyles.size() != 3u)
-            return failR24("R24 TABLESTYLE contains unrepresented legacy fields or style count");
+            return reject("R24 TABLESTYLE contains unrepresented legacy fields or style count");
         const auto& tableBorders = ent->m_tableCellStyle.m_borders;
         const bool witnessedTableBorders = tableBorders.empty()
             || (tableBorders.size() == 6u
@@ -239,28 +435,30 @@ bool dxfRW::writeTableStyle(
             || ent->m_tableCellStyle.m_styleClass != 2
             || ent->m_tableCellStyle.m_name != "Table"
             || !witnessedTableBorders
-            || !validR24Style(ent->m_tableCellStyle, 4, 2, "Table",
-                              tableBorders.size(), false))
-            return failR24("R24 TABLESTYLE default Table cell style is outside the witnessed profile");
+            || !validR24CellStyle(ent->m_tableCellStyle, 4, 2, "Table",
+                                  tableBorders.size(), false,
+                                  r24TextStyleHandleSupported, r24BorderLineTypeSupported))
+            return reject("R24 TABLESTYLE default Table cell style is outside the witnessed profile");
         constexpr int kIds[] = {1, 2, 3};
         constexpr int kClasses[] = {1, 1, 2};
         constexpr const char *kNames[] = {"_TITLE", "_HEADER", "_DATA"};
         for (std::size_t index = 0; index < ent->m_cellStyles.size();
              ++index) {
-            if (!validR24Style(ent->m_cellStyles[index], kIds[index],
-                               kClasses[index], kNames[index],
-                               6u, true))
-                return failR24("R24 TABLESTYLE cell style is outside the witnessed title/header/data profile");
+            if (!validR24CellStyle(ent->m_cellStyles[index], kIds[index],
+                                   kClasses[index], kNames[index],
+                                   6u, true, r24TextStyleHandleSupported,
+                                   r24BorderLineTypeSupported))
+                return reject("R24 TABLESTYLE cell style is outside the witnessed title/header/data profile");
         }
         for (const DRW_DwgSubrecordRange& range : ent->m_subrecordRanges) {
             if (!range.m_parseComplete)
-                return failR24("R24 TABLESTYLE contains an incomplete parsed subrecord");
+                return reject("R24 TABLESTYLE contains an incomplete parsed subrecord");
         }
 
         const std::uint32_t handle = remapObjectHandle(ent->handle);
         if (handle == 0u || isDxfFixedOutputHandle(handle)
             || !reserveHandle(handle))
-            return failR24("R24 TABLESTYLE identity is not uniquely writable");
+            return reject("R24 TABLESTYLE identity is not uniquely writable");
         RecordStateScope state(*this, ent);
         DxfWriterRecordScope record(*writer);
         bool written = writer->writeString(0, "TABLESTYLE")
@@ -272,132 +470,23 @@ bool dxfRW::writeTableStyle(
         written = writer->writeString(100, "AcDbTableStyle")
             && writer->writeInt16(70, ent->m_flowDirection)
             && writer->writeUtf8String(3, ent->m_name);
-        const auto writeColor = [this](
-                int color, const DRW_TableStyleCmcColor& cmc) {
-            const int dxfColor = cmc.m_method == 0xC8u ? 257 : color;
-            if (!writer->writeInt16(62,
-                    static_cast<std::int16_t>(dxfColor))
-                || (cmc.m_method != 0xC8u && cmc.m_rgb >= 0
-                    && !writer->writeInt32(420, cmc.m_rgb)))
-                return false;
-            if (cmc.m_name.empty())
-                return cmc.m_bookName.empty();
-            std::string colorName;
-            try {
-                if (!cmc.m_bookName.empty()) {
-                    colorName.reserve(cmc.m_bookName.size() + 1u
-                        + cmc.m_name.size());
-                    colorName.append(cmc.m_bookName);
-                    colorName.push_back('$');
-                }
-                colorName.append(cmc.m_name);
-            } catch (...) {
-                return false;
-            }
-            return writer->writeUtf8String(430, colorName);
+        const auto resolveTextStyle = [this](const std::uint32_t& source,
+                                             std::uint32_t& emitted) {
+            emitted = source == 0u ? 0u : m_referenceResolver
+                ? resolveReference(source) : remapObjectHandle(source);
+            return source == 0u || emitted != DRW::NoHandle;
         };
-        const auto writeContent = [this, &writeColor](
-                const DRW_TableStyleContentFormat& format) {
-            const std::uint32_t textStyleHandle =
-                format.m_textStyleHandle == 0u ? 0u
-                : m_referenceResolver
-                    ? resolveReference(format.m_textStyleHandle)
-                    : remapObjectHandle(format.m_textStyleHandle);
-            if (format.m_textStyleHandle != 0u
-                && textStyleHandle == DRW::NoHandle) {
-                DRW_DBG("DXF R24 TABLESTYLE unresolved content text style\n");
-                return false;
-            }
-            bool ok = true;
-            const auto step = [&ok](const char *field, auto&& emit) {
-                if (!ok)
-                    return;
-                if (!emit()) {
-                    DRW_DBG("DXF R24 TABLESTYLE content-format field failed: ");
-                    DRW_DBG(field); DRW_DBG("\n");
-                    ok = false;
-                }
-            };
-            step("marker", [&]() { return writer->writeString(300, "CONTENTFORMAT"); });
-            step("begin", [&]() { return writer->writeString(1, "CONTENTFORMAT_BEGIN"); });
-            step("property overrides", [&]() { return writer->writeInt32(90, static_cast<std::int32_t>(format.m_propertyOverrideFlags)); });
-            step("property flags", [&]() { return writer->writeInt32(91, static_cast<std::int32_t>(format.m_propertyFlags)); });
-            step("data type", [&]() { return writer->writeInt32(92, format.m_valueDataType); });
-            step("unit type", [&]() { return writer->writeInt32(93, format.m_valueUnitType); });
-            step("format string", [&]() { return writer->writeUtf8String(300, format.m_valueFormatString); });
-            step("rotation", [&]() { return writer->writeDouble(40, format.m_rotation); });
-            step("block scale", [&]() { return writer->writeDouble(140, format.m_blockScale); });
-            step("alignment", [&]() { return writer->writeInt32(94, format.m_cellAlignment); });
-            step("content color", [&]() { return writeColor(format.m_contentColor, format.m_contentColorCmc); });
-            step("text style handle", [&]() { return writer->writeString(340, toHexStr(textStyleHandle)); });
-            step("text height", [&]() { return writer->writeDouble(144, format.m_textHeight); });
-            step("end", [&]() { return writer->writeString(309, "CONTENTFORMAT_END"); });
-            return ok;
+        const auto resolveLineType = [this](std::uint32_t source,
+                                            std::uint32_t& emitted) {
+            emitted = source == 0u ? 0u : dxfWriteSourceLinetypeTargetHandle(source);
+            if (source != 0u && emitted == 0u)
+                return failDxfWrite();
+            return true;
         };
-        const auto writeRichCellStyle = [this, &writeColor, &writeContent](
-                const DRW_TableStyleCellStyle& style) {
-            bool ok = writer->writeString(1, "TABLEFORMAT_BEGIN")
-                && writer->writeInt32(90, style.m_type)
-                && writer->writeInt16(170, style.m_hasData ? 1 : 0)
-                && writer->writeInt32(91,
-                    static_cast<std::int32_t>(style.m_propertyOverrideFlags))
-                && writer->writeInt32(92,
-                    static_cast<std::int32_t>(style.m_mergeFlags))
-                && writeColor(style.m_backgroundColor,
-                              style.m_backgroundColorCmc)
-                && writer->writeInt32(93,
-                    static_cast<std::int32_t>(style.m_contentLayout))
-                && writeContent(style.m_contentFormat)
-                && writer->writeInt16(171,
-                    static_cast<std::int16_t>(style.m_marginOverrideFlags));
-            if (ok && style.m_marginOverrideFlags != 0) {
-                ok = writer->writeString(301, "MARGIN")
-                    && writer->writeString(1, "CELLMARGIN_BEGIN")
-                    && writer->writeDouble(40, style.m_verticalMargin)
-                    && writer->writeDouble(40, style.m_horizontalMargin)
-                    && writer->writeDouble(40, style.m_bottomMargin)
-                    && writer->writeDouble(40, style.m_rightMargin)
-                    && writer->writeDouble(40,
-                        style.m_marginHorizontalSpacing)
-                    && writer->writeDouble(40,
-                        style.m_marginVerticalSpacing)
-                    && writer->writeString(309, "CELLMARGIN_END");
-            }
-            ok = ok && writer->writeInt32(94,
-                static_cast<std::int32_t>(style.m_borders.size()));
-            for (const DRW_TableStyleBorder& border : style.m_borders) {
-                const std::uint32_t lineTypeHandle =
-                    border.m_lineTypeHandle == 0u ? 0u
-                    : dxfWriteSourceLinetypeTargetHandle(
-                        border.m_lineTypeHandle);
-                if (border.m_lineTypeHandle != 0u
-                    && lineTypeHandle == 0u)
-                    return failDxfWrite();
-                ok = ok && writer->writeInt32(95, border.m_edgeFlags)
-                    && writer->writeString(302, "GRIDFORMAT")
-                    && writer->writeString(1, "GRIDFORMAT_BEGIN")
-                    && writer->writeInt32(90,
-                        border.m_propertyOverrideFlags)
-                    && writer->writeInt32(91, border.m_borderType)
-                    && writeColor(border.m_color, border.m_colorCmc)
-                    && writer->writeInt32(92, border.m_lineWeight)
-                    && writer->writeString(340, toHexStr(lineTypeHandle))
-                    && writer->writeInt32(93, border.m_visible)
-                    && writer->writeDouble(40,
-                        border.m_doubleLineSpacing)
-                    && writer->writeString(309, "GRIDFORMAT_END");
-            }
-            ok = ok && writer->writeString(309, "TABLEFORMAT_END")
-                && writer->writeString(1, "CELLSTYLE_BEGIN")
-                && writer->writeInt32(90, style.m_id)
-                && writer->writeInt32(91, style.m_styleClass)
-                && writer->writeUtf8String(300, style.m_name)
-                && writer->writeString(309, "CELLSTYLE_END");
-            if (!ok) {
-                DRW_DBG("DXF R24 TABLESTYLE style serialization failed id=");
-                DRW_DBG(style.m_id); DRW_DBG("\n");
-            }
-            return ok;
+        const auto writeRichCellStyle = [&](const DRW_TableStyleCellStyle& style) {
+            return writeCellStyle(*writer, style, CellStyleOwner::TableStyle, true,
+                                  resolveTextStyle, resolveLineType,
+                                  [this](std::uint32_t h) { return toHexStr(h); });
         };
         written = written && writeRichCellStyle(ent->m_tableCellStyle);
         for (const DRW_TableStyleCellStyle& style : ent->m_cellStyles)
@@ -479,7 +568,8 @@ bool dxfRW::writeTableStyle(
     if (contentFormat.m_cellAlignment != 0)
         return reject("TABLESTYLE content format has cell alignment");
     if (contentFormat.m_contentColor != 0
-        || !contentFormatColorIsDxfRepresentable(contentFormat))
+        || !scalarColorIsDxfRepresentable(contentFormat.m_contentColor,
+                                         contentFormat.m_contentColorCmc))
         return reject("TABLESTYLE content format color is not losslessly representable");
     if (contentFormat.m_textStyleHandle != 0u)
         return reject("TABLESTYLE default content format has a text style handle");
@@ -487,12 +577,7 @@ bool dxfRW::writeTableStyle(
         return reject("TABLESTYLE default content format has a text height");
     if (cellStyle.m_marginOverrideFlags != 0)
         return reject("TABLESTYLE default cell style has margin overrides");
-    if (cellStyle.m_verticalMargin != 0.0
-        || cellStyle.m_horizontalMargin != 0.0
-        || cellStyle.m_bottomMargin != 0.0
-        || cellStyle.m_rightMargin != 0.0
-        || cellStyle.m_marginHorizontalSpacing != 0.0
-        || cellStyle.m_marginVerticalSpacing != 0.0)
+    if (!drw_detail::tableStyleMarginsAreValid(cellStyle))
         return reject("TABLESTYLE default cell style has explicit margins");
     if (cellStyle.m_id != 0 || cellStyle.m_styleClass != 0)
         return reject("TABLESTYLE default cell style has an ID or style class");
@@ -635,14 +720,6 @@ bool dxfRW::writeCellStyleMap(DRW_CellStyleMap *ent) {
             "cellstylemap-unsupported-profile", message);
         return failDxfWrite();
     };
-    const auto safeText = [](const std::string& value) {
-        return value.size() <= 1024u * 1024u
-            && isSafeDxfRecordText(value);
-    };
-    const auto colorIsDefault = drw_detail::tableStyleCmcIsDefault;
-    const auto validDataType = drw_detail::validTableStyleValueDataType;
-    const auto validUnitType = drw_detail::validTableStyleValueUnitType;
-    const auto validLineWeight = drw_detail::validTableStyleLineWeight;
     const auto resolve = [this](std::uint32_t source,
                                 std::uint32_t& emitted) {
         // NoHandle is represented by zero in this API. Optional text-style
@@ -651,107 +728,6 @@ bool dxfRW::writeCellStyleMap(DRW_CellStyleMap *ent) {
             : m_referenceResolver ? resolveReference(source)
                                   : remapObjectHandle(source);
         return source == 0 || emitted != 0;
-    };
-    const auto validContent = [&safeText, &validDataType,
-                               &validUnitType](
-            const DRW_TableStyleContentFormat& format) {
-        return (format.m_propertyOverrideFlags & ~std::uint32_t{0x7FFFFu})
-                == 0u
-            && (format.m_propertyFlags & ~std::uint32_t{0x100u}) == 0u
-            // AutoScale's value flag is meaningful only when selected for override.
-            && (format.m_propertyFlags
-                & ~format.m_propertyOverrideFlags) == 0u
-            && validDataType(format.m_valueDataType)
-            && validUnitType(format.m_valueUnitType)
-            && safeText(format.m_valueFormatString)
-            && std::isfinite(format.m_rotation)
-            && std::isfinite(format.m_blockScale)
-            && format.m_cellAlignment >= 1 && format.m_cellAlignment <= 9
-            && validTableStyleDxfColor(format.m_contentColor,
-                          format.m_contentColorCmc)
-            && format.m_textStyleHandle != DRW::NoHandle
-            && std::isfinite(format.m_textHeight);
-    };
-    const auto invalidStyleReason = [
-            &colorIsDefault,
-            &validContent, &validLineWeight](
-            const DRW_TableStyleCellStyle& style) -> const char* {
-        if (style.m_type < 1 || style.m_type > 5)
-            return "CELLSTYLEMAP cell-style type is outside 1-5";
-        if (!style.m_hasData) {
-            const DRW_TableStyleContentFormat& format = style.m_contentFormat;
-            const bool noDataIsDefault = style.m_propertyOverrideFlags == 0u
-                && style.m_mergeFlags == 0u
-                && style.m_backgroundColor == 0
-                && colorIsDefault(style.m_backgroundColorCmc)
-                && style.m_contentLayout == 0u
-                && drw_detail::tableStyleContentFormatIsDefault(format)
-                && style.m_marginOverrideFlags == 0
-                && style.m_verticalMargin == 0.0
-                && style.m_horizontalMargin == 0.0
-                && style.m_bottomMargin == 0.0
-                && style.m_rightMargin == 0.0
-                && style.m_marginHorizontalSpacing == 0.0
-                && style.m_marginVerticalSpacing == 0.0
-                && style.m_borders.empty();
-            return noDataIsDefault ? nullptr
-                : "CELLSTYLEMAP absent cell-style data has non-default payload";
-        }
-        if ((style.m_propertyOverrideFlags & ~std::uint32_t{0x7FFFFu})
-                != 0u
-            || (style.m_mergeFlags & ~std::uint32_t{0x18000u}) != 0u
-            || (style.m_contentLayout & ~std::uint32_t{0x7u}) != 0u
-            || !validTableStyleDxfBackgroundColor(style.m_backgroundColor,
-                                     style.m_backgroundColorCmc)
-            )
-            return "CELLSTYLEMAP cell-style flags or background color invalid";
-        if (!validContent(style.m_contentFormat))
-            return "CELLSTYLEMAP content-format fields are invalid";
-        if (style.m_marginOverrideFlags < 0
-            || (style.m_marginOverrideFlags & ~0x1) != 0
-            || style.m_borders.size() > 6u)
-            return "CELLSTYLEMAP margin flags or border count invalid";
-        if (style.m_marginOverrideFlags == 0
-            && (style.m_verticalMargin != 0.0
-                || style.m_horizontalMargin != 0.0
-                || style.m_bottomMargin != 0.0
-                || style.m_rightMargin != 0.0
-                || style.m_marginHorizontalSpacing != 0.0
-                || style.m_marginVerticalSpacing != 0.0))
-            return "CELLSTYLEMAP unflagged margins contain data";
-        const auto finite = [](double value) { return std::isfinite(value); };
-        if (!finite(style.m_verticalMargin)
-            || !finite(style.m_horizontalMargin)
-            || !finite(style.m_bottomMargin) || !finite(style.m_rightMargin)
-            || !finite(style.m_marginHorizontalSpacing)
-            || !finite(style.m_marginVerticalSpacing))
-            return "CELLSTYLEMAP margin contains a non-finite value";
-        for (const DRW_TableStyleBorder& border : style.m_borders) {
-            if (border.m_edgeFlags < 0 || border.m_edgeFlags > 0x3F
-                || (border.m_propertyOverrideFlags & ~0x3F) != 0)
-                return "CELLSTYLEMAP border flags are invalid";
-            if ((border.m_propertyOverrideFlags & 0x1) != 0
-                    ? border.m_borderType < 1 || border.m_borderType > 2
-                    : border.m_borderType < 0 || border.m_borderType > 2)
-                return "CELLSTYLEMAP border type is invalid";
-            if (!validTableStyleDxfColor(border.m_color, border.m_colorCmc))
-                return "CELLSTYLEMAP border color is invalid";
-            if (!validLineWeight(border.m_lineWeight))
-                return "CELLSTYLEMAP border lineweight is invalid";
-            if (border.m_visible < 0 || border.m_visible > 1
-                || !finite(border.m_doubleLineSpacing))
-                return "CELLSTYLEMAP border visibility or spacing is invalid";
-            if (border.m_edgeFlags == 0
-                && (border.m_propertyOverrideFlags != 0
-                    || border.m_borderType != 0 || border.m_color != 0
-                    || !colorIsDefault(border.m_colorCmc)
-                    || border.m_lineWeight != 0
-                    || border.m_lineTypeHandle != 0
-                    || border.m_visible != 0
-                    || border.m_doubleLineSpacing != 0.0))
-                return "CELLSTYLEMAP empty border contains payload";
-        }
-        return nullptr;
     };
 
     if (!preflightDxfWrite() || ent == nullptr || version < DRW::AC1021
@@ -769,12 +745,12 @@ bool dxfRW::writeCellStyleMap(DRW_CellStyleMap *ent) {
         return reject("CELLSTYLEMAP identity validation allocation failed");
     }
     for (const DRW_TableStyleCellStyle& style : ent->m_cellStyles) {
-        if (const char* reason = invalidStyleReason(style))
+        if (const char* reason = invalidCellStyleMapEntry(style))
             return reject(reason);
         if (style.m_id < 1 || (style.m_id == 4 && version < DRW::AC1024)
             || (style.m_id > 4 && style.m_id < 101)
             || style.m_styleClass < 0 || style.m_styleClass > 2
-            || !safeText(style.m_name)
+            || !safeCellStyleText(style.m_name)
             || !styleIds.insert(style.m_id).second)
             return reject("CELLSTYLEMAP contains an unsupported cell style");
         std::uint32_t ignored = 0;
@@ -802,121 +778,10 @@ bool dxfRW::writeCellStyleMap(DRW_CellStyleMap *ent) {
         && writer->writeInt32(90,
             static_cast<std::int32_t>(ent->m_cellStyles.size()));
 
-    const auto writeColor = [this](int index,
-            const DRW_TableStyleCmcColor& cmc) {
-        const int dxfIndex = cmc.m_method == 0xC8u ? 257 : index;
-        if (!writer->writeInt16(62, static_cast<std::int16_t>(dxfIndex)))
-            return false;
-        if (cmc.m_method != 0xC8u && cmc.m_rgb >= 0
-            && !writer->writeInt32(420, cmc.m_rgb))
-            return false;
-        if (cmc.m_name.empty())
-            return cmc.m_bookName.empty();
-        // DXF represents a color-book CMC as one BOOK$ENTRY group 430 string.
-        std::string colorName;
-        try {
-            if (!cmc.m_bookName.empty()) {
-                colorName.reserve(cmc.m_bookName.size() + 1u
-                    + cmc.m_name.size());
-                colorName.append(cmc.m_bookName);
-                colorName.push_back('$');
-            }
-            colorName.append(cmc.m_name);
-        } catch (...) {
-            return false;
-        }
-        return writer->writeUtf8String(430, colorName);
-    };
-    const auto writeContent = [this, &writeColor, &resolve](
-            const DRW_TableStyleContentFormat& format) {
-        std::uint32_t textStyleHandle = 0;
-        if (!resolve(format.m_textStyleHandle, textStyleHandle))
-            return false;
-        return writer->writeString(300, "CONTENTFORMAT")
-            && writer->writeString(1, "CONTENTFORMAT_BEGIN")
-            && writer->writeInt32(90,
-                static_cast<std::int32_t>(format.m_propertyOverrideFlags))
-            && writer->writeInt32(91,
-                static_cast<std::int32_t>(format.m_propertyFlags))
-            && writer->writeInt32(92, format.m_valueDataType)
-            && writer->writeInt32(93, format.m_valueUnitType)
-            && writer->writeUtf8String(300, format.m_valueFormatString)
-            && writer->writeDouble(40, format.m_rotation)
-            && writer->writeDouble(140, format.m_blockScale)
-            && writer->writeInt32(94, format.m_cellAlignment)
-            && writeColor(format.m_contentColor,
-                          format.m_contentColorCmc)
-            && writer->writeString(340, toHexStr(textStyleHandle))
-            && writer->writeDouble(144, format.m_textHeight)
-            && writer->writeString(309, "CONTENTFORMAT_END");
-    };
-
-    for (const DRW_TableStyleCellStyle& style : ent->m_cellStyles) {
-        written = written && writer->writeUtf8String(300, "CELLSTYLE")
-            && writer->writeString(1, "TABLEFORMAT_BEGIN")
-            && writer->writeInt32(90, style.m_type)
-            && writer->writeInt16(170, style.m_hasData ? 1 : 0);
-        if (style.m_hasData) {
-            written = written
-                && writer->writeInt32(91,
-                    static_cast<std::int32_t>(style.m_propertyOverrideFlags))
-                && writer->writeInt32(92,
-                    static_cast<std::int32_t>(style.m_mergeFlags))
-                && writeColor(style.m_backgroundColor,
-                              style.m_backgroundColorCmc)
-                && writer->writeInt32(93,
-                    static_cast<std::int32_t>(style.m_contentLayout))
-                && writeContent(style.m_contentFormat)
-                && writer->writeInt16(171,
-                    static_cast<std::int16_t>(style.m_marginOverrideFlags));
-            if (style.m_marginOverrideFlags != 0) {
-                written = written && writer->writeString(301, "MARGIN")
-                    && writer->writeString(1, "CELLMARGIN_BEGIN")
-                    && writer->writeDouble(40, style.m_verticalMargin)
-                    && writer->writeDouble(40, style.m_horizontalMargin)
-                    && writer->writeDouble(40, style.m_bottomMargin)
-                    && writer->writeDouble(40, style.m_rightMargin)
-                    && writer->writeDouble(40,
-                        style.m_marginHorizontalSpacing)
-                    && writer->writeDouble(40,
-                        style.m_marginVerticalSpacing)
-                    && writer->writeString(309, "CELLMARGIN_END");
-            }
-            written = written && writer->writeInt32(94,
-                static_cast<std::int32_t>(style.m_borders.size()));
-            for (const DRW_TableStyleBorder& border : style.m_borders) {
-                if (border.m_edgeFlags == 0) {
-                    written = written && writer->writeInt32(95, 0)
-                        && writer->writeString(309, "GRIDFORMAT_END");
-                    continue;
-                }
-                std::uint32_t lineTypeHandle = 0;
-                if (!resolve(border.m_lineTypeHandle, lineTypeHandle)) {
-                    written = false;
-                    break;
-                }
-                written = written && writer->writeInt32(95, border.m_edgeFlags)
-                    && writer->writeString(302, "GRIDFORMAT")
-                    && writer->writeString(1, "GRIDFORMAT_BEGIN")
-                    && writer->writeInt32(90,
-                        border.m_propertyOverrideFlags)
-                    && writer->writeInt32(91, border.m_borderType)
-                    && writeColor(border.m_color, border.m_colorCmc)
-                    && writer->writeInt32(92, border.m_lineWeight)
-                    && writer->writeString(340, toHexStr(lineTypeHandle))
-                    && writer->writeInt32(93, border.m_visible)
-                    && writer->writeDouble(40,
-                        border.m_doubleLineSpacing)
-                    && writer->writeString(309, "GRIDFORMAT_END");
-            }
-        }
-        written = written && writer->writeString(309, "TABLEFORMAT_END")
-            && writer->writeString(1, "CELLSTYLE_BEGIN")
-            && writer->writeInt32(90, style.m_id)
-            && writer->writeInt32(91, style.m_styleClass)
-            && writer->writeUtf8String(300, style.m_name)
-            && writer->writeString(309, "CELLSTYLE_END");
-        if (!written)
+    for (const auto& style : ent->m_cellStyles) {
+        if (!writeCellStyle(*writer, style, CellStyleOwner::CellStyleMap, written,
+                            resolve, resolve,
+                            [this](std::uint32_t h) { return toHexStr(h); }))
             return failDxfWrite();
     }
     if ((!ent->extData.empty() && !writeExtData(ent->extData))
