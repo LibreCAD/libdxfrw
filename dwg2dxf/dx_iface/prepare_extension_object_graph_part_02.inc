@@ -327,126 +327,88 @@ bool dx_iface::indexExtensionGraphRootAndOwnedRecords(SourceInventoryContext& gr
     return indexExtensionGraphDictionaryAndOwnedRecords(graphContext);
 }
 
-template<typename SourceInventoryContext>
-bool dx_iface::indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryContext& graphContext) {
+namespace {
+using ExtensionGraphFailure = dx_iface::ExtensionGraphFailure;
+
+// DICTIONARY and XRECORD retain every nonzero handle. DICTIONARYVAR
+// and SCALE also skip zero but, like required records, reject NoHandle.
+enum class ExtensionHandleRule { Required, SkipZero, AnyNonzero };
+
+template<typename Context, typename Records, typename Index>
+bool indexExtensionRecords(Context& context, const Records& records, Index& index,
+                           const char* family, const char* diagnostic,
+                           ExtensionHandleRule rule = ExtensionHandleRule::Required) {
+    auto& sourceHandles = std::get<42>(std::get<3>(context));
+    auto& examineSourceRecord = std::get<5>(context);
+    std::get<2>(context) = family;
+    for (const auto& record : records) {
+        if (!examineSourceRecord())
+            return false;
+        if (record.handle == 0 && rule != ExtensionHandleRule::Required)
+            continue;
+        if (record.handle == 0
+            || (record.handle == DRW::NoHandle && rule != ExtensionHandleRule::AnyNonzero)
+            || !sourceHandles.insert(record.handle).second
+            || !index.emplace(record.handle, &record).second)
+            return std::get<4>(context)(ExtensionGraphFailure::InvalidGraph,
+                diagnostic + std::to_string(record.handle));
+    }
+    return true;
+}
+
+// DBCOLOR, RASTERVARIABLES and WIPEOUTVARIABLES are keyed by
+// (generation, handle). Only the current generation consumes the budget.
+template<typename Context, typename Records, typename Index>
+bool indexExtensionGeneration(Context& context, const Records& records, Index& index,
+                              const char* family, const char* diagnostic) {
+    const auto generation = std::get<0>(context)->importGeneration;
+    auto& sourceHandles = std::get<42>(std::get<3>(context));
+    auto& examineSourceRecord = std::get<5>(context);
+    std::get<2>(context) = family;
+    for (auto it = records.lower_bound({generation, 0u});
+         it != records.end() && it->first.first == generation; ++it) {
+        if (!examineSourceRecord())
+            return false;
+        const auto handle = it->first.second;
+        if (handle == 0 || handle == DRW::NoHandle || it->second.handle != handle
+            || !sourceHandles.insert(handle).second
+            || !index.emplace(handle, &it->second).second)
+            return std::get<4>(context)(ExtensionGraphFailure::InvalidGraph, diagnostic);
+    }
+    return true;
+}
+
+template<typename Typed, typename Raw>
+bool indexExtensionCarrier(const DRW_RawDxfObject& object, const Typed& records, Raw& carriers) {
+    const auto typed = records.find(object.handle);
+    return visualStyleRawIdentityMatches(object)
+        && typed != records.end() && typed->second->parentHandle == object.parentHandle
+        && carriers.emplace(object.handle, &object).second;
+}
+
+template<typename Context>
+bool checkExtensionCarrierCoverage(Context& context, const char* family, bool typedOnly,
+                                   std::size_t typed, std::size_t raw) {
+    if (raw == (typedOnly ? 0u : typed))
+        return true;
+    std::get<2>(context) = family;
+    return std::get<4>(context)();
+}
+
+template<typename Context>
+bool indexExtensionGroups(Context& graphContext) {
     auto& sourceInventoryState = std::get<3>(graphContext);
-    auto& headerPlotStyleHandle = std::get<8>(graphContext);
-    auto& hasNonNullHeaderPlotStyle = std::get<9>(graphContext);
     auto& data = std::get<0>(graphContext);
-    auto& includeNamedObjectRoot = std::get<1>(graphContext);
     auto& inventoryFamily = std::get<2>(graphContext);
     auto& reject = std::get<4>(graphContext);
     auto& examineSourceRecord = std::get<5>(graphContext);
     auto& examineEdge = std::get<6>(graphContext);
     auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
     auto& dictionaries = std::get<0>(sourceInventoryState);
-    auto& sortEntsOutput = std::get<1>(sourceInventoryState);
     auto& groups = std::get<2>(sourceInventoryState);
-    auto& dictionariesWithDefault = std::get<3>(sourceInventoryState);
-    auto& placeholders = std::get<4>(sourceInventoryState);
-    auto& rawDictionariesWithDefault = std::get<5>(sourceInventoryState);
-    auto& rawPlaceholders = std::get<6>(sourceInventoryState);
-    auto& materials = std::get<8>(sourceInventoryState);
-    auto& underlayDefinitions = std::get<9>(sourceInventoryState);
-    auto& dbColors = std::get<41>(sourceInventoryState);
     auto& sourceHandles = std::get<42>(sourceInventoryState);
     auto& groupReferenceHandles = std::get<47>(sourceInventoryState);
     auto& rootedGroupDictionary = std::get<52>(sourceInventoryState);
-    inventoryFamily = "DICTIONARY records";
-    for (const DRW_Dictionary& dictionary : data->dictionaries) {
-        if (!examineSourceRecord())
-            return false;
-        if (dictionary.handle == 0)
-            continue;
-        if (!sourceHandles.insert(dictionary.handle).second
-            || !dictionaries.emplace(dictionary.handle, &dictionary).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "duplicate or ambiguous DICTIONARY handle "
-                + std::to_string(dictionary.handle));
-    }
-    inventoryFamily = "point-cloud definition/reactor identities";
-    for (const DRW_PointCloudDef& object :
-         data->pointCloudDefinitions) {
-        if (!examineSourceRecord())
-            return false;
-        if (object.handle == 0u || object.handle == DRW::NoHandle
-            || !sourceHandles.insert(object.handle).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or colliding point-cloud object source handle "
-                + std::to_string(object.handle));
-    }
-    inventoryFamily = "UNDERLAY definition identities";
-    for (const auto& definition : data->underlayDefinitions) {
-        if (definition.first.first != data->importGeneration)
-            continue;
-        if (!examineSourceRecord())
-            return false;
-        if (definition.first.second == 0u
-            || definition.first.second == DRW::NoHandle
-            || definition.second.handle != definition.first.second
-            || definition.second.kind < DRW_UnderlayDefinition::PDF
-            || definition.second.kind > DRW_UnderlayDefinition::DWF
-            || definition.second.filename.empty()
-            || !sourceHandles.insert(definition.first.second).second
-            || !underlayDefinitions.emplace(
-                definition.first.second, &definition.second).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate UNDERLAY definition identity");
-    }
-    inventoryFamily = "SORTENTSTABLE output identities";
-    sortEntsOutput.reserve(m_sortEmissionTables.size());
-    for (const DRW_SortEntsTable& table : m_sortEmissionTables) {
-        if (!examineSourceRecord()
-            || table.handle == 0u || table.handle == DRW::NoHandle
-            || !sortEntsOutput.emplace(table.handle, &table).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate SORTENTSTABLE output identity");
-    }
-    if (data->sourceFormat == dx_source_format::DXF
-        || data->sourceFormat == dx_source_format::DWG) {
-        inventoryFamily = "MATERIAL identity and common-metadata owners";
-        for (const auto& material : data->materials) {
-            if (!examineSourceRecord()) return false;
-            if (material.handle == 0u || material.handle == DRW::NoHandle
-                || !sourceHandles.insert(material.handle).second
-                || !materials.emplace(material.handle, &material).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "invalid or colliding MATERIAL source identity");
-        }
-    }
-    if (data->sourceFormat == dx_source_format::DWG) {
-        inventoryFamily = "DBCOLOR identity and common-metadata owners";
-        for (const auto& color : data->dwgDbColorObjects) {
-            if (color.first.first != data->importGeneration)
-                continue;
-            if (!examineSourceRecord())
-                return false;
-            if (color.first.second == 0u
-                || color.first.second == DRW::NoHandle
-                || color.second.handle != color.first.second
-                || !sourceHandles.insert(color.first.second).second
-                || !dbColors.emplace(color.first.second,
-                    &color.second).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "invalid or colliding DBCOLOR source identity");
-        }
-    } else if (data->sourceFormat == dx_source_format::DXF) {
-        inventoryFamily = "DXF DBCOLOR typed graph identities";
-        for (const auto& color : data->dxfDbColorObjects) {
-            if (color.first.first != data->importGeneration)
-                continue;
-            if (!examineSourceRecord())
-                return false;
-            if (color.first.second == 0u
-                || color.first.second == DRW::NoHandle
-                || color.second.handle != color.first.second
-                || !sourceHandles.insert(color.first.second).second
-                || !dbColors.emplace(color.first.second,
-                    &color.second).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "invalid or colliding DXF DBCOLOR source identity");
-        }
-    }
     inventoryFamily = "GROUP common-metadata owners";
     for (const DRW_Group& group : data->groups) {
         if (!examineSourceRecord()) return false;
@@ -515,50 +477,44 @@ bool dx_iface::indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryConte
                 groupReferenceHandles.insert(group.handle);
         }
     }
-    inventoryFamily = "DICTIONARYWDFLT records";
-    for (const DRW_DictionaryWithDefault& dictionary :
-         data->dictionaryWithDefaults) {
-        if (!examineSourceRecord())
-            return false;
-        if (dictionary.handle == 0 || dictionary.handle == DRW::NoHandle
-            || !sourceHandles.insert(dictionary.handle).second
-            || !dictionariesWithDefault.emplace(dictionary.handle,
-                                                  &dictionary).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate DICTIONARYWDFLT handle "
-                + std::to_string(dictionary.handle));
-    }
+    return true;
+}
+
+template<typename Context>
+bool indexExtensionPlotStyleDefaults(Context& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& headerPlotStyleHandle = std::get<8>(graphContext);
+    auto& hasNonNullHeaderPlotStyle = std::get<9>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& includeNamedObjectRoot = std::get<1>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
+    auto& dictionariesWithDefault = std::get<3>(sourceInventoryState);
+    auto& placeholders = std::get<4>(sourceInventoryState);
+    auto& rawDictionariesWithDefault = std::get<5>(sourceInventoryState);
+    auto& rawPlaceholders = std::get<6>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
+    if (!indexExtensionRecords(graphContext, data->dictionaryWithDefaults, dictionariesWithDefault,
+            "DICTIONARYWDFLT records", "invalid or duplicate DICTIONARYWDFLT handle "))
+        return false;
     inventoryFamily = "raw DICTIONARYWDFLT carrier records";
     for (const DRW_RawDxfObject& object :
          data->rawDictionaryWithDefaults) {
         if (!examineSourceRecord())
             return false;
-        const auto typed = dictionariesWithDefault.find(object.handle);
         const std::string name = normalizedObjectName(object.name);
         if ((name != "DICTIONARYWDFLT"
              && name != "ACDBDICTIONARYWDFLT")
-            || !visualStyleRawIdentityMatches(object)
-            || typed == dictionariesWithDefault.end()
-            || typed->second->parentHandle != object.parentHandle
-            || !rawDictionariesWithDefault.emplace(object.handle,
-                                                    &object).second)
+            || !indexExtensionCarrier(object, dictionariesWithDefault, rawDictionariesWithDefault))
             return reject(ExtensionGraphFailure::InvalidGraph,
                 "raw DICTIONARYWDFLT carrier identity/owner mismatch at handle "
                 + std::to_string(object.handle));
     }
-    inventoryFamily = "ACDBPLACEHOLDER records";
-    for (const DRW_AcDbPlaceholder& placeholder : data->placeholders) {
-        if (!examineSourceRecord())
-            return false;
-        if (placeholder.handle == 0
-            || placeholder.handle == DRW::NoHandle
-            || !sourceHandles.insert(placeholder.handle).second
-            || !placeholders.emplace(placeholder.handle,
-                                     &placeholder).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate ACDBPLACEHOLDER handle "
-                + std::to_string(placeholder.handle));
-    }
+    if (!indexExtensionRecords(graphContext, data->placeholders, placeholders,
+            "ACDBPLACEHOLDER records", "invalid or duplicate ACDBPLACEHOLDER handle "))
+        return false;
     inventoryFamily = "raw ACDBPLACEHOLDER carrier records";
     for (const DRW_RawDxfObject& object : data->rawPlaceholders) {
         if (!examineSourceRecord())
@@ -596,21 +552,12 @@ bool dx_iface::indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryConte
         inventoryFamily = "DICTIONARYWDFLT/PLACEHOLDER origin carriers";
         return reject();
     }
-    if ((!dictionariesWithDefault.empty() || !placeholders.empty()
-         || !rawDictionariesWithDefault.empty()
-         || !rawPlaceholders.empty())
-        && !data->hasSingleSuccessfulDictionaryDefaultImport()) {
+    if (hasDictionaryDefaultRecords && !data->hasSingleSuccessfulDictionaryDefaultImport()) {
         inventoryFamily = "DICTIONARYWDFLT/PLACEHOLDER import evidence";
         return reject(ExtensionGraphFailure::InvalidGraph,
             "dictionary-default output requires one successful import receipt");
     }
-    if ((dictionariesWithDefault.empty()
-         && (!placeholders.empty() || !rawDictionariesWithDefault.empty()
-             || !rawPlaceholders.empty()))
-        || (!dictionariesWithDefault.empty()
-            && rawDictionariesWithDefault.size()
-                != (typedDwgDictionaryDefaultRoute
-                    ? 0u : dictionariesWithDefault.size())))
+    if (dictionariesWithDefault.empty() && hasDictionaryDefaultRecords)
         return reject(ExtensionGraphFailure::InvalidGraph,
             "orphan dictionary-default carrier records are not exportable");
     if (!dictionariesWithDefault.empty()) {
@@ -682,6 +629,90 @@ bool dx_iface::indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryConte
     return true;
 }
 
+} // namespace
+
+template<typename SourceInventoryContext>
+bool dx_iface::indexExtensionGraphDictionaryAndOwnedRecords(SourceInventoryContext& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& dictionaries = std::get<0>(sourceInventoryState);
+    auto& sortEntsOutput = std::get<1>(sourceInventoryState);
+    auto& materials = std::get<8>(sourceInventoryState);
+    auto& underlayDefinitions = std::get<9>(sourceInventoryState);
+    auto& dbColors = std::get<41>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
+    if (!indexExtensionRecords(graphContext, data->dictionaries, dictionaries,
+            "DICTIONARY records", "duplicate or ambiguous DICTIONARY handle ",
+            ExtensionHandleRule::AnyNonzero))
+        return false;
+    inventoryFamily = "point-cloud definition/reactor identities";
+    for (const DRW_PointCloudDef& object :
+         data->pointCloudDefinitions) {
+        if (!examineSourceRecord())
+            return false;
+        if (object.handle == 0u || object.handle == DRW::NoHandle
+            || !sourceHandles.insert(object.handle).second)
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "invalid or colliding point-cloud object source handle "
+                + std::to_string(object.handle));
+    }
+    inventoryFamily = "UNDERLAY definition identities";
+    for (const auto& definition : data->underlayDefinitions) {
+        if (definition.first.first != data->importGeneration)
+            continue;
+        if (!examineSourceRecord())
+            return false;
+        if (definition.first.second == 0u
+            || definition.first.second == DRW::NoHandle
+            || definition.second.handle != definition.first.second
+            || definition.second.kind < DRW_UnderlayDefinition::PDF
+            || definition.second.kind > DRW_UnderlayDefinition::DWF
+            || definition.second.filename.empty()
+            || !sourceHandles.insert(definition.first.second).second
+            || !underlayDefinitions.emplace(
+                definition.first.second, &definition.second).second)
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "invalid or duplicate UNDERLAY definition identity");
+    }
+    inventoryFamily = "SORTENTSTABLE output identities";
+    sortEntsOutput.reserve(m_sortEmissionTables.size());
+    for (const DRW_SortEntsTable& table : m_sortEmissionTables) {
+        if (!examineSourceRecord()
+            || table.handle == 0u || table.handle == DRW::NoHandle
+            || !sortEntsOutput.emplace(table.handle, &table).second)
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "invalid or duplicate SORTENTSTABLE output identity");
+    }
+    if (data->sourceFormat == dx_source_format::DXF
+        || data->sourceFormat == dx_source_format::DWG) {
+        inventoryFamily = "MATERIAL identity and common-metadata owners";
+        for (const auto& material : data->materials) {
+            if (!examineSourceRecord()) return false;
+            if (material.handle == 0u || material.handle == DRW::NoHandle
+                || !sourceHandles.insert(material.handle).second
+                || !materials.emplace(material.handle, &material).second)
+                return reject(ExtensionGraphFailure::InvalidGraph,
+                    "invalid or colliding MATERIAL source identity");
+        }
+    }
+    if (data->sourceFormat == dx_source_format::DWG) {
+        if (!indexExtensionGeneration(graphContext, data->dwgDbColorObjects, dbColors,
+                "DBCOLOR identity and common-metadata owners",
+                "invalid or colliding DBCOLOR source identity"))
+            return false;
+    } else if (data->sourceFormat == dx_source_format::DXF) {
+        if (!indexExtensionGeneration(graphContext, data->dxfDbColorObjects, dbColors,
+                "DXF DBCOLOR typed graph identities",
+                "invalid or colliding DXF DBCOLOR source identity"))
+            return false;
+    }
+    return indexExtensionGroups(graphContext)
+        && indexExtensionPlotStyleDefaults(graphContext);
+}
+
 template<typename SourceInventoryContext>
 bool dx_iface::indexExtensionGraphNamedResourceRecords(SourceInventoryContext& graphContext) {
     auto& sourceInventoryState = std::get<3>(graphContext);
@@ -698,147 +729,160 @@ bool dx_iface::indexExtensionGraphNamedResourceRecords(SourceInventoryContext& g
     auto& rawMLineStyles = std::get<19>(sourceInventoryState);
     auto& mleaderStyles = std::get<20>(sourceInventoryState);
     auto& rawMLeaderStyles = std::get<21>(sourceInventoryState);
-    auto& sourceHandles = std::get<42>(sourceInventoryState);
-    inventoryFamily = "XRECORD records";
-    for (const DRW_XRecord& record : data->xRecords) {
-        if (!examineSourceRecord())
-            return false;
-        if (record.handle == 0)
-            continue;
-        if (!sourceHandles.insert(record.handle).second
-            || !xrecords.emplace(record.handle, &record).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "duplicate or ambiguous XRECORD handle "
-                + std::to_string(record.handle));
-    }
-    inventoryFamily = "DICTIONARYVAR records";
-    for (const DRW_DictionaryVar& value : data->dictionaryVars) {
-        if (!examineSourceRecord())
-            return false;
-        if (value.handle == 0)
-            continue;
-        if (value.handle == DRW::NoHandle
-            || !sourceHandles.insert(value.handle).second
-            || !dictionaryVars.emplace(value.handle, &value).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate DICTIONARYVAR handle "
-                + std::to_string(value.handle));
-    }
-    inventoryFamily = "SCALE records";
-    for (const DRW_Scale& value : data->scales) {
-        if (!examineSourceRecord())
-            return false;
-        if (value.handle == 0)
-            continue;
-        if (value.handle == DRW::NoHandle
-            || !sourceHandles.insert(value.handle).second
-            || !scales.emplace(value.handle, &value).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate SCALE handle "
-                + std::to_string(value.handle));
-    }
-    inventoryFamily = "MLINESTYLE records";
-    for (const DRW_MLineStyle& style : data->mLineStyles) {
-        if (!examineSourceRecord())
-            return false;
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !sourceHandles.insert(style.handle).second
-            || !mlineStyles.emplace(style.handle, &style).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate MLINESTYLE handle "
-                + std::to_string(style.handle));
-    }
-    inventoryFamily = "MLEADERSTYLE records";
-    for (const DRW_MLeaderStyle& style : data->mLeaderStyles) {
-        if (!examineSourceRecord())
-            return false;
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !sourceHandles.insert(style.handle).second
-            || !mleaderStyles.emplace(style.handle, &style).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate MLEADERSTYLE handle "
-                + std::to_string(style.handle));
-    }
+    if (!indexExtensionRecords(graphContext, data->xRecords, xrecords,
+            "XRECORD records", "duplicate or ambiguous XRECORD handle ",
+            ExtensionHandleRule::AnyNonzero)
+        || !indexExtensionRecords(graphContext, data->dictionaryVars, dictionaryVars,
+            "DICTIONARYVAR records", "invalid or duplicate DICTIONARYVAR handle ",
+            ExtensionHandleRule::SkipZero)
+        || !indexExtensionRecords(graphContext, data->scales, scales,
+            "SCALE records", "invalid or duplicate SCALE handle ", ExtensionHandleRule::SkipZero)
+        || !indexExtensionRecords(graphContext, data->mLineStyles, mlineStyles,
+            "MLINESTYLE records", "invalid or duplicate MLINESTYLE handle ")
+        || !indexExtensionRecords(graphContext, data->mLeaderStyles, mleaderStyles,
+            "MLEADERSTYLE records", "invalid or duplicate MLEADERSTYLE handle "))
+        return false;
     inventoryFamily = "raw named-resource carrier records";
     for (const DRW_RawDxfObject& object : data->rawNamedResourceObjects) {
         if (!examineSourceRecord())
             return false;
         const std::string_view name(object.name);
+        const auto retain = [&](const char* family, const auto& typed, auto& raw) {
+            if (indexExtensionCarrier(object, typed, raw))
+                return true;
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                std::string("raw ") + family + " carrier identity/owner mismatch at handle "
+                + std::to_string(object.handle));
+        };
         if (asciiIdentifierEquals(name, "DICTIONARYVAR")) {
-            const auto typed = dictionaryVars.find(object.handle);
-            if (!visualStyleRawIdentityMatches(object)
-                || typed == dictionaryVars.end()
-                || typed->second->parentHandle != object.parentHandle
-                || !rawDictionaryVars.emplace(object.handle, &object).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "raw DICTIONARYVAR carrier identity/owner mismatch at handle "
-                    + std::to_string(object.handle));
+            if (!retain("DICTIONARYVAR", dictionaryVars, rawDictionaryVars)) return false;
         } else if (asciiIdentifierEquals(name, "SCALE")) {
-            const auto typed = scales.find(object.handle);
-            if (!visualStyleRawIdentityMatches(object)
-                || typed == scales.end()
-                || typed->second->parentHandle != object.parentHandle
-                || !rawScales.emplace(object.handle, &object).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "raw SCALE carrier identity/owner mismatch at handle "
-                    + std::to_string(object.handle));
+            if (!retain("SCALE", scales, rawScales)) return false;
         } else if (asciiIdentifierEquals(name, "MLINESTYLE")) {
-            const auto typed = mlineStyles.find(object.handle);
-            if (!visualStyleRawIdentityMatches(object)
-                || typed == mlineStyles.end()
-                || typed->second->parentHandle != object.parentHandle
-                || !rawMLineStyles.emplace(object.handle, &object).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "raw MLINESTYLE carrier identity/owner mismatch at handle "
-                    + std::to_string(object.handle));
+            if (!retain("MLINESTYLE", mlineStyles, rawMLineStyles)) return false;
         } else if (asciiIdentifierEquals(name, "MLEADERSTYLE")) {
-            const auto typed = mleaderStyles.find(object.handle);
-            if (!visualStyleRawIdentityMatches(object)
-                || typed == mleaderStyles.end()
-                || typed->second->parentHandle != object.parentHandle
-                || !rawMLeaderStyles.emplace(object.handle, &object).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "raw MLEADERSTYLE carrier identity/owner mismatch at handle "
-                    + std::to_string(object.handle));
+            if (!retain("MLEADERSTYLE", mleaderStyles, rawMLeaderStyles)) return false;
         } else {
             return reject(ExtensionGraphFailure::InvalidGraph,
                 "raw named-resource carrier has an unsupported family at handle "
                 + std::to_string(object.handle));
         }
     }
-    const bool typedDwgDictionaryVarRoute =
-        data->sourceFormat == dx_source_format::DWG;
-    if ((typedDwgDictionaryVarRoute && !rawDictionaryVars.empty())
-        || (!typedDwgDictionaryVarRoute
-            && rawDictionaryVars.size() != dictionaryVars.size())) {
-        inventoryFamily = "DICTIONARYVAR carrier coverage";
-        return reject();
-    }
-    const bool typedDwgScaleRoute =
-        data->sourceFormat == dx_source_format::DWG;
-    if ((typedDwgScaleRoute && !rawScales.empty())
-        || (!typedDwgScaleRoute && rawScales.size() != scales.size())) {
-        inventoryFamily = "SCALE carrier coverage";
-        return reject();
-    }
-    const bool typedDwgMLineStyleRoute =
-        data->sourceFormat == dx_source_format::DWG;
-    if ((typedDwgMLineStyleRoute && !rawMLineStyles.empty())
-        || (!typedDwgMLineStyleRoute
-            && rawMLineStyles.size() != mlineStyles.size())) {
-        inventoryFamily = "MLINESTYLE carrier coverage";
-        return reject();
-    }
-    const bool typedDwgMLeaderStyleRoute =
-        data->sourceFormat == dx_source_format::DWG;
-    if ((typedDwgMLeaderStyleRoute && !rawMLeaderStyles.empty())
-        || (!typedDwgMLeaderStyleRoute
-            && rawMLeaderStyles.size() != mleaderStyles.size())) {
-        inventoryFamily = "MLEADERSTYLE carrier coverage";
-        return reject();
-    }
-    return indexExtensionGraphStyleResourceRecords(graphContext);
+    const bool typedOnly = data->sourceFormat == dx_source_format::DWG;
+    return checkExtensionCarrierCoverage(graphContext, "DICTIONARYVAR carrier coverage",
+               typedOnly, dictionaryVars.size(), rawDictionaryVars.size())
+        && checkExtensionCarrierCoverage(graphContext, "SCALE carrier coverage",
+               typedOnly, scales.size(), rawScales.size())
+        && checkExtensionCarrierCoverage(graphContext, "MLINESTYLE carrier coverage",
+               typedOnly, mlineStyles.size(), rawMLineStyles.size())
+        && checkExtensionCarrierCoverage(graphContext, "MLEADERSTYLE carrier coverage",
+               typedOnly, mleaderStyles.size(), rawMLeaderStyles.size())
+        && indexExtensionGraphStyleResourceRecords(graphContext);
 }
+
+namespace {
+template<typename Context>
+bool indexExtensionVisualAndTableStyles(Context& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& visualStyles = std::get<22>(sourceInventoryState);
+    auto& rawVisualStyles = std::get<23>(sourceInventoryState);
+    auto& tableStyles = std::get<24>(sourceInventoryState);
+    auto& rawTableStyles = std::get<25>(sourceInventoryState);
+    if (!indexExtensionRecords(graphContext, data->visualStyles, visualStyles,
+            "VISUALSTYLE records", "invalid or duplicate VISUALSTYLE handle "))
+        return false;
+    inventoryFamily = "raw VISUALSTYLE carrier records";
+    for (const DRW_RawDxfObject& object : data->rawVisualStyleObjects) {
+        if (!examineSourceRecord())
+            return false;
+        if (object.name != "VISUALSTYLE" || object.handle == 0
+            || object.handle == DRW::NoHandle
+            || !indexExtensionCarrier(object, visualStyles, rawVisualStyles))
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "raw VISUALSTYLE carrier identity/owner mismatch at handle "
+                + std::to_string(object.handle));
+    }
+    const bool typedDwgVisualStyleRoute =
+        data->sourceFormat == dx_source_format::DWG
+        && data->hasCompleteDwgVisualStyleSourceProfile();
+    if (!checkExtensionCarrierCoverage(graphContext, "VISUALSTYLE carrier coverage",
+            typedDwgVisualStyleRoute, visualStyles.size(), rawVisualStyles.size())
+        || !indexExtensionRecords(graphContext, data->tableStyles, tableStyles,
+            "TABLESTYLE records", "invalid or duplicate TABLESTYLE handle "))
+        return false;
+    inventoryFamily = "raw TABLESTYLE carrier records";
+    for (const DRW_RawDxfObject& object : data->rawTableStyles) {
+        if (!examineSourceRecord())
+            return false;
+        if (object.name != "TABLESTYLE"
+            || !indexExtensionCarrier(object, tableStyles, rawTableStyles))
+            return reject(ExtensionGraphFailure::InvalidGraph,
+                "raw TABLESTYLE carrier identity/owner mismatch at handle "
+                + std::to_string(object.handle));
+    }
+    return checkExtensionCarrierCoverage(graphContext, "TABLESTYLE carrier coverage",
+        data->sourceFormat == dx_source_format::DWG, tableStyles.size(), rawTableStyles.size());
+}
+
+template<typename Context>
+bool indexExtensionModelDocViewStyles(Context& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& detailViewStyles = std::get<30>(sourceInventoryState);
+    auto& rawDetailViewStyles = std::get<31>(sourceInventoryState);
+    auto& sectionViewStyles = std::get<32>(sourceInventoryState);
+    auto& rawSectionViewStyles = std::get<33>(sourceInventoryState);
+    const auto indexCarriers = [&](const auto& records, const auto& typed, auto& raw,
+                                    const char* family, const char* name, const char* alias) {
+        inventoryFamily = family;
+        for (const DRW_RawDxfObject& object : records) {
+            if (!examineSourceRecord())
+                return false;
+            const std::string key = normalizedObjectName(object.name);
+            if ((key != name && key != alias) || object.m_version != data->sourceVersion
+                || !indexExtensionCarrier(object, typed, raw))
+                return reject(ExtensionGraphFailure::InvalidGraph,
+                    std::string("raw ") + name + " carrier identity/owner/version mismatch at handle "
+                    + std::to_string(object.handle));
+        }
+        return true;
+    };
+    if (!indexExtensionRecords(graphContext, data->detailViewStyles, detailViewStyles,
+            "DETAILVIEWSTYLE records", "invalid or duplicate DETAILVIEWSTYLE handle ")
+        || !indexCarriers(data->rawDetailViewStyles, detailViewStyles, rawDetailViewStyles,
+            "raw DETAILVIEWSTYLE carrier records", "DETAILVIEWSTYLE", "ACDBDETAILVIEWSTYLE")
+        || !indexExtensionRecords(graphContext, data->sectionViewStyles, sectionViewStyles,
+            "SECTIONVIEWSTYLE records", "invalid or duplicate SECTIONVIEWSTYLE handle ")
+        || !indexCarriers(data->rawSectionViewStyles, sectionViewStyles, rawSectionViewStyles,
+            "raw SECTIONVIEWSTYLE carrier records", "SECTIONVIEWSTYLE", "ACDBSECTIONVIEWSTYLE"))
+        return false;
+    const bool hasModelDocViewStyleRecords =
+        !detailViewStyles.empty() || !sectionViewStyles.empty()
+        || !rawDetailViewStyles.empty() || !rawSectionViewStyles.empty();
+    const bool completeDxfStyleCarriers =
+        data->sourceFormat == dx_source_format::DXF
+        && rawDetailViewStyles.size() == detailViewStyles.size()
+        && rawSectionViewStyles.size() == sectionViewStyles.size();
+    const bool typedDwgStylesOnly =
+        data->sourceFormat == dx_source_format::DWG
+        && rawDetailViewStyles.empty() && rawSectionViewStyles.empty();
+    if (hasModelDocViewStyleRecords
+        && (!data->hasSingleSuccessfulModelDocViewStyleImport()
+            || (!completeDxfStyleCarriers && !typedDwgStylesOnly))) {
+        inventoryFamily = "ModelDocViewStyle source carrier coverage";
+        return reject(ExtensionGraphFailure::InvalidGraph,
+            "ModelDocViewStyle output requires complete DXF carriers or a typed-only DWG capture");
+    }
+    return true;
+}
+} // namespace
 
 template<typename SourceInventoryContext>
 bool dx_iface::indexExtensionGraphStyleResourceRecords(SourceInventoryContext& graphContext) {
@@ -848,87 +892,14 @@ bool dx_iface::indexExtensionGraphStyleResourceRecords(SourceInventoryContext& g
     auto& inventoryFamily = std::get<2>(graphContext);
     auto& reject = std::get<4>(graphContext);
     auto& examineSourceRecord = std::get<5>(graphContext);
-    auto& visualStyles = std::get<22>(sourceInventoryState);
-    auto& rawVisualStyles = std::get<23>(sourceInventoryState);
     auto& tableStyles = std::get<24>(sourceInventoryState);
-    auto& rawTableStyles = std::get<25>(sourceInventoryState);
     auto& cellStyleMaps = std::get<26>(sourceInventoryState);
     auto& cellStyleMapDxfBaselines = std::get<27>(sourceInventoryState);
     auto& rawCellStyleMaps = std::get<28>(sourceInventoryState);
     auto& rawCellStyleMapDxfBaselines = std::get<29>(sourceInventoryState);
-    auto& detailViewStyles = std::get<30>(sourceInventoryState);
-    auto& rawDetailViewStyles = std::get<31>(sourceInventoryState);
-    auto& sectionViewStyles = std::get<32>(sourceInventoryState);
-    auto& rawSectionViewStyles = std::get<33>(sourceInventoryState);
     auto& sourceHandles = std::get<42>(sourceInventoryState);
-    inventoryFamily = "VISUALSTYLE records";
-    for (const DRW_VisualStyle& style : data->visualStyles) {
-        if (!examineSourceRecord())
-            return false;
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !sourceHandles.insert(style.handle).second
-            || !visualStyles.emplace(style.handle, &style).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate VISUALSTYLE handle "
-                + std::to_string(style.handle));
-    }
-    inventoryFamily = "raw VISUALSTYLE carrier records";
-    for (const DRW_RawDxfObject& object : data->rawVisualStyleObjects) {
-        if (!examineSourceRecord())
-            return false;
-        const auto typed = visualStyles.find(object.handle);
-        if (object.name != "VISUALSTYLE" || object.handle == 0
-            || object.handle == DRW::NoHandle
-            || !visualStyleRawIdentityMatches(object)
-            || typed == visualStyles.end()
-            || typed->second->parentHandle != object.parentHandle
-            || !rawVisualStyles.emplace(object.handle, &object).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "raw VISUALSTYLE carrier identity/owner mismatch at handle "
-                + std::to_string(object.handle));
-    }
-    const bool typedDwgVisualStyleRoute =
-        data->sourceFormat == dx_source_format::DWG
-        && data->hasCompleteDwgVisualStyleSourceProfile();
-    if ((typedDwgVisualStyleRoute && !rawVisualStyles.empty())
-        || (!typedDwgVisualStyleRoute
-            && rawVisualStyles.size() != visualStyles.size())) {
-        inventoryFamily = "VISUALSTYLE carrier coverage";
-        return reject();
-    }
-    inventoryFamily = "TABLESTYLE records";
-    for (const DRW_TableStyle& style : data->tableStyles) {
-        if (!examineSourceRecord())
-            return false;
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !sourceHandles.insert(style.handle).second
-            || !tableStyles.emplace(style.handle, &style).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate TABLESTYLE handle "
-                + std::to_string(style.handle));
-    }
-    inventoryFamily = "raw TABLESTYLE carrier records";
-    for (const DRW_RawDxfObject& object : data->rawTableStyles) {
-        if (!examineSourceRecord())
-            return false;
-        const auto typed = tableStyles.find(object.handle);
-        if (object.name != "TABLESTYLE"
-            || !visualStyleRawIdentityMatches(object)
-            || typed == tableStyles.end()
-            || typed->second->parentHandle != object.parentHandle
-            || !rawTableStyles.emplace(object.handle, &object).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "raw TABLESTYLE carrier identity/owner mismatch at handle "
-                + std::to_string(object.handle));
-    }
-    const bool typedDwgTableStyleRoute =
-        data->sourceFormat == dx_source_format::DWG;
-    if ((typedDwgTableStyleRoute && !rawTableStyles.empty())
-        || (!typedDwgTableStyleRoute
-            && rawTableStyles.size() != tableStyles.size())) {
-        inventoryFamily = "TABLESTYLE carrier coverage";
-        return reject();
-    }
+    if (!indexExtensionVisualAndTableStyles(graphContext))
+        return false;
     inventoryFamily = "CELLSTYLEMAP records";
     for (const DRW_CellStyleMap& map : data->cellStyleMaps) {
         if (!examineSourceRecord())
@@ -982,22 +953,13 @@ bool dx_iface::indexExtensionGraphStyleResourceRecords(SourceInventoryContext& g
             measuredBaselineItems += baselineItems;
             measuredBaselineBytes += baselineBytes;
         }
-        if (data->cellStyleMapsRetainedRecords
-                != data->cellStyleMaps.size()
-            || data->cellStyleMapsRetainedItems
-                > kMaxAdapterCellStyleMapItems
-            || data->cellStyleMapsRetainedBytes
-                > kMaxAdapterCellStyleMapRetainedBytes
-            || measuredBaselineItems
-                != data->m_cellStyleMapDxfBaselineRetainedItems
-            || measuredBaselineBytes
-                != data->m_cellStyleMapDxfBaselineRetainedBytes
-            || measuredBaselineItems
-                > kMaxAdapterCellStyleMapItems
-                    - data->cellStyleMapsRetainedItems
-            || measuredBaselineBytes
-                > kMaxAdapterCellStyleMapRetainedBytes
-                    - data->cellStyleMapsRetainedBytes)
+        if (data->cellStyleMapsRetainedRecords != data->cellStyleMaps.size()
+            || data->cellStyleMapsRetainedItems > kMaxAdapterCellStyleMapItems
+            || data->cellStyleMapsRetainedBytes > kMaxAdapterCellStyleMapRetainedBytes
+            || measuredBaselineItems != data->m_cellStyleMapDxfBaselineRetainedItems
+            || measuredBaselineBytes != data->m_cellStyleMapDxfBaselineRetainedBytes
+            || measuredBaselineItems > kMaxAdapterCellStyleMapItems - data->cellStyleMapsRetainedItems
+            || measuredBaselineBytes > kMaxAdapterCellStyleMapRetainedBytes - data->cellStyleMapsRetainedBytes)
             return reject(ExtensionGraphFailure::InvalidGraph,
                 "CELLSTYLEMAP typed DXF baseline accounting mismatch");
         inventoryFamily = "raw CELLSTYLEMAP DXF carriers";
@@ -1009,15 +971,10 @@ bool dx_iface::indexExtensionGraphStyleResourceRecords(SourceInventoryContext& g
              data->rawCellStyleMaps) {
             if (!examineSourceRecord())
                 return false;
-            const auto typed = cellStyleMaps.find(object.handle);
             if (object.name != "CELLSTYLEMAP"
                 || object.m_version == DRW::UNKNOWNV
                 || object.m_version != data->sourceVersion
-                || !visualStyleRawIdentityMatches(object)
-                || typed == cellStyleMaps.end()
-                || typed->second->parentHandle != object.parentHandle
-                || !rawCellStyleMaps.emplace(
-                    object.handle, &object).second)
+                || !indexExtensionCarrier(object, cellStyleMaps, rawCellStyleMaps))
                 return reject(ExtensionGraphFailure::InvalidGraph,
                     "raw CELLSTYLEMAP carrier identity/owner mismatch at handle "
                     + std::to_string(object.handle));
@@ -1063,80 +1020,7 @@ bool dx_iface::indexExtensionGraphStyleResourceRecords(SourceInventoryContext& g
             tableStyleExtensionOwners[item.second->xDictHandle]
                 .push_back(item.second);
     }
-    inventoryFamily = "DETAILVIEWSTYLE records";
-    for (const DRW_DetailViewStyle& style : data->detailViewStyles) {
-        if (!examineSourceRecord())
-            return false;
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !sourceHandles.insert(style.handle).second
-            || !detailViewStyles.emplace(style.handle, &style).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate DETAILVIEWSTYLE handle "
-                + std::to_string(style.handle));
-    }
-    inventoryFamily = "raw DETAILVIEWSTYLE carrier records";
-    for (const DRW_RawDxfObject& object : data->rawDetailViewStyles) {
-        if (!examineSourceRecord())
-            return false;
-        const auto typed = detailViewStyles.find(object.handle);
-        const std::string name = normalizedObjectName(object.name);
-        if ((name != "DETAILVIEWSTYLE"
-                && name != "ACDBDETAILVIEWSTYLE")
-            || !visualStyleRawIdentityMatches(object)
-            || typed == detailViewStyles.end()
-            || typed->second->parentHandle != object.parentHandle
-            || object.m_version != data->sourceVersion
-            || !rawDetailViewStyles.emplace(object.handle, &object).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "raw DETAILVIEWSTYLE carrier identity/owner/version mismatch at handle "
-                + std::to_string(object.handle));
-    }
-    inventoryFamily = "SECTIONVIEWSTYLE records";
-    for (const DRW_SectionViewStyle& style : data->sectionViewStyles) {
-        if (!examineSourceRecord())
-            return false;
-        if (style.handle == 0 || style.handle == DRW::NoHandle
-            || !sourceHandles.insert(style.handle).second
-            || !sectionViewStyles.emplace(style.handle, &style).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate SECTIONVIEWSTYLE handle "
-                + std::to_string(style.handle));
-    }
-    inventoryFamily = "raw SECTIONVIEWSTYLE carrier records";
-    for (const DRW_RawDxfObject& object : data->rawSectionViewStyles) {
-        if (!examineSourceRecord())
-            return false;
-        const auto typed = sectionViewStyles.find(object.handle);
-        const std::string name = normalizedObjectName(object.name);
-        if ((name != "SECTIONVIEWSTYLE"
-                && name != "ACDBSECTIONVIEWSTYLE")
-            || !visualStyleRawIdentityMatches(object)
-            || typed == sectionViewStyles.end()
-            || typed->second->parentHandle != object.parentHandle
-            || object.m_version != data->sourceVersion
-            || !rawSectionViewStyles.emplace(object.handle, &object).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "raw SECTIONVIEWSTYLE carrier identity/owner/version mismatch at handle "
-                + std::to_string(object.handle));
-    }
-    const bool hasModelDocViewStyleRecords =
-        !detailViewStyles.empty() || !sectionViewStyles.empty()
-        || !rawDetailViewStyles.empty() || !rawSectionViewStyles.empty();
-    const bool completeDxfStyleCarriers =
-        data->sourceFormat == dx_source_format::DXF
-        && rawDetailViewStyles.size() == detailViewStyles.size()
-        && rawSectionViewStyles.size() == sectionViewStyles.size();
-    const bool typedDwgStylesOnly =
-        data->sourceFormat == dx_source_format::DWG
-        && rawDetailViewStyles.empty() && rawSectionViewStyles.empty();
-    if (hasModelDocViewStyleRecords
-        && (!data->hasSingleSuccessfulModelDocViewStyleImport()
-            || (!completeDxfStyleCarriers && !typedDwgStylesOnly))) {
-        inventoryFamily = "ModelDocViewStyle source carrier coverage";
-        return reject(ExtensionGraphFailure::InvalidGraph,
-            "ModelDocViewStyle output requires complete DXF carriers or a typed-only DWG capture");
-    }
-    return true;
+    return indexExtensionModelDocViewStyles(graphContext);
 }
 
 template<typename SourceInventoryContext>
@@ -1157,77 +1041,22 @@ bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryConte
     auto& sourceHandles = std::get<42>(sourceInventoryState);
     auto& selectedAcdsHistoryOwners = std::get<43>(sourceInventoryState);
     auto& backgroundHandles = std::get<53>(sourceInventoryState);
-    inventoryFamily = "standalone PLOTSETTINGS records";
-    for (const DRW_PlotSettings& settings : data->plotSettings) {
-        if (!examineSourceRecord())
+    if (!indexExtensionRecords(graphContext, data->plotSettings, plotSettings,
+            "standalone PLOTSETTINGS records", "invalid or duplicate standalone PLOTSETTINGS handle "))
+        return false;
+    if (data->sourceFormat == dx_source_format::DWG) {
+        if (!indexExtensionGeneration(graphContext, data->dwgRasterVariables, rasterVariables,
+                "standalone RASTERVARIABLES records",
+                "invalid, duplicate, or colliding RASTERVARIABLES identity")
+            || !indexExtensionGeneration(graphContext, data->dwgWipeoutVariables, wipeoutVariables,
+                "standalone WIPEOUTVARIABLES records",
+                "invalid, duplicate, or colliding WIPEOUTVARIABLES identity"))
             return false;
-        if (settings.handle == 0 || settings.handle == DRW::NoHandle
-            || !sourceHandles.insert(settings.handle).second
-            || !plotSettings.emplace(settings.handle, &settings).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate standalone PLOTSETTINGS handle "
-                + std::to_string(settings.handle));
-    }
-    inventoryFamily = "standalone RASTERVARIABLES records";
-    if (data->sourceFormat == dx_source_format::DWG) {
-        const auto first = data->dwgRasterVariables.lower_bound(
-            {data->importGeneration, 0u});
-        for (auto current = first;
-             current != data->dwgRasterVariables.end()
-                 && current->first.first == data->importGeneration;
-             ++current) {
-            if (!examineSourceRecord())
-                return false;
-            const DRW_RasterVariables& variables = current->second;
-            if (current->first.second == 0u
-                || current->first.second == DRW::NoHandle
-                || variables.handle != current->first.second
-                || !sourceHandles.insert(variables.handle).second
-                || !rasterVariables.emplace(
-                    variables.handle, &variables).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "invalid, duplicate, or colliding RASTERVARIABLES identity");
-        }
     } else if (data->sourceFormat == dx_source_format::DXF) {
-        const auto first = data->dxfRasterVariables.lower_bound(
-            {data->importGeneration, 0u});
-        for (auto current = first;
-             current != data->dxfRasterVariables.end()
-                 && current->first.first == data->importGeneration;
-             ++current) {
-            if (!examineSourceRecord())
-                return false;
-            const DRW_RasterVariables& variables = current->second;
-            if (current->first.second == 0u
-                || current->first.second == DRW::NoHandle
-                || variables.handle != current->first.second
-                || !sourceHandles.insert(variables.handle).second
-                || !rasterVariables.emplace(
-                    variables.handle, &variables).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "invalid, duplicate, or colliding DXF RASTERVARIABLES identity");
-        }
-    }
-    inventoryFamily = "standalone WIPEOUTVARIABLES records";
-    if (data->sourceFormat == dx_source_format::DWG) {
-        const auto first = data->dwgWipeoutVariables.lower_bound(
-            {data->importGeneration, 0u});
-        for (auto current = first;
-             current != data->dwgWipeoutVariables.end()
-                 && current->first.first == data->importGeneration;
-             ++current) {
-            if (!examineSourceRecord())
-                return false;
-            const DRW_WipeoutVariables& variables = current->second;
-            if (current->first.second == 0u
-                || current->first.second == DRW::NoHandle
-                || variables.handle != current->first.second
-                || !sourceHandles.insert(variables.handle).second
-                || !wipeoutVariables.emplace(
-                    variables.handle, &variables).second)
-                return reject(ExtensionGraphFailure::InvalidGraph,
-                    "invalid, duplicate, or colliding WIPEOUTVARIABLES identity");
-        }
+        if (!indexExtensionGeneration(graphContext, data->dxfRasterVariables, rasterVariables,
+                "standalone RASTERVARIABLES records",
+                "invalid, duplicate, or colliding DXF RASTERVARIABLES identity"))
+            return false;
     }
     inventoryFamily = "SUNSTUDY records";
     if (!data->sunStudies.empty()) {
@@ -1239,17 +1068,9 @@ bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryConte
                 return reject(ExtensionGraphFailure::InvalidGraph, "duplicate SUNSTUDY identity");
         }
     }
-    inventoryFamily = "standalone RenderSettings records";
-    for (const DRW_RenderSettings& settings : data->renderSettings) {
-        if (!examineSourceRecord())
-            return false;
-        if (settings.handle == 0 || settings.handle == DRW::NoHandle
-            || !sourceHandles.insert(settings.handle).second
-            || !renderSettings.emplace(settings.handle, &settings).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate RenderSettings handle "
-                + std::to_string(settings.handle));
-    }
+    if (!indexExtensionRecords(graphContext, data->renderSettings, renderSettings,
+            "standalone RenderSettings records", "invalid or duplicate RenderSettings handle "))
+        return false;
     inventoryFamily = "raw RenderSettings carrier records";
     for (const DRW_RawDxfObject& object : data->rawRenderSettingsObjects) {
         if (!examineSourceRecord())
@@ -1269,31 +1090,11 @@ bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryConte
         inventoryFamily = "RenderSettings typed/raw carrier coverage";
         return reject();
     }
-    inventoryFamily = "dynamic-block object records";
-    for (const DRW_DynamicBlockObject& object : data->dynamicBlockObjects) {
-        if (!examineSourceRecord())
-            return false;
-        if (object.handle == 0 || object.handle == DRW::NoHandle
-            || !sourceHandles.insert(object.handle).second
-            || !dynamicBlockObjectsByHandle.emplace(
-                object.handle, &object).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate dynamic-block object handle "
-                + std::to_string(object.handle));
-    }
-    inventoryFamily = "BLOCKREPRESENTATIONDATA source identities";
-    for (const DRW_BlockRepresentationData& object :
-         data->blockRepresentationData) {
-        if (!examineSourceRecord())
-            return false;
-        if (object.handle == 0u || object.handle == DRW::NoHandle
-            || !sourceHandles.insert(object.handle).second
-            || !blockRepresentationData.emplace(
-                object.handle, &object).second)
-            return reject(ExtensionGraphFailure::InvalidGraph,
-                "invalid or duplicate BLOCKREPRESENTATIONDATA handle "
-                + std::to_string(object.handle));
-    }
+    if (!indexExtensionRecords(graphContext, data->dynamicBlockObjects, dynamicBlockObjectsByHandle,
+            "dynamic-block object records", "invalid or duplicate dynamic-block object handle ")
+        || !indexExtensionRecords(graphContext, data->blockRepresentationData, blockRepresentationData,
+            "BLOCKREPRESENTATIONDATA source identities", "invalid or duplicate BLOCKREPRESENTATIONDATA handle "))
+        return false;
     inventoryFamily = "EvaluationGraph records";
     for (const DRW_EvaluationGraph& graph : data->evaluationGraphs) {
         if (!examineSourceRecord())
@@ -1327,8 +1128,9 @@ bool dx_iface::indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryConte
     return indexExtensionGraphGeneratedOwners(graphContext);
 }
 
-template<typename SourceInventoryContext>
-bool dx_iface::indexExtensionGraphGeneratedOwners(SourceInventoryContext& graphContext) {
+namespace {
+template<typename Context>
+bool indexExtensionBlockAndDictionaryOwners(Context& graphContext) {
     auto& sourceInventoryState = std::get<3>(graphContext);
     auto& data = std::get<0>(graphContext);
     auto& includeNamedObjectRoot = std::get<1>(graphContext);
@@ -1340,10 +1142,7 @@ bool dx_iface::indexExtensionGraphGeneratedOwners(SourceInventoryContext& graphC
     auto& dictionaries = std::get<0>(sourceInventoryState);
     auto& sourceHandles = std::get<42>(sourceInventoryState);
     auto& sourceEntityHandles = std::get<44>(sourceInventoryState);
-    auto& imageDefinitionOwners = std::get<48>(sourceInventoryState);
     auto& generatedDictionaryOwners = std::get<49>(sourceInventoryState);
-    auto& sourceImageReactors = std::get<50>(sourceInventoryState);
-    auto& rootedImageDictionary = std::get<51>(sourceInventoryState);
     auto& blockDelimiterHandles = std::get<54>(sourceInventoryState);
     auto& blockRecordHandles = std::get<55>(sourceInventoryState);
     inventoryFamily = "BLOCK and ENDBLK delimiter roots";
@@ -1458,6 +1257,26 @@ bool dx_iface::indexExtensionGraphGeneratedOwners(SourceInventoryContext& graphC
             if (groupDictionary) generatedDictionaryOwners.emplace(groupDictionary->handle, groupDictionary);
         }
     }
+    return true;
+}
+} // namespace
+
+template<typename SourceInventoryContext>
+bool dx_iface::indexExtensionGraphGeneratedOwners(SourceInventoryContext& graphContext) {
+    auto& sourceInventoryState = std::get<3>(graphContext);
+    auto& data = std::get<0>(graphContext);
+    auto& inventoryFamily = std::get<2>(graphContext);
+    auto& reject = std::get<4>(graphContext);
+    auto& examineSourceRecord = std::get<5>(graphContext);
+    auto& examineEdge = std::get<6>(graphContext);
+    auto& preflightEdgeCandidateCount = std::get<7>(graphContext);
+    auto& dictionaries = std::get<0>(sourceInventoryState);
+    auto& sourceHandles = std::get<42>(sourceInventoryState);
+    auto& imageDefinitionOwners = std::get<48>(sourceInventoryState);
+    auto& sourceImageReactors = std::get<50>(sourceInventoryState);
+    auto& rootedImageDictionary = std::get<51>(sourceInventoryState);
+    if (!indexExtensionBlockAndDictionaryOwners(graphContext))
+        return false;
 
     // The generated IMAGE dictionary is deliberately outside this DFS, but
     // selected IMAGEDEF extension dictionaries are real source graph roots.
