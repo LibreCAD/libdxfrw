@@ -636,10 +636,15 @@ template<class Context> bool decodeMlineBody(const DRW_RawDxfObject& raw,
 // TABLES currently exposes no per-scalar physical-span callback, so this joins
 // the identity census record to the same-read raw callback by comparing every
 // retained scalar against the whole-source fields and record boundaries.
+enum class RawRecordProfile { Legacy, MlineStyle };
 bool wholeDxfSourceRecordMatchesRaw(const WholeSourceV2::Source& whole,
-        const DRW_DxfIdentitySource::Record& record,DRW::Version version,
+        const DRW_DxfIdentitySource::Record& record,RawRecordProfile profile,
         const DRW_RawDxfObject& raw,std::size_t selectedGroup=DRW_DxfIdentitySource::NoIndex,
         WholeSourceV2::Field* selectedField=nullptr) noexcept {
+    const bool style = profile == RawRecordProfile::MlineStyle;
+    if (style && (record.kind != DRW_DxfIdentitySource::Kind::Object || record.name != "MLINESTYLE"))
+        return false;
+    const auto version = style ? DRW::AC1027 : DRW::AC1018;
     if(whole.state()!=WholeSourceV2::State::ThroughEof||whole.version()!=version
         ||record.name.empty()||raw.name!=record.name||raw.m_version!=version
         ||raw.hasRawValues==whole.binary()||raw.groups.size()!=raw.rawValues.size()
@@ -682,18 +687,16 @@ bool wholeDxfSourceRecordMatchesRaw(const WholeSourceV2::Source& whole,
             if(value.type()!=DRW_Variant::DOUBLE
                 ||std::memcmp(&value.content.d,&field.real,sizeof(double))!=0)return false;
             break;
+        case DxfReadRecordView::Binary:
+            // Only the legacy profile accepts binary chunks.
+            if (style || (field.code != 1004 && (field.code < 310 || field.code > 319)))
+                return false;
+            [[fallthrough]];
         case DxfReadRecordView::Text:
-            if(value.type()!=DRW_Variant::STRING||!value.content.s
-                ||value.content.s->size()>whole.peakBytes()
-                ||*value.content.s!=whole.value(field))return false;
+            if (value.type() != DRW_Variant::STRING || !value.content.s
+                || value.content.s->size() > whole.peakBytes()
+                || *value.content.s != whole.value(field)) return false;
             break;
-        case DxfReadRecordView::Binary: {
-            const bool binaryCode=field.code==1004||(field.code>=310&&field.code<=319);
-            if(!binaryCode||value.type()!=DRW_Variant::STRING||!value.content.s
-                ||value.content.s->size()>whole.peakBytes()
-                ||*value.content.s!=whole.value(field))return false;
-            break;
-        }
         default:return false;
         }
         if(group==selectedGroup&&selectedField)*selectedField=field;
@@ -701,68 +704,6 @@ bool wholeDxfSourceRecordMatchesRaw(const WholeSourceV2::Source& whole,
     }
     if(priorEnd!=record.endMarker.beginOffset||group!=raw.groups.size())return false;
     if(selectedGroup!=DRW_DxfIdentitySource::NoIndex&&selectedGroup>=group)return false;
-    const auto closing=whole.field(record.endMarker.ordinal-1u);
-    return whole.bounds(closing)&&closing.code==0&&closing.kind==DxfReadRecordView::Text
-        &&sameSpan(record.endMarker,closing);
-}
-
-bool mlineSourceRecordMatchesRaw(const WholeSourceV2::Source& whole,
-        const DRW_DxfIdentitySource::Record& record,
-        const DRW_RawDxfObject& raw) noexcept {
-    using Identity=DRW_DxfIdentitySource;
-    if(whole.state()!=WholeSourceV2::State::ThroughEof||whole.version()!=DRW::AC1027
-        ||record.kind!=Identity::Kind::Object||record.name!="MLINESTYLE"
-        ||raw.name!="MLINESTYLE"||raw.m_version!=whole.version()
-        ||raw.hasRawValues==whole.binary()||raw.groups.size()!=raw.rawValues.size()
-        ||!record.marker.ordinal
-        ||record.endMarker.ordinal<=record.marker.ordinal
-        ||record.endMarker.ordinal>whole.fieldCount())return false;
-    const auto sameSpan=[](const DRW_DxfPhysicalRecordSpan& a,
-            const WholeSourceV2::Field& b) noexcept {
-        return a.ordinal==b.ordinal&&a.beginOffset==b.begin&&a.endOffset==b.end;
-    };
-    const auto opening=whole.field(record.marker.ordinal-1u);
-    if(!whole.bounds(opening)||opening.code!=0||opening.kind!=DxfReadRecordView::Text
-        ||whole.value(opening)!="MLINESTYLE"||!sameSpan(record.marker,opening))return false;
-    std::size_t group=0u,priorEnd=record.marker.endOffset;
-    for(std::size_t ordinal=record.marker.ordinal+1u;ordinal<record.endMarker.ordinal;++ordinal) {
-        if(ordinal==0u||ordinal>whole.fieldCount())return false;
-        const auto field=whole.field(ordinal-1u);
-        if(!whole.bounds(field)||field.ordinal!=ordinal||field.begin!=priorEnd
-            ||field.end<=field.begin||field.end>record.endMarker.beginOffset||field.code==0)return false;
-        priorEnd=field.end;
-        if(field.ignored||field.code==999) {
-            if(field.code!=999)return false;
-            continue;
-        }
-        if(group>=raw.groups.size())return false;
-        const auto& value=raw.groups[group];
-        if(value.code()!=field.code)return false;
-        if(!whole.binary()) {
-            if(raw.rawValues[group].size()>whole.peakBytes()
-                ||whole.raw(field)!=raw.rawValues[group])return false;
-        } else if(!raw.rawValues[group].empty())return false;
-        switch(field.kind) {
-        case DxfReadRecordView::Integer:
-            if(value.type()!=DRW_Variant::INTEGER||value.i_val()!=field.integer)return false;
-            break;
-        case DxfReadRecordView::WideInteger:
-            if(value.type()!=DRW_Variant::INTEGER64||value.i64_val()!=field.wide)return false;
-            break;
-        case DxfReadRecordView::Real:
-            if(value.type()!=DRW_Variant::DOUBLE
-                ||std::memcmp(&value.content.d,&field.real,sizeof(double))!=0)return false;
-            break;
-        case DxfReadRecordView::Text:
-            if(value.type()!=DRW_Variant::STRING||!value.content.s
-                ||value.content.s->size()>whole.peakBytes()
-                ||*value.content.s!=whole.value(field))return false;
-            break;
-        default:return false;
-        }
-        ++group;
-    }
-    if(priorEnd!=record.endMarker.beginOffset||group!=raw.groups.size())return false;
     const auto closing=whole.field(record.endMarker.ordinal-1u);
     return whole.bounds(closing)&&closing.code==0&&closing.kind==DxfReadRecordView::Text
         &&sameSpan(record.endMarker,closing);

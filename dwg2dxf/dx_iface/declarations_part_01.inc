@@ -341,6 +341,9 @@
     bool mlineRootDictionarySourceLiveProof(const dx_data&,std::size_t,std::size_t*) const noexcept;
     bool mlineStyleDictionarySourceLiveProof(const dx_data&,std::size_t,std::size_t*) const noexcept;
     bool mlineStyleBodiesSourceLiveProof(const dx_data&,std::size_t,std::size_t*) const noexcept;
+    template<class Model>
+    bool mlineResourceSourceLiveProof(const dx_data&, const std::list<Model>&,
+                                      std::size_t, std::size_t*) const noexcept;
     bool mlineLayerSourceLiveProof(const dx_data&,std::size_t,std::size_t*) const noexcept;
     bool mlineLtypeSourceLiveProof(const dx_data&,std::size_t,std::size_t*) const noexcept;
     bool hasTableContentFieldOutputProfile(

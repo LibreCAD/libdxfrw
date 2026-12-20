@@ -3,7 +3,7 @@
 // accepted read, callback/codec context and immutable adapter owners first,
 // and precharge the complete record, lexical scans and identity lookups.
 #pragma once
-#include "dx_legacy_blockrecord_whole_source.h"
+#include "dx_table_record_source.h"
 #include "dx_legacy_block_record_source_profile.h"
 #include "dx_legacy_attribute_compound_join.h"
 namespace blockref_source_relation {
@@ -32,7 +32,7 @@ inline bool match(const Whole& whole,const Census& census,const dx_legacy_identi
  out={};if(census.status!=Census::Status::Complete||census.version!=whole.version()||census.binary!=whole.binary()
    ||!profile.complete()||profile.spans.size()!=raw.groups.size()||!raw.handle||!entity.root.self||entity.root.block.empty())return false;
  const auto* record=dx_legacy_identity_join::record(census,index,raw.handle,Census::Kind::TableRecord,Census::Section::Tables,"BLOCK_RECORD",0u);
- if(!record||!raw.parentHandle||!blockrecord_body_match::equal(whole,*record,raw))return false;
+ if(!record||!raw.parentHandle||!dx_table_record_source::matches(whole,*record,raw,DRW::AC1018,"BLOCK_RECORD"))return false;
  const auto* table=dx_legacy_identity_join::record(census,index,raw.parentHandle,Census::Kind::TableControl,Census::Section::Tables,"TABLE",0u);
  if(!table||record->table!=static_cast<std::size_t>(table-census.records.data())||record->section!=table->section
     ||!dx_legacy_identity_join::sameName(table->tableName,"BLOCK_RECORD"))return false;

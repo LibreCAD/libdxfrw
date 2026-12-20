@@ -639,7 +639,7 @@ bool dx_iface::mlineStyleBodiesSourceLiveProof(const dx_data& data,
                 ||baseline->second->encoding!=wholeContext.textEncoding
                 ||baseline->second->policy!=wholeContext.codePagePolicy
                 ||baseline->second->compatibility!=wholeContext.compatibilityProfile
-                ||!mlineSourceRecordMatchesRaw(whole,sourceRecord,raw))return false;
+                ||!wholeDxfSourceRecordMatchesRaw(whole,sourceRecord,RawRecordProfile::MlineStyle,raw))return false;
 
             const DRW_MLineStyle* live=nullptr;std::size_t liveMatches=0u;
             for(const auto& value:data.mLineStyles)if(value.handle==entry.m_handle) {live=&value;++liveMatches;}
@@ -674,14 +674,20 @@ bool dx_iface::mlineStyleBodiesSourceLiveProof(const dx_data& data,
     }catch(...) {return false;}
 }
 
-// Selected source/live LAYER evidence; not a write authorization.
-bool dx_iface::mlineLayerSourceLiveProof(const dx_data& data,std::size_t limit,std::size_t* charged) const noexcept {
+// Selected source/live evidence only. Keep precharging and publication of the
+// charged work at the same boundaries for LAYER and LTYPE.
+template<class Model>
+bool dx_iface::mlineResourceSourceLiveProof(const dx_data& data, const std::list<Model>& records,
+                                           std::size_t limit, std::size_t* charged) const noexcept {
+    using Relation = dx_table_record_source::MlineRelation<Model>;
+    using Kind = dxfRW::DxfResourceSourceView::Kind;
+    constexpr Kind kind = Relation::layer ? Kind::Layer : Kind::LineType;
     if(charged)*charged=0u;
     try {
         const auto& s=data.m_tableDxfSource;
         if(cData!=&data||!s.wholeInput||!s.wholeInput->source||!s.identityInput||!s.identityInput->source
             ||!s.identityAudit||s.resourceOriginAudits.size()>64u||s.resourceOriginInputs.size()>64u
-            ||s.resources.size()>64u||s.identityInput->source->records.size()>64u||data.layers.size()>64u)return false;
+            ||s.resources.size()>64u||s.identityInput->source->records.size()>64u||records.size()>64u)return false;
         const auto& whole=*s.wholeInput->source;
         if(whole.fieldCount()>4096u||whole.peakBytes()>256u*1024u)return false;
         // Classifier precharge, then bounded relation/census passes. These are
@@ -690,28 +696,40 @@ bool dx_iface::mlineLayerSourceLiveProof(const dx_data& data,std::size_t limit,s
         if(!WholeSourceV2::product(whole.peakBytes(),512u,x)
             ||!WholeSourceV2::product(whole.fieldCount(),256u,y)||!WholeSourceV2::sum(x,y,cost)
             ||!WholeSourceV2::sum(cost,64u*64u*256u+8192u,cost)
-            ||!WholeSourceV2::product(whole.peakBytes(),2u*data.layers.size(),x)
+            ||!WholeSourceV2::product(whole.peakBytes(),2u*records.size(),x)
             ||!WholeSourceV2::sum(cost,x,cost)
-            ||!WholeSourceV2::product(whole.fieldCount(),32u*data.layers.size()+64u,y)
+            ||!WholeSourceV2::product(whole.fieldCount(),32u*records.size()+64u,y)
             ||!WholeSourceV2::sum(cost,y,cost)||cost>limit)return false;
         const auto same=[](const auto& a,const auto& b) noexcept {
             return a.get()==b.get()&&!a.owner_before(b)&&!b.owner_before(a);
         };
-        // This O(number of layers) sizing pass visits no metadata payload:
-        // the selected source grammar excludes these mutable collections.
-        for(const auto& live:data.layers) {
-            if(!live.appData.empty()||!live.extData.empty()||!live.reactorHandles.empty()
-                ||!live.pendingAppIdResolutions.empty()||!live.pendingLayerRefResolutions.empty()
-                ||live.dwgNameSourceRetainedBytes())return false;
-            const auto found=s.resourceOriginAudits.find(live.handle);
-            if(found==s.resourceOriginAudits.end()||!found->second||!found->second->input)return false;
-            const auto* original=dynamic_cast<const DRW_Layer*>(found->second->input->sourceModel.get());
-            if(!original||!original->appData.empty()||!original->extData.empty()||!original->reactorHandles.empty()
-                ||!original->pendingAppIdResolutions.empty()||!original->pendingLayerRefResolutions.empty()
-                ||original->dwgNameSourceRetainedBytes())return false;
-            std::size_t bytes=0u,items=0u;
-            if(!estimateLayerTypedBytes(*original,bytes,items)||bytes>whole.peakBytes()+sizeof(DRW_Layer)+4096u
-                ||!WholeSourceV2::product(bytes,4u,x)||!WholeSourceV2::sum(cost,x,cost)||cost>limit)return false;
+        // Size only fixed metadata here. The source profile excludes variable
+        // collections on both the captured and the live model.
+        const auto supported = [](const Model& row) {
+            if (!row.appData.empty() || !row.extData.empty() || !row.reactorHandles.empty()
+                || !row.pendingAppIdResolutions.empty() || !row.pendingLayerRefResolutions.empty())
+                return false;
+            if constexpr (Relation::layer)
+                return !row.dwgNameSourceRetainedBytes();
+            else
+                return row.path.empty() && row.segments.empty() && row.shapeHandles.empty()
+                    && !row.synchronizedLengthCount() && !row.retainedSegmentTextCount();
+        };
+        for (const auto& live : records) {
+            if (!supported(live)) return false;
+            const auto found = s.resourceOriginAudits.find(live.handle);
+            if (found == s.resourceOriginAudits.end() || !found->second || !found->second->input)
+                return false;
+            const auto* original = dynamic_cast<const Model*>(found->second->input->sourceModel.get());
+            if (!original || !supported(*original)) return false;
+            std::size_t bytes = 0u, items = 0u;
+            if constexpr (Relation::layer) {
+                if (!estimateLayerTypedBytes(*original, bytes, items)) return false;
+            } else if (!original->sameSelectedDxfEmptyPatternState(live)
+                       || !estimateLTypeTypedBytes(*original, bytes, items)) return false;
+            if (bytes > whole.peakBytes() + sizeof(Model) + 4096u
+                || !WholeSourceV2::product(bytes, 4u, x) || !WholeSourceV2::sum(cost, x, cost)
+                || cost > limit) return false;
         }
         if(charged)*charged=cost;
         const auto sourceProof=mlineDependencySourceProof(data,{});
@@ -725,102 +743,40 @@ bool dx_iface::mlineLayerSourceLiveProof(const dx_data& data,std::size_t limit,s
                 &&a.codePagePolicy==b.codePagePolicy&&a.applyExtrusion==b.applyExtrusion&&a.binary==b.binary;
         };
         if(!s.identityInput->context||!contextEqual(*s.identityInput->context,s.wholeInput->context))return false;
-        std::size_t sourceLayers=0u;
+        std::size_t sourceCount=0u;
         for(std::size_t i=0;i<whole.fieldCount();++i){const auto f=whole.field(i);
-            if(!f.ignored&&f.code==0&&f.kind==DxfReadRecordView::Text&&whole.bounds(f)&&whole.value(f)=="LAYER")++sourceLayers;}
-        if(sourceLayers!=data.layers.size())return false;
+            if(!f.ignored&&f.code==0&&f.kind==DxfReadRecordView::Text&&whole.bounds(f)&&whole.value(f)==Relation::name)++sourceCount;}
+        if(sourceCount!=records.size())return false;
         const auto& identity=*s.identityInput->source;
-        for(auto it=data.layers.begin();it!=data.layers.end();++it) {
-            const auto& live=*it;for(auto jt=std::next(it);jt!=data.layers.end();++jt)if(jt->handle==live.handle)return false;
+        for(auto it=records.begin();it!=records.end();++it) {
+            const auto& live=*it;for(auto jt=std::next(it);jt!=records.end();++jt)if(jt->handle==live.handle)return false;
             const auto a=s.resourceOriginAudits.find(live.handle);if(a==s.resourceOriginAudits.end()||!a->second)return false;
             const auto& audit=*a->second;const auto& input=audit.input;
             if(!input||!input->raw||!input->sourceModel||!input->context||!audit.originBound||!audit.bodyMatched||!audit.stateComplete
-                ||!input->paired||audit.physical>=identity.records.size()||input->kind!=dxfRW::DxfResourceSourceView::Kind::Layer
+                ||!input->paired||audit.physical>=identity.records.size()||input->kind!=kind
                 ||input->container!=&data||input->generation!=data.importGeneration||input->containerId!=data.m_entitiesContainerIdentity.value
                 ||!same(audit.identities,s.identityAudit)||!contextEqual(*input->context,s.wholeInput->context)
                 ||input->context->binary!=whole.binary()||input->context->sourceVersion!=whole.version()
                 ||input->raw->handle!=live.handle)return false;
-            const auto* source=dynamic_cast<const DRW_Layer*>(input->sourceModel.get());if(!source)return false;
-            if(mline_layer_relation::compare(whole,identity.records[audit.physical],*input->raw).result!=mline_layer_relation::Result::Match
-                ||!layerSourceEqual(*source,live,data.sourceVersion))return false;
+            const auto* source=dynamic_cast<const Model*>(input->sourceModel.get());if(!source)return false;
+            if (Relation::compare(whole, identity.records[audit.physical], *input->raw).result
+                != Relation::Result::Match) return false;
+            if constexpr (Relation::layer) {
+                if (!layerSourceEqual(*source, live, data.sourceVersion)) return false;
+            } else if (!lineTypeSourceEqual(*source, live, data.sourceVersion)) return false;
         }
         return true;
     }catch(...) {return false;}
 }
 
-// Selected source/live LTYPE evidence; not a write authorization.
-bool dx_iface::mlineLtypeSourceLiveProof(const dx_data& data,std::size_t limit,std::size_t* charged) const noexcept {
-    if(charged)*charged=0u;
-    try {
-        const auto& s=data.m_tableDxfSource;
-        if(cData!=&data||!s.wholeInput||!s.wholeInput->source||!s.identityInput||!s.identityInput->source
-            ||!s.identityAudit||s.resourceOriginAudits.size()>64u||s.resourceOriginInputs.size()>64u
-            ||s.resources.size()>64u||s.identityInput->source->records.size()>64u||data.lineTypes.size()>64u)return false;
-        const auto& whole=*s.wholeInput->source;
-        if(whole.fieldCount()>4096u||whole.peakBytes()>256u*1024u)return false;
-        // Classifier precharge, then bounded relation/census passes. These are
-        // logical work units, not CPU time or memory/RSS measurements.
-        std::size_t x=0u,y=0u,cost=0u;
-        if(!WholeSourceV2::product(whole.peakBytes(),512u,x)
-            ||!WholeSourceV2::product(whole.fieldCount(),256u,y)||!WholeSourceV2::sum(x,y,cost)
-            ||!WholeSourceV2::sum(cost,64u*64u*256u+8192u,cost)
-            ||!WholeSourceV2::product(whole.peakBytes(),2u*data.lineTypes.size(),x)
-            ||!WholeSourceV2::sum(cost,x,cost)
-            ||!WholeSourceV2::product(whole.fieldCount(),32u*data.lineTypes.size()+64u,y)
-            ||!WholeSourceV2::sum(cost,y,cost)||cost>limit)return false;
-        const auto same=[](const auto& a,const auto& b) noexcept {
-            return a.get()==b.get()&&!a.owner_before(b)&&!b.owner_before(a);
-        };
-        // This O(number of LTYPE records) sizing pass visits no metadata payload:
-        // the selected source grammar excludes these mutable collections.
-        for(const auto& live:data.lineTypes) {
-            if(!live.appData.empty()||!live.extData.empty()||!live.reactorHandles.empty()
-                ||!live.pendingAppIdResolutions.empty()||!live.pendingLayerRefResolutions.empty()
-                ||!live.path.empty()||!live.segments.empty()||!live.shapeHandles.empty()
-                ||live.synchronizedLengthCount()||live.retainedSegmentTextCount())return false;
-            const auto found=s.resourceOriginAudits.find(live.handle);
-            if(found==s.resourceOriginAudits.end()||!found->second||!found->second->input)return false;
-            const auto* original=dynamic_cast<const DRW_LType*>(found->second->input->sourceModel.get());
-            if(!original||!original->appData.empty()||!original->extData.empty()||!original->reactorHandles.empty()
-                ||!original->pendingAppIdResolutions.empty()||!original->pendingLayerRefResolutions.empty()
-                ||!original->path.empty()||!original->segments.empty()||!original->shapeHandles.empty()
-                ||original->synchronizedLengthCount()||original->retainedSegmentTextCount()
-                ||!original->sameSelectedDxfEmptyPatternState(live))return false;
-            std::size_t bytes=0u,items=0u;
-            if(!estimateLTypeTypedBytes(*original,bytes,items)||bytes>whole.peakBytes()+sizeof(DRW_LType)+4096u
-                ||!WholeSourceV2::product(bytes,4u,x)||!WholeSourceV2::sum(cost,x,cost)||cost>limit)return false;
-        }
-        if(charged)*charged=cost;
-        if(mlineDependencySourceProof(data,{}).result!=dx_mline_source_dependency::Result::SourceCandidate
-            ||resourceOriginReport(data).state!=ResourceOriginState::OriginsBound)return false;
-        const auto contextEqual=[](const auto& a,const auto& b) noexcept {
-            return a.captured&&b.captured&&a.sourceVersion==b.sourceVersion&&a.codecVersion==b.codecVersion
-                &&a.codecCodePage==b.codecCodePage&&a.declaration==b.declaration&&a.hasDeclaration==b.hasDeclaration
-                &&a.compatibilityProfile==b.compatibilityProfile&&a.textEncoding==b.textEncoding
-                &&a.codePagePolicy==b.codePagePolicy&&a.applyExtrusion==b.applyExtrusion&&a.binary==b.binary;
-        };
-        if(!s.identityInput->context||!contextEqual(*s.identityInput->context,s.wholeInput->context))return false;
-        std::size_t sourceLtypes=0u;
-        for(std::size_t i=0;i<whole.fieldCount();++i){const auto f=whole.field(i);
-            if(!f.ignored&&f.code==0&&f.kind==DxfReadRecordView::Text&&whole.bounds(f)&&whole.value(f)=="LTYPE")++sourceLtypes;}
-        if(sourceLtypes!=data.lineTypes.size())return false;
-        const auto& identity=*s.identityInput->source;
-        for(auto it=data.lineTypes.begin();it!=data.lineTypes.end();++it) {
-            const auto& live=*it;for(auto jt=std::next(it);jt!=data.lineTypes.end();++jt)if(jt->handle==live.handle)return false;
-            const auto a=s.resourceOriginAudits.find(live.handle);if(a==s.resourceOriginAudits.end()||!a->second)return false;
-            const auto& audit=*a->second;const auto& input=audit.input;
-            if(!input||!input->raw||!input->sourceModel||!input->context||!audit.originBound||!audit.bodyMatched||!audit.stateComplete
-                ||!input->paired||audit.physical>=identity.records.size()||input->kind!=dxfRW::DxfResourceSourceView::Kind::LineType
-                ||input->container!=&data||input->generation!=data.importGeneration||input->containerId!=data.m_entitiesContainerIdentity.value
-                ||!same(audit.identities,s.identityAudit)||!contextEqual(*input->context,s.wholeInput->context)
-                ||input->context->binary!=whole.binary()||input->context->sourceVersion!=whole.version()
-                ||input->raw->handle!=live.handle)return false;
-            const auto* source=dynamic_cast<const DRW_LType*>(input->sourceModel.get());if(!source)return false;
-            if(mline_ltype_relation::compare(whole,identity.records[audit.physical],*input->raw).result!=mline_ltype_relation::Result::Match
-                ||!lineTypeSourceEqual(*source,live,data.sourceVersion))return false;
-        }
-        return true;
-    }catch(...) {return false;}
+bool dx_iface::mlineLayerSourceLiveProof(const dx_data& data, std::size_t limit,
+                                         std::size_t* charged) const noexcept {
+    return mlineResourceSourceLiveProof(data, data.layers, limit, charged);
+}
+
+bool dx_iface::mlineLtypeSourceLiveProof(const dx_data& data, std::size_t limit,
+                                         std::size_t* charged) const noexcept {
+    return mlineResourceSourceLiveProof(data, data.lineTypes, limit, charged);
 }
 
 bool dx_iface::wantsWholeSource() const noexcept {

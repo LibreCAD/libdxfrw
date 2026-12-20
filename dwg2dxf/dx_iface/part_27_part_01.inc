@@ -255,11 +255,11 @@ dx_iface::LegacyBlockRecordAppIdResult dx_iface::legacyBlockRecordAppIdSource(
         const auto& ownerTable=census.records[ownerRecord->table];
         if(ownerTable.kind!=Source::Kind::TableControl||ownerTable.section!=ownerRecord->section
             ||!dx_legacy_identity_join::sameName(ownerTable.tableName,"BLOCK_RECORD")
-            ||!wholeDxfSourceRecordMatchesRaw(whole,*ownerRecord,DRW::AC1018,*ownerRaw))
+            ||!wholeDxfSourceRecordMatchesRaw(whole,*ownerRecord,RawRecordProfile::Legacy,*ownerRaw))
             return Result::Rejected;
         std::array<WholeSourceV2::Field,4> ownerNameFields{};
         for(std::size_t i=0u;i<appIdNames;++i) {
-            if(!wholeDxfSourceRecordMatchesRaw(whole,*ownerRecord,DRW::AC1018,*ownerRaw,
+            if(!wholeDxfSourceRecordMatchesRaw(whole,*ownerRecord,RawRecordProfile::Legacy,*ownerRaw,
                     ownerNameGroups[i],&ownerNameFields[i])
                 ||ownerNameFields[i].code!=1001||whole.value(ownerNameFields[i])!=ownerNames[i])
                 return Result::Rejected;
@@ -282,7 +282,7 @@ dx_iface::LegacyBlockRecordAppIdResult dx_iface::legacyBlockRecordAppIdSource(
                     Source::Kind::TableControl,Source::Section::Tables,"TABLE",0u)!=&ownerTable)
                 return Result::Rejected;
             WholeSourceV2::Field xdataObjectIdField{};
-            if(!wholeDxfSourceRecordMatchesRaw(whole,*ownerRecord,DRW::AC1018,*ownerRaw,
+            if(!wholeDxfSourceRecordMatchesRaw(whole,*ownerRecord,RawRecordProfile::Legacy,*ownerRaw,
                     xdataObjectIdGroup,&xdataObjectIdField)
                 ||xdataObjectIdField.code!=1005
                 ||whole.value(xdataObjectIdField)!=text(ownerRaw->groups[xdataObjectIdGroup]))
@@ -323,7 +323,7 @@ dx_iface::LegacyBlockRecordAppIdResult dx_iface::legacyBlockRecordAppIdSource(
                 ||targetRaw->parentHandle!=blockRecordTableHandle
                 ||targetModel->tType!=DRW::BLOCK_RECORD||targetModel->handle!=xdataObjectIdHandle
                 ||targetModel->parentHandle!=blockRecordTableHandle
-                ||!wholeDxfSourceRecordMatchesRaw(whole,*targetRecord,DRW::AC1018,*targetRaw))
+                ||!wholeDxfSourceRecordMatchesRaw(whole,*targetRecord,RawRecordProfile::Legacy,*targetRaw))
                 return Result::Rejected;
             std::size_t targetNameGroup=Source::NoIndex;
             for(std::size_t groupIndex=0u;groupIndex<targetRaw->groups.size();++groupIndex) {
@@ -336,7 +336,7 @@ dx_iface::LegacyBlockRecordAppIdResult dx_iface::legacyBlockRecordAppIdSource(
             if(targetNameGroup==Source::NoIndex
                 ||*targetRaw->groups[targetNameGroup].content.s!=targetModel->name)return Result::Rejected;
             WholeSourceV2::Field targetNameField{};
-            if(!wholeDxfSourceRecordMatchesRaw(whole,*targetRecord,DRW::AC1018,*targetRaw,
+            if(!wholeDxfSourceRecordMatchesRaw(whole,*targetRecord,RawRecordProfile::Legacy,*targetRaw,
                     targetNameGroup,&targetNameField)
                 ||targetNameField.code!=2
                 ||whole.value(targetNameField)!=*targetRaw->groups[targetNameGroup].content.s)
@@ -424,7 +424,7 @@ dx_iface::LegacyBlockRecordAppIdResult dx_iface::legacyBlockRecordAppIdSource(
                 ||providerNameGroup==Source::NoIndex
                 ||providerModel->name!=*providerRaw->groups[providerNameGroup].content.s
                 ||!dx_legacy_block_record_source::sameAsciiName(providerModel->name,ownerNames[i])
-                ||!wholeDxfSourceRecordMatchesRaw(whole,providerIdentity,DRW::AC1018,*providerRaw,
+                ||!wholeDxfSourceRecordMatchesRaw(whole,providerIdentity,RawRecordProfile::Legacy,*providerRaw,
                     providerNameGroup,&providerNameField)
                 ||providerNameField.code!=2
                 ||whole.value(providerNameField)!=*providerRaw->groups[providerNameGroup].content.s)

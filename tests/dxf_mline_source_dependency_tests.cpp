@@ -2,8 +2,7 @@
 #include "dx_iface.h"
 #include "support/dxf_mline_source_fixture.h"
 #include "dx_mline_dictionary_source_live.h"
-#include "dx_mline_layer_source_live.h"
-#include "dx_mline_ltype_source_live.h"
+#include "dx_table_record_source.h"
 #include "test_scratch.h"
 #include "intern/dxfwriter.h"
 #include <algorithm>
