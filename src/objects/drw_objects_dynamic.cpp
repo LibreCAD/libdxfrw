@@ -13,7 +13,6 @@
 
 #include "drw_objects_detail.h"
 
-using drw_detail::Kind;
 using drw_detail::consumeObjectHandleAlignmentPaddingWithinBounds;
 using drw_detail::consumeZeroPaddingWithinBounds;
 using drw_detail::countFitsObjectBody;
@@ -22,7 +21,6 @@ using drw_detail::dictionaryBitRangeAvailable;
 using drw_detail::isValidAssocCount;
 using drw_detail::kMaxAssocItems;
 using drw_detail::kMaxAssocValueParams;
-using drw_detail::objectBodyDataEnd;
 using drw_detail::objectBodyFitsSize;
 using drw_detail::objectCurrentBit;
 using drw_detail::objectHandleStreamEndBit;
@@ -358,653 +356,876 @@ void DRW_DynamicBlockObject::reset() {
 }
 
 namespace {
-template <typename ReadText, typename ReadConnection>
-bool decodeDynamicLookupAction(DRW_DynamicBlockObject& object, DRW::Version version,
-                               dwgBuffer* buf, dwgBuffer* sBuf,
-                               std::uint32_t objSize, std::uint32_t dynamicBodyEnd,
-                               std::uint32_t dynamicStringEnd, std::uint64_t handleEndBit,
-                               const ReadText& readActionText,
-                               const ReadConnection& readConnection) {
-    // ACadSharp's BLOCKLOOKUPACTION reader models the row-major
-    // expression grid separately from the per-column lookup metadata.
-    // The selected AC1024 sample also lands exactly on both declared
-    // object-stream ends with this layout. Keep this admission scoped
-    // to AC1024 until equivalent source-bound evidence exists for
-    // other versions.
-    const bool ac1024ColumnLayout = version == DRW::AC1024;
-    if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                               object.m_lookupRowCount)
-        || !readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                  object.m_lookupColumnCount)
-        || !isValidAssocCount(object.m_lookupRowCount)
-        || !isValidAssocCount(object.m_lookupColumnCount))
-        return false;
-    const std::uint64_t entryCount =
-        static_cast<std::uint64_t>(object.m_lookupRowCount)
-        * static_cast<std::uint64_t>(object.m_lookupColumnCount);
-    if (entryCount > static_cast<std::uint64_t>(kMaxAssocItems))
-        return false;
-    const std::int32_t inlineRecordCount = ac1024ColumnLayout
-        ? object.m_lookupColumnCount : static_cast<std::int32_t>(entryCount);
-    if (!countFitsObjectBody(
-            buf, version, dynamicBodyEnd,
-            inlineRecordCount, 8u)) {
-        if (DRW_DBGGL == DRW_dbg::Level::Debug) {
-            constexpr std::uint64_t kProbeEntryLimit = 512u;
-            constexpr std::int32_t kProbeColumnLimit = 64;
-            dwgBuffer candidateBody = buf->forkIndependent();
-            dwgBuffer candidateStrings = sBuf->forkIndependent();
-            const bool candidateEligible =
-                version > DRW::AC1018
-                && entryCount <= kProbeEntryLimit
-                && object.m_lookupColumnCount <= kProbeColumnLimit;
-            const char *candidateStage = "probe-skipped";
-            std::uint64_t candidateIndex = 0;
-            bool candidateComplete = false;
-            if (candidateEligible) {
-                const auto skipCandidateText = [&]() {
-                    const std::uint64_t before =
-                        currentObjectDwgBit(&candidateStrings);
-                    std::int32_t units = 0;
-                    std::uint64_t payloadBits = 0;
-                    if (before >= dynamicStringEnd
-                        || !readBitShortWithinBody(
-                            &candidateStrings, version,
-                            dynamicStringEnd, units)
-                        || units < 0
-                        || !dwgSafety::multiply(
-                            static_cast<std::uint64_t>(units), 16u,
-                            payloadBits)
-                        || !dictionaryBitRangeAvailable(
-                            &candidateStrings, version,
-                            dynamicStringEnd, payloadBits)
-                        || payloadBits > static_cast<std::uint64_t>(
-                            std::numeric_limits<std::int32_t>::max()))
-                        return false;
-                    return candidateStrings.moveBitPos(
-                               static_cast<std::int32_t>(payloadBits))
-                        && candidateStrings.isGood()
-                        && objectBodyFitsSize(
-                            currentObjectDwgBit(&candidateStrings),
-                            dynamicStringEnd);
-                };
-                candidateStage = "row-values";
-                bool candidateGood = true;
-                for (std::uint64_t rowValue = 0;
-                     rowValue < entryCount && candidateGood;
-                     ++rowValue) {
-                    candidateIndex = rowValue;
-                    candidateGood = skipCandidateText();
-                }
-                bool ignoredFinalFlag = false;
-                if (candidateGood) {
-                    candidateStage = "column-records";
-                    for (std::int32_t column = 0;
-                         column < object.m_lookupColumnCount && candidateGood;
-                         ++column) {
-                        candidateIndex =
-                            static_cast<std::uint64_t>(column);
-                        std::int32_t ignored = 0;
-                        bool ignoredFlag = false;
-                        candidateGood =
-                            readBitLongWithinBody(
-                                &candidateBody, version,
-                                dynamicBodyEnd, ignored)
-                            && readBitLongWithinBody(
-                                &candidateBody, version,
-                                dynamicBodyEnd, ignored)
-                            && readBitLongWithinBody(
-                                &candidateBody, version,
-                                dynamicBodyEnd, ignored)
-                            && readBitWithinBody(
-                                &candidateBody, version,
-                                dynamicBodyEnd, ignoredFlag)
-                            && skipCandidateText()
-                            && readBitWithinBody(
-                                &candidateBody, version,
-                                dynamicBodyEnd, ignoredFlag)
-                            && skipCandidateText();
-                    }
-                }
-                if (candidateGood) {
-                    candidateStage = "final-flag";
-                    candidateGood = readBitWithinBody(
-                        &candidateBody, version, dynamicBodyEnd,
-                        ignoredFinalFlag);
-                }
-                const std::uint64_t candidateDataBit =
-                    currentObjectDwgBit(&candidateBody);
-                const std::uint64_t candidateStringBit =
-                    currentObjectDwgBit(&candidateStrings);
-                candidateComplete = candidateGood
-                    && candidateBody.isGood()
-                    && candidateStrings.isGood()
-                    && candidateDataBit <= dynamicBodyEnd
-                    && candidateStringBit <= dynamicStringEnd
-                    && dynamicBodyEnd <= objSize
-                    && dynamicStringEnd <= objSize
-                    && candidateDataBit < objSize;
-            }
-            DRW_DBG("WARNING: DynamicBlock lookup-action ");
-            DRW_DBG("grid preflight rejected: rows=");
-            DRW_DBG(object.m_lookupRowCount);
-            DRW_DBG(" columns=");
-            DRW_DBG(object.m_lookupColumnCount);
-            DRW_DBG(" entries=");
-            DRW_DBG(entryCount);
-            DRW_DBG(" inlineRecords=");
-            DRW_DBG(inlineRecordCount);
-            DRW_DBG(" minimumBitsPerRecord=8 dataBit=");
-            DRW_DBG(currentObjectDwgBit(buf));
-            DRW_DBG(" dataEndBit=");
-            DRW_DBG(dynamicBodyEnd);
-            DRW_DBG(" candidate=");
-            DRW_DBG(candidateEligible ? "attempted" : "skipped");
-            DRW_DBG(" candidateStage=");
-            DRW_DBG(candidateStage);
-            DRW_DBG(" candidateIndex=");
-            DRW_DBG(candidateIndex);
-            DRW_DBG(" candidateComplete=");
-            DRW_DBG(candidateComplete);
-            DRW_DBG(" candidateDataBit=");
-            DRW_DBG(currentObjectDwgBit(&candidateBody));
-            DRW_DBG(" candidateStringBit=");
-            DRW_DBG(currentObjectDwgBit(&candidateStrings));
-            DRW_DBG(" stringEndBit=");
-            DRW_DBG(dynamicStringEnd);
-            DRW_DBG(" handleStartBit=");
-            DRW_DBG(objSize);
-            DRW_DBG(" handleEndBit=");
-            DRW_DBG(handleEndBit);
+// R2007+ detaches text from the body. Keep both limits paired with their
+// cursors, including when decoding a prefix speculatively.
+struct DynamicFields {
+    DRW::Version version;
+    dwgBuffer *body, *strings;
+    std::uint32_t bodyEnd, stringEnd;
+
+    bool fits() const {
+        return objectBodyFitsSize(currentObjectDwgBit(body), bodyEnd)
+            && objectBodyFitsSize(currentObjectDwgBit(strings), stringEnd);
+    }
+    bool valid() const {
+        return body->isGood() && strings->isGood() && fits();
+    }
+    bool rowsFit(std::int32_t count, std::uint32_t bits) const {
+        return isValidAssocCount(count)
+            && countFitsObjectBody(body, version, bodyEnd, count, bits);
+    }
+    bool namedRowsFit(std::int32_t count, std::uint32_t bits) const {
+        return rowsFit(count, bits) && (body == strings
+            || countFitsObjectBody(strings, version, stringEnd, count, 2u));
+    }
+    bool text(UTF8STRING& value) const {
+        return readVariableTextWithinBounds(body, strings, version, bodyEnd, stringEnd, value);
+    }
+    bool integer(std::int32_t& value) const {
+        return readBitLongWithinBody(body, version, bodyEnd, value);
+    }
+    bool small(std::int32_t& value) const {
+        return readBitShortWithinBody(body, version, bodyEnd, value);
+    }
+    bool small(std::int16_t& value) const {
+        std::int32_t decoded = 0;
+        if (!small(decoded))
+            return false;
+        value = static_cast<std::int16_t>(decoded);
+        return true;
+    }
+    bool bit(bool& value) const {
+        return readBitWithinBody(body, version, bodyEnd, value);
+    }
+    bool number(double& value) const {
+        return readBitDoubleWithinBody(body, version, bodyEnd, value);
+    }
+    bool point(DRW_Coord& value) const {
+        return read3BitDoubleWithinBody(body, version, bodyEnd, value);
+    }
+    bool indexes(std::int32_t count, std::vector<std::int32_t>& values) const {
+        if (!rowsFit(count, 2u) || !DRW::reserve(values, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            std::int32_t value = 0;
+            if (!integer(value))
+                return false;
+            values.push_back(value);
+        }
+        return true;
+    }
+};
+
+struct DynamicPrefix {
+    const DynamicFields& live;
+    dwgBuffer body, strings;
+    DynamicFields fields;
+
+    explicit DynamicPrefix(const DynamicFields& source)
+        : live(source), body(*live.body), strings(*live.strings),
+          fields{live.version, &body, live.body == live.strings ? &body : &strings,
+                 live.bodyEnd, live.stringEnd} {}
+    DynamicPrefix(const DynamicPrefix&) = delete;
+    DynamicPrefix& operator=(const DynamicPrefix&) = delete;
+
+    void commit() const {
+        *live.body = body;
+        if (live.body != live.strings)
+            *live.strings = strings;
+    }
+};
+
+struct DynamicBlockReader {
+    using Kind = DRW_DynamicBlockObject::Kind;
+    using Codes = std::vector<std::int32_t>;
+    using Names = std::vector<UTF8STRING>;
+    using Handles = std::vector<std::uint32_t>;
+
+    DRW_DynamicBlockObject& d;
+    DynamicFields in;
+    dwgBuffer& handles;
+    std::uint64_t handleEnd;
+    std::uint32_t objectSize;
+
+    bool handlesFit(std::uint64_t count) const {
+        std::uint64_t current = 0;
+        return objectCurrentBit(handles, current) && current <= handleEnd
+            && count <= (handleEnd - current) / 8u;
+    }
+    bool handleCountFits(std::int32_t count) const {
+        return isValidAssocCount(count) && handlesFit(static_cast<std::uint64_t>(count));
+    }
+
+    // Non-EvalExpr singleton with a BS flag and exactly one code-5 block reference.
+    bool purgePreventer() {
+        dwgBuffer body = *in.body;
+        dwgBuffer refs = handles;
+        std::int32_t flag = 0;
+        dwgHandle block;
+        if (!readBitShortWithinBody(&body, in.version, in.bodyEnd, flag)
+            || flag < 0 || flag > std::numeric_limits<std::uint16_t>::max()
+            || !readBoundedObjectHandle(refs, 0, false, block, handleEnd)
+            || block.code != 5 || !body.isGood() || !refs.isGood())
+            return false;
+        *in.body = body;
+        d.m_purgeFlag = static_cast<std::uint16_t>(flag);
+        d.m_purgeBlockHandle = block.ref;
+        d.m_bodyFullyDecoded = true;
+        return true;
+    }
+
+    bool dependencyBody() {
+        DynamicPrefix probe(in);
+        const auto& p = probe.fields;
+        std::int32_t adb = 0, dimension = 0, version = 0;
+        UTF8STRING name;
+        if (!p.small(adb) || !p.small(dimension) || !p.text(name)
+            || !p.small(version) || !p.valid())
+            return false;
+        probe.commit();
+        d.m_adbVersion = adb;
+        d.m_dimensionBaseVersion = dimension;
+        d.m_dependencyName = std::move(name);
+        d.m_classVersion = version;
+        d.m_bodyFullyDecoded = true;
+        return true;
+    }
+
+    bool evalExpr() {
+        DynamicPrefix probe(in);
+        dwgBuffer refs = handles;
+        const auto& p = probe.fields;
+        std::int32_t parent = 0, major = 0, minor = 0, selector = 0, node = 0;
+        std::uint32_t ref = 0;
+        double number = 0;
+        UTF8STRING text;
+        if (!p.integer(parent) || !p.integer(major) || !p.integer(minor)
+            || !readSBitShortWithinBody(p.body, p.version, p.bodyEnd, selector))
+            return false;
+        // Only selectors 40 and 91 currently publish a typed value.
+        std::int32_t integer = 0;
+        DRW_Coord point;
+        switch (selector) {
+        case 40:
+            if (!p.number(number))
+                return false;
+            break;
+        case 10:
+        case 11:
+            if (!read2RawDoubleWithinBody(p.body, p.version, p.bodyEnd, point))
+                return false;
+            break;
+        case 1:
+            if (!p.text(text))
+                return false;
+            break;
+        case 90:
+            if (!p.integer(integer))
+                return false;
+            break;
+        case 91:
+            if (!readObjectHandleRefTransactional(&refs, ref, handleEnd))
+                return false;
+            break;
+        case 70:
+            if (!p.small(integer))
+                return false;
+            break;
+        default:
+            break;
+        }
+        if (!p.integer(node) || !probe.body.isGood() || !probe.strings.isGood()
+            || !refs.isGood())
+            return false;
+        probe.commit();
+        handles = refs;
+        d.m_parentId = static_cast<std::uint32_t>(parent);
+        d.m_major = static_cast<std::uint32_t>(major);
+        d.m_minor = static_cast<std::uint32_t>(minor);
+        d.m_valueCode = static_cast<std::int16_t>(selector);
+        d.m_valueDouble = number;
+        d.m_hasValueDouble = selector == 40;
+        d.m_valueHandle = ref;
+        d.m_nodeId = static_cast<std::uint32_t>(node);
+        d.m_evalExprParsed = true;
+        return true;
+    }
+
+    // Only the observed AC1024 proxy has no derived payload. A span mismatch
+    // retains the prefix without qualifying the object for output.
+    void proxyNode() {
+        if (in.version != DRW::AC1024 || d.m_recordName != "ACDB_DYNAMICBLOCKPROXYNODE")
+            return;
+        d.m_bodyFullyDecoded = consumeZeroPaddingWithinBounds(in.body, in.bodyEnd, 7u)
+            && consumeZeroPaddingWithinBounds(in.strings, in.stringEnd, 7u)
+            && consumeObjectHandleAlignmentPaddingWithinBounds(&handles, handleEnd);
+        if (!d.m_bodyFullyDecoded && DRW_DBGGL == DRW_dbg::Level::Debug) {
+            DRW_DBG("WARNING: DynamicBlock EvalExprOnly body span remains open: ");
+            DRW_DBG(d.m_recordName.c_str());
+            DRW_DBG(" data=");
+            DRW_DBG(currentObjectDwgBit(in.body));
+            DRW_DBG("/");
+            DRW_DBG(in.bodyEnd);
+            DRW_DBG(" strings=");
+            DRW_DBG(currentObjectDwgBit(in.strings));
+            DRW_DBG("/");
+            DRW_DBG(in.stringEnd);
+            DRW_DBG(" handles=");
+            DRW_DBG(currentObjectDwgBit(&handles));
+            DRW_DBG("/");
+            DRW_DBG(handleEnd);
             DRW_DBG("\n");
         }
-        return false;
     }
-    if (!DRW::reserve(object.m_lookupExpressions,
-                      static_cast<int>(entryCount)))
-        return false;
-    if (ac1024ColumnLayout) {
-        for (std::uint64_t entry = 0;
-             entry < entryCount; ++entry) {
-            UTF8STRING expression;
-            if (!readActionText(expression))
-                return false;
-            object.m_lookupExpressions.push_back(std::move(expression));
-        }
-        if (!DRW::reserve(object.m_lookupConnectionCodes,
-                          object.m_lookupColumnCount)
-            || !DRW::reserve(object.m_lookupConnectionNames,
-                             object.m_lookupColumnCount)
-            || !DRW::reserve(object.m_lookupEntryFlags282,
-                             object.m_lookupColumnCount)
-            || !DRW::reserve(object.m_lookupEntryFlags281,
-                             object.m_lookupColumnCount))
-            return false;
-        for (std::int32_t column = 0;
-             column < object.m_lookupColumnCount; ++column) {
-            std::vector<std::int32_t> codes;
-            std::vector<UTF8STRING> names;
-            codes.reserve(3u);
-            names.reserve(2u);
-            for (int codeIndex = 0; codeIndex < 3; ++codeIndex) {
-                std::int32_t code = 0;
-                if (!readBitLongWithinBody(buf, version,
-                                           dynamicBodyEnd, code))
-                    return false;
-                codes.push_back(code);
-            }
-            bool flag282 = false;
-            bool flag281 = false;
-            UTF8STRING unmatchedName;
-            UTF8STRING connectionName;
-            if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                                   flag282)
-                || !readActionText(unmatchedName)
-                || !readBitWithinBody(buf, version, dynamicBodyEnd,
-                                      flag281)
-                || !readActionText(connectionName))
-                return false;
-            names.push_back(std::move(unmatchedName));
-            names.push_back(std::move(connectionName));
-            object.m_lookupConnectionCodes.push_back(std::move(codes));
-            object.m_lookupConnectionNames.push_back(std::move(names));
-            object.m_lookupEntryFlags282.push_back(flag282);
-            object.m_lookupEntryFlags281.push_back(flag281);
-        }
-        if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                               object.m_lookupFlag280)
-            || currentObjectDwgBit(buf) != dynamicBodyEnd
-            || currentObjectDwgBit(sBuf) != dynamicStringEnd)
-            return false;
-    } else {
-        if (!DRW::reserve(object.m_lookupConnectionCodes,
-                          static_cast<int>(entryCount))
-            || !DRW::reserve(object.m_lookupConnectionNames,
-                             static_cast<int>(entryCount))
-            || !DRW::reserve(object.m_lookupEntryFlags282,
-                             static_cast<int>(entryCount))
-            || !DRW::reserve(object.m_lookupEntryFlags281,
-                             static_cast<int>(entryCount)))
-            return false;
-        for (std::uint64_t entry = 0;
-             entry < entryCount; ++entry) {
-            UTF8STRING expression;
-            if (!readActionText(expression))
-                return false;
-            object.m_lookupExpressions.push_back(std::move(expression));
-            std::vector<std::int32_t> codes;
-            std::vector<UTF8STRING> names;
-            codes.reserve(3u);
-            names.reserve(3u);
-            for (int cp = 0; cp < 3; ++cp) {
-                if (!readConnection(codes, names))
-                    return false;
-            }
-            object.m_lookupConnectionCodes.push_back(std::move(codes));
-            object.m_lookupConnectionNames.push_back(std::move(names));
-            bool flag282 = false;
-            bool flag281 = false;
-            if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                                   flag282)
-                || !readBitWithinBody(buf, version, dynamicBodyEnd,
-                                      flag281))
-                return false;
-            object.m_lookupEntryFlags282.push_back(flag282);
-            object.m_lookupEntryFlags281.push_back(flag281);
-        }
-        if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                               object.m_lookupFlag280))
-            return false;
-    }
-    return true;
-}
 
-template <typename BodyFits, typename HandleEntriesFit, typename HandleCountFits,
-          typename ReadText, typename ReadHandle>
-bool decodeDynamicAction(DRW_DynamicBlockObject& object, DRW::Version version,
-                         dwgBuffer* buf, dwgBuffer* sBuf, dwgBuffer& hBuff,
-                         std::uint32_t objSize, std::uint32_t dynamicBodyEnd,
-                         std::uint32_t dynamicStringEnd, std::uint64_t handleEndBit,
-                         const BodyFits& bodyFits,
-                         const HandleEntriesFit& handleEntriesFit,
-                         const HandleCountFits& handleCountFits,
-                         const ReadText& readDynamicTextWithinBounds,
-                         const ReadHandle& readDynamicHandleTransactional) {
-    using Kind = DRW_DynamicBlockObject::Kind;
-    // Prefix-only for a plain action; the full body is decoded for the
-    // action subclasses with verified layouts below.
-    if (object.m_kind == Kind::Action)
-        return true;
-    // AcDbBlockAction: display_location 3BD, num_deps BL, dependency
-    // handles (deferred), num_actions BL, and action indexes BL[].
-    dwgBuffer actionProbe = *buf;
-    DRW_Coord displayLocation;
-    std::int32_t dependencyCount = 0;
-    std::int32_t actionCount = 0;
-    if (!read3BitDoubleWithinBody(&actionProbe, version, dynamicBodyEnd,
-                                  displayLocation)
-        || !readBitLongWithinBody(&actionProbe, version, dynamicBodyEnd,
-                                  dependencyCount)
-        || !isValidAssocCount(dependencyCount)
-        || !handleCountFits(dependencyCount)
-        || !readBitLongWithinBody(&actionProbe, version, dynamicBodyEnd,
-                                  actionCount)
-        || !isValidAssocCount(actionCount)
-        || !countFitsObjectBody(&actionProbe, version, dynamicBodyEnd,
-                                actionCount, 2u))
-        return false;
-    std::vector<std::int32_t> actionIndexes;
-    if (!DRW::reserve(actionIndexes, actionCount))
-        return false;
-    for (std::int32_t a = 0; a < actionCount; ++a) {
-        std::int32_t actionIndex = 0;
-        if (!readBitLongWithinBody(&actionProbe, version, dynamicBodyEnd,
-                                   actionIndex))
+    bool gripLocation() {
+        DynamicPrefix probe(in);
+        std::int32_t type = 0;
+        UTF8STRING expression;
+        if (!probe.fields.integer(type) || !probe.fields.text(expression))
             return false;
-        actionIndexes.push_back(actionIndex);
+        probe.commit();
+        d.m_gripType = type;
+        d.m_gripExpr = std::move(expression);
+        d.m_bodyFullyDecoded = currentObjectDwgBit(in.body) == in.bodyEnd
+            && currentObjectDwgBit(in.strings) == in.stringEnd;
+        return true;
     }
-    *buf = actionProbe;
-    object.m_displayLocation = displayLocation;
-    object.m_dependencyCount = dependencyCount;
-    object.m_actionCount = actionCount;
-    object.m_actionIndexes = std::move(actionIndexes);
-    const auto readActionText = [&object, buf, sBuf, version,
-                                 dynamicBodyEnd, dynamicStringEnd,
-                                 &readDynamicTextWithinBounds](
-                                     UTF8STRING& value) {
-        dwgBuffer *textBuffer =
-            version > DRW::AC1018 ? sBuf : buf;
-        const bool parsed = readDynamicTextWithinBounds(
-            buf, textBuffer, value);
-        if (!parsed && object.m_kind == Kind::LookupAction
-            && DRW_DBGGL == DRW_dbg::Level::Debug) {
+
+    bool element() {
+        DynamicPrefix probe(in);
+        const auto& p = probe.fields;
+        UTF8STRING name;
+        std::int32_t major = 0, minor = 0, eed = 0;
+        if (!p.text(name) || !p.integer(major) || !p.integer(minor) || !p.integer(eed)
+            || !probe.body.isGood() || !probe.strings.isGood() || !in.fits())
+            return false;
+        probe.commit();
+        d.m_elementName = std::move(name);
+        d.m_elementMajor = static_cast<std::uint32_t>(major);
+        d.m_elementMinor = static_cast<std::uint32_t>(minor);
+        d.m_eed1071 = eed;
+        d.m_elementParsed = true;
+        return true;
+    }
+
+    bool grip() {
+        dwgBuffer body = *in.body;
+        auto p = in;
+        p.body = &body;
+        const bool flip = d.m_recordName == "BLOCKFLIPGRIP";
+        const bool oriented = flip || d.m_recordName == "BLOCKLINEARGRIP"
+            || d.m_recordName == "BLOCKALIGNMENTGRIP";
+        if (!p.integer(d.m_gripValue91) || !p.integer(d.m_gripValue92)
+            || !p.point(d.m_gripLocation) || !p.bit(d.m_gripValue280)
+            || !p.integer(d.m_gripValue93) || (flip && !p.integer(d.m_gripCombinedState))
+            || (oriented && !p.point(d.m_gripOrientation)))
+            return false;
+        *in.body = body;
+        d.m_gripHasOrientation = oriented;
+        d.m_bodyFullyDecoded = in.valid() && handles.isGood();
+        return true;
+    }
+
+    bool lookupText(UTF8STRING& text) const {
+        const bool parsed = in.text(text);
+        if (!parsed && DRW_DBGGL == DRW_dbg::Level::Debug) {
             DRW_DBG("WARNING: DynamicBlock lookup-action text read ");
             DRW_DBG("failed: dataBit=");
-            DRW_DBG(buf != nullptr ? currentObjectDwgBit(buf) : 0u);
+            DRW_DBG(currentObjectDwgBit(in.body));
             DRW_DBG(" stringBit=");
-            DRW_DBG(textBuffer != nullptr
-                        ? currentObjectDwgBit(textBuffer)
-                        : 0u);
+            DRW_DBG(currentObjectDwgBit(in.strings));
             DRW_DBG(" dataEndBit=");
-            DRW_DBG(dynamicBodyEnd);
+            DRW_DBG(in.bodyEnd);
             DRW_DBG(" stringEndBit=");
-            DRW_DBG(dynamicStringEnd);
+            DRW_DBG(in.stringEnd);
             DRW_DBG(" bodyGood=");
-            DRW_DBG(buf != nullptr && buf->isGood());
+            DRW_DBG(in.body->isGood());
             DRW_DBG(" stringGood=");
-            DRW_DBG(textBuffer != nullptr && textBuffer->isGood());
+            DRW_DBG(in.strings->isGood());
             DRW_DBG("\n");
         }
         return parsed;
-    };
-    auto readConnection = [buf, version, dynamicBodyEnd,
-                           &readActionText](
-                              std::vector<std::int32_t>& codes,
-                              std::vector<UTF8STRING>& names) {
-        std::int32_t code = 0;
-        UTF8STRING name;
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd, code)
-            || !readActionText(name))
-            return false;
-        codes.push_back(code); // BL code
-        names.push_back(std::move(name)); // T name
-        return true;
-    };
-    if (object.m_kind == Kind::FlipAction) {
-        // AcDbBlockFlipAction: four code/name connection points.
-        for (int cp = 0; cp < 4; ++cp) {
-            if (!readConnection(object.m_connectionCodes, object.m_connectionNames))
-                return false;
-        }
-    } else if (object.m_kind == Kind::RotateAction) {
-        // AcDbBlockActionWithBasePt followed by the rotation connection.
-        if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                      object.m_rotateActionOffset))
-            return false;
-        for (int cp = 0; cp < 2; ++cp) {
-            if (!readConnection(object.m_rotateBaseConnectionCodes,
-                                object.m_rotateBaseConnectionNames))
-                return false;
-        }
-        if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                               object.m_rotateActionDependent)
-            || !read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                         object.m_rotateActionBasePoint)
-            || !readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                      object.m_rotateConnectionCode)
-            || !readActionText(object.m_rotateConnectionName))
-            return false;
-    } else if (object.m_kind == Kind::ArrayAction) {
-        for (int cp = 0; cp < 4; ++cp) {
-            if (!readConnection(object.m_connectionCodes, object.m_connectionNames))
-                return false;
-        }
-        if (!readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                     object.m_arrayColumnOffset)
-            || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                        object.m_arrayRowOffset))
-            return false;
-    } else if (object.m_kind == Kind::LookupAction) {
-        if (!decodeDynamicLookupAction(object, version, buf, sBuf, objSize,
-                                       dynamicBodyEnd, dynamicStringEnd, handleEndBit,
-                                       readActionText, readConnection))
-            return false;
-    } else if (object.m_kind == Kind::PolarStretchAction) {
-        for (int cp = 0; cp < 6; ++cp) {
-            if (!readConnection(object.m_connectionCodes, object.m_connectionNames))
-                return false;
-        }
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   object.m_polarStretchPointCount)
-            || !isValidAssocCount(object.m_polarStretchPointCount)
-            || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                    object.m_polarStretchPointCount, 128u))
-            return false;
-        if (!DRW::reserve(object.m_polarStretchPoints,
-                          object.m_polarStretchPointCount))
-            return false;
-        for (std::int32_t i = 0; i < object.m_polarStretchPointCount; ++i) {
-            DRW_Coord point;
-            if (!read2RawDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                          point))
-                return false;
-            object.m_polarStretchPoints.push_back(point);
-        }
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   object.m_polarStretchHandleCount)
-            || !isValidAssocCount(object.m_polarStretchHandleCount)
-            || !handleEntriesFit(
-                   static_cast<std::uint64_t>(object.m_dependencyCount)
-                   + static_cast<std::uint64_t>(object.m_polarStretchHandleCount)))
-            return false;
-        object.m_polarStretchHandles.clear();
-        if (!DRW::reserve(object.m_polarStretchHandles,
-                          object.m_polarStretchHandleCount)
-            || !DRW::reserve(object.m_polarStretchHandleShorts,
-                             object.m_polarStretchHandleCount))
-            return false;
-        for (std::int32_t i = 0; i < object.m_polarStretchHandleCount; ++i)
-            object.m_polarStretchHandles.push_back(0);
-        for (std::int32_t i = 0; i < object.m_polarStretchHandleCount; ++i) {
-            std::int32_t handleShort = 0;
-            if (!readBitShortWithinBody(buf, version, dynamicBodyEnd,
-                                        handleShort))
-                return false;
-            object.m_polarStretchHandleShorts.push_back(
-                static_cast<std::int16_t>(handleShort));
-        }
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   object.m_polarStretchCodeCount)
-            || !isValidAssocCount(object.m_polarStretchCodeCount)
-            || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                    object.m_polarStretchCodeCount, 2u))
-            return false;
-        if (!DRW::reserve(object.m_polarStretchCodes,
-                          object.m_polarStretchCodeCount))
-            return false;
-        for (std::int32_t i = 0; i < object.m_polarStretchCodeCount; ++i) {
-            std::int32_t code = 0;
-            if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                       code))
-                return false;
-            object.m_polarStretchCodes.push_back(code);
-        }
-    } else if (object.m_kind == Kind::ScaleAction) {
-        if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                      object.m_scaleOffset))              // 3BD offset
-            return false;
-        for (int cp = 0; cp < 2; ++cp) {
-            if (!readConnection(object.m_baseConnectionCodes,
-                                object.m_baseConnectionNames))
-                return false;
-        }
-        if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                               object.m_scaleDependent)                 // B dependent
-            || !read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                         object.m_scaleBasePoint))       // 3BD base point
-            return false;
-        for (int cp = 0; cp < 3; ++cp) {
-            if (!readConnection(object.m_scaleConnectionCodes,
-                                object.m_scaleConnectionNames))
-                return false;
-        }
-    } else if (object.m_kind == Kind::StretchAction) {
-        for (int cp = 0; cp < 2; ++cp) {
-            if (!readConnection(object.m_connectionCodes, object.m_connectionNames))
-                return false;
-        }
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   object.m_stretchPointCount)              // BL points
-            || !isValidAssocCount(object.m_stretchPointCount)
-            || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                    object.m_stretchPointCount, 128u))
-            return false;
-        if (!DRW::reserve(object.m_stretchPoints, object.m_stretchPointCount))
-            return false;
-        for (std::int32_t i = 0; i < object.m_stretchPointCount; ++i) {
-            DRW_Coord point;
-            if (!read2RawDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                          point))
-                return false;
-            object.m_stretchPoints.push_back(point);                 // 2RD point
-        }
+    }
 
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   object.m_handleReferenceCount)           // BL refs
-            || !isValidAssocCount(object.m_handleReferenceCount)
-            || !countFitsObjectBody(
-                   buf, version, dynamicBodyEnd,
-                   object.m_handleReferenceCount,
-                   version <= DRW::AC1018 ? 10u : 2u))
+    bool connections(std::int32_t count, Codes& codes, Names& names) const {
+        for (std::int32_t i = 0; i < count; ++i) {
+            std::int32_t code = 0;
+            UTF8STRING name;
+            if (!in.integer(code)
+                || !(d.m_kind == Kind::LookupAction ? lookupText(name) : in.text(name)))
+                return false;
+            codes.push_back(code);
+            names.push_back(std::move(name));
+        }
+        return true;
+    }
+
+    bool skipLookupText(dwgBuffer& strings) const {
+        std::int32_t units = 0;
+        std::uint64_t bits = 0;
+        return currentObjectDwgBit(&strings) < in.stringEnd
+            && readBitShortWithinBody(&strings, in.version, in.stringEnd, units)
+            && units >= 0 && dwgSafety::multiply(static_cast<std::uint64_t>(units), 16u, bits)
+            && dictionaryBitRangeAvailable(&strings, in.version, in.stringEnd, bits)
+            && bits <= static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max())
+            && strings.moveBitPos(static_cast<std::int32_t>(bits)) && strings.isGood()
+            && objectBodyFitsSize(currentObjectDwgBit(&strings), in.stringEnd);
+    }
+
+    // On a rejected grid, diagnose the column layout with isolated cursors.
+    // A successful diagnostic never changes which records are admitted.
+    void traceLookupGrid(std::uint64_t entries, std::int32_t records) const {
+        dwgBuffer body = in.body->forkIndependent();
+        dwgBuffer strings = in.strings->forkIndependent();
+        const DynamicFields probe{in.version, &body, &strings, in.bodyEnd, in.stringEnd};
+        const bool eligible = in.version > DRW::AC1018 && entries <= 512u
+            && d.m_lookupColumnCount <= 64;
+        const char *stage = "probe-skipped";
+        std::uint64_t index = 0;
+        bool complete = false;
+        if (eligible) {
+            stage = "row-values";
+            bool good = true;
+            for (std::uint64_t row = 0; row < entries && good; ++row) {
+                index = row;
+                good = skipLookupText(strings);
+            }
+            if (good) {
+                stage = "column-records";
+                for (std::int32_t col = 0; col < d.m_lookupColumnCount && good; ++col) {
+                    index = static_cast<std::uint64_t>(col);
+                    std::int32_t ignored = 0;
+                    bool flag = false;
+                    good = probe.integer(ignored) && probe.integer(ignored)
+                        && probe.integer(ignored) && probe.bit(flag) && skipLookupText(strings)
+                        && probe.bit(flag) && skipLookupText(strings);
+                }
+            }
+            if (good) {
+                stage = "final-flag";
+                bool flag = false;
+                good = probe.bit(flag);
+            }
+            complete = good && body.isGood() && strings.isGood()
+                && currentObjectDwgBit(&body) <= in.bodyEnd
+                && currentObjectDwgBit(&strings) <= in.stringEnd
+                && in.bodyEnd <= objectSize && in.stringEnd <= objectSize
+                && currentObjectDwgBit(&body) < objectSize;
+        }
+        DRW_DBG("WARNING: DynamicBlock lookup-action ");
+        DRW_DBG("grid preflight rejected: rows=");
+        DRW_DBG(d.m_lookupRowCount);
+        DRW_DBG(" columns=");
+        DRW_DBG(d.m_lookupColumnCount);
+        DRW_DBG(" entries=");
+        DRW_DBG(entries);
+        DRW_DBG(" inlineRecords=");
+        DRW_DBG(records);
+        DRW_DBG(" minimumBitsPerRecord=8 dataBit=");
+        DRW_DBG(currentObjectDwgBit(in.body));
+        DRW_DBG(" dataEndBit=");
+        DRW_DBG(in.bodyEnd);
+        DRW_DBG(" candidate=");
+        DRW_DBG(eligible ? "attempted" : "skipped");
+        DRW_DBG(" candidateStage=");
+        DRW_DBG(stage);
+        DRW_DBG(" candidateIndex=");
+        DRW_DBG(index);
+        DRW_DBG(" candidateComplete=");
+        DRW_DBG(complete);
+        DRW_DBG(" candidateDataBit=");
+        DRW_DBG(currentObjectDwgBit(&body));
+        DRW_DBG(" candidateStringBit=");
+        DRW_DBG(currentObjectDwgBit(&strings));
+        DRW_DBG(" stringEndBit=");
+        DRW_DBG(in.stringEnd);
+        DRW_DBG(" handleStartBit=");
+        DRW_DBG(objectSize);
+        DRW_DBG(" handleEndBit=");
+        DRW_DBG(handleEnd);
+        DRW_DBG("\n");
+    }
+
+    bool lookupExpression() {
+        UTF8STRING expression;
+        if (!lookupText(expression))
             return false;
-        if (version > DRW::AC1018
-            && !handleEntriesFit(
-                   static_cast<std::uint64_t>(object.m_dependencyCount)
-                   + static_cast<std::uint64_t>(object.m_handleReferenceCount)))
+        d.m_lookupExpressions.push_back(std::move(expression));
+        return true;
+    }
+
+    bool lookupRecord(bool byColumn) {
+        if (!byColumn && !lookupExpression())
             return false;
-        if (!DRW::reserve(object.m_handleReferenceHandles,
-                          object.m_handleReferenceCount)
-            || !DRW::reserve(object.m_handleReferenceIndexCounts,
-                             object.m_handleReferenceCount)
-            || !DRW::reserve(object.m_handleReferenceIndexes,
-                             object.m_handleReferenceCount))
+        Codes codes;
+        Names names;
+        codes.reserve(3u);
+        names.reserve(byColumn ? 2u : 3u);
+        bool flag282 = false, flag281 = false;
+        if (byColumn) {
+            for (int i = 0; i < 3; ++i) {
+                std::int32_t code = 0;
+                if (!in.integer(code))
+                    return false;
+                codes.push_back(code);
+            }
+            UTF8STRING unmatched, connection;
+            if (!in.bit(flag282) || !lookupText(unmatched)
+                || !in.bit(flag281) || !lookupText(connection))
+                return false;
+            names.push_back(std::move(unmatched));
+            names.push_back(std::move(connection));
+        } else if (!connections(3, codes, names)) {
             return false;
-        for (std::int32_t i = 0;
-             i < object.m_handleReferenceCount && buf->isGood(); ++i) {
+        }
+        d.m_lookupConnectionCodes.push_back(std::move(codes));
+        d.m_lookupConnectionNames.push_back(std::move(names));
+        if (!byColumn && (!in.bit(flag282) || !in.bit(flag281)))
+            return false;
+        d.m_lookupEntryFlags282.push_back(flag282);
+        d.m_lookupEntryFlags281.push_back(flag281);
+        return true;
+    }
+
+    bool lookupAction() {
+        if (!in.integer(d.m_lookupRowCount) || !in.integer(d.m_lookupColumnCount)
+            || !isValidAssocCount(d.m_lookupRowCount) || !isValidAssocCount(d.m_lookupColumnCount))
+            return false;
+        const auto entries = static_cast<std::uint64_t>(d.m_lookupRowCount)
+            * static_cast<std::uint64_t>(d.m_lookupColumnCount);
+        if (entries > static_cast<std::uint64_t>(kMaxAssocItems))
+            return false;
+        // Only the pinned AC1024 sample confirms ACadSharp's separate
+        // row-major expression grid followed by per-column metadata.
+        const bool byColumn = in.version == DRW::AC1024;
+        const auto records = byColumn ? d.m_lookupColumnCount : static_cast<std::int32_t>(entries);
+        if (!countFitsObjectBody(in.body, in.version, in.bodyEnd, records, 8u)) {
+            if (DRW_DBGGL == DRW_dbg::Level::Debug)
+                traceLookupGrid(entries, records);
+            return false;
+        }
+        if (!DRW::reserve(d.m_lookupExpressions, static_cast<int>(entries)))
+            return false;
+        if (byColumn) {
+            for (std::uint64_t i = 0; i < entries; ++i) {
+                if (!lookupExpression())
+                    return false;
+            }
+        }
+        if (!DRW::reserve(d.m_lookupConnectionCodes, records)
+            || !DRW::reserve(d.m_lookupConnectionNames, records)
+            || !DRW::reserve(d.m_lookupEntryFlags282, records)
+            || !DRW::reserve(d.m_lookupEntryFlags281, records))
+            return false;
+        for (std::int32_t i = 0; i < records; ++i) {
+            if (!lookupRecord(byColumn))
+                return false;
+        }
+        return in.bit(d.m_lookupFlag280) && (!byColumn
+            || (currentObjectDwgBit(in.body) == in.bodyEnd
+                && currentObjectDwgBit(in.strings) == in.stringEnd));
+    }
+
+    bool actionPrefix() {
+        dwgBuffer body = *in.body;
+        auto p = in;
+        p.body = &body;
+        DRW_Coord location;
+        std::int32_t deps = 0, count = 0;
+        Codes indexes;
+        if (!p.point(location) || !p.integer(deps) || !handleCountFits(deps)
+            || !p.integer(count) || !p.indexes(count, indexes))
+            return false;
+        *in.body = body;
+        d.m_displayLocation = location;
+        d.m_dependencyCount = deps;
+        d.m_actionCount = count;
+        d.m_actionIndexes = std::move(indexes);
+        return true;
+    }
+
+    bool stretchPoints(std::int32_t& count, std::vector<DRW_Coord>& points) const {
+        if (!in.integer(count) || !in.rowsFit(count, 128u) || !DRW::reserve(points, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            DRW_Coord point;
+            if (!read2RawDoubleWithinBody(in.body, in.version, in.bodyEnd, point))
+                return false;
+            points.push_back(point);
+        }
+        return true;
+    }
+
+    bool polarStretch() {
+        auto& count = d.m_polarStretchHandleCount;
+        if (!stretchPoints(d.m_polarStretchPointCount, d.m_polarStretchPoints)
+            || !in.integer(count) || !isValidAssocCount(count)
+            || !handlesFit(static_cast<std::uint64_t>(d.m_dependencyCount)
+                           + static_cast<std::uint64_t>(count)))
+            return false;
+        d.m_polarStretchHandles.clear();
+        if (!DRW::reserve(d.m_polarStretchHandles, count)
+            || !DRW::reserve(d.m_polarStretchHandleShorts, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            d.m_polarStretchHandles.push_back(0);
+            std::int16_t value = 0;
+            if (!in.small(value))
+                return false;
+            d.m_polarStretchHandleShorts.push_back(value);
+        }
+        return in.integer(d.m_polarStretchCodeCount)
+            && in.indexes(d.m_polarStretchCodeCount, d.m_polarStretchCodes);
+    }
+
+    // Both reference forms end with a BS count and its BL indexes. Only
+    // R2007+ defers the leading handle to the end of the object.
+    template<class References, class ReadRef>
+    bool stretchReferences(std::int32_t count, References& refs, Codes& counts,
+                           std::vector<Codes>& rows, ReadRef readRef) const {
+        if (!DRW::reserve(refs, count) || !DRW::reserve(counts, count)
+            || !DRW::reserve(rows, count))
+            return false;
+        for (std::int32_t i = 0; i < count && in.body->isGood(); ++i) {
+            typename References::value_type ref = 0;
+            std::int32_t size = 0;
+            Codes indexes;
+            if (!readRef(ref) || !in.small(size) || !in.indexes(size, indexes))
+                return false;
+            refs.push_back(ref);
+            counts.push_back(size);
+            rows.push_back(std::move(indexes));
+        }
+        return true;
+    }
+
+    bool stretch() {
+        const bool deferred = in.version > DRW::AC1018;
+        auto& handlesCount = d.m_handleReferenceCount;
+        auto& codesCount = d.m_codeReferenceCount;
+        return stretchPoints(d.m_stretchPointCount, d.m_stretchPoints)
+            && in.integer(handlesCount) && in.rowsFit(handlesCount, deferred ? 2u : 10u)
+            && (!deferred || handlesFit(static_cast<std::uint64_t>(d.m_dependencyCount)
+                                        + static_cast<std::uint64_t>(handlesCount)))
+            && stretchReferences(handlesCount, d.m_handleReferenceHandles,
+                                 d.m_handleReferenceIndexCounts, d.m_handleReferenceIndexes,
+                                 [this, deferred](std::uint32_t& ref) {
+                                     return deferred || readObjectHandleRefTransactional(
+                                         in.body, ref, in.bodyEnd);
+                                 })
+            && in.integer(codesCount) && in.rowsFit(codesCount, 4u)
+            && stretchReferences(codesCount, d.m_codeReferenceCodes,
+                                 d.m_codeReferenceIndexCounts, d.m_codeReferenceIndexes,
+                                 [this](std::int32_t& code) { return in.integer(code); });
+    }
+
+    bool actionOffsets() {
+        if (!in.number(d.m_actionOffsetX) || !in.number(d.m_actionOffsetY))
+            return false;
+        // MOVE and STRETCH may omit the final angle.
+        d.m_angleOffset = 0.0;
+        dwgBuffer probe = in.body->forkIndependent();
+        double angle = 0;
+        if (readBitDoubleWithinBody(&probe, in.version, in.bodyEnd, angle)) {
+            *in.body = probe;
+            d.m_angleOffset = angle;
+        }
+        return true;
+    }
+
+    bool actionBody() {
+        switch (d.m_kind) {
+        case Kind::FlipAction:
+            return connections(4, d.m_connectionCodes, d.m_connectionNames);
+        case Kind::ArrayAction:
+            return connections(4, d.m_connectionCodes, d.m_connectionNames)
+                && in.number(d.m_arrayColumnOffset) && in.number(d.m_arrayRowOffset);
+        case Kind::RotateAction:
+            return in.point(d.m_rotateActionOffset)
+                && connections(2, d.m_rotateBaseConnectionCodes, d.m_rotateBaseConnectionNames)
+                && in.bit(d.m_rotateActionDependent) && in.point(d.m_rotateActionBasePoint)
+                && in.integer(d.m_rotateConnectionCode) && in.text(d.m_rotateConnectionName);
+        case Kind::ScaleAction:
+            return in.point(d.m_scaleOffset)
+                && connections(2, d.m_baseConnectionCodes, d.m_baseConnectionNames)
+                && in.bit(d.m_scaleDependent) && in.point(d.m_scaleBasePoint)
+                && connections(3, d.m_scaleConnectionCodes, d.m_scaleConnectionNames);
+        case Kind::LookupAction:
+            return lookupAction();
+        case Kind::PolarStretchAction:
+            return connections(6, d.m_connectionCodes, d.m_connectionNames) && polarStretch();
+        case Kind::StretchAction:
+        case Kind::MoveAction:
+            return connections(2, d.m_connectionCodes, d.m_connectionNames)
+                && (d.m_kind == Kind::MoveAction || stretch()) && actionOffsets();
+        default:
+            return false;
+        }
+    }
+
+    bool action() {
+        if (!actionPrefix() || !actionBody())
+            return false;
+        d.m_bodyFullyDecoded = in.valid();
+        if (!d.m_bodyFullyDecoded)
+            return true;
+        dwgBuffer probe = handles;
+        Handles dependencies;
+        if (!DRW::reserve(dependencies, d.m_dependencyCount))
+            return false;
+        for (std::int32_t i = 0; i < d.m_dependencyCount; ++i) {
             std::uint32_t ref = 0;
-            if (version <= DRW::AC1018)
-                if (!readObjectHandleRefTransactional(buf, ref,
-                                                      dynamicBodyEnd))
-                    return false;                            // inline legacy
-            std::int32_t indexCount = 0;
-            if (!readBitShortWithinBody(buf, version, dynamicBodyEnd,
-                                        indexCount)
-                || !isValidAssocCount(indexCount)
-                || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                        indexCount, 2u))
+            if (!readObjectHandleRefTransactional(&probe, ref, handleEnd))
                 return false;
-            std::vector<std::int32_t> indexes;
-            if (!DRW::reserve(indexes, indexCount))
-                return false;
-            for (std::int32_t j = 0; j < indexCount; ++j) {
-                std::int32_t index = 0;
-                if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                           index))
+            dependencies.push_back(ref);
+        }
+        Handles stretchRefs = d.m_handleReferenceHandles;
+        if (d.m_kind == Kind::StretchAction && in.version > DRW::AC1018) {
+            for (auto& ref : stretchRefs)
+                if (!readObjectHandleRefTransactional(&probe, ref, handleEnd))
                     return false;
-                indexes.push_back(index);
-            }
-            object.m_handleReferenceHandles.push_back(ref);
-            object.m_handleReferenceIndexCounts.push_back(indexCount);
-            object.m_handleReferenceIndexes.push_back(std::move(indexes));
         }
-
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   object.m_codeReferenceCount)             // BL codes
-            || !isValidAssocCount(object.m_codeReferenceCount)
-            || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                    object.m_codeReferenceCount, 4u))
-            return false;
-        if (!DRW::reserve(object.m_codeReferenceCodes, object.m_codeReferenceCount)
-            || !DRW::reserve(object.m_codeReferenceIndexCounts,
-                             object.m_codeReferenceCount)
-            || !DRW::reserve(object.m_codeReferenceIndexes,
-                             object.m_codeReferenceCount))
-            return false;
-        for (std::int32_t i = 0;
-             i < object.m_codeReferenceCount && buf->isGood(); ++i) {
-            std::int32_t code = 0;
-            std::int32_t indexCount = 0;
-            if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                       code)
-                || !readBitShortWithinBody(buf, version, dynamicBodyEnd,
-                                           indexCount)
-                || !isValidAssocCount(indexCount)
-                || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                        indexCount, 2u))
-                return false;
-            std::vector<std::int32_t> indexes;
-            if (!DRW::reserve(indexes, indexCount))
-                return false;
-            for (std::int32_t j = 0; j < indexCount; ++j) {
-                std::int32_t index = 0;
-                if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                           index))
+        Handles polarRefs = d.m_polarStretchHandles;
+        if (d.m_kind == Kind::PolarStretchAction) {
+            for (auto& ref : polarRefs)
+                if (!readObjectHandleRefTransactional(&probe, ref, handleEnd))
                     return false;
-                indexes.push_back(index);
-            }
-            object.m_codeReferenceCodes.push_back(code);
-            object.m_codeReferenceIndexCounts.push_back(indexCount);
-            object.m_codeReferenceIndexes.push_back(std::move(indexes));
         }
-        if (!readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                     object.m_actionOffsetX)              // BD (140)
-            || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                        object.m_actionOffsetY))           // BD (141)
-            return false;
-        object.m_angleOffset = 0.0;
-        dwgBuffer angleProbe = buf->forkIndependent();
-        double angleOffset = 0.0;
-        if (readBitDoubleWithinBody(&angleProbe, version, dynamicBodyEnd,
-                                    angleOffset)) {
-            *buf = angleProbe;
-            object.m_angleOffset = angleOffset;
-        }
-    } else {
-        // AcDbBlockMoveAction: 2 connection points and three BD offsets.
-        for (int cp = 0; cp < 2; ++cp) {
-            if (!readConnection(object.m_connectionCodes, object.m_connectionNames))
-                return false;
-        }
-        if (!readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                     object.m_actionOffsetX)                // BD (140)
-            || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                        object.m_actionOffsetY))             // BD (141)
-            return false;
-        object.m_angleOffset = 0.0;
-        dwgBuffer angleProbe = buf->forkIndependent();
-        double angleOffset = 0.0;
-        if (readBitDoubleWithinBody(&angleProbe, version, dynamicBodyEnd,
-                                    angleOffset)) {
-            *buf = angleProbe;
-            object.m_angleOffset = angleOffset;
-        }
-    }
-    object.m_bodyFullyDecoded = buf->isGood() && sBuf->isGood() && bodyFits();
-    if (!object.m_bodyFullyDecoded)
+        handles = probe;
+        d.m_dependencyHandles = std::move(dependencies);
+        d.m_handleReferenceHandles = std::move(stretchRefs);
+        d.m_polarStretchHandles = std::move(polarRefs);
         return true;
-    dwgBuffer actionHandleProbe = hBuff;
-    std::vector<std::uint32_t> dependencyHandles;
-    if (!DRW::reserve(dependencyHandles, object.m_dependencyCount))
-        return false;
-    for (std::int32_t i = 0; i < object.m_dependencyCount; ++i) {
-        std::uint32_t ref = 0;
-        if (!readDynamicHandleTransactional(&actionHandleProbe, ref))
+    }
+
+    bool propertyRows(std::int32_t count, Codes& codes, Names& names) const {
+        if (!in.namedRowsFit(count, in.body == in.strings ? 4u : 2u))
             return false;
-        dependencyHandles.push_back(ref);
+        codes.clear();
+        names.clear();
+        return DRW::reserve(codes, count) && DRW::reserve(names, count)
+            && connections(count, codes, names);
     }
-    std::vector<std::uint32_t> handleReferenceHandles =
-        object.m_handleReferenceHandles;
-    if (object.m_kind == Kind::StretchAction && version > DRW::AC1018) {
-        for (std::size_t i = 0; i < handleReferenceHandles.size(); ++i) {
-            if (!readDynamicHandleTransactional(
-                    &actionHandleProbe, handleReferenceHandles[i]))
+
+    bool propertyInfo(std::int32_t& count, Codes& codes, Names& names) const {
+        return in.integer(count) && propertyRows(count, codes, names)
+            && in.body->isGood() && in.strings->isGood();
+    }
+
+    bool deferredHandles(std::int32_t count, Handles& refs) {
+        if (!handleCountFits(count) || !DRW::reserve(refs, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            const auto ref = readObjectHandleRef(&handles, handleEnd);
+            if (!handles.isGood())
+                return false;
+            refs.push_back(ref);
+        }
+        return true;
+    }
+
+    bool visibility() {
+        if (!in.bit(d.m_isInitialized) || !in.text(d.m_visibilityName)
+            || !in.text(d.m_visibilityDescription) || !in.bit(d.m_unknownBool)
+            || !in.integer(d.m_blockCount) || !handleCountFits(d.m_blockCount)
+            || !in.integer(d.m_stateCount) || !in.namedRowsFit(d.m_stateCount, 4u))
+            return false;
+        d.m_stateNames.clear();
+        Codes blocks, parameters;
+        if (!DRW::reserve(d.m_stateNames, d.m_stateCount)
+            || !DRW::reserve(blocks, d.m_stateCount)
+            || !DRW::reserve(parameters, d.m_stateCount))
+            return false;
+        for (std::int32_t i = 0; i < d.m_stateCount && in.body->isGood(); ++i) {
+            UTF8STRING name;
+            if (!in.text(name))
+                return false;
+            d.m_stateNames.push_back(std::move(name));
+            std::int32_t blockCount = 0, paramCount = 0;
+            if (!in.integer(blockCount) || !in.integer(paramCount)
+                || !isValidAssocCount(blockCount) || !isValidAssocCount(paramCount))
+                return false;
+            blocks.push_back(blockCount);
+            parameters.push_back(paramCount);
+        }
+        d.m_bodyFullyDecoded = in.valid();
+        if (!d.m_bodyFullyDecoded)
+            return false;
+
+        // The handle stream starts with the global block list and then
+        // interleaves the block and parameter lists for each state.
+        Handles refs;
+        std::vector<Handles> stateBlocks, stateParameters;
+        if (!deferredHandles(d.m_blockCount, refs)
+            || !DRW::resize(stateBlocks, d.m_stateCount)
+            || !DRW::resize(stateParameters, d.m_stateCount))
+            return false;
+        for (std::size_t i = 0; i < blocks.size(); ++i) {
+            if (!deferredHandles(blocks[i], stateBlocks[i])
+                || !deferredHandles(parameters[i], stateParameters[i]))
                 return false;
         }
+        d.m_blockHandles = std::move(refs);
+        d.m_stateBlockHandles = std::move(stateBlocks);
+        d.m_stateParameterHandles = std::move(stateParameters);
+        return true;
     }
-    std::vector<std::uint32_t> polarStretchHandles = object.m_polarStretchHandles;
-    if (object.m_kind == Kind::PolarStretchAction) {
-        for (std::size_t i = 0; i < polarStretchHandles.size(); ++i) {
-            if (!readDynamicHandleTransactional(
-                    &actionHandleProbe, polarStretchHandles[i]))
+
+    bool onePoint() {
+        if (!in.point(d.m_defPoint))
+            return false;
+        if (d.m_kind == Kind::BasePointParameter || d.m_kind == Kind::LookupParameter) {
+            // These variants replace both property rows with two short values.
+            if (!in.small(d.m_parameterValue170) || !in.small(d.m_parameterValue171)
+                || !in.integer(d.m_parameterValue93))
+                return false;
+            if (d.m_kind == Kind::BasePointParameter)
+                return in.point(d.m_point) && in.point(d.m_basePoint);
+            return in.integer(d.m_lookupIndex) && in.text(d.m_lookupName)
+                && in.text(d.m_lookupDescription) && in.text(d.m_lookupUnknownText);
+        }
+        if (!propertyInfo(d.m_propertyInfo1Count, d.m_propertyInfo1Codes, d.m_propertyInfo1Names)
+            || !propertyInfo(d.m_propertyInfo2Count, d.m_propertyInfo2Codes, d.m_propertyInfo2Names)
+            || !in.integer(d.m_propertyInfoCount) || !isValidAssocCount(d.m_propertyInfoCount))
+            return false;
+        if (d.m_kind == Kind::VisibilityParameter)
+            return visibility();
+        return in.text(d.m_positionName) && in.text(d.m_positionDescription)
+            && in.point(d.m_labelPoint);
+    }
+
+    bool twoPointPrefix() {
+        if (!in.point(d.m_firstPoint) || !in.point(d.m_secondPoint))
+            return false;
+        for (std::size_t i = 0; i < d.m_twoPointPropertyCodes.size(); ++i) {
+            std::int32_t count = 0;
+            if (!in.small(count)
+                || !propertyRows(count, d.m_twoPointPropertyCodes[i], d.m_twoPointPropertyNames[i]))
                 return false;
         }
+        for (auto& state : d.m_propertyStates) {
+            if (!in.integer(state))
+                return false;
+        }
+        return in.small(d.m_parameterBaseLocation);
     }
-    hBuff = actionHandleProbe;
-    object.m_dependencyHandles = std::move(dependencyHandles);
-    object.m_handleReferenceHandles = std::move(handleReferenceHandles);
-    object.m_polarStretchHandles = std::move(polarStretchHandles);
-    return true;
-}
+
+    bool valueSet(std::int32_t& flags, double& minimum, double& maximum, double& increment,
+                  std::uint16_t& declaredCount, std::vector<double>& values) const {
+        std::int32_t count = 0;
+        std::vector<double> decoded;
+        if (!in.integer(flags) || !in.number(minimum) || !in.number(maximum)
+            || !in.number(increment) || !in.small(count)
+            || !isValidAssocCount(count, kMaxAssocValueParams)
+            || !countFitsObjectBody(in.body, in.version, in.bodyEnd, count, 2u)
+            || !DRW::reserve(decoded, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            double value = 0;
+            if (!in.number(value))
+                return false;
+            decoded.push_back(value);
+        }
+        declaredCount = static_cast<std::uint16_t>(count);
+        values = std::move(decoded);
+        return true;
+    }
+
+    bool constraint() {
+        const bool angular = d.m_kind == Kind::AngularConstraintParameter;
+        if (angular && (!in.point(d.m_angularCenterPoint) || !in.point(d.m_angularEndPoint)))
+            return false;
+        if (!in.text(d.m_constraintExpressionName) || !in.text(d.m_constraintExpressionDescription)
+            || !in.number(d.m_constraintValue) || (angular && !in.bit(d.m_angularOrientationOnBothGrips))
+            || !valueSet(d.m_constraintValueSetFlags, d.m_constraintMinimum, d.m_constraintMaximum,
+                         d.m_constraintIncrement, d.m_constraintDeclaredValueCount, d.m_constraintValues))
+            return false;
+        // Legacy dependencies are inline. R2007+ uses the handle stream.
+        const bool deferred = in.version > DRW::AC1018 && objectSize != 0;
+        return readObjectHandleRefTransactional(deferred ? &handles : in.body,
+            d.m_constraintDependencyHandle, deferred ? handleEnd : in.bodyEnd);
+    }
+
+    bool twoPoint() {
+        switch (d.m_kind) {
+        case Kind::FlipParameter:
+            return in.text(d.m_flipCaption) && in.text(d.m_flipDescription)
+                && in.text(d.m_flipBaseStateName) && in.text(d.m_flipFlippedStateName)
+                && in.point(d.m_flipCaptionLocation) && in.text(d.m_flipTooltip)
+                && in.integer(d.m_flipValue96);
+        case Kind::RotationParameter:
+            return in.point(d.m_rotationBaseAnglePoint) && in.text(d.m_rotationAngleName)
+                && in.text(d.m_rotationAngleDescription) && in.number(d.m_rotationAngle)
+                && valueSet(d.m_rotationValueSetFlags, d.m_rotationMinimum, d.m_rotationMaximum,
+                            d.m_rotationIncrement, d.m_rotationDeclaredValueCount, d.m_rotationValues);
+        case Kind::LinearParameter:
+            return in.text(d.m_linearDistanceName) && in.text(d.m_linearDistanceDescription)
+                && in.number(d.m_linearDistance)
+                && valueSet(d.m_linearValue96, d.m_linearValue141, d.m_linearValue142,
+                            d.m_linearValue143, d.m_linearDeclaredValueCount, d.m_linearValues);
+        case Kind::PolarParameter:
+            return in.text(d.m_polarAngleName) && in.text(d.m_polarAngleDescription)
+                && in.text(d.m_polarDistanceName) && in.text(d.m_polarDistanceDescription)
+                && in.number(d.m_polarOffset)
+                && valueSet(d.m_polarAngleValueSetFlags, d.m_polarAngleMinimum,
+                            d.m_polarAngleMaximum, d.m_polarAngleIncrement,
+                            d.m_polarAngleDeclaredValueCount, d.m_polarAngleValues)
+                && valueSet(d.m_polarDistanceValueSetFlags, d.m_polarDistanceMinimum,
+                            d.m_polarDistanceMaximum, d.m_polarDistanceIncrement,
+                            d.m_polarDistanceDeclaredValueCount, d.m_polarDistanceValues);
+        case Kind::XYParameter:
+            return in.text(d.m_xyXLabel) && in.text(d.m_xyXDescription)
+                && in.text(d.m_xyYLabel) && in.text(d.m_xyYDescription)
+                && in.number(d.m_xyXValue) && in.number(d.m_xyYValue)
+                && valueSet(d.m_xyXValueSetFlags, d.m_xyXMinimum, d.m_xyXMaximum,
+                            d.m_xyXIncrement, d.m_xyXDeclaredValueCount, d.m_xyXValues)
+                && valueSet(d.m_xyYValueSetFlags, d.m_xyYMinimum, d.m_xyYMaximum,
+                            d.m_xyYIncrement, d.m_xyYDeclaredValueCount, d.m_xyYValues);
+        case Kind::AlignmentParameter:
+            return in.bit(d.m_alignPerpendicular);
+        default:
+            return false;
+        }
+    }
+
+    bool parameter() {
+        if (!in.bit(d.m_showProperties) || !in.bit(d.m_chainActions))
+            return false;
+        switch (d.m_kind) {
+        case Kind::PointParameter:
+        case Kind::BasePointParameter:
+        case Kind::LookupParameter:
+        case Kind::VisibilityParameter:
+            if (!onePoint())
+                return false;
+            break;
+        case Kind::AlignedConstraintParameter:
+        case Kind::HorizontalConstraintParameter:
+        case Kind::VerticalConstraintParameter:
+        case Kind::AngularConstraintParameter:
+        case Kind::DiametricConstraintParameter:
+        case Kind::RadialConstraintParameter:
+            if (!twoPointPrefix() || !constraint())
+                return false;
+            d.m_bodyFullyDecoded = in.valid() && handles.isGood();
+            return true;
+        case Kind::FlipParameter:
+        case Kind::RotationParameter:
+        case Kind::LinearParameter:
+        case Kind::PolarParameter:
+        case Kind::AlignmentParameter:
+        case Kind::XYParameter:
+            if (!twoPointPrefix() || !twoPoint())
+                return false;
+            break;
+        default:
+            return true; // Prefix only.
+        }
+        d.m_bodyFullyDecoded = in.valid();
+        return true;
+    }
+};
 } // namespace
 
 // Dynamic-block object body decode.  Layout per libreDWG dwg2.spec
@@ -1019,7 +1240,7 @@ bool decodeDynamicAction(DRW_DynamicBlockObject& object, DRW::Version version,
 // read is isGood()-guarded and every count is bounded.  A short body still
 // degrades to the raw shelf; a short declared handle stream is structural and
 // fails the typed parse transactionally.
-bool DRW_DynamicBlockObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+bool DRW_DynamicBlockObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
     const auto fail = [this, buf, version, bs]() {
         if (m_kind == Kind::LookupAction
             && DRW_DBGGL == DRW_dbg::Level::Debug) {
@@ -1056,828 +1277,71 @@ bool DRW_DynamicBlockObject::parseDwg(DRW::Version version, dwgBuffer *buf, std:
     if (buf == nullptr)
         return fail();
     try {
-    reset();
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;   // 2007+ string stream
-    bool ret = DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing DynamicBlock shell ****************\n");
-    if (!ret)
-        return fail();
-
-    // For R2007+ the data cursor must stop at the beginning of the detached
-    // string stream. A missing string stream is represented by the cursor at
-    // objSize, so it does not have a footer to subtract.
-    std::uint32_t dynamicBodyEnd = objSize;
-    std::uint32_t dynamicStringEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!sBuf->getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(sBuf) != stringStartBit)
-            return fail();
-        dynamicBodyEnd = static_cast<std::uint32_t>(stringStartBit);
-        dynamicStringEnd = static_cast<std::uint32_t>(stringEndBit);
-    }
-    if (dynamicBodyEnd == 0)
-        return fail();
-
-    const auto bodyFits = [buf, sBuf, dynamicBodyEnd, dynamicStringEnd]() {
-        return objectBodyFitsSize(currentObjectDwgBit(buf), dynamicBodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(sBuf), dynamicStringEnd);
-    };
-    if (!bodyFits())
-        return fail();
-
-    const auto readDynamicTextWithinBounds =
-        [version, dynamicBodyEnd, dynamicStringEnd](
-            dwgBuffer *bodyBuffer, dwgBuffer *stringBuffer,
-            UTF8STRING& value) {
-            return readVariableTextWithinBounds(
-                bodyBuffer, stringBuffer, version, dynamicBodyEnd,
-                version > DRW::AC1018 ? dynamicStringEnd : dynamicBodyEnd,
-                value);
-        };
-
-    // Common + object-specific handles live in the handle stream; read a copy so
-    // the data-stream walk is unaffected.  This also positions hBuff for the rare
-    // evalexpr value_code==91 handle case.  Seek hBuff to objSize explicitly for
-    // BOTH versions (not seekObjectHandleStream, which is a no-op for <=AC1018):
-    // the body here is decoded only partially (Bare early-return, deferred handle
-    // vectors), so buf never reaches the handle stream on its own, and the no-op
-    // seek would leave hBuff at body-start -> garbage owner/reactor handles on
-    // R2000/R2004. objSize is the handle-stream bit offset at every version
-    // (same technique as the ACAD_TABLE <=AC1018 fix).
-    dwgBuffer hBuff = *buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
-        return fail();
-    if (!hBuff.setPosition(objSize >> 3)) {
-        return fail();
-    }
-    hBuff.setBitPos(objSize & 7);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!readObjectCommonHandles(&hBuff, version, handle, numReactors, xDictFlag,
-                                 &parsedParentHandle, &parsedReactors,
-                                 &parsedXDictHandle, handleEndBit)) {
-        return fail();
-    }
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-
-    const auto handleEntriesFit = [&hBuff, handleEndBit](std::uint64_t count) {
-        std::uint64_t currentBit = 0;
-        if (!objectCurrentBit(hBuff, currentBit) || currentBit > handleEndBit)
-            return false;
-        return count <= (handleEndBit - currentBit) / 8u;
-    };
-    const auto handleCountFits = [&handleEntriesFit](std::int32_t count) {
-        return isValidAssocCount(count)
-            && handleEntriesFit(static_cast<std::uint64_t>(count));
-    };
-    const auto readDynamicHandle = [handleEndBit](dwgBuffer *handleBuffer) {
-        return readObjectHandleRef(handleBuffer, handleEndBit);
-    };
-    const auto readDynamicHandleTransactional =
-        [handleEndBit](dwgBuffer *handleBuffer, std::uint32_t& value) {
-            return readObjectHandleRefTransactional(handleBuffer, value,
-                                                    handleEndBit);
-        };
-
-    if (m_kind == Kind::PurgePreventer) {
-        // libreDWG dwg2.spec: AcDbDynamicBlockPurgePreventer contains a BS
-        // flag followed by one code-5 block handle.  Decode on independent
-        // cursors so a truncated body cannot publish partial metadata.
-        dwgBuffer bodyProbe = *buf;
-        dwgBuffer handleProbe = hBuff;
-        std::int32_t purgeFlag = 0;
-        dwgHandle blockHandle;
-        if (!readBitShortWithinBody(&bodyProbe, version, dynamicBodyEnd,
-                                    purgeFlag)
-            || purgeFlag < 0
-            || purgeFlag > std::numeric_limits<std::uint16_t>::max()
-            || !readBoundedObjectHandle(handleProbe, 0, false, blockHandle,
-                                        handleEndBit)
-            || blockHandle.code != 5
-            || !bodyProbe.isGood() || !handleProbe.isGood())
-            return fail();
-        *buf = bodyProbe;
-        m_purgeFlag = static_cast<std::uint16_t>(purgeFlag);
-        m_purgeBlockHandle = blockHandle.ref;
-        m_bodyFullyDecoded = true;
-        return true;
-    }
-
-    // Bare classes: shell + handle only (leading unknown bits would misalign a
-    // body walk); the raw shelf preserves the full byte image regardless.
-    if (m_kind == Kind::Bare)
-        return true;
-
-    if (m_kind == Kind::ParameterDependencyBody) {
-        // BLOCKPARAMDEPENDENCYBODY has a split body: the two version fields
-        // and class version are in the data stream, while name is in the
-        // R2007+ string stream. Decode both streams speculatively so a short
-        // field cannot consume the footer or publish partial state.
-        dwgBuffer bodyProbe = *buf;
-        dwgBuffer stringProbe = *sBuf;
-        const bool modernStrings = version > DRW::AC1018;
-        const std::uint32_t bodyEnd = [&]() {
-            if (!modernStrings)
-                return objSize;
-            std::uint32_t end = 0;
-            return objectBodyDataEnd(version, &stringProbe, objSize, end)
-                ? end : 0;
-        }();
-        if (modernStrings && bodyEnd == 0)
+        reset();
+        dwgBuffer text = *buf;
+        dwgBuffer *strings = version > DRW::AC1018 ? &text : buf;
+        const bool parsed = DRW_TableEntry::parseDwg(version, buf, strings, bs);
+        DRW_DBG("\n***************************** parsing DynamicBlock shell ****************\n");
+        DynamicFields fields{version, buf, strings, 0, 0};
+        if (!parsed || !drw_detail::resolveR2007StreamBounds(
+                version, *strings, objSize, fields.bodyEnd, fields.stringEnd)
+            || fields.bodyEnd == 0 || !fields.fits())
             return fail();
 
-        std::int32_t adbVersion = 0;
-        std::int32_t dimensionBaseVersion = 0;
-        std::int32_t classVersion = 0;
-        UTF8STRING dependencyName;
-        dwgBuffer *textProbe = modernStrings ? &stringProbe : &bodyProbe;
-        const std::uint32_t fieldEnd = modernStrings ? bodyEnd : objSize;
-        if (!readBitShortWithinBody(&bodyProbe, version, fieldEnd,
-                                    adbVersion)
-            || !readBitShortWithinBody(&bodyProbe, version, fieldEnd,
-                                       dimensionBaseVersion)
-            || !readDynamicTextWithinBounds(&bodyProbe, textProbe,
-                                            dependencyName)
-            || !readBitShortWithinBody(&bodyProbe, version, fieldEnd,
-                                       classVersion)
-            || !bodyProbe.isGood() || !textProbe->isGood()
-            || !objectBodyFitsSize(currentObjectDwgBit(&bodyProbe), fieldEnd)
-            || (modernStrings
-                && !objectBodyFitsSize(currentObjectDwgBit(textProbe),
-                                       dynamicStringEnd)))
+        // Partial body reads never advance the data cursor to the handles.
+        // Seek the copy to objSize for both inline and detached text layouts.
+        dwgBuffer handles = *buf;
+        std::uint64_t handleEnd = 0;
+        if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEnd)
+            || !handles.setPosition(objSize >> 3))
             return fail();
-
-        *buf = bodyProbe;
-        if (modernStrings)
-            *sBuf = stringProbe;
-        m_adbVersion = adbVersion;
-        m_dimensionBaseVersion = dimensionBaseVersion;
-        m_dependencyName = std::move(dependencyName);
-        m_classVersion = classVersion;
-        m_bodyFullyDecoded = true;
-        return true;
-    }
-
-    // ---- AcDbEvalExpr prefix (every non-Bare class) --------------------------
-    // Keep the prefix on independent cursors.  Besides preventing a malformed
-    // value selector from consuming the next field, this makes the public
-    // typed/raw admission decision atomic for all eval-expression classes.
-    dwgBuffer bodyProbe = *buf;
-    dwgBuffer stringProbe = *sBuf;
-    dwgBuffer handleProbe = hBuff;
-    const auto readDynamicPrefixText = [&](UTF8STRING& value) {
-        if (version > DRW::AC1018)
-            return readDynamicTextWithinBounds(
-                &bodyProbe, &stringProbe, value);
-        return readDynamicTextWithinBounds(&bodyProbe, &bodyProbe, value);
-    };
-    std::int32_t parentId = 0;
-    std::int32_t major = 0;
-    std::int32_t minor = 0;
-    std::int32_t valueCode = 0;
-    std::int32_t nodeId = 0;
-    std::uint32_t valueHandle = 0;
-    double valueDouble = 0.0;
-    bool hasValueDouble = false;
-    UTF8STRING valueText;
-    if (!readBitLongWithinBody(&bodyProbe, version, dynamicBodyEnd, parentId)
-        || !readBitLongWithinBody(&bodyProbe, version, dynamicBodyEnd, major)
-        || !readBitLongWithinBody(&bodyProbe, version, dynamicBodyEnd, minor)
-        || !readSBitShortWithinBody(&bodyProbe, version, dynamicBodyEnd,
-                                    valueCode))
-        return fail();
-
-    switch (valueCode) { // value-code switch
-    case 40: {
-        if (!readBitDoubleWithinBody(&bodyProbe, version, dynamicBodyEnd,
-                                     valueDouble))
+        handles.setBitPos(objSize & 7);
+        std::uint32_t parent = 0, dictionary = 0;
+        std::vector<std::uint32_t> reactors;
+        if (!readObjectCommonHandles(&handles, version, handle, numReactors, xDictFlag,
+                                     &parent, &reactors, &dictionary, handleEnd))
             return fail();
-        hasValueDouble = true;
-        break;
-    }
-    case 10:
-    case 11: {
-        DRW_Coord value;
-        if (!read2RawDoubleWithinBody(&bodyProbe, version, dynamicBodyEnd,
-                                      value))
+        parentHandle = parent;
+        reactorHandles = std::move(reactors);
+        xDictHandle = dictionary;
+
+        DynamicBlockReader reader{*this, fields, handles, handleEnd, objSize};
+        if (m_kind == Kind::Bare)
+            return true;
+        if (m_kind == Kind::PurgePreventer)
+            return reader.purgePreventer() || fail();
+        if (m_kind == Kind::ParameterDependencyBody)
+            return reader.dependencyBody() || fail();
+        if (!reader.evalExpr())
             return fail();
-        break;
-    }
-    case 1:
-        if (!readDynamicPrefixText(valueText))
-            return fail();
-        break;
-    case 90: {
-        std::int32_t value = 0;
-        if (!readBitLongWithinBody(&bodyProbe, version, dynamicBodyEnd,
-                                   value))
-            return fail();
-        break;
-    }
-    case 91:
-        // The value is a handle in the deferred object handle stream.  Keep it
-        // typed, and fail the shell if the stream is truncated.
-        if (!readDynamicHandleTransactional(&handleProbe, valueHandle))
-            return fail();
-        break;
-    case 70: {
-        std::int32_t value = 0;
-        if (!readBitShortWithinBody(&bodyProbe, version, dynamicBodyEnd,
-                                    value))
-            return fail();
-        break;
-    }
-    default:
-        break;
-    }
-    if (!readBitLongWithinBody(&bodyProbe, version, dynamicBodyEnd, nodeId))
-        return fail();
-    if (!bodyProbe.isGood() || !stringProbe.isGood()
-        || !handleProbe.isGood())
-        return fail();
-
-    *buf = bodyProbe;
-    if (version > DRW::AC1018)
-        *sBuf = stringProbe;
-    hBuff = handleProbe;
-    m_parentId = static_cast<std::uint32_t>(parentId);
-    m_major = static_cast<std::uint32_t>(major);
-    m_minor = static_cast<std::uint32_t>(minor);
-    m_valueCode = static_cast<std::int16_t>(valueCode);
-    m_valueDouble = valueDouble;
-    m_hasValueDouble = hasValueDouble;
-    m_valueHandle = valueHandle;
-    m_nodeId = static_cast<std::uint32_t>(nodeId);
-    m_evalExprParsed = true;
-
-    if (m_kind == Kind::EvalExprOnly) {
-        // The dynamic-block proxy node has no derived payload after its
-        // AcDbEvalExpr prefix in the observed AC1024 profile.  Treat it as a
-        // complete body only when both object streams and the common handle
-        // stream end exactly at their declared boundaries; otherwise retain
-        // the typed prefix but leave output qualification closed.
-        const bool observedAc1024ProxyNode = version == DRW::AC1024
-            && m_recordName == "ACDB_DYNAMICBLOCKPROXYNODE";
-        m_bodyFullyDecoded = observedAc1024ProxyNode
-            && consumeZeroPaddingWithinBounds(buf, dynamicBodyEnd, 7u)
-            && consumeZeroPaddingWithinBounds(sBuf, dynamicStringEnd, 7u)
-            && consumeObjectHandleAlignmentPaddingWithinBounds(
-                &hBuff, handleEndBit);
-        if (observedAc1024ProxyNode && !m_bodyFullyDecoded
-            && DRW_DBGGL == DRW_dbg::Level::Debug) {
-            const std::uint64_t bodyPosition = currentObjectDwgBit(buf);
-            const std::uint64_t stringPosition = currentObjectDwgBit(sBuf);
-            const std::uint64_t handlePosition = currentObjectDwgBit(&hBuff);
-            DRW_DBG("WARNING: DynamicBlock EvalExprOnly body span remains open: ");
-            DRW_DBG(m_recordName.c_str());
-            DRW_DBG(" data=");
-            DRW_DBG(bodyPosition);
-            DRW_DBG("/");
-            DRW_DBG(dynamicBodyEnd);
-            DRW_DBG(" strings=");
-            DRW_DBG(stringPosition);
-            DRW_DBG("/");
-            DRW_DBG(dynamicStringEnd);
-            DRW_DBG(" handles=");
-            DRW_DBG(handlePosition);
-            DRW_DBG("/");
-            DRW_DBG(handleEndBit);
-            DRW_DBG("\n");
-        }
-        return true;
-    }
-
-    if (m_kind == Kind::GripLocationComponent) {
-        // AcDbBlockGripExpr: grip_type BL(91) + grip_expr T(300).
-        dwgBuffer gripBodyProbe = *buf;
-        dwgBuffer gripStringProbe = *sBuf;
-        std::int32_t gripType = 0;
-        UTF8STRING gripExpr;
-        if (!readBitLongWithinBody(&gripBodyProbe, version, dynamicBodyEnd,
-                                   gripType)
-            || !readDynamicTextWithinBounds(
-                &gripBodyProbe, version > DRW::AC1018
-                    ? &gripStringProbe : &gripBodyProbe,
-                gripExpr))
-            return fail();
-        *buf = gripBodyProbe;
-        if (version > DRW::AC1018)
-            *sBuf = gripStringProbe;
-        m_gripType = gripType;
-        m_gripExpr = std::move(gripExpr);
-        const std::uint64_t bodyPosition =
-            currentObjectDwgBit(&gripBodyProbe);
-        const std::uint64_t stringPosition = version > DRW::AC1018
-            ? currentObjectDwgBit(&gripStringProbe) : bodyPosition;
-        m_bodyFullyDecoded = bodyPosition == dynamicBodyEnd
-            && stringPosition == dynamicStringEnd;
-        return true;
-    }
-
-    // ---- AcDbBlockElement prefix (grip / parameter / action classes) ---------
-    dwgBuffer elementBodyProbe = *buf;
-    dwgBuffer elementStringProbe = *sBuf;
-    UTF8STRING elementName;
-    std::int32_t elementMajor = 0;
-    std::int32_t elementMinor = 0;
-    std::int32_t eed1071 = 0;
-    dwgBuffer *elementTextProbe = version > DRW::AC1018
-        ? &elementStringProbe : &elementBodyProbe;
-    if (!readDynamicTextWithinBounds(
-            &elementBodyProbe, elementTextProbe, elementName)
-        || !readBitLongWithinBody(&elementBodyProbe, version, dynamicBodyEnd,
-                                  elementMajor)
-        || !readBitLongWithinBody(&elementBodyProbe, version, dynamicBodyEnd,
-                                  elementMinor)
-        || !readBitLongWithinBody(&elementBodyProbe, version, dynamicBodyEnd,
-                                  eed1071))
-        return fail();
-    if (!elementBodyProbe.isGood() || !elementStringProbe.isGood()
-        || !bodyFits())
-        return fail();
-    *buf = elementBodyProbe;
-    if (version > DRW::AC1018)
-        *sBuf = elementStringProbe;
-    m_elementName = std::move(elementName);
-    m_elementMajor = static_cast<std::uint32_t>(elementMajor);
-    m_elementMinor = static_cast<std::uint32_t>(elementMinor);
-    m_eed1071 = eed1071;
-    m_elementParsed = true;
-
-    // AcDbBlockGrip body.  Most grips stop after the common body; linear and
-    // alignment grips add orientation, while flip grips add combined state and
-    // orientation.  The class name selects the suffix without consuming bits
-    // from rotation, visibility, polar, or XY grips.
-    if (m_kind == Kind::Grip) {
-        dwgBuffer gripProbe = *buf;
-        std::int32_t gripValue91 = 0;
-        std::int32_t gripValue92 = 0;
-        DRW_Coord gripLocation;
-        bool gripValue280 = false;
-        std::int32_t gripValue93 = 0;
-        if (!readBitLongWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                   gripValue91)
-            || !readBitLongWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                      gripValue92)
-            || !read3BitDoubleWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                         gripLocation)
-            || !readBitWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                  gripValue280)
-            || !readBitLongWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                      gripValue93))
-            return fail();
-        std::int32_t gripCombinedState = 0;
-        bool gripHasOrientation = false;
-        DRW_Coord gripOrientation;
-        if (m_recordName == "BLOCKFLIPGRIP") {
-            if (!readBitLongWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                       gripCombinedState))
-                return fail();
-            gripHasOrientation = true;
-        } else if (m_recordName == "BLOCKLINEARGRIP"
-                   || m_recordName == "BLOCKALIGNMENTGRIP") {
-            gripHasOrientation = true;
-        }
-        if (gripHasOrientation
-            && !read3BitDoubleWithinBody(&gripProbe, version, dynamicBodyEnd,
-                                          gripOrientation))
-            return fail();
-        *buf = gripProbe;
-        m_gripValue91 = gripValue91;
-        m_gripValue92 = gripValue92;
-        m_gripLocation = gripLocation;
-        m_gripValue280 = gripValue280;
-        m_gripValue93 = gripValue93;
-        m_gripCombinedState = gripCombinedState;
-        m_gripHasOrientation = gripHasOrientation;
-        m_gripOrientation = gripOrientation;
-        m_bodyFullyDecoded = buf->isGood() && sBuf->isGood()
-            && hBuff.isGood() && bodyFits();
-        return m_bodyFullyDecoded;
-    }
-
-    if (m_kind == Kind::Action || m_kind == Kind::MoveAction
-        || m_kind == Kind::ScaleAction || m_kind == Kind::StretchAction
-        || m_kind == Kind::FlipAction || m_kind == Kind::RotateAction
-        || m_kind == Kind::ArrayAction || m_kind == Kind::LookupAction
-        || m_kind == Kind::PolarStretchAction) {
-        if (!decodeDynamicAction(*this, version, buf, sBuf, hBuff, objSize,
-                                 dynamicBodyEnd, dynamicStringEnd, handleEndBit,
-                                 bodyFits, handleEntriesFit, handleCountFits,
-                                 readDynamicTextWithinBounds,
-                                 readDynamicHandleTransactional))
-            return fail();
-        return true;
-    }
-
-    // AcDbBlockParameter: show_properties B(280) + chain_actions B(281).
-    // (Parameter / VisibilityParameter both extend AcDbBlockParameter.)
-    if (!readBitWithinBody(buf, version, dynamicBodyEnd, m_showProperties)
-        || !readBitWithinBody(buf, version, dynamicBodyEnd, m_chainActions))
-        return fail();
-
-    const auto readDynamicText = [buf, sBuf, version,
-                                  &readDynamicTextWithinBounds](
-                                     UTF8STRING& value) {
-        return readDynamicTextWithinBounds(
-            buf, version > DRW::AC1018 ? sBuf : buf, value);
-    };
-
-    const auto readPropertyRows = [&](std::int32_t count,
-                                      std::vector<std::int32_t>& codes,
-                                      std::vector<UTF8STRING>& names) {
-        if (!isValidAssocCount(count))
-            return false;
-        const std::uint32_t minimumBodyBits = sBuf == buf ? 4u : 2u;
-        if (!countFitsObjectBody(buf, version, dynamicBodyEnd, count,
-                                 minimumBodyBits)
-            || (sBuf != buf
-                && !countFitsObjectBody(sBuf, version, dynamicStringEnd,
-                                         count, 2u)))
-            return false;
-        codes.clear();
-        names.clear();
-        if (!DRW::reserve(codes, count)
-            || !DRW::reserve(names, count))
-            return false;
-        for (std::int32_t i = 0; i < count && buf->isGood(); ++i) {
-            std::int32_t code = 0;
-            UTF8STRING name;
-            if (!readBitLongWithinBody(buf, version, dynamicBodyEnd, code)
-                || !readDynamicText(name))
-                return false;
-            codes.push_back(code);
-            names.push_back(std::move(name));
-        }
-        return true;
-    };
-
-    const auto readPropertyInfo = [&](std::int32_t& count,
-                                      std::vector<std::int32_t>& codes,
-                                      std::vector<UTF8STRING>& names) {
-        return readBitLongWithinBody(buf, version, dynamicBodyEnd, count)
-            && readPropertyRows(count, codes, names)
-            && buf->isGood() && sBuf->isGood();
-    };
-
-    auto readTwoPointBody = [buf, version, dynamicBodyEnd,
-                             &readPropertyRows, this]() {
-        if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                      m_firstPoint)
-            || !read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                         m_secondPoint))
-            return false;
-        for (std::size_t group = 0; group < m_twoPointPropertyCodes.size();
-             ++group) {
-            std::int32_t count = 0;
-            if (!readBitShortWithinBody(buf, version, dynamicBodyEnd, count)
-                || !readPropertyRows(count, m_twoPointPropertyCodes[group],
-                                     m_twoPointPropertyNames[group]))
-                return false;
-        }
-        for (auto& state : m_propertyStates) {
-            if (!readBitLongWithinBody(buf, version, dynamicBodyEnd, state))
-                return false;
-        }
-        std::int32_t baseLocation = 0;
-        if (!readBitShortWithinBody(buf, version, dynamicBodyEnd,
-                                    baseLocation))
-            return false;
-        m_parameterBaseLocation = static_cast<std::int16_t>(baseLocation);
-        return true;
-    };
-
-    auto readDynamicValueSet = [buf, version, dynamicBodyEnd](
-                                   std::int32_t& flags, double& minimum,
-                                   double& maximum, double& increment,
-                                   std::uint16_t& declaredCount,
-                                   std::vector<double>& values) {
-        std::int32_t count = 0;
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd, flags)
-            || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                        minimum)
-            || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                        maximum)
-            || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                        increment)
-            || !readBitShortWithinBody(buf, version, dynamicBodyEnd, count)
-            || !isValidAssocCount(count, kMaxAssocValueParams)
-            || !countFitsObjectBody(buf, version, dynamicBodyEnd, count, 2u))
-            return false;
-
-        std::vector<double> parsedValues;
-        if (!DRW::reserve(parsedValues, count))
-            return false;
-        for (std::int32_t i = 0; i < count; ++i) {
-            double value = 0.0;
-            if (!readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                         value))
-                return false;
-            parsedValues.push_back(value);
-        }
-        declaredCount = static_cast<std::uint16_t>(count);
-        values = std::move(parsedValues);
-        return true;
-    };
-
-    if (m_kind == Kind::Parameter)
-        return true;
-
-    if (m_kind == Kind::BasePointParameter || m_kind == Kind::LookupParameter) {
-        // The base-point/lookup variant uses the compact one-point prefix:
-        // location, value170, value171, and value93.  It does not contain the
-        // two property-info records used by BLOCKPOINTPARAMETER and visibility.
-        std::int32_t value170 = 0;
-        std::int32_t value171 = 0;
-        if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                      m_defPoint)
-            || !readBitShortWithinBody(buf, version, dynamicBodyEnd, value170)
-            || !readBitShortWithinBody(buf, version, dynamicBodyEnd, value171)
-            || !readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                      m_parameterValue93))
-            return fail();
-        m_parameterValue170 = static_cast<std::int16_t>(value170);
-        m_parameterValue171 = static_cast<std::int16_t>(value171);
-
-        if (m_kind == Kind::BasePointParameter) {
-            if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                          m_point)
-                || !read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                             m_basePoint))
-                return fail();
-            m_bodyFullyDecoded = buf->isGood() && sBuf->isGood() && bodyFits();
+        if (m_kind == Kind::EvalExprOnly) {
+            reader.proxyNode();
             return true;
         }
-
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd, m_lookupIndex)
-            || !readDynamicText(m_lookupName)
-            || !readDynamicText(m_lookupDescription)
-            || !readDynamicText(m_lookupUnknownText))
-            return fail();
-        m_bodyFullyDecoded = buf->isGood() && sBuf->isGood() && bodyFits();
-        return true;
-    }
-
-    if (m_kind == Kind::PointParameter || m_kind == Kind::VisibilityParameter) {
-        // AcDbBlock1PtParameter: def_pt 3BD + prop1/prop2 PropInfo +
-        // num_propinfos.  The property-info count is metadata, while each
-        // connection count is bounded because it controls a read loop.
-        if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                      m_defPoint))
-            return fail();
-        if (!readPropertyInfo(m_propertyInfo1Count, m_propertyInfo1Codes,
-                              m_propertyInfo1Names)
-            || !readPropertyInfo(m_propertyInfo2Count, m_propertyInfo2Codes,
-                                 m_propertyInfo2Names))
-            return fail();
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   m_propertyInfoCount)
-            || !isValidAssocCount(m_propertyInfoCount))
+        if (m_kind == Kind::GripLocationComponent)
+            return reader.gripLocation() || fail();
+        if (!reader.element())
             return fail();
 
-        if (m_kind == Kind::PointParameter) {
-            if (!readDynamicText(m_positionName)
-                || !readDynamicText(m_positionDescription))
+        switch (m_kind) {
+        case Kind::Grip:
+            if (!reader.grip())
                 return fail();
-            if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                          m_labelPoint))
-                return fail();
-            m_bodyFullyDecoded = buf->isGood() && sBuf->isGood() && bodyFits();
-            return true;
+            return m_bodyFullyDecoded;
+        case Kind::Action:
+            return true; // No verified subclass layout.
+        case Kind::MoveAction:
+        case Kind::ScaleAction:
+        case Kind::StretchAction:
+        case Kind::FlipAction:
+        case Kind::RotateAction:
+        case Kind::ArrayAction:
+        case Kind::LookupAction:
+        case Kind::PolarStretchAction:
+            return reader.action() || fail();
+        default:
+            return reader.parameter() || fail();
         }
-
-        // AcDbBlockVisibilityParameter body.
-        if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                               m_isInitialized) // B is_initialized (281)
-            || !readDynamicText(m_visibilityName) // T blockvisi_name (301)
-            || !readDynamicText(m_visibilityDescription)) // T blockvisi_desc (302)
-            return fail();
-        if (!readBitWithinBody(buf, version, dynamicBodyEnd, m_unknownBool)
-            || !readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                      m_blockCount)) // BL num_blocks (93)
-            return fail();
-        if (!handleCountFits(m_blockCount))
-            return fail();
-        if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                   m_stateCount) // BL num_states (92)
-            || !isValidAssocCount(m_stateCount)
-            || !countFitsObjectBody(buf, version, dynamicBodyEnd,
-                                    m_stateCount, 4u)
-                || (sBuf != buf
-                    && !countFitsObjectBody(sBuf, version, dynamicStringEnd,
-                                             m_stateCount, 2u)))
-            return fail();
-        m_stateNames.clear();
-        if (!DRW::reserve(m_stateNames, m_stateCount))
-            return fail();
-        std::vector<std::int32_t> stateBlockCounts;
-        std::vector<std::int32_t> stateParameterCounts;
-        if (!DRW::reserve(stateBlockCounts, m_stateCount)
-            || !DRW::reserve(stateParameterCounts, m_stateCount))
-            return fail();
-        for (std::int32_t s = 0; s < m_stateCount && buf->isGood(); ++s) {
-            UTF8STRING stateName;
-            if (!readDynamicText(stateName))
-                return fail();
-            m_stateNames.push_back(std::move(stateName)); // T name (303)
-            std::int32_t stateBlocks = 0;
-            if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                       stateBlocks)) // BL num_blocks (94)
-                return fail();
-            std::int32_t stateParams = 0;
-            if (!readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                       stateParams)) // BL num_params (95)
-                return fail();
-            if (!isValidAssocCount(stateBlocks)
-                || !isValidAssocCount(stateParams))
-                return fail();
-            stateBlockCounts.push_back(stateBlocks);
-            stateParameterCounts.push_back(stateParams);
-        }
-        m_bodyFullyDecoded = buf->isGood() && sBuf->isGood() && bodyFits();
-        if (!m_bodyFullyDecoded)
-            return fail();
-
-        auto readDeferredHandles = [&hBuff, handleEndBit,
-                                    &readDynamicHandle](
-                                       std::int32_t count,
-                                       std::vector<std::uint32_t>& out) {
-            std::uint64_t currentBit = 0;
-            if (!isValidAssocCount(count)
-                || !objectCurrentBit(hBuff, currentBit)
-                || currentBit > handleEndBit
-                || static_cast<std::uint64_t>(count)
-                       > (handleEndBit - currentBit) / 8u)
-                return false;
-            out.clear();
-            if (!DRW::reserve(out, count))
-                return false;
-            for (std::int32_t i = 0; i < count; ++i) {
-                const std::uint32_t ref = readDynamicHandle(&hBuff);
-                if (!hBuff.isGood())
-                    return false;
-                out.push_back(ref);
-            }
-            return true;
-        };
-
-        std::vector<std::uint32_t> blockHandles;
-        if (!readDeferredHandles(m_blockCount, blockHandles)) {
-            return fail();
-        }
-        std::vector<std::vector<std::uint32_t>> stateBlockHandles;
-        std::vector<std::vector<std::uint32_t>> stateParameterHandles;
-        if (!DRW::resize(stateBlockHandles,
-                         static_cast<int>(stateBlockCounts.size()))
-            || !DRW::resize(stateParameterHandles,
-                            static_cast<int>(stateParameterCounts.size())))
-            return fail();
-        for (std::size_t i = 0; i < stateBlockCounts.size(); ++i) {
-            if (!readDeferredHandles(stateBlockCounts[i], stateBlockHandles[i])
-                || !readDeferredHandles(stateParameterCounts[i],
-                                         stateParameterHandles[i])) {
-                return fail();
-            }
-        }
-        m_blockHandles = std::move(blockHandles);
-        m_stateBlockHandles = std::move(stateBlockHandles);
-        m_stateParameterHandles = std::move(stateParameterHandles);
-        return true;
-    }
-
-    if (m_kind == Kind::FlipParameter || m_kind == Kind::RotationParameter
-        || m_kind == Kind::LinearParameter || m_kind == Kind::PolarParameter
-        || m_kind == Kind::AlignmentParameter || m_kind == Kind::XYParameter
-        || m_kind == Kind::AlignedConstraintParameter
-        || m_kind == Kind::HorizontalConstraintParameter
-        || m_kind == Kind::VerticalConstraintParameter
-        || m_kind == Kind::AngularConstraintParameter
-        || m_kind == Kind::DiametricConstraintParameter
-        || m_kind == Kind::RadialConstraintParameter) {
-        if (!readTwoPointBody())
-            return fail();
-
-        if (m_kind == Kind::FlipParameter) {
-            if (!readDynamicText(m_flipCaption)
-                || !readDynamicText(m_flipDescription)
-                || !readDynamicText(m_flipBaseStateName)
-                || !readDynamicText(m_flipFlippedStateName)
-                || !read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                             m_flipCaptionLocation)
-                || !readDynamicText(m_flipTooltip)
-                || !readBitLongWithinBody(buf, version, dynamicBodyEnd,
-                                          m_flipValue96))
-                return fail();
-        } else if (m_kind == Kind::RotationParameter) {
-            if (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                          m_rotationBaseAnglePoint)
-                || !readDynamicText(m_rotationAngleName)
-                || !readDynamicText(m_rotationAngleDescription)
-                || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                            m_rotationAngle)
-                || !readDynamicValueSet(
-                    m_rotationValueSetFlags, m_rotationMinimum,
-                    m_rotationMaximum, m_rotationIncrement,
-                    m_rotationDeclaredValueCount, m_rotationValues))
-                return fail();
-        } else if (m_kind == Kind::LinearParameter) {
-            if (!readDynamicText(m_linearDistanceName)
-                || !readDynamicText(m_linearDistanceDescription)
-                || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                            m_linearDistance)
-                || !readDynamicValueSet(
-                    m_linearValue96, m_linearValue141, m_linearValue142,
-                    m_linearValue143, m_linearDeclaredValueCount,
-                    m_linearValues))
-                return fail();
-        } else if (m_kind == Kind::PolarParameter) {
-            if (!readDynamicText(m_polarAngleName)
-                || !readDynamicText(m_polarAngleDescription)
-                || !readDynamicText(m_polarDistanceName)
-                || !readDynamicText(m_polarDistanceDescription)
-                || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                            m_polarOffset)
-                || !readDynamicValueSet(
-                    m_polarAngleValueSetFlags, m_polarAngleMinimum,
-                    m_polarAngleMaximum, m_polarAngleIncrement,
-                    m_polarAngleDeclaredValueCount, m_polarAngleValues)
-                || !readDynamicValueSet(
-                    m_polarDistanceValueSetFlags, m_polarDistanceMinimum,
-                    m_polarDistanceMaximum, m_polarDistanceIncrement,
-                    m_polarDistanceDeclaredValueCount,
-                    m_polarDistanceValues))
-                return fail();
-        } else if (m_kind == Kind::XYParameter) {
-            if (!readDynamicText(m_xyXLabel)
-                || !readDynamicText(m_xyXDescription)
-                || !readDynamicText(m_xyYLabel)
-                || !readDynamicText(m_xyYDescription)
-                || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                            m_xyXValue)
-                || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                            m_xyYValue)
-                || !readDynamicValueSet(
-                    m_xyXValueSetFlags, m_xyXMinimum, m_xyXMaximum,
-                    m_xyXIncrement, m_xyXDeclaredValueCount, m_xyXValues)
-                || !readDynamicValueSet(
-                    m_xyYValueSetFlags, m_xyYMinimum, m_xyYMaximum,
-                    m_xyYIncrement, m_xyYDeclaredValueCount, m_xyYValues))
-                return fail();
-        } else if (m_kind == Kind::AngularConstraintParameter
-                   || m_kind == Kind::AlignedConstraintParameter
-                   || m_kind == Kind::HorizontalConstraintParameter
-                   || m_kind == Kind::VerticalConstraintParameter
-                   || m_kind == Kind::DiametricConstraintParameter
-                   || m_kind == Kind::RadialConstraintParameter) {
-            const bool angular = m_kind == Kind::AngularConstraintParameter;
-            if (angular && (!read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                                       m_angularCenterPoint)
-                            || !read3BitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                                        m_angularEndPoint)))
-                return fail();
-            if (!readDynamicText(m_constraintExpressionName)
-                || !readDynamicText(m_constraintExpressionDescription)
-                || !readBitDoubleWithinBody(buf, version, dynamicBodyEnd,
-                                            m_constraintValue)
-                || (angular && !readBitWithinBody(buf, version, dynamicBodyEnd,
-                                                  m_angularOrientationOnBothGrips))
-                || !readDynamicValueSet(
-                    m_constraintValueSetFlags, m_constraintMinimum,
-                    m_constraintMaximum, m_constraintIncrement,
-                    m_constraintDeclaredValueCount, m_constraintValues))
-                return fail();
-            // Legacy dependencies are inline; R2007+ uses the handle stream.
-            const bool inlineHandle = version <= DRW::AC1018 || objSize == 0;
-            if (!(inlineHandle
-                    ? readObjectHandleRefTransactional(
-                        buf, m_constraintDependencyHandle, dynamicBodyEnd)
-                    : readDynamicHandleTransactional(&hBuff, m_constraintDependencyHandle)))
-                return fail();
-            m_bodyFullyDecoded = buf->isGood() && sBuf->isGood()
-                && hBuff.isGood() && bodyFits();
-            return true;
-        } else {
-            if (!readBitWithinBody(buf, version, dynamicBodyEnd,
-                                   m_alignPerpendicular))
-                return fail();
-        }
-        m_bodyFullyDecoded = buf->isGood() && sBuf->isGood() && bodyFits();
-        return true;
-    }
-
-    return true;
     } catch (...) {
         return fail();
     }
