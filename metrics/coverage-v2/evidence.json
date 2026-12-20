@@ -3983,7 +3983,10 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
+          "AC1024",
           "AC1027",
           "AC1032"
         ],
@@ -3993,9 +3996,31 @@
           "tests/dwg_plotsettings_oracle_dump.cpp",
           "docs/research/pr106-plotsettings-libredwg-witness.json",
           "tests/dwg_tika_source_reference.py",
-          "docs/research/pr106-tika-source-witness.md"
+          "docs/research/pr106-tika-source-witness.md",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_object_vectors_part_12.inc"
         ],
-        "reason": "Two local AC1021 records and 1/6 Tika AC1027/AC1032 records match scoped plot fields and handles. Native output and graph closure remain unqualified."
+        "reason": "Two local AC1021 records and 1/6 Tika AC1027/AC1032 records match scoped plot fields and handles. Native output and graph closure remain unqualified. Six generated file versions also exercise printer, paper, margins, window and shade fields. Those controls do not establish independent producer coverage."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_object_vectors_part_12.inc"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "reason": "Page, printer, margins, scale, paper and view fields have generated file readback. Explicit role controls cover the extension dictionary, the R2004+ plot view and R2007+ shade plot. ODA can omit the legacy view name when upgrading. Native plotting and graph closure remain open."
       }
     }
   },
@@ -7206,6 +7231,128 @@
         ],
         "owner": "src/dxf/libdxfrw_surface.cpp",
         "reason": "Generated R2013 ASCII and binary readback. Reference tokens, loft transform, draft and flag values. Unresolved DWG section, guide and path references are refused on output. Geometry and independent producer coverage remain open."
+      }
+    }
+  },
+  "core:ENTITY:ARCALIGNEDTEXT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/dwg_text_style_resolution_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_mline.cpp",
+        "reason": "Text, arc placement and handle readback. R2000 and R2004 controls include earlier inline references and a wrong-role refusal. Generated text, layer and arc references survived isolated ODA resave. Native arc geometry and rendering remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/dwg_text_style_resolution_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_mline.cpp",
+        "reason": "File emission uses a soft pointer after the common handles, including null. Separate historical inline output remains supported for standalone bodies. Generated text, layer and arc references survived isolated ODA resave. Native arc geometry and rendering remain open."
+      }
+    }
+  },
+  "core:OBJECT:SECTION_MANAGER": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Live flag and ordered section handles. R2018 native no-string read, short-tail refusal and retry. ODA can clear a live flag or omit null members. Section graph closure and rendering remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Live flag and ordered section handles. File references use soft pointers. Direct standalone and file controls distinguish their handle streams. ODA can clear a live flag or omit null members. Section graph closure and rendering remain open."
+      }
+    }
+  },
+  "core:OBJECT:SECTION_SETTINGS": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Section type, generation, source and destination handles, file name and selected geometry fields. R2018 native no-string read, short-tail refusal and retry. ODA can normalize geometry counts. Section graph closure and rendering remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "reason": "Section type, generation, source and destination handles, file name and selected geometry fields. File references use soft pointers. Direct standalone and file controls distinguish their handle streams. ODA can normalize geometry counts. Section graph closure and rendering remain open."
       }
     }
   }
