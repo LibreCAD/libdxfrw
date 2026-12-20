@@ -3595,6 +3595,32 @@
           "docs/research/pr106-tika-source-witness.md"
         ],
         "reason": "Generated empty and local AC1024 controls plus 2/1 Tika AC1027/AC1032 records match identity, ownership and ordered sort/entity handles. Native output and graph closure remain unqualified."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/dxf/libdxfrw_raw_objects.cpp",
+        "witnesses": [
+          "tests/dxf_empty_named_sortents_tests.cpp",
+          "LIBRECAD_SYNC.md"
+        ],
+        "reason": "Generated ASCII/binary named-block empty-table controls check the typed table, block and dictionary identities. Nonempty named-block ownership remains unqualified."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "owner": "src/dxf/libdxfrw_object_write.cpp",
+        "witnesses": [
+          "tests/dxf_empty_named_sortents_tests.cpp",
+          "LIBRECAD_SYNC.md"
+        ],
+        "reason": "The opt-in empty named-block profile passes graph and atomic retry controls in ASCII/binary. General named-block and document graph closure remain open."
       }
     }
   },
