@@ -326,6 +326,78 @@ bool decodeBasePoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
     return true;
 }
 
+namespace {
+
+struct TwoPointPrefix {
+    std::int32_t nodeId = 0, evalMajor = 0, evalMinor = 0;
+    std::int32_t elementMajor = 0, elementMinor = 0, eed1071 = 0;
+    std::int32_t showProperties = 0, chainActions = 0, baseLocation = 0, stateCount = 0;
+    std::string_view elementName;
+    std::array<double, 6> points{};
+    std::array<std::int32_t, 4> propertyStates{};
+    std::array<std::vector<std::int32_t>, 4> propertyCodes;
+    std::array<std::vector<std::string_view>, 4> propertyNames;
+};
+
+// Return false on allocation failure. A malformed body sets complete to false.
+bool readTwoPointPrefix(DynamicBlockGroups& groups, TwoPointPrefix& p,
+                        std::size_t tail, bool& complete) {
+    complete = complete
+        && groups.marker("AcDbEvalExpr")
+        && groups.integer(90, p.nodeId)
+        && groups.integer(98, p.evalMajor)
+        && groups.integer(99, p.evalMinor)
+        && groups.marker("AcDbBlockElement")
+        && groups.text(300, p.elementName)
+        && groups.integer(98, p.elementMajor)
+        && groups.integer(99, p.elementMinor)
+        && groups.integer(1071, p.eed1071)
+        && groups.marker("AcDbBlockParameter")
+        && groups.integer(280, p.showProperties)
+        && groups.integer(281, p.chainActions)
+        && groups.marker("AcDbBlock2PtParameter")
+        && groups.number(1010, p.points[0])
+        && groups.number(1020, p.points[1])
+        && groups.number(1030, p.points[2])
+        && groups.number(1011, p.points[3])
+        && groups.number(1021, p.points[4])
+        && groups.number(1031, p.points[5])
+        && groups.integer(170, p.stateCount)
+        && p.stateCount == 4;
+    for (std::size_t i = 0; i < p.propertyStates.size() && complete; ++i)
+        complete = groups.integer(91, p.propertyStates[i]);
+    for (std::size_t i = 0; i < p.propertyCodes.size() && complete; ++i) {
+        std::int32_t count = 0;
+        complete = groups.integer(171 + static_cast<int>(i), count)
+            && count >= 0 && count <= std::numeric_limits<std::int16_t>::max();
+        const std::size_t reserved = p.propertyCodes.size() - i - 1u + tail;
+        if (!complete || !groups.hasRoom(static_cast<std::size_t>(count) * 2u, reserved)) {
+            complete = false;
+            break;
+        }
+        try {
+            p.propertyCodes[i].reserve(static_cast<std::size_t>(count));
+            p.propertyNames[i].reserve(static_cast<std::size_t>(count));
+        } catch (...) { return false; }
+        for (std::int32_t j = 0; j < count && complete; ++j) {
+            std::int32_t code = 0;
+            std::string_view name;
+            complete = groups.integer(92 + static_cast<int>(i), code)
+                && groups.text(301 + static_cast<int>(i), name);
+            if (complete) {
+                p.propertyCodes[i].push_back(code);
+                p.propertyNames[i].push_back(name);
+            }
+        }
+    }
+    complete = complete && groups.integer(177, p.baseLocation)
+        && p.baseLocation >= std::numeric_limits<std::int16_t>::min()
+        && p.baseLocation <= std::numeric_limits<std::int16_t>::max();
+    return true;
+}
+
+} // namespace
+
 bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, dxfReader* reader, std::shared_ptr<DxfReadRetainedLease>& lease) {
     // These four AC1024 classes share the exact two-point
     // parameter prefix. Their distinct subclass tails are kept
@@ -369,91 +441,10 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
         }
         ++cursor;
     }
-    std::int32_t nodeId = 0;
-    std::int32_t evalMajor = 0;
-    std::int32_t evalMinor = 0;
-    std::int32_t elementMajor = 0;
-    std::int32_t elementMinor = 0;
-    std::int32_t eed1071 = 0;
-    std::int32_t showProperties = 0;
-    std::int32_t chainActions = 0;
-    std::int32_t stateCount = 0;
-    std::int32_t baseLocation = 0;
-    std::array<double, 6> points{};
-    std::array<std::int32_t, 4> propertyStates{};
-    std::array<std::vector<std::int32_t>, 4> propertyCodes;
-    std::array<std::vector<std::string_view>, 4> propertyNames;
-    std::string_view elementName;
-    bool completeBody = headerValid && sawOwner
-        && headerApplicationDepth == 0
-        && groups.marker("AcDbEvalExpr")
-        && groups.integer(90, nodeId)
-        && groups.integer(98, evalMajor)
-        && groups.integer(99, evalMinor)
-        && groups.marker("AcDbBlockElement")
-        && groups.text(300, elementName)
-        && groups.integer(98, elementMajor)
-        && groups.integer(99, elementMinor)
-        && groups.integer(1071, eed1071)
-        && groups.marker("AcDbBlockParameter")
-        && groups.integer(280, showProperties)
-        && groups.integer(281, chainActions)
-        && groups.marker("AcDbBlock2PtParameter")
-        && groups.number(1010, points[0])
-        && groups.number(1020, points[1])
-        && groups.number(1030, points[2])
-        && groups.number(1011, points[3])
-        && groups.number(1021, points[4])
-        && groups.number(1031, points[5])
-        && groups.integer(170, stateCount)
-        && stateCount == 4;
-    for (std::size_t index = 0u;
-         index < propertyStates.size() && completeBody; ++index)
-        completeBody = groups.integer(91, propertyStates[index]);
-    for (std::size_t property = 0u;
-         property < propertyCodes.size() && completeBody;
-         ++property) {
-        std::int32_t count = 0;
-        completeBody = groups.integer(
-            171 + static_cast<int>(property), count)
-            && count >= 0
-            && count <= std::numeric_limits<std::int16_t>::max();
-        const std::size_t reserved =
-            propertyCodes.size() - property - 1u + 1u;
-        if (!completeBody || cursor > raw.groups.size()
-            || raw.groups.size() - cursor < reserved
-            || static_cast<std::size_t>(count)
-                > (raw.groups.size() - cursor - reserved) / 2u) {
-            completeBody = false;
-            break;
-        }
-        try {
-            propertyCodes[property].reserve(
-                static_cast<std::size_t>(count));
-            propertyNames[property].reserve(
-                static_cast<std::size_t>(count));
-        } catch (...) {
-            return false;
-        }
-        for (std::int32_t index = 0;
-             index < count && completeBody; ++index) {
-            std::int32_t connection = 0;
-            std::string_view name;
-            completeBody = groups.integer(
-                    92 + static_cast<int>(property), connection)
-                && groups.text(
-                    301 + static_cast<int>(property), name);
-            if (completeBody) {
-                propertyCodes[property].push_back(connection);
-                propertyNames[property].push_back(name);
-            }
-        }
-    }
-    completeBody = completeBody && groups.integer(177, baseLocation)
-        && baseLocation
-            >= std::numeric_limits<std::int16_t>::min()
-        && baseLocation
-            <= std::numeric_limits<std::int16_t>::max();
+    TwoPointPrefix prefix;
+    bool completeBody = headerValid && sawOwner && headerApplicationDepth == 0;
+    if (!readTwoPointPrefix(groups, prefix, 1u, completeBody))
+        return false;
     std::string_view flipCaption;
     std::string_view flipDescription;
     std::string_view flipBaseState;
@@ -693,12 +684,12 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
     }
     completeBody = completeBody && cursor + eedGroupCount
         == raw.groups.size()
-        && nodeId >= 0 && evalMajor == 33 && evalMinor == 29
-        && elementMajor == 33 && elementMinor == 29
-        && (showProperties == 0 || showProperties == 1)
-        && (chainActions == 0 || chainActions == 1);
+        && prefix.nodeId >= 0 && prefix.evalMajor == 33 && prefix.evalMinor == 29
+        && prefix.elementMajor == 33 && prefix.elementMinor == 29
+        && (prefix.showProperties == 0 || prefix.showProperties == 1)
+        && (prefix.chainActions == 0 || prefix.chainActions == 1);
     if (completeBody) {
-        std::size_t stringBytes = elementName.size();
+        std::size_t stringBytes = prefix.elementName.size();
         const auto addStringBytes = [&stringBytes](
                 std::string_view value) {
             if (value.size()
@@ -734,39 +725,39 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
                 if (!data.addExtData(std::move(value)))
                     return false;
             }
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
+            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
+            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
+            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
             data.m_parentId =
                 std::numeric_limits<std::uint32_t>::max();
             data.m_valueCode = -9999;
             data.m_evalExprParsed = true;
             data.m_elementParsed = true;
             data.m_elementName.assign(
-                elementName.data(), elementName.size());
+                prefix.elementName.data(), prefix.elementName.size());
             data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
+                static_cast<std::uint32_t>(prefix.elementMajor);
             data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
-            data.m_showProperties = showProperties != 0;
-            data.m_chainActions = chainActions != 0;
+                static_cast<std::uint32_t>(prefix.elementMinor);
+            data.m_eed1071 = prefix.eed1071;
+            data.m_showProperties = prefix.showProperties != 0;
+            data.m_chainActions = prefix.chainActions != 0;
             data.m_firstPoint = DRW_Coord(
-                points[0], points[1], points[2]);
+                prefix.points[0], prefix.points[1], prefix.points[2]);
             data.m_secondPoint = DRW_Coord(
-                points[3], points[4], points[5]);
-            data.m_twoPointPropertyCodes = std::move(propertyCodes);
+                prefix.points[3], prefix.points[4], prefix.points[5]);
+            data.m_twoPointPropertyCodes = std::move(prefix.propertyCodes);
             for (std::size_t property = 0u;
-                 property < propertyNames.size(); ++property) {
+                 property < prefix.propertyNames.size(); ++property) {
                 auto& names = data.m_twoPointPropertyNames[property];
-                names.reserve(propertyNames[property].size());
+                names.reserve(prefix.propertyNames[property].size());
                 for (const std::string_view value :
-                     propertyNames[property])
+                     prefix.propertyNames[property])
                     names.emplace_back(value.data(), value.size());
             }
-            data.m_propertyStates = propertyStates;
+            data.m_propertyStates = prefix.propertyStates;
             data.m_parameterBaseLocation =
-                static_cast<std::int16_t>(baseLocation);
+                static_cast<std::int16_t>(prefix.baseLocation);
             if (flipParameter) {
                 data.m_flipCaption.assign(
                     flipCaption.data(), flipCaption.size());
@@ -836,128 +827,34 @@ bool decodeAlignment(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
     // alignment-specific flag. Unknown tails stay raw-only.
     std::size_t cursor = 2u;
     DynamicBlockGroups groups{raw, cursor};
-    std::int32_t nodeId = 0;
-    std::int32_t evalMajor = 0;
-    std::int32_t evalMinor = 0;
-    std::int32_t elementMajor = 0;
-    std::int32_t elementMinor = 0;
-    std::int32_t eed1071 = 0;
-    std::int32_t showProperties = 0;
-    std::int32_t chainActions = 0;
-    std::int32_t propertyStateCount = 0;
-    std::int32_t baseLocation = 0;
+    TwoPointPrefix prefix;
     std::int32_t alignPerpendicular = 0;
-    std::array<double, 6> coordinates{};
-    std::array<std::int32_t, 4> propertyStates{};
-    std::array<std::vector<std::int32_t>, 4> propertyCodes;
-    std::array<std::vector<std::string_view>, 4> propertyNames;
-    const DRW_Variant* elementName = nullptr;
     bool completeBody = raw.groups.size() >= 33u
         && raw.groups[0].code() == 5
         && raw.groups[1].code() == 330
         && raw.groups[0].type() == DRW_Variant::STRING
-        && raw.groups[1].type() == DRW_Variant::STRING
-        && groups.marker("AcDbEvalExpr")
-        && groups.integer(90, nodeId)
-        && groups.integer(98, evalMajor)
-        && groups.integer(99, evalMinor)
-        && groups.marker("AcDbBlockElement");
-    elementName = completeBody ? groups.take(300) : nullptr;
+        && raw.groups[1].type() == DRW_Variant::STRING;
+    if (!readTwoPointPrefix(groups, prefix, 3u, completeBody))
+        return false;
     completeBody = completeBody
-        && stringGroup(elementName, 300)
-        && groups.integer(98, elementMajor)
-        && groups.integer(99, elementMinor)
-        && groups.integer(1071, eed1071)
-        && groups.marker("AcDbBlockParameter")
-        && groups.integer(280, showProperties)
-        && groups.integer(281, chainActions)
-        && groups.marker("AcDbBlock2PtParameter")
-        && groups.number(1010, coordinates[0])
-        && groups.number(1020, coordinates[1])
-        && groups.number(1030, coordinates[2])
-        && groups.number(1011, coordinates[3])
-        && groups.number(1021, coordinates[4])
-        && groups.number(1031, coordinates[5])
-        && groups.integer(170, propertyStateCount)
-        && propertyStateCount == 4;
-    for (std::size_t index = 0u;
-         index < propertyStates.size() && completeBody; ++index) {
-        completeBody = groups.integer(91, propertyStates[index]);
-    }
-    for (std::size_t property = 0u;
-         property < propertyCodes.size() && completeBody;
-         ++property) {
-        std::int32_t connectionCount = 0;
-        const int countCode = 171 + static_cast<int>(property);
-        completeBody = groups.integer(countCode, connectionCount)
-            && connectionCount >= 0
-            && connectionCount
-                <= std::numeric_limits<std::int16_t>::max();
-        if (!completeBody)
-            break;
-        const std::size_t reservedGroups =
-            propertyCodes.size() - property - 1u + 3u;
-        if (cursor > raw.groups.size()
-            || raw.groups.size() - cursor < reservedGroups
-            || static_cast<std::size_t>(connectionCount)
-                > (raw.groups.size() - cursor - reservedGroups)
-                    / 2u) {
-            completeBody = false;
-            break;
-        }
-        try {
-            propertyCodes[property].reserve(
-                static_cast<std::size_t>(connectionCount));
-            propertyNames[property].reserve(
-                static_cast<std::size_t>(connectionCount));
-        } catch (...) {
-            return false;
-        }
-        const int connectionCode =
-            92 + static_cast<int>(property);
-        const int connectionNameCode =
-            301 + static_cast<int>(property);
-        for (std::int32_t connection = 0;
-             connection < connectionCount && completeBody;
-             ++connection) {
-            std::int32_t codeValue = 0;
-            const DRW_Variant* nameValue = nullptr;
-            completeBody = groups.integer(connectionCode, codeValue);
-            nameValue = completeBody
-                ? groups.take(connectionNameCode) : nullptr;
-            completeBody = completeBody
-                && stringGroup(nameValue, connectionNameCode);
-            if (completeBody) {
-                propertyCodes[property].push_back(codeValue);
-                propertyNames[property].emplace_back(
-                    nameValue->c_str());
-            }
-        }
-    }
-    completeBody = completeBody
-        && groups.integer(177, baseLocation)
-        && baseLocation
-            >= std::numeric_limits<std::int16_t>::min()
-        && baseLocation
-            <= std::numeric_limits<std::int16_t>::max()
         && groups.marker("AcDbBlockAlignmentParameter")
         && groups.integer(280, alignPerpendicular)
         && (alignPerpendicular == 0 || alignPerpendicular == 1)
         && cursor == raw.groups.size()
-        && nodeId >= 0
-        && nodeId <= std::numeric_limits<std::int32_t>::max()
-        && evalMajor == 33 && evalMinor == 29
-        && elementMajor == 33 && elementMinor == 29
-        && (showProperties == 0 || showProperties == 1)
-        && (chainActions == 0 || chainActions == 1);
+        && prefix.nodeId >= 0
+        && prefix.nodeId <= std::numeric_limits<std::int32_t>::max()
+        && prefix.evalMajor == 33 && prefix.evalMinor == 29
+        && prefix.elementMajor == 33 && prefix.elementMinor == 29
+        && (prefix.showProperties == 0 || prefix.showProperties == 1)
+        && (prefix.chainActions == 0 || prefix.chainActions == 1);
     if (completeBody) {
-        const char* name = elementName->c_str();
+        const char* name = prefix.elementName.data();
         DxfReadRetainedLeaseCheckpoint fieldCheckpoint(
             lease);
         if (!retainDxfReadBytes(lease,
                 reader->retainedByteBudget(), std::strlen(name)))
             return false;
-        for (const auto& property : propertyNames) {
+        for (const auto& property : prefix.propertyNames) {
             for (const std::string_view value : property) {
                 if (!retainDxfReadBytes(
                         lease,
@@ -967,9 +864,9 @@ bool decodeAlignment(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
             }
         }
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
+            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
+            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
+            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
             data.m_parentId =
                 std::numeric_limits<std::uint32_t>::max();
             data.m_valueCode = -9999;
@@ -977,29 +874,29 @@ bool decodeAlignment(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
             data.m_elementParsed = true;
             data.m_elementName = name;
             data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
+                static_cast<std::uint32_t>(prefix.elementMajor);
             data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
-            data.m_showProperties = showProperties != 0;
-            data.m_chainActions = chainActions != 0;
+                static_cast<std::uint32_t>(prefix.elementMinor);
+            data.m_eed1071 = prefix.eed1071;
+            data.m_showProperties = prefix.showProperties != 0;
+            data.m_chainActions = prefix.chainActions != 0;
             data.m_firstPoint = DRW_Coord(
-                coordinates[0], coordinates[1], coordinates[2]);
+                prefix.points[0], prefix.points[1], prefix.points[2]);
             data.m_secondPoint = DRW_Coord(
-                coordinates[3], coordinates[4], coordinates[5]);
+                prefix.points[3], prefix.points[4], prefix.points[5]);
             data.m_twoPointPropertyCodes =
-                std::move(propertyCodes);
+                std::move(prefix.propertyCodes);
             for (std::size_t property = 0u;
-                 property < propertyNames.size(); ++property) {
+                 property < prefix.propertyNames.size(); ++property) {
                 auto& names = data.m_twoPointPropertyNames[property];
-                names.reserve(propertyNames[property].size());
+                names.reserve(prefix.propertyNames[property].size());
                 for (const std::string_view value :
-                     propertyNames[property])
+                     prefix.propertyNames[property])
                     names.emplace_back(value.data(), value.size());
             }
-            data.m_propertyStates = propertyStates;
+            data.m_propertyStates = prefix.propertyStates;
             data.m_parameterBaseLocation =
-                static_cast<std::int16_t>(baseLocation);
+                static_cast<std::int16_t>(prefix.baseLocation);
             data.m_alignPerpendicular = alignPerpendicular != 0;
         } catch (...) {
             return false;
