@@ -98,62 +98,10 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
             &cmcIsDefault, &formatIsDefault, &contentFormatIsSupported](
             const DRW_TableStyleCellStyle& style, int type,
             bool allowSelectedCellBorder) {
-        const auto validMargin = [](double value) {
-            return std::isfinite(value) && value >= 0.0;
-        };
-        const bool marginsSupported = style.m_marginOverrideFlags == 1
-            && validMargin(style.m_verticalMargin)
-            && validMargin(style.m_horizontalMargin)
-            && validMargin(style.m_bottomMargin)
-            && validMargin(style.m_rightMargin)
-            && validMargin(style.m_marginHorizontalSpacing)
-            && validMargin(style.m_marginVerticalSpacing);
-        const bool marginsAbsent = style.m_marginOverrideFlags == 0
-            && style.m_verticalMargin == 0.0
-            && style.m_horizontalMargin == 0.0
-            && style.m_bottomMargin == 0.0 && style.m_rightMargin == 0.0
-            && style.m_marginHorizontalSpacing == 0.0
-            && style.m_marginVerticalSpacing == 0.0;
-        const auto selectedBorderColorIsSupported = [](
-                int color, const DRW_TableStyleCmcColor& cmc) {
-            const auto safeColorName = [](const UTF8STRING& value) {
-                return value.size() <= 1024u * 1024u
-                    && value.find('$') == UTF8STRING::npos
-                    && isSafeDxfRecordText(value);
-            };
-            const std::uint8_t nameFlags = static_cast<std::uint8_t>(
-                (cmc.m_name.empty() ? 0u : 0x01u)
-                | (cmc.m_bookName.empty() ? 0u : 0x02u));
-            constexpr std::size_t maxColorNameBytes = 1024u * 1024u;
-            const bool combinedNameFits = cmc.m_bookName.empty()
-                || (!cmc.m_name.empty()
-                    && cmc.m_bookName.size() < maxColorNameBytes
-                    && cmc.m_name.size() <= maxColorNameBytes
-                        - cmc.m_bookName.size() - 1u);
-            if (color < 0 || color > 256 || cmc.m_rgb < -1
-                || cmc.m_rgb > 0xFFFFFF || cmc.m_flags != nameFlags
-                || cmc.m_reservedIndex != 0u
-                || !safeColorName(cmc.m_name)
-                || !safeColorName(cmc.m_bookName)
-                || !combinedNameFits)
-                return false;
-            switch (cmc.m_method) {
-            case 0:
-                return cmc.m_rgb < 0 && nameFlags == 0u;
-            case 0xC1:
-                return cmc.m_rgb < 0 && cmc.m_name.empty()
-                    && cmc.m_bookName.empty() && color == 0;
-            case 0xC2:
-                return cmc.m_rgb >= 0;
-            case 0xC3:
-                return cmc.m_rgb < 0 && cmc.m_name.empty()
-                    && cmc.m_bookName.empty() && color > 0 && color < 256;
-            default:
-                return false;
-            }
-        };
-        const auto isSelectedCellBorder = [this, &cmcIsDefault,
-                &selectedBorderColorIsSupported](
+        const bool validMargins = drw_detail::tableStyleMarginsAreValid(style);
+        const bool marginsSupported = validMargins && style.m_marginOverrideFlags == 1;
+        const bool marginsAbsent = validMargins && style.m_marginOverrideFlags == 0;
+        const auto isSelectedCellBorder = [this, &cmcIsDefault](
                 const DRW_TableStyleBorder& border) {
             const std::uint32_t edgeFlags =
                 static_cast<std::uint32_t>(border.m_edgeFlags);
@@ -171,8 +119,13 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
             const bool lineTypeOverride = (propertyFlags & 0x04u) != 0u;
             const bool spacingOverride = (propertyFlags & 0x20u) != 0u;
             const bool supportedColor = colorOverride
-                ? selectedBorderColorIsSupported(
+                ? drw_detail::validTableStyleDxfColor(
                     border.m_color, border.m_colorCmc)
+                    && border.m_colorCmc.m_flags ==
+                        ((border.m_colorCmc.m_name.empty() ? 0u : 1u)
+                         | (border.m_colorCmc.m_bookName.empty() ? 0u : 2u))
+                    && (border.m_colorCmc.m_method != 0u
+                        || border.m_colorCmc.m_rgb < 0)
                 : border.m_color == 0
                     && cmcIsDefault(border.m_colorCmc);
             const bool supportedVisibility = visibilityOverride

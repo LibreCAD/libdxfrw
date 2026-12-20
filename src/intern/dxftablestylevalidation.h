@@ -5,8 +5,70 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <string_view>
 
 namespace drw_detail {
+
+bool isSafeDxfRecordText(std::string_view text);
+
+inline bool validTableStyleDxfColor(int index, const DRW_TableStyleCmcColor& cmc) {
+    const std::uint8_t nameFlags = static_cast<std::uint8_t>(
+        (cmc.m_name.empty() ? 0u : 0x01u)
+        | (cmc.m_bookName.empty() ? 0u : 0x02u));
+    constexpr std::size_t maxColorNameBytes = 1024u * 1024u;
+    const bool combinedNameFits = cmc.m_bookName.empty()
+        || (!cmc.m_name.empty()
+            && cmc.m_bookName.size() < maxColorNameBytes
+            && cmc.m_name.size() <= maxColorNameBytes
+                - cmc.m_bookName.size() - 1u);
+    if (index < 0 || index > 256 || cmc.m_rgb < -1
+        || cmc.m_rgb > 0xFFFFFF || cmc.m_reservedIndex != 0u
+        || !isSafeDxfRecordText(cmc.m_name) || !isSafeDxfRecordText(cmc.m_bookName)
+        || cmc.m_name.size() > 1024u * 1024u
+        || cmc.m_bookName.size() > 1024u * 1024u
+        || cmc.m_name.find('$') != std::string::npos
+        || cmc.m_bookName.find('$') != std::string::npos
+        || !combinedNameFits
+        || (cmc.m_flags != 0u && cmc.m_flags != nameFlags))
+        return false;
+    switch (cmc.m_method) {
+    case 0:
+        // DXF has no CMC method byte; RGB output normalizes to C2 on
+        // readback. Reject only name/book extensions with no RGB base.
+        return cmc.m_rgb >= 0
+            || (cmc.m_name.empty() && cmc.m_bookName.empty());
+    case 0xC1:
+        return cmc.m_rgb < 0 && cmc.m_name.empty()
+            && cmc.m_bookName.empty() && index == 0;
+    case 0xC2:
+        return cmc.m_rgb >= 0;
+    case 0xC3:
+        return cmc.m_rgb < 0 && cmc.m_name.empty()
+            && cmc.m_bookName.empty() && index > 0 && index < 256;
+    default:
+        return false;
+    }
+}
+
+
+
+inline bool tableStyleMarginsAreValid(const DRW_TableStyleCellStyle& style) {
+    if (style.m_marginOverrideFlags == 0)
+        return style.m_verticalMargin == 0.0
+            && style.m_horizontalMargin == 0.0
+            && style.m_bottomMargin == 0.0 && style.m_rightMargin == 0.0
+            && style.m_marginHorizontalSpacing == 0.0
+            && style.m_marginVerticalSpacing == 0.0;
+    const auto valid = [](double value) {
+        return std::isfinite(value) && value >= 0.0;
+    };
+    return style.m_marginOverrideFlags == 1
+        && valid(style.m_verticalMargin) && valid(style.m_horizontalMargin)
+        && valid(style.m_bottomMargin) && valid(style.m_rightMargin)
+        && valid(style.m_marginHorizontalSpacing)
+        && valid(style.m_marginVerticalSpacing);
+}
 
 inline bool tableStyleCmcIsDefault(const DRW_TableStyleCmcColor& color) {
     return color.m_rgb == -1 && color.m_name.empty()

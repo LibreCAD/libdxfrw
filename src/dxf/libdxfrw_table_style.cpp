@@ -28,44 +28,7 @@
 #include <typeinfo>
 
 namespace {
-bool validTableStyleDxfColor(int index, const DRW_TableStyleCmcColor& cmc) {
-    const std::uint8_t nameFlags = static_cast<std::uint8_t>(
-        (cmc.m_name.empty() ? 0u : 0x01u)
-        | (cmc.m_bookName.empty() ? 0u : 0x02u));
-    constexpr std::size_t maxColorNameBytes = 1024u * 1024u;
-    const bool combinedNameFits = cmc.m_bookName.empty()
-        || (!cmc.m_name.empty()
-            && cmc.m_bookName.size() < maxColorNameBytes
-            && cmc.m_name.size() <= maxColorNameBytes
-                - cmc.m_bookName.size() - 1u);
-    if (index < 0 || index > 256 || cmc.m_rgb < -1
-        || cmc.m_rgb > 0xFFFFFF || cmc.m_reservedIndex != 0u
-        || !isSafeDxfRecordText(cmc.m_name) || !isSafeDxfRecordText(cmc.m_bookName)
-        || cmc.m_name.size() > 1024u * 1024u
-        || cmc.m_bookName.size() > 1024u * 1024u
-        || cmc.m_name.find('$') != std::string::npos
-        || cmc.m_bookName.find('$') != std::string::npos
-        || !combinedNameFits
-        || (cmc.m_flags != 0u && cmc.m_flags != nameFlags))
-        return false;
-    switch (cmc.m_method) {
-    case 0:
-        // DXF has no CMC method byte; RGB output normalizes to C2 on
-        // readback. Reject only name/book extensions with no RGB base.
-        return cmc.m_rgb >= 0
-            || (cmc.m_name.empty() && cmc.m_bookName.empty());
-    case 0xC1:
-        return cmc.m_rgb < 0 && cmc.m_name.empty()
-            && cmc.m_bookName.empty() && index == 0;
-    case 0xC2:
-        return cmc.m_rgb >= 0;
-    case 0xC3:
-        return cmc.m_rgb < 0 && cmc.m_name.empty()
-            && cmc.m_bookName.empty() && index > 0 && index < 256;
-    default:
-        return false;
-    }
-}
+using drw_detail::validTableStyleDxfColor;
 
 bool validTableStyleDxfBackgroundColor(
     int index, const DRW_TableStyleCmcColor& cmc) {
@@ -181,28 +144,6 @@ bool dxfRW::writeTableStyle(
                 || dxfWriteSourceLinetypeTargetHandle(
                     border.m_lineTypeHandle) != 0u;
         };
-        const auto validR24Margins = [](
-                const DRW_TableStyleCellStyle& style) {
-            const bool unflaggedValuesAreZero =
-                style.m_verticalMargin == 0.0
-                && style.m_horizontalMargin == 0.0
-                && style.m_bottomMargin == 0.0
-                && style.m_rightMargin == 0.0
-                && style.m_marginHorizontalSpacing == 0.0
-                && style.m_marginVerticalSpacing == 0.0;
-            if (style.m_marginOverrideFlags == 0)
-                return unflaggedValuesAreZero;
-            const auto validMargin = [](double value) {
-                return std::isfinite(value) && value >= 0.0;
-            };
-            return style.m_marginOverrideFlags == 1
-                && validMargin(style.m_verticalMargin)
-                && validMargin(style.m_horizontalMargin)
-                && validMargin(style.m_bottomMargin)
-                && validMargin(style.m_rightMargin)
-                && validMargin(style.m_marginHorizontalSpacing)
-                && validMargin(style.m_marginVerticalSpacing);
-        };
         const auto validR24Style = [&](
                 const DRW_TableStyleCellStyle& style,
                 int expectedId, int expectedClass,
@@ -231,7 +172,7 @@ bool dxfRW::writeTableStyle(
                 || ((format.m_textStyleHandle != 0u) != hasTextStyle)
                 || !std::isfinite(format.m_textHeight)
                 || format.m_textHeight < 0.0
-                || !validR24Margins(style)
+                || !drw_detail::tableStyleMarginsAreValid(style)
                 || style.m_id != expectedId
                 || style.m_styleClass != expectedClass
                 || style.m_name != expectedName
