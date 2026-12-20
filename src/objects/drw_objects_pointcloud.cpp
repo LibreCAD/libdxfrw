@@ -1345,66 +1345,64 @@ bool DRW_SunStudy::parseDwg(DRW::Version version, dwgBuffer *buf,
 bool DRW_SunStudy::encodeDwg(DRW::Version version, dwgBufferW *buf,
                              dwgBufferW *strBuf,
                              dwgBufferW *handleBuf) const {
-    if (buf == nullptr || version < DRW::AC1015
-        || !hasCompleteDxfArrays()
-        || m_dates.size() > static_cast<std::size_t>(kMaxDateCount)
-        || m_hours.size() > static_cast<std::size_t>(kMaxHourCount)
-        || !std::isfinite(m_spacing)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || !dwgSafety::validReactorCount(reactorCount())
-        || extensionDictionaryFlag() > 1)
+    return drw_detail::encodeSunStudy(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeSunStudy(const DRW_SunStudy& study, DRW::Version version,
+                                dwgBufferW* buf, dwgBufferW* strBuf, dwgBufferW* handleBuf,
+                                bool typedNulls) {
+    if (buf == nullptr || version < DRW::AC1015 || !study.hasCompleteDxfArrays()
+        || study.m_dates.size() > static_cast<std::size_t>(DRW_SunStudy::kMaxDateCount)
+        || study.m_hours.size() > static_cast<std::size_t>(DRW_SunStudy::kMaxHourCount)
+        || !std::isfinite(study.m_spacing)
+        || study.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || !dwgSafety::validReactorCount(study.reactorCount())
+        || study.extensionDictionaryFlag() > 1)
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *sb = strBuf != nullptr && version > DRW::AC1018
-            ? strBuf : buf;
-        // R2000/R2004 store the handle stream after the object body. The
-        // writer stages it separately so finishObject() can publish the body
-        // boundary.
-        dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : buf;
-        buf->putBitLong(m_classVersion);
-        sb->putVariableText(version, m_setupName);
-        sb->putVariableText(version, m_description);
-        buf->putBitLong(m_outputType);
-        if (m_outputType == 0) {
-            buf->putBit(m_useSubset ? 1 : 0);
-            sb->putVariableText(version, m_sheetSetName);
-            sb->putVariableText(version, m_sheetSubsetName);
+        auto* sb = streams.strings();
+        auto* hb = streams.handles();
+        buf->putBitLong(study.m_classVersion);
+        sb->putVariableText(version, study.m_setupName);
+        sb->putVariableText(version, study.m_description);
+        buf->putBitLong(study.m_outputType);
+        if (study.m_outputType == 0) {
+            buf->putBit(study.m_useSubset ? 1 : 0);
+            sb->putVariableText(version, study.m_sheetSetName);
+            sb->putVariableText(version, study.m_sheetSubsetName);
         }
-        buf->putBit(m_selectDatesFromCalendar ? 1 : 0);
-        buf->putBitLong(static_cast<std::int32_t>(m_dates.size()));
-        for (const DRW_SunStudyDate& date : m_dates) {
+        buf->putBit(study.m_selectDatesFromCalendar ? 1 : 0);
+        buf->putBitLong(static_cast<std::int32_t>(study.m_dates.size()));
+        for (const DRW_SunStudyDate& date : study.m_dates) {
             buf->putBitLong(date.m_julianDay);
             buf->putBitLong(date.m_milliseconds);
         }
-        buf->putBit(m_selectRangeOfDates ? 1 : 0);
-        if (m_selectRangeOfDates) {
-            buf->putBitLong(m_startTime);
-            buf->putBitLong(m_endTime);
-            buf->putBitLong(m_interval);
+        buf->putBit(study.m_selectRangeOfDates ? 1 : 0);
+        if (study.m_selectRangeOfDates) {
+            buf->putBitLong(study.m_startTime);
+            buf->putBitLong(study.m_endTime);
+            buf->putBitLong(study.m_interval);
         }
-        buf->putBitLong(static_cast<std::int32_t>(m_hours.size()));
-        for (bool hour : m_hours)
+        buf->putBitLong(static_cast<std::int32_t>(study.m_hours.size()));
+        for (bool hour : study.m_hours)
             buf->putBit(hour ? 1 : 0);
-        buf->putBitLong(m_shadePlotType);
-        buf->putBitLong(m_viewportCount);
-        buf->putBitLong(m_rowCount);
-        buf->putBitLong(m_columnCount);
-        buf->putBitDouble(m_spacing);
-        buf->putBit(m_lockViewports ? 1 : 0);
-        buf->putBit(m_labelViewports ? 1 : 0);
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
-            extensionDictionaryFlag(), &reactorHandles, xDictHandle);
-        hb->putHandle(makeRefW(m_pageSetupWizardHandle, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(m_viewHandle, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(m_visualStyleHandle, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(m_textStyleHandle, DRW::DwgHardPointer));
+        buf->putBitLong(study.m_shadePlotType);
+        buf->putBitLong(study.m_viewportCount);
+        buf->putBitLong(study.m_rowCount);
+        buf->putBitLong(study.m_columnCount);
+        buf->putBitDouble(study.m_spacing);
+        buf->putBit(study.m_lockViewports ? 1 : 0);
+        buf->putBit(study.m_labelViewports ? 1 : 0);
+        putCommonObjectHandlePrefix(hb, study.parentHandle, study.reactorCount(),
+            study.extensionDictionaryFlag(), &study.reactorHandles, study.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNulls);
+        const ObjectReferences pointer{typedNulls};
+        for (auto ref : {study.m_pageSetupWizardHandle, study.m_viewHandle,
+                         study.m_visualStyleHandle, study.m_textStyleHandle})
+            hb->putHandle(pointer(ref));
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
 

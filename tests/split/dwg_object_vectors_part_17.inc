@@ -1,4 +1,36 @@
 namespace {
+void testSunStudyRoles(TestContext& t) {
+    struct Study : DRW_SunStudy { using DRW_SunStudy::encodeDwg; } study;
+    study.handle = 0xDA00u;
+    study.parentHandle = 0xA601u;
+    study.reactorHandles = {0xA602u};
+    study.m_classVersion = 1;
+    for (bool missing : {false, true}) {
+        study.setDwgCommonObjectState(1, missing, false);
+        study.m_textStyleHandle = missing ? DRW::DwgStandardTextStyleHandle : 0u;
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1032, false);
+        dwgBufferW body(&codec), strings(&codec), handles(&codec);
+        DRW_Header header;
+        dwgWriter32 writer(nullptr, &header);
+        DRW::DwgObjectFrameReceipt frame;
+        const auto& refs = handles.handleOccurrences();
+        const auto& wire = frame.occurrences;
+        bool ok = study.encodeDwg(DRW::AC1032, &body, &strings, &handles)
+            && refs.size() == (missing ? 6u : 7u)
+            && writer.writeSunStudy(study) && writer.getLastDwgObjectFrame(frame)
+            && wire.size() == refs.size() + 1u;
+        for (std::size_t i = 0; ok && i < refs.size(); ++i) {
+            const auto ref = i == 0 ? study.parentHandle : i == 1 ? study.reactorHandles.front()
+                : i + 1u == refs.size() ? study.m_textStyleHandle : 0u;
+            const auto role = i < 2 ? 4u : i == 2 && !missing ? 3u : 5u;
+            ok = refs[i].code == (ref ? role : 0u) && refs[i].reference == ref
+                && wire[i + 1].token.code == role && wire[i + 1].token.reference == ref;
+        }
+        t.expect(ok, "SUNSTUDY role-bearing file links and standalone nulls");
+    }
+}
+
 void testDictionaryWithDefaultHandleRole(TestContext& t) {
     std::vector<std::uint8_t> validBytes;
     const bool validFrameBuilt =
@@ -1541,6 +1573,7 @@ int main(int argc, char** argv) {
     testLegacyDictionaryGroupCommonLinkEvidence(context);
     testMeshDwgCreaseCountGuard(context);
     testScaleDwgPositiveUnitDomain(context);
+    testSunStudyRoles(context);
     testGroupVectors(context);
     testDictionaryVectors(context);
     testDictionaryItemWireRole(context);

@@ -823,7 +823,7 @@ bool dwgWriter15::writeSunStudy(const DRW_SunStudy& study) {
             object.reactorCount(), object.extensionDictionaryFlag(),
             object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
             &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
+        || !drw_detail::encodeSunStudy(object, m_version, &body, sb, hb, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }

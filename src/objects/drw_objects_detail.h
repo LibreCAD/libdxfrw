@@ -359,6 +359,8 @@ bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
 bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodeSunStudy(const DRW_SunStudy& study, DRW::Version version, dwgBufferW* body,
+                    dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodePointCloudDef(const DRW_PointCloudDef& item, DRW::Version version,
                          dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                          bool typedNullXdict);
