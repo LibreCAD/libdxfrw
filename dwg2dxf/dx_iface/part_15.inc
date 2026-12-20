@@ -284,6 +284,34 @@ bool dx_iface::inspectLegacyLayoutObjects(
     }
 }
 
+namespace {
+
+std::uint32_t layoutBlockRecordHandle(dxfRW& writer, const DRW_Block_Record& source) {
+    if (asciiIdentifierEquals(source.name, "*MODEL_SPACE"))
+        return DRW::DxfModelSpaceBlockRecordHandle;
+    if (asciiIdentifierEquals(source.name, "*PAPER_SPACE"))
+        return DRW::DxfPaperSpaceBlockRecordHandle;
+    return writer.getBlockRecordHandleToWrite(source.name);
+}
+
+bool mapLayoutReferences(const DRW_Layout& source, const DRW_Layout& actual, DRW_Layout& expected,
+                         const OutputHandleMapper& mapHandle, bool legacy) {
+    const auto normalize = [&](const dwgHandle& input, const dwgHandle& output, dwgHandle& target) {
+        std::uint32_t mapped = 0u;
+        if ((legacy && input.ref64 != input.ref) || !mapHandle(input.ref, mapped) || output.ref != mapped)
+            return false;
+        target = output;
+        return true;
+    };
+    return normalize(source.plotViewHandle, actual.plotViewHandle, expected.plotViewHandle)
+        && normalize(source.shadePlotHandle, actual.shadePlotHandle, expected.shadePlotHandle)
+        && normalize(source.lastActiveViewportHandle, actual.lastActiveViewportHandle, expected.lastActiveViewportHandle)
+        && normalize(source.baseUcsHandle, actual.baseUcsHandle, expected.baseUcsHandle)
+        && normalize(source.namedUcsHandle, actual.namedUcsHandle, expected.namedUcsHandle);
+}
+
+} // namespace
+
 bool dx_iface::inspectLegacyLayoutBodies(
         const dxfRW::DxfObjectsWriteView& view,
         const std::vector<dxfRW::DxfLayoutOutputLinks>& links, bool debug) const noexcept {
@@ -394,20 +422,7 @@ bool dx_iface::inspectLegacyLayoutBodies(
                     }
                     if (reactorGroups != (reactors.empty() ? 0u : 1u)
                         || dictionaryGroups != (dictionary == 0u ? 0u : 1u)) return false;
-                    const auto normalize = [&mapHandle](const dwgHandle& input,
-                                                       const dwgHandle& output,
-                                                       dwgHandle& target) {
-                        std::uint32_t mapped = 0u;
-                        if (input.ref64 != input.ref || !mapHandle(input.ref, mapped)
-                            || output.ref != mapped) return false;
-                        target = output;
-                        return true;
-                    };
-                    if (!normalize(source.plotViewHandle, actual.plotViewHandle, expected.plotViewHandle)
-                        || !normalize(source.shadePlotHandle, actual.shadePlotHandle, expected.shadePlotHandle)
-                        || !normalize(source.lastActiveViewportHandle, actual.lastActiveViewportHandle, expected.lastActiveViewportHandle)
-                        || !normalize(source.baseUcsHandle, actual.baseUcsHandle, expected.baseUcsHandle)
-                        || !normalize(source.namedUcsHandle, actual.namedUcsHandle, expected.namedUcsHandle))
+                    if (!mapLayoutReferences(source, actual, expected, mapHandle, true))
                         return false;
                     const auto checkUcs = [this](std::uint32_t handle) {
                         return handle == 0u || dxfW->dxfWriteRecordHasIdentity(handle, "UCS", "TABLES");
@@ -462,17 +477,10 @@ bool dx_iface::inspectDwgLayoutBlockRecords(
         return reject("source snapshot or output version");
     try {
         const OutputHandleMapper mapHandle{*dxfW};
-        const auto blockRecordHandle = [this](const DRW_Block_Record& source) {
-            if (asciiIdentifierEquals(source.name, "*MODEL_SPACE"))
-                return DRW::DxfModelSpaceBlockRecordHandle;
-            if (asciiIdentifierEquals(source.name, "*PAPER_SPACE"))
-                return DRW::DxfPaperSpaceBlockRecordHandle;
-            return dxfW->getBlockRecordHandleToWrite(source.name);
-        };
         std::map<std::uint32_t, const DwgLayoutOutputSource*> expected;
         for (const auto& row : m_dwgLayoutOutputSources) {
             std::uint32_t emittedBlock =
-                blockRecordHandle(row.second.blockRecord);
+                layoutBlockRecordHandle(*dxfW, row.second.blockRecord);
             std::uint32_t emittedLayout = 0u;
             const bool blockMapped = emittedBlock != 0u
                 && emittedBlock != DRW::NoHandle;
@@ -662,47 +670,289 @@ bool inspectDwgLayoutNodBody(
     return decoded;
 }
 
-template<typename Shape, typename Selected, typename MapHandle,
-         typename MapLayoutHandle, typename BlockRecordHandle>
+template<class Defaults>
+const char* layoutRootFailure(const dx_data& data, const DRW_Dictionary& nod,
+                              const Defaults& defaults, std::uint32_t sourceNod,
+                              std::uint32_t emittedNod, const OutputHandleMapper& mapHandle) {
+    const auto& writer = mapHandle.writer;
+    std::set<std::uint32_t> targets;
+    for (const auto& entry : nod.m_entries) {
+        const DRW_Dictionary* dictionary = nullptr;
+        const DRW_DictionaryWithDefault* withDefault = nullptr;
+        if (!findLayoutRow(data.dictionaries, entry.m_handle, dictionary))
+            return "duplicate complete NOD DICTIONARY target";
+        if (!findLayoutRow(data.dictionaryWithDefaults, entry.m_handle, withDefault))
+            return "duplicate complete NOD DICTIONARYWDFLT target";
+        const char* name = nullptr;
+        if (dictionary && !withDefault && dictionary->parentHandle == sourceNod)
+            name = "DICTIONARY";
+        if (withDefault && !dictionary && withDefault->parentHandle == sourceNod)
+            name = data.sourceVersion == DRW::AC1015 && defaults.count(entry.m_handle) == 1u
+                ? "ACDBDICTIONARYWDFLT" : "DICTIONARYWDFLT";
+        std::uint32_t emitted = 0u;
+        if (!name || !mapHandle(entry.m_handle, emitted) || emitted == emittedNod
+            || !targets.insert(emitted).second || writer.dxfWriteRecordHandleCount(emitted) != 1u
+            || !writer.dxfWriteRecordHasIdentity(emitted, name, "OBJECTS")
+            || !writer.dxfWriteRecordHasOwner(emitted, emittedNod))
+            return "complete NOD target output identity/type/owner closure";
+    }
+    return nullptr;
+}
+
+template<class Source>
+struct LayoutMember {
+    const Source* source = nullptr;
+    bool extension = false;
+    std::optional<std::uint32_t> xrecord;
+};
+
+// The selector sees the header handle. The decoded record can supply a
+// different handle, so resolve each independently and in the same order.
+template<class Source>
+bool findLayoutMember(const std::map<std::uint32_t, Source>& sources,
+                      const OutputHandleMapper& mapHandle, std::uint32_t handle,
+                      LayoutMember<Source>& member) {
+    for (const auto& row : sources) {
+        std::uint32_t layout = 0u, extension = 0u;
+        const auto dictionary = row.second.extensionDictionary.handle;
+        if (!mapHandle(row.first, layout) || (dictionary && !mapHandle(dictionary, extension)))
+            return false;
+        if (handle == layout || (extension && handle == extension)) {
+            member.source = &row.second;
+            member.extension = handle != layout;
+            return true;
+        }
+        for (const auto child : row.second.extensionXRecordHandles) {
+            std::uint32_t emitted = 0u;
+            if (!mapHandle(child, emitted))
+                return false;
+            if (handle == emitted) {
+                member.source = &row.second;
+                member.xrecord = child;
+                return true;
+            }
+        }
+    }
+    return true;
+}
+
+bool inspectLayoutDictionary(const dxfRW::DxfObjectsWriteView& view, std::string_view body,
+                             const dx_standard_output::Shape& shape, const DRW_Dictionary& source,
+                             const OutputHandleMapper& mapHandle, std::set<std::uint32_t>& seen,
+                             const char*& failure, const char* identity, const char* fields,
+                             bool checkHandle = false) {
+    if (shape.name != "DICTIONARY" || !seen.insert(shape.handle).second) {
+        failure = identity;
+        return false;
+    }
+    dx_standard_output::Decoder decoder(view);
+    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(body, [&](const DRW_Dictionary& actual) {
+        std::vector<std::uint32_t> references;
+        return (!checkHandle || actual.handle == shape.handle)
+            && dx_standard_output::equal(source, actual, mapHandle, references);
+    });
+    if (!decoded)
+        failure = fields;
+    return decoded;
+}
+
+template<class Sources>
+const char* layoutOwnerFailure(const Sources& sources, const OutputHandleMapper& mapHandle) {
+    const auto& writer = mapHandle.writer;
+    for (const auto& row : sources) {
+        std::uint32_t layout = 0u, extension = 0u;
+        const auto dictionary = row.second.extensionDictionary.handle;
+        if (!mapHandle(row.first, layout) || (dictionary && !mapHandle(dictionary, extension)))
+            return "LAYOUT output handle binding";
+        if (extension && !writer.dxfWriteRecordHasOwner(extension, layout))
+            return "LAYOUT extension DICTIONARY owner closure";
+        for (const auto child : row.second.extensionXRecordHandles) {
+            std::uint32_t emitted = 0u;
+            if (!mapHandle(child, emitted)
+                || !writer.dxfWriteRecordHasIdentity(emitted, "XRECORD", "OBJECTS")
+                || !writer.dxfWriteRecordHasOwner(emitted, extension))
+                return "LAYOUT extension XRECORD output identity/owner closure";
+        }
+    }
+    return nullptr;
+}
+
+template<class Unchanged>
+bool inspectLayoutXrecord(const dxfRW::DxfObjectsWriteView& view, std::string_view body,
+                          const dx_standard_output::Shape& shape, std::uint32_t handle,
+                          const std::vector<DRW_XRecord>& records, const OutputHandleMapper& mapHandle,
+                          std::set<std::uint32_t>& seen, const char*& failure, const Unchanged& unchanged) {
+    const DRW_XRecord* source = nullptr;
+    if (!findLayoutRow(records, handle, source)) {
+        failure = "duplicate LAYOUT extension XRECORD snapshot";
+        return false;
+    }
+    if (!source) {
+        failure = "missing LAYOUT extension XRECORD snapshot";
+        return false;
+    }
+    if (shape.name != "XRECORD" || !seen.insert(shape.handle).second) {
+        failure = "duplicate or misnamed LAYOUT extension XRECORD";
+        return false;
+    }
+    if (!unchanged()) {
+        failure = "LAYOUT extension XRECORD immutable source snapshot";
+        return false;
+    }
+    dx_standard_output::Decoder decoder(view);
+    const bool decoded = decoder.decodeRecord<DRW_XRecord>(body, [&](const DRW_XRecord& actual) {
+        std::vector<std::uint32_t> references;
+        return dx_standard_output::equal(*source, actual, mapHandle, references);
+    });
+    if (!decoded)
+        failure = "LAYOUT extension XRECORD body";
+    return decoded;
+}
+
+bool layoutFieldsMatch(const DRW_Layout& expected, const DRW_Layout& actual,
+                       std::uint32_t sourceHandle, std::uint32_t emittedBlockRecord, bool debug) {
+    unsigned reactorGroups = 0u;
+    unsigned dictionaryGroups = 0u;
+    bool reservedGroupsMatch = true;
+    for (const auto& group : actual.appData) {
+        const std::string_view name =
+            dx_standard_output::appName(group);
+        if (name == "ACAD_REACTORS") {
+            ++reactorGroups;
+            reservedGroupsMatch = reservedGroupsMatch
+                && dx_standard_output::reservedGroupExact(
+                    group, actual, true);
+        } else if (name == "ACAD_XDICTIONARY") {
+            ++dictionaryGroups;
+            reservedGroupsMatch = reservedGroupsMatch
+                && dx_standard_output::reservedGroupExact(
+                    group, actual, false);
+        } else {
+            reservedGroupsMatch = false;
+        }
+    }
+    bool extendedDataMatches =
+        expected.extData.size() == actual.extData.size();
+    for (std::size_t index = 0u;
+         extendedDataMatches
+             && index < expected.extData.size(); ++index) {
+        const auto* source = expected.extData[index];
+        const auto* output = actual.extData[index];
+        extendedDataMatches = (source == nullptr)
+                == (output == nullptr)
+            && (source == nullptr
+                || standardDwgVariantEqual(
+                    *source, *output, DRW::AC1024));
+    }
+    const bool common = actual.tType == expected.tType
+        && actual.handle == expected.handle
+        && actual.parentHandle == expected.parentHandle
+        && actual.name == expected.name
+        && actual.flags == expected.flags
+        && actual.xDictHandle == expected.xDictHandle
+        && actual.reactorHandles == expected.reactorHandles
+        // This flag belongs to the DWG common-object
+        // handle stream; DXF carries dictionary presence
+        // in ACAD_XDICTIONARY instead. The DXF decoder
+        // leaves this DWG-only field at its default.
+        && actual.extensionDictionaryFlag() == 0u
+        && !actual.hasDataStorageBinaryData()
+        && !actual.hasDwgCommonLinkTail()
+        && actual.pendingAppIdResolutions.empty()
+        && actual.pendingLayerRefResolutions.empty()
+        && reactorGroups
+            == (expected.reactorHandles.empty() ? 0u : 1u)
+        && dictionaryGroups
+            == (expected.xDictHandle == 0u ? 0u : 1u)
+        && reservedGroupsMatch && extendedDataMatches;
+    const bool fields = dxfLayout::Decoder::sameModel(
+        expected, actual,
+        [](const DRW_TableEntry&,
+           const DRW_TableEntry&) { return true; });
+    if (debug && (!common || !fields)) {
+        std::cerr << "LAYOUT body detail: common="
+                  << common << " fields=" << fields
+                  << " source="
+                  << sourceHandle
+                  << " output=" << actual.handle
+                  << " app/eed=" << actual.appData.size()
+                  << '/' << actual.extData.size()
+                  << " xdict=" << expected.xDictHandle
+                  << '/' << actual.xDictHandle
+                  << " xflag="
+                  << static_cast<unsigned>(
+                         expected.extensionDictionaryFlag())
+                  << '/' << static_cast<unsigned>(
+                         actual.extensionDictionaryFlag())
+                  << " reactors="
+                  << expected.reactorHandles.size() << '/'
+                  << actual.reactorHandles.size()
+                  << " refs="
+                  << actual.paperSpaceBlockRecordHandle.ref
+                  << '/' << emittedBlockRecord
+                  << " core(type/handle/parent/name/flags/xdict/reactors/count/xflag/data/tail/pending/app/eed)="
+                  << (actual.tType == expected.tType) << '/'
+                  << (actual.handle == expected.handle) << '/'
+                  << (actual.parentHandle == expected.parentHandle) << '/'
+                  << (actual.name == expected.name) << '/'
+                  << (actual.flags == expected.flags) << '/'
+                  << (actual.xDictHandle == expected.xDictHandle) << '/'
+                  << (actual.reactorHandles == expected.reactorHandles) << '/'
+                  << (actual.reactorCount()
+                      == expected.reactorCount()) << '/'
+                  << (actual.extensionDictionaryFlag() == 0u) << '/'
+                  << !actual.hasDataStorageBinaryData() << '/'
+                  << !actual.hasDwgCommonLinkTail() << '/'
+                  << (actual.pendingAppIdResolutions.empty() && actual.pendingLayerRefResolutions.empty()) << '/'
+                  << reactorGroups << ':' << dictionaryGroups << ':' << reservedGroupsMatch << '/'
+                  << extendedDataMatches << '\n';
+        for (const auto& group : actual.appData)
+            std::cerr << "LAYOUT app-data group: name='"
+                      << dx_standard_output::appName(group)
+                      << "' fields=" << group.size() << '\n';
+    }
+    return common && fields;
+}
+
+template<class Selected>
 bool inspectDwgLayoutRecordBody(
         const dxfRW::DxfObjectsWriteView& view, std::string_view body,
-        const Shape& shape, std::string_view selectedName,
-        std::set<std::uint32_t>& seenLayouts, const char*& stagedFailure,
-        const Selected* selected, dxfRW* dxfW, bool debug,
-        const MapHandle& mapHandle, const MapLayoutHandle& mapLayoutHandle,
-        const BlockRecordHandle& blockRecordHandle) {
-    if (selectedName != "LAYOUT"
+        const dx_standard_output::Shape& shape, std::set<std::uint32_t>& seenLayouts,
+        const char*& stagedFailure, const Selected& selected,
+        const OutputHandleMapper& mapHandle, bool debug) {
+    auto& writer = mapHandle.writer;
+    if (shape.name != "LAYOUT"
         || !seenLayouts.insert(shape.handle).second) {
         stagedFailure = "duplicate or misnamed LAYOUT record";
         return false;
     }
     std::uint32_t emittedLayout = 0u, emittedParent = 0u;
     std::uint32_t emittedBlockRecord = 0u, emittedExtension = 0u;
-    if (!mapHandle(selected->model.handle, emittedLayout)
+    if (!mapHandle(selected.model.handle, emittedLayout)
         || !mapHandle(static_cast<std::uint32_t>(
-            selected->model.parentHandle), emittedParent)
-        || !mapHandle(selected->extensionDictionary.handle,
+            selected.model.parentHandle), emittedParent)
+        || !mapHandle(selected.extensionDictionary.handle,
                       emittedExtension)
         || (emittedBlockRecord =
-            blockRecordHandle(selected->blockRecord)) == 0u
+            layoutBlockRecordHandle(writer, selected.blockRecord)) == 0u
         || emittedBlockRecord == DRW::NoHandle
         || emittedLayout != shape.handle
         || (emittedExtension != 0u
-            && (!dxfW->dxfWriteRecordHasIdentity(
+            && (!writer.dxfWriteRecordHasIdentity(
                     emittedExtension, "DICTIONARY", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(
+                || !writer.dxfWriteRecordHasOwner(
                     emittedExtension, emittedLayout)))) {
         stagedFailure = "LAYOUT identity, BLOCK_RECORD backlink, or extension owner role";
         return false;
     }
-    for (const std::uint32_t handle : selected->model.viewportHandles) {
+    for (const std::uint32_t handle : selected.model.viewportHandles) {
         std::uint32_t emittedViewport = 0u;
         if (!mapHandle(handle, emittedViewport)
-            || (!dxfW->dxfWriteRecordHasIdentity(
+            || (!writer.dxfWriteRecordHasIdentity(
                     emittedViewport, "VIEWPORT", "BLOCKS")
-                && !dxfW->dxfWriteRecordHasIdentity(
+                && !writer.dxfWriteRecordHasIdentity(
                     emittedViewport, "VIEWPORT", "ENTITIES"))
-            || !dxfW->dxfWriteRecordHasOwner(
+            || !writer.dxfWriteRecordHasOwner(
                 emittedViewport, emittedBlockRecord)) {
             stagedFailure = "LAYOUT viewport-list member role";
             return false;
@@ -710,18 +960,18 @@ bool inspectDwgLayoutRecordBody(
     }
     std::uint32_t emittedLastActive = 0u;
     if (!mapHandle(
-            selected->model.lastActiveViewportHandle.ref,
+            selected.model.lastActiveViewportHandle.ref,
             emittedLastActive))
         return false;
     if (emittedLastActive != 0u) {
         const bool modelLastActive =
-            selected->model.name == "Model";
+            selected.model.name == "Model";
         const bool lastActivePresent = modelLastActive
-            ? dxfW->dxfWriteRecordHasIdentity(
+            ? writer.dxfWriteRecordHasIdentity(
                 emittedLastActive, "VPORT", "TABLES")
-            : dxfW->dxfWriteRecordHasIdentity(
+            : writer.dxfWriteRecordHasIdentity(
                 emittedLastActive, "VIEWPORT", "BLOCKS")
-              || dxfW->dxfWriteRecordHasIdentity(
+              || writer.dxfWriteRecordHasIdentity(
                 emittedLastActive, "VIEWPORT", "ENTITIES");
         if (!lastActivePresent) {
             stagedFailure = "LAYOUT last-active VPORT/VIEWPORT role";
@@ -731,17 +981,17 @@ bool inspectDwgLayoutRecordBody(
     dx_standard_output::Decoder decoder(view);
     const bool decoded = decoder.decodeRecord<DRW_Layout>(
         body, [&](const DRW_Layout& actual) {
-            DRW_Layout expected = selected->model;
+            DRW_Layout expected = selected.model;
             expected.handle = actual.handle;
             expected.parentHandle = emittedParent;
             std::uint32_t emittedXDictionary = 0u;
-            if (!mapHandle(selected->model.xDictHandle,
+            if (!mapHandle(selected.model.xDictHandle,
                            emittedXDictionary))
                 return false;
             expected.xDictHandle = emittedXDictionary;
             std::vector<std::uint32_t> reactors;
             for (const std::uint32_t reactor :
-                 selected->model.reactorHandles) {
+                 selected.model.reactorHandles) {
                 std::uint32_t emitted = 0u;
                 if (!mapHandle(reactor, emitted))
                     return false;
@@ -756,133 +1006,14 @@ bool inspectDwgLayoutRecordBody(
                 || actual.paperSpaceBlockRecordHandle.ref
                     != emittedBlockRecord)
                 return false;
-            if (!mapLayoutHandle(
-                    selected->model.lastActiveViewportHandle,
-                    actual.lastActiveViewportHandle,
-                    expected.lastActiveViewportHandle)
-                || !mapLayoutHandle(
-                    selected->model.plotViewHandle,
-                    actual.plotViewHandle,
-                    expected.plotViewHandle)
-                || !mapLayoutHandle(
-                    selected->model.shadePlotHandle,
-                    actual.shadePlotHandle,
-                    expected.shadePlotHandle)
-                || !mapLayoutHandle(
-                    selected->model.baseUcsHandle,
-                    actual.baseUcsHandle,
-                    expected.baseUcsHandle)
-                || !mapLayoutHandle(
-                    selected->model.namedUcsHandle,
-                    actual.namedUcsHandle,
-                    expected.namedUcsHandle))
+            if (!mapLayoutReferences(selected.model, actual, expected, mapHandle, false))
                 return false;
             // DXF LAYOUT has no physical viewport-count/list
             // fields. The same source list is proven above by
             // unique emitted VIEWPORT identities and owners.
             expected.viewportCount = actual.viewportCount;
             expected.viewportHandles = actual.viewportHandles;
-            unsigned reactorGroups = 0u;
-            unsigned dictionaryGroups = 0u;
-            bool reservedGroupsMatch = true;
-            for (const auto& group : actual.appData) {
-                const std::string_view name =
-                    dx_standard_output::appName(group);
-                if (name == "ACAD_REACTORS") {
-                    ++reactorGroups;
-                    reservedGroupsMatch = reservedGroupsMatch
-                        && dx_standard_output::reservedGroupExact(
-                            group, actual, true);
-                } else if (name == "ACAD_XDICTIONARY") {
-                    ++dictionaryGroups;
-                    reservedGroupsMatch = reservedGroupsMatch
-                        && dx_standard_output::reservedGroupExact(
-                            group, actual, false);
-                } else {
-                    reservedGroupsMatch = false;
-                }
-            }
-            bool extendedDataMatches =
-                expected.extData.size() == actual.extData.size();
-            for (std::size_t index = 0u;
-                 extendedDataMatches
-                     && index < expected.extData.size(); ++index) {
-                const auto* source = expected.extData[index];
-                const auto* output = actual.extData[index];
-                extendedDataMatches = (source == nullptr)
-                        == (output == nullptr)
-                    && (source == nullptr
-                        || standardDwgVariantEqual(
-                            *source, *output, DRW::AC1024));
-            }
-            const bool common = actual.tType == expected.tType
-                && actual.handle == expected.handle
-                && actual.parentHandle == expected.parentHandle
-                && actual.name == expected.name
-                && actual.flags == expected.flags
-                && actual.xDictHandle == expected.xDictHandle
-                && actual.reactorHandles == expected.reactorHandles
-                // This flag belongs to the DWG common-object
-                // handle stream; DXF carries dictionary presence
-                // in ACAD_XDICTIONARY instead. The DXF decoder
-                // leaves this DWG-only field at its default.
-                && actual.extensionDictionaryFlag() == 0u
-                && !actual.hasDataStorageBinaryData()
-                && !actual.hasDwgCommonLinkTail()
-                && actual.pendingAppIdResolutions.empty()
-                && actual.pendingLayerRefResolutions.empty()
-                && reactorGroups
-                    == (expected.reactorHandles.empty() ? 0u : 1u)
-                && dictionaryGroups
-                    == (expected.xDictHandle == 0u ? 0u : 1u)
-                && reservedGroupsMatch && extendedDataMatches;
-            const bool fields = dxfLayout::Decoder::sameModel(
-                expected, actual,
-                [](const DRW_TableEntry&,
-                   const DRW_TableEntry&) { return true; });
-            if (debug && (!common || !fields)) {
-                std::cerr << "LAYOUT body detail: common="
-                          << common << " fields=" << fields
-                          << " source="
-                          << selected->model.handle
-                          << " output=" << actual.handle
-                          << " app/eed=" << actual.appData.size()
-                          << '/' << actual.extData.size()
-                          << " xdict=" << expected.xDictHandle
-                          << '/' << actual.xDictHandle
-                          << " xflag="
-                          << static_cast<unsigned>(
-                                 expected.extensionDictionaryFlag())
-                          << '/' << static_cast<unsigned>(
-                                 actual.extensionDictionaryFlag())
-                          << " reactors="
-                          << expected.reactorHandles.size() << '/'
-                          << actual.reactorHandles.size()
-                          << " refs="
-                          << actual.paperSpaceBlockRecordHandle.ref
-                          << '/' << emittedBlockRecord
-                          << " core(type/handle/parent/name/flags/xdict/reactors/count/xflag/data/tail/pending/app/eed)="
-                          << (actual.tType == expected.tType) << '/'
-                          << (actual.handle == expected.handle) << '/'
-                          << (actual.parentHandle == expected.parentHandle) << '/'
-                          << (actual.name == expected.name) << '/'
-                          << (actual.flags == expected.flags) << '/'
-                          << (actual.xDictHandle == expected.xDictHandle) << '/'
-                          << (actual.reactorHandles == expected.reactorHandles) << '/'
-                          << (actual.reactorCount()
-                              == expected.reactorCount()) << '/'
-                          << (actual.extensionDictionaryFlag() == 0u) << '/'
-                          << !actual.hasDataStorageBinaryData() << '/'
-                          << !actual.hasDwgCommonLinkTail() << '/'
-                          << (actual.pendingAppIdResolutions.empty() && actual.pendingLayerRefResolutions.empty()) << '/'
-                          << reactorGroups << ':' << dictionaryGroups << ':' << reservedGroupsMatch << '/'
-                          << extendedDataMatches << '\n';
-                for (const auto& group : actual.appData)
-                    std::cerr << "LAYOUT app-data group: name='"
-                              << dx_standard_output::appName(group)
-                              << "' fields=" << group.size() << '\n';
-            }
-            return common && fields;
+            return layoutFieldsMatch(expected, actual, selected.model.handle, emittedBlockRecord, debug);
         });
     if (!decoded)
         stagedFailure = "LAYOUT complete PlotSettings/Layout fields or mapped references";
@@ -913,22 +1044,6 @@ bool dx_iface::inspectDwgLayouts(
         return reject("source snapshot, TABLES proof, or output version");
     try {
         const OutputHandleMapper mapHandle{*dxfW};
-        const auto mapLayoutHandle = [&mapHandle](
-                const dwgHandle& source, const dwgHandle& actual,
-                dwgHandle& expected) {
-            std::uint32_t mapped = 0u;
-            if (!mapHandle(source.ref, mapped) || actual.ref != mapped)
-                return false;
-            expected = actual;
-            return true;
-        };
-        const auto blockRecordHandle = [this](const DRW_Block_Record& source) {
-            if (asciiIdentifierEquals(source.name, "*MODEL_SPACE"))
-                return DRW::DxfModelSpaceBlockRecordHandle;
-            if (asciiIdentifierEquals(source.name, "*PAPER_SPACE"))
-                return DRW::DxfPaperSpaceBlockRecordHandle;
-            return dxfW->getBlockRecordHandleToWrite(source.name);
-        };
         std::uint32_t emittedNod = 0u, emittedLayoutDictionary = 0u;
         if (!mapHandle(m_dwgLayoutOutputNodHandle, emittedNod)
             || !mapHandle(m_dwgLayoutOutputDictionary.handle,
@@ -941,274 +1056,80 @@ bool dx_iface::inspectDwgLayouts(
                 emittedLayoutDictionary, emittedNod)
             || !hasUnchangedDwgLayoutOutputSources())
             return reject("NOD/ACAD_LAYOUT dictionary emitted identity and owner");
-        std::map<std::uint32_t, std::uint32_t> emittedNodDictionaries;
-        std::set<std::uint32_t> uniqueEmittedNodDictionaries;
+        std::map<std::uint32_t, const DRW_Dictionary*> emptyRoots;
         for (const auto& row : m_dwgNodDictionaryOutputSources) {
             std::uint32_t emitted = 0u;
-            if (!mapHandle(row.first, emitted)
-                || emitted == emittedNod
-                || !uniqueEmittedNodDictionaries.insert(emitted).second
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    emitted, "DICTIONARY", "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(emitted, emittedNod)
-                || !emittedNodDictionaries.emplace(row.first, emitted).second)
+            if (!mapHandle(row.first, emitted) || emitted == emittedNod
+                || !emptyRoots.emplace(emitted, &row.second.model).second
+                || !dxfW->dxfWriteRecordHasIdentity(emitted, "DICTIONARY", "OBJECTS")
+                || !dxfW->dxfWriteRecordHasOwner(emitted, emittedNod))
                 return reject("empty NOD child DICTIONARY emitted identity/owner");
         }
         if (m_dwgLayoutOutputNodComplete) {
-            std::set<std::uint32_t> emittedTargets;
-            for (const DRW_Dictionary::Entry& entry :
-                 m_dwgLayoutOutputNod.m_entries) {
-                const DRW_Dictionary* dictionary = nullptr;
-                const DRW_DictionaryWithDefault* dictionaryWithDefault = nullptr;
-                for (const DRW_Dictionary& candidate : cData->dictionaries) {
-                    if (candidate.handle != entry.m_handle)
-                        continue;
-                    if (dictionary != nullptr)
-                        return reject("duplicate complete NOD DICTIONARY target");
-                    dictionary = &candidate;
-                }
-                for (const DRW_DictionaryWithDefault& candidate :
-                     cData->dictionaryWithDefaults) {
-                    if (candidate.handle != entry.m_handle)
-                        continue;
-                    if (dictionaryWithDefault != nullptr)
-                        return reject("duplicate complete NOD DICTIONARYWDFLT target");
-                    dictionaryWithDefault = &candidate;
-                }
-                std::uint32_t emitted = 0u;
-                const bool isDictionary = dictionary != nullptr
-                    && dictionaryWithDefault == nullptr
-                    && dictionary->parentHandle == m_dwgLayoutOutputNodHandle;
-                const bool isDictionaryWithDefault =
-                    dictionaryWithDefault != nullptr && dictionary == nullptr
-                    && dictionaryWithDefault->parentHandle
-                        == m_dwgLayoutOutputNodHandle;
-                const bool canonicalDefault = cData->sourceVersion == DRW::AC1015
-                    && m_dwgDictionaryDefaultOutputSources.count(entry.m_handle) == 1u;
-                const char* recordName = isDictionary ? "DICTIONARY"
-                    : isDictionaryWithDefault
-                        ? (canonicalDefault ? "ACDBDICTIONARYWDFLT" : "DICTIONARYWDFLT")
-                        : nullptr;
-                if (recordName == nullptr || !mapHandle(entry.m_handle, emitted)
-                    || emitted == emittedNod
-                    || !emittedTargets.insert(emitted).second
-                    || dxfW->dxfWriteRecordHandleCount(emitted) != 1u
-                    || !dxfW->dxfWriteRecordHasIdentity(
-                        emitted, recordName, "OBJECTS")
-                    || !dxfW->dxfWriteRecordHasOwner(emitted, emittedNod))
-                    return reject("complete NOD target output identity/type/owner closure");
-            }
+            if (const auto* failure = layoutRootFailure(*cData, m_dwgLayoutOutputNod,
+                    m_dwgDictionaryDefaultOutputSources, m_dwgLayoutOutputNodHandle, emittedNod, mapHandle))
+                return reject(failure);
         }
 
-        const auto nodEntry = std::find_if(
-            cData->namedObjectDictionary.m_entries.begin(),
-            cData->namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_LAYOUT";
-            });
-        if (nodEntry == cData->namedObjectDictionary.m_entries.end()
-            || nodEntry->m_name != m_dwgLayoutOutputNodEntry.m_name
-            || nodEntry->m_handle
-                != m_dwgLayoutOutputNodEntry.m_handle
-            || nodEntry->m_dxfHandleCode
-                != m_dwgLayoutOutputNodEntry.m_dxfHandleCode)
+        const auto* root = uniqueLayoutRootEntry(cData->namedObjectDictionary, "ACAD_LAYOUT");
+        if (!root || root->m_name != m_dwgLayoutOutputNodEntry.m_name
+            || root->m_handle != m_dwgLayoutOutputNodEntry.m_handle
+            || root->m_dxfHandleCode != m_dwgLayoutOutputNodEntry.m_dxfHandleCode)
             return reject("NOD ACAD_LAYOUT source root entry");
 
-        std::set<std::uint32_t> seenNod, seenRoot, seenLayouts;
-        std::set<std::uint32_t> seenNodDictionaries;
-        std::set<std::uint32_t> seenExtensions;
-        std::set<std::uint32_t> seenXrecords;
-        std::size_t expectedExtensionCount = 0u;
-        std::size_t expectedXrecordCount = 0u;
+        std::set<std::uint32_t> seenNod, seenRoot, seenLayouts, seenNodDictionaries;
+        std::set<std::uint32_t> seenExtensions, seenXrecords;
+        std::size_t expectedExtensionCount = 0u, expectedXrecordCount = 0u;
         for (const auto& row : m_dwgLayoutOutputSources) {
-            expectedExtensionCount +=
-                row.second.extensionDictionary.handle != 0u ? 1u : 0u;
-            expectedXrecordCount +=
-                row.second.extensionXRecordHandles.size();
+            if (row.second.extensionDictionary.handle)
+                ++expectedExtensionCount;
+            expectedXrecordCount += row.second.extensionXRecordHandles.size();
         }
-        std::string_view selectedName;
         const char* stagedFailure = "selected OBJECTS records";
         const bool inspected = dx_standard_output::inspectSelected(
             view,
-            [&](std::string_view name, std::uint32_t handle) {
-                selectedName = name;
-                if (handle == emittedNod || handle == emittedLayoutDictionary)
+            [&](std::string_view, std::uint32_t handle) {
+                if (handle == emittedNod || handle == emittedLayoutDictionary || emptyRoots.count(handle))
                     return true;
-                for (const auto& row : emittedNodDictionaries)
-                    if (handle == row.second)
-                        return true;
-                for (const auto& row : m_dwgLayoutOutputSources) {
-                    std::uint32_t emittedLayout = 0u;
-                    std::uint32_t emittedExtension = 0u;
-                    if (!mapHandle(row.first, emittedLayout)
-                        || (row.second.extensionDictionary.handle != 0u
-                            && !mapHandle(
-                                row.second.extensionDictionary.handle,
-                                emittedExtension)))
-                        return false;
-                    if (handle == emittedLayout
-                        || (emittedExtension != 0u
-                            && handle == emittedExtension))
-                        return true;
-                    for (const std::uint32_t sourceXrecord :
-                         row.second.extensionXRecordHandles) {
-                        std::uint32_t emittedXrecord = 0u;
-                        if (!mapHandle(sourceXrecord, emittedXrecord))
-                            return false;
-                        if (handle == emittedXrecord)
-                            return true;
-                    }
-                }
-                return false;
+                LayoutMember<DwgLayoutOutputSource> member;
+                return findLayoutMember(m_dwgLayoutOutputSources, mapHandle, handle, member) && member.source;
             },
             [&](const auto& shape, std::string_view body) {
                 if (shape.handle == emittedNod) {
                     return inspectDwgLayoutNodBody(
-                        view, body, shape, selectedName, seenNod, stagedFailure,
+                        view, body, shape, shape.name, seenNod, stagedFailure,
                         emittedNod, emittedLayoutDictionary,
                         m_dwgLayoutOutputNodComplete, m_dwgLayoutOutputNod,
                         m_dwgLayoutOutputNodEntry, m_dwgLayoutOutputNodHardOwner,
                         m_dwgNodDictionaryOutputSources, mapHandle);
                 }
-                for (const auto& row : m_dwgNodDictionaryOutputSources) {
-                    const auto emitted = emittedNodDictionaries.find(row.first);
-                    if (emitted == emittedNodDictionaries.end()
-                        || shape.handle != emitted->second)
-                        continue;
-                    if (selectedName != "DICTIONARY"
-                        || !seenNodDictionaries.insert(shape.handle).second) {
-                        stagedFailure = "duplicate or misnamed empty NOD child DICTIONARY";
-                        return false;
-                    }
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
-                        body, [&](const DRW_Dictionary& actual) {
-                            std::vector<std::uint32_t> references;
-                            return actual.handle == emitted->second
-                                && dx_standard_output::equal(
-                                    row.second.model, actual, mapHandle,
-                                    references);
-                        });
-                    if (!decoded)
-                        stagedFailure = "empty NOD child DICTIONARY fields/references";
-                    return decoded;
-                }
-                if (shape.handle == emittedLayoutDictionary) {
-                    if (selectedName != "DICTIONARY"
-                        || !seenRoot.insert(shape.handle).second) {
-                        stagedFailure = "duplicate or misnamed ACAD_LAYOUT dictionary";
-                        return false;
-                    }
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
-                        body, [&](const DRW_Dictionary& actual) {
-                            std::vector<std::uint32_t> references;
-                            return dx_standard_output::equal(
-                                m_dwgLayoutOutputDictionary, actual,
-                                mapHandle, references);
-                        });
-                    if (!decoded)
-                        stagedFailure = "ACAD_LAYOUT dictionary fields, entries, or mapped roles";
-                    return decoded;
-                }
-                const DwgLayoutOutputSource* selected = nullptr;
-                bool extensionRecord = false;
-                const DRW_XRecord* selectedXrecord = nullptr;
-                for (const auto& row : m_dwgLayoutOutputSources) {
-                    std::uint32_t emittedLayout = 0u;
-                    std::uint32_t emittedExtension = 0u;
-                    if (!mapHandle(row.first, emittedLayout)
-                        || (row.second.extensionDictionary.handle != 0u
-                            && !mapHandle(
-                                row.second.extensionDictionary.handle,
-                                emittedExtension)))
-                        return false;
-                    if (shape.handle == emittedLayout) {
-                        selected = &row.second;
-                        break;
-                    }
-                    if (emittedExtension != 0u
-                        && shape.handle == emittedExtension) {
-                        selected = &row.second;
-                        extensionRecord = true;
-                        break;
-                    }
-                    for (const std::uint32_t sourceXrecord :
-                         row.second.extensionXRecordHandles) {
-                        std::uint32_t emittedXrecord = 0u;
-                        if (!mapHandle(sourceXrecord, emittedXrecord))
-                            return false;
-                        if (shape.handle != emittedXrecord)
-                            continue;
-                        for (const DRW_XRecord& frozen :
-                             m_xrecordWriteSources) {
-                            if (frozen.handle != sourceXrecord)
-                                continue;
-                            if (selectedXrecord != nullptr) {
-                                stagedFailure = "duplicate LAYOUT extension XRECORD snapshot";
-                                return false;
-                            }
-                            selectedXrecord = &frozen;
-                        }
-                        if (selectedXrecord == nullptr) {
-                            stagedFailure = "missing LAYOUT extension XRECORD snapshot";
-                            return false;
-                        }
-                        selected = &row.second;
-                        break;
-                    }
-                    if (selected != nullptr)
-                        break;
-                }
-                if (selected == nullptr) {
+                const auto child = emptyRoots.find(shape.handle);
+                if (child != emptyRoots.end())
+                    return inspectLayoutDictionary(view, body, shape, *child->second, mapHandle,
+                        seenNodDictionaries, stagedFailure, "duplicate or misnamed empty NOD child DICTIONARY",
+                        "empty NOD child DICTIONARY fields/references", true);
+                if (shape.handle == emittedLayoutDictionary)
+                    return inspectLayoutDictionary(view, body, shape, m_dwgLayoutOutputDictionary, mapHandle,
+                        seenRoot, stagedFailure, "duplicate or misnamed ACAD_LAYOUT dictionary",
+                        "ACAD_LAYOUT dictionary fields, entries, or mapped roles");
+                LayoutMember<DwgLayoutOutputSource> member;
+                if (!findLayoutMember(m_dwgLayoutOutputSources, mapHandle, shape.handle, member))
+                    return false;
+                if (!member.source) {
                     stagedFailure = "unselected LAYOUT or extension record";
                     return false;
                 }
-                if (extensionRecord) {
-                    if (selectedName != "DICTIONARY"
-                        || !seenExtensions.insert(shape.handle).second) {
-                        stagedFailure = "duplicate or misnamed LAYOUT extension dictionary";
-                        return false;
-                    }
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_Dictionary>(
-                        body, [&](const DRW_Dictionary& actual) {
-                            std::vector<std::uint32_t> references;
-                            return dx_standard_output::equal(
-                                selected->extensionDictionary, actual,
-                                mapHandle, references);
+                if (member.extension)
+                    return inspectLayoutDictionary(view, body, shape, member.source->extensionDictionary, mapHandle,
+                        seenExtensions, stagedFailure, "duplicate or misnamed LAYOUT extension dictionary",
+                        "LAYOUT extension dictionary entries/roles");
+                if (member.xrecord)
+                    return inspectLayoutXrecord(view, body, shape, *member.xrecord, m_xrecordWriteSources,
+                        mapHandle, seenXrecords, stagedFailure, [this]() {
+                            return m_xrecordWriteSourceOwner == cData && hasUnchangedXrecordWriteSources();
                         });
-                    if (!decoded)
-                        stagedFailure = "LAYOUT extension dictionary entries/roles";
-                    return decoded;
-                }
-                if (selectedXrecord != nullptr) {
-                    if (selectedName != "XRECORD"
-                        || !seenXrecords.insert(shape.handle).second) {
-                        stagedFailure = "duplicate or misnamed LAYOUT extension XRECORD";
-                        return false;
-                    }
-                    if (m_xrecordWriteSourceOwner != cData
-                        || !hasUnchangedXrecordWriteSources()) {
-                        stagedFailure = "LAYOUT extension XRECORD immutable source snapshot";
-                        return false;
-                    }
-                    dx_standard_output::Decoder decoder(view);
-                    const bool decoded = decoder.decodeRecord<DRW_XRecord>(
-                        body, [&](const DRW_XRecord& actual) {
-                            std::vector<std::uint32_t> references;
-                            return dx_standard_output::equal(
-                                *selectedXrecord, actual, mapHandle,
-                                references);
-                        });
-                    if (!decoded)
-                        stagedFailure = "LAYOUT extension XRECORD body";
-                    return decoded;
-                }
                 return inspectDwgLayoutRecordBody(
-                    view, body, shape, selectedName, seenLayouts, stagedFailure,
-                    selected, dxfW, debug, mapHandle, mapLayoutHandle,
-                    blockRecordHandle);
+                    view, body, shape, seenLayouts, stagedFailure, *member.source, mapHandle, debug);
             });
         if (!inspected || seenNod.size() != 1u || seenRoot.size() != 1u
             || seenNodDictionaries.size()
@@ -1217,30 +1138,8 @@ bool dx_iface::inspectDwgLayouts(
             || seenExtensions.size() != expectedExtensionCount
             || seenXrecords.size() != expectedXrecordCount)
             return reject(stagedFailure);
-        for (const auto& row : m_dwgLayoutOutputSources) {
-            std::uint32_t emittedLayout = 0u;
-            std::uint32_t emittedExtension = 0u;
-            if (!mapHandle(row.first, emittedLayout)
-                || (row.second.extensionDictionary.handle != 0u
-                    && !mapHandle(
-                        row.second.extensionDictionary.handle,
-                        emittedExtension)))
-                return reject("LAYOUT output handle binding");
-            if (emittedExtension != 0u
-                && !dxfW->dxfWriteRecordHasOwner(
-                    emittedExtension, emittedLayout))
-                return reject("LAYOUT extension DICTIONARY owner closure");
-            for (const std::uint32_t sourceXrecord :
-                 row.second.extensionXRecordHandles) {
-                std::uint32_t emittedXrecord = 0u;
-                if (!mapHandle(sourceXrecord, emittedXrecord)
-                    || !dxfW->dxfWriteRecordHasIdentity(
-                        emittedXrecord, "XRECORD", "OBJECTS")
-                    || !dxfW->dxfWriteRecordHasOwner(
-                        emittedXrecord, emittedExtension))
-                    return reject("LAYOUT extension XRECORD output identity/owner closure");
-            }
-        }
+        if (const auto* failure = layoutOwnerFailure(m_dwgLayoutOutputSources, mapHandle))
+            return reject(failure);
         if (!hasUnchangedDwgLayoutOutputSources())
             return reject("source changed during staged OBJECTS inspection");
         for (const auto& row : m_dwgLayoutOutputSources)
