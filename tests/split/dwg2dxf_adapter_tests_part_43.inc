@@ -1288,9 +1288,49 @@ bool generateExtensionCycle(const std::string& path, bool binary) {
     return !writer->hasWriteError() && output.good();
 }
 
-template<typename MakeRaw>
-bool sortEntsNamedBlockProfiles(const std::filesystem::path& prefix,
-                                 const MakeRaw& makeRaw) {
+DRW_RawDxfObject sortEntsRaw(const DRW_SortEntsTable& table) {
+    const auto hexHandle = [](std::uint32_t handle) {
+        std::array<char, 9> text{};
+        const auto result = std::to_chars(text.data(),
+                                          text.data() + text.size(), handle, 16);
+        return result.ec == std::errc{}
+            ? std::string(text.data(), result.ptr) : std::string{};
+    };
+    DRW_RawDxfObject raw;
+    raw.name = "SORTENTSTABLE";
+    raw.handle = table.handle;
+    raw.parentHandle = table.parentHandle;
+    raw.groups = {{5, hexHandle(table.handle)},
+        {330, hexHandle(table.parentHandle)},
+        {100, std::string("AcDbSortentsTable")},
+        {330, hexHandle(table.m_blockOwnerHandle)}};
+    for (std::size_t index = 0;
+         index < table.m_entityHandles.size(); ++index) {
+        raw.groups.emplace_back(331,
+            hexHandle(table.m_entityHandles[index]));
+        raw.groups.emplace_back(
+            5, hexHandle(table.m_sortHandles[index]));
+    }
+    return raw;
+}
+
+bool rejectSortEnts(dx_iface& converter, dx_data& source, const std::filesystem::path& output,
+                    bool binary, const char* fault, const std::string& expected = "existing destination") {
+    std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
+    sentinel << expected;
+    sentinel.close();
+    if (!sentinel)
+        return fail("could not seed SORTENTSTABLE destination");
+    if (converter.fileExport(output.string(), DRW::AC1027, binary, &source, false))
+        return fail(std::string("SORTENTSTABLE accepted ") + fault);
+    std::ifstream preserved(output, std::ios::binary);
+    const std::string contents{std::istreambuf_iterator<char>(preserved),
+                               std::istreambuf_iterator<char>()};
+    return contents == expected
+        || fail(std::string("SORTENTSTABLE replaced the destination after ") + fault);
+}
+
+bool sortEntsNamedBlockProfiles(const std::filesystem::path& prefix) {
     for (const bool binary : {false, true}) {
         const std::string encoding = binary ? "binary-block" : "ascii-block";
         const std::filesystem::path output =
@@ -1344,30 +1384,19 @@ bool sortEntsNamedBlockProfiles(const std::filesystem::path& prefix,
         table.m_entityHandles = {0x100u}; // Wrong physical/logical owner.
         table.m_sortHandles = {0u};
         source.sortEntsTables.push_back(table);
-        source.rawSortEntsTables.push_back(makeRaw(table));
+        source.rawSortEntsTables.push_back(sortEntsRaw(table));
 
-        {
-            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-            sentinel << "existing named sort destination";
-        }
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("nonempty named-block SORTENTSTABLE was silently omitted");
-        {
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string bytes{std::istreambuf_iterator<char>(preserved), {}};
-            if (bytes != "existing named sort destination"
-                || source.sortEntsTables.front().m_entityHandles
-                    != std::vector<std::uint32_t>{0x100u}
-                || source.sortEntsTables.front().m_sortHandles
-                    != std::vector<std::uint32_t>{0u})
-                return fail("named-block refusal changed caller or destination");
-        }
+        if (!rejectSortEnts(converter, source, output, binary, "a nonempty named block",
+                            "existing named sort destination"))
+            return false;
+        if (source.sortEntsTables.front().m_entityHandles != std::vector<std::uint32_t>{0x100u}
+            || source.sortEntsTables.front().m_sortHandles != std::vector<std::uint32_t>{0u})
+            return fail("named-block refusal changed the caller's ordering pair");
         // Explicitly clear the unsupported ordering pair before retrying the
         // already-qualified empty named-block projection.
         source.sortEntsTables.front().m_entityHandles.clear();
         source.sortEntsTables.front().m_sortHandles.clear();
-        source.rawSortEntsTables.front() = makeRaw(source.sortEntsTables.front());
+        source.rawSortEntsTables.front() = sortEntsRaw(source.sortEntsTables.front());
         if (!converter.fileExport(output.string(), DRW::AC1027, binary,
                                   &source, false))
             return fail("corrected empty named-block SORTENTSTABLE retry failed");
@@ -1413,26 +1442,12 @@ bool sortEntsNamedBlockProfiles(const std::filesystem::path& prefix,
         source.sortEntsTables.front().m_blockOwnerHandle = 0x500u;
         source.sortEntsTables.front().m_entityHandles = {0x101u};
         source.sortEntsTables.front().m_sortHandles = {0u};
-        source.rawSortEntsTables.front() = makeRaw(
+        source.rawSortEntsTables.front() = sortEntsRaw(
             source.sortEntsTables.front());
-        {
-            std::ofstream sentinel(output,
-                std::ios::binary | std::ios::trunc);
-            sentinel << "existing destination";
-        }
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("cross-block Model Space SORTENTSTABLE target was admitted");
-        {
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string contents{
-                std::istreambuf_iterator<char>(preserved),
-                std::istreambuf_iterator<char>()};
-            if (contents != "existing destination")
-                return fail("cross-block SORTENTSTABLE refusal replaced destination");
-        }
+        if (!rejectSortEnts(converter, source, output, binary, "a cross-block Model Space target"))
+            return false;
         source.sortEntsTables.front().m_entityHandles = {0x100u};
-        source.rawSortEntsTables.front() = makeRaw(
+        source.rawSortEntsTables.front() = sortEntsRaw(
             source.sortEntsTables.front());
         if (!converter.fileExport(output.string(), DRW::AC1027, binary,
                                   &source, false))
@@ -1598,32 +1613,6 @@ bool sortEntsDwgSourceProfiles(const std::filesystem::path& prefix) {
 }
 
 bool sortEntsAdapter(const std::filesystem::path& prefix) {
-    const auto hexHandle = [](std::uint32_t handle) {
-        std::array<char, 9> text{};
-        const auto result = std::to_chars(text.data(),
-                                          text.data() + text.size(), handle, 16);
-        return result.ec == std::errc{}
-            ? std::string(text.data(), result.ptr) : std::string{};
-    };
-    const auto makeRaw = [&hexHandle](const DRW_SortEntsTable& table) {
-        DRW_RawDxfObject raw;
-        raw.name = "SORTENTSTABLE";
-        raw.handle = table.handle;
-        raw.parentHandle = table.parentHandle;
-        raw.groups = {{5, hexHandle(table.handle)},
-            {330, hexHandle(table.parentHandle)},
-            {100, std::string("AcDbSortentsTable")},
-            {330, hexHandle(table.m_blockOwnerHandle)}};
-        for (std::size_t index = 0;
-             index < table.m_entityHandles.size(); ++index) {
-            raw.groups.emplace_back(331,
-                hexHandle(table.m_entityHandles[index]));
-            raw.groups.emplace_back(
-                5, hexHandle(table.m_sortHandles[index]));
-        }
-        return raw;
-    };
-
     for (const bool binary : {false, true}) {
         const std::string encoding = binary ? "binary" : "ascii";
         const std::filesystem::path output =
@@ -1660,46 +1649,25 @@ bool sortEntsAdapter(const std::filesystem::path& prefix) {
         table.m_entityHandles = {0x100u, 0x100u};
         table.m_sortHandles = {0u, 1u};
         source.sortEntsTables.push_back(table);
-        source.rawSortEntsTables.push_back(makeRaw(table));
+        source.rawSortEntsTables.push_back(sortEntsRaw(table));
 
-        {
-            std::ofstream sentinel(output, std::ios::binary | std::ios::trunc);
-            sentinel << "existing destination";
-        }
-        source.sortEntsTables.front().m_sortHandles[1] = 1u;
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("conflicting duplicate SORTENTSTABLE target was accepted");
-        std::ifstream preserved(output, std::ios::binary);
-        const std::string preservedContents{
-            std::istreambuf_iterator<char>(preserved),
-            std::istreambuf_iterator<char>()};
-        if (preservedContents != "existing destination")
-            return fail("rejected SORTENTSTABLE graph replaced the destination");
-        // The conflicting pair is corrected on the same adapter instance and
-        // output path, proving rejected attempts preserve retryability.
+        if (!rejectSortEnts(converter, source, output, binary,
+                            "a conflicting duplicate target"))
+            return false;
+        // Identical repeats are valid. Correct the pair, then isolate each
+        // owner fault before retrying on the same adapter and output path.
         source.sortEntsTables.front().m_sortHandles[1] = 0u;
-        source.rawSortEntsTables.front() = makeRaw(source.sortEntsTables.front());
+        source.rawSortEntsTables.front() = sortEntsRaw(source.sortEntsTables.front());
+        source.blockRecords.front().xDictHandle = 0u;
+        if (!rejectSortEnts(converter, source, output, binary,
+                            "a missing BLOCK_RECORD extension dictionary edge"))
+            return false;
+        source.blockRecords.front().xDictHandle = extension.handle;
         source.dictionaries.front().m_entries.push_back(
             {"ACAD_SORTENTS_ALIAS", source.sortEntsTables.front().handle});
-        {
-            std::ofstream sentinel(output,
-                                   std::ios::binary | std::ios::trunc);
-            sentinel << "existing destination";
-            if (!sentinel)
-                return fail("could not seed aliased SORTENTSTABLE destination");
-        }
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("SORTENTSTABLE writer accepted an alias entry in its owner dictionary");
-        {
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string preservedContents{
-                std::istreambuf_iterator<char>(preserved),
-                std::istreambuf_iterator<char>()};
-            if (preservedContents != "existing destination")
-                return fail("aliased SORTENTSTABLE refusal replaced the destination");
-        }
+        if (!rejectSortEnts(converter, source, output, binary,
+                            "an alias entry in the owner dictionary"))
+            return false;
         source.dictionaries.front().m_entries.pop_back();
         source.dictionaries.front().m_entries.push_back(
             {"ACAD_ASSOCNETWORK", 0x202u});
@@ -1710,24 +1678,9 @@ bool sortEntsAdapter(const std::filesystem::path& prefix) {
         associativeSubdictionary.m_entries.push_back(
             {"ACAD_ASSOCNETWORK", 0x400u});
         source.dictionaries.push_back(associativeSubdictionary);
-        {
-            std::ofstream sentinel(output,
-                                   std::ios::binary | std::ios::trunc);
-            sentinel << "existing destination";
-            if (!sentinel)
-                return fail("could not seed unresolved association destination");
-        }
-        if (converter.fileExport(output.string(), DRW::AC1027, binary,
-                                 &source, false))
-            return fail("SORTENTSTABLE exported with an unresolved associative sibling");
-        {
-            std::ifstream preserved(output, std::ios::binary);
-            const std::string preservedContents{
-                std::istreambuf_iterator<char>(preserved),
-                std::istreambuf_iterator<char>()};
-            if (preservedContents != "existing destination")
-                return fail("unresolved associative refusal replaced the destination");
-        }
+        if (!rejectSortEnts(converter, source, output, binary,
+                            "an unresolved associative sibling"))
+            return false;
         source.dictionaries.pop_back();
         source.dictionaries.front().m_entries.pop_back();
         if (!converter.fileExport(output.string(), DRW::AC1027, binary,
@@ -1788,7 +1741,7 @@ bool sortEntsAdapter(const std::filesystem::path& prefix) {
         }
     }
 
-    if (!sortEntsNamedBlockProfiles(prefix, makeRaw)) return false;
+    if (!sortEntsNamedBlockProfiles(prefix)) return false;
     if (!sortEntsDwgSourceProfiles(prefix)) return false;
     return true;
 }
