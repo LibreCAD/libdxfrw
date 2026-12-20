@@ -322,6 +322,9 @@ bool objectBodyIsEmpty(const dwgBuffer *buf, DRW::Version version,
 
 dwgHandle makeRefW(std::uint32_t ref, std::uint8_t code);
 
+bool encodeXRecord(const DRW_XRecord& record, DRW::Version version,
+                   dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
+
 void putCommonObjectHandlePrefix(dwgBufferW* hb, std::uint32_t ownerRef,
                                  std::int32_t numReactors, std::uint8_t xDictFlag,
                                  const std::vector<std::uint32_t>* reactors = nullptr,

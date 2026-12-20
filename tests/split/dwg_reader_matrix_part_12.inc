@@ -107,9 +107,8 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         const bool synthesized = mode == 0 && version >= DRW::AC1018;
-        // Native ODA readback requires typed null pointers for the
-        // synthesized default layer in every supported writer version.
-        const bool typedLayerPointers = mode == 0;
+        // R2000 also needs typed nulls on caller-supplied layer 0.
+        const bool typedLayerPointers = mode == 0 || version == DRW::AC1015;
         const auto plotStyleNullRole = typedLayerPointers
             ? DRW::DwgHardPointer : DRW::DwgNullReference;
         const auto materialNullRole = typedLayerPointers && version >= DRW::AC1021
@@ -117,7 +116,7 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
         t.expect(read && sink.layerZeroCount == 1u && sink.lines == 1u
                      && sink.layerZeroFlag == (synthesized ? 1u : 0u)
                      && sink.layerZeroXrefCode
-                         == (((mode == 0) || (mode == 3 && version >= DRW::AC1018))
+                         == ((typedLayerPointers || (mode == 3 && version >= DRW::AC1018))
                                  ? DRW::DwgHardPointer : 0u)
                      && sink.layerZeroXrefRef == 0u
                      && sink.layerZeroPlotStyle.ref64 == 0u

@@ -127,7 +127,9 @@ bool emit(const std::filesystem::path& path, Order order, bool flip = false,
         writer.line.extData[1]->addString(1003, "102030405060708");
         writer.line.extData[1]->setDwgRawLayerReference(UINT64_C(0x0102030405060708), DRW::AC1015);
     }
-    return output.write(&writer, DRW::AC1015, true) && writer.emitted && writer.tableAdded;
+    return output.write(&writer, DRW::AC1015, true) && writer.emitted && writer.tableAdded
+        && writer.table.hasDwgCommonLinkTail() == retainCommon
+        && writer.table.xrefBlockHandle.rawCode == 0u;
 }
 
 bool read(const std::filesystem::path& path, Order order, std::uint64_t raw,
@@ -237,9 +239,9 @@ bool controls(const std::filesystem::path& path) {
         || !read(path, Order::BigEndian, UINT64_C(0x2501000000000000), true, "EED_TABLE")
         || !read(path, Order::LegacyLittleEndian, UINT64_C(0x2501000000000000), false)) return false;
     if (!emit(path, Order::BigEndian)
-        || !read(path, Order::BigEndian, UINT64_C(0x1200000000000000), true, "0", 5u)
+        || !read(path, Order::BigEndian, UINT64_C(0x1200000000000000), true, "0", DRW::DwgHardPointer)
         || !emit(path, Order::BigEndian, false, true, false, false, true)
-        || !read(path, Order::BigEndian, UINT64_C(0x1200000000000000), true, "0", 0u)) return false;
+        || !read(path, Order::BigEndian, UINT64_C(0x1200000000000000), true, "0", DRW::DwgHardPointer)) return false;
     // Raw replay carries physical bytes in little-endian integer order and
     // must not be reversed merely because new references select big-endian.
     if (!emit(path, Order::BigEndian, false, true, true)

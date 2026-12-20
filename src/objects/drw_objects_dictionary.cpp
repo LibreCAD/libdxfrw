@@ -1482,15 +1482,18 @@ static bool writeXRecordText(DRW::Version version, dwgBufferW *buf,
 // Parsed DWG records use m_dataEntries for the ordered data-block sequence;
 // the older m_values/m_handleValues views remain a construction fallback.
 bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                             dwgBufferW *strBuf,
-                             dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !canReplayDwgRawData(version)
-        || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1
-        || (version > DRW::AC1014 && !validUnsignedBitShort(m_cloning)))
+                             dwgBufferW * /*strBuf*/, dwgBufferW *handleBuf) const {
+    return drw_detail::encodeXRecord(*this, version, buf, handleBuf, false);
+}
+
+bool drw_detail::encodeXRecord(const DRW_XRecord& record, DRW::Version version,
+                               dwgBufferW* buf, dwgBufferW* handleBuf, bool typedNullXdict) {
+    if (buf == nullptr || !record.canReplayDwgRawData(version)
+        || !dwgSafety::validReactorCount(record.reactorCount())
+        || record.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || record.extensionDictionaryFlag() > 1
+        || (version > DRW::AC1014 && !validUnsignedBitShort(record.m_cloning)))
         return false;
-    (void)strBuf;                                // XRECORD uses inline strings
     dwgBufferW *const handleDest =
         (handleBuf != nullptr && version > DRW::AC1014) ? handleBuf : buf;
     const bool separateHandles = handleDest != buf;
@@ -1595,22 +1598,22 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
             return true;
         };
 
-        if (m_rawDataValid) {
-            if (!m_rawData.empty())
-                data.putBytes(m_rawData.data(), m_rawData.size());
-        } else if (!m_dataEntries.empty()) {
-            for (const auto& entry : m_dataEntries) {
+        if (record.m_rawDataValid) {
+            if (!record.m_rawData.empty())
+                data.putBytes(record.m_rawData.data(), record.m_rawData.size());
+        } else if (!record.m_dataEntries.empty()) {
+            for (const auto& entry : record.m_dataEntries) {
                 if (!emitValue(entry))
                     return false;
             }
         } else {
-            for (const auto& v : m_values) {
+            for (const auto& v : record.m_values) {
                 if (!emitValue(v))
                     return false;
             }
 
-            // Data-block handles — entries in m_handleValues with non-zero code.
-            for (const auto& hv : m_handleValues) {
+            // Data-block handles — entries in record.m_handleValues with non-zero code.
+            for (const auto& hv : record.m_handleValues) {
                 if (hv.first == 0)
                     continue;                        // belongs to handle stream
                 if (!xRecordCodeIsHandle(hv.first))
@@ -1629,18 +1632,18 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
         // Cloning short (R2000+).
         if (version > DRW::AC1014)
-            bodyOut->putBitShort(static_cast<std::uint16_t>(m_cloning));
+            bodyOut->putBitShort(static_cast<std::uint16_t>(record.m_cloning));
 
         // Common handle prefix per object base spec.
         putCommonObjectHandlePrefix(
-            handleOut, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag,
-            &reactorHandles, xDictHandle);
+            handleOut, static_cast<std::uint32_t>(record.parentHandle), record.reactorCount(),
+            record.extensionDictionaryFlag(), &record.reactorHandles, record.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNullXdict);
 
-        // Trailing handle refs — those m_handleValues entries the parser
+        // Trailing handle refs — those record.m_handleValues entries the parser
         // tagged with code 0 (handle-stream origin).  Emit as soft pointers
         // so getOffsetHandle in the parser resolves to the same ref.
-        for (const auto& hv : m_handleValues) {
+        for (const auto& hv : record.m_handleValues) {
             if (hv.first != 0)
                 continue;
             handleOut->putHandle(makeRefW(hv.second, DRW::DwgSoftPointer));

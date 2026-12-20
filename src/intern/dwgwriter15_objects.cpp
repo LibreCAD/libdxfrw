@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "dwgwriter15_preamble.h"
+#include "../objects/drw_objects_detail.h"
 #line 53
 
 using drw_detail::canonicalHandleTailMatches;
@@ -825,7 +826,7 @@ bool dwgWriter15::writeDictionary(const DRW_Dictionary& dictionary) {
             return false;
         }
     }
-    if (!emitDictionaryObject(object.handle, object, appIdRefs, layerRefs)) {
+    if (!emitDictionaryObject(object.handle, object, appIdRefs, layerRefs, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
@@ -889,7 +890,7 @@ bool dwgWriter15::emitXRecordObject(std::uint32_t handle,
         return false;
     }
     DRW_UNUSED(sb);
-    if (!xrecord.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeXRecord(xrecord, m_version, &body, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();

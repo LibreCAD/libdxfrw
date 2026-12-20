@@ -541,6 +541,33 @@ libdxfrw_add_test(NAME libdxfrw_dwg_layer_file_roundtrip
         ${_layer_oracle}
     LABELS "dwg;layer;generated;independent-output"
     TIMEOUT 120)
+
+add_executable(libdxfrw_dwg_ac1015_object_nulls_tests dwg_ac1015_object_nulls_tests.cpp)
+target_compile_features(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_object_nulls
+    COMMAND libdxfrw_dwg_ac1015_object_nulls_tests
+    LABELS "dwg;AC1015;layer;dictionary;xrecord;generated;wire-readback"
+    TIMEOUT 30)
+option(LIBDXFRW_ENABLE_ODA_AC1015_OBJECT_NULLS
+    "Check generated R2000 layers and dictionaries with ODA and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_ODA_AC1015_OBJECT_NULLS)
+    find_program(LIBDXFRW_AC1015_OBJECT_ODA NAMES ODAFileConverter)
+    if(NOT LIBDXFRW_AC1015_OBJECT_ODA OR NOT LIBDXFRW_LAYER_DWGREAD)
+        message(FATAL_ERROR "R2000 object control requires ODAFileConverter and dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_object_nulls_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1015_object_nulls_native.py
+            --writer $<TARGET_FILE:libdxfrw_dwg_ac1015_object_nulls_tests>
+            --dwgread ${LIBDXFRW_LAYER_DWGREAD}
+            --oda-converter ${LIBDXFRW_AC1015_OBJECT_ODA}
+        LABELS "dwg;AC1015;layer;dictionary;xrecord;native;independent-output"
+        TIMEOUT 300)
+endif()
+
 if(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR AND LIBDXFRW_LAYER_DWGREAD)
     libdxfrw_add_test(NAME libdxfrw_dwg_view_table_source_witness
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B

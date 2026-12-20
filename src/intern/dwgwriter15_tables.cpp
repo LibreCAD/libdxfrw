@@ -1828,19 +1828,10 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
                             &layerCopy.extData, &appIdRefs, &layerRefs,
                             fileCodePageId()))
         return false;
-    const bool typedWriterNulls = (handle == DRW::DwgLayer0Handle && !m_haveLayer0
-        && (m_version == DRW::AC1015 || m_version == DRW::AC1018
-            || m_version == DRW::AC1021 || m_version == DRW::AC1024
-            || m_version == DRW::AC1027 || m_version == DRW::AC1032))
-        || (m_version == DRW::AC1015 && m_defaultPlotStyleDictionaryHandle != 0u
-            && layerCopy.plotStyleHandle.ref == m_defaultPlotStylePlaceholderHandle
-            && !layerCopy.hasDwgCommonLinkTail() && layerCopy.xDictHandle == 0u
-            && layerCopy.xrefBlockHandle.ref == 0u && layerCopy.xrefBlockHandle.ref64 == 0u
-            && layerCopy.xrefBlockHandle.size == 0u
-            && (layerCopy.xrefBlockHandle.code == 0u
-                || layerCopy.xrefBlockHandle.code == DRW::DwgHardPointer)
-            && (layerCopy.xrefBlockHandle.rawCode == 0u
-                || layerCopy.xrefBlockHandle.rawCode == DRW::DwgHardPointer));
+    // ODA §20.4.54 requires role-bearing XDic, xref and plot-style
+    // handles for caller-supplied R2000 layers as well as synthesized layer 0.
+    const bool typedWriterNulls = m_version == DRW::AC1015
+        || (handle == DRW::DwgLayer0Handle && !m_haveLayer0);
     if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, typedWriterNulls))
         return false;
 
