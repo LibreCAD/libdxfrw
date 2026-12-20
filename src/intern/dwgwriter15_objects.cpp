@@ -1592,7 +1592,7 @@ bool dwgWriter15::emitMLineStyleObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!drw_detail::encodeMLineStyle(style, m_version, &body, sb, hb, m_version == DRW::AC1015))
+    if (!drw_detail::encodeMLineStyle(style, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();

@@ -384,7 +384,7 @@ bool encodeGroup(const DRW_Group& group, DRW::Version version, dwgBufferW* body,
 bool encodeMLeaderStyle(const DRW_MLeaderStyle& style, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeMLineStyle(const DRW_MLineStyle& style, DRW::Version version, dwgBufferW* body,
-                      dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict);
+                      dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeXRecord(const DRW_XRecord& record, DRW::Version version,
                    dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
 

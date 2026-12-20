@@ -59,8 +59,9 @@
 
 class DwgBlockRecordXrefWireTestAccess {
 public:
-    static bool appIdTail(dwgWriter15& writer, DRW::Version version,
-                          std::uint32_t handle, bool missing) {
+    static bool handleTail(dwgWriter15& writer, std::uint32_t handle, std::uint16_t type,
+                           const std::vector<std::uint8_t>& expected) {
+        const auto version = writer.m_version;
         const auto it = std::find_if(writer.m_objectMap.begin(), writer.m_objectMap.end(),
             [handle](const auto& entry) { return entry.first == handle; });
         auto& bytes = writer.m_buf.data();
@@ -68,13 +69,13 @@ public:
         DwgObjectFrame frame;
         if (it == writer.m_objectMap.end() || !frame.readAt(input, version, it->second)) return false;
         dwgBuffer body(frame.body().data(), frame.body().size());
-        if (body.getObjType(version) != DRW::DwgAppIdObjectType) return false;
+        if (body.getObjType(version) != type) return false;
         const auto start = version < DRW::AC1024 ? body.getRawLong32() : frame.objectDataBitSize();
         if (!body.setPosition(start / 8u)) return false;
         body.setBitPos(start % 8u);
-        return body.getRawChar8() == 0x41u && body.getRawChar8() == DRW::DwgAppIdControlHandle
-            && (missing || body.getRawChar8() == 0x30u)
-            && body.getRawChar8() == 0x50u && body.isGood();
+        for (auto byte : expected)
+            if (body.getRawChar8() != byte) return false;
+        return body.isGood() && frame.body().size() * 8u - start - expected.size() * 8u < 8u;
     }
 
     static bool ac1015LtypeCount(std::uint16_t count) {

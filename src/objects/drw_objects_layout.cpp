@@ -959,7 +959,7 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
 bool drw_detail::encodeMLineStyle(const DRW_MLineStyle& style, DRW::Version version,
                                   dwgBufferW* buf, dwgBufferW* strBuf,
-                                  dwgBufferW* hdlBuf, bool typedNullXdict) {
+                                  dwgBufferW* hdlBuf, bool typedNulls) {
     struct EncodedCmcColor {
         std::uint8_t method = 0u;
         std::uint8_t flags = 0u;
@@ -1086,11 +1086,11 @@ bool drw_detail::encodeMLineStyle(const DRW_MLineStyle& style, DRW::Version vers
             hb, static_cast<std::uint32_t>(style.parentHandle),
             static_cast<std::int32_t>(style.reactorHandles.size()),
             effectiveXDictFlag, &style.reactorHandles, style.xDictHandle,
-            DRW::DwgSoftPointer, false, typedNullXdict);
+            DRW::DwgSoftPointer, false, typedNulls);
         if (version >= DRW::AC1032) {
-            for (std::size_t i = 0; i < numLines; ++i)
-                hb->putHandle(makeRefW(
-                    style.elements[i].linetypeHandle, DRW::DwgHardPointer));
+            const ObjectReferences reference{typedNulls};
+            for (const auto& element : style.elements)
+                hb->putHandle(reference(element.linetypeHandle));
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;

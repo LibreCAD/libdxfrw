@@ -342,7 +342,11 @@ void testAcadAppIdDefaults(TestContext& t, DRW::Version version,
         line.basePoint = DRW_Coord(1, 2, 3);
         line.secPoint = DRW_Coord(4, 5, 6);
         const bool written = writer.writeDwgObjects();
-        t.expect(written && DwgBlockRecordXrefWireTestAccess::appIdTail(writer, version, handle, mode == 2),
+        std::vector<std::uint8_t> tail{0x41u, DRW::DwgAppIdControlHandle};
+        if (mode != 2) tail.push_back(0x30u);
+        tail.push_back(0x50u);
+        t.expect(written && DwgBlockRecordXrefWireTestAccess::handleTail(
+                     writer, handle, DRW::DwgAppIdObjectType, tail),
                  "caller APPID control, extension and xref handle bytes: " + label);
         const bool published = written && writer.encodeEntity(&line)
             && writer.emitDeferredBlockControl() && writer.finalizeHeaderHandseed()
@@ -1474,6 +1478,11 @@ void testHeaderCurrentReferencesForVersion(TestContext& t, const char* version) 
             style.elements.push_back(element);
             styleWritten = writer.writeDictionary(dictionary) && writer.writeMLineStyle(style);
             if (styleWritten) {
+                std::vector<std::uint8_t> tail{0x42u, 0x70u, 0x00u, 0x30u};
+                if (std::string(version) == "AC1032") tail.push_back(0x50u);
+                t.expect(DwgBlockRecordXrefWireTestAccess::handleTail(
+                             writer, style.handle, dwgObjType::MLINESTYLE, tail),
+                         std::string(version) + " MLINESTYLE owner, extension and linetype handle bytes");
                 const auto beforeDuplicate = writer.buffer();
                 DRW_MLineStyle duplicate = style; duplicate.handle = 0x7002u;
                 t.expect(!writer.writeMLineStyle(duplicate) && writer.buffer() == beforeDuplicate,
