@@ -570,7 +570,7 @@ bool dwgWriter15::emitCellStyleMapObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!styleMap.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeCellStyleMap(styleMap, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();

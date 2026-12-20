@@ -29,6 +29,7 @@
 #include "intern/dxfwriter.h"
 #include "intern/dwgreader.h"
 #include "intern/dwgobjectframe.h"
+#include "intern/dwgwriter21.h"
 #include "intern/dwgwriter27.h"
 #include "intern/dwgwriter32.h"
 #include "intern/dwg_fixed_handles.h"

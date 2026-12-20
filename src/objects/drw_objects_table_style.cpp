@@ -1104,6 +1104,17 @@ void putCellStyleMapCellStyle(DRW::Version version, dwgBufferW& body,
     stringBuffer.putVariableText(version, style.m_name);
 }
 
+// ODA §§20.4.101.3–4 and 20.4.102. Zero-edge borders have no handle.
+void putCellStyleHandles(dwgBufferW& handles, const DRW_TableStyleCellStyle& style,
+                         bool typedNulls) {
+    if (!style.m_hasData) return;
+    const drw_detail::ObjectReferences pointer{typedNulls};
+    handles.putHandle(pointer(style.m_contentFormat.m_textStyleHandle));
+    for (const auto& border : style.m_borders)
+        if (border.m_edgeFlags != 0)
+            handles.putHandle(pointer(border.m_lineTypeHandle));
+}
+
 } // namespace
 
 bool DRW_TableStyle::validateDwgPayload(DRW::Version version) const {
@@ -1231,22 +1242,9 @@ bool drw_detail::encodeTableStyle(const DRW_TableStyle& table, DRW::Version vers
             if (table.m_unknownHandle == 0u)
                 tableCellOwner.code = DRW::DwgHardOwnership;
             handleStage->putHandle(tableCellOwner);
-            const auto writeCellStyleHandles = [handleStage](
-                    const DRW_TableStyleCellStyle& style) {
-                if (!style.m_hasData)
-                    return;
-                handleStage->putHandle(makeRefW(
-                    style.m_contentFormat.m_textStyleHandle,
-                    DRW::DwgHardPointer));
-                for (const DRW_TableStyleBorder& border : style.m_borders) {
-                    if (border.m_edgeFlags != 0)
-                        handleStage->putHandle(makeRefW(
-                            border.m_lineTypeHandle, DRW::DwgHardPointer));
-                }
-            };
-            writeCellStyleHandles(table.m_tableCellStyle);
-            for (const DRW_TableStyleCellStyle& style : table.m_cellStyles)
-                writeCellStyleHandles(style);
+            putCellStyleHandles(*handleStage, table.m_tableCellStyle, false);
+            for (const auto& style : table.m_cellStyles)
+                putCellStyleHandles(*handleStage, style, false);
         } else {
             stringStage->putVariableText(version, table.m_name);
             bodyStage.putBitShort(static_cast<std::uint16_t>(table.m_flowDirection));
@@ -2007,64 +2005,28 @@ bool DRW_CellStyleMap::validateDwgPayload(DRW::Version version) const {
 bool DRW_CellStyleMap::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                  dwgBufferW *strBuf,
                                  dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !validateDwgPayload(version))
+    return drw_detail::encodeCellStyleMap(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeCellStyleMap(const DRW_CellStyleMap& map, DRW::Version version,
+                                    dwgBufferW* buf, dwgBufferW* strBuf, dwgBufferW* handleBuf,
+                                    bool typedNulls) {
+    if (buf == nullptr || !map.validateDwgPayload(version))
         return false;
-
-    dwgBufferW *stringBuffer = version > DRW::AC1018 && strBuf != nullptr
-        ? strBuf : buf;
-    dwgBufferW *hBuf = version > DRW::AC1014 && handleBuf != nullptr
-        ? handleBuf : buf;
     try {
-        // Keep aliases shared between staged streams: callers may legally
-        // direct multiple output categories to the same buffer.
-        dwgBufferW bodyStage = *buf;
-        DwgBufferStage stringStageStorage;
-        dwgBufferW *stringStage = &bodyStage;
-        if (stringBuffer != buf) {
-            stringStageStorage.emplace(*stringBuffer);
-            stringStage = &*stringStageStorage;
-        }
-        DwgBufferStage handleStageStorage;
-        dwgBufferW *handleStage = &bodyStage;
-        if (hBuf == buf) {
-            handleStage = &bodyStage;
-        } else if (hBuf == stringBuffer) {
-            handleStage = stringStage;
-        } else {
-            handleStageStorage.emplace(*hBuf);
-            handleStage = &*handleStageStorage;
-        }
-
-        bodyStage.putBitLong(static_cast<std::int32_t>(m_cellStyles.size()));
-        for (const DRW_TableStyleCellStyle& style : m_cellStyles)
-            putCellStyleMapCellStyle(version, bodyStage, *stringStage, style);
-
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        streams.body()->putBitLong(static_cast<std::int32_t>(map.m_cellStyles.size()));
+        for (const auto& style : map.m_cellStyles)
+            putCellStyleMapCellStyle(version, *streams.body(), *streams.strings(), style);
         putCommonObjectHandlePrefix(
-            handleStage, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            extensionDictionaryFlag(), &reactorHandles, xDictHandle);
-        for (const DRW_TableStyleCellStyle& style : m_cellStyles) {
-            if (!style.m_hasData)
-                continue;
-            handleStage->putHandle(makeRefW(
-                style.m_contentFormat.m_textStyleHandle,
-                DRW::DwgHardPointer));
-            for (const DRW_TableStyleBorder& border : style.m_borders) {
-                if (border.m_edgeFlags != 0) {
-                    handleStage->putHandle(makeRefW(
-                        border.m_lineTypeHandle, DRW::DwgHardPointer));
-                }
-            }
-        }
-        if (!bodyStage.isGood() || !stringStage->isGood()
-            || !handleStage->isGood())
+            streams.handles(), map.parentHandle, static_cast<std::int32_t>(map.reactorHandles.size()),
+            map.extensionDictionaryFlag(), &map.reactorHandles, map.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNulls);
+        for (const auto& style : map.m_cellStyles)
+            putCellStyleHandles(*streams.handles(), style, typedNulls);
+        if (!streams.body()->isGood() || !streams.strings()->isGood() || !streams.handles()->isGood())
             return false;
-
-        buf->swap(bodyStage);
-        if (stringBuffer != buf)
-            stringBuffer->swap(*stringStageStorage);
-        if (hBuf != buf && hBuf != stringBuffer)
-            hBuf->swap(*handleStageStorage);
+        streams.commit();
         return true;
     } catch (const std::bad_alloc&) {
         return false;

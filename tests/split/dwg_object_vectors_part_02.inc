@@ -890,6 +890,30 @@ void testCellStyleMapDwgEncodeRoundTrip(TestContext& t) {
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     testCellStyleMapEncodingRollback(t, version, codec, source);
+    for (bool missing : {false, true}) {
+        auto map = source;
+        map.setDwgCommonObjectState(1, missing, false);
+        map.xDictHandle = 0;
+        map.m_cellStyles[1].m_contentFormat.m_textStyleHandle = 0;
+        dwgBufferW body(&codec), strings(&codec), handles(&codec);
+        const auto& refs = handles.handleOccurrences();
+        t.expect(map.encodeDwg(version, &body, &strings, &handles)
+                     && refs.size() == (missing ? 5u : 6u) && refs[2].code == 0u
+                     && refs[refs.size() - 3].code == 0u && refs.back().code == 0u,
+                 "standalone CELLSTYLEMAP retains untyped nulls");
+        DRW_Header header;
+        dwgWriter21 writer(nullptr, &header);
+        DRW::DwgObjectFrameReceipt frame;
+        const auto& wire = frame.occurrences;
+        t.expect(writer.writeCellStyleMap(map) && writer.getLastDwgObjectFrame(frame)
+                     && wire.size() == refs.size() + 1u && wire.size() >= 6u
+                     && wire[1].token.reference == map.parentHandle && wire[2].token.reference == 0xA210u
+                     && (missing || (wire[3].token.code == 3 && !wire[3].token.reference))
+                     && wire[wire.size() - 3].token.code == 5 && !wire[wire.size() - 3].token.reference
+                     && wire[wire.size() - 2].token.code == 5 && wire[wire.size() - 2].token.reference == 0xA500u
+                     && wire.back().token.code == 5 && !wire.back().token.reference,
+                 "R2007 CELLSTYLEMAP owner, reactor, extension, text style and active borders");
+    }
 
     t.expect(source.validateDwgPayload(version),
              "AC1021 CELLSTYLEMAP validates a complete generated style set");
