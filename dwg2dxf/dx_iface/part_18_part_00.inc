@@ -315,42 +315,7 @@ bool dx_iface::inspectDwgAssociativeVariables(
     if (context == nullptr)
         return reject("writer source-to-output map is missing");
 
-    const auto mapHandle = [this, context](std::uint32_t source,
-                                            std::uint32_t& emitted) {
-        emitted = 0u;
-        if (source == 0u)
-            return true;
-        if (source == DRW::NoHandle
-            || context->ambiguousSourceHandles.count(source) != 0u)
-            return false;
-        bool mapped = false;
-        const auto merge = [&emitted, &mapped, source](
-                const std::map<std::uint32_t, std::uint32_t>& bindings) {
-            const auto found = bindings.find(source);
-            if (found == bindings.end())
-                return true;
-            if (found->second == 0u || found->second == DRW::NoHandle
-                || (mapped && emitted != found->second))
-                return false;
-            emitted = found->second;
-            mapped = true;
-            return true;
-        };
-        if (!merge(context->sourceHandleToWrittenTableMap)
-            || !merge(context->sourceHandleToWrittenObjectMap)
-            || !merge(context->sourceHandleToMintedMap))
-            return false;
-        const std::uint32_t explicitRemap = dxfW->remapHandle(source);
-        if (explicitRemap != source) {
-            if (mapped && emitted != explicitRemap)
-                return false;
-            emitted = explicitRemap;
-            mapped = true;
-        }
-        if (!mapped)
-            emitted = source;
-        return emitted != 0u && emitted != DRW::NoHandle;
-    };
+    const AssociativeOutputHandleMapper mapHandle{*dxfW, *context};
 
     try {
         std::map<std::uint32_t, const DwgAssociativeVariableSource*>

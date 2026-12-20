@@ -7,28 +7,8 @@ bool dx_iface::finalizeDwgDynamicBlockOutputGraphSet() const noexcept {
     const DRW_WritingContext* context = dxfW->getWritingContext();
     if (context == nullptr)
         return false;
-    const auto mapObjectHandle = [this, context](
-            std::uint32_t source, std::uint32_t& emitted) {
-        emitted = 0u;
-        if (source == 0u || source == DRW::NoHandle
-            || context->ambiguousSourceHandles.count(source) != 0u)
-            return false;
-        emitted = dxfW->remapHandle(source);
-        bool bound = emitted != source;
-        for (const auto* aliases : {
-                &context->sourceHandleToWrittenTableMap,
-                &context->sourceHandleToWrittenObjectMap,
-                &context->sourceHandleToMintedMap}) {
-            const auto found = aliases->find(source);
-            if (found == aliases->end())
-                continue;
-            if (bound && emitted != found->second)
-                return false;
-            emitted = found->second;
-            bound = true;
-        }
-        return bound && emitted != 0u && emitted != DRW::NoHandle;
-    };
+    const OutputHandleMapper mapObjectHandle{
+        *dxfW, OutputHandleMapper::Role::BoundObject};
     for (const auto& block : m_dwgDynamicBlockOutputBlocks) {
         std::uint32_t emitted = 0u;
         if (!mapObjectHandle(block.first, emitted)
@@ -451,31 +431,7 @@ bool dx_iface::inspectDwgSortEntsOutput(
             DRW_SortEntsTable table;
             DRW_Dictionary dictionary;
         };
-        const auto mapHandle = [this](std::uint32_t source,
-                                      std::uint32_t& emitted) {
-            emitted = 0u;
-            if (source == 0u)
-                return true;
-            const DRW_WritingContext* context = dxfW->getWritingContext();
-            if (source == DRW::NoHandle || context == nullptr
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            emitted = dxfW->remapHandle(source);
-            bool bound = emitted != source;
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap,
-                    &context->sourceHandleToMintedMap}) {
-                const auto found = aliases->find(source);
-                if (found == aliases->end())
-                    continue;
-                if (bound && emitted != found->second)
-                    return false;
-                emitted = found->second;
-                bound = true;
-            }
-            return emitted != 0u && emitted != DRW::NoHandle;
-        };
+        const OutputHandleMapper mapHandle{*dxfW};
 
         const auto mapBlockOwner = [this](
                 const DRW_Block_Record& source,

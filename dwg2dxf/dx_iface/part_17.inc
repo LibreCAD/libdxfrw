@@ -1022,6 +1022,44 @@ bool dx_iface::hasUnchangedDxfAssociativeGeometrySources() const noexcept {
     }
 }
 
+namespace {
+// Associative output validates the three bindings before consulting the
+// explicit remap. Keep the last accepted binding on a disagreement.
+struct AssociativeOutputHandleMapper {
+    const dxfRW& writer;
+    const DRW_WritingContext& context;
+
+    bool operator()(std::uint32_t source, std::uint32_t& emitted) const {
+        emitted = 0u;
+        if (source == 0u)
+            return true;
+        if (source == DRW::NoHandle
+            || context.ambiguousSourceHandles.count(source) != 0u)
+            return false;
+        bool mapped = false;
+        for (const auto* bindings : {
+                &context.sourceHandleToWrittenTableMap,
+                &context.sourceHandleToWrittenObjectMap,
+                &context.sourceHandleToMintedMap}) {
+            const auto found = bindings->find(source);
+            if (found == bindings->end())
+                continue;
+            if (found->second == 0u || found->second == DRW::NoHandle
+                || (mapped && emitted != found->second))
+                return false;
+            emitted = found->second;
+            mapped = true;
+        }
+        const std::uint32_t remap = writer.remapHandle(source);
+        if (mapped && remap != source && emitted != remap)
+            return false;
+        if (!mapped)
+            emitted = remap;
+        return emitted != 0u && emitted != DRW::NoHandle;
+    }
+};
+} // namespace
+
 bool dx_iface::inspectDxfAssociativeGeometryOutput(
         const dxfRW::DxfObjectsWriteView& view) noexcept {
     if (m_dxfAssociativeGeometrySourceOwner == nullptr)
@@ -1036,44 +1074,7 @@ bool dx_iface::inspectDxfAssociativeGeometryOutput(
     if (context == nullptr)
         return false;
 
-    const auto mapHandle = [this, context](std::uint32_t source,
-                                            std::uint32_t& emitted) {
-        emitted = 0u;
-        if (source == 0u) {
-            emitted = 0u;
-            return true;
-        }
-        if (source == DRW::NoHandle
-            || context->ambiguousSourceHandles.count(source) != 0u)
-            return false;
-        bool mapped = false;
-        const auto merge = [&emitted, &mapped, source](
-                const std::map<std::uint32_t, std::uint32_t>& bindings) {
-            const auto found = bindings.find(source);
-            if (found == bindings.end())
-                return true;
-            if (found->second == 0u || found->second == DRW::NoHandle
-                || (mapped && emitted != found->second))
-                return false;
-            emitted = found->second;
-            mapped = true;
-            return true;
-        };
-        if (!merge(context->sourceHandleToWrittenTableMap)
-            || !merge(context->sourceHandleToWrittenObjectMap)
-            || !merge(context->sourceHandleToMintedMap))
-            return false;
-        const std::uint32_t explicitRemap = dxfW->remapHandle(source);
-        if (explicitRemap != source) {
-            if (mapped && emitted != explicitRemap)
-                return false;
-            emitted = explicitRemap;
-            mapped = true;
-        }
-        if (!mapped)
-            emitted = source;
-        return emitted != 0u && emitted != DRW::NoHandle;
-    };
+    const AssociativeOutputHandleMapper mapHandle{*dxfW, *context};
 
     try {
         std::map<std::uint32_t, const DxfAssociativeGeometrySource*> expected;
@@ -1528,42 +1529,7 @@ bool dx_iface::inspectDxfAssociativeValueOutput(
     if (context == nullptr)
         return false;
 
-    const auto mapHandle = [this, context](std::uint32_t source,
-                                            std::uint32_t& emitted) {
-        emitted = 0u;
-        if (source == 0u)
-            return true;
-        if (source == DRW::NoHandle
-            || context->ambiguousSourceHandles.count(source) != 0u)
-            return false;
-        bool mapped = false;
-        const auto merge = [&emitted, &mapped, source](
-                const std::map<std::uint32_t, std::uint32_t>& bindings) {
-            const auto found = bindings.find(source);
-            if (found == bindings.end())
-                return true;
-            if (found->second == 0u || found->second == DRW::NoHandle
-                || (mapped && emitted != found->second))
-                return false;
-            emitted = found->second;
-            mapped = true;
-            return true;
-        };
-        if (!merge(context->sourceHandleToWrittenTableMap)
-            || !merge(context->sourceHandleToWrittenObjectMap)
-            || !merge(context->sourceHandleToMintedMap))
-            return false;
-        const std::uint32_t explicitRemap = dxfW->remapHandle(source);
-        if (explicitRemap != source) {
-            if (mapped && emitted != explicitRemap)
-                return false;
-            emitted = explicitRemap;
-            mapped = true;
-        }
-        if (!mapped)
-            emitted = source;
-        return emitted != 0u && emitted != DRW::NoHandle;
-    };
+    const AssociativeOutputHandleMapper mapHandle{*dxfW, *context};
 
     try {
         std::unordered_map<std::uint32_t, const DRW_AssociativeObject*>

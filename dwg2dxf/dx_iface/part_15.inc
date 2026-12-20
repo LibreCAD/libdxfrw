@@ -433,26 +433,7 @@ bool dx_iface::inspectLegacyLayoutBodies(
         const DRW_WritingContext* context = dxfW->getWritingContext();
         if (context == nullptr)
             return false;
-        const auto mapHandle = [this, context](std::uint32_t source, std::uint32_t& output) {
-            output = 0u;
-            if (source == 0u)
-                return true;
-            if (source == DRW::NoHandle
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            output = dxfW->remapHandle(source);
-            bool bound = output != source;
-            for (const auto* aliases : {&context->sourceHandleToWrittenTableMap,
-                                        &context->sourceHandleToWrittenObjectMap,
-                                        &context->sourceHandleToMintedMap}) {
-                const auto found = aliases->find(source);
-                if (found == aliases->end()) continue;
-                if (bound && output != found->second) return false;
-                output = found->second;
-                bound = true;
-            }
-            return output != 0u && output != DRW::NoHandle;
-        };
+        const OutputHandleMapper mapHandle{*dxfW};
         std::map<std::uint32_t, const DRW_Layout*> expectedByHandle;
         std::map<std::uint32_t, std::uint32_t> blocksByLayout;
         std::map<std::uint32_t, const DRW_Dictionary*> expectedExtensions;
@@ -620,31 +601,7 @@ bool dx_iface::inspectDwgLayoutBlockRecords(
         || !hasUnchangedDwgLayoutOutputSources())
         return reject("source snapshot or output version");
     try {
-        const auto mapHandle = [this](std::uint32_t source,
-                                      std::uint32_t& emitted) {
-            emitted = 0u;
-            if (source == 0u)
-                return true;
-            const DRW_WritingContext* context = dxfW->getWritingContext();
-            if (source == DRW::NoHandle || context == nullptr
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            emitted = dxfW->remapHandle(source);
-            bool bound = emitted != source;
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap,
-                    &context->sourceHandleToMintedMap}) {
-                const auto found = aliases->find(source);
-                if (found == aliases->end())
-                    continue;
-                if (bound && emitted != found->second)
-                    return false;
-                emitted = found->second;
-                bound = true;
-            }
-            return emitted != 0u && emitted != DRW::NoHandle;
-        };
+        const OutputHandleMapper mapHandle{*dxfW};
         const auto blockRecordHandle = [this](const DRW_Block_Record& source) {
             if (asciiIdentifierEquals(source.name, "*MODEL_SPACE"))
                 return DRW::DxfModelSpaceBlockRecordHandle;
@@ -1095,31 +1052,7 @@ bool dx_iface::inspectDwgLayouts(
         || !m_dwgLayoutBlocksInspected)
         return reject("source snapshot, TABLES proof, or output version");
     try {
-        const auto mapHandle = [this](std::uint32_t source,
-                                      std::uint32_t& emitted) {
-            emitted = 0u;
-            if (source == 0u)
-                return true;
-            const DRW_WritingContext* context = dxfW->getWritingContext();
-            if (source == DRW::NoHandle || context == nullptr
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            emitted = dxfW->remapHandle(source);
-            bool bound = emitted != source;
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap,
-                    &context->sourceHandleToMintedMap}) {
-                const auto found = aliases->find(source);
-                if (found == aliases->end())
-                    continue;
-                if (bound && emitted != found->second)
-                    return false;
-                emitted = found->second;
-                bound = true;
-            }
-            return emitted != 0u && emitted != DRW::NoHandle;
-        };
+        const OutputHandleMapper mapHandle{*dxfW};
         const auto mapLayoutHandle = [&mapHandle](
                 const dwgHandle& source, const dwgHandle& actual,
                 dwgHandle& expected) {

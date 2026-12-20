@@ -1,4 +1,37 @@
 namespace {
+// A reference may be null. Object identities must be non-null, and some
+// dynamic block profiles require a published binding even for unchanged IDs.
+struct OutputHandleMapper {
+    enum class Role { Reference, Object, BoundObject };
+    dxfRW& writer;
+    Role role = Role::Reference;
+
+    bool operator()(std::uint32_t source, std::uint32_t& emitted) const {
+        emitted = 0u;
+        if (source == 0u)
+            return role == Role::Reference;
+        const DRW_WritingContext* context = writer.getWritingContext();
+        if (source == DRW::NoHandle || context == nullptr
+            || context->ambiguousSourceHandles.count(source) != 0u)
+            return false;
+        emitted = writer.remapHandle(source);
+        bool bound = emitted != source;
+        for (const auto* aliases : {
+                &context->sourceHandleToWrittenTableMap,
+                &context->sourceHandleToWrittenObjectMap,
+                &context->sourceHandleToMintedMap}) {
+            const auto found = aliases->find(source);
+            if (found == aliases->end())
+                continue;
+            if (bound && emitted != found->second)
+                return false;
+            emitted = found->second;
+            bound = true;
+        }
+        return (role != Role::BoundObject || bound)
+            && emitted != 0u && emitted != DRW::NoHandle;
+    }
+};
 } // namespace
 
 bool dx_iface::prepareDwgMLineStyles(DRW::Version version) noexcept {
@@ -516,31 +549,7 @@ bool dx_iface::inspectDwgMLineStyles(
         return reject("source snapshot or output version");
 
     try {
-        const auto mapHandle = [this](std::uint32_t source,
-                                      std::uint32_t& emitted) {
-            emitted = 0u;
-            if (source == 0u)
-                return true;
-            const DRW_WritingContext* context = dxfW->getWritingContext();
-            if (source == DRW::NoHandle || context == nullptr
-                || context->ambiguousSourceHandles.count(source) != 0u)
-                return false;
-            emitted = dxfW->remapHandle(source);
-            bool bound = emitted != source;
-            for (const auto* aliases : {
-                    &context->sourceHandleToWrittenTableMap,
-                    &context->sourceHandleToWrittenObjectMap,
-                    &context->sourceHandleToMintedMap}) {
-                const auto found = aliases->find(source);
-                if (found == aliases->end())
-                    continue;
-                if (bound && emitted != found->second)
-                    return false;
-                emitted = found->second;
-                bound = true;
-            }
-            return emitted != 0u && emitted != DRW::NoHandle;
-        };
+        const OutputHandleMapper mapHandle{*dxfW};
         const auto findDictionary = [this](std::uint32_t handle)
                 -> const DRW_Dictionary* {
             const DRW_Dictionary* result = nullptr;
