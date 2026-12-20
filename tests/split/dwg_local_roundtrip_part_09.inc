@@ -2098,7 +2098,35 @@ public:
 class RenderSettingsBodyProbe final : public DRW_RenderSettings {
 public:
     using DRW_RenderSettings::parseDwg;
+    using DRW_RenderSettings::encodeDwg;
 };
+
+// Reproduce the old R2018 writer's revision 2 plus flag, without teaching
+// the production writer to emit that historical layout again.
+bool historicalRenderFlag(const DRW_RenderSettings& source) {
+    RenderSettingsBodyProbe probe;
+    static_cast<DRW_RenderSettings&>(probe) = source;
+    probe.m_classVersion = probe.m_longs[0] = 2;
+    probe.m_hasPredefinedPresent = probe.m_hasPredefined = true;
+    const auto version = DRW::AC1032;
+    dwgBufferW body, strings, handles;
+    body.putObjType(version, source.m_kind == DRW_RenderSettings::Settings
+                    ? DRW_RenderSettings::kDwgClassNumSettings : DRW_RenderSettings::kDwgClassNumMentalRay);
+    putObliqueHandle(body, 0, source.handle);
+    body.putBitShort(0); body.putBitLong(0); body.putBit(0); body.putBit(0);
+    const auto revision = body.bitCount() + 2u; // BL short form, after the prefix
+    const std::uint8_t oldRevision = 2;
+    ObliqueLiteralFrame frame;
+    if (!probe.encodeDwg(version, &body, &strings, &handles)
+        || !body.patchRawBytesAtBit(revision, &oldRevision, 1)
+        || !finishObliqueLiteral(version, body, strings, handles, 0, frame))
+        return false;
+    dwgBuffer input(frame.bytes.data(), frame.bytes.size());
+    return probe.parseDwg(version, &input, frame.handleBits) && probe.m_classVersion == 1
+        && probe.m_hasPredefinedPresent && probe.m_hasPredefined
+        && probe.m_name == source.m_name && probe.parentHandle == source.parentHandle
+        && probe.m_doubles == source.m_doubles;
+}
 
 class WipeoutVariablesBodyProbe final : public DRW_WipeoutVariables {
 public:

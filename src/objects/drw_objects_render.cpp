@@ -1270,6 +1270,12 @@ constexpr std::size_t renderEntryTimeFields = 2 * 7;
 // Native ODA round trips distinguish the RapidRT subclass revision from
 // the DWG release. Revision 2 omits the bit after the two filter dimensions.
 constexpr std::int32_t rapidRtVersionWithoutPredefined = 2;
+
+// ODA reads the shared Settings/MentalRay flag only for encoded revision 3.
+// R2013+ stores the model's revision plus one.
+bool renderBaseHasPredefined(DRW::Version version, std::int32_t revision) {
+    return revision == (version >= DRW::AC1027 ? 2 : 3);
+}
 } // namespace
 
 bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
@@ -1420,8 +1426,10 @@ bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
                 return false;
         if (!appendText() || !appendText() || !appendLong())
             return false;
-        if (kind != RapidRT && kind != MentalRay
-            && version >= DRW::AC1027) {
+        // Older local R2013+ Settings wrote the bit even at revision 2.
+        // Native files can end immediately after the display index.
+        if (kind == Settings && (renderBaseHasPredefined(version, classVersion)
+            || (version >= DRW::AC1027 && hasOpaqueVxBodyTail(currentObjectDwgBit(bodyBuf), bodyEnd)))) {
             if (!readBool(hasPredefined))
                 return false;
             hasPredefinedPresent = true;
@@ -1521,11 +1529,8 @@ bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
     };
 
     if (kind == MentalRay) {
-        // R2013+ MentalRay records have two observed layouts for this base
-        // flag: the generated codec includes it, while the inspected ODA
-        // R2018 source frame reaches the exact bounded body tail only when it
-        // is absent. Probe both layouts transactionally and publish one only
-        // when the complete modeled body has a unique valid interpretation.
+        // Historical R2013+ writers included or omitted the bit regardless
+        // of revision. Retain the uniquely bounded interpretation on read.
         const dwgBuffer baseBody = bodyBuffer;
         const dwgBuffer baseStrings = bodyStringBuffer;
         const auto baseLongs = longs;
@@ -1558,8 +1563,8 @@ bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
                                       stringEnd);
         };
 
-        const bool withPredefined = version >= DRW::AC1027
-            && parseCandidate(true);
+        const bool withPredefined = (version >= DRW::AC1027
+            || renderBaseHasPredefined(version, classVersion)) && parseCandidate(true);
         dwgBuffer withBody = bodyBuffer;
         dwgBuffer withStrings = bodyStringBuffer;
         const auto withLongs = longs;
@@ -1702,12 +1707,17 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
     };
     if (!validRawData())
         return false;
-    if ((settings.m_kind == DRW_RenderSettings::Settings || settings.m_kind == DRW_RenderSettings::RapidRT || settings.m_kind == DRW_RenderSettings::MentalRay)
-        && version >= DRW::AC1027) {
-        const std::int32_t value = longAt(0, settings.m_classVersion);
-        if (value < 0 || value == std::numeric_limits<std::int32_t>::max())
-            return false;
-    }
+    const bool preset = settings.m_kind == DRW_RenderSettings::Settings
+        || settings.m_kind == DRW_RenderSettings::MentalRay;
+    const auto revision = longAt(0, settings.m_classVersion);
+    const bool predefined = preset && renderBaseHasPredefined(version, revision);
+    const bool supplied = settings.m_hasPredefinedPresent || settings.m_hasPredefined;
+    if (preset && !predefined && (supplied
+        || (settings.m_kind == DRW_RenderSettings::Settings && settings.m_bools.size() > 4)))
+        return false;
+    if ((preset || settings.m_kind == DRW_RenderSettings::RapidRT) && version >= DRW::AC1027
+        && (revision < 0 || revision == std::numeric_limits<std::int32_t>::max()))
+        return false;
     if (settings.m_kind == DRW_RenderSettings::Entry) {
         for (std::size_t i = 0; i < renderEntryTimeFields; ++i) {
             if (!validShort(shortAt(i)))
@@ -1748,17 +1758,8 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
     buf = streams.body();
     dwgBufferW* const stringBuf = streams.strings();
     dwgBufferW* const handles = streams.handles();
-    const auto putClassVersion = [&]() {
-        const std::int32_t value = longAt(0, settings.m_classVersion);
-        if (version >= DRW::AC1027
-            && value == std::numeric_limits<std::int32_t>::max())
-            return false;
-        buf->putBitLong(version >= DRW::AC1027 ? value + 1 : value);
-        return true;
-    };
-    const auto putBase = [&]() {
-        if (!putClassVersion())
-            return false;
+    if (preset || settings.m_kind == DRW_RenderSettings::RapidRT) {
+        buf->putBitLong(version >= DRW::AC1027 ? revision + 1 : revision);
         stringBuf->putVariableText(version, stringAt(0, settings.m_name));
         buf->putBit(boolAt(0, settings.m_fogEnabled) ? 1 : 0);
         buf->putBit(boolAt(1, settings.m_fogBackgroundEnabled) ? 1 : 0);
@@ -1768,16 +1769,8 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
                                     stringAt(1, settings.m_environmentImageFilename));
         stringBuf->putVariableText(version, stringAt(2, settings.m_description));
         buf->putBitLong(longAt(1, settings.m_displayIndex));
-        if (settings.m_kind != DRW_RenderSettings::RapidRT && version >= DRW::AC1027
-            && (settings.m_kind != DRW_RenderSettings::MentalRay || settings.m_hasPredefinedPresent
-                || settings.m_hasPredefined))
+        if (predefined)
             buf->putBit(settings.m_hasPredefined ? 1 : 0);
-        return true;
-    };
-
-    if (settings.m_kind == DRW_RenderSettings::Settings || settings.m_kind == DRW_RenderSettings::RapidRT || settings.m_kind == DRW_RenderSettings::MentalRay) {
-        if (!putBase())
-            return false;
     } else if (settings.m_kind == DRW_RenderSettings::Entry) {
         buf->putBitLong(longAt(0, settings.m_classVersion));
         stringBuf->putVariableText(version, stringAt(0, settings.m_name));
@@ -1834,10 +1827,7 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
         for (std::size_t i = 0; i < 6; ++i)
             buf->putBitDouble(doubleAt(i));
         buf->putBitShort(static_cast<std::uint16_t>(shortAt(1)));
-        const bool predefinedEncoded = version >= DRW::AC1027
-            && (settings.m_kind != DRW_RenderSettings::MentalRay || settings.m_hasPredefinedPresent
-                || settings.m_hasPredefined);
-        const std::size_t baseBool = predefinedEncoded ? 5 : 4;
+        const std::size_t baseBool = supplied ? 5 : 4;
         const auto derivedBool = [&](std::size_t index, bool fallback = false) {
             return boolAt(baseBool + index, fallback);
         };

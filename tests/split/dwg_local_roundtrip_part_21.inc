@@ -1872,6 +1872,7 @@ void LocalDwgInterface::addRenderSettings(const DRW_RenderSettings& data)  {
             readRenderSettingsSeen_ = data.parentHandle == 0xA601u
                 && data.m_kind == DRW_RenderSettings::Settings
                 && data.m_classVersion == 1
+                && !data.m_hasPredefinedPresent && !data.m_hasPredefined
                 && data.m_name == "LOCAL_RENDERSETTINGS"
                 && data.m_description == "LOCAL_RENDER_DESC";
         if (data.handle == 0xC101u)
@@ -1932,7 +1933,9 @@ void LocalDwgInterface::addRenderSettings(const DRW_RenderSettings& data)  {
         if (data.handle == 0xC700u)
             readRenderMentalSeen_ = data.parentHandle == 0xA601u
                 && data.m_kind == DRW_RenderSettings::MentalRay
-                && data.m_classVersion == 1
+                && data.m_classVersion == (expectedVersion_ >= DRW::AC1032 ? 2 : 1)
+                && data.m_longs.size() == 16 && data.m_longs[2] == 3
+                && data.m_longs[3] == 4 && data.m_longs[4] == 5
                 && data.m_name == "LOCAL_RENDER_MENTALRAY"
                 && data.m_hasPredefinedPresent
                     == (expectedVersion_ >= DRW::AC1032)

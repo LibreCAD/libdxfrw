@@ -721,6 +721,14 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
                 && frame.occurrences[2].token.code == 3u && frame.occurrences[2].token.reference == 0u;
         };
 
+        const auto refusesRenderFlag = [this](DRW_RenderSettings object) {
+            if (expectedVersion_ != DRW::AC1032) return true;
+            object.m_hasPredefinedPresent = true;
+            if (writer_->writeRenderSettings(&object)) return false;
+            object.m_hasPredefined = true;
+            return !writer_->writeRenderSettings(&object) && historicalRenderFlag(object);
+        };
+
         DRW_RenderSettings renderSettings;
         renderSettings.handle = 0xC100u;
         renderSettings.parentHandle = dictionary.handle;
@@ -731,7 +739,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderSettings.m_longs = {1, 2};
         renderSettings.m_bools = {true, false, true, false};
         renderSettings.m_description = "LOCAL_RENDER_DESC";
-        wroteRenderSettings_ = registeredRenderSettings_
+        wroteRenderSettings_ = registeredRenderSettings_ && refusesRenderFlag(renderSettings)
             && writeRender(renderSettings, 0xC100u);
 
         DRW_RenderSettings renderEnvironment;
@@ -804,11 +812,12 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderMental.m_doubles = {
             0.1, 0.2, 0.3, 0.4, 0.5, 0.6,
             0.7, 0.8, 0.9, 1.0, 1.1, 1.2};
-        // Exercise both AC1027+ MentalRay base layouts with one object per
-        // generated version: omit the flag in AC1027, retain it in AC1032.
-        renderMental.m_hasPredefined = expectedVersion_ >= DRW::AC1032;
-        renderMental.m_hasPredefinedPresent = expectedVersion_ >= DRW::AC1032;
-        wroteRenderMental_ = registeredRenderMental_
+        const bool validMentalBoundary = refusesRenderFlag(renderMental);
+        if (expectedVersion_ >= DRW::AC1032) {
+            renderMental.m_classVersion = renderMental.m_longs[0] = 2; // wire revision 3
+            renderMental.m_hasPredefined = renderMental.m_hasPredefinedPresent = true;
+        }
+        wroteRenderMental_ = registeredRenderMental_ && validMentalBoundary
             && writeRender(renderMental, 0xC700u);
 
         DRW_Material material;

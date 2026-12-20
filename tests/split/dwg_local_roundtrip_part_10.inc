@@ -256,6 +256,8 @@ public:
                 renderSettings_.m_doubles = {
                     0.1, 0.2, 0.3, 0.4, 0.5, 0.6,
                     0.7, 0.8, 0.9, 1.0, 1.1, 1.2};
+                if (sourceVersion >= DRW::AC1032)
+                    renderSettings_.m_classVersion = renderSettings_.m_longs[0] = 2;
                 renderSettings_.m_hasPredefined =
                     sourceVersion >= DRW::AC1032;
                 renderSettings_.m_hasPredefinedPresent =
