@@ -11,6 +11,335 @@
 ******************************************************************************/
 
 #line 104
+namespace {
+namespace point_cloud_source {
+using Physical = DRW_DxfPhysicalEntitySource;
+
+const Physical* findRecord(const std::vector<Physical>& records,
+                           const DRW_DxfPhysicalRecordSpan& begin) {
+    const auto found = std::lower_bound(records.begin(), records.end(),
+        begin.ordinal, [](const Physical& record, std::size_t ordinal) {
+            return record.marker.ordinal < ordinal;
+        });
+    return found != records.end()
+            && found->marker.ordinal == begin.ordinal
+        ? &*found : nullptr;
+}
+
+template<typename Visit>
+bool visitEntities(const dx_data& data, Visit visit, bool skipNullBlocks = false) {
+    std::unordered_set<const dx_ifaceBlock*> scanned;
+    const auto scan = [&](const dx_ifaceBlock* block) {
+        if (!block)
+            return skipNullBlocks;
+        if (!scanned.insert(block).second)
+            return true;
+        for (const DRW_Entity* entity : block->ent) {
+            if (!entity || !visit(*entity))
+                return false;
+        }
+        return true;
+    };
+    return scan(data.mBlock) && std::all_of(data.blocks.begin(), data.blocks.end(), scan);
+}
+
+// Erasing a matched handle rejects duplicate callbacks, including a callback
+// from a BLOCK that already appeared in ENTITIES. The inventory must end empty.
+template<typename Cloud>
+struct Inventory {
+    static constexpr bool extended = std::is_same_v<Cloud, DRW_PointCloudEx>;
+    static constexpr auto type = extended ? DRW::POINTCLOUDEX : DRW::POINTCLOUD;
+    std::unordered_map<std::uint32_t, const Cloud*> pending;
+
+    bool collect(const dx_data& data) {
+        return visitEntities(data, [&](const DRW_Entity& entity) {
+            if (entity.eType != type)
+                return true;
+            const auto* cloud = dynamic_cast<const Cloud*>(&entity);
+            return cloud && typeid(entity) == typeid(Cloud)
+                && cloud->handle != 0u && cloud->handle != DRW::NoHandle
+                && pending.emplace(cloud->handle, cloud).second;
+        });
+    }
+
+    bool bind(const Cloud& original, DRW::Version version) {
+        const auto emitted = pending.find(original.handle);
+        if (emitted == pending.end() || original.parentHandle != emitted->second->parentHandle)
+            return false;
+        if constexpr (extended) {
+            if (!pointCloudExModelEqual(original, *emitted->second, version))
+                return false;
+        } else if (!pointCloudModelEqual(original, *emitted->second, version)) {
+            return false;
+        }
+        pending.erase(emitted);
+        return true;
+    }
+
+    template<typename Scope>
+    const char* bindEntities(const Scope& scope, const dx_data& data,
+                             std::uint64_t containerId, bool allowDefinitionReferences) {
+        using Callback = DRW_DxfEntitiesCallback;
+        constexpr auto callback = extended ? Callback::addPointCloudEx : Callback::addPointCloud;
+        constexpr auto name = extended ? "POINTCLOUDEX" : "POINTCLOUD";
+        const auto& certificate = scope.certificate;
+        if (scope.container != &data
+            || scope.generation != data.importGeneration
+            || scope.containerId != containerId
+            || !scope.physical || !scope.delivery || !scope.observed
+            || !scope.context || !certificate
+            || certificate->container != &data
+            || certificate->generation != scope.generation
+            || certificate->containerId != scope.containerId
+            || certificate->section != scope.section
+            || certificate->physical.get() != scope.physical.get()
+            || certificate->delivery.get() != scope.delivery.get()
+            || certificate->observed.get() != scope.observed.get()
+            || scope.physical->status
+                != DRW_DxfEntitiesSource::Status::Complete
+            || scope.delivery->status
+                != DRW_DxfEntitiesDeliverySource::Status::Complete
+            || scope.delivery->completedEvents
+                != scope.delivery->events.size()
+            || scope.observed->size() != scope.delivery->events.size()
+            || scope.physical->version != data.sourceVersion
+            || scope.delivery->version != scope.physical->version
+            || scope.delivery->binary != scope.physical->binary
+            || !scope.context->captured
+            || scope.context->sourceVersion != scope.physical->version
+            || scope.context->binary != scope.physical->binary) {
+            return extended
+                ? "DXF ENTITIES source/delivery ownership is incomplete"
+                : "DXF ENTITIES POINTCLOUD source/delivery ownership is incomplete";
+        }
+        std::unordered_set<std::size_t> matchedPhysical;
+        for (std::size_t i = 0u; i < scope.delivery->events.size(); ++i) {
+            const auto& event = scope.delivery->events[i];
+            if (event.callback != callback)
+                continue;
+            const auto& observed = (*scope.observed)[i];
+            if (event.origin
+                    != DRW_DxfEntitiesDeliveryEvent::Origin::Parser
+                || event.dispatch >= scope.delivery->dispatches.size()
+                || !event.hasValue
+                || event.entityType
+                    != static_cast<std::int32_t>(type)
+                || !observed.valueObserved || observed.modelUnavailable
+                || !observed.model) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX event lacks an exact typed callback"
+                    : "DXF ENTITIES POINTCLOUD event lacks an exact typed callback";
+            }
+            const auto& dispatch =
+                scope.delivery->dispatches[event.dispatch];
+            if (dispatch.events != 1u || dispatch.firstEvent != i) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX dispatch is not one-to-one"
+                    : "DXF ENTITIES POINTCLOUD dispatch is not one-to-one";
+            }
+            const Physical* record = findRecord(
+                scope.physical->records, dispatch.begin);
+            if (record == nullptr
+                || !pointCloudExDispatchMatchesRecord(
+                    *record, dispatch.begin, dispatch.end)
+                || !pointCloudPhysicalRecordValid(*record, name, data.sourceVersion,
+                                                  scope.physical->binary)
+                || !matchedPhysical.insert(record->marker.ordinal).second) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX event does not bind to one complete physical record"
+                    : "DXF ENTITIES POINTCLOUD event does not bind to one complete physical record";
+            }
+            const DRW_Entity& observedModel = *observed.model;
+            const auto* cloud = dynamic_cast<const Cloud*>(&observedModel);
+            const bool identified = cloud && typeid(observedModel) == typeid(Cloud)
+                && cloud->handle == event.handle && cloud->parentHandle == event.owner;
+            if constexpr (extended) {
+                if (!identified || !pointCloudExSourceFieldProfileComplete(
+                        *record, *cloud, data.sourceVersion, scope.physical->binary)
+                    || !bind(*cloud, data.sourceVersion))
+                    return "DXF ENTITIES POINTCLOUDEX fields are outside the bounded profile or differ from its emitted model";
+            } else {
+                if (!identified)
+                    return "DXF ENTITIES POINTCLOUD callback identity or owner differs from its dispatch";
+                if (!pointCloudSourceFieldProfileComplete(
+                        *record, *cloud, data.sourceVersion, scope.physical->binary,
+                        allowDefinitionReferences))
+                    return allowDefinitionReferences
+                        ? "DXF ENTITIES POINTCLOUD fields or definition/reactor references are outside the classic graph profile"
+                        : "DXF ENTITIES POINTCLOUD fields are outside the reference-free field profile";
+                if (!bind(*cloud, data.sourceVersion))
+                    return "DXF ENTITIES POINTCLOUD callback differs from its emitted model";
+            }
+        }
+        for (const Physical& record : scope.physical->records) {
+            if (dx_block_membership::equal(record.name, name)
+                && matchedPhysical.count(record.marker.ordinal) != 1u) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX physical record has no unique typed callback"
+                    : "DXF ENTITIES POINTCLOUD physical record has no unique typed callback";
+            }
+        }
+        return nullptr;
+    }
+};
+
+template<typename Source>
+const char* bindExBlocks(const Source& source, const dx_data& data,
+                         Inventory<DRW_PointCloudEx>& inventory) {
+    using BlockCallback = DRW_DxfBlockCallback;
+    for (const auto& blockEntry : source.blockSources) {
+        const auto& row = blockEntry.second;
+        if (!row.children || !row.delivery) {
+            if (row.deliveryExpected) {
+                return "DXF BLOCK POINTCLOUDEX source scope was not fully captured";
+            }
+            continue;
+        }
+        if (!row.closed || !row.beginPaired || !row.footerPaired
+            || !row.deliveryFinished || row.deliveryPending
+            || row.deliveryNext != row.delivery->events.size()
+            || row.children->status
+                != DRW_DxfBlockChildrenSource::Status::Complete
+            || row.delivery->status
+                != DRW_DxfBlockDeliverySource::Status::Complete
+            || row.children->version != data.sourceVersion
+            || row.delivery->version != row.children->version
+            || row.delivery->binary != row.children->binary
+            || row.children->blockHandle != blockEntry.first
+            || row.delivery->blockHandle != blockEntry.first
+            || row.pointCloudExModels.size()
+                != row.pointCloudExModelOwners.size()) {
+            return "DXF BLOCK point-cloud source/delivery closure is incomplete";
+        }
+        std::unordered_set<std::size_t> matchedPhysical;
+        std::size_t blockCloudEvents = 0u;
+        for (std::size_t i = 0u; i < row.delivery->events.size(); ++i) {
+            const auto& event = row.delivery->events[i];
+            if (event.callback != BlockCallback::addPointCloudEx)
+                continue;
+            ++blockCloudEvents;
+            if (!event.hasValue
+                || event.entityType
+                    != static_cast<std::int32_t>(DRW::POINTCLOUDEX)
+                || event.dispatch >= row.delivery->dispatches.size()) {
+                return "DXF BLOCK POINTCLOUDEX event is malformed";
+            }
+            const auto& dispatch = row.delivery->dispatches[event.dispatch];
+            const Physical* record = findRecord(
+                row.children->records, dispatch.begin);
+            const auto model = row.pointCloudExModels.find(event.dispatch);
+            const auto owner = row.pointCloudExModelOwners.find(event.dispatch);
+            if (dispatch.events != 1u || dispatch.firstEvent != i
+                || record == nullptr
+                || !pointCloudExDispatchMatchesRecord(
+                    *record, dispatch.begin, dispatch.end)
+                || !pointCloudExPhysicalRecordValid(
+                    *record, row.children->version, row.children->binary)
+                || !matchedPhysical.insert(record->marker.ordinal).second
+                || model == row.pointCloudExModels.end()
+                || owner == row.pointCloudExModelOwners.end()
+                || !model->second || !owner->second
+                || model->second.get() != owner->second.get()
+                || model->second->handle != event.handle
+                || model->second->parentHandle != event.owner
+                || !pointCloudExSourceFieldProfileComplete(
+                    *record, *model->second, row.children->version,
+                    row.children->binary)
+                || !inventory.bind(*model->second, row.children->version)) {
+                return "DXF BLOCK POINTCLOUDEX fields are outside the bounded profile or differ from their output model";
+            }
+        }
+        if (blockCloudEvents != row.pointCloudExModels.size()) {
+            return "DXF BLOCK POINTCLOUDEX model snapshots do not match callbacks";
+        }
+        for (const Physical& record : row.children->records) {
+            if (dx_block_membership::equal(record.name, "POINTCLOUDEX")
+                && matchedPhysical.count(record.marker.ordinal) != 1u) {
+                return "DXF BLOCK POINTCLOUDEX physical record has no unique typed callback";
+            }
+        }
+    }
+    return nullptr;
+}
+
+template<typename Cloud, typename Source>
+bool bindSources(const dx_data& data, const Source& source, std::uint64_t containerId,
+                 std::size_t& boundCount, const char*& failure,
+                 bool allowDefinitionReferences = false) noexcept {
+    constexpr bool extended = Inventory<Cloud>::extended;
+    boundCount = 0u;
+    failure = extended ? "incomplete DXF point-cloud source capture"
+                       : "incomplete DXF POINTCLOUD source capture";
+    if (data.sourceFormat != dx_source_format::DXF
+        || data.importGeneration == 0u
+        || !data.dxfReadOutcome.readReturned
+        || data.dxfReadOutcome.readThrew
+        || !data.dxfReadOutcome.operationSucceeded
+        || data.dxfReadOutcome.error != DRW::BAD_NONE
+        || source.generation != data.importGeneration
+        || !source.closed || !source.successful || source.failed
+        || source.contextFailed || source.reader != nullptr
+        || source.entitiesCaptureFailed
+        || source.entitiesDeliveryCaptureFailed
+        || source.blockSourceCaptureFailed
+        || source.blockChildrenCaptureFailed
+        || source.blockDeliveryCaptureFailed
+        || !containerId)
+        return false;
+    try {
+        Inventory<Cloud> inventory;
+        if (!inventory.collect(data)) {
+            failure = extended
+                ? "retained DXF POINTCLOUDEX output inventory is ambiguous"
+                : "retained DXF POINTCLOUD output inventory is ambiguous";
+            return false;
+        }
+        const auto count = inventory.pending.size();
+        for (const auto& scope : source.entitiesDeliveries) {
+            failure = inventory.bindEntities(scope, data, containerId, allowDefinitionReferences);
+            if (failure)
+                return false;
+        }
+        if constexpr (extended) {
+            failure = bindExBlocks(source, data, inventory);
+            if (failure)
+                return false;
+        }
+        if (!inventory.pending.empty()) {
+            failure = extended
+                ? "DXF POINTCLOUDEX callbacks and emitted entity inventory differ"
+                : "DXF POINTCLOUD callbacks and emitted entity inventory differ";
+            return false;
+        }
+        boundCount = count;
+        failure = nullptr;
+        return true;
+    } catch (...) {
+        failure = extended
+            ? "allocation failure while binding DXF POINTCLOUDEX source rows"
+            : "allocation failure while binding DXF POINTCLOUD source rows";
+        return false;
+    }
+}
+} // namespace point_cloud_source
+}
+
+bool dx_iface::validateImportedDxfPointCloudExSourceBindings(
+        dx_data& data, std::size_t& boundCount,
+        const char*& failure) noexcept {
+    data.pointCloudExSourceBindingAttempted = true;
+    data.pointCloudExSourceBindingComplete = false;
+    data.pointCloudExSourceFieldProfileComplete = false;
+    data.pointCloudExSourceBoundEntities = 0u;
+    if (!point_cloud_source::bindSources<DRW_PointCloudEx>(data, data.m_tableDxfSource,
+            data.m_entitiesContainerIdentity.value, boundCount, failure))
+        return false;
+    data.pointCloudExSourceBoundEntities = boundCount;
+    data.pointCloudExSourceFieldProfileComplete = true;
+    data.pointCloudExSourceBindingComplete = true;
+    return true;
+}
+
 bool dx_iface::validateImportedDxfPointCloudSourceBindings(
         dx_data& data, std::size_t& boundCount,
         const char*& failure, bool allowDefinitionReferences) noexcept {
@@ -27,6 +356,296 @@ bool dx_iface::validateImportedDxfPointCloudSourceBindings(
     return true;
 }
 
+namespace {
+namespace point_cloud_graph {
+using Handle = std::uint32_t;
+using Object = DRW_PointCloudDef;
+using Dictionary = DRW_Dictionary;
+
+bool validHandle(Handle handle) {
+    return handle != 0u && handle != DRW::NoHandle;
+}
+
+template<typename Cloud>
+bool countEntities(const dx_data& data, std::size_t& count, bool* references = nullptr) {
+    return point_cloud_source::visitEntities(data, [&](const DRW_Entity& entity) {
+        if (entity.eType != point_cloud_source::Inventory<Cloud>::type)
+            return true;
+        const auto* cloud = dynamic_cast<const Cloud*>(&entity);
+        if (!cloud || typeid(entity) != typeid(Cloud)
+            || count == (std::numeric_limits<std::size_t>::max)())
+            return false;
+        ++count;
+        if (references && (cloud->definitionHandle != 0u || cloud->reactorHandle != 0u))
+            *references = true;
+        return true;
+    });
+}
+
+const char* checkCapture(const dx_data& data) {
+    if (data.pointCloudObjectCaptureFailed)
+        return "typed object callback capture is incomplete";
+    if (data.pointCloudDefinitions.size() + data.navisworksModelDefinitions.size()
+            + data.pointCloudColorMaps.size() != data.pointCloudObjectRetainedRecords)
+        return "retained callback counters do not match the typed records";
+    return nullptr;
+}
+
+template<typename Rows>
+const char* checkSources(const dx_data& data, const Rows& capture, std::uint64_t containerId,
+                         bool failed, bool classic) {
+    if (failed || capture.size() != data.pointCloudDefinitions.size()
+        || (classic && capture.size() != 2u))
+        return classic ? "imported classic graph requires one source-bound definition/reactor pair"
+                       : "DXF definition source/carrier capture is incomplete";
+    auto typed = data.pointCloudDefinitions.begin();
+    for (const auto& input : capture) {
+        if (typed == data.pointCloudDefinitions.end()
+            || input.container != &data || input.generation != data.importGeneration
+            || input.containerId != containerId || !input.physical
+            || input.physicalOwner.get() != input.physical.get()
+            || input.physicalStatus != DRW_DxfObjectPhysicalSource::Status::Complete
+            || (classic && (input.physicalOwner.owner_before(input.physical)
+                            || input.physical.owner_before(input.physicalOwner)
+                            || input.physical->status != DRW_DxfObjectPhysicalSource::Status::Complete
+                            || input.physical->name != input.raw.name))
+            || !input.physicalCarrierMatched || !input.typedCallbackMatched
+            || input.raw.m_version != data.sourceVersion
+            || input.physical->version != data.sourceVersion
+            || !pointCloudRawDxfObjectMatchesPhysical(input.raw, *input.physical)
+            || !pointCloudDefinitionRawProjectsToModel(input.raw, input.typed, data.sourceVersion)
+            || !pointCloudDefinitionModelEqual(*typed, input.typed, data.sourceVersion))
+            return classic
+                ? "classic definition/reactor callbacks do not bind to complete unchanged physical source records"
+                : "DXF definition physical fields, raw carrier, and typed callback do not bind";
+        ++typed;
+    }
+    if (typed != data.pointCloudDefinitions.end())
+        return classic ? "classic definition/reactor source rows are incomplete"
+                       : "DXF definition source rows are not complete";
+    return nullptr;
+}
+
+bool validRoot(const dx_data& data) {
+    const auto& root = data.namedObjectDictionary;
+    return data.hasNamedObjectDictionary && validHandle(root.handle)
+        && root.parentHandle == 0u && root.hasCompleteDxfEntries() && root.hasCompleteDwgEntries();
+}
+
+bool validDictionary(const Dictionary& root, const Dictionary& dictionary) {
+    return dictionary.parentHandle == root.handle
+        && dictionary.hardOwner >= 0 && dictionary.hardOwner <= 1
+        && dictionary.xDictHandle == 0u && dictionary.reactorHandles.empty()
+        && dictionary.reactorCount() == 0 && dictionary.appData.empty()
+        && dictionary.extData.empty() && !dictionary.hasDataStorageBinaryData()
+        && dictionary.hasCompleteDxfEntries() && dictionary.hasCompleteDwgEntries();
+}
+
+bool uniqueRootTarget(const Dictionary& root, Handle target) {
+    return validHandle(target) && std::count_if(root.m_entries.begin(), root.m_entries.end(),
+        [target](const auto& entry) { return entry.m_handle == target; }) == 1;
+}
+
+const char* findExDictionary(const dx_data& data, const Dictionary*& result) {
+    const auto& root = data.namedObjectDictionary;
+    Handle handle = 0u;
+    std::size_t matches = 0u;
+    for (const auto& entry : root.m_entries) {
+        if (sameAsciiName(entry.m_name, "ACAD_POINTCLOUD_EX_DICT")) {
+            ++matches;
+            handle = entry.m_handle;
+        }
+    }
+    if (matches != 1u || !uniqueRootTarget(root, handle))
+        return "NOD must contain one ACAD_POINTCLOUD_EX_DICT edge";
+    matches = 0u;
+    for (const auto& candidate : data.dictionaries) {
+        if (candidate.handle == handle) {
+            result = &candidate;
+            ++matches;
+        }
+    }
+    if (matches != 1u || result->tType != DRW::DICTIONARY || !validDictionary(root, *result))
+        return "point-cloud definition dictionary is missing, ambiguous, or has unsupported metadata";
+    return nullptr;
+}
+
+bool emptyMetadata(const Object& object) {
+    return object.xDictHandle == 0u && object.extensionDictionaryFlag() == 0u
+        && object.reactorCount() == static_cast<std::int32_t>(object.reactorHandles.size())
+        && object.pendingAppIdResolutions.empty() && object.pendingLayerRefResolutions.empty()
+        && object.appData.empty() && object.extData.empty() && !object.hasDataStorageBinaryData();
+}
+
+bool finite(const DRW_Coord& point) {
+    return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
+}
+
+bool zero(const DRW_Coord& point) {
+    return point.x == 0.0 && point.y == 0.0 && point.z == 0.0;
+}
+
+// Classic definitions identify their dictionary by membership. EX knows its
+// owner from the named root edge before inspecting the definitions.
+template<typename Cloud>
+struct Graph {
+    static constexpr bool extended = std::is_same_v<Cloud, DRW_PointCloudEx>;
+    std::unordered_map<Handle, const Object*> definitions, reactors;
+
+    const char* collect(const dx_data& data, std::vector<Handle>& definitionOrder,
+                        std::vector<Handle>& reactorOrder, Handle owner = 0u) {
+        definitions.reserve(data.pointCloudDefinitions.size());
+        reactors.reserve(data.pointCloudDefinitions.size());
+        for (const auto& object : data.pointCloudDefinitions) {
+            const bool validVersion = object.m_classVersion >= 0
+                && object.m_classVersion <= Object::kMaxClassVersion;
+            if constexpr (extended) {
+                if (object.tType != DRW::POINTCLOUDDEF)
+                    return "point-cloud definition callback has the wrong object type";
+                if (!validHandle(object.handle))
+                    return "point-cloud definition callback has no valid identity";
+                if (!validVersion)
+                    return "point-cloud definition class version is outside the closed profile";
+                if (!emptyMetadata(object))
+                    return "point-cloud definition has unbound common object metadata";
+            } else if (object.tType != DRW::POINTCLOUDDEF || !validHandle(object.handle)
+                       || !validVersion || !object.name.empty() || object.flags != 0
+                       || !emptyMetadata(object)) {
+                return "classic point-cloud object identity, class version, or common metadata is outside the profile";
+            }
+            if (object.m_kind == (extended ? Object::DefinitionEx : Object::Definition)) {
+                if ((extended ? object.parentHandle != owner : !validHandle(object.parentHandle))
+                    || object.m_sourceFilename.empty() || object.m_pointCount > Object::kMaxPointCount
+                    || !finite(object.m_extentsMin) || !finite(object.m_extentsMax)
+                    || !definitions.emplace(object.handle, &object).second)
+                    return extended ? "POINTCLOUDDEFINITIONEX fields or dictionary owner are invalid"
+                                    : "POINTCLOUDDEFINITION fields or identity are invalid";
+                definitionOrder.push_back(object.handle);
+            } else if (object.m_kind == (extended ? Object::ReactorEx : Object::Reactor)) {
+                if (!validHandle(object.parentHandle) || !object.reactorHandles.empty()
+                    || object.reactorCount() != 0 || !object.m_sourceFilename.empty()
+                    || object.m_isLoaded || object.m_pointCount != 0u
+                    || !zero(object.m_extentsMin) || !zero(object.m_extentsMax)
+                    || !reactors.emplace(object.handle, &object).second)
+                    return extended ? "POINTCLOUDDEFREACTOREX fields or entity owner are invalid"
+                                    : "POINTCLOUDDEFREACTOR fields or owner are invalid";
+                reactorOrder.push_back(object.handle);
+            } else {
+                return extended ? "classic point-cloud definition/reactor variants are outside this graph profile"
+                                : "classic and DefinitionEx/ReactorEx records cannot be mixed";
+            }
+        }
+        if (definitions.empty() || reactors.empty())
+            return extended ? "only complete DefinitionEx/ReactorEx pairs are admitted"
+                            : "only complete classic Definition/Reactor graphs are admitted";
+        return nullptr;
+    }
+
+    const char* checkEntries(const Dictionary& dictionary) const {
+        if (dictionary.m_entries.size() != definitions.size())
+            return extended ? "only complete DefinitionEx/ReactorEx pairs are admitted"
+                            : "definition dictionary contains unsupported or missing entries";
+        std::unordered_set<Handle> handles;
+        std::unordered_set<std::string> names;
+        handles.reserve(definitions.size());
+        names.reserve(definitions.size());
+        const int expectedCode = dictionary.hardOwner == 1 ? 360 : 350;
+        for (const auto& entry : dictionary.m_entries) {
+            const auto name = layoutSymbolKey(entry.m_name);
+            const auto found = definitions.find(entry.m_handle);
+            if (entry.m_name.empty() || name.empty()
+                || !names.insert(name).second || !handles.insert(entry.m_handle).second
+                || (entry.m_dxfHandleCode != Dictionary::Entry::DxfHandleCode::Unspecified
+                    && static_cast<int>(entry.m_dxfHandleCode) != expectedCode)
+                || found == definitions.end() || found->second->parentHandle != dictionary.handle)
+                return extended ? "definition dictionary entries do not uniquely own every DefinitionEx"
+                                : "dictionary entries do not uniquely own every classic definition";
+        }
+        for (const auto& definition : definitions) {
+            const auto& list = definition.second->reactorHandles;
+            if (list.empty())
+                return extended ? "each DefinitionEx must own its complete reactor list"
+                                : "each classic definition needs a complete reactor list";
+            std::unordered_set<Handle> unique;
+            unique.reserve(list.size());
+            for (const Handle handle : list) {
+                if (!reactors.count(handle) || !unique.insert(handle).second)
+                    return extended ? "DefinitionEx reactor list contains a missing, duplicate, or wrong-kind target"
+                                    : "definition reactor list contains a missing, duplicate, or wrong-kind target";
+            }
+        }
+        return nullptr;
+    }
+
+    const char* checkReferences(const dx_data& data, Handle dictionary) const {
+        std::unordered_set<Handle> entities, used;
+        std::unordered_map<Handle, std::vector<Handle>> observed;
+        const auto inspect = [&](const DRW_Entity& entity) {
+            if (validHandle(entity.handle) && !entities.insert(entity.handle).second)
+                return false;
+            if (entity.eType != point_cloud_source::Inventory<Cloud>::type)
+                return true;
+            const auto* cloud = dynamic_cast<const Cloud*>(&entity);
+            if (!cloud || typeid(entity) != typeid(Cloud) || !validHandle(cloud->handle))
+                return false;
+            if (extended && (!cloud->appData.empty() || !cloud->extData.empty()
+                            || cloud->numProxyGraph != 0 || !cloud->proxyGraphics.empty()))
+                return false;
+            const auto reactor = reactors.find(cloud->reactorHandle);
+            if (!definitions.count(cloud->definitionHandle) || reactor == reactors.end()
+                || reactor->second->parentHandle != cloud->handle
+                || !used.insert(cloud->reactorHandle).second)
+                return false;
+            observed[cloud->definitionHandle].push_back(cloud->reactorHandle);
+            return true;
+        };
+        if (!point_cloud_source::visitEntities(data, inspect, true))
+            return extended ? "POINTCLOUDEX entity references are missing, ambiguous, or wrongly owned"
+                            : "POINTCLOUD references are missing, ambiguous, or wrongly owned";
+        if (used.size() != reactors.size() || observed.size() != definitions.size())
+            return extended
+                ? "every retained reactor and definition must be referenced by an emitted POINTCLOUDEX entity"
+                : "every classic definition and reactor must reach an emitted POINTCLOUD entity";
+
+        const auto objectHandle = [&](Handle handle) {
+            return definitions.count(handle) || reactors.count(handle);
+        };
+        const auto collision = [&] {
+            return std::any_of(entities.begin(), entities.end(), [&](Handle handle) {
+                return objectHandle(handle) || handle == data.namedObjectDictionary.handle
+                    || handle == dictionary;
+            });
+        };
+        // The two profiles report simultaneous identity and reciprocity failures in different orders.
+        if (extended && collision())
+            return "POINTCLOUDEX graph identities collide with a source entity";
+        for (const auto& definition : definitions) {
+            auto expected = definition.second->reactorHandles;
+            auto& actual = observed.at(definition.first);
+            std::sort(expected.begin(), expected.end());
+            std::sort(actual.begin(), actual.end());
+            if (expected != actual)
+                return extended ? "DefinitionEx reactor list is not reciprocal with its cloud entities"
+                                : "definition reactor list is not reciprocal with its cloud entities";
+        }
+        if (!extended && collision())
+            return "classic point-cloud graph identity collides with an entity";
+        for (const auto& other : data.dictionaries) {
+            if (extended && other.handle == dictionary)
+                continue;
+            if (objectHandle(other.handle))
+                return extended ? "point-cloud object identity collides with a DICTIONARY"
+                                : "classic point-cloud object identity collides with a DICTIONARY";
+        }
+        if (objectHandle(data.namedObjectDictionary.handle) || (extended && objectHandle(dictionary)))
+            return extended ? "point-cloud object identity collides with its owner dictionary"
+                            : "classic point-cloud object identity collides with the NOD";
+        return nullptr;
+    }
+};
+} // namespace point_cloud_graph
+} // namespace
+
 bool dx_iface::preparePointCloudOutputGraph(
         dx_data& data, DRW::Version targetVersion, bool debug) {
     m_pointCloudExDictionaryHandle = 0u;
@@ -36,39 +655,11 @@ bool dx_iface::preparePointCloudOutputGraph(
     m_pointCloudClassicRootKey.clear();
     m_pointCloudClassicDefinitionHandles.clear();
     m_pointCloudClassicReactorHandles.clear();
-    std::unordered_set<const dx_ifaceBlock*> scanned;
     std::size_t pointCloudCount = 0u;
     bool hasClassicReferences = false;
-    const auto countPointCloud = [&](const dx_ifaceBlock* block) {
-        if (block == nullptr)
-            return false;
-        if (!scanned.insert(block).second)
-            return true;
-        for (const DRW_Entity* entity : block->ent) {
-            if (entity == nullptr)
-                return false;
-            if (entity->eType != DRW::POINTCLOUD)
-                continue;
-            if (dynamic_cast<const DRW_PointCloud*>(entity) == nullptr
-                || typeid(*entity) != typeid(DRW_PointCloud)
-                || pointCloudCount
-                    == (std::numeric_limits<std::size_t>::max)())
-                return false;
-            const auto* cloud = static_cast<const DRW_PointCloud*>(entity);
-            hasClassicReferences = hasClassicReferences
-                || cloud->definitionHandle != 0u
-                || cloud->reactorHandle != 0u;
-            ++pointCloudCount;
-        }
-        return true;
-    };
     try {
-        if (!countPointCloud(data.mBlock))
+        if (!point_cloud_graph::countEntities<DRW_PointCloud>(data, pointCloudCount, &hasClassicReferences))
             return false;
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (!countPointCloud(block))
-                return false;
-        }
     } catch (...) {
         return false;
     }
@@ -213,14 +804,8 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
             || data.sourceVersion > DRW::AC1032
             || targetVersion != data.sourceVersion))
         return fail("imported classic point-cloud output requires its exact AC1027+ source revision");
-    if (data.pointCloudObjectCaptureFailed)
-        return fail("typed object callback capture is incomplete");
-    const std::size_t retainedTypedCount =
-        data.pointCloudDefinitions.size()
-        + data.navisworksModelDefinitions.size()
-        + data.pointCloudColorMaps.size();
-    if (retainedTypedCount != data.pointCloudObjectRetainedRecords)
-        return fail("retained callback counters do not match the typed records");
+    if (const char* reason = point_cloud_graph::checkCapture(data))
+        return fail(reason);
     if (!data.navisworksModelDefinitions.empty()
         || !data.pointCloudColorMaps.empty())
         return fail("NAVISWORKSMODELDEF and POINTCLOUDCOLORMAP are outside this graph profile");
@@ -238,43 +823,10 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
             || !source.structuralPending.empty()
             || source.structuralInputs.size() != source.structuralAudits.size())
             return fail("same-generation POINTCLOUD dictionary source evidence is incomplete");
-        if (data.pointCloudDefinitions.size() != 2u
-            || data.m_pointCloudDefinitionSourceCaptureFailed
-            || data.m_pointCloudDefinitionSources.size()
-                != data.pointCloudDefinitions.size())
-            return fail("imported classic graph requires one source-bound definition/reactor pair");
-        auto typed = data.pointCloudDefinitions.begin();
-        for (const dx_data::PointCloudDefinitionSourceInput& input :
-             data.m_pointCloudDefinitionSources) {
-            if (typed == data.pointCloudDefinitions.end()
-                || input.container != &data
-                || input.generation != data.importGeneration
-                || input.containerId
-                    != data.m_entitiesContainerIdentity.value
-                || input.physical == nullptr
-                || input.physicalOwner.get() != input.physical.get()
-                || input.physicalOwner.owner_before(input.physical)
-                || input.physical.owner_before(input.physicalOwner)
-                || input.physicalStatus
-                    != DRW_DxfObjectPhysicalSource::Status::Complete
-                || input.physical->status
-                    != DRW_DxfObjectPhysicalSource::Status::Complete
-                || input.physical->version != data.sourceVersion
-                || input.physical->name != input.raw.name
-                || input.raw.m_version != data.sourceVersion
-                || !input.physicalCarrierMatched
-                || !input.typedCallbackMatched
-                || !pointCloudRawDxfObjectMatchesPhysical(
-                    input.raw, *input.physical)
-                || !pointCloudDefinitionRawProjectsToModel(
-                    input.raw, input.typed, data.sourceVersion)
-                || !pointCloudDefinitionModelEqual(
-                    *typed, input.typed, data.sourceVersion))
-                return fail("classic definition/reactor callbacks do not bind to complete unchanged physical source records");
-            ++typed;
-        }
-        if (typed != data.pointCloudDefinitions.end())
-            return fail("classic definition/reactor source rows are incomplete");
+        if (const char* reason = point_cloud_graph::checkSources(
+                data, data.m_pointCloudDefinitionSources, data.m_entitiesContainerIdentity.value,
+                data.m_pointCloudDefinitionSourceCaptureFailed, true))
+            return fail(reason);
         std::size_t boundCount = 0u;
         const char* bindingFailure = nullptr;
         if (!validateImportedDxfPointCloudSourceBindings(
@@ -283,99 +835,28 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
             return fail(bindingFailure != nullptr ? bindingFailure
                 : "imported classic graph requires one source-bound modelspace POINTCLOUD");
     }
-    if (!data.hasNamedObjectDictionary
-        || data.namedObjectDictionary.handle == 0u
-        || data.namedObjectDictionary.handle == DRW::NoHandle
-        || data.namedObjectDictionary.parentHandle != 0u
-        || !data.namedObjectDictionary.hasCompleteDxfEntries()
-        || !data.namedObjectDictionary.hasCompleteDwgEntries())
+    if (!point_cloud_graph::validRoot(data))
         return fail("a complete named-object dictionary root is required");
-
-    std::unordered_map<std::uint32_t, const DRW_PointCloudDef*> definitions;
-    std::unordered_map<std::uint32_t, const DRW_PointCloudDef*> reactors;
-    std::unordered_map<std::uint32_t, const DRW_Dictionary*> dictionaries;
-    std::unordered_set<std::uint32_t> allEntityHandles;
-    std::unordered_set<std::uint32_t> usedReactors;
-    std::uint32_t dictionaryHandle = 0u;
-    std::string rootKey;
-    std::unordered_map<std::uint32_t, std::vector<std::uint32_t>>
-        observedReactorsByDefinition;
-    std::unordered_set<std::string> definitionEntryNames;
-    std::unordered_set<std::uint32_t> definitionEntryHandles;
-    const auto commonMetadataIsEmpty = [](const DRW_TableEntry& entry) {
-        return entry.name.empty() && entry.flags == 0
-            && entry.xDictHandle == 0u
-            && entry.extensionDictionaryFlag() == 0u
-            && entry.reactorCount()
-                == static_cast<std::int32_t>(entry.reactorHandles.size())
-            && entry.pendingAppIdResolutions.empty()
-            && entry.pendingLayerRefResolutions.empty()
-            && entry.appData.empty() && entry.extData.empty()
-            && !entry.hasDataStorageBinaryData();
-    };
-    const auto finiteCoord = [](const DRW_Coord& value) {
-        return std::isfinite(value.x) && std::isfinite(value.y)
-            && std::isfinite(value.z);
-    };
     if (!pointCloudClassicSourceDictionaryMatches(
             data, importedDxf, data.namedObjectDictionary.handle,
             dxfRW::DxfStructuralSourceView::Kind::RootDictionary,
             data.namedObjectDictionary))
         return fail("imported NOD key/entries lack same-generation physical source binding");
+
+    std::uint32_t dictionaryHandle = 0u;
+    std::string rootKey;
     try {
-        definitions.reserve(data.pointCloudDefinitions.size());
-        reactors.reserve(data.pointCloudDefinitions.size());
+        point_cloud_graph::Graph<DRW_PointCloud> graph;
+        std::unordered_map<std::uint32_t, const DRW_Dictionary*> dictionaries;
         dictionaries.reserve(data.dictionaries.size());
-        for (const DRW_Dictionary& dictionary : data.dictionaries) {
-            if (dictionary.handle == 0u
-                || dictionary.handle == DRW::NoHandle
-                || !dictionaries.emplace(dictionary.handle,
-                                         &dictionary).second)
+        for (const auto& dictionary : data.dictionaries) {
+            if (!point_cloud_graph::validHandle(dictionary.handle)
+                || !dictionaries.emplace(dictionary.handle, &dictionary).second)
                 return fail("DICTIONARY identities are invalid or duplicated");
         }
-        for (const DRW_PointCloudDef& object : data.pointCloudDefinitions) {
-            if (object.tType != DRW::POINTCLOUDDEF
-                || object.handle == 0u || object.handle == DRW::NoHandle
-                || object.m_classVersion < 0
-                || object.m_classVersion
-                    > DRW_PointCloudDef::kMaxClassVersion
-                || !commonMetadataIsEmpty(object))
-                return fail("classic point-cloud object identity, class version, or common metadata is outside the profile");
-            if (object.m_kind == DRW_PointCloudDef::Definition) {
-                if (object.parentHandle == 0u
-                    || object.parentHandle == DRW::NoHandle
-                    || object.m_sourceFilename.empty()
-                    || object.m_pointCount
-                        > DRW_PointCloudDef::kMaxPointCount
-                    || !finiteCoord(object.m_extentsMin)
-                    || !finiteCoord(object.m_extentsMax)
-                    || !definitions.emplace(object.handle, &object).second)
-                    return fail("POINTCLOUDDEFINITION fields or identity are invalid");
-                m_pointCloudClassicDefinitionHandles.push_back(object.handle);
-            } else if (object.m_kind == DRW_PointCloudDef::Reactor) {
-                if (object.parentHandle == 0u
-                    || object.parentHandle == DRW::NoHandle
-                    || !object.reactorHandles.empty()
-                    || object.reactorCount() != 0
-                    || !object.m_sourceFilename.empty()
-                    || object.m_isLoaded || object.m_pointCount != 0u
-                    || object.m_extentsMin.x != 0.0
-                    || object.m_extentsMin.y != 0.0
-                    || object.m_extentsMin.z != 0.0
-                    || object.m_extentsMax.x != 0.0
-                    || object.m_extentsMax.y != 0.0
-                    || object.m_extentsMax.z != 0.0
-                    || !reactors.emplace(object.handle, &object).second)
-                    return fail("POINTCLOUDDEFREACTOR fields or owner are invalid");
-                m_pointCloudClassicReactorHandles.push_back(object.handle);
-            } else {
-                return fail("classic and DefinitionEx/ReactorEx records cannot be mixed");
-            }
-        }
-        if (definitions.empty() || reactors.empty()
-            || definitions.size() + reactors.size()
-                != data.pointCloudDefinitions.size())
-            return fail("only complete classic Definition/Reactor graphs are admitted");
+        if (const char* reason = graph.collect(
+                data, m_pointCloudClassicDefinitionHandles, m_pointCloudClassicReactorHandles))
+            return fail(reason);
 
         const DRW_Dictionary* definitionDictionary = nullptr;
         std::size_t dictionaryCandidates = 0u;
@@ -387,8 +868,8 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
             const DRW_Dictionary& candidate = *dictionary->second;
             const bool namesDefinition = std::any_of(
                 candidate.m_entries.begin(), candidate.m_entries.end(),
-                [&definitions](const DRW_Dictionary::Entry& entry) {
-                    return definitions.count(entry.m_handle) != 0u;
+                [&graph](const DRW_Dictionary::Entry& entry) {
+                    return graph.definitions.count(entry.m_handle) != 0u;
                 });
             if (!namesDefinition)
                 continue;
@@ -397,144 +878,20 @@ bool dx_iface::preparePointCloudClassicOutputGraph(
             dictionaryHandle = candidate.handle;
             rootKey = rootEntry.m_name;
         }
-        const std::size_t rootAliases = static_cast<std::size_t>(
-            std::count_if(
-                data.namedObjectDictionary.m_entries.begin(),
-                data.namedObjectDictionary.m_entries.end(),
-                [dictionaryHandle](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_handle == dictionaryHandle;
-                }));
-        if (dictionaryCandidates != 1u || definitionDictionary == nullptr
-            || dictionaryHandle == 0u || dictionaryHandle == DRW::NoHandle
-            || rootKey.empty() || rootAliases != 1u
-            || definitionDictionary->parentHandle
-                != data.namedObjectDictionary.handle
-            || definitionDictionary->hardOwner < 0
-            || definitionDictionary->hardOwner > 1
-            || definitionDictionary->xDictHandle != 0u
-            || !definitionDictionary->reactorHandles.empty()
-            || definitionDictionary->reactorCount() != 0
-            || !definitionDictionary->appData.empty()
-            || !definitionDictionary->extData.empty()
-            || definitionDictionary->hasDataStorageBinaryData()
-            || !definitionDictionary->hasCompleteDxfEntries()
-            || !definitionDictionary->hasCompleteDwgEntries())
+        if (dictionaryCandidates != 1u || !definitionDictionary || rootKey.empty()
+            || !point_cloud_graph::uniqueRootTarget(data.namedObjectDictionary, dictionaryHandle)
+            || !point_cloud_graph::validDictionary(data.namedObjectDictionary, *definitionDictionary))
             return fail("classic definitions require one directly NOD-owned dictionary with complete entries");
         if (!pointCloudClassicSourceDictionaryMatches(
                 data, importedDxf, dictionaryHandle,
                 dxfRW::DxfStructuralSourceView::Kind::Dictionary,
                 *definitionDictionary))
             return fail("imported classic definition dictionary lacks same-generation physical source binding");
-
-        const int expectedEntryCode = definitionDictionary->hardOwner == 1
-            ? 360 : 350;
-        if (definitionDictionary->m_entries.size() != definitions.size())
-            return fail("definition dictionary contains unsupported or missing entries");
-        definitionEntryHandles.reserve(definitions.size());
-        definitionEntryNames.reserve(definitions.size());
-        for (const DRW_Dictionary::Entry& entry :
-             definitionDictionary->m_entries) {
-            const std::string name = layoutSymbolKey(entry.m_name);
-            const auto definition = definitions.find(entry.m_handle);
-            const int actualCode = entry.m_dxfHandleCode
-                    == DRW_Dictionary::Entry::DxfHandleCode::Unspecified
-                ? expectedEntryCode
-                : static_cast<int>(entry.m_dxfHandleCode);
-            if (entry.m_name.empty() || name.empty()
-                || !definitionEntryNames.insert(name).second
-                || !definitionEntryHandles.insert(entry.m_handle).second
-                || actualCode != expectedEntryCode
-                || definition == definitions.end()
-                || definition->second->parentHandle != dictionaryHandle)
-                return fail("dictionary entries do not uniquely own every classic definition");
-        }
-        for (const auto& definition : definitions) {
-            const DRW_PointCloudDef& value = *definition.second;
-            if (definitionEntryHandles.count(definition.first) != 1u
-                || value.reactorHandles.empty()
-                || value.reactorCount()
-                    != static_cast<std::int32_t>(value.reactorHandles.size()))
-                return fail("each classic definition needs a complete reactor list");
-            std::unordered_set<std::uint32_t> uniqueReactors;
-            uniqueReactors.reserve(value.reactorHandles.size());
-            for (const std::uint32_t reactorHandle : value.reactorHandles) {
-                if (reactorHandle == 0u || reactorHandle == DRW::NoHandle
-                    || reactors.count(reactorHandle) != 1u
-                    || !uniqueReactors.insert(reactorHandle).second)
-                    return fail("definition reactor list contains a missing, duplicate, or wrong-kind target");
-            }
-        }
-
-        std::size_t cloudCount = 0u;
-        std::unordered_set<const dx_ifaceBlock*> scannedBlocks;
-        const auto inspectBlock = [&](const dx_ifaceBlock* block) {
-            if (block == nullptr || !scannedBlocks.insert(block).second)
-                return true;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr)
-                    return false;
-                if (entity->handle != 0u
-                    && entity->handle != DRW::NoHandle
-                    && !allEntityHandles.insert(entity->handle).second)
-                    return false;
-                if (entity->eType != DRW::POINTCLOUD)
-                    continue;
-                const auto* cloud = dynamic_cast<const DRW_PointCloud*>(entity);
-                if (cloud == nullptr || typeid(*entity) != typeid(DRW_PointCloud)
-                    || cloud->handle == 0u || cloud->handle == DRW::NoHandle
-                    || cloud->definitionHandle == 0u
-                    || cloud->definitionHandle == DRW::NoHandle
-                    || cloud->reactorHandle == 0u
-                    || cloud->reactorHandle == DRW::NoHandle
-                    || definitions.count(cloud->definitionHandle) != 1u
-                    || reactors.count(cloud->reactorHandle) != 1u
-                    || reactors.at(cloud->reactorHandle)->parentHandle
-                        != cloud->handle
-                    || !usedReactors.insert(cloud->reactorHandle).second)
-                    return false;
-                observedReactorsByDefinition[cloud->definitionHandle]
-                    .push_back(cloud->reactorHandle);
-                ++cloudCount;
-            }
-            return true;
-        };
-        if (!inspectBlock(data.mBlock))
-            return fail("POINTCLOUD references are missing, ambiguous, or wrongly owned");
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (!inspectBlock(block))
-                return fail("POINTCLOUD references are missing, ambiguous, or wrongly owned");
-        }
-        if (cloudCount == 0u || usedReactors.size() != reactors.size()
-            || observedReactorsByDefinition.size() != definitions.size())
-            return fail("every classic definition and reactor must reach an emitted POINTCLOUD entity");
-        for (const auto& definition : definitions) {
-            std::vector<std::uint32_t> expected =
-                definition.second->reactorHandles;
-            std::vector<std::uint32_t> observed =
-                observedReactorsByDefinition[definition.first];
-            std::sort(expected.begin(), expected.end());
-            std::sort(observed.begin(), observed.end());
-            if (expected != observed)
-                return fail("definition reactor list is not reciprocal with its cloud entities");
-        }
-        for (const std::uint32_t entityHandle : allEntityHandles) {
-            if (definitions.count(entityHandle) != 0u
-                || reactors.count(entityHandle) != 0u
-                || entityHandle == data.namedObjectDictionary.handle
-                || entityHandle == dictionaryHandle)
-                return fail("classic point-cloud graph identity collides with an entity");
-        }
-        for (const DRW_Dictionary& dictionary : data.dictionaries) {
-            if (definitions.count(dictionary.handle) != 0u
-                || reactors.count(dictionary.handle) != 0u)
-                return fail("classic point-cloud object identity collides with a DICTIONARY");
-        }
-        if (definitions.count(data.namedObjectDictionary.handle) != 0u
-            || reactors.count(data.namedObjectDictionary.handle) != 0u)
-            return fail("classic point-cloud object identity collides with the NOD");
+        if (const char* reason = graph.checkEntries(*definitionDictionary))
+            return fail(reason);
+        if (const char* reason = graph.checkReferences(data, dictionaryHandle))
+            return fail(reason);
     } catch (...) {
-        m_pointCloudClassicDefinitionHandles.clear();
-        m_pointCloudClassicReactorHandles.clear();
         return fail("allocation failure while validating the bounded graph");
     }
     m_pointCloudClassicDictionaryHandle = dictionaryHandle;
@@ -558,42 +915,12 @@ bool dx_iface::preparePointCloudExOutputGraph(
                       << '\n';
         return false;
     };
-    if (data.pointCloudObjectCaptureFailed)
-        return fail("typed object callback capture is incomplete");
-    const std::size_t retainedTypedCount =
-        data.pointCloudDefinitions.size()
-        + data.navisworksModelDefinitions.size()
-        + data.pointCloudColorMaps.size();
-    if (retainedTypedCount != data.pointCloudObjectRetainedRecords)
-        return fail("retained callback counters do not match the typed records");
+    if (const char* reason = point_cloud_graph::checkCapture(data))
+        return fail(reason);
     std::size_t pointCloudExEntityCount = 0u;
-    std::unordered_set<const dx_ifaceBlock*> scannedPointCloudBlocks;
-    const auto countPointCloudEx = [&](const dx_ifaceBlock* block) {
-        if (block == nullptr)
-            return false;
-        if (!scannedPointCloudBlocks.insert(block).second)
-            return true;
-        for (const DRW_Entity* entity : block->ent) {
-            if (entity == nullptr)
-                return false;
-            if (entity->eType == DRW::POINTCLOUDEX) {
-                if (dynamic_cast<const DRW_PointCloudEx*>(entity) == nullptr
-                    || typeid(*entity) != typeid(DRW_PointCloudEx)
-                    || pointCloudExEntityCount
-                        == (std::numeric_limits<std::size_t>::max)())
-                    return false;
-                ++pointCloudExEntityCount;
-            }
-        }
-        return true;
-    };
     try {
-        if (!countPointCloudEx(data.mBlock))
+        if (!point_cloud_graph::countEntities<DRW_PointCloudEx>(data, pointCloudExEntityCount))
             return fail("invalid POINTCLOUDEX output inventory");
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (!countPointCloudEx(block))
-                return fail("invalid POINTCLOUDEX output inventory");
-        }
     } catch (...) {
         return fail("allocation failure while counting POINTCLOUDEX entities");
     }
@@ -608,43 +935,17 @@ bool dx_iface::preparePointCloudExOutputGraph(
         if (boundCount != pointCloudExEntityCount)
             return fail("DXF POINTCLOUDEX source and output counts differ");
     }
-    if (retainedTypedCount == 0u) {
+    if (data.pointCloudObjectRetainedRecords == 0u) {
         if (pointCloudExEntityCount != 0u
             && data.sourceFormat != dx_source_format::Unknown)
             return fail("POINTCLOUDEX entity has no retained definition/reactor graph");
         return true;
     }
     if (data.sourceFormat == dx_source_format::DXF) {
-        const auto& capture = data.m_pointCloudDefinitionSources;
-        if (data.m_pointCloudDefinitionSourceCaptureFailed
-            || capture.size() != data.pointCloudDefinitions.size())
-            return fail("DXF definition source/carrier capture is incomplete");
-        auto typed = data.pointCloudDefinitions.begin();
-        for (const dx_data::PointCloudDefinitionSourceInput& input : capture) {
-            if (typed == data.pointCloudDefinitions.end()
-                || input.container != &data
-                || input.generation != data.importGeneration
-                || input.containerId != data.m_entitiesContainerIdentity.value
-                || input.physical == nullptr
-                || input.physicalOwner.get() != input.physical.get()
-                || input.physicalStatus
-                    != DRW_DxfObjectPhysicalSource::Status::Complete
-                || !input.physicalCarrierMatched
-                || !input.typedCallbackMatched
-                || input.raw.m_version != data.sourceVersion
-                || input.physical->version != data.sourceVersion
-                || !pointCloudRawDxfObjectMatchesPhysical(
-                    input.raw, *input.physical)
-                || !pointCloudDefinitionRawProjectsToModel(
-                    input.raw, input.typed, input.physical->version)
-                || !pointCloudDefinitionModelEqual(
-                    *typed, input.typed, input.physical->version)) {
-                return fail("DXF definition physical fields, raw carrier, and typed callback do not bind");
-            }
-            ++typed;
-        }
-        if (typed != data.pointCloudDefinitions.end())
-            return fail("DXF definition source rows are not complete");
+        if (const char* reason = point_cloud_graph::checkSources(
+                data, data.m_pointCloudDefinitionSources, data.m_entitiesContainerIdentity.value,
+                data.m_pointCloudDefinitionSourceCaptureFailed, false))
+            return fail(reason);
     }
     if (data.sourceFormat == dx_source_format::DXF
         && (data.sourceVersion < DRW::AC1027
@@ -659,253 +960,26 @@ bool dx_iface::preparePointCloudExOutputGraph(
     if (!data.navisworksModelDefinitions.empty()
         || !data.pointCloudColorMaps.empty())
         return fail("NAVISWORKSMODELDEF and POINTCLOUDCOLORMAP are outside this graph profile");
-    if (!data.hasNamedObjectDictionary
-        || data.namedObjectDictionary.handle == 0u
-        || data.namedObjectDictionary.handle == DRW::NoHandle
-        || data.namedObjectDictionary.parentHandle != 0u
-        || !data.namedObjectDictionary.hasCompleteDxfEntries()
-        || !data.namedObjectDictionary.hasCompleteDwgEntries())
+    if (!point_cloud_graph::validRoot(data))
         return fail("a complete named-object dictionary root is required");
-    std::size_t rootMatches = 0u;
-    std::uint32_t dictionaryHandle = 0u;
-    for (const DRW_Dictionary::Entry& entry :
-         data.namedObjectDictionary.m_entries) {
-        if (!sameAsciiName(entry.m_name, "ACAD_POINTCLOUD_EX_DICT"))
-            continue;
-        ++rootMatches;
-        dictionaryHandle = entry.m_handle;
-    }
-    const std::size_t rootTargetAliases = static_cast<std::size_t>(
-        std::count_if(data.namedObjectDictionary.m_entries.begin(),
-                      data.namedObjectDictionary.m_entries.end(),
-            [dictionaryHandle](const DRW_Dictionary::Entry& entry) {
-                return entry.m_handle == dictionaryHandle;
-            }));
-    if (rootMatches != 1u || dictionaryHandle == 0u
-        || dictionaryHandle == DRW::NoHandle || rootTargetAliases != 1u)
-        return fail("NOD must contain one ACAD_POINTCLOUD_EX_DICT edge");
-
     const DRW_Dictionary* definitionDictionary = nullptr;
-    std::size_t dictionaryMatches = 0u;
-    for (const DRW_Dictionary& candidate : data.dictionaries) {
-        if (candidate.handle != dictionaryHandle)
-            continue;
-        definitionDictionary = &candidate;
-        ++dictionaryMatches;
-    }
-    if (dictionaryMatches != 1u || definitionDictionary == nullptr
-        || definitionDictionary->tType != DRW::DICTIONARY
-        || definitionDictionary->parentHandle
-            != data.namedObjectDictionary.handle
-        || !definitionDictionary->hasCompleteDxfEntries()
-        || !definitionDictionary->hasCompleteDwgEntries()
-        || definitionDictionary->hardOwner < 0
-        || definitionDictionary->hardOwner > 1
-        || definitionDictionary->xDictHandle != 0u
-        || !definitionDictionary->reactorHandles.empty()
-        || definitionDictionary->reactorCount() != 0
-        || !definitionDictionary->appData.empty()
-        || !definitionDictionary->extData.empty()
-        || definitionDictionary->hasDataStorageBinaryData())
-        return fail("point-cloud definition dictionary is missing, ambiguous, or has unsupported metadata");
-
-    std::unordered_map<std::uint32_t, const DRW_PointCloudDef*> definitions;
-    std::unordered_map<std::uint32_t, const DRW_PointCloudDef*> reactors;
-    std::unordered_set<std::uint32_t> entryHandles;
-    std::unordered_set<std::string> entryNames;
-    std::unordered_set<std::uint32_t> entityHandles;
-    std::unordered_set<std::uint32_t> allEntityHandles;
-    std::unordered_map<std::uint32_t, std::vector<std::uint32_t>>
-        entityReactorsByDefinition;
-    std::unordered_set<std::uint32_t> usedReactors;
-    const auto commonMetadataIsEmpty = [](const DRW_TableEntry& entry) {
-        return entry.xDictHandle == 0u
-            && entry.extensionDictionaryFlag() == 0u
-            && entry.reactorCount()
-                == static_cast<std::int32_t>(entry.reactorHandles.size())
-            && entry.pendingAppIdResolutions.empty()
-            && entry.pendingLayerRefResolutions.empty()
-            && entry.appData.empty() && entry.extData.empty()
-            && !entry.hasDataStorageBinaryData();
-    };
-    const auto finiteCoord = [](const DRW_Coord& value) {
-        return std::isfinite(value.x) && std::isfinite(value.y)
-            && std::isfinite(value.z);
-    };
+    if (const char* reason = point_cloud_graph::findExDictionary(data, definitionDictionary))
+        return fail(reason);
     try {
-        definitions.reserve(data.pointCloudDefinitions.size());
-        reactors.reserve(data.pointCloudDefinitions.size());
-        entryHandles.reserve(definitionDictionary->m_entries.size());
-        entryNames.reserve(definitionDictionary->m_entries.size());
-        for (const DRW_PointCloudDef& definition :
-             data.pointCloudDefinitions) {
-            if (definition.tType != DRW::POINTCLOUDDEF)
-                return fail("point-cloud definition callback has the wrong object type");
-            if (definition.handle == 0u
-                || definition.handle == DRW::NoHandle)
-                return fail("point-cloud definition callback has no valid identity");
-            if (definition.m_classVersion < 0
-                || definition.m_classVersion
-                    > DRW_PointCloudDef::kMaxClassVersion)
-                return fail("point-cloud definition class version is outside the closed profile");
-            if (!commonMetadataIsEmpty(definition))
-                return fail("point-cloud definition has unbound common object metadata");
-            if (definition.m_kind == DRW_PointCloudDef::DefinitionEx) {
-                if (definition.parentHandle != dictionaryHandle
-                    || definition.m_sourceFilename.empty()
-                    || definition.m_pointCount
-                        > DRW_PointCloudDef::kMaxPointCount
-                    || !finiteCoord(definition.m_extentsMin)
-                    || !finiteCoord(definition.m_extentsMax)
-                    || !definitions.emplace(definition.handle,
-                                             &definition).second)
-                    return fail("POINTCLOUDDEFINITIONEX fields or dictionary owner are invalid");
-                m_pointCloudExDefinitionHandles.push_back(definition.handle);
-            } else if (definition.m_kind == DRW_PointCloudDef::ReactorEx) {
-                if (definition.parentHandle == 0u
-                    || definition.parentHandle == DRW::NoHandle
-                    || !definition.reactorHandles.empty()
-                    || definition.reactorCount() != 0
-                    || !definition.m_sourceFilename.empty()
-                    || definition.m_isLoaded || definition.m_pointCount != 0u
-                    || definition.m_extentsMin.x != 0.0
-                    || definition.m_extentsMin.y != 0.0
-                    || definition.m_extentsMin.z != 0.0
-                    || definition.m_extentsMax.x != 0.0
-                    || definition.m_extentsMax.y != 0.0
-                    || definition.m_extentsMax.z != 0.0
-                    || !reactors.emplace(definition.handle,
-                                         &definition).second)
-                    return fail("POINTCLOUDDEFREACTOREX fields or entity owner are invalid");
-                m_pointCloudExReactorHandles.push_back(definition.handle);
-            } else {
-                return fail("classic point-cloud definition/reactor variants are outside this graph profile");
-            }
-        }
-        if (definitions.empty() || reactors.empty()
-            || definitions.size() + reactors.size()
-                != data.pointCloudDefinitions.size()
-            || definitionDictionary->m_entries.size() != definitions.size())
-            return fail("only complete DefinitionEx/ReactorEx pairs are admitted");
-
-        for (const DRW_Dictionary::Entry& entry :
-             definitionDictionary->m_entries) {
-            const std::string foldedName = layoutSymbolKey(entry.m_name);
-            const std::uint32_t target = entry.m_handle;
-            const bool hasUniqueDefinition = definitions.count(target) == 1u;
-            const int expectedCode = definitionDictionary->hardOwner == 1
-                ? 360 : 350;
-            const int actualCode = entry.m_dxfHandleCode
-                    == DRW_Dictionary::Entry::DxfHandleCode::Unspecified
-                ? expectedCode
-                : static_cast<int>(entry.m_dxfHandleCode);
-            if (entry.m_name.empty() || foldedName.empty()
-                || target == 0u || target == DRW::NoHandle
-                || !entryHandles.insert(target).second
-                || !entryNames.insert(foldedName).second
-                || actualCode != expectedCode || !hasUniqueDefinition
-                || definitions.at(target)->parentHandle
-                    != definitionDictionary->handle)
-                return fail("definition dictionary entries do not uniquely own every DefinitionEx");
-        }
-        for (const auto& definition : definitions) {
-            if (entryHandles.count(definition.first) != 1u
-                || definition.second->reactorHandles.empty()
-                || definition.second->reactorCount()
-                    != static_cast<std::int32_t>(
-                        definition.second->reactorHandles.size()))
-                return fail("each DefinitionEx must own its complete reactor list");
-            std::unordered_set<std::uint32_t> reactorSet;
-            reactorSet.reserve(definition.second->reactorHandles.size());
-            for (const std::uint32_t reactorHandle :
-                 definition.second->reactorHandles) {
-                if (reactorHandle == 0u || reactorHandle == DRW::NoHandle
-                    || reactors.count(reactorHandle) != 1u
-                    || !reactorSet.insert(reactorHandle).second)
-                    return fail("DefinitionEx reactor list contains a missing, duplicate, or wrong-kind target");
-            }
-        }
-
-        std::unordered_set<const dx_ifaceBlock*> scannedBlocks;
-        const auto inspectBlock = [&](const dx_ifaceBlock* block) {
-            if (block == nullptr || !scannedBlocks.insert(block).second)
-                return true;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr)
-                    return false;
-                if (entity->handle != 0u
-                    && entity->handle != DRW::NoHandle
-                    && !allEntityHandles.insert(entity->handle).second)
-                    return false;
-                if (entity->eType != DRW::POINTCLOUDEX)
-                    continue;
-                const auto* cloud = dynamic_cast<const DRW_PointCloudEx*>(entity);
-                if (cloud == nullptr || typeid(*entity) != typeid(DRW_PointCloudEx)
-                    || cloud->handle == 0u || cloud->handle == DRW::NoHandle
-                    || !entityHandles.insert(cloud->handle).second
-                    || !cloud->appData.empty() || !cloud->extData.empty()
-                    || cloud->numProxyGraph != 0
-                    || !cloud->proxyGraphics.empty()
-                    || cloud->definitionHandle == 0u
-                    || cloud->definitionHandle == DRW::NoHandle
-                    || cloud->reactorHandle == 0u
-                    || cloud->reactorHandle == DRW::NoHandle
-                    || definitions.count(cloud->definitionHandle) != 1u
-                    || reactors.count(cloud->reactorHandle) != 1u
-                    || reactors.at(cloud->reactorHandle)->parentHandle
-                        != cloud->handle
-                    || !usedReactors.insert(cloud->reactorHandle).second)
-                    return false;
-                entityReactorsByDefinition[cloud->definitionHandle]
-                    .push_back(cloud->reactorHandle);
-            }
-            return true;
-        };
-        if (!inspectBlock(data.mBlock))
-            return fail("POINTCLOUDEX entity references are missing, ambiguous, or wrongly owned");
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (!inspectBlock(block))
-                return fail("POINTCLOUDEX entity references are missing, ambiguous, or wrongly owned");
-        }
-        if (usedReactors.size() != reactors.size()
-            || entityReactorsByDefinition.size() != definitions.size())
-            return fail("every retained reactor and definition must be referenced by an emitted POINTCLOUDEX entity");
-        for (const std::uint32_t entityHandle : allEntityHandles) {
-            if (definitions.count(entityHandle) != 0u
-                || reactors.count(entityHandle) != 0u
-                || entityHandle == data.namedObjectDictionary.handle
-                || entityHandle == definitionDictionary->handle)
-                return fail("POINTCLOUDEX graph identities collide with a source entity");
-        }
-        for (const auto& definition : definitions) {
-            auto expected = definition.second->reactorHandles;
-            auto observed = entityReactorsByDefinition[definition.first];
-            std::sort(expected.begin(), expected.end());
-            std::sort(observed.begin(), observed.end());
-            if (expected != observed)
-                return fail("DefinitionEx reactor list is not reciprocal with its cloud entities");
-        }
-        for (const auto& dictionary : data.dictionaries) {
-            if (dictionary.handle == definitionDictionary->handle)
-                continue;
-            if (dictionary.handle == 0u
-                || dictionary.handle == DRW::NoHandle)
-                continue;
-            if (definitions.count(dictionary.handle) != 0u
-                || reactors.count(dictionary.handle) != 0u)
-                return fail("point-cloud object identity collides with a DICTIONARY");
-        }
-        if (definitions.count(data.namedObjectDictionary.handle) != 0u
-            || reactors.count(data.namedObjectDictionary.handle) != 0u
-            || definitions.count(definitionDictionary->handle) != 0u
-            || reactors.count(definitionDictionary->handle) != 0u)
-            return fail("point-cloud object identity collides with its owner dictionary");
+        point_cloud_graph::Graph<DRW_PointCloudEx> graph;
+        if (const char* reason = graph.collect(data, m_pointCloudExDefinitionHandles,
+                m_pointCloudExReactorHandles, definitionDictionary->handle))
+            return fail(reason);
+        if (const char* reason = graph.checkEntries(*definitionDictionary))
+            return fail(reason);
+        if (const char* reason = graph.checkReferences(data, definitionDictionary->handle))
+            return fail(reason);
     } catch (...) {
         m_pointCloudExDefinitionHandles.clear();
         m_pointCloudExReactorHandles.clear();
         return fail("allocation failure while validating the bounded graph");
     }
-    m_pointCloudExDictionaryHandle = dictionaryHandle;
+    m_pointCloudExDictionaryHandle = definitionDictionary->handle;
     return !m_pointCloudExDefinitionHandles.empty()
         && !m_pointCloudExReactorHandles.empty();
 }
