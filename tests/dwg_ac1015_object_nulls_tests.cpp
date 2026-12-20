@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.91, 20.4.93, 20.4.95 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.91, 20.4.93, 20.4.94, 20.4.95 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
@@ -202,6 +202,17 @@ struct IndexSource final : LC3CompatCheck {
         spatial.setDwgCommonObjectState(0, missing ? 1 : 0, false);
         spatial.timestamp1 = 300;
         spatial.timestamp2 = 400;
+        filter.handle = 0x350u;
+        filter.parentHandle = spatial.parentHandle;
+        filter.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        filter.m_boundaryPoints = {{0, 0, 0}, {4, 0, 0}, {2, 2, 0}};
+        filter.m_origin = {10, 20, 30};
+        filter.m_displayBoundary = filter.m_clipFrontPlane = filter.m_clipBackPlane = true;
+        filter.m_frontDistance = 5;
+        filter.m_backDistance = -7;
+        filter.m_insertTransform = {1, 0, 0, 1.25, 0, 1, 0, 0, 0, 0, 1, 0};
+        filter.m_inverseInsertTransform = filter.m_insertTransform;
+        filter.m_inverseInsertTransform[3] = -1.25;
         ids.parentHandle = index.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         ids.setDwgCommonObjectState(0, missing ? 1 : 0, false);
         index.setDwgCommonObjectState(0, missing ? 1 : 0, false);
@@ -217,17 +228,20 @@ struct IndexSource final : LC3CompatCheck {
             && writer.registerDwgNamedObjectDictionaryEntry("Layers", index.handle)
             && writer.registerLayerIndexObjectClass(&index)
             && writer.registerDwgNamedObjectDictionaryEntry("Location", spatial.handle)
-            && writer.registerSpatialIndexObjectClass(&spatial);
+            && writer.registerSpatialIndexObjectClass(&spatial)
+            && writer.registerDwgNamedObjectDictionaryEntry("Boundary", filter.handle)
+            && writer.registerSpatialFilterObjectClass(&filter);
     }
     void writeEntities() override { ok = ok && writer.writeLine(&line); }
     void writeObjects() override {
         ok = ok && writer.writeIDBuffer(&ids) && writer.writeLayerIndex(&index)
-            && writer.writeSpatialIndex(&spatial);
+            && writer.writeSpatialIndex(&spatial) && writer.writeSpatialFilter(&filter);
     }
     dwgRW& writer;
     DRW_IDBuffer ids;
     DRW_LayerIndex index;
     DRW_SpatialIndex spatial;
+    DRW_SpatialFilter filter;
     DRW_Line line;
     bool ok = false;
 };
@@ -262,7 +276,16 @@ struct IndexReader final : LC3CompatCheck {
                 0x0b, 0x00, 0x40, 0x00, 0x09, 0x00, 0x10, 0x00, 0x0a, 0xaa, 0xa0, 0x00};
     }
     DRW::Version version = DRW::UNKNOWNV;
-    unsigned buffers = 0, indexes = 0, spatial = 0;
+    void addSpatialFilter(const DRW_SpatialFilter& data) override {
+        ++filters;
+        ok = ok && data.handle == 0x350u && data.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && data.m_boundaryPoints.size() == 3 && data.m_boundaryPoints.back().y == 2
+            && data.m_displayBoundary && data.m_clipFrontPlane && data.m_clipBackPlane
+            && data.m_frontDistance == 5 && data.m_backDistance == -7
+            && data.m_insertTransform.size() == 12 && data.m_insertTransform[3] == 1.25
+            && data.m_inverseInsertTransform.size() == 12 && data.m_inverseInsertTransform[3] == -1.25;
+    }
+    unsigned buffers = 0, indexes = 0, spatial = 0, filters = 0;
     bool ok = true;
 };
 
@@ -664,7 +687,9 @@ bool checkRoles() {
         || !writer.writeLayerIndex(indexes.index)
         || !writer.links(indexes.index.handle, {{4, owner}, {3, 0}, {5, indexes.ids.handle}})
         || !writer.writeSpatialIndex(indexes.spatial)
-        || !writer.links(indexes.spatial.handle, {{4, owner}, {3, 0}}))
+        || !writer.links(indexes.spatial.handle, {{4, owner}, {3, 0}})
+        || !writer.writeSpatialFilter(indexes.filter)
+        || !writer.links(indexes.filter.handle, {{4, owner}, {3, 0}}))
         return false;
     LightSource lights(source.writer, false, false);
     lights.list.handle = 0x330u;
@@ -691,6 +716,7 @@ bool checkRoles() {
         && standaloneNull<DRW_IDBuffer>(dictionaryHandle)
         && standaloneNull<DRW_LayerIndex>(dictionaryHandle)
         && standaloneNull<DRW_SpatialIndex>(dictionaryHandle)
+        && standaloneNull<DRW_SpatialFilter>(dictionaryHandle)
         && standaloneNull<DRW_LightList>(dictionaryHandle)
         && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
@@ -715,7 +741,7 @@ int main(int argc, char** argv) {
         for (const auto& version : DRW::dwgVersionStrings)
             if (version.first == std::string(argv[3]))
                 data.version = version.second;
-        return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1
+        return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1 && data.filters == 1
             && data.version != DRW::UNKNOWNV && std::to_string(data.spatial) == argv[4] ? 0 : 1;
     }
     if (argc == 4 && std::string(argv[2]) == "--read-record") {
@@ -744,7 +770,7 @@ int main(int argc, char** argv) {
             }
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);
-                return write(source, source.spatial);
+                return write(source, source.filter);
             }
             if (std::string(argv[2]) == "--write-lights") {
                 LightSource source(writer, missing, version.second >= DRW::AC1021);

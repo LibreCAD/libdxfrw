@@ -307,12 +307,12 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
 }
 
 namespace {
-// Both settings objects have scalar fields and only the common handle prefix.
+// Keep the common handles after the body even when both streams are inline.
 template <typename WriteBody>
-bool encodeDisplaySettings(const DRW_TableEntry& settings, DRW::Version version,
-                           dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict,
-                           WriteBody writeBody) {
-    if (!body || !dwgSafety::validReactorCount(settings.reactorCount())
+bool encodeWithCommonHandles(const DRW_TableEntry& settings, DRW::Version version,
+                             dwgBufferW* body, dwgBufferW* handles, std::int32_t count,
+                             std::uint8_t xdict, bool typedNullXdict, WriteBody writeBody) {
+    if (!body || !dwgSafety::validReactorCount(count)
         || settings.reactorHandles.size() > dwgSafety::MaxReactorCount
         || settings.extensionDictionaryFlag() > 1)
         return false;
@@ -320,8 +320,7 @@ bool encodeDisplaySettings(const DRW_TableEntry& settings, DRW::Version version,
         drw_detail::DwgOutputStreams streams(version, body, nullptr, handles);
         writeBody(*streams.body());
         putCommonObjectHandlePrefix(
-            streams.handles(), settings.parentHandle, settings.reactorCount(),
-            settings.extensionDictionaryFlag(), &settings.reactorHandles,
+            streams.handles(), settings.parentHandle, count, xdict, &settings.reactorHandles,
             settings.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
         if (!streams.body()->isGood() || !streams.handles()->isGood())
             return false;
@@ -348,8 +347,9 @@ bool DRW_RasterVariables::encodeDwg(DRW::Version version, dwgBufferW* body,
 bool drw_detail::encodeRasterVariables(const DRW_RasterVariables& settings, DRW::Version version,
                                        dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict) {
     // ODA §20.4.91 stores class version as BL and all three settings as BS.
-    return validRasterSettings(settings) && encodeDisplaySettings(
-        settings, version, body, handles, typedNullXdict, [&](dwgBufferW& out) {
+    return validRasterSettings(settings) && encodeWithCommonHandles(
+        settings, version, body, handles, settings.reactorCount(),
+        settings.extensionDictionaryFlag(), typedNullXdict, [&](dwgBufferW& out) {
             out.putBitLong(settings.m_classVersion);
             out.putBitShort(static_cast<std::uint16_t>(settings.m_imageFrame));
             out.putBitShort(static_cast<std::uint16_t>(settings.m_imageQuality));
@@ -364,8 +364,9 @@ bool DRW_WipeoutVariables::encodeDwg(DRW::Version version, dwgBufferW* body,
 
 bool drw_detail::encodeWipeoutVariables(const DRW_WipeoutVariables& settings, DRW::Version version,
                                         dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict) {
-    return settings.m_displayFrame <= 1u && encodeDisplaySettings(
-        settings, version, body, handles, typedNullXdict,
+    return settings.m_displayFrame <= 1u && encodeWithCommonHandles(
+        settings, version, body, handles, settings.reactorCount(),
+        settings.extensionDictionaryFlag(), typedNullXdict,
         [&](dwgBufferW& out) { out.putBitShort(settings.m_displayFrame); });
 }
 
@@ -410,86 +411,53 @@ bool drw_detail::encodeSortEntsTable(const DRW_SortEntsTable& order, DRW::Versio
     }
 }
 
-// SPATIAL_FILTER (AcDbSpatialFilter) encoder — ODA §20.4.94 / libreDWG
-// dwg2.spec DWG_OBJECT(SPATIAL_FILTER).  Inverts parseDwg above.  Body order:
-// point-count BS + N 2RD points + 3BD normal + 3BD origin + display-boundary BS
-// + (front/back) clip flags BS + optional clip distances BD + two 4x3 BD
-// transform matrices, THEN the common handle prefix (START_OBJECT_HANDLE_STREAM)
-// LAST.  For AC1015/AC1018 the handle stream is inline (hb == buf), so writing
-// the common prefix first would interleave its bits into the body BitShort the
-// parser expects.
-bool DRW_SpatialFilter::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                   dwgBufferW *strBuf,
-                                   dwgBufferW *handleBuf) const {
-    if (buf == nullptr || m_boundaryPoints.size() > kMaxBoundaryPoints
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1)
-        return false;
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
+bool DRW_SpatialFilter::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                  dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeSpatialFilter(*this, version, body, handles, false);
+}
+
+// ODA §20.4.94. Before R2004 the extension dictionary slot is mandatory.
+bool drw_detail::encodeSpatialFilter(const DRW_SpatialFilter& filter, DRW::Version version,
+                                     dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict) {
+    const auto finitePoint = [](const DRW_Coord& p) {
+        return std::isfinite(p.x) && std::isfinite(p.y);
     };
-    const auto finite2 = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y);
+    const auto finite3 = [&](const DRW_Coord& p) { return finitePoint(p) && std::isfinite(p.z); };
+    const auto finiteMatrix = [](const std::vector<double>& matrix) {
+        return std::all_of(matrix.begin(), matrix.end(), [](double x) { return std::isfinite(x); });
     };
-    if (!std::all_of(m_boundaryPoints.begin(), m_boundaryPoints.end(), finite2)
-        || !finite(m_normal) || !finite(m_origin)
-        || (m_clipFrontPlane && !std::isfinite(m_frontDistance))
-        || (m_clipBackPlane && !std::isfinite(m_backDistance))
-        || !std::all_of(m_inverseInsertTransform.begin(),
-                        m_inverseInsertTransform.end(),
-                        [](double value) { return std::isfinite(value); })
-        || !std::all_of(m_insertTransform.begin(), m_insertTransform.end(),
-                        [](double value) { return std::isfinite(value); })) {
+    const auto& points = filter.m_boundaryPoints;
+    if (points.size() > DRW_SpatialFilter::kMaxBoundaryPoints
+        || filter.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || !std::all_of(points.begin(), points.end(), finitePoint)
+        || !finite3(filter.m_normal) || !finite3(filter.m_origin)
+        || (filter.m_clipFrontPlane && !std::isfinite(filter.m_frontDistance))
+        || (filter.m_clipBackPlane && !std::isfinite(filter.m_backDistance))
+        || !finiteMatrix(filter.m_inverseInsertTransform) || !finiteMatrix(filter.m_insertTransform))
         return false;
-    }
-    DRW_UNUSED(strBuf);
-    try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        dwgBufferW& stagedBody = *streams.body();
-        dwgBufferW* const hb = streams.handles();
 
-        const std::uint16_t pointCount =
-            static_cast<std::uint16_t>(m_boundaryPoints.size());
-        stagedBody.putBitShort(pointCount);
-        for (const auto& p : m_boundaryPoints)
-            stagedBody.put2RawDouble(p);
-
-        stagedBody.put3BitDouble(m_normal);
-        stagedBody.put3BitDouble(m_origin);
-        stagedBody.putBitShort(m_displayBoundary ? 1 : 0);
-        stagedBody.putBitShort(m_clipFrontPlane ? 1 : 0);
-        if (m_clipFrontPlane)
-            stagedBody.putBitDouble(m_frontDistance);
-        stagedBody.putBitShort(m_clipBackPlane ? 1 : 0);
-        if (m_clipBackPlane)
-            stagedBody.putBitDouble(m_backDistance);
-
-        // 4x3 transforms — 12 bit-doubles each.  Pad with 0.0 if the parsed
-        // vector is short (defensive: parser always reads exactly 12).
-        const auto writeMatrix12 = [&stagedBody](
-            const std::vector<double>& matrix) {
-            for (size_t i = 0; i < 12; ++i)
-                stagedBody.putBitDouble(i < matrix.size() ? matrix[i] : 0.0);
-        };
-        writeMatrix12(m_inverseInsertTransform);
-        writeMatrix12(m_insertTransform);
-
-        // Common handle prefix LAST (matches parser's post-body object handles).
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!stagedBody.isGood() || !hb->isGood())
-            return false;
-
-        streams.commit();
-        return true;
-    } catch (...) {
-        return false;
-    }
+    return encodeWithCommonHandles(filter, version, body, handles,
+        static_cast<std::int32_t>(filter.reactorHandles.size()),
+        version > DRW::AC1015 ? filter.extensionDictionaryFlag() : 0, typedNullXdict,
+        [&](dwgBufferW& out) {
+            out.putBitShort(static_cast<std::uint16_t>(points.size()));
+            for (const auto& p : points)
+                out.put2RawDouble(p);
+            out.put3BitDouble(filter.m_normal);
+            out.put3BitDouble(filter.m_origin);
+            out.putBitShort(filter.m_displayBoundary ? 1 : 0);
+            const auto plane = [&](bool enabled, double distance) {
+                out.putBitShort(enabled ? 1 : 0);
+                if (enabled)
+                    out.putBitDouble(distance);
+            };
+            plane(filter.m_clipFrontPlane, filter.m_frontDistance);
+            plane(filter.m_clipBackPlane, filter.m_backDistance);
+            // Retain the standalone encoder's zero padding for short matrices.
+            for (const auto* matrix : {&filter.m_inverseInsertTransform, &filter.m_insertTransform})
+                for (std::size_t i = 0; i < 12; ++i)
+                    out.putBitDouble(i < matrix->size() ? (*matrix)[i] : 0.0);
+        });
 }
 
 // GEODATA (AcDbGeoData) encoder — ODA §20.4.78.  Inverts parseDwg below.

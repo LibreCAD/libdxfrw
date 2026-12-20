@@ -278,6 +278,16 @@ def main():
                             or entry["handle"][0] != (5 if folder == source else 3)
                             or ids.get("is_xdic_missing") != record.get("is_xdic_missing")):
                         raise ValueError(f"incorrect LAYER_INDEX or IDBUFFER graph in {name}")
+                    clip, = [o for o in objects if o.get("object") == "SPATIAL_FILTER"]
+                    matrix = [1, 0, 0, 1.25, 0, 1, 0, 0, 0, 0, 1, 0]
+                    if (root["items"]["Boundary"][-1] != 848 or clip["handle"][-1] != 848
+                            or clip["ownerhandle"][-1] != 12 or clip["origin"] != [10, 20, 30]
+                            or clip["clip_verts"] != [[0, 0], [4, 0], [2, 2]] or clip["extrusion"] != [0, 0, 1]
+                            or not (clip["display_boundary_on"] == clip["front_clip_on"] == clip["back_clip_on"] == 1)
+                            or clip["front_clip_z"] != 5 or clip["back_clip_z"] != -7
+                            or clip["transform"] != matrix or clip["inverse_transform"] != matrix[:3] + [-1.25] + matrix[4:]
+                            or (folder == source and clip.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
+                        raise ValueError(f"incorrect clipping boundary or transform in {name}")
                     # ODA consumes the spatial index but omits it on resave. Require
                     # source fields, and validate any retained reference on output.
                     indexes = [o for o in objects if o.get("object") == "SPATIAL_INDEX"]

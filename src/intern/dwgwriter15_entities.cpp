@@ -151,7 +151,7 @@ bool dwgWriter15::emitSpatialFilterObject(std::uint32_t handle,
         return false;
     }
     DRW_UNUSED(sb);
-    if (!filter.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeSpatialFilter(filter, m_version, &body, hb, true))
         return false;
 
     finishObject();
