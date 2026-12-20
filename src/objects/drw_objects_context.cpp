@@ -76,26 +76,26 @@ bool DRW_UnderlayDefinition::parseCode(int code,
     return true;
 }
 
-bool DRW_UnderlayDefinition::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                       dwgBufferW *strBuf,
-                                       dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !dwgSafety::validReactorCount(reactorCount())
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1)
+bool DRW_UnderlayDefinition::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                       dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodeUnderlayDefinition(*this, version, body, strings, handles, false);
+}
+
+bool drw_detail::encodeUnderlayDefinition(const DRW_UnderlayDefinition& definition, DRW::Version version,
+                                          dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                                          bool typedNullXdict) {
+    if (!body || !dwgSafety::validReactorCount(definition.reactorCount())
+        || definition.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || definition.extensionDictionaryFlag() > 1)
         return false;
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        buf = streams.body();
-        dwgBufferW *sb = streams.strings();
-        dwgBufferW *hb = streams.handles();
-
-        sb->putVariableText(version, filename);
-        sb->putVariableText(version, sheetName);
-
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
-            extensionDictionaryFlag(), &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !sb->isGood() || !hb->isGood())
+        DwgOutputStreams streams(version, body, strings, handles);
+        streams.strings()->putVariableText(version, definition.filename);
+        streams.strings()->putVariableText(version, definition.sheetName);
+        putCommonObjectHandlePrefix(streams.handles(), definition.parentHandle, definition.reactorCount(),
+            definition.extensionDictionaryFlag(), &definition.reactorHandles, definition.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNullXdict);
+        if (!streams.body()->isGood() || !streams.strings()->isGood() || !streams.handles()->isGood())
             return false;
         streams.commit();
         return true;

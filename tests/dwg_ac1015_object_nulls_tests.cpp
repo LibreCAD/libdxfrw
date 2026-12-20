@@ -224,6 +224,18 @@ struct IndexSource final : LC3CompatCheck {
         geo.m_horizontalUnitScale = 1.5;
         geo.m_coordinateSystemDefinition = "LOCAL_COORD_SYS";
         geo.m_observationCoverageTag = "AREA";
+        const auto underlay = [&](DRW_UnderlayDefinition::Kind kind, const char* file) {
+            auto& item = definitions[kind];
+            item.kind = kind;
+            item.handle = 0x370u + kind;
+            item.parentHandle = spatial.parentHandle;
+            item.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+            item.filename = file;
+            item.sheetName = kind == DRW_UnderlayDefinition::PDF ? "1" : "Floor One";
+        };
+        underlay(DRW_UnderlayDefinition::PDF, "DOCUMENT.pdf");
+        underlay(DRW_UnderlayDefinition::DGN, "SCENE.dgn");
+        underlay(DRW_UnderlayDefinition::DWF, "MODEL.dwf");
         ids.parentHandle = index.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         ids.setDwgCommonObjectState(0, missing ? 1 : 0, false);
         index.setDwgCommonObjectState(0, missing ? 1 : 0, false);
@@ -244,12 +256,17 @@ struct IndexSource final : LC3CompatCheck {
             && writer.registerSpatialFilterObjectClass(&filter)
             && writer.registerDwgNamedObjectDictionaryEntry("Geo", geo.handle)
             && writer.registerGeoDataObjectClass(&geo);
+        for (auto& item : definitions)
+            ok = ok && writer.registerDwgNamedObjectDictionaryEntry(item.filename, item.handle)
+                && writer.registerUnderlayDefinitionObjectClass(&item);
     }
     void writeEntities() override { ok = ok && writer.writeLine(&line); }
     void writeObjects() override {
         ok = ok && writer.writeIDBuffer(&ids) && writer.writeLayerIndex(&index)
             && writer.writeSpatialIndex(&spatial) && writer.writeSpatialFilter(&filter)
             && writer.writeGeoData(&geo);
+        for (auto& item : definitions)
+            ok = ok && writer.writeUnderlayDefinition(&item);
     }
     dwgRW& writer;
     DRW_IDBuffer ids;
@@ -257,6 +274,7 @@ struct IndexSource final : LC3CompatCheck {
     DRW_SpatialIndex spatial;
     DRW_SpatialFilter filter;
     DRW_GeoData geo;
+    std::array<DRW_UnderlayDefinition, 3> definitions;
     DRW_Line line;
     bool ok = false;
 };
@@ -718,6 +736,9 @@ bool checkRoles() {
         || !writer.writeGeoData(indexes.geo)
         || !writer.links(indexes.geo.handle, {{4, owner}, {3, 0}, {4, DRW::DwgModelSpaceBlockRecordHandle}}))
         return false;
+    for (const auto& item : indexes.definitions)
+        if (!writer.writeUnderlayDefinition(item) || !writer.links(item.handle, {{4, owner}, {3, 0}}))
+            return false;
     LightSource lights(source.writer, false, false);
     lights.list.handle = 0x330u;
     if (!writer.writeLightList(lights.list)
@@ -744,6 +765,7 @@ bool checkRoles() {
         && standaloneNull<DRW_LayerIndex>(dictionaryHandle)
         && standaloneNull<DRW_SpatialIndex>(dictionaryHandle)
         && standaloneNull<DRW_SpatialFilter>(dictionaryHandle)
+        && standaloneNull<DRW_UnderlayDefinition>(dictionaryHandle)
         && standaloneNull<DRW_LightList>(dictionaryHandle)
         && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
@@ -798,7 +820,7 @@ int main(int argc, char** argv) {
             }
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);
-                return write(source, source.geo);
+                return write(source, source.definitions.back());
             }
             if (std::string(argv[2]) == "--write-lights") {
                 LightSource source(writer, missing, version.second >= DRW::AC1021);

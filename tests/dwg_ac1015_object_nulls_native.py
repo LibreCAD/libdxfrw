@@ -302,6 +302,14 @@ def main():
                                 or geo["units_value_horiz"] != 2 or geo["unit_scale_horiz"] != 1.5
                                 or geo["coord_system_def"] != "LOCAL_COORD_SYS" or geo["observation_coverage_tag"] != "AREA"):
                             raise ValueError(f"incorrect GEODATA coordinates, tags or units in {name}")
+                    for ref, filename in enumerate(("DOCUMENT.pdf", "SCENE.dgn", "MODEL.dwf"), start=880):
+                        kind = filename[-3:].upper() + "DEFINITION"
+                        item, = [o for o in objects if o.get("object") == kind]
+                        if (root["items"][filename][-1] != ref or item["handle"][-1] != ref
+                                or item["ownerhandle"][-1] != 12 or item["filename"] != filename
+                                or item["name"] != ("1" if ref == 880 else "Floor One")
+                                or (folder == source and item.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
+                            raise ValueError(f"incorrect {kind} reference, filename or sheet in {name}")
                     # ODA consumes the spatial index but omits it on resave. Require
                     # source fields, and validate any retained reference on output.
                     indexes = [o for o in objects if o.get("object") == "SPATIAL_INDEX"]

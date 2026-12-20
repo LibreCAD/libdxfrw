@@ -642,7 +642,7 @@ bool dwgWriter15::emitUnderlayDefinitionObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!definition.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeUnderlayDefinition(definition, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();
