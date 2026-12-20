@@ -854,266 +854,539 @@ void DRW_AssociativeObject::reset() {
     m_dxfGeomDependentOnCompoundObjectPresent = false;
 }
 
+namespace {
+
+using AssocValueKind = DRW_AssociativeObject::EvalVariantKind;
+
+bool assocDxfVersion(std::int32_t value) {
+    return value >= 0 && value <= (std::numeric_limits<std::uint16_t>::max)();
+}
+
+bool readDimDependencyBody(DRW_AssociativeObject& object, std::uint8_t& stage,
+                           bool& unexpected, int code, dxfReader& reader) {
+    if (code == 100) {
+        const auto subclass = reader.getStringView();
+        if (stage == 0 && subclass == "AcDbAssocDependencyBody") {
+            object.m_dependencyBodyVersion = object.m_dimBaseVersion = object.m_classVersion = 0;
+            object.name.clear();
+            object.m_dimensionDependencyBodyParsed = false;
+            stage = 1;
+            return true;
+        }
+        if ((stage == 2 && subclass == "AcDbImpAssocDimDependencyBodyBase")
+            || (stage == 5 && subclass == "AcDbAssocDimDependencyBody")) {
+            ++stage;
+            return true;
+        }
+    } else if (unexpected) {
+        return true;
+    } else if (code == 90 && assocDxfVersion(reader.getInt32())) {
+        const auto value = static_cast<std::uint16_t>(reader.getInt32());
+        switch (stage) {
+        case 1: object.m_dependencyBodyVersion = value; break;
+        case 3: object.m_dimBaseVersion = value; break;
+        case 6:
+            object.m_classVersion = value;
+            object.m_dimensionDependencyBodyParsed = true;
+            break;
+        default: unexpected = true; break;
+        }
+        if (!unexpected) {
+            ++stage;
+            return true;
+        }
+    } else if (code == 1 && stage == 4) {
+        object.name = reader.getUtf8String();
+        ++stage;
+        return true;
+    }
+    unexpected = true;
+    object.m_dimensionDependencyBodyParsed = false;
+    return true;
+}
+
+// These cursors bind one group's private parse state to the published fields.
+// Only the active subclass consumes a group. Non-subclass codes can still
+// belong to the common table entry.
+struct DxfAssocAction {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    bool& owner;
+    bool& body;
+    bool& unexpected;
+    std::int32_t& dependencies;
+
+    void begin() const {
+        integers = 0;
+        owner = body = unexpected = false;
+        dependencies = -1;
+        object.m_dependencies.clear();
+        object.m_actionPrefixParsed = object.m_networkFieldsParsed = false;
+    }
+
+    bool complete() const {
+        return integers == 5 && owner && body && !unexpected
+            && dependencies == 0 && object.m_dependencies.empty();
+    }
+
+    bool read(int code, dxfReader& reader) const {
+        if (code == 90) {
+            const auto value = reader.getInt32();
+            switch (integers) {
+            case 0:
+                if (assocDxfVersion(value))
+                    object.m_classVersion = static_cast<std::uint16_t>(value);
+                break;
+            case 1: object.m_geometryStatus = value; break;
+            case 2: object.m_actionIndex = value; break;
+            case 3: object.m_maxDependencyIndex = value; break;
+            case 4: dependencies = isValidAssocCount(value) ? value : -2; break;
+            default:
+                // Preserve the published prefix until the next status update.
+                unexpected = true;
+                return true;
+            }
+            ++integers;
+        } else {
+            if (!reader.isValidHandleString())
+                return false;
+            const auto reference = reader.getHandleString();
+            if (code == 330 && !owner) {
+                object.m_owningNetworkHandle = reference;
+                owner = true;
+            } else if (code == 360 && !body) {
+                object.m_actionBodyHandle = reference;
+                body = true;
+            } else if (dependencies >= 0
+                       && object.m_dependencies.size() < static_cast<std::size_t>(dependencies)) {
+                object.m_dependencies.push_back({code == 360, reference});
+            } else {
+                unexpected = true;
+            }
+        }
+        object.m_actionPrefixParsed = complete();
+        return true;
+    }
+};
+
+struct DxfAssocNetwork {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    std::int32_t& actions;
+    std::int32_t& owned;
+    bool& unexpected;
+
+    void begin() const {
+        integers = 0;
+        actions = owned = -1;
+        unexpected = false;
+        object.m_actions.clear();
+        object.m_ownedActions.clear();
+        object.m_networkFieldsParsed = false;
+    }
+
+    bool actionsComplete() const {
+        return actions >= 0 && object.m_actions.size() == static_cast<std::size_t>(actions);
+    }
+
+    bool read(int code, dxfReader& reader, const DxfAssocAction& action) const {
+        if (code == 90) {
+            const auto value = reader.getInt32();
+            switch (integers) {
+            case 0: object.m_networkVersion = value; break;
+            case 1: object.m_networkActionIndex = value; break;
+            case 2: actions = isValidAssocCount(value) ? value : -2; break;
+            case 3: owned = isValidAssocCount(value) && actionsComplete() ? value : -2; break;
+            default:
+                unexpected = true;
+                object.m_networkFieldsParsed = false;
+                return true;
+            }
+            ++integers;
+        } else {
+            if (!reader.isValidHandleString())
+                return false;
+            const auto reference = reader.getHandleString();
+            if (actions >= 0 && object.m_actions.size() < static_cast<std::size_t>(actions))
+                object.m_actions.push_back({code == 360, reference});
+            else if (owned >= 0 && object.m_ownedActions.size() < static_cast<std::size_t>(owned))
+                object.m_ownedActions.push_back(reference);
+            else
+                unexpected = true;
+        }
+        object.m_actionPrefixParsed = action.complete();
+        object.m_networkFieldsParsed = object.m_actionPrefixParsed && integers == 4
+            && !unexpected && actionsComplete() && owned >= 0
+            && object.m_ownedActions.size() == static_cast<std::size_t>(owned);
+        return true;
+    }
+};
+
+struct DxfAssocVariable {
+    DRW_AssociativeObject& object;
+    std::uint8_t& strings;
+    bool& version;
+    bool& discriminator;
+    std::uint8_t& booleans;
+    bool& unexpected;
+
+    void begin() const {
+        strings = booleans = 0;
+        version = discriminator = unexpected = false;
+        object.m_associativeVariableFieldsParsed = object.m_variableValueParsed = false;
+        object.m_variableValueKind = AssocValueKind::Missing;
+        object.m_variableValueCode = 0;
+    }
+
+    template<class SetText>
+    bool read(int code, dxfReader& reader, SetText setText) const {
+        if (code == 90 && !version) {
+            object.m_variableClassVersion = reader.getInt32();
+            version = true;
+        } else if (code == 70) {
+            if (discriminator)
+                unexpected = true;
+            object.m_variableValueCode = reader.getInt32();
+            discriminator = true;
+            if (object.m_variableValueCode != 40 && object.m_variableValueCode != 90)
+                object.m_variableValueKind = AssocValueKind::Unsupported;
+        } else if (code == 40 || code == 90) {
+            if (!discriminator || object.m_variableValueCode != code || object.m_variableValueParsed) {
+                unexpected = true;
+            } else if (code == 90) {
+                object.m_variableValueInt32 = reader.getInt32();
+                object.m_variableValueKind = AssocValueKind::Int32;
+                object.m_variableValueParsed = true;
+            } else {
+                object.m_variableValueReal = reader.getDouble();
+                object.m_variableValueKind = AssocValueKind::Real;
+                object.m_variableValueParsed = std::isfinite(object.m_variableValueReal);
+            }
+        } else if (code == 290) {
+            if (booleans == 0)
+                object.m_variableHasT78 = reader.getBool();
+            else if (booleans == 1)
+                object.m_variableB290 = reader.getBool();
+            else
+                unexpected = true;
+            if (booleans < 2)
+                ++booleans;
+        } else if (code == 1) {
+            auto value = reader.getUtf8String();
+            if (strings >= 5)
+                unexpected = true;
+            else if (!setText(strings, std::move(value)))
+                return false;
+            else
+                ++strings;
+        } else {
+            unexpected = true;
+        }
+        object.m_associativeVariableFieldsParsed = !unexpected && version && strings == 5
+            && discriminator && object.m_variableValueParsed && booleans == 2;
+        return true;
+    }
+};
+
+struct DxfAssocValueDependency {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    bool& name;
+    bool& value;
+    bool& unexpected;
+
+    void begin() const {
+        integers = 0;
+        name = value = unexpected = false;
+        object.m_valueDependencyFieldsParsed = object.m_dependencyWireComplete = false;
+        object.m_valueDependencyClassVersion = 0;
+        object.m_valueDependencyName.clear();
+        object.m_valueDependencyValueCode = 0;
+        object.m_valueDependencyValueKind = AssocValueKind::Missing;
+        object.m_valueDependencyValueReal = 0.0;
+        object.m_valueDependencyValueInt32 = 0;
+    }
+
+    template<class SetName>
+    bool read(int code, dxfReader& reader, SetName setName) const {
+        if (code == 90 && integers == 0 && !name) {
+            object.m_valueDependencyClassVersion = reader.getInt32();
+        } else if (code == 40 || code == 90) {
+            if (!name || value) {
+                unexpected = true;
+            } else {
+                object.m_valueDependencyValueCode = code;
+                if (code == 40) {
+                    object.m_valueDependencyValueKind = AssocValueKind::Real;
+                    object.m_valueDependencyValueReal = reader.getDouble();
+                } else {
+                    object.m_valueDependencyValueKind = AssocValueKind::Int32;
+                    object.m_valueDependencyValueInt32 = reader.getInt32();
+                }
+                value = true;
+            }
+        } else if (code == 1 && integers == 1 && !name && !value) {
+            if (!setName())
+                return false;
+            name = true;
+        } else {
+            unexpected = true;
+        }
+        if (code == 90) {
+            if (integers < (std::numeric_limits<std::uint8_t>::max)())
+                ++integers;
+            else
+                unexpected = true;
+        }
+        const bool valueValid = object.m_valueDependencyValueCode == 40
+            ? object.m_valueDependencyValueKind == AssocValueKind::Real
+                && std::isfinite(object.m_valueDependencyValueReal)
+            : object.m_valueDependencyValueCode == 90
+                && object.m_valueDependencyValueKind == AssocValueKind::Int32;
+        object.m_valueDependencyFieldsParsed = !unexpected && integers >= 1 && name
+            && value && object.m_valueDependencyClassVersion == 0 && valueValid;
+        object.m_dependencyWireComplete = object.m_dependencyFieldsParsed
+            && object.m_valueDependencyFieldsParsed;
+        return true;
+    }
+};
+
+struct DxfAssocDependency {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    std::uint8_t& booleans;
+    std::uint8_t& handles;
+    bool& name;
+    bool& body;
+    bool& unexpected;
+
+    void begin() const {
+        integers = booleans = handles = 0;
+        name = body = unexpected = false;
+        object.m_dependencyFieldsParsed = object.m_dependencyWireComplete = false;
+        object.m_dependencyName.clear();
+        object.m_dependencyNamePresent = false;
+    }
+
+    bool referencesComplete() const {
+        return booleans == 5 && handles == 3 && name == object.m_dependencyNamePresent;
+    }
+
+    void integer(std::int32_t value) const {
+        switch (integers) {
+        case 0:
+            if (value < 0 || value > 3)
+                unexpected = true;
+            else
+                object.m_classVersion = static_cast<std::uint16_t>(value);
+            break;
+        case 1: object.m_status = value; break;
+        case 2:
+            if (booleans != 4)
+                unexpected = true;
+            object.m_dependencyOrder = value;
+            break;
+        case 3:
+            if (!referencesComplete() || !body)
+                unexpected = true;
+            object.m_dependencyBodyId = value;
+            break;
+        default:
+            unexpected = true;
+            return;
+        }
+        ++integers;
+    }
+
+    void boolean(bool value) const {
+        if (booleans < 4 && integers == 2) {
+            bool* flags[] = {&object.m_dependencyIsRead, &object.m_dependencyIsWrite,
+                &object.m_dependencyIsAttachedToObject, &object.m_dependencyIsDelegatingToOwningAction};
+            *flags[booleans] = value;
+        } else if (booleans == 4 && integers == 3 && handles == 1) {
+            object.m_dependencyNamePresent = value;
+        } else {
+            unexpected = true;
+        }
+        if (booleans < 5)
+            ++booleans;
+    }
+
+    void reference(std::uint32_t handle) const {
+        if (integers != 3) {
+            unexpected = true;
+        } else if (handles == 0 && booleans == 4) {
+            object.m_dependencyHandle = handle;
+        } else if (booleans == 5 && (handles == 1 || handles == 2)
+                   && (!object.m_dependencyNamePresent || name)) {
+            if (handles == 1)
+                object.m_readDependencyHandle = handle;
+            else
+                object.m_dependencyNodeHandle = object.m_writeDependencyHandle = handle;
+        } else {
+            unexpected = true;
+        }
+        if (!unexpected)
+            ++handles;
+    }
+
+    template<class SetName>
+    bool read(int code, dxfReader& reader, SetName setName) const {
+        if (code == 90) {
+            integer(reader.getInt32());
+        } else if (code == 290) {
+            boolean(reader.getBool());
+        } else if (code == 330 || code == 360) {
+            if (!reader.isValidHandleString())
+                return false;
+            if (code == 330) {
+                reference(reader.getHandleString());
+            } else if (integers == 3 && referencesComplete() && !body) {
+                object.m_dependencyBodyHandle = reader.getHandleString();
+                body = true;
+            } else {
+                unexpected = true;
+            }
+        } else if (code == 1 && integers == 3 && booleans == 5 && handles == 1
+                   && object.m_dependencyNamePresent && !name) {
+            if (!setName())
+                return false;
+            name = true;
+        } else {
+            unexpected = true;
+            if (code != 1)
+                object.m_dependencyWireComplete = false;
+        }
+        object.m_dependencyFieldsParsed = !unexpected && integers == 4 && body
+            && referencesComplete() && (name || object.m_dependencyName.empty());
+        if (object.m_recordName == "ACDBASSOCDEPENDENCY")
+            object.m_dependencyWireComplete = object.m_dependencyFieldsParsed;
+        return true;
+    }
+};
+
+struct DxfAssocGeometry {
+    DRW_AssociativeObject& object;
+    bool& version;
+    bool& enabled;
+    bool& subentity;
+    std::uint8_t& tail;
+    bool& unexpected;
+    bool& compound;
+
+    bool edge() const {
+        return object.m_geomPersistentSubentityClassName == "AcDbAssocEdgePersSubentId";
+    }
+
+    bool invalid() const {
+        unexpected = true;
+        object.m_geomDependencyFieldsParsed = false;
+        object.m_dependencyWireComplete = false;
+        return true;
+    }
+
+    bool read(bool geometry, int code, dxfReader& reader) const {
+        if (geometry) {
+            if (code == 90) {
+                object.m_geomClassVersion = reader.getInt32();
+                version = true;
+            } else {
+                object.m_geomEnabled = reader.getBool();
+                enabled = true;
+            }
+        } else if (code == 1) {
+            if (subentity)
+                return invalid();
+            object.m_geomPersistentSubentityClassName = reader.getUtf8String();
+            subentity = true;
+        } else if (code == 90) {
+            const auto value = reader.getInt32();
+            if (!edge() || tail >= 3 || (tail == 0 && !assocDxfVersion(value)))
+                return invalid();
+            std::int32_t* fields[] = {&object.m_geomPersistentSubentityClassVersion,
+                &object.m_geomPersistentSubentityIndex1, &object.m_geomPersistentSubentityIndex2};
+            *fields[tail++] = value;
+        } else {
+            if (!subentity || tail != (edge() ? 3 : 0) || compound)
+                return invalid();
+            object.m_geomDependentOnCompoundObject = reader.getBool();
+            compound = true;
+        }
+        const bool complete = !unexpected && tail == (edge() ? 3 : 0);
+        object.m_geomDependencyFieldsParsed = version && enabled && subentity && compound && complete;
+        object.m_geomPersistentSubentityFieldsParsed = edge() && complete;
+        if (object.m_geomDependencyFieldsParsed)
+            object.m_dependencyWireComplete = object.m_dependencyFieldsParsed;
+        return true;
+    }
+};
+
+} // namespace
+
 bool DRW_AssociativeObject::parseCode(
     int code, const std::unique_ptr<dxfReader>& reader) {
-    const auto updateGeomFieldStatus = [this]() {
-        const bool edgeSubentity =
-            m_geomPersistentSubentityClassName
-                == "AcDbAssocEdgePersSubentId";
-        const bool subentityTailComplete = edgeSubentity
-            ? m_dxfGeomSubentityTailCount == 3u
-            : m_dxfGeomSubentityTailCount == 0u;
-        m_geomDependencyFieldsParsed = m_dxfGeomClassVersionPresent
-            && m_dxfGeomEnabledPresent
-            && m_dxfGeomSubentityClassNamePresent
-            && m_dxfGeomDependentOnCompoundObjectPresent
-            && subentityTailComplete
-            && !m_dxfGeomSubentityUnexpectedField;
-        m_geomPersistentSubentityFieldsParsed = edgeSubentity
-            && subentityTailComplete
-            && !m_dxfGeomSubentityUnexpectedField;
-        if (m_geomDependencyFieldsParsed)
-            m_dependencyWireComplete = m_dependencyFieldsParsed;
-    };
-    const auto updateAssociativeActionPrefixStatus = [this]() {
-        m_actionPrefixParsed =
-            m_dxfAssociativeActionIntIndex == 5u
-            && m_dxfAssociativeActionOwnerSeen
-            && m_dxfAssociativeActionBodySeen
-            && !m_dxfAssociativeActionUnexpectedField
-            && m_dxfAssociativeActionDependencyCount == 0
-            && m_dependencies.empty();
-    };
-    const auto updateAssociativeNetworkStatus = [this,
-            &updateAssociativeActionPrefixStatus]() {
-        updateAssociativeActionPrefixStatus();
-        const bool networkCountsComplete =
-            m_dxfAssociativeNetworkIntIndex == 4u
-            && !m_dxfAssociativeNetworkUnexpectedField
-            && m_dxfAssociativeNetworkActionCount >= 0
-            && m_dxfAssociativeNetworkOwnedActionCount >= 0
-            && m_actions.size() == static_cast<std::size_t>(
-                m_dxfAssociativeNetworkActionCount)
-            && m_ownedActions.size() == static_cast<std::size_t>(
-                m_dxfAssociativeNetworkOwnedActionCount);
-        m_networkFieldsParsed = m_actionPrefixParsed && networkCountsComplete;
-    };
-    const auto updateAssociativeDependencyStatus = [this]() {
-        const bool nameStateComplete = m_dependencyNamePresent
-            ? m_dxfAssociativeDependencyNameSeen
-            : !m_dxfAssociativeDependencyNameSeen
-                && m_dependencyName.empty();
-        m_dependencyFieldsParsed =
-            !m_dxfAssociativeDependencyUnexpectedField
-            && m_dxfAssociativeDependencyIntIndex == 4u
-            && m_dxfAssociativeDependencyBoolIndex == 5u
-            && m_dxfAssociativeDependencyHandleIndex == 3u
-            && m_dxfAssociativeDependencyBodyHandleSeen
-            && nameStateComplete;
-        if (m_recordName == "ACDBASSOCDEPENDENCY")
-            m_dependencyWireComplete = m_dependencyFieldsParsed;
-    };
-    const auto updateAssociativeValueDependencyStatus = [this]() {
-        const bool valueValid =
-            m_valueDependencyValueCode == 40
-                ? m_valueDependencyValueKind == EvalVariantKind::Real
-                    && std::isfinite(m_valueDependencyValueReal)
-                : m_valueDependencyValueCode == 90
-                    && m_valueDependencyValueKind == EvalVariantKind::Int32;
-        m_valueDependencyFieldsParsed =
-            !m_dxfAssociativeValueDependencyUnexpectedField
-            && m_dxfAssociativeValueDependencyIntIndex >= 1u
-            && m_dxfAssociativeValueDependencyNameSeen
-            && m_dxfAssociativeValueDependencyValueSeen
-            && m_valueDependencyClassVersion == 0
-            && valueValid;
-        m_dependencyWireComplete = m_dependencyFieldsParsed
-            && m_valueDependencyFieldsParsed;
-    };
+    if ((m_recordName == "ACDBASSOCDIMDEPENDENCYBODY" || m_recordName == "ASSOCDIMDEPENDENCYBODY")
+        && (code == 100 || m_dxfAssociativeDimDependencyBodyStage != 0))
+        return readDimDependencyBody(*this, m_dxfAssociativeDimDependencyBodyStage,
+                                     m_dxfAssociativeDimDependencyBodyUnexpectedField, code, *reader);
+
+    const DxfAssocAction action{*this, m_dxfAssociativeActionIntIndex, m_dxfAssociativeActionOwnerSeen,
+        m_dxfAssociativeActionBodySeen, m_dxfAssociativeActionUnexpectedField,
+        m_dxfAssociativeActionDependencyCount};
+    const DxfAssocNetwork network{*this, m_dxfAssociativeNetworkIntIndex,
+        m_dxfAssociativeNetworkActionCount, m_dxfAssociativeNetworkOwnedActionCount,
+        m_dxfAssociativeNetworkUnexpectedField};
+    const DxfAssocVariable variable{*this, m_dxfAssociativeVariableStringIndex,
+        m_dxfAssociativeVariableClassVersionSeen, m_dxfAssociativeVariableDiscriminatorSeen,
+        m_dxfAssociativeVariableBoolIndex, m_dxfAssociativeVariableUnexpectedField};
+    const DxfAssocDependency dependency{*this, m_dxfAssociativeDependencyIntIndex,
+        m_dxfAssociativeDependencyBoolIndex, m_dxfAssociativeDependencyHandleIndex,
+        m_dxfAssociativeDependencyNameSeen, m_dxfAssociativeDependencyBodyHandleSeen,
+        m_dxfAssociativeDependencyUnexpectedField};
+    const DxfAssocValueDependency valueDependency{*this, m_dxfAssociativeValueDependencyIntIndex,
+        m_dxfAssociativeValueDependencyNameSeen, m_dxfAssociativeValueDependencyValueSeen,
+        m_dxfAssociativeValueDependencyUnexpectedField};
     if (code == 100) {
-        const std::string_view subclass = reader->getStringView();
-        const bool dimensionDependencyBody =
-            m_recordName == "ACDBASSOCDIMDEPENDENCYBODY"
-            || m_recordName == "ASSOCDIMDEPENDENCYBODY";
-        if (dimensionDependencyBody) {
-            if (m_dxfAssociativeDimDependencyBodyStage == 0u
-                && subclass == "AcDbAssocDependencyBody") {
-                m_dependencyBodyVersion = 0u;
-                m_dimBaseVersion = 0u;
-                m_classVersion = 0u;
-                name.clear();
-                m_dimensionDependencyBodyParsed = false;
-                m_dxfAssociativeDimDependencyBodyStage = 1u;
-            } else if (m_dxfAssociativeDimDependencyBodyStage == 2u
-                       && subclass
-                           == "AcDbImpAssocDimDependencyBodyBase") {
-                m_dxfAssociativeDimDependencyBodyStage = 3u;
-            } else if (m_dxfAssociativeDimDependencyBodyStage == 5u
-                       && subclass == "AcDbAssocDimDependencyBody") {
-                m_dxfAssociativeDimDependencyBodyStage = 6u;
-            } else {
-                m_dxfAssociativeDimDependencyBodyUnexpectedField = true;
-                m_dimensionDependencyBodyParsed = false;
-            }
-            return true;
-        }
-        m_dxfAssociativeActionSubclass = false;
-        m_dxfAssociativeNetworkSubclass = false;
-        m_dxfAssociativeVariableSubclass = false;
-        m_dxfAssociativeDependencySubclass = false;
-        m_dxfAssociativeValueDependencySubclass = false;
+        const auto subclass = reader->getStringView();
+        m_dxfAssociativeActionSubclass = subclass == "AcDbAssocAction";
+        m_dxfAssociativeNetworkSubclass = subclass == "AcDbAssocNetwork";
+        m_dxfAssociativeVariableSubclass = subclass == "AcDbAssocVariable";
+        m_dxfAssociativeDependencySubclass = subclass == "AcDbAssocDependency";
+        m_dxfAssociativeValueDependencySubclass = subclass == "AcDbAssocValueDependency";
         m_dxfAssociativeConstraintGroupSubclass = false;
+        m_dxfPersistentSubentityBody = subclass == "AcDbPersSubentManager";
         m_dxfAssociativeGeomSubclass = 0;
-        m_dxfPersistentSubentityBody = false;
-        if (subclass == "AcDbAssocAction") {
-            m_dxfAssociativeActionSubclass = true;
-            m_dxfAssociativeActionIntIndex = 0;
-            m_dxfAssociativeActionOwnerSeen = false;
-            m_dxfAssociativeActionBodySeen = false;
-            m_dxfAssociativeActionUnexpectedField = false;
-            m_dxfAssociativeActionDependencyCount = -1;
-            m_dependencies.clear();
-                m_actionPrefixParsed = false;
-                m_networkFieldsParsed = false;
-            return true;
-        }
-        if (subclass == "AcDbAssocNetwork") {
-            m_dxfAssociativeNetworkSubclass = true;
-            m_dxfAssociativeNetworkIntIndex = 0;
-            m_dxfAssociativeNetworkActionCount = -1;
-            m_dxfAssociativeNetworkOwnedActionCount = -1;
-            m_dxfAssociativeNetworkUnexpectedField = false;
-            m_actions.clear();
-            m_ownedActions.clear();
-            m_networkFieldsParsed = false;
-            return true;
-        }
-        if (subclass == "AcDbAssocVariable") {
-            m_dxfAssociativeVariableSubclass = true;
-            m_dxfAssociativeVariableStringIndex = 0;
-            m_dxfAssociativeVariableClassVersionSeen = false;
-            m_dxfAssociativeVariableDiscriminatorSeen = false;
-            m_dxfAssociativeVariableBoolIndex = 0;
-            m_dxfAssociativeVariableUnexpectedField = false;
-            m_associativeVariableFieldsParsed = false;
-            m_variableValueParsed = false;
-            m_variableValueKind = EvalVariantKind::Missing;
-            m_variableValueCode = 0;
-            return true;
-        }
-        if (subclass == "AcDbAssoc2dConstraintGroup") {
+        if (m_dxfAssociativeActionSubclass)
+            action.begin();
+        else if (m_dxfAssociativeNetworkSubclass)
+            network.begin();
+        else if (m_dxfAssociativeVariableSubclass)
+            variable.begin();
+        else if (m_dxfAssociativeDependencySubclass)
+            dependency.begin();
+        else if (m_dxfAssociativeValueDependencySubclass)
+            valueDependency.begin();
+        else if (subclass == "AcDbAssoc2dConstraintGroup")
             startDxfConstraintGroup(false);
-            return true;
-        }
-        if (subclass == "AcDbAssocDependency") {
-            m_dxfAssociativeDependencySubclass = true;
-            m_dxfAssociativeDependencyIntIndex = 0u;
-            m_dxfAssociativeDependencyBoolIndex = 0u;
-            m_dxfAssociativeDependencyHandleIndex = 0u;
-            m_dxfAssociativeDependencyNameSeen = false;
-            m_dxfAssociativeDependencyBodyHandleSeen = false;
-            m_dxfAssociativeDependencyUnexpectedField = false;
-            m_dependencyFieldsParsed = false;
-            m_dependencyWireComplete = false;
-            m_dependencyName.clear();
-            m_dependencyNamePresent = false;
-            return true;
-        }
-        if (subclass == "AcDbAssocValueDependency") {
-            m_dxfAssociativeValueDependencySubclass = true;
-            m_dxfAssociativeValueDependencyIntIndex = 0u;
-            m_dxfAssociativeValueDependencyNameSeen = false;
-            m_dxfAssociativeValueDependencyValueSeen = false;
-            m_dxfAssociativeValueDependencyUnexpectedField = false;
-            m_valueDependencyFieldsParsed = false;
-            m_dependencyWireComplete = false;
-            m_valueDependencyClassVersion = 0;
-            m_valueDependencyName.clear();
-            m_valueDependencyValueCode = 0;
-            m_valueDependencyValueKind = EvalVariantKind::Missing;
-            m_valueDependencyValueReal = 0.0;
-            m_valueDependencyValueInt32 = 0;
-            return true;
-        }
-        if (subclass == "AcDbAssocGeomDependency") {
+        else if (subclass == "AcDbAssocGeomDependency")
             m_dxfAssociativeGeomSubclass = 1;
-            m_dxfPersistentSubentityBody = false;
-            return true;
-        }
-        if (subclass == "AcDbAssocPersSubentId") {
+        else if (subclass == "AcDbAssocPersSubentId") {
             m_dxfAssociativeGeomSubclass = 2;
-            m_dxfPersistentSubentityBody = false;
-            m_dxfGeomSubentityTailCount = 0u;
+            m_dxfGeomSubentityTailCount = 0;
             m_dxfGeomSubentityUnexpectedField = false;
             m_geomPersistentSubentityFieldsParsed = false;
             m_geomPersistentSubentityClassVersion = 0;
-            m_geomPersistentSubentityIndex1 = 0;
-            m_geomPersistentSubentityIndex2 = 0;
-            return true;
-        }
-        if (subclass == "AcDbPersSubentManager") {
-            m_dxfPersistentSubentityBody = true;
-            return true;
+            m_geomPersistentSubentityIndex1 = m_geomPersistentSubentityIndex2 = 0;
         }
         return true;
     }
-    if ((m_recordName == "ACDBASSOCDIMDEPENDENCYBODY"
-         || m_recordName == "ASSOCDIMDEPENDENCYBODY")
-        && m_dxfAssociativeDimDependencyBodyStage != 0u) {
-        if (m_dxfAssociativeDimDependencyBodyUnexpectedField)
-            return true;
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0
-                || value > std::numeric_limits<std::uint16_t>::max()) {
-                m_dxfAssociativeDimDependencyBodyUnexpectedField = true;
-                m_dimensionDependencyBodyParsed = false;
-                return true;
-            }
-            switch (m_dxfAssociativeDimDependencyBodyStage) {
-            case 1u:
-                m_dependencyBodyVersion = static_cast<std::uint16_t>(value);
-                m_dxfAssociativeDimDependencyBodyStage = 2u;
-                break;
-            case 3u:
-                m_dimBaseVersion = static_cast<std::uint16_t>(value);
-                m_dxfAssociativeDimDependencyBodyStage = 4u;
-                break;
-            case 6u:
-                m_classVersion = static_cast<std::uint16_t>(value);
-                m_dxfAssociativeDimDependencyBodyStage = 7u;
-                m_dimensionDependencyBodyParsed = true;
-                break;
-            default:
-                m_dxfAssociativeDimDependencyBodyUnexpectedField = true;
-                m_dimensionDependencyBodyParsed = false;
-                break;
-            }
-            return true;
-        }
-        if (code == 1
-            && m_dxfAssociativeDimDependencyBodyStage == 4u) {
-            name = reader->getUtf8String();
-            m_dxfAssociativeDimDependencyBodyStage = 5u;
-            return true;
-        }
-        m_dxfAssociativeDimDependencyBodyUnexpectedField = true;
-        m_dimensionDependencyBodyParsed = false;
-        return true;
-    }
-    // The AcDbAssoc2dConstraintGroup DXF body follows AcDbAssocAction without
-    // an additional subclass marker in the emitted form. Switch parsers at
-    // the first group-body code once the shared action prefix is complete.
-    if (!m_dxfAssociativeConstraintGroupSubclass
-        && m_dxfAssociativeActionSubclass
-        && m_recordName == "ACDBASSOC2DCONSTRAINTGROUP"
-        && m_dxfAssociativeActionIntIndex == 5u && code == 90) {
+
+    // The emitted constraint group can follow AcDbAssocAction directly.
+    // Its first group 90 arrives after the five action integers.
+    if (!m_dxfAssociativeConstraintGroupSubclass && m_dxfAssociativeActionSubclass
+        && m_recordName == "ACDBASSOC2DCONSTRAINTGROUP" && action.integers == 5 && code == 90) {
         m_dxfAssociativeActionSubclass = false;
-        startDxfConstraintGroup(m_dxfAssociativeActionUnexpectedField
-            || !m_dxfAssociativeActionOwnerSeen
-            || !m_dxfAssociativeActionBodySeen
-            || m_dxfAssociativeActionDependencyCount != 0
-            || !m_dependencies.empty());
+        startDxfConstraintGroup(!action.complete());
         if (m_dxfConstraintGroupUnexpectedField) {
             m_dxfConstraintGroupStage = 0xFFu;
             return true;
@@ -1122,487 +1395,53 @@ bool DRW_AssociativeObject::parseCode(
     if (m_dxfAssociativeConstraintGroupSubclass)
         return parseDxfConstraintGroup(code, reader);
     if (m_dxfAssociativeActionSubclass) {
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            switch (m_dxfAssociativeActionIntIndex) {
-            case 0:
-                if (value >= 0
-                    && value <= std::numeric_limits<std::uint16_t>::max())
-                    m_classVersion = static_cast<std::uint16_t>(value);
-                break;
-            case 1:
-                m_geometryStatus = value;
-                break;
-            case 2:
-                m_actionIndex = value;
-                break;
-            case 3:
-                m_maxDependencyIndex = value;
-                break;
-            case 4:
-                m_dxfAssociativeActionDependencyCount =
-                    isValidAssocCount(value)
-                        ? value : -2;
-                break;
-            default:
-                m_dxfAssociativeActionUnexpectedField = true;
-                return true;
-            }
-            ++m_dxfAssociativeActionIntIndex;
-            updateAssociativeActionPrefixStatus();
-            return true;
-        }
-        if (code == 330 || code == 360) {
-            if (!reader->isValidHandleString())
-                return false;
-            const std::uint32_t reference = reader->getHandleString();
-            if (code == 330 && !m_dxfAssociativeActionOwnerSeen) {
-                m_owningNetworkHandle = reference;
-                m_dxfAssociativeActionOwnerSeen = true;
-            } else if (code == 360 && !m_dxfAssociativeActionBodySeen) {
-                m_actionBodyHandle = reference;
-                m_dxfAssociativeActionBodySeen = true;
-            } else if (m_dxfAssociativeActionDependencyCount >= 0
-                && m_dependencies.size()
-                    < static_cast<std::size_t>(
-                        m_dxfAssociativeActionDependencyCount)) {
-                m_dependencies.push_back({code == 360, reference});
-            } else {
-                m_dxfAssociativeActionUnexpectedField = true;
-            }
-            updateAssociativeActionPrefixStatus();
-            return true;
-        }
-        m_dxfAssociativeActionUnexpectedField = true;
-        updateAssociativeActionPrefixStatus();
+        if (code == 90 || code == 330 || code == 360)
+            return action.read(code, *reader);
+        action.unexpected = true;
+        m_actionPrefixParsed = false;
     }
     if (m_dxfAssociativeNetworkSubclass) {
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            switch (m_dxfAssociativeNetworkIntIndex) {
-            case 0:
-                m_networkVersion = value;
-                break;
-            case 1:
-                m_networkActionIndex = value;
-                break;
-            case 2:
-                m_dxfAssociativeNetworkActionCount =
-                    isValidAssocCount(value)
-                        ? value : -2;
-                break;
-            case 3:
-                m_dxfAssociativeNetworkOwnedActionCount =
-                    isValidAssocCount(value)
-                        && m_dxfAssociativeNetworkActionCount >= 0
-                        && m_actions.size() == static_cast<std::size_t>(
-                            m_dxfAssociativeNetworkActionCount)
-                        ? value : -2;
-                break;
-            default:
-                m_dxfAssociativeNetworkUnexpectedField = true;
-                m_networkFieldsParsed = false;
-                return true;
-            }
-            ++m_dxfAssociativeNetworkIntIndex;
-            updateAssociativeNetworkStatus();
-            return true;
-        }
-        if (code == 330 || code == 360) {
-            if (!reader->isValidHandleString())
-                return false;
-            const std::uint32_t reference = reader->getHandleString();
-            if (m_dxfAssociativeNetworkActionCount >= 0
-                && m_actions.size() < static_cast<std::size_t>(
-                    m_dxfAssociativeNetworkActionCount)) {
-                m_actions.push_back({code == 360, reference});
-            } else if (m_dxfAssociativeNetworkOwnedActionCount >= 0
-                && m_ownedActions.size() < static_cast<std::size_t>(
-                    m_dxfAssociativeNetworkOwnedActionCount)) {
-                m_ownedActions.push_back(reference);
-            } else {
-                m_dxfAssociativeNetworkUnexpectedField = true;
-                m_networkFieldsParsed = false;
-            }
-            updateAssociativeNetworkStatus();
-            return true;
-        }
-        m_dxfAssociativeNetworkUnexpectedField = true;
+        if (code == 90 || code == 330 || code == 360)
+            return network.read(code, *reader, action);
+        network.unexpected = true;
         m_networkFieldsParsed = false;
     }
     if (m_dxfAssociativeVariableSubclass) {
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            if (!m_dxfAssociativeVariableClassVersionSeen) {
-                m_variableClassVersion = value;
-                m_dxfAssociativeVariableClassVersionSeen = true;
-            } else if (m_dxfAssociativeVariableDiscriminatorSeen
-                && m_variableValueCode == 90 && !m_variableValueParsed) {
-                m_variableValueInt32 = value;
-                m_variableValueKind = EvalVariantKind::Int32;
-                m_variableValueParsed = true;
-            } else {
-                m_dxfAssociativeVariableUnexpectedField = true;
-            }
-        } else if (code == 70) {
-            if (m_dxfAssociativeVariableDiscriminatorSeen)
-                m_dxfAssociativeVariableUnexpectedField = true;
-            m_variableValueCode = reader->getInt32();
-            m_dxfAssociativeVariableDiscriminatorSeen = true;
-            if (m_variableValueCode != 40 && m_variableValueCode != 90)
-                m_variableValueKind = EvalVariantKind::Unsupported;
-        } else if (code == 40) {
-            const double value = reader->getDouble();
-            if (m_dxfAssociativeVariableDiscriminatorSeen
-                && m_variableValueCode == 40 && !m_variableValueParsed) {
-                m_variableValueReal = value;
-                m_variableValueKind = EvalVariantKind::Real;
-                m_variableValueParsed = std::isfinite(value);
-            } else {
-                m_dxfAssociativeVariableUnexpectedField = true;
-            }
-        } else if (code == 290) {
-            const bool value = reader->getBool();
-            if (m_dxfAssociativeVariableBoolIndex == 0u)
-                m_variableHasT78 = value;
-            else if (m_dxfAssociativeVariableBoolIndex == 1u)
-                m_variableB290 = value;
-            else
-                m_dxfAssociativeVariableUnexpectedField = true;
-            if (m_dxfAssociativeVariableBoolIndex < 2u)
-                ++m_dxfAssociativeVariableBoolIndex;
-        } else if (code == 1) {
-            std::string value = reader->getUtf8String();
-            switch (m_dxfAssociativeVariableStringIndex) {
-            case 0:
-                if (!replaceDxfRetainedStringField(reader,
-                        m_dxfVariableNameBytes, m_variableName,
-                        std::move(value)))
-                    return false;
-                break;
-            case 1:
-                if (!replaceDxfRetainedStringField(reader,
-                        m_dxfVariableExpressionBytes, m_variableExpression,
-                        std::move(value)))
-                    return false;
-                break;
-            case 2:
-                if (!replaceDxfRetainedStringField(reader,
-                        m_dxfVariableEvaluatorBytes, m_variableEvaluator,
-                        std::move(value)))
-                    return false;
-                break;
-            case 3:
-                if (!replaceDxfRetainedStringField(reader,
-                        m_dxfVariableDescriptionBytes, m_variableDescription,
-                        std::move(value)))
-                    return false;
-                break;
-            case 4:
-                if (!replaceDxfRetainedStringField(reader,
-                        m_dxfVariableT78Bytes, m_variableT78,
-                        std::move(value)))
-                    return false;
-                break;
-            default:
-                m_dxfAssociativeVariableUnexpectedField = true;
-                m_associativeVariableFieldsParsed = false;
-                return true;
-            }
-            ++m_dxfAssociativeVariableStringIndex;
-        } else {
-            m_dxfAssociativeVariableUnexpectedField = true;
-        }
-        m_associativeVariableFieldsParsed =
-            !m_dxfAssociativeVariableUnexpectedField
-            && m_dxfAssociativeVariableClassVersionSeen
-            && m_dxfAssociativeVariableStringIndex == 5u
-            && m_dxfAssociativeVariableDiscriminatorSeen
-            && m_variableValueParsed
-            && m_dxfAssociativeVariableBoolIndex == 2u;
-        return true;
+        const auto setText = [&](std::uint8_t index, UTF8STRING text) {
+            struct Field { std::size_t& bytes; UTF8STRING& value; };
+            const Field fields[] = {{m_dxfVariableNameBytes, m_variableName},
+                {m_dxfVariableExpressionBytes, m_variableExpression},
+                {m_dxfVariableEvaluatorBytes, m_variableEvaluator},
+                {m_dxfVariableDescriptionBytes, m_variableDescription},
+                {m_dxfVariableT78Bytes, m_variableT78}};
+            return replaceDxfRetainedStringField(reader, fields[index].bytes,
+                                                 fields[index].value, std::move(text));
+        };
+        return variable.read(code, *reader, setText);
     }
-    if (m_dxfAssociativeValueDependencySubclass) {
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            if (m_dxfAssociativeValueDependencyIntIndex == 0u
-                && !m_dxfAssociativeValueDependencyNameSeen) {
-                m_valueDependencyClassVersion = value;
-            } else if (m_dxfAssociativeValueDependencyNameSeen
-                && !m_dxfAssociativeValueDependencyValueSeen) {
-                m_valueDependencyValueCode = 90;
-                m_valueDependencyValueKind = EvalVariantKind::Int32;
-                m_valueDependencyValueInt32 = value;
-                m_dxfAssociativeValueDependencyValueSeen = true;
-            } else {
-                m_dxfAssociativeValueDependencyUnexpectedField = true;
-            }
-            if (m_dxfAssociativeValueDependencyIntIndex
-                < std::numeric_limits<std::uint8_t>::max())
-                ++m_dxfAssociativeValueDependencyIntIndex;
-            else
-                m_dxfAssociativeValueDependencyUnexpectedField = true;
-            updateAssociativeValueDependencyStatus();
-            return true;
-        }
-        if (code == 40) {
-            const double value = reader->getDouble();
-            if (m_dxfAssociativeValueDependencyNameSeen
-                && !m_dxfAssociativeValueDependencyValueSeen) {
-                m_valueDependencyValueCode = 40;
-                m_valueDependencyValueKind = EvalVariantKind::Real;
-                m_valueDependencyValueReal = value;
-                m_dxfAssociativeValueDependencyValueSeen = true;
-            } else {
-                m_dxfAssociativeValueDependencyUnexpectedField = true;
-            }
-            updateAssociativeValueDependencyStatus();
-            return true;
-        }
-        if (code == 1) {
-            if (m_dxfAssociativeValueDependencyIntIndex != 1u
-                || m_dxfAssociativeValueDependencyNameSeen
-                || m_dxfAssociativeValueDependencyValueSeen) {
-                m_dxfAssociativeValueDependencyUnexpectedField = true;
-            } else {
-                std::string value = reader->getUtf8String();
-                if (!replaceDxfRetainedStringField(
-                        reader, m_dxfValueDependencyNameBytes,
-                        m_valueDependencyName, std::move(value)))
-                    return false;
-                m_dxfAssociativeValueDependencyNameSeen = true;
-            }
-            updateAssociativeValueDependencyStatus();
-            return true;
-        }
-        m_dxfAssociativeValueDependencyUnexpectedField = true;
-        m_valueDependencyFieldsParsed = false;
-        m_dependencyWireComplete = false;
-        return true;
-    }
+    if (m_dxfAssociativeValueDependencySubclass)
+        return valueDependency.read(code, *reader, [&]() {
+            return replaceDxfRetainedStringField(reader, m_dxfValueDependencyNameBytes,
+                                                 m_valueDependencyName, reader->getUtf8String());
+        });
     if (m_dxfAssociativeDependencySubclass) {
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            switch (m_dxfAssociativeDependencyIntIndex) {
-            case 0:
-                if (value < 0 || value > 3) {
-                    m_dxfAssociativeDependencyUnexpectedField = true;
-                } else {
-                    m_classVersion = static_cast<std::uint16_t>(value);
-                }
-                break;
-            case 1:
-                m_status = value;
-                break;
-            case 2:
-                if (m_dxfAssociativeDependencyBoolIndex != 4u)
-                    m_dxfAssociativeDependencyUnexpectedField = true;
-                m_dependencyOrder = value;
-                break;
-            case 3:
-                if (m_dxfAssociativeDependencyBoolIndex != 5u
-                    || m_dxfAssociativeDependencyHandleIndex != 3u
-                    || !m_dxfAssociativeDependencyBodyHandleSeen
-                    || (m_dependencyNamePresent
-                        != m_dxfAssociativeDependencyNameSeen)) {
-                    m_dxfAssociativeDependencyUnexpectedField = true;
-                }
-                m_dependencyBodyId = value;
-                break;
-            default:
-                m_dxfAssociativeDependencyUnexpectedField = true;
-                break;
-            }
-            if (m_dxfAssociativeDependencyIntIndex < 4u)
-                ++m_dxfAssociativeDependencyIntIndex;
-            else
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            updateAssociativeDependencyStatus();
-            return true;
-        }
-        if (code == 290) {
-            const bool value = reader->getBool();
-            if (m_dxfAssociativeDependencyBoolIndex < 4u
-                && m_dxfAssociativeDependencyIntIndex == 2u) {
-                switch (m_dxfAssociativeDependencyBoolIndex) {
-                case 0: m_dependencyIsRead = value; break;
-                case 1: m_dependencyIsWrite = value; break;
-                case 2: m_dependencyIsAttachedToObject = value; break;
-                case 3:
-                    m_dependencyIsDelegatingToOwningAction = value;
-                    break;
-                default: break;
-                }
-            } else if (m_dxfAssociativeDependencyBoolIndex == 4u
-                       && m_dxfAssociativeDependencyIntIndex == 3u
-                       && m_dxfAssociativeDependencyHandleIndex == 1u) {
-                m_dependencyNamePresent = value;
-            } else {
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            }
-            if (m_dxfAssociativeDependencyBoolIndex < 5u)
-                ++m_dxfAssociativeDependencyBoolIndex;
-            else
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            updateAssociativeDependencyStatus();
-            return true;
-        }
-        if (code == 330) {
-            if (!reader->isValidHandleString())
-                return false;
-            const std::uint32_t value = reader->getHandleString();
-            if (m_dxfAssociativeDependencyIntIndex != 3u) {
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            } else if (m_dxfAssociativeDependencyHandleIndex == 0u
-                       && m_dxfAssociativeDependencyBoolIndex == 4u) {
-                m_dependencyHandle = value;
-            } else if (m_dxfAssociativeDependencyBoolIndex == 5u
-                       && (m_dxfAssociativeDependencyHandleIndex == 1u
-                           || m_dxfAssociativeDependencyHandleIndex == 2u)
-                       && (!m_dependencyNamePresent
-                           || m_dxfAssociativeDependencyNameSeen)) {
-                if (m_dxfAssociativeDependencyHandleIndex == 1u)
-                    m_readDependencyHandle = value;
-                else {
-                    m_dependencyNodeHandle = value;
-                    m_writeDependencyHandle = value;
-                }
-            } else {
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            }
-            if (!m_dxfAssociativeDependencyUnexpectedField
-                && m_dxfAssociativeDependencyHandleIndex < 3u)
-                ++m_dxfAssociativeDependencyHandleIndex;
-            updateAssociativeDependencyStatus();
-            return true;
-        }
-        if (code == 360) {
-            if (!reader->isValidHandleString())
-                return false;
-            if (m_dxfAssociativeDependencyIntIndex != 3u
-                || m_dxfAssociativeDependencyBoolIndex != 5u
-                || m_dxfAssociativeDependencyHandleIndex != 3u
-                || m_dxfAssociativeDependencyBodyHandleSeen
-                || (m_dependencyNamePresent
-                    != m_dxfAssociativeDependencyNameSeen)) {
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            } else {
-                m_dependencyBodyHandle = reader->getHandleString();
-                m_dxfAssociativeDependencyBodyHandleSeen = true;
-            }
-            updateAssociativeDependencyStatus();
-            return true;
-        }
-        if (code == 1) {
-            if (m_dxfAssociativeDependencyIntIndex != 3u
-                || m_dxfAssociativeDependencyBoolIndex != 5u
-                || m_dxfAssociativeDependencyHandleIndex != 1u
-                || !m_dependencyNamePresent
-                || m_dxfAssociativeDependencyNameSeen) {
-                m_dxfAssociativeDependencyUnexpectedField = true;
-            } else {
-                std::string value = reader->getUtf8String();
-                if (!replaceDxfRetainedStringField(
-                        reader, m_dxfDependencyNameBytes,
-                        m_dependencyName, std::move(value)))
-                    return false;
-                m_dxfAssociativeDependencyNameSeen = true;
-            }
-            updateAssociativeDependencyStatus();
-            return true;
-        }
         if (code >= 1000 && code <= 1071)
             return DRW_TableEntry::parseCode(code, reader);
-        m_dxfAssociativeDependencyUnexpectedField = true;
-        m_dependencyFieldsParsed = false;
-        m_dependencyWireComplete = false;
-        return true;
+        return dependency.read(code, *reader, [&]() {
+            return replaceDxfRetainedStringField(reader, m_dxfDependencyNameBytes,
+                                                 m_dependencyName, reader->getUtf8String());
+        });
     }
-    if (m_dxfAssociativeGeomSubclass == 1) {
-        if (code == 90) {
-            m_geomClassVersion = reader->getInt32();
-            m_dxfGeomClassVersionPresent = true;
-            updateGeomFieldStatus();
-            return true;
-        }
-        if (code == 290) {
-            m_geomEnabled = reader->getBool();
-            m_dxfGeomEnabledPresent = true;
-            updateGeomFieldStatus();
-            return true;
-        }
-    } else if (m_dxfAssociativeGeomSubclass == 2) {
-        if (code == 1) {
-            if (m_dxfGeomSubentityClassNamePresent) {
-                m_dxfGeomSubentityUnexpectedField = true;
-                m_geomDependencyFieldsParsed = false;
-                m_dependencyWireComplete = false;
-                return true;
-            }
-            m_geomPersistentSubentityClassName = reader->getUtf8String();
-            m_dxfGeomSubentityClassNamePresent = true;
-            updateGeomFieldStatus();
-            return true;
-        }
-        if (code == 90) {
-            const std::int32_t value = reader->getInt32();
-            if (m_geomPersistentSubentityClassName
-                    != "AcDbAssocEdgePersSubentId"
-                || m_dxfGeomSubentityTailCount >= 3u
-                || (m_dxfGeomSubentityTailCount == 0u
-                    && (value < 0
-                        || value > std::numeric_limits<std::uint16_t>::max()))) {
-                m_dxfGeomSubentityUnexpectedField = true;
-                m_geomDependencyFieldsParsed = false;
-                m_dependencyWireComplete = false;
-                return true;
-            }
-            switch (m_dxfGeomSubentityTailCount) {
-            case 0u:
-                m_geomPersistentSubentityClassVersion = value;
-                break;
-            case 1u:
-                m_geomPersistentSubentityIndex1 = value;
-                break;
-            case 2u:
-                m_geomPersistentSubentityIndex2 = value;
-                break;
-            default:
-                m_dxfGeomSubentityUnexpectedField = true;
-                break;
-            }
-            if (m_dxfGeomSubentityTailCount < 3u)
-                ++m_dxfGeomSubentityTailCount;
-            updateGeomFieldStatus();
-            return true;
-        }
-        if (code == 290) {
-            if (!m_dxfGeomSubentityClassNamePresent
-                || (m_geomPersistentSubentityClassName
-                        == "AcDbAssocEdgePersSubentId"
-                    && m_dxfGeomSubentityTailCount != 3u)
-                || (m_geomPersistentSubentityClassName
-                        != "AcDbAssocEdgePersSubentId"
-                    && m_dxfGeomSubentityTailCount != 0u)
-                || m_dxfGeomDependentOnCompoundObjectPresent) {
-                m_dxfGeomSubentityUnexpectedField = true;
-                m_geomDependencyFieldsParsed = false;
-                m_dependencyWireComplete = false;
-                return true;
-            }
-            m_geomDependentOnCompoundObject = reader->getBool();
-            m_dxfGeomDependentOnCompoundObjectPresent = true;
-            updateGeomFieldStatus();
-            return true;
-        }
+    if ((m_dxfAssociativeGeomSubclass == 1 && (code == 90 || code == 290))
+        || (m_dxfAssociativeGeomSubclass == 2 && (code == 1 || code == 90 || code == 290))) {
+        const DxfAssocGeometry geometry{*this, m_dxfGeomClassVersionPresent, m_dxfGeomEnabledPresent,
+            m_dxfGeomSubentityClassNamePresent, m_dxfGeomSubentityTailCount,
+            m_dxfGeomSubentityUnexpectedField, m_dxfGeomDependentOnCompoundObjectPresent};
+        return geometry.read(m_dxfAssociativeGeomSubclass == 1, code, *reader);
     }
-    if (m_dxfPersistentSubentityBody) {
-        // No source-qualified class schema is available. Leave group 90 and
-        // group 330 values to the exact raw-DXF carrier rather than assigning
-        // them as a class version or overwriting the common owner handle.
-        return true;
-    }
-    return DRW_TableEntry::parseCode(code, reader);
+    // Keep the persistent subentity manager body raw. Its 330 is not the
+    // common owner and its 90 has no qualified class-version interpretation.
+    return m_dxfPersistentSubentityBody || DRW_TableEntry::parseCode(code, reader);
 }
 
 void DRW_AssociativeObject::startDxfConstraintGroup(bool unexpected) {
