@@ -763,86 +763,66 @@ bool dx_iface::finalizeDwgProxyEntityObjectIds() {
     return true;
 }
 
+namespace {
+struct DxfEntityDispatch {
+    dxfRW* writer;
+    DRW_Entity* source;
+    bool& written;
+
+    // A recognized case stops dispatch even when writing fails. Exact types
+    // reject mismatches through the raw-record error path without changing written.
+    template<class Entity>
+    bool exact(DRW::ETYPE type, bool (dxfRW::*write)(Entity*)) const {
+        if (auto* entity = exactEntityForDxfWrite<Entity>(source, type))
+            written = (writer->*write)(entity);
+        else
+            writer->writeRawDxfEntity(nullptr);
+        return true;
+    }
+
+    // Let each typed writer decide how to handle derived entities and null arguments.
+    template<class Entity>
+    bool typed(bool (dxfRW::*write)(Entity*)) const {
+        written = (writer->*write)(dynamic_cast<Entity*>(source));
+        return true;
+    }
+};
+
+DRW_Dimension* checkedDxfDimension(DRW_Entity* entity) noexcept {
+    const auto type = entity->eType;
+    switch (type) {
+    case DRW::DIMLINEAR: return exactDwgDimensionForDxfWrite<DRW_DimLinear>(entity, type);
+    case DRW::DIMALIGNED: return exactDwgDimensionForDxfWrite<DRW_DimAligned>(entity, type);
+    case DRW::DIMANGULAR: return exactDwgDimensionForDxfWrite<DRW_DimAngular>(entity, type);
+    case DRW::DIMANGULAR3P: return exactDwgDimensionForDxfWrite<DRW_DimAngular3p>(entity, type);
+    case DRW::DIMRADIAL:
+        if (typeid(*entity) == typeid(DRW_DimLargeRadial))
+            return dynamic_cast<DRW_DimLargeRadial*>(entity);
+        return exactDwgDimensionForDxfWrite<DRW_DimRadial>(entity, type);
+    case DRW::DIMDIAMETRIC: return exactDwgDimensionForDxfWrite<DRW_DimDiametric>(entity, type);
+    case DRW::DIMORDINATE: return exactDwgDimensionForDxfWrite<DRW_DimOrdinate>(entity, type);
+    case DRW::DIMARC: return exactEntityForDxfWrite<DRW_DimArc>(entity, type);
+    default: return nullptr;
+    }
+}
+} // namespace
+
 bool dx_iface::dispatchCoreDxfEntity(DRW_Entity* e, bool& written) {
+    const DxfEntityDispatch dispatch{dxfW, e, written};
     switch (e->eType) {
-    case DRW::POINT: {
-        auto* entity = exactEntityForDxfWrite<DRW_Point>(e, DRW::POINT);
-        if (entity) written = dxfW->writePoint(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::LINE: {
-        auto* entity = exactEntityForDxfWrite<DRW_Line>(e, DRW::LINE);
-        if (entity) written = dxfW->writeLine(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::THREEDLINE: {
-        auto* entity = exactEntityForDxfWrite<DRW_3DLine>(e, DRW::THREEDLINE);
-        if (entity) written = dxfW->write3DLine(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::RAY: {
-        auto* entity = exactEntityForDxfWrite<DRW_Ray>(e, DRW::RAY);
-        if (entity) written = dxfW->writeRay(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::XLINE: {
-        auto* entity = exactEntityForDxfWrite<DRW_Xline>(e, DRW::XLINE);
-        if (entity) written = dxfW->writeXline(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::CIRCLE: {
-        auto* entity = exactEntityForDxfWrite<DRW_Circle>(e, DRW::CIRCLE);
-        if (entity) written = dxfW->writeCircle(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::ARC: {
-        auto* entity = exactEntityForDxfWrite<DRW_Arc>(e, DRW::ARC);
-        if (entity) written = dxfW->writeArc(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::SOLID: {
-        auto* entity = exactEntityForDxfWrite<DRW_Solid>(e, DRW::SOLID);
-        if (entity) written = dxfW->writeSolid(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::DXF_TRACE: {
-        auto* entity = exactEntityForDxfWrite<DRW_Trace>(e, DRW::DXF_TRACE);
-        if (entity) written = dxfW->writeTrace(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::E3DFACE: {
-        auto* entity = exactEntityForDxfWrite<DRW_3Dface>(e, DRW::E3DFACE);
-        if (entity) written = dxfW->write3dface(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::ELLIPSE: {
-        auto* entity = exactEntityForDxfWrite<DRW_Ellipse>(e, DRW::ELLIPSE);
-        if (entity) written = dxfW->writeEllipse(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::LWPOLYLINE: {
-        auto* entity = exactEntityForDxfWrite<DRW_LWPolyline>(e, DRW::LWPOLYLINE);
-        if (entity) written = dxfW->writeLWPolyline(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
-    case DRW::POLYLINE: {
-        auto* entity = exactEntityForDxfWrite<DRW_Polyline>(e, DRW::POLYLINE);
-        if (entity) written = dxfW->writePolyline(entity);
-        else dxfW->writeRawDxfEntity(nullptr);
-        break;
-    }
+    case DRW::POINT: return dispatch.exact(DRW::POINT, &dxfRW::writePoint);
+    case DRW::LINE: return dispatch.exact(DRW::LINE, &dxfRW::writeLine);
+    case DRW::THREEDLINE: return dispatch.exact(DRW::THREEDLINE, &dxfRW::write3DLine);
+    case DRW::RAY: return dispatch.exact(DRW::RAY, &dxfRW::writeRay);
+    case DRW::XLINE: return dispatch.exact(DRW::XLINE, &dxfRW::writeXline);
+    case DRW::CIRCLE: return dispatch.exact(DRW::CIRCLE, &dxfRW::writeCircle);
+    case DRW::ARC: return dispatch.exact(DRW::ARC, &dxfRW::writeArc);
+    case DRW::SOLID: return dispatch.exact(DRW::SOLID, &dxfRW::writeSolid);
+    case DRW::DXF_TRACE: return dispatch.exact(DRW::DXF_TRACE, &dxfRW::writeTrace);
+    case DRW::E3DFACE: return dispatch.exact(DRW::E3DFACE, &dxfRW::write3dface);
+    case DRW::ELLIPSE: return dispatch.exact(DRW::ELLIPSE, &dxfRW::writeEllipse);
+    case DRW::LWPOLYLINE: return dispatch.exact(DRW::LWPOLYLINE, &dxfRW::writeLWPolyline);
+    case DRW::POLYLINE: return dispatch.exact(DRW::POLYLINE, &dxfRW::writePolyline);
     case DRW::MLINE: {
         const auto* source = exactEntityForDxfWrite<DRW_MLine>(e, DRW::MLINE);
         if (source == nullptr) {
@@ -878,40 +858,10 @@ bool dx_iface::dispatchCoreDxfEntity(DRW_Entity* e, bool& written) {
         written = dxfW->writeMLine(&output);
         break;
     }
-    case DRW::MESH:
-        if (auto* mesh = exactEntityForDxfWrite<DRW_Mesh>(e, DRW::MESH))
-            written = dxfW->writeMesh(mesh);
-        else
-            dxfW->writeRawDxfEntity(nullptr);
-        break;
-    case DRW::HELIX:
-        if (auto* helix = exactEntityForDxfWrite<DRW_Helix>(e, DRW::HELIX))
-            written = dxfW->writeHelix(helix);
-        else
-            dxfW->writeRawDxfEntity(nullptr);
-        break;
-    case DRW::SPLINE:
-        if (auto* spline = exactEntityForDxfWrite<DRW_Spline>(e, DRW::SPLINE))
-            written = dxfW->writeSpline(spline);
-        else
-            dxfW->writeRawDxfEntity(nullptr);
-        break;
-//    case RS2::EntitySplinePoints:
-//        writeSplinePoints(static_cast<DRW_Point*>(e));
-//        break;
-//    case RS2::EntityVertex:
-//        break;
-    case DRW::INSERT:
-        if (auto* insert = dynamic_cast<DRW_Insert*>(e)) {
-            if (typeid(*e) == typeid(DRW_Insert)
-                && e->eType == DRW::INSERT)
-                written = dxfW->writeInsert(insert);
-            else
-                dxfW->writeRawDxfEntity(nullptr);
-        } else {
-            dxfW->writeRawDxfEntity(nullptr);
-        }
-        break;
+    case DRW::MESH: return dispatch.exact(DRW::MESH, &dxfRW::writeMesh);
+    case DRW::HELIX: return dispatch.exact(DRW::HELIX, &dxfRW::writeHelix);
+    case DRW::SPLINE: return dispatch.exact(DRW::SPLINE, &dxfRW::writeSpline);
+    case DRW::INSERT: return dispatch.exact(DRW::INSERT, &dxfRW::writeInsert);
     case DRW::TABLE: {
         auto* table = dynamic_cast<DRW_Table*>(e);
         const auto& source = cData->m_tableDxfSource;
@@ -938,24 +888,9 @@ bool dx_iface::dispatchCoreDxfEntity(DRW_Entity* e, bool& written) {
         else
             dxfW->writeRawDxfEntity(nullptr);
         break;
-    case DRW::MTEXT:
-        if (auto* entity = exactEntityForDxfWrite<DRW_MText>(e, DRW::MTEXT))
-            written = dxfW->writeMText(entity);
-        else
-            dxfW->writeRawDxfEntity(nullptr);
-        break;
-    case DRW::TOLERANCE:
-        if (auto* entity = exactEntityForDxfWrite<DRW_Tolerance>(e, DRW::TOLERANCE))
-            written = dxfW->writeTolerance(entity);
-        else
-            dxfW->writeRawDxfEntity(nullptr);
-        break;
-    case DRW::CAMERA:
-        if (auto* camera = dynamic_cast<DRW_Camera*>(e))
-            written = dxfW->writeCamera(camera);
-        else
-            written = dxfW->writeCamera(nullptr);
-        break;
+    case DRW::MTEXT: return dispatch.exact(DRW::MTEXT, &dxfRW::writeMText);
+    case DRW::TOLERANCE: return dispatch.exact(DRW::TOLERANCE, &dxfRW::writeTolerance);
+    case DRW::CAMERA: return dispatch.typed(&dxfRW::writeCamera);
     case DRW::LIGHT:
         if (auto* light = dynamic_cast<DRW_Light*>(e)) {
             const auto* dwgLight = dynamic_cast<const dx_ifaceDwgLight*>(e);
@@ -1002,30 +937,10 @@ bool dx_iface::dispatchCoreDxfEntity(DRW_Entity* e, bool& written) {
             written = dxfW->writeShape(nullptr);
         }
         break;
-    case DRW::OLE2FRAME:
-        if (auto* ole2 = dynamic_cast<DRW_Ole2Frame*>(e))
-            written = dxfW->writeOle2Frame(ole2);
-        else
-            written = dxfW->writeOle2Frame(nullptr);
-        break;
-    case DRW::OLEFRAME:
-        if (auto* ole = dynamic_cast<DRW_OleFrame*>(e))
-            written = dxfW->writeOleFrame(ole);
-        else
-            written = dxfW->writeOleFrame(nullptr);
-        break;
-    case DRW::GEOPOSITIONMARKER:
-        if (auto* marker = dynamic_cast<DRW_GeoPositionMarker*>(e))
-            written = dxfW->writeGeoPositionMarker(marker);
-        else
-            written = dxfW->writeGeoPositionMarker(nullptr);
-        break;
-    case DRW::SECTION:
-        if (auto* section = dynamic_cast<DRW_SectionObject*>(e))
-            written = dxfW->writeSectionObject(section);
-        else
-            written = dxfW->writeSectionObject(nullptr);
-        break;
+    case DRW::OLE2FRAME: return dispatch.typed(&dxfRW::writeOle2Frame);
+    case DRW::OLEFRAME: return dispatch.typed(&dxfRW::writeOleFrame);
+    case DRW::GEOPOSITIONMARKER: return dispatch.typed(&dxfRW::writeGeoPositionMarker);
+    case DRW::SECTION: return dispatch.typed(&dxfRW::writeSectionObject);
     default:
         return false;
     }
@@ -1053,38 +968,7 @@ bool dx_iface::dispatchAnnotationDxfEntity(DRW_Entity* e, bool& written) {
     case DRW::DIMORDINATE:
     case DRW::DIMARC:
     {
-        DRW_Dimension* dimension = nullptr;
-        switch (e->eType) {
-        case DRW::DIMLINEAR:
-            dimension = exactDwgDimensionForDxfWrite<DRW_DimLinear>(e, DRW::DIMLINEAR);
-            break;
-        case DRW::DIMALIGNED:
-            dimension = exactDwgDimensionForDxfWrite<DRW_DimAligned>(e, DRW::DIMALIGNED);
-            break;
-        case DRW::DIMANGULAR:
-            dimension = exactDwgDimensionForDxfWrite<DRW_DimAngular>(e, DRW::DIMANGULAR);
-            break;
-        case DRW::DIMANGULAR3P:
-            dimension = exactDwgDimensionForDxfWrite<DRW_DimAngular3p>(e, DRW::DIMANGULAR3P);
-            break;
-        case DRW::DIMRADIAL:
-            if (typeid(*e) == typeid(DRW_DimLargeRadial))
-                dimension = dynamic_cast<DRW_DimLargeRadial*>(e);
-            else
-                dimension = exactDwgDimensionForDxfWrite<DRW_DimRadial>(e, DRW::DIMRADIAL);
-            break;
-        case DRW::DIMDIAMETRIC:
-            dimension = exactDwgDimensionForDxfWrite<DRW_DimDiametric>(e, DRW::DIMDIAMETRIC);
-            break;
-        case DRW::DIMORDINATE:
-            dimension = exactDwgDimensionForDxfWrite<DRW_DimOrdinate>(e, DRW::DIMORDINATE);
-            break;
-        case DRW::DIMARC:
-            dimension = exactEntityForDxfWrite<DRW_DimArc>(e, DRW::DIMARC);
-            break;
-        default:
-            break;
-        }
+        DRW_Dimension* dimension = checkedDxfDimension(e);
         const auto* origin = dynamic_cast<const dx_ifaceDwgDimensionOrigin*>(e);
         if (origin != nullptr && (cData == nullptr || !origin->source
             || !origin->source->accepted

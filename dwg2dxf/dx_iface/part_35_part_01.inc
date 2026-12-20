@@ -41,6 +41,40 @@ bool dx_iface::validateAc1024DefaultLayer(const DRW_Layer& layer,
     } catch (...) { return false; }
 }
 
+namespace {
+bool defaultLayerReferencesMatch(std::string_view body, const dxfRW::DxfTablesWriteView& view,
+                                 std::uint32_t material, std::uint32_t plot) {
+    dx_standard_output::RecordCursor cursor(body, view);
+    cursor.setRecordContext("LAYER");
+    dx_standard_output::RecordCursor::Token token;
+    unsigned depth = 0u, materialCount = 0u, plotCount = 0u;
+    bool layerSubclass = false, xdata = false;
+    while (!cursor.done()) {
+        if (!cursor.next(token)) return false;
+        if (token.code == 102) {
+            if (token.text == "}") { if (!depth) return false; --depth; }
+            else if (!token.text.empty() && token.text.front() == '{') ++depth;
+            else return false;
+            continue;
+        }
+        if (depth) continue;
+        if (token.code >= 1000) { xdata = true; continue; }
+        if (xdata) return false;
+        if (token.code == 100) layerSubclass = token.text == "AcDbLayerTableRecord";
+        if (token.code != 347 && token.code != 390) continue;
+        std::uint32_t actual = 0u;
+        const auto parsed = std::from_chars(token.text.data(),
+            token.text.data() + token.text.size(), actual, 16);
+        if (!layerSubclass || token.text.empty() || parsed.ec != std::errc{}
+            || parsed.ptr != token.text.data() + token.text.size()) return false;
+        if (token.code == 347) {
+            if (++materialCount != 1u || actual != material) return false;
+        } else if (++plotCount != 1u || actual != plot) return false;
+    }
+    return depth == 0u && materialCount == 1u && plotCount == 1u;
+}
+} // namespace
+
 bool dx_iface::inspectAc1024DefaultLayersOutput(const dxfRW::DxfTablesWriteView& view) noexcept {
     if (!usesAc1024DefaultLayersProfile()) return true;
     if (!cData || !dxfW || view.version != DRW::AC1024
@@ -64,35 +98,9 @@ bool dx_iface::inspectAc1024DefaultLayersOutput(const dxfRW::DxfTablesWriteView&
             [&](const auto& shape, std::string_view body) {
                 auto row = expected.find(shape.handle);
                 if (row == expected.end() || row->second.seen) return false;
-                dx_standard_output::RecordCursor cursor(body, view);
-                cursor.setRecordContext(shape.name);
-                dx_standard_output::RecordCursor::Token token;
-                unsigned depth = 0u, materialCount = 0u, plotCount = 0u;
-                bool layerSubclass = false, xdata = false;
-                while (!cursor.done()) {
-                    if (!cursor.next(token)) return false;
-                    if (token.code == 102) {
-                        if (token.text == "}") { if (!depth) return false; --depth; }
-                        else if (!token.text.empty() && token.text.front() == '{') ++depth;
-                        else return false;
-                        continue;
-                    }
-                    if (depth) continue;
-                    if (token.code >= 1000) { xdata = true; continue; }
-                    if (xdata) return false;
-                    if (token.code == 100) layerSubclass = token.text == "AcDbLayerTableRecord";
-                    if (token.code != 347 && token.code != 390) continue;
-                    std::uint32_t actual = 0u;
-                    const auto parsed = std::from_chars(token.text.data(),
-                        token.text.data() + token.text.size(), actual, 16);
-                    if (!layerSubclass || token.text.empty() || parsed.ec != std::errc{}
-                        || parsed.ptr != token.text.data() + token.text.size()) return false;
-                    if (token.code == 347) {
-                        if (++materialCount != 1u || actual != row->second.material) return false;
-                    } else if (++plotCount != 1u || actual != row->second.plot) return false;
-                }
-                row->second.seen = true;
-                return depth == 0u && materialCount == 1u && plotCount == 1u;
+                auto& target = row->second;
+                target.seen = defaultLayerReferencesMatch(body, view, target.material, target.plot);
+                return target.seen;
             });
         if (!inspected || std::any_of(expected.begin(), expected.end(),
                 [](const auto& item) { return !item.second.seen; })) return false;
@@ -199,32 +207,7 @@ bool dx_iface::inspectAc1027DefaultLayerOutput(const dxfRW::DxfTablesWriteView& 
             [](std::string_view name, std::uint32_t) { return name == "LAYER"; },
             [&](const auto& shape, std::string_view body) {
                 if (++rows != 1u || shape.handle != expectedLayer) return false;
-                dx_standard_output::RecordCursor cursor(body, view);
-                cursor.setRecordContext(shape.name);
-                dx_standard_output::RecordCursor::Token token;
-                unsigned depth = 0u, materialCount = 0u, plotCount = 0u;
-                bool layerSubclass = false, xdata = false;
-                while (!cursor.done()) {
-                    if (!cursor.next(token)) return false;
-                    if (token.code == 102) {
-                        if (token.text == "}") { if (!depth) return false; --depth; }
-                        else if (!token.text.empty() && token.text.front() == '{') ++depth;
-                        else return false;
-                        continue;
-                    }
-                    if (depth) continue;
-                    if (token.code >= 1000) { xdata = true; continue; }
-                    if (xdata) return false;
-                    if (token.code == 100) layerSubclass = token.text == "AcDbLayerTableRecord";
-                    if (token.code != 347 && token.code != 390) continue;
-                    std::uint32_t actual = 0u;
-                    const auto parsed = std::from_chars(token.text.data(), token.text.data()+token.text.size(), actual, 16);
-                    if (!layerSubclass || token.text.empty() || parsed.ec != std::errc{}
-                        || parsed.ptr != token.text.data()+token.text.size()) return false;
-                    if (token.code == 347) { if (++materialCount != 1u || actual != expectedMaterial) return false; }
-                    else { if (++plotCount != 1u || actual != expectedPlot) return false; }
-                }
-                return depth == 0u && materialCount == 1u && plotCount == 1u;
+                return defaultLayerReferencesMatch(body, view, expectedMaterial, expectedPlot);
             });
         if (!inspected || rows != 1u) return false;
         m_ac1027DefaultLayerInspected = true;
