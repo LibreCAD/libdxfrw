@@ -2946,6 +2946,19 @@
           "CMakeLists.txt"
         ],
         "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/intern/dwgwriter15_entities.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A dictionary in the named object dictionary retains its cloning and ownership flags, soft item, hard default and DICTIONARYVAR target. The source preserves roles for empty slots. ODA removes the empty entry on resave. Other versions, arbitrary graph closure and source retention remain open."
       }
     }
   },
@@ -2980,6 +2993,19 @@
           "CMakeLists.txt"
         ],
         "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/intern/dwgwriter15_entities.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A dictionary in the named object dictionary retains its cloning and ownership flags, soft item, hard default and DICTIONARYVAR target. The source preserves roles for empty slots. ODA removes the empty entry on resave. Other versions, arbitrary graph closure and source retention remain open."
       }
     }
   },
@@ -3596,6 +3622,19 @@
           "docs/research/pr106-tika-source-witness.md"
         ],
         "reason": "Local and bundled controls plus 9/10/12 Tika AC1024/AC1027/AC1032 records match identity, owner, schema and value. Native output and graph closure remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A rooted caption retains its soft ownership link, schema 7 and text after native resave. An additional named variable retains the Metric value in a default dictionary. Other versions, arbitrary graph closure and source retention remain open."
       }
     }
   },
@@ -3616,6 +3655,19 @@
           "docs/research/pr106-dictionaryvar-libredwg-witness.json"
         ],
         "reason": "LibreDWG compares identity, owner, schema and value in bundled AC1015 and AC1032 fixtures and nine local AC1024 files. Other versions, native output and graph closure remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 whole-file output checked with ODA and LibreDWG. A rooted caption retains its soft ownership link, schema 7 and text after native resave. An additional named variable retains the Metric value in a default dictionary. Other versions, arbitrary graph closure and source retention remain open."
       }
     }
   },
