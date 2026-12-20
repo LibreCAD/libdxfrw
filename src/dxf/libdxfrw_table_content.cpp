@@ -1478,6 +1478,244 @@ bool dxfRW::writeRasterVariables(DRW_RasterVariables *ent) {
     return true;
 }
 
+namespace {
+// The archival DXF CIVIC3D block and DWG CIVIL tail are different field maps.
+bool geoCivilHasValues(const DRW_GeoDataLegacyCivil& civil) {
+    return civil.m_present || civil.m_transformLocalToGrid
+        || civil.m_localReferencePoint != std::array<double, 2>{{0.0, 0.0}}
+        || civil.m_gridReferencePoint != std::array<double, 2>{{0.0, 0.0}}
+        || civil.m_localReferencePointNumber != 0
+        || civil.m_gridReferencePointNumber != 0
+        || civil.m_useRotationPoints
+        || civil.m_localRotationPoint != std::array<double, 2>{{0.0, 0.0}}
+        || civil.m_gridRotationPoint != std::array<double, 2>{{0.0, 0.0}}
+        || civil.m_rotationAngle != 0.0 || civil.m_gridAzimuth != 0.0
+        || civil.m_scaleEstimationMethod != 0
+        || civil.m_ambiguous141Value != 0.0
+        || civil.m_enableSeaLevelCorrection
+        || civil.m_seaLevelElevation != 0.0
+        || civil.m_coordinateProjectionRadius != 0.0;
+}
+
+bool geoLegacyHasValues(const DRW_GeoDataLegacy& legacy) {
+    return legacy.m_controlFlags != 0
+        || legacy.m_geolocation != std::array<double, 3>{{0.0, 0.0, 0.0}}
+        || legacy.m_secondWcsPoint.x != 0.0
+        || legacy.m_secondWcsPoint.y != 0.0
+        || legacy.m_secondWcsPoint.z != 0.0
+        || legacy.m_northDirectionAngle != 0.0
+        || legacy.m_drawingScales != std::array<double, 3>{{1.0, 1.0, 1.0}}
+        || legacy.m_mapUnits != 0.0 || legacy.m_dwgUnits != 0
+        || !legacy.m_coordinateSystemDescription.empty()
+        || !legacy.m_coordinateSystemDatum.empty()
+        || geoCivilHasValues(legacy.m_civil);
+}
+
+bool geoCivilTailHasValues(const DRW_GeoCivilTail& tail) {
+    return tail.m_present || !tail.m_hasCivilData || tail.m_reservedFlag1
+        || tail.m_referenceCoordinates
+            != std::array<double, 4>{{0.0, 0.0, 0.0, 0.0}}
+        || tail.m_reservedLongs != std::array<std::int32_t, 2>{{0, 0}}
+        || tail.m_reservedCoordinates
+            != std::array<double, 4>{{0.0, 0.0, 0.0, 0.0}}
+        || tail.m_reservedFlag2 || tail.m_northDirectionDegrees != 0.0
+        || tail.m_northDirectionRadians != 0.0
+        || tail.m_scaleEstimationMethod != 1
+        || tail.m_userSpecifiedScaleFactor != 1.0
+        || tail.m_enableSeaLevelCorrection
+        || tail.m_seaLevelElevation != 0.0
+        || tail.m_coordinateProjectionRadius != 0.0;
+}
+
+bool validLegacyGeoData(const DRW_GeoData& geo, dxfWriter& writer, bool binary,
+                        std::string_view definition, bool multiline) {
+    const auto& legacy = geo.m_legacy;
+    const auto& civil = legacy.m_civil;
+    const auto finiteArray = [](const auto& values) {
+        return std::all_of(values.begin(), values.end(), [](double x) { return std::isfinite(x); });
+    };
+    const auto representable = [&](std::string_view text, bool coordinateSystem = false) {
+        const bool hasLf = coordinateSystem && multiline;
+        if (binary && hasLf) {
+            if (text.find('\0') != std::string_view::npos || text.find('\r') != std::string_view::npos)
+                return false;
+        } else if (!isSafeDxfRecordText(text)) {
+            return false;
+        }
+        if (binary && writer.usesCompatibleModernDxfUtf8())
+            return text.size() <= 255u;
+        const auto bytes = writer.fromUtf8String(text).size();
+        // The ASCII validation view spells LF as ^J. The generic encoder
+        // quotes that caret, while the dedicated writer emits only ^J.
+        const auto& raw = geo.m_coordinateSystemDefinition;
+        const auto quoted = hasLf && !binary
+            ? static_cast<std::size_t>(std::count(raw.begin(), raw.end(), '\n')) : 0u;
+        return bytes >= quoted && bytes - quoted <= 255u;
+    };
+
+    // A legacy record cannot represent nondefault modern fields.
+    return legacy.m_controlFlags >= std::numeric_limits<std::int16_t>::min()
+        && legacy.m_controlFlags <= std::numeric_limits<std::int16_t>::max()
+        && isFiniteDxfCoord(legacy.m_secondWcsPoint)
+        && finiteArray(legacy.m_geolocation) && finiteArray(legacy.m_drawingScales)
+        && std::isfinite(legacy.m_northDirectionAngle) && std::isfinite(legacy.m_mapUnits)
+        && finiteArray(civil.m_localReferencePoint) && finiteArray(civil.m_gridReferencePoint)
+        && finiteArray(civil.m_localRotationPoint) && finiteArray(civil.m_gridRotationPoint)
+        && std::isfinite(civil.m_rotationAngle) && std::isfinite(civil.m_gridAzimuth)
+        && std::isfinite(civil.m_ambiguous141Value) && std::isfinite(civil.m_seaLevelElevation)
+        && std::isfinite(civil.m_coordinateProjectionRadius)
+        && representable(definition, true) && representable(geo.m_geoRssTag)
+        && representable(legacy.m_coordinateSystemDescription)
+        && representable(legacy.m_coordinateSystemDatum)
+        && representable(geo.m_observationFromTag) && representable(geo.m_observationToTag)
+        && representable(geo.m_observationCoverageTag)
+        && (civil.m_present || !geoCivilHasValues(civil))
+        && geo.m_coordinatesType == 0
+        && geo.m_referencePoint.x == 0.0 && geo.m_referencePoint.y == 0.0 && geo.m_referencePoint.z == 0.0
+        && geo.m_northDirection.x == 0.0 && geo.m_northDirection.y == 1.0 && geo.m_northDirection.z == 0.0
+        && geo.m_horizontalUnitScale == 1.0 && geo.m_verticalUnitScale == 1.0
+        && geo.m_horizontalUnits == 0 && geo.m_verticalUnits == 0
+        && geo.m_scaleEstimationMethod == 1 && geo.m_userSpecifiedScaleFactor == 1.0
+        && !geo.m_enableSeaLevelCorrection && geo.m_seaLevelElevation == 0.0
+        && geo.m_coordinateProjectionRadius == 0.0;
+}
+
+bool validModernGeoData(const DRW_GeoData& geo, std::string_view definition, bool binaryLf) {
+    const bool safeDefinition = binaryLf
+        ? definition.find('\0') == std::string_view::npos && definition.find('\r') == std::string_view::npos
+        : isSafeDxfRecordText(definition);
+    return safeDefinition && isSafeDxfRecordText(geo.m_geoRssTag)
+        && isSafeDxfRecordText(geo.m_observationFromTag) && isSafeDxfRecordText(geo.m_observationToTag)
+        && isSafeDxfRecordText(geo.m_observationCoverageTag) && isFiniteDxfCoord(geo.m_referencePoint)
+        // The modern north vector has only groups 12 and 22.
+        && isFiniteDxfCoord(geo.m_northDirection) && geo.m_northDirection.z == 0.0
+        && std::isfinite(geo.m_horizontalUnitScale) && std::isfinite(geo.m_verticalUnitScale)
+        && std::isfinite(geo.m_userSpecifiedScaleFactor) && std::isfinite(geo.m_seaLevelElevation)
+        && std::isfinite(geo.m_coordinateProjectionRadius)
+        // The exact default comparisons also reject nonfinite legacy values.
+        && !geoLegacyHasValues(geo.m_legacy);
+}
+
+void writeGeoMesh(dxfWriter& writer, const DRW_GeoData& geo, bool legacy) {
+    const auto faces = [&]() {
+        writer.writeInt32(96, static_cast<int>(geo.m_faces.size()));
+        for (const auto& face : geo.m_faces) {
+            writer.writeInt32(97, face.m_index1);
+            writer.writeInt32(98, face.m_index2);
+            writer.writeInt32(99, face.m_index3);
+        }
+    };
+    // Version 1 places the faces before the point list and starts points at
+    // group 12. Versions 2 and 3 put faces last and start points at group 13.
+    writer.writeInt32(legacy ? 92 : 93, static_cast<int>(geo.m_points.size()));
+    if (legacy)
+        faces();
+    const int code = legacy ? 12 : 13;
+    for (const auto& point : geo.m_points) {
+        writer.writeDouble(code, point.m_source.x);
+        writer.writeDouble(code + 10, point.m_source.y);
+        writer.writeDouble(code + 1, point.m_destination.x);
+        writer.writeDouble(code + 11, point.m_destination.y);
+    }
+    if (!legacy)
+        faces();
+}
+
+void writeGeoCivil(dxfWriter& writer, const DRW_GeoDataLegacyCivil& civil) {
+    writer.writeString(3, "CIVIC3D_DATA_BEGIN");
+    writer.writeBool(292, civil.m_transformLocalToGrid);
+    writer.writeDouble(14, civil.m_localReferencePoint[0]);
+    writer.writeDouble(24, civil.m_localReferencePoint[1]);
+    writer.writeDouble(15, civil.m_gridReferencePoint[0]);
+    writer.writeDouble(25, civil.m_gridReferencePoint[1]);
+    writer.writeInt32(93, civil.m_localReferencePointNumber);
+    writer.writeInt32(94, civil.m_gridReferencePointNumber);
+    writer.writeBool(293, civil.m_useRotationPoints);
+    writer.writeDouble(16, civil.m_localRotationPoint[0]);
+    writer.writeDouble(26, civil.m_localRotationPoint[1]);
+    writer.writeDouble(17, civil.m_gridRotationPoint[0]);
+    writer.writeDouble(27, civil.m_gridRotationPoint[1]);
+    writer.writeDouble(54, civil.m_rotationAngle);
+    writer.writeDouble(140, civil.m_gridAzimuth);
+    writer.writeInt32(95, civil.m_scaleEstimationMethod);
+    writer.writeDouble(141, civil.m_ambiguous141Value);
+    writer.writeBool(294, civil.m_enableSeaLevelCorrection);
+    writer.writeDouble(142, civil.m_seaLevelElevation);
+    writer.writeDouble(143, civil.m_coordinateProjectionRadius);
+    writer.writeString(4, "CIVIC3D_DATA_END");
+}
+
+bool writeGeoFields(dxfWriter& writer, const DRW_GeoData& geo, bool legacy,
+                    std::string_view definition, bool multiline, bool binaryLf) {
+    const auto point = [&](int code, const DRW_Coord& value) {
+        writer.writeDouble(code, value.x);
+        writer.writeDouble(code + 10, value.y);
+        writer.writeDouble(code + 20, value.z);
+    };
+    const auto& old = geo.m_legacy;
+    writer.writeInt16(70, legacy ? old.m_controlFlags : geo.m_coordinatesType);
+    point(10, geo.m_designPoint);
+    point(11, legacy ? old.m_secondWcsPoint : geo.m_referencePoint);
+    if (legacy) {
+        for (int i = 0; i != 3; ++i)
+            writer.writeDouble(40 + i, old.m_geolocation[i]);
+        for (int i = 0; i != 3; ++i)
+            writer.writeDouble(43 + i, old.m_drawingScales[i]);
+        writer.writeDouble(46, old.m_mapUnits);
+        writer.writeDouble(52, old.m_northDirectionAngle);
+    } else {
+        writer.writeDouble(40, geo.m_horizontalUnitScale);
+        writer.writeDouble(41, geo.m_verticalUnitScale);
+        writer.writeInt32(91, geo.m_horizontalUnits);
+        writer.writeInt32(92, geo.m_verticalUnits);
+    }
+    point(210, geo.m_upDirection);
+    if (legacy) {
+        if (binaryLf)
+            writer.writeUtf8StringBounded(301, definition, 255u);
+        else if (multiline)
+            writer.writeUtf8StringPreservingCaretJ(301, geo.m_coordinateSystemDefinition);
+        else
+            writer.writeUtf8String(301, definition);
+    } else {
+        writer.writeDouble(12, geo.m_northDirection.x);
+        writer.writeDouble(22, geo.m_northDirection.y);
+        writer.writeInt32(95, geo.m_scaleEstimationMethod);
+        writer.writeDouble(141, geo.m_userSpecifiedScaleFactor);
+        writer.writeBool(294, geo.m_enableSeaLevelCorrection);
+        writer.writeDouble(142, geo.m_seaLevelElevation);
+        writer.writeDouble(143, geo.m_coordinateProjectionRadius);
+        if (multiline && !binaryLf) {
+            if (!writer.writeUtf8ChunksPreservingCaretJ(geo.m_coordinateSystemDefinition, 303, 301, 255u))
+                return false;
+        } else if (binaryLf || writer.requiresLosslessText()) {
+            if (!writer.writeUtf8Chunks(definition, 303, 301, 255u))
+                return false;
+        } else {
+            while (definition.size() > 255u) {
+                writer.writeUtf8String(303, definition.substr(0u, 255u));
+                definition.remove_prefix(255u);
+            }
+            writer.writeUtf8String(301, definition);
+        }
+    }
+    writer.writeUtf8String(302, geo.m_geoRssTag);
+    if (legacy) {
+        writer.writeUtf8String(303, old.m_coordinateSystemDescription);
+        writer.writeUtf8String(304, old.m_coordinateSystemDatum);
+    }
+    writer.writeUtf8String(305, geo.m_observationFromTag);
+    writer.writeUtf8String(306, geo.m_observationToTag);
+    writer.writeUtf8String(307, geo.m_observationCoverageTag);
+    if (legacy)
+        writer.writeInt32(91, old.m_dwgUnits);
+    writeGeoMesh(writer, geo, legacy);
+    if (legacy && old.m_civil.m_present)
+        writeGeoCivil(writer, old.m_civil);
+    return true;
+}
+} // namespace
+
 bool dxfRW::writeGeoData(DRW_GeoData *ent) {
     if (ent == nullptr || writer == nullptr)
         return false;
@@ -1523,191 +1761,20 @@ bool dxfRW::writeGeoData(DRW_GeoData *ent) {
         definition = normalizedDefinition;
     }
 
-    const auto finite = [](double value) { return std::isfinite(value); };
-    const auto finitePoint = [&finite](const DRW_Coord& point) {
-        return finite(point.x) && finite(point.y) && finite(point.z);
+    // Both published meshes are 2D. Validate before reserving a handle
+    // so a corrected record can be retried after a refusal.
+    const auto planar = [](const DRW_GeoMeshPoint& point) {
+        return isFiniteDxfCoord(point.m_source) && point.m_source.z == 0.0
+            && isFiniteDxfCoord(point.m_destination) && point.m_destination.z == 0.0;
     };
-    const auto civilHasValues = [](const DRW_GeoDataLegacyCivil& civil) {
-        return civil.m_present || civil.m_transformLocalToGrid
-            || civil.m_localReferencePoint != std::array<double, 2>{{0.0, 0.0}}
-            || civil.m_gridReferencePoint != std::array<double, 2>{{0.0, 0.0}}
-            || civil.m_localReferencePointNumber != 0
-            || civil.m_gridReferencePointNumber != 0
-            || civil.m_useRotationPoints
-            || civil.m_localRotationPoint != std::array<double, 2>{{0.0, 0.0}}
-            || civil.m_gridRotationPoint != std::array<double, 2>{{0.0, 0.0}}
-            || civil.m_rotationAngle != 0.0 || civil.m_gridAzimuth != 0.0
-            || civil.m_scaleEstimationMethod != 0
-            || civil.m_ambiguous141Value != 0.0
-            || civil.m_enableSeaLevelCorrection
-            || civil.m_seaLevelElevation != 0.0
-            || civil.m_coordinateProjectionRadius != 0.0;
-    };
-    const auto legacyHasValues = [&civilHasValues](const DRW_GeoDataLegacy& legacy) {
-        return legacy.m_controlFlags != 0
-            || legacy.m_geolocation != std::array<double, 3>{{0.0, 0.0, 0.0}}
-            || legacy.m_secondWcsPoint.x != 0.0
-            || legacy.m_secondWcsPoint.y != 0.0
-            || legacy.m_secondWcsPoint.z != 0.0
-            || legacy.m_northDirectionAngle != 0.0
-            || legacy.m_drawingScales != std::array<double, 3>{{1.0, 1.0, 1.0}}
-            || legacy.m_mapUnits != 0.0 || legacy.m_dwgUnits != 0
-            || !legacy.m_coordinateSystemDescription.empty()
-            || !legacy.m_coordinateSystemDatum.empty()
-            || civilHasValues(legacy.m_civil);
-    };
-    const auto civilTailHasValues = [](const DRW_GeoCivilTail& tail) {
-        return tail.m_present || !tail.m_hasCivilData || tail.m_reservedFlag1
-            || tail.m_referenceCoordinates
-                != std::array<double, 4>{{0.0, 0.0, 0.0, 0.0}}
-            || tail.m_reservedLongs != std::array<std::int32_t, 2>{{0, 0}}
-            || tail.m_reservedCoordinates
-                != std::array<double, 4>{{0.0, 0.0, 0.0, 0.0}}
-            || tail.m_reservedFlag2 || tail.m_northDirectionDegrees != 0.0
-            || tail.m_northDirectionRadians != 0.0
-            || tail.m_scaleEstimationMethod != 1
-            || tail.m_userSpecifiedScaleFactor != 1.0
-            || tail.m_enableSeaLevelCorrection
-            || tail.m_seaLevelElevation != 0.0
-            || tail.m_coordinateProjectionRadius != 0.0;
-    };
-    const auto finiteMesh = [&finite](const DRW_GeoMeshPoint& point) {
-        return finite(point.m_source.x) && finite(point.m_source.y)
-            && point.m_source.z == 0.0
-            && finite(point.m_destination.x) && finite(point.m_destination.y)
-            && point.m_destination.z == 0.0;
-    };
-
-    // The DXF Geo-Mesh is 2D in both published field maps. Reject coordinates
-    // this writer cannot represent instead of silently discarding Z.
+    const bool legacy = objectVersion == 1;
     if (ent->m_points.size() > 100000u || ent->m_faces.size() > 100000u
-        || !std::all_of(ent->m_points.begin(), ent->m_points.end(), finiteMesh))
+        || !std::all_of(ent->m_points.begin(), ent->m_points.end(), planar)
+        || !isFiniteDxfCoord(ent->m_designPoint) || !isFiniteDxfCoord(ent->m_upDirection)
+        || geoCivilTailHasValues(ent->m_civilTail)
+        || !(legacy ? validLegacyGeoData(*ent, *writer, binFile, definition, hasDefinitionLineBreak)
+                     : validModernGeoData(*ent, definition, binaryLineBreak)))
         return false;
-
-    if (objectVersion == 1) {
-        const DRW_GeoDataLegacyCivil& civil = ent->m_legacy.m_civil;
-        const auto finiteArray = [&finite](const auto& values) {
-            return std::all_of(values.begin(), values.end(), finite);
-        };
-        const auto representableText = [this](std::string_view value) {
-            return isSafeDxfRecordText(value)
-                && (writer->usesCompatibleModernDxfUtf8() && binFile
-                        ? value.size() <= 255u
-                        : writer->fromUtf8String(value).size() <= 255u);
-        };
-        const auto representableDefinition = [&]() {
-            if (binaryLineBreak)
-                return definition.find('\0') == std::string_view::npos
-                    && definition.find('\r') == std::string_view::npos
-                    && (writer->usesCompatibleModernDxfUtf8()
-                            ? definition.size() <= 255u
-                            : writer->fromUtf8String(definition).size() <= 255u);
-            if (!hasDefinitionLineBreak)
-                return representableText(definition);
-            if (!isSafeDxfRecordText(definition))
-                return false;
-            const std::size_t encodedBytes = writer->fromUtf8String(definition).size();
-            // The validation view maps each LF to ^J. Generic ASCII text
-            // encoding quotes that caret, while the dedicated writer emits
-            // only the two-byte LF escape; subtract that extra byte per LF.
-            const std::size_t newlineCount = hasDefinitionLineBreak
-                ? static_cast<std::size_t>(std::count(
-                    ent->m_coordinateSystemDefinition.begin(),
-                    ent->m_coordinateSystemDefinition.end(), '\n')) : 0u;
-            return encodedBytes >= newlineCount && encodedBytes - newlineCount <= 255u;
-        };
-
-        // Reject rather than silently discard values that belong to the
-        // modern field map, the distinct DWG CIVIL tail, or an unsupported
-        // legacy string width. This validation is intentionally before any
-        // record or writer state mutation so a corrected call can be retried.
-        if (ent->m_legacy.m_controlFlags < std::numeric_limits<std::int16_t>::min()
-            || ent->m_legacy.m_controlFlags > std::numeric_limits<std::int16_t>::max()
-            || !finitePoint(ent->m_designPoint)
-            || !finitePoint(ent->m_legacy.m_secondWcsPoint)
-            || !finitePoint(ent->m_upDirection)
-            || !finiteArray(ent->m_legacy.m_geolocation)
-            || !finiteArray(ent->m_legacy.m_drawingScales)
-            || !finite(ent->m_legacy.m_northDirectionAngle)
-            || !finite(ent->m_legacy.m_mapUnits)
-            || !finiteArray(civil.m_localReferencePoint)
-            || !finiteArray(civil.m_gridReferencePoint)
-            || !finiteArray(civil.m_localRotationPoint)
-            || !finiteArray(civil.m_gridRotationPoint)
-            || !finite(civil.m_rotationAngle) || !finite(civil.m_gridAzimuth)
-            || !finite(civil.m_ambiguous141Value)
-            || !finite(civil.m_seaLevelElevation)
-            || !finite(civil.m_coordinateProjectionRadius)
-            || !representableDefinition()
-            || !representableText(ent->m_geoRssTag)
-            || !representableText(ent->m_legacy.m_coordinateSystemDescription)
-            || !representableText(ent->m_legacy.m_coordinateSystemDatum)
-            || !representableText(ent->m_observationFromTag)
-            || !representableText(ent->m_observationToTag)
-            || !representableText(ent->m_observationCoverageTag)
-            || (!civil.m_present && civilHasValues(civil))
-            || civilTailHasValues(ent->m_civilTail)
-            || ent->m_coordinatesType != 0
-            || ent->m_referencePoint.x != 0.0 || ent->m_referencePoint.y != 0.0
-            || ent->m_referencePoint.z != 0.0
-            || ent->m_northDirection.x != 0.0 || ent->m_northDirection.y != 1.0
-            || ent->m_northDirection.z != 0.0
-            || ent->m_horizontalUnitScale != 1.0
-            || ent->m_verticalUnitScale != 1.0
-            || ent->m_horizontalUnits != 0 || ent->m_verticalUnits != 0
-            || ent->m_scaleEstimationMethod != 1
-            || ent->m_userSpecifiedScaleFactor != 1.0
-            || ent->m_enableSeaLevelCorrection
-            || ent->m_seaLevelElevation != 0.0
-            || ent->m_coordinateProjectionRadius != 0.0) {
-            return false;
-        }
-    } else {
-        const DRW_GeoDataLegacy& legacy = ent->m_legacy;
-        const auto finiteArray = [&finite](const auto& values) {
-            return std::all_of(values.begin(), values.end(), finite);
-        };
-        const auto safeText = [](std::string_view value) {
-            return isSafeDxfRecordText(value);
-        };
-        const bool safeDefinition = binaryLineBreak
-            ? definition.find('\0') == std::string_view::npos
-                && definition.find('\r') == std::string_view::npos
-            : safeText(definition);
-        if (!safeDefinition || !safeText(ent->m_geoRssTag)
-            || !safeText(ent->m_observationFromTag)
-            || !safeText(ent->m_observationToTag)
-            || !safeText(ent->m_observationCoverageTag)
-            || !finitePoint(ent->m_designPoint)
-            || !finitePoint(ent->m_referencePoint)
-            || !finitePoint(ent->m_upDirection)
-            || !finitePoint(ent->m_northDirection)
-            // Modern GEODATA DXF has only groups 12 and 22 for north;
-            // a nonzero Z cannot be represented by this record.
-            || ent->m_northDirection.z != 0.0
-            || !finite(ent->m_horizontalUnitScale)
-            || !finite(ent->m_verticalUnitScale)
-            || !finite(ent->m_userSpecifiedScaleFactor)
-            || !finite(ent->m_seaLevelElevation)
-            || !finite(ent->m_coordinateProjectionRadius)
-            || !finiteArray(legacy.m_geolocation)
-            || !finitePoint(legacy.m_secondWcsPoint)
-            || !finite(legacy.m_northDirectionAngle)
-            || !finiteArray(legacy.m_drawingScales)
-            || !finite(legacy.m_mapUnits)
-            || !finiteArray(legacy.m_civil.m_localReferencePoint)
-            || !finiteArray(legacy.m_civil.m_gridReferencePoint)
-            || !finiteArray(legacy.m_civil.m_localRotationPoint)
-            || !finiteArray(legacy.m_civil.m_gridRotationPoint)
-            || !finite(legacy.m_civil.m_rotationAngle)
-            || !finite(legacy.m_civil.m_gridAzimuth)
-            || !finite(legacy.m_civil.m_ambiguous141Value)
-            || !finite(legacy.m_civil.m_seaLevelElevation)
-            || !finite(legacy.m_civil.m_coordinateProjectionRadius)
-            || legacyHasValues(legacy)
-            || civilTailHasValues(ent->m_civilTail))
-            return false;
-    }
 
     std::uint32_t hostBlockHandle = 0u;
     if (ent->m_hostBlockHandle != 0u) {
@@ -1746,139 +1813,8 @@ bool dxfRW::writeGeoData(DRW_GeoData *ent) {
     if (hostBlockHandle != 0u)
         writer->writeString(330, toHexStr(hostBlockHandle));
 
-    if (objectVersion == 1) {
-        const DRW_GeoDataLegacy& legacy = ent->m_legacy;
-        const DRW_GeoDataLegacyCivil& civil = legacy.m_civil;
-        writer->writeInt16(70, legacy.m_controlFlags);
-        writer->writeDouble(10, ent->m_designPoint.x);
-        writer->writeDouble(20, ent->m_designPoint.y);
-        writer->writeDouble(30, ent->m_designPoint.z);
-        writer->writeDouble(11, legacy.m_secondWcsPoint.x);
-        writer->writeDouble(21, legacy.m_secondWcsPoint.y);
-        writer->writeDouble(31, legacy.m_secondWcsPoint.z);
-        writer->writeDouble(40, legacy.m_geolocation[0]);
-        writer->writeDouble(41, legacy.m_geolocation[1]);
-        writer->writeDouble(42, legacy.m_geolocation[2]);
-        writer->writeDouble(43, legacy.m_drawingScales[0]);
-        writer->writeDouble(44, legacy.m_drawingScales[1]);
-        writer->writeDouble(45, legacy.m_drawingScales[2]);
-        writer->writeDouble(46, legacy.m_mapUnits);
-        writer->writeDouble(52, legacy.m_northDirectionAngle);
-        writer->writeDouble(210, ent->m_upDirection.x);
-        writer->writeDouble(220, ent->m_upDirection.y);
-        writer->writeDouble(230, ent->m_upDirection.z);
-        if (binaryLineBreak)
-            writer->writeUtf8StringBounded(301, definition, 255u);
-        else if (hasDefinitionLineBreak)
-            writer->writeUtf8StringPreservingCaretJ(301, ent->m_coordinateSystemDefinition);
-        else
-            writer->writeUtf8String(301, definition);
-        writer->writeUtf8String(302, ent->m_geoRssTag);
-        writer->writeUtf8String(303, legacy.m_coordinateSystemDescription);
-        writer->writeUtf8String(304, legacy.m_coordinateSystemDatum);
-        writer->writeUtf8String(305, ent->m_observationFromTag);
-        writer->writeUtf8String(306, ent->m_observationToTag);
-        writer->writeUtf8String(307, ent->m_observationCoverageTag);
-        writer->writeInt32(91, legacy.m_dwgUnits);
-        writer->writeInt32(92, static_cast<int>(ent->m_points.size()));
-        writer->writeInt32(96, static_cast<int>(ent->m_faces.size()));
-        for (const DRW_GeoMeshFace& face : ent->m_faces) {
-            writer->writeInt32(97, face.m_index1);
-            writer->writeInt32(98, face.m_index2);
-            writer->writeInt32(99, face.m_index3);
-        }
-        for (const DRW_GeoMeshPoint& point : ent->m_points) {
-            writer->writeDouble(12, point.m_source.x);
-            writer->writeDouble(22, point.m_source.y);
-            writer->writeDouble(13, point.m_destination.x);
-            writer->writeDouble(23, point.m_destination.y);
-        }
-        if (civil.m_present) {
-            writer->writeString(3, "CIVIC3D_DATA_BEGIN");
-            writer->writeBool(292, civil.m_transformLocalToGrid);
-            writer->writeDouble(14, civil.m_localReferencePoint[0]);
-            writer->writeDouble(24, civil.m_localReferencePoint[1]);
-            writer->writeDouble(15, civil.m_gridReferencePoint[0]);
-            writer->writeDouble(25, civil.m_gridReferencePoint[1]);
-            writer->writeInt32(93, civil.m_localReferencePointNumber);
-            writer->writeInt32(94, civil.m_gridReferencePointNumber);
-            writer->writeBool(293, civil.m_useRotationPoints);
-            writer->writeDouble(16, civil.m_localRotationPoint[0]);
-            writer->writeDouble(26, civil.m_localRotationPoint[1]);
-            writer->writeDouble(17, civil.m_gridRotationPoint[0]);
-            writer->writeDouble(27, civil.m_gridRotationPoint[1]);
-            writer->writeDouble(54, civil.m_rotationAngle);
-            writer->writeDouble(140, civil.m_gridAzimuth);
-            writer->writeInt32(95, civil.m_scaleEstimationMethod);
-            writer->writeDouble(141, civil.m_ambiguous141Value);
-            writer->writeBool(294, civil.m_enableSeaLevelCorrection);
-            writer->writeDouble(142, civil.m_seaLevelElevation);
-            writer->writeDouble(143, civil.m_coordinateProjectionRadius);
-            writer->writeString(4, "CIVIC3D_DATA_END");
-        }
-    } else {
-        writer->writeInt16(70, ent->m_coordinatesType);
-        writer->writeDouble(10, ent->m_designPoint.x);
-        writer->writeDouble(20, ent->m_designPoint.y);
-        writer->writeDouble(30, ent->m_designPoint.z);
-        writer->writeDouble(11, ent->m_referencePoint.x);
-        writer->writeDouble(21, ent->m_referencePoint.y);
-        writer->writeDouble(31, ent->m_referencePoint.z);
-        writer->writeDouble(40, ent->m_horizontalUnitScale);
-        writer->writeDouble(41, ent->m_verticalUnitScale);
-        writer->writeInt32(91, ent->m_horizontalUnits);
-        writer->writeInt32(92, ent->m_verticalUnits);
-        writer->writeDouble(210, ent->m_upDirection.x);
-        writer->writeDouble(220, ent->m_upDirection.y);
-        writer->writeDouble(230, ent->m_upDirection.z);
-        writer->writeDouble(12, ent->m_northDirection.x);
-        writer->writeDouble(22, ent->m_northDirection.y);
-        writer->writeInt32(95, ent->m_scaleEstimationMethod);
-        writer->writeDouble(141, ent->m_userSpecifiedScaleFactor);
-        writer->writeBool(294, ent->m_enableSeaLevelCorrection);
-        writer->writeDouble(142, ent->m_seaLevelElevation);
-        writer->writeDouble(143, ent->m_coordinateProjectionRadius);
-    }
-
-    const std::string_view definitionView(definition);
-    std::string::size_type offset = 0;
-    if (objectVersion != 1) {
-        if (binaryLineBreak) {
-            if (!writer->writeUtf8Chunks(definition, 303, 301, 255u))
-                return false;
-        } else if (hasDefinitionLineBreak) {
-            if (!writer->writeUtf8ChunksPreservingCaretJ(
-                    ent->m_coordinateSystemDefinition, 303, 301, 255u))
-                return false;
-        } else if (writer->requiresLosslessText()) {
-            if (!writer->writeUtf8Chunks(definition, 303, 301, 255u)) return false;
-        } else {
-            while (definition.size() - offset > 255) {
-                writer->writeUtf8String(303,
-                                        definitionView.substr(offset, 255));
-                offset += 255;
-            }
-            writer->writeUtf8String(301, definitionView.substr(offset));
-        }
-        writer->writeUtf8String(302, ent->m_geoRssTag);
-        writer->writeUtf8String(305, ent->m_observationFromTag);
-        writer->writeUtf8String(306, ent->m_observationToTag);
-        writer->writeUtf8String(307, ent->m_observationCoverageTag);
-
-        writer->writeInt32(93, static_cast<int>(ent->m_points.size()));
-        for (const DRW_GeoMeshPoint &point : ent->m_points) {
-            writer->writeDouble(13, point.m_source.x);
-            writer->writeDouble(23, point.m_source.y);
-            writer->writeDouble(14, point.m_destination.x);
-            writer->writeDouble(24, point.m_destination.y);
-        }
-        writer->writeInt32(96, static_cast<int>(ent->m_faces.size()));
-        for (const DRW_GeoMeshFace &face : ent->m_faces) {
-            writer->writeInt32(97, face.m_index1);
-            writer->writeInt32(98, face.m_index2);
-            writer->writeInt32(99, face.m_index3);
-        }
-    }
+    if (!writeGeoFields(*writer, *ent, legacy, definition, hasDefinitionLineBreak, binaryLineBreak))
+        return false;
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
     if (!preflightDxfWrite() || writer->hasWriteError()
