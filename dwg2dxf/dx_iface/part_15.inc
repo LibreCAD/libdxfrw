@@ -11,6 +11,47 @@
 ******************************************************************************/
 
 #line 104
+namespace {
+bool sameLayoutBlockRecord(const DRW_Block_Record& expected, const DRW_Block_Record& actual,
+                           DRW::Version sourceVersion) {
+    // BLOCK/ENDBLK pointers and the entity index are parser-only links;
+    // the output uses the table record's semantic fields below.
+    return standardDwgCommonEqual(expected, actual, sourceVersion)
+        && expected.xrefUnloaded == actual.xrefUnloaded
+        && expected.insUnits == actual.insUnits
+        && retainedDoubleEqual(expected.basePoint.x, actual.basePoint.x)
+        && retainedDoubleEqual(expected.basePoint.y, actual.basePoint.y)
+        && retainedDoubleEqual(expected.basePoint.z, actual.basePoint.z)
+        && expected.xrefIndex == actual.xrefIndex
+        && expected.xrefPath == actual.xrefPath
+        && expected.description == actual.description
+        && expected.previewData == actual.previewData
+        && expected.canExplode == actual.canExplode
+        && expected.blockScaling == actual.blockScaling
+        && expected.layoutHandle == actual.layoutHandle
+        && expected.insertCount == actual.insertCount
+        && expected.insertHandles == actual.insertHandles
+        && expected.xrefBlockHandle.code == actual.xrefBlockHandle.code
+        && expected.xrefBlockHandle.size == actual.xrefBlockHandle.size
+        && expected.xrefBlockHandle.ref == actual.xrefBlockHandle.ref
+        && expected.xrefBlockHandle.ref64 == actual.xrefBlockHandle.ref64;
+}
+
+// Snapshot diagnostics distinguish a missing row from a duplicate identity.
+template<class Rows>
+bool findLayoutRow(const Rows& rows, std::uint32_t handle, const typename Rows::value_type*& found) {
+    found = nullptr;
+    for (const auto& candidate : rows) {
+        if (candidate.handle != handle)
+            continue;
+        if (found)
+            return false;
+        found = &candidate;
+    }
+    return true;
+}
+} // namespace
+
 bool dx_iface::hasUnchangedDwgLayoutOutputSources(bool debug) const noexcept {
     const auto fail = [debug](const char* stage) {
         if (debug)
@@ -26,42 +67,8 @@ bool dx_iface::hasUnchangedDwgLayoutOutputSources(bool debug) const noexcept {
             && m_dwgLayoutOutputNod.handle == 0u
             && m_dwgLayoutOutputNodHandle == 0u
             && m_dwgNodDictionaryOutputSources.empty();
-    const auto hasLayoutIdentity = [this](std::uint32_t handle,
-                                           const char* name) {
-        return cData != nullptr
-            && std::count_if(cData->layouts.begin(), cData->layouts.end(),
-                [handle, name](const DRW_Layout& layout) {
-                    return layout.handle == handle && layout.name == name;
-                }) == 1u;
-    };
-    const bool ac1021LineweightsProfile = cData != nullptr
-        && cData->sourceVersion == DRW::AC1021
-        && cData->layouts.size() == 3u
-        && hasLayoutIdentity(0x22u, "Model")
-        && hasLayoutIdentity(0x102u, "ISO A4 Size")
-        && hasLayoutIdentity(0x108u, "Letter Size");
-    const bool ac1021ColorwhProfile = cData != nullptr
-        && cData->sourceVersion == DRW::AC1021
-        && cData->layouts.size() == 3u
-        && hasLayoutIdentity(0x22u, "Model")
-        && hasLayoutIdentity(0x6E6u, "AutoCAD Color Index")
-        && hasLayoutIdentity(0x1DBDu, "True Color");
-    const bool ac1021TrueTypeProfile = cData != nullptr
-        && cData->sourceVersion == DRW::AC1021
-        && cData->layouts.size() == 3u
-        && hasLayoutIdentity(0x22u, "Model")
-        && hasLayoutIdentity(0x18Eu, "ANSI A Plot")
-        && hasLayoutIdentity(0x194u, "ISO A4 Plot");
-    const bool ac1021PlotScreeningProfile = cData != nullptr
-        && cData->sourceVersion == DRW::AC1021
-        && cData->layouts.size() == 7u
-        && hasLayoutIdentity(0x22u, "Model")
-        && hasLayoutIdentity(0x2BDu, "Fill Patterns")
-        && hasLayoutIdentity(0x2C5u, "Grayscales")
-        && hasLayoutIdentity(0x2CDu, "Screening 100%")
-        && hasLayoutIdentity(0x2D4u, "Screening 25%")
-        && hasLayoutIdentity(0x2DBu, "Screening 50%")
-        && hasLayoutIdentity(0x2E2u, "Screening 75%");
+    const auto* witness = cData ? layoutWitness(*cData) : nullptr;
+    const bool expandedNod = witness && witness->expandedNod;
     if (cData == nullptr || m_dwgLayoutOutputOwner != cData
         || m_dwgLayoutOutputGeneration != cData->importGeneration
         || cData->sourceFormat != dx_source_format::DWG
@@ -73,10 +80,7 @@ bool dx_iface::hasUnchangedDwgLayoutOutputSources(bool debug) const noexcept {
         || (m_dwgLayoutOutputNodComplete
             && m_dwgLayoutOutputSourceVersion != DRW::AC1015
             && m_dwgLayoutOutputSourceVersion != DRW::AC1018
-            && !(m_dwgLayoutOutputSourceVersion == DRW::AC1021
-                 && (ac1021LineweightsProfile || ac1021ColorwhProfile
-                     || ac1021TrueTypeProfile
-                     || ac1021PlotScreeningProfile)))
+            && !expandedNod)
         || (m_dwgLayoutOutputNodComplete
             != (m_dwgLayoutOutputNod.handle != 0u))
         || (m_dwgLayoutOutputSourceVersion == DRW::AC1024
@@ -89,148 +93,54 @@ bool dx_iface::hasUnchangedDwgLayoutOutputSources(bool debug) const noexcept {
             && m_dwgNodDictionaryOutputSources.size() != 4u)
         || (m_dwgLayoutOutputSourceVersion == DRW::AC1021
             && !m_dwgNodDictionaryOutputSources.empty()
-            && m_dwgNodDictionaryOutputSources.size()
-                != ((ac1021LineweightsProfile || ac1021ColorwhProfile
-                     || ac1021TrueTypeProfile
-                     || ac1021PlotScreeningProfile)
-                    ? 3u : 1u))
+            && m_dwgNodDictionaryOutputSources.size() != (expandedNod ? 3u : 1u))
         || cData->layouts.size() != m_dwgLayoutOutputSources.size()
         || cData->namedObjectDictionary.handle != m_dwgLayoutOutputNodHandle
         || cData->namedObjectDictionary.hardOwner
             != m_dwgLayoutOutputNodHardOwner)
         return fail("owner, generation, layout count, or NOD identity");
     const DRW::Version sourceVersion = m_dwgLayoutOutputSourceVersion;
-    const auto sameDictionary = [sourceVersion](
-                                   const DRW_Dictionary& expected,
-                                   const DRW_Dictionary& actual) {
-        if (!standardDwgCommonEqual(expected, actual, sourceVersion)
-            || expected.hardOwner != actual.hardOwner
-            || expected.cloning != actual.cloning || expected.countCap
-            || actual.countCap
-            || !expected.hasCompleteDwgEntries()
-            || !actual.hasCompleteDwgEntries()
-            || expected.m_entries.size() != actual.m_entries.size())
-            return false;
-        for (std::size_t index = 0u; index < expected.m_entries.size(); ++index) {
-            const auto& a = expected.m_entries[index];
-            const auto& b = actual.m_entries[index];
-            if (a.m_name != b.m_name || a.m_handle != b.m_handle
-                || a.m_dxfHandleCode != b.m_dxfHandleCode)
-                return false;
-        }
-        return true;
-    };
-    const auto sameBlockRecord = [sourceVersion](
-                                    const DRW_Block_Record& expected,
-                                    const DRW_Block_Record& actual) {
-        // BLOCK/ENDBLK pointers and the entity index are parser-only links;
-        // the output uses the table record's semantic fields below.
-        return standardDwgCommonEqual(expected, actual, sourceVersion)
-            && expected.xrefUnloaded == actual.xrefUnloaded
-            && expected.insUnits == actual.insUnits
-            && retainedDoubleEqual(expected.basePoint.x, actual.basePoint.x)
-            && retainedDoubleEqual(expected.basePoint.y, actual.basePoint.y)
-            && retainedDoubleEqual(expected.basePoint.z, actual.basePoint.z)
-            && expected.xrefIndex == actual.xrefIndex
-            && expected.xrefPath == actual.xrefPath
-            && expected.description == actual.description
-            && expected.previewData == actual.previewData
-            && expected.canExplode == actual.canExplode
-            && expected.blockScaling == actual.blockScaling
-            && expected.layoutHandle == actual.layoutHandle
-            && expected.insertCount == actual.insertCount
-            && expected.insertHandles == actual.insertHandles
-            && expected.xrefBlockHandle.code == actual.xrefBlockHandle.code
-            && expected.xrefBlockHandle.size == actual.xrefBlockHandle.size
-            && expected.xrefBlockHandle.ref == actual.xrefBlockHandle.ref
-            && expected.xrefBlockHandle.ref64 == actual.xrefBlockHandle.ref64;
-    };
-    const auto sameRootEntry = [this](const DRW_Dictionary::Entry& entry) {
-        return entry.m_name == m_dwgLayoutOutputNodEntry.m_name
-            && entry.m_handle == m_dwgLayoutOutputNodEntry.m_handle
-            && entry.m_dxfHandleCode
-                == m_dwgLayoutOutputNodEntry.m_dxfHandleCode;
+    const auto sameDictionary = [sourceVersion](const DRW_Dictionary& expected,
+                                                 const DRW_Dictionary& actual) {
+        return sameDwgOutputDictionary(expected, actual, sourceVersion);
     };
     try {
         const DRW_Dictionary& nod = cData->namedObjectDictionary;
         if (m_dwgLayoutOutputNodComplete
             && !sameDictionary(m_dwgLayoutOutputNod, nod))
             return fail("complete NOD source snapshot changed");
-        const auto rootEntry = std::find_if(nod.m_entries.begin(), nod.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return entry.m_name == "ACAD_LAYOUT";
-            });
-        if (rootEntry == nod.m_entries.end()
-            || std::count_if(nod.m_entries.begin(), nod.m_entries.end(),
-                [](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == "ACAD_LAYOUT";
-                }) != 1u
-            || !sameRootEntry(*rootEntry))
+        const auto sameEntry = [](const DRW_Dictionary::Entry* live, const DRW_Dictionary::Entry& saved) {
+            return live && live->m_name == saved.m_name && live->m_handle == saved.m_handle
+                && live->m_dxfHandleCode == saved.m_dxfHandleCode;
+        };
+        if (!sameEntry(uniqueLayoutRootEntry(nod, "ACAD_LAYOUT"), m_dwgLayoutOutputNodEntry))
             return fail("ACAD_LAYOUT NOD entry");
         for (const auto& row : m_dwgNodDictionaryOutputSources) {
-            const auto liveEntry = std::find_if(
-                nod.m_entries.begin(), nod.m_entries.end(),
-                [&row](const DRW_Dictionary::Entry& entry) {
-                    return entry.m_name == row.second.nodEntry.m_name;
-                });
-            if (liveEntry == nod.m_entries.end()
-                || std::count_if(nod.m_entries.begin(), nod.m_entries.end(),
-                    [&row](const DRW_Dictionary::Entry& entry) {
-                        return entry.m_name == row.second.nodEntry.m_name;
-                    }) != 1u
-                || liveEntry->m_handle != row.second.nodEntry.m_handle
-                || liveEntry->m_dxfHandleCode
-                    != row.second.nodEntry.m_dxfHandleCode)
+            const auto& entry = row.second.nodEntry;
+            if (!sameEntry(uniqueLayoutRootEntry(nod, entry.m_name), entry))
                 return fail("empty NOD child DICTIONARY entry changed");
             const DRW_Dictionary* liveDictionary = nullptr;
-            for (const DRW_Dictionary& candidate : cData->dictionaries) {
-                if (candidate.handle != row.first)
-                    continue;
-                if (liveDictionary != nullptr)
-                    return fail("duplicate empty NOD child DICTIONARY identity");
-                liveDictionary = &candidate;
-            }
-            if (liveDictionary == nullptr
-                || !sameDictionary(row.second.model, *liveDictionary))
+            if (!findLayoutRow(cData->dictionaries, row.first, liveDictionary))
+                return fail("duplicate empty NOD child DICTIONARY identity");
+            if (!liveDictionary || !sameDictionary(row.second.model, *liveDictionary))
                 return fail("empty NOD child DICTIONARY source snapshot changed");
         }
         const DRW_Dictionary* liveLayoutDictionary = nullptr;
-        std::vector<const DRW_Dictionary*> liveExtensions(
-            m_dwgLayoutOutputSources.size(), nullptr);
-        std::vector<const DRW_Block_Record*> liveBlockRecords(
-            m_dwgLayoutOutputSources.size(), nullptr);
-        std::size_t index = 0u;
         for (const auto& row : m_dwgLayoutOutputSources) {
-            if (row.first != row.second.model.handle
-                || index >= m_dwgLayoutOutputSources.size())
+            const auto& source = row.second;
+            if (row.first != source.model.handle)
                 return fail("snapshot layout index");
             const DRW_Layout* liveLayout = nullptr;
-            for (const DRW_Layout& candidate : cData->layouts) {
-                if (candidate.handle != row.first)
-                    continue;
-                if (liveLayout != nullptr)
-                    return fail("duplicate live LAYOUT identity");
-                liveLayout = &candidate;
-            }
-            const DRW_Block_Record* liveBlockRecord = nullptr;
-            for (const DRW_Block_Record& candidate : cData->blockRecords) {
-                if (candidate.handle != row.second.blockRecord.handle)
-                    continue;
-                if (liveBlockRecord != nullptr)
-                    return fail("duplicate live BLOCK_RECORD identity");
-                liveBlockRecord = &candidate;
-            }
-            const bool layoutSame = liveLayout != nullptr
-                && dxfLayout::Decoder::sameModel(
-                    row.second.model, *liveLayout,
-                    [sourceVersion](const DRW_TableEntry& expected,
-                       const DRW_TableEntry& actual) {
-                        return standardDwgCommonEqual(
-                            expected, actual, sourceVersion);
-                    });
-            const bool blockRecordSame = liveBlockRecord != nullptr
-                && sameBlockRecord(row.second.blockRecord,
-                                   *liveBlockRecord);
+            if (!findLayoutRow(cData->layouts, row.first, liveLayout))
+                return fail("duplicate live LAYOUT identity");
+            const DRW_Block_Record* block = nullptr;
+            if (!findLayoutRow(cData->blockRecords, source.blockRecord.handle, block))
+                return fail("duplicate live BLOCK_RECORD identity");
+            const bool layoutSame = liveLayout && dxfLayout::Decoder::sameModel(
+                source.model, *liveLayout, [sourceVersion](const auto& expected, const auto& actual) {
+                    return standardDwgCommonEqual(expected, actual, sourceVersion);
+                });
+            const bool blockRecordSame = block && sameLayoutBlockRecord(source.blockRecord, *block, sourceVersion);
             if (!layoutSame || !blockRecordSame) {
                 if (debug)
                     std::cerr << "LAYOUT DWG source snapshot mismatch details: layout="
@@ -239,97 +149,47 @@ bool dx_iface::hasUnchangedDwgLayoutOutputSources(bool debug) const noexcept {
                               << '\n';
                 return fail("LAYOUT or reciprocal BLOCK_RECORD changed");
             }
+            const DRW_Dictionary* extension = nullptr;
             liveLayoutDictionary = nullptr;
-            liveExtensions[index] = nullptr;
-            liveBlockRecords[index] = nullptr;
-            for (const DRW_Dictionary& candidate : cData->dictionaries) {
+            for (const auto& candidate : cData->dictionaries) {
                 if (candidate.handle == m_dwgLayoutOutputDictionary.handle) {
-                    if (liveLayoutDictionary != nullptr)
+                    if (liveLayoutDictionary)
                         return fail("duplicate layout dictionary identity");
                     liveLayoutDictionary = &candidate;
                 }
-                if (candidate.handle
-                    == row.second.extensionDictionary.handle) {
-                    if (liveExtensions[index] != nullptr)
+                if (candidate.handle == source.extensionDictionary.handle) {
+                    if (extension)
                         return fail("duplicate extension dictionary identity");
-                    liveExtensions[index] = &candidate;
+                    extension = &candidate;
                 }
             }
-            for (const DRW_Block_Record& candidate : cData->blockRecords)
-                if (candidate.handle == row.second.blockRecord.handle)
-                    liveBlockRecords[index] = &candidate;
-            if (liveBlockRecords[index] == nullptr
-                || !sameBlockRecord(row.second.blockRecord,
-                                    *liveBlockRecords[index]))
-                return fail("LAYOUT BLOCK_RECORD snapshot changed");
-            if (row.second.extensionDictionary.handle == 0u) {
-                if (row.second.model.xDictHandle != 0u
-                    || liveExtensions[index] != nullptr
-                    || !row.second.extensionXRecordHandles.empty())
+            if (!source.extensionDictionary.handle) {
+                if (source.model.xDictHandle || extension || !source.extensionXRecordHandles.empty())
                     return fail("LAYOUT without XDICTIONARY acquired extension data");
-            } else {
-                if (row.second.model.xDictHandle
-                        != row.second.extensionDictionary.handle
-                    || liveExtensions[index] == nullptr
-                    || !sameDictionary(row.second.extensionDictionary,
-                                       *liveExtensions[index])
-                    || row.second.extensionXRecordHandles.size()
-                        != row.second.extensionDictionary.m_entries.size()
-                    || row.second.extensionXRecordModels.size()
-                        != row.second.extensionXRecordHandles.size())
-                    return fail("LAYOUT extension DICTIONARY snapshot changed");
-                for (std::size_t childIndex = 0u;
-                     childIndex < row.second.extensionXRecordHandles.size();
-                     ++childIndex) {
-                    const std::uint32_t handle =
-                        row.second.extensionXRecordHandles[childIndex];
-                    const DRW_XRecord& expectedRecord =
-                        row.second.extensionXRecordModels[childIndex];
-                    const DRW_XRecord* liveRecord = nullptr;
-                    const DRW_XRecord* frozenRecord = nullptr;
-                    std::size_t liveMatches = 0u;
-                    std::size_t frozenMatches = 0u;
-                    for (const DRW_XRecord& candidate : cData->xRecords) {
-                        if (candidate.handle != handle)
-                            continue;
-                        liveRecord = &candidate;
-                        ++liveMatches;
-                    }
-                    if (m_xrecordWriteSourceOwner != nullptr) {
-                        if (m_xrecordWriteSourceOwner != cData)
-                            return fail("LAYOUT XRECORD snapshot owner changed");
-                        for (const DRW_XRecord& candidate :
-                             m_xrecordWriteSources) {
-                            if (candidate.handle != handle)
-                                continue;
-                            frozenRecord = &candidate;
-                            ++frozenMatches;
-                        }
-                    }
-                    if (expectedRecord.handle != handle
-                        || liveMatches != 1u || liveRecord == nullptr
-                        || (m_xrecordWriteSourceOwner != nullptr
-                            && (frozenMatches != 1u
-                                || frozenRecord == nullptr))
-                        || liveRecord->parentHandle
-                            != row.second.extensionDictionary.handle
-                        || !standardDwgModelsEqual(
-                            expectedRecord, *liveRecord, sourceVersion,
-                            dwgObjType::XRECORD))
-                        return fail("LAYOUT extension XRECORD source role changed");
-                    if (frozenRecord != nullptr
-                        && !standardDwgModelsEqual(
-                            *frozenRecord, *liveRecord, sourceVersion,
-                            dwgObjType::XRECORD))
-                        return fail("LAYOUT extension XRECORD source snapshot changed");
-                }
+                continue;
             }
-            ++index;
+            const auto& children = source.extensionXRecordHandles;
+            if (source.model.xDictHandle != source.extensionDictionary.handle || !extension
+                || !sameDictionary(source.extensionDictionary, *extension)
+                || children.size() != extension->m_entries.size()
+                || source.extensionXRecordModels.size() != children.size())
+                return fail("LAYOUT extension DICTIONARY snapshot changed");
+            for (std::size_t i = 0; i < children.size(); ++i) {
+                const auto& expected = source.extensionXRecordModels[i];
+                const auto* live = uniqueDwgSourceRecord(cData->xRecords, children[i]);
+                if (m_xrecordWriteSourceOwner && m_xrecordWriteSourceOwner != cData)
+                    return fail("LAYOUT XRECORD snapshot owner changed");
+                const auto* frozen = m_xrecordWriteSourceOwner
+                    ? uniqueDwgSourceRecord(m_xrecordWriteSources, children[i]) : nullptr;
+                if (expected.handle != children[i] || !live || (m_xrecordWriteSourceOwner && !frozen)
+                    || live->parentHandle != extension->handle
+                    || !standardDwgModelsEqual(expected, *live, sourceVersion, dwgObjType::XRECORD))
+                    return fail("LAYOUT extension XRECORD source role changed");
+                if (frozen && !standardDwgModelsEqual(*frozen, *live, sourceVersion, dwgObjType::XRECORD))
+                    return fail("LAYOUT extension XRECORD source snapshot changed");
+            }
         }
-        if (index != m_dwgLayoutOutputSources.size()
-            || liveLayoutDictionary == nullptr
-            || !sameDictionary(m_dwgLayoutOutputDictionary,
-                               *liveLayoutDictionary))
+        if (!liveLayoutDictionary || !sameDictionary(m_dwgLayoutOutputDictionary, *liveLayoutDictionary))
             return fail("ACAD_LAYOUT dictionary snapshot changed");
         return true;
     } catch (...) {

@@ -919,6 +919,28 @@ bool dx_iface::isDwgLayerStateCompatibilityRecord(
     });
 }
 
+namespace {
+bool sameDwgOutputDictionary(const DRW_Dictionary& expected, const DRW_Dictionary& actual,
+                             DRW::Version sourceVersion) {
+    if (!standardDwgCommonEqual(expected, actual, sourceVersion)
+        || expected.hardOwner != actual.hardOwner
+        || expected.cloning != actual.cloning || expected.countCap
+        || actual.countCap
+        || !expected.hasCompleteDwgEntries()
+        || !actual.hasCompleteDwgEntries()
+        || expected.m_entries.size() != actual.m_entries.size())
+        return false;
+    for (std::size_t index = 0u; index < expected.m_entries.size(); ++index) {
+        const auto& a = expected.m_entries[index];
+        const auto& b = actual.m_entries[index];
+        if (a.m_name != b.m_name || a.m_handle != b.m_handle
+            || a.m_dxfHandleCode != b.m_dxfHandleCode)
+            return false;
+    }
+    return true;
+}
+} // namespace
+
 bool dx_iface::hasUnchangedDwgLayerStateOutputSource() const noexcept {
     if (!m_dwgLayerStateOutputPrepared)
         return m_dwgLayerStateOutputOwner == nullptr
@@ -947,25 +969,9 @@ bool dx_iface::hasUnchangedDwgLayerStateOutputSource() const noexcept {
         || extensionHandle
             != m_dwgLayerStateOutputSource.extensionDictionary.handle)
         return false;
-    const auto sameDictionary = [sourceVersion](
-                                  const DRW_Dictionary& expected,
-                                  const DRW_Dictionary& actual) {
-        if (!standardDwgCommonEqual(expected, actual, sourceVersion)
-            || expected.hardOwner != actual.hardOwner
-            || expected.cloning != actual.cloning || expected.countCap
-            || actual.countCap
-            || !expected.hasCompleteDwgEntries()
-            || !actual.hasCompleteDwgEntries()
-            || expected.m_entries.size() != actual.m_entries.size())
-            return false;
-        for (std::size_t index = 0u; index < expected.m_entries.size(); ++index) {
-            const auto& a = expected.m_entries[index];
-            const auto& b = actual.m_entries[index];
-            if (a.m_name != b.m_name || a.m_handle != b.m_handle
-                || a.m_dxfHandleCode != b.m_dxfHandleCode)
-                return false;
-        }
-        return true;
+    const auto sameDictionary = [sourceVersion](const DRW_Dictionary& expected,
+                                                 const DRW_Dictionary& actual) {
+        return sameDwgOutputDictionary(expected, actual, sourceVersion);
     };
     const bool recheckAc1024EmptyRootWire = sourceVersion == DRW::AC1024
         && m_dwgLayerStateOutputSource.extensionDictionary.m_entries.size() == 1u

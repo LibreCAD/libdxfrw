@@ -1296,18 +1296,16 @@
     bool m_dwgLayoutsObjectsInspected{false};
     bool m_dwgLayoutBlocksInspected{false};
     bool m_legacyLayoutBlocksInspected{false};
+    void clearDwgLayoutOutput();
+    const DRW_XRecord* boundAerialLayoutThumbnail(const DRW_Dictionary& extension) const;
     void stageDwgLayoutNodProfile(
-        const DRW_Dictionary& nod,
-        bool ac1015Profile, bool ac1018Profile, bool ac1021Profile,
-        bool ac1021LineweightsProfile, bool ac1021ColorwhProfile,
-        bool ac1021TrueTypeProfile, bool ac1021PlotScreeningProfile,
+        const DRW_Dictionary& nod, bool expandedNod,
         bool debug, std::map<std::uint32_t, DwgNodDictionaryOutputSource>& selectedNodDictionaries,
         bool& completeNodProfile);
     bool stageDwgLayoutSourceProfiles(
         const DRW_Dictionary* layoutDictionary,
         const std::vector<const char*>& expected,
-        bool ac1015Profile, bool ac1018Profile, bool ac1024AerialProfile,
-        bool expectedLayoutDictionaryCommonTail, bool debug,
+        bool ac1024AerialProfile, bool debug,
         std::map<std::uint32_t, DwgLayoutOutputSource>& selected,
         std::set<std::string>& selectedNames,
         std::vector<std::uint32_t>& stagedLayoutExtensionDictionaries,
