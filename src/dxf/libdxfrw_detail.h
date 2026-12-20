@@ -594,6 +594,7 @@ static inline bool writeDxfFieldValue(dxfWriter* writer, DRW::Version version,
 
 class dxfRW::RecordStateScope final {
 public:
+    class ObjectSection;
     enum class ObjectOrder { AppDataFirst, OwnerFirst, CheckedOwnerFirst };
     template<class Body>
     static bool writeObject(dxfRW& output, DRW_TableEntry& entry, const char* name,

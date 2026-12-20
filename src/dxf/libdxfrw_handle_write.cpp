@@ -178,11 +178,7 @@ bool dxfRW::planDxfGroupHandles() {
                     return failDxfWrite();
                 sourceNameBytes -= group.name.size();
             }
-            std::string name = group.name;
-            for (char& character : name)
-                character = static_cast<char>(dxfAsciiUpper(
-                    static_cast<unsigned char>(character)));
-            if (!names.insert(std::move(name)).second)
+            if (!names.insert(dxfSymbolNameKey(group.name)).second)
                 return failDxfWrite();
             std::unordered_set<std::uint32_t> members;
             members.reserve(group.m_entityHandles.size());
@@ -224,6 +220,444 @@ bool dxfRW::planDxfGroupHandles() {
     return true;
 }
 
+// Keep projected names alive through the OBJECTS transaction. Source dictionaries
+// retain their own ordering and per-entry ownership, including mixed 350/360s.
+class dxfRW::RecordStateScope::ObjectSection {
+    dxfRW& out;
+    const std::vector<DRW_ImageDef*>& images;
+    std::uint32_t imageHandle = 0;
+    std::string imageHex;
+    std::vector<std::string> imageKeys;
+    std::vector<DxfDictionaryOutputEntry> imageEntries;
+
+    bool hasImages() const { return !images.empty() || out.m_generatedImageDictionarySource; }
+
+    static DxfDictionaryOutputEntry project(const DRW_Dictionary& source,
+                                            const DRW_Dictionary::Entry& entry,
+                                            std::uint32_t target) {
+        return {entry.m_name, target, dictionaryEntryCode(entry, source.hardOwner == 1 ? 360 : 350)};
+    }
+
+    // Authored GROUPs and generated C/D dictionaries can lack a source identity.
+    bool bind(std::uint32_t source, std::uint32_t target, bool optional = false) {
+        return out.preflightDxfWrite()
+            && ((optional && !source) || out.bindDxfWriteSourceObjectHandle(source, target));
+    }
+
+    void dictionaryHeader(std::string_view handle, std::string_view owner) {
+        out.writer->writeString(0, "DICTIONARY");
+        out.writer->writeString(5, handle);
+        if (!owner.empty())
+            out.writer->writeString(330, owner);
+        out.writer->writeString(100, "AcDbDictionary");
+        out.writer->writeInt16(281, 1);
+    }
+
+    void dictionaryEntry(std::string_view name, std::uint32_t handle) {
+        out.writer->writeUtf8String(3, name);
+        out.writer->writeString(350, out.toHexStr(handle));
+    }
+
+    bool planImages() try {
+        if (!hasImages())
+            return true;
+        imageHandle = out.m_plannedImageDictionaryHandle;
+        if (!imageHandle && !out.allocateDxfHandle(imageHandle))
+            return false;
+        out.m_plannedImageDictionaryHandle = imageHandle;
+        imageHex = out.toHexStr(imageHandle);
+        if (!DRW::reserve(imageKeys, static_cast<int>(images.size())))
+            return out.failDxfWrite();
+        const auto& source = out.m_generatedImageDictionarySource;
+        const auto& planned = out.m_plannedImageDefinitions;
+        const auto generation = out.m_generatedImageDictionaryGeneration;
+        std::set<std::string> normalized;
+        if (source) {
+            for (const auto& entry : source->m_entries)
+                if (planned.count({generation, entry.m_handle}))
+                    normalized.insert(dxfSymbolNameKey(entry.m_name));
+        }
+        for (const auto* definition : images) {
+            const auto& path = definition->name;
+            const auto separator = path.find_last_of("/\\");
+            const auto start = separator == std::string::npos ? 0 : separator + 1;
+            const auto extension = path.find_last_of('.');
+            const auto end = extension == std::string::npos || extension < start ? path.size() : extension;
+            std::string base = path.substr(start, end - start);
+            if (base.empty())
+                base = "image";
+            std::string key = base;
+            for (std::size_t suffix = 2; !normalized.insert(dxfSymbolNameKey(key)).second; ++suffix)
+                key = base + "_" + std::to_string(suffix);
+            imageKeys.push_back(std::move(key));
+        }
+        if (!source)
+            return true;
+        std::map<std::uint32_t, std::size_t> indices;
+        for (std::size_t i = 0; i < images.size(); ++i)
+            if (!indices.emplace(images[i]->handle, i).second)
+                return out.failDxfWrite();
+        std::vector<bool> selected(images.size(), false);
+        if (!DRW::reserve(imageEntries, static_cast<int>(images.size())))
+            return out.failDxfWrite();
+        for (const auto& entry : source->m_entries) {
+            const auto definition = planned.find({generation, entry.m_handle});
+            if (definition == planned.end())
+                return out.failDxfWrite();
+            const auto target = definition->second->handle;
+            const auto index = indices.find(target);
+            if (index == indices.end() || selected[index->second])
+                return out.failDxfWrite();
+            selected[index->second] = true;
+            imageEntries.push_back(project(*source, entry, target));
+        }
+        for (std::size_t i = 0; i < images.size(); ++i)
+            if (!selected[i])
+                imageEntries.push_back({imageKeys[i], images[i]->handle, 350});
+        return true;
+    } catch (...) {
+        return out.failDxfWrite();
+    }
+
+    bool writeRoot() {
+        const auto& source = out.m_generatedNodSource;
+        const auto plot = out.m_dxfDefaultPlotDictionary;
+        if (!source) {
+            dictionaryHeader("C", out.version >= DRW::AC1014 ? "0" : "");
+            out.writer->writeString(3, "ACAD_GROUP");
+            out.writer->writeString(350, "D");
+            if (plot) {
+                out.writer->writeString(3, "ACAD_PLOTSTYLENAME");
+                out.writer->writeString(350, out.toHexStr(plot));
+            }
+            if (hasImages()) {
+                out.writer->writeString(3, "ACAD_IMAGE_DICT");
+                out.writer->writeString(350, imageHex);
+            }
+            // Preserve each routed dictionary's original handle spelling.
+            for (const auto& entry : out.m_rootDictEntries) {
+                out.writer->writeUtf8String(3, entry.first);
+                out.writer->writeString(350, entry.second);
+            }
+            return true;
+        }
+        std::vector<DxfDictionaryOutputEntry> selected, ordered;
+        std::map<std::string, std::size_t> selectedKeys;
+        std::vector<bool> used;
+        try {
+            const auto select = [&](std::string_view key, std::uint32_t target) {
+                if (selected.size() >= DRW_Dictionary::kMaxEntries
+                    || !selectedKeys.emplace(dxfSymbolNameKey(key), selected.size()).second)
+                    return false;
+                selected.push_back({key, target, 350});
+                return true;
+            };
+            if (!select("ACAD_GROUP", 0xDu) || (plot && !select("ACAD_PLOTSTYLENAME", plot))
+                || (hasImages() && !select("ACAD_IMAGE_DICT", imageHandle)))
+                return out.failDxfWrite();
+            for (const auto& entry : out.m_rootDictEntries) {
+                std::uint64_t target = 0;
+                if (!parseRawDxfHandleLexeme(entry.second, target)
+                    || target > std::numeric_limits<std::uint32_t>::max()
+                    || !select(entry.first, static_cast<std::uint32_t>(target)))
+                    return out.failDxfWrite();
+            }
+            used.resize(selected.size(), false);
+            ordered.reserve(selected.size());
+            for (const auto& entry : source->m_entries) {
+                const auto key = dxfSymbolNameKey(entry.m_name);
+                const auto index = selectedKeys.find(key);
+                if (index == selectedKeys.end())
+                    continue; // Only retain entries selected for this export.
+                const auto target = selected[index->second].target;
+                if ((key != "ACAD_IMAGE_DICT" || images.empty() || out.m_generatedImageDictionarySource)
+                    && out.remapObjectHandle(entry.m_handle) != target)
+                    return out.failDxfWrite();
+                ordered.push_back(project(*source, entry, target));
+                used[index->second] = true;
+            }
+            for (std::size_t i = 0; i < selected.size(); ++i)
+                if (!used[i])
+                    ordered.push_back(selected[i]);
+        } catch (...) {
+            return out.failDxfWrite();
+        }
+        return out.writeDictionaryRecord(*source, 0xCu, 0u, !source->omitLegacyDxfCloning(out.version), &ordered);
+    }
+
+    bool writeGroupDictionary() {
+        const auto& source = out.m_generatedGroupDictionarySource;
+        if (!source) {
+            dictionaryHeader("D", "C");
+            for (std::size_t i = 0; i < out.m_groups.size(); ++i)
+                dictionaryEntry(out.m_groups[i].name, out.m_plannedDxfGroupHandles[i]);
+            return true;
+        }
+        std::vector<DxfDictionaryOutputEntry> entries;
+        try {
+            if (source->m_entries.size() != out.m_groups.size())
+                return out.failDxfWrite();
+            std::map<std::uint32_t, const DRW_Group*> groups;
+            for (const auto& group : out.m_groups)
+                if (!group.handle || !groups.emplace(group.handle, &group).second)
+                    return out.failDxfWrite();
+            entries.reserve(groups.size());
+            const auto& handles = out.m_plannedDxfGroupSourceHandles;
+            for (const auto& entry : source->m_entries) {
+                const auto group = groups.find(entry.m_handle);
+                const auto emitted = handles.find(entry.m_handle);
+                if (group == groups.end() || group->second->name != entry.m_name || emitted == handles.end())
+                    return out.failDxfWrite();
+                entries.push_back(project(*source, entry, emitted->second));
+            }
+        } catch (...) {
+            return out.failDxfWrite();
+        }
+        return out.writeDictionaryRecord(*source, 0xDu, 0xCu, !source->omitLegacyDxfCloning(out.version), &entries);
+    }
+
+    bool writePlotDictionary() {
+        if (!out.m_dxfDefaultPlotDictionary)
+            return true;
+        const auto dict = out.toHexStr(out.m_dxfDefaultPlotDictionary);
+        const auto placeholder = out.toHexStr(out.m_dxfDefaultPlotPlaceholder);
+        return (out.writer->writeString(0, out.m_dxfDefaultPlotDictionaryRecord)
+            && out.writer->writeString(5, dict)
+            && out.writer->writeString(330, "C")
+            && out.writer->writeString(100, "AcDbDictionary")
+            && out.writer->writeInt16(281, 1)
+            && out.writer->writeString(3, "Normal")
+            && out.writer->writeString(350, placeholder)
+            && out.writer->writeString(100, "AcDbDictionaryWithDefault")
+            && out.writer->writeString(340, placeholder)
+            && out.writer->writeString(0, "ACDBPLACEHOLDER")
+            && out.writer->writeString(5, placeholder)
+            && out.writer->writeString(330, dict)) || out.failDxfWrite();
+    }
+
+    bool writeReactors() {
+        const auto& sources = out.m_imagePlanSources;
+        const auto& replacements = out.m_regeneratedImageSourceReactors;
+        for (const auto& planned : out.m_plannedImageDefinitions) {
+            const auto source = sources.find(planned.second);
+            if (source == sources.end())
+                return out.failDxfWrite();
+            const auto found = replacements.find(planned.second);
+            for (const auto& reactor : source->second->selectedReactors)
+                if (found == replacements.end() || !found->second.count(reactor.handle))
+                    return out.failDxfWrite();
+        }
+        for (std::size_t i = 0; i < images.size(); ++i) {
+            auto* image = images.at(i);
+            std::map<std::string, const DRW_ImageDefinitionReactor*> selected;
+            const auto plan = sources.find(image);
+            const auto found = replacements.find(image);
+            try {
+                if (plan != sources.end() && found != replacements.end()) {
+                    for (const auto& source : plan->second->selectedReactors) {
+                        const auto it = found->second.find(source.handle);
+                        if (it != found->second.end())
+                            selected.emplace(out.toHexStr(it->second), &source);
+                    }
+                }
+            } catch (...) {
+                return out.failDxfWrite();
+            }
+            for (const auto& reactor : image->reactors) {
+                const auto it = selected.find(reactor.first);
+                const auto* source = it == selected.end() ? nullptr : it->second;
+                out.writer->writeString(0, "IMAGEDEF_REACTOR");
+                out.writer->writeString(5, reactor.first);
+                out.writer->writeString(330, reactor.second);
+                if (source && !out.writeTableEntryAppData(*source))
+                    return false;
+                out.writer->writeString(100, "AcDbRasterImageDefReactor");
+                out.writer->writeInt32(90, 2);
+                out.writer->writeString(330, reactor.second);
+                if (source && !source->extData.empty() && !out.writeExtData(source->extData))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool writeImage(DRW_ImageDef* image) {
+        out.writer->writeString(0, "IMAGEDEF");
+        out.writer->writeString(5, out.toHexStr(image->handle));
+        if (out.version > DRW::AC1014 && !imageHex.empty()) {
+            image->parentHandle = imageHandle;
+            out.writer->writeString(330, imageHex);
+        }
+        if (!out.writeTableEntryAppData(*image, false))
+            return false;
+        const auto capacity = std::min<std::size_t>(dwgSafety::MaxReactorCount,
+            image->reactorHandles.size() + image->reactors.size());
+        std::vector<std::uint32_t> emitted, sorted;
+        if (!DRW::reserve(emitted, static_cast<int>(capacity)))
+            return out.failDxfWrite();
+        const auto append = [&](std::uint32_t handle) {
+            if (!handle || emitted.size() >= dwgSafety::MaxReactorCount)
+                return false;
+            emitted.push_back(handle);
+            return true;
+        };
+        const auto replacements = out.m_regeneratedImageSourceReactors.find(image);
+        for (const auto source : image->reactorHandles) {
+            if (replacements != out.m_regeneratedImageSourceReactors.end() && replacements->second.count(source))
+                continue;
+            const auto target = out.m_referenceResolver ? out.resolveReference(source) : out.remapObjectHandle(source);
+            if (source && out.m_referenceResolver && !target)
+                continue;
+            if (!append(target))
+                return out.failDxfWrite();
+        }
+        if (out.version < DRW::AC1014 && !emitted.empty())
+            return out.failDxfWrite();
+        // Minted reactors are already final output identities.
+        for (const auto& reactor : image->reactors) {
+            const auto& key = reactor.first;
+            std::uint32_t target = 0;
+            if (!DxfHex::parse(key.data(), key.data() + key.size(), target) || !append(target))
+                return out.failDxfWrite();
+        }
+        // Detect collisions without reordering retained links.
+        if (!DRW::reserve(sorted, static_cast<int>(emitted.size())))
+            return out.failDxfWrite();
+        sorted.assign(emitted.begin(), emitted.end());
+        std::sort(sorted.begin(), sorted.end());
+        if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end())
+            return out.failDxfWrite();
+        out.writer->writeString(102, "{ACAD_REACTORS");
+        for (const auto reactor : emitted)
+            out.writer->writeString(330, out.toHexStr(reactor));
+        out.writer->writeString(102, "}");
+        out.writer->writeString(100, "AcDbRasterImageDef");
+        out.writer->writeInt32(90, image->imgVersion);
+        out.writer->writeUtf8String(1, image->name);
+        out.writer->writeDouble(10, image->u);
+        out.writer->writeDouble(20, image->v);
+        // LibreCAD writes pixel size as a 2D point (11/21). The reader also accepts 12.
+        out.writer->writeDouble(11, image->up);
+        out.writer->writeDouble(21, image->vp);
+        out.writer->writeInt16(280, image->loaded);
+        out.writer->writeInt16(281, image->resolution);
+        return image->extData.empty() || out.writeExtData(image->extData);
+    }
+
+    bool writeImages() {
+        const auto& source = out.m_generatedImageDictionarySource;
+        if (source) {
+            if (!out.writeDictionaryRecord(*source, imageHandle, 0xCu, true, &imageEntries)
+                || !bind(source->handle, imageHandle))
+                return false;
+        } else if (!images.empty()) {
+            dictionaryHeader(imageHex, "C");
+            for (std::size_t i = 0; i < images.size(); ++i)
+                dictionaryEntry(imageKeys.at(i), images.at(i)->handle);
+        }
+        for (std::size_t i = 0; i < images.size(); ++i)
+            if (!writeImage(images.at(i)))
+                return false;
+        for (const auto& item : out.m_plannedImageSourceHandles)
+            if ((!source || item.first != source->handle) && !bind(item.first, item.second))
+                return false;
+        return true;
+    }
+
+    bool writeNamedDictionaries() {
+        for (const auto& dict : out.m_namedDictObjects) {
+            if (out.m_writingContext.sourceHandleToWrittenTableMap.count(dict.handle))
+                return out.failDxfWrite();
+            const auto target = out.remapObjectHandle(dict.handle);
+            if (!target || isDxfFixedOutputHandle(target) || !out.reserveHandle(target))
+                return out.failDxfWrite();
+            const auto owner = dict.parentHandle ? out.remapObjectHandle(dict.parentHandle) : 0xCu;
+            if (!out.writeDictionaryRecord(dict, target, owner, out.version > DRW::AC1014,
+                    nullptr, DxfDictionaryRecordPhase::Emit) || !bind(dict.handle, target))
+                return false;
+        }
+        return true;
+    }
+
+    bool writeGroups() {
+        const auto& handles = out.m_plannedDxfGroupHandles;
+        const auto& members = out.m_writingContext.sourceHandleToMintedMap;
+        for (std::size_t i = 0; i < out.m_groups.size(); ++i) {
+            const auto& group = out.m_groups[i];
+            out.writer->writeString(0, "GROUP");
+            out.writer->writeString(5, out.toHexStr(handles[i]));
+            if (!out.writeTableEntryAppData(group))
+                return false;
+            out.writer->writeString(330, "D");
+            out.writer->writeString(100, "AcDbGroup");
+            out.writer->writeUtf8String(300, group.m_description);
+            out.writer->writeInt16(70, group.m_isUnnamed ? 1 : 0);
+            out.writer->writeInt16(71, group.m_selectable ? 1 : 0);
+            for (const auto source : group.m_entityHandles) {
+                const auto it = members.find(source);
+                if (it == members.end())
+                    return out.failDxfWrite();
+                out.writer->writeString(340, out.toHexStr(it->second));
+            }
+            if ((!group.extData.empty() && !out.writeExtData(group.extData))
+                || !bind(group.handle, handles[i], true))
+                return false;
+        }
+        return true;
+    }
+
+public:
+    explicit ObjectSection(dxfRW& owner) : out(owner), images(owner.imageDef) {}
+
+    bool validate() const try {
+        DxfDictionaryEntryAdmission root;
+        std::size_t sourceNameBytes = DRW::kMaxDxfBinaryPayloadBytes;
+        root.accept("ACAD_GROUP", 0xDu);
+        if (out.m_dxfDefaultPlotDictionary && !root.accept("ACAD_PLOTSTYLENAME", out.m_dxfDefaultPlotDictionary))
+            return false;
+        if (hasImages())
+            root.accept("ACAD_IMAGE_DICT", 0);
+        for (const auto& entry : out.m_rootDictEntries) {
+            if (out.m_generatedNodSource) {
+                if (entry.first.size() > sourceNameBytes)
+                    return false;
+                sourceNameBytes -= entry.first.size();
+            }
+            std::uint64_t target = 0;
+            if (!parseRawDxfHandleLexeme(entry.second, target) || !root.accept(entry.first, target))
+                return false;
+        }
+        for (const auto& dict : out.m_namedDictObjects) {
+            if (!dict.handle || dict.hardOwner < 0 || dict.hardOwner > 1
+                || dict.cloning < 0 || dict.cloning > std::numeric_limits<std::int16_t>::max()
+                || !dict.hasCompleteDxfEntries())
+                return false;
+            DxfDictionaryEntryAdmission entries;
+            for (const auto& entry : dict.m_entries) {
+                const auto target = out.remapObjectHandle(entry.m_handle);
+                if (!target || !isSafeDxfRecordText(entry.m_name) || !entries.accept(entry.m_name, target))
+                    return false;
+            }
+        }
+        if (images.size() > DRW_Dictionary::kMaxEntries)
+            return false;
+        for (const auto* image : images)
+            if (!image || image->reactorHandles.size() > dwgSafety::MaxReactorCount
+                || image->reactors.size() > dwgSafety::MaxReactorCount)
+                return false;
+        return true;
+    } catch (...) {
+        return false;
+    }
+
+    bool write() {
+        return planImages() && writeRoot() && bind(out.m_generatedNodSourceHandle, 0xCu, true)
+            && writeGroupDictionary() && bind(out.m_generatedGroupDictionarySourceHandle, 0xDu, true)
+            && writePlotDictionary() && writeReactors() && writeImages()
+            && writeNamedDictionaries() && writeGroups();
+    }
+};
+
 bool dxfRW::writeObjects() {
     if (!preflightDxfWrite())
         return false;
@@ -243,494 +677,24 @@ bool dxfRW::writeObjects() {
         || (m_generatedGroupDictionarySourceHandle != 0u
             && remapObjectHandle(m_generatedGroupDictionarySourceHandle) != 0xDu))
         return failDxfWrite();
-    // Validate registered authored dictionaries before allocating generated
-    // image/GROUP identities or entering the OBJECTS record transaction.
-    try {
-        DxfDictionaryEntryAdmission root;
-        std::size_t sourceNameBytes = DRW::kMaxDxfBinaryPayloadBytes;
-        root.accept("ACAD_GROUP", 0xDu);
-        if (m_dxfDefaultPlotDictionary != 0u
-            && !root.accept("ACAD_PLOTSTYLENAME", m_dxfDefaultPlotDictionary))
-            return failDxfWrite();
-        if (!imageDef.empty() || m_generatedImageDictionarySource)
-            root.accept("ACAD_IMAGE_DICT", 0);
-        for (const auto& entry : m_rootDictEntries) {
-            if (m_generatedNodSource) {
-                if (entry.first.size() > sourceNameBytes)
-                    return failDxfWrite();
-                sourceNameBytes -= entry.first.size();
-            }
-            std::uint64_t target = 0;
-            if (!parseRawDxfHandleLexeme(entry.second, target)
-                || !root.accept(entry.first, target)) {
-                m_writeError = true;
-                return false;
-            }
-        }
-        for (const auto& dictionary : m_namedDictObjects) {
-            if (dictionary.handle == 0
-                || dictionary.hardOwner < 0 || dictionary.hardOwner > 1
-                || dictionary.cloning < 0
-                || dictionary.cloning > std::numeric_limits<std::int16_t>::max()
-                || !dictionary.hasCompleteDxfEntries()) {
-                m_writeError = true;
-                return false;
-            }
-            DxfDictionaryEntryAdmission entries;
-            for (const auto& entry : dictionary.m_entries) {
-                const auto target = remapObjectHandle(entry.m_handle);
-                if (target == 0 || !isSafeDxfRecordText(entry.m_name)
-                    || !entries.accept(entry.m_name, target)) {
-                    m_writeError = true;
-                    return false;
-                }
-            }
-        }
-    } catch (...) {
-        m_writeError = true;
-        return false;
-    }
-    if (imageDef.size() > DRW_Dictionary::kMaxEntries)
+    // Validate before allocating image identities or staging any OBJECTS bytes.
+    RecordStateScope::ObjectSection section(*this);
+    if (!section.validate())
         return failDxfWrite();
-    for (const DRW_ImageDef* definition : imageDef) {
-        if (definition == nullptr
-            || definition->reactorHandles.size() > dwgSafety::MaxReactorCount
-            || definition->reactors.size() > dwgSafety::MaxReactorCount)
-            return failDxfWrite();
-    }
     RecordStateScope state(*this);
     DxfWriterRecordScope record(*writer);
-    std::string imgDictH;
-    std::uint32_t imageDictionaryHandle = 0;
-    const auto& groupHandles = m_plannedDxfGroupHandles;
-    std::vector<std::string> imageDictionaryKeys;
-    std::vector<DxfDictionaryOutputEntry> imageDictionaryEntries;
-    try {
-        if (!imageDef.empty() || m_generatedImageDictionarySource) {
-            imageDictionaryHandle = m_plannedImageDictionaryHandle;
-            if (imageDictionaryHandle == 0u && !allocateDxfHandle(imageDictionaryHandle))
-                return false;
-            m_plannedImageDictionaryHandle = imageDictionaryHandle;
-            imgDictH = toHexStr(imageDictionaryHandle);
-            if (!DRW::reserve(imageDictionaryKeys,
-                              static_cast<int>(imageDef.size())))
-                return failDxfWrite();
-            std::set<std::string> normalizedKeys;
-            if (m_generatedImageDictionarySource) {
-                for (const auto& entry : m_generatedImageDictionarySource->m_entries) {
-                    if (m_plannedImageDefinitions.count({m_generatedImageDictionaryGeneration, entry.m_handle}) != 0u)
-                        normalizedKeys.insert(dxfSymbolNameKey(entry.m_name));
-                }
-            }
-            for (const DRW_ImageDef* definition : imageDef) {
-                const std::string& imageName = definition->name;
-                const std::size_t separator = imageName.find_last_of("/\\");
-                const std::size_t basenameStart = separator == std::string::npos
-                    ? 0 : separator + 1;
-                const std::size_t extension = imageName.find_last_of('.');
-                const std::size_t basenameEnd = extension == std::string::npos
-                        || extension < basenameStart
-                    ? imageName.size() : extension;
-                std::string base = imageName.substr(
-                    basenameStart, basenameEnd - basenameStart);
-                if (base.empty())
-                    base = "image";
-                const auto normalize = [](std::string value) {
-                    for (char& character : value) {
-                        if (character >= 'a' && character <= 'z')
-                            character = static_cast<char>(character - 'a' + 'A');
-                    }
-                    return value;
-                };
-                std::string key = base;
-                for (std::size_t suffix = 2;
-                     !normalizedKeys.insert(normalize(key)).second;
-                     ++suffix) {
-                    key = base + "_" + std::to_string(suffix);
-                }
-                imageDictionaryKeys.push_back(std::move(key));
-            }
-            if (m_generatedImageDictionarySource) {
-                std::map<std::uint32_t, std::size_t> indices;
-                for (std::size_t index = 0; index < imageDef.size(); ++index)
-                    if (!indices.emplace(imageDef[index]->handle, index).second) return failDxfWrite();
-                std::vector<bool> selected(imageDef.size(), false);
-                if (!DRW::reserve(imageDictionaryEntries,
-                                  static_cast<int>(imageDef.size())))
-                    return failDxfWrite();
-                for (const auto& entry : m_generatedImageDictionarySource->m_entries) {
-                    const auto definition = m_plannedImageDefinitions.find(
-                        {m_generatedImageDictionaryGeneration, entry.m_handle});
-                    if (definition == m_plannedImageDefinitions.end()) return failDxfWrite();
-                    const auto index = indices.find(definition->second->handle);
-                    if (index == indices.end() || selected[index->second]) return failDxfWrite();
-                    selected[index->second] = true;
-                    imageDictionaryEntries.push_back({entry.m_name, definition->second->handle,
-                        dictionaryEntryCode(entry, m_generatedImageDictionarySource->hardOwner == 1 ? 360 : 350)});
-                }
-                for (std::size_t index = 0; index < imageDef.size(); ++index)
-                    if (!selected[index]) imageDictionaryEntries.push_back(
-                        {imageDictionaryKeys[index], imageDef[index]->handle, 350});
-            }
-        }
-    } catch (...) {
-        m_writeError = true;
+    if (!section.write())
         return false;
-    }
-    if (m_generatedNodSource) {
-        std::vector<DxfDictionaryOutputEntry> selected;
-        std::vector<DxfDictionaryOutputEntry> ordered;
-        std::map<std::string, std::size_t> selectedKeys;
-        std::vector<bool> used;
-        try {
-            const auto select = [&](std::string_view key, std::uint32_t target) {
-                if (selected.size() >= DRW_Dictionary::kMaxEntries
-                    || !selectedKeys.emplace(dxfSymbolNameKey(key), selected.size()).second)
-                    return false;
-                selected.push_back({key, target, 350});
-                return true;
-            };
-            if (!select("ACAD_GROUP", 0xDu)
-                || (m_dxfDefaultPlotDictionary != 0u
-                    && !select("ACAD_PLOTSTYLENAME", m_dxfDefaultPlotDictionary))
-                || ((!imageDef.empty() || m_generatedImageDictionarySource) && !select("ACAD_IMAGE_DICT", imageDictionaryHandle)))
-                return failDxfWrite();
-            for (const auto& entry : m_rootDictEntries) {
-                std::uint64_t target = 0;
-                if (!parseRawDxfHandleLexeme(entry.second, target)
-                    || target > std::numeric_limits<std::uint32_t>::max()
-                    || !select(entry.first, static_cast<std::uint32_t>(target)))
-                    return failDxfWrite();
-            }
-            used.resize(selected.size(), false);
-            ordered.reserve(selected.size());
-            for (const auto& entry : m_generatedNodSource->m_entries) {
-                const auto key = dxfSymbolNameKey(entry.m_name);
-                const auto target = selectedKeys.find(key);
-                if (target == selectedKeys.end())
-                    continue; // Existing export projection, not source-completeness proof.
-                const auto& projection = selected[target->second];
-                if ((key != "ACAD_IMAGE_DICT" || imageDef.empty() || m_generatedImageDictionarySource)
-                    && remapObjectHandle(entry.m_handle) != projection.target)
-                    return failDxfWrite();
-                ordered.push_back({entry.m_name, projection.target,
-                    dictionaryEntryCode(entry, m_generatedNodSource->hardOwner == 1 ? 360 : 350)});
-                used[target->second] = true;
-            }
-            for (std::size_t index = 0; index < selected.size(); ++index) {
-                if (!used[index])
-                    ordered.push_back(selected[index]); // Explicitly generated/authored entry.
-            }
-        } catch (...) {
-            return failDxfWrite();
-        }
-        if (!writeDictionaryRecord(*m_generatedNodSource, 0xCu, 0u,
-                !m_generatedNodSource->omitLegacyDxfCloning(version), &ordered))
-            return false;
-    } else {
-    writer->writeString(0, "DICTIONARY");
-    writer->writeString(5, "C");
-    if (version >= DRW::AC1014) {
-        writer->writeString(330, "0");
-    }
-    writer->writeString(100, "AcDbDictionary");
-    writer->writeInt16(281, 1);
-    writer->writeString(3, "ACAD_GROUP");
-    writer->writeString(350, "D");
-    if (m_dxfDefaultPlotDictionary != 0u) {
-        writer->writeString(3, "ACAD_PLOTSTYLENAME");
-        writer->writeString(350, toHexStr(m_dxfDefaultPlotDictionary));
-    }
-    if (!imageDef.empty() || m_generatedImageDictionarySource) {
-        writer->writeString(3, "ACAD_IMAGE_DICT");
-        writer->writeString(350, imgDictH);
-    }
-    //Slice (spine-dicts): re-attach raw-net-routed named dictionaries to the
-    //regenerated root NamedObjectsDictionary so they are reachable (not pruned as
-    //orphans). The filter populates (name, hex-handle) from the source root dict;
-    //each handle matches the verbatim code-5 of a dictionary re-emitted later in
-    //this OBJECTS section. ACAD_GROUP / root / C-D collisions are excluded there.
-    for (const std::pair<std::string, std::string> &entry : m_rootDictEntries) {
-        writer->writeUtf8String(3, entry.first);
-        writer->writeString(350, entry.second);
-    }
-    }
-    if (!preflightDxfWrite()
-        || (m_generatedNodSourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(m_generatedNodSourceHandle, 0xCu)))
-        return false;
-    // GROUP identities were planned before dependent emission. Preserve the
-    // source dictionary's independent entry order and per-key ownership role.
-    if (m_generatedGroupDictionarySource) {
-        std::vector<DxfDictionaryOutputEntry> entries;
-        try {
-            if (m_generatedGroupDictionarySource->m_entries.size() != m_groups.size())
-                return failDxfWrite();
-            std::map<std::uint32_t, const DRW_Group*> groups;
-            for (const auto& group : m_groups) {
-                if (group.handle == 0 || !groups.emplace(group.handle, &group).second)
-                    return failDxfWrite();
-            }
-            entries.reserve(groups.size());
-            for (const auto& entry : m_generatedGroupDictionarySource->m_entries) {
-                const auto group = groups.find(entry.m_handle);
-                const auto emitted = m_plannedDxfGroupSourceHandles.find(entry.m_handle);
-                if (group == groups.end() || group->second->name != entry.m_name
-                    || emitted == m_plannedDxfGroupSourceHandles.end())
-                    return failDxfWrite();
-                entries.push_back({entry.m_name, emitted->second,
-                    dictionaryEntryCode(entry, m_generatedGroupDictionarySource->hardOwner == 1 ? 360 : 350)});
-            }
-        } catch (...) {
-            return failDxfWrite();
-        }
-        if (!writeDictionaryRecord(*m_generatedGroupDictionarySource, 0xDu, 0xCu,
-                !m_generatedGroupDictionarySource->omitLegacyDxfCloning(version), &entries))
-            return false;
-    } else {
-    writer->writeString(0, "DICTIONARY");
-    writer->writeString(5, "D");
-    writer->writeString(330, "C");
-    writer->writeString(100, "AcDbDictionary");
-    writer->writeInt16(281, 1);
-    for (std::size_t i = 0; i < m_groups.size(); ++i) {
-        //Unnamed groups carry a generated "*An" name; named groups carry their
-        //real name. The D-dict entry name mirrors the GROUP's name field.
-        writer->writeUtf8String(3, m_groups[i].name);
-        writer->writeString(350, toHexStr(groupHandles[i]));
-    }
-    }
-    if (!preflightDxfWrite()
-        || (m_generatedGroupDictionarySourceHandle != 0u
-            && !bindDxfWriteSourceObjectHandle(m_generatedGroupDictionarySourceHandle, 0xDu)))
-        return false;
-    if (m_dxfDefaultPlotDictionary != 0u) {
-        const auto dict = toHexStr(m_dxfDefaultPlotDictionary);
-        const auto placeholder = toHexStr(m_dxfDefaultPlotPlaceholder);
-        if (!writer->writeString(0, m_dxfDefaultPlotDictionaryRecord)
-            || !writer->writeString(5, dict)
-            || !writer->writeString(330, "C")
-            || !writer->writeString(100, "AcDbDictionary")
-            || !writer->writeInt16(281, 1)
-            || !writer->writeString(3, "Normal")
-            || !writer->writeString(350, placeholder)
-            || !writer->writeString(100, "AcDbDictionaryWithDefault")
-            || !writer->writeString(340, placeholder)
-            || !writer->writeString(0, "ACDBPLACEHOLDER")
-            || !writer->writeString(5, placeholder)
-            || !writer->writeString(330, dict))
-            return failDxfWrite();
-    }
-//write IMAGEDEF_REACTOR
-    for (const auto& planned : m_plannedImageDefinitions) {
-        const auto source = m_imagePlanSources.find(planned.second);
-        if (source == m_imagePlanSources.end()) return failDxfWrite();
-        const auto replacements = m_regeneratedImageSourceReactors.find(planned.second);
-        for (const auto& reactor : source->second->selectedReactors)
-            if (replacements == m_regeneratedImageSourceReactors.end()
-                || replacements->second.count(reactor.handle) != 1u) return failDxfWrite();
-    }
-    for (unsigned int i=0; i<imageDef.size(); i++) {
-        DRW_ImageDef *id = imageDef.at(i);
-        std::map<std::string, const DRW_ImageDefinitionReactor*> selected;
-        const auto plan = m_imagePlanSources.find(id);
-        const auto replacements = m_regeneratedImageSourceReactors.find(id);
-        try {
-            if (plan != m_imagePlanSources.end()
-                && replacements != m_regeneratedImageSourceReactors.end()) {
-                for (const auto& candidate : plan->second->selectedReactors) {
-                    const auto replacement = replacements->second.find(candidate.handle);
-                    if (replacement != replacements->second.end())
-                        selected.emplace(toHexStr(replacement->second), &candidate);
-                }
-            }
-        } catch (...) {
-            return failDxfWrite();
-        }
-        for (auto it=id->reactors.begin() ; it != id->reactors.end(); ++it ) {
-            const auto found = selected.find(it->first);
-            const DRW_ImageDefinitionReactor* source = found == selected.end() ? nullptr : found->second;
-            writer->writeString(0, "IMAGEDEF_REACTOR");
-            writer->writeString(5, (*it).first);
-            writer->writeString(330, (*it).second);
-            if (source != nullptr && !writeTableEntryAppData(*source)) return false;
-            writer->writeString(100, "AcDbRasterImageDefReactor");
-            writer->writeInt32(90, 2); //version 2=R14 to v2010
-            writer->writeString(330, (*it).second);
-            if (source != nullptr && !source->extData.empty() && !writeExtData(source->extData)) return false;
-        }
-    }
-    if (!imageDef.empty() || m_generatedImageDictionarySource) {
-        if (m_generatedImageDictionarySource) {
-            if (!writeDictionaryRecord(*m_generatedImageDictionarySource,
-                    imageDictionaryHandle, 0xCu, true, &imageDictionaryEntries)
-                || !preflightDxfWrite()
-                || !bindDxfWriteSourceObjectHandle(m_generatedImageDictionarySource->handle,
-                                                   imageDictionaryHandle)) return false;
-        } else {
-        writer->writeString(0, "DICTIONARY");
-        writer->writeString(5, imgDictH);
-        writer->writeString(330, "C");
-        writer->writeString(100, "AcDbDictionary");
-        writer->writeInt16(281, 1);
-        for (unsigned int i=0; i<imageDef.size(); i++) {
-            writer->writeUtf8String(3, imageDictionaryKeys.at(i));
-            writer->writeString(350, toHexStr(imageDef.at(i)->handle) );
-        }
-        }
-    }
-    for (unsigned int i=0; i<imageDef.size(); i++) {
-        DRW_ImageDef *id = imageDef.at(i);
-        writer->writeString(0, "IMAGEDEF");
-        writer->writeString(5, toHexStr(id->handle) );
-        // Owner 330 = the AcDbRasterImageDef dictionary (imgDictH). A missing
-        // owner triggers an INVALID_OWNER_HANDLE audit/repair in ezdxf/AutoCAD.
-        // imgDictH is non-empty whenever imageDef is non-empty (set above).
-        if (version > DRW::AC1014 && !imgDictH.empty()) {
-            id->parentHandle = imageDictionaryHandle;
-            writer->writeString(330, imgDictH);
-        }
-        if (!writeTableEntryAppData(*id, false))
-            return false;
-        const std::size_t reactorCapacity = std::min<std::size_t>(
-            dwgSafety::MaxReactorCount,
-            id->reactorHandles.size() + id->reactors.size());
-        std::vector<std::uint32_t> emittedReactors;
-        if (!DRW::reserve(emittedReactors,
-                          static_cast<int>(reactorCapacity)))
-            return failDxfWrite();
-        const auto appendReactor = [&emittedReactors](std::uint32_t handle) {
-            if (handle == 0u
-                || emittedReactors.size() >= dwgSafety::MaxReactorCount)
-                return false;
-            emittedReactors.push_back(handle);
-            return true;
-        };
-        const auto replacements = m_regeneratedImageSourceReactors.find(id);
-        for (const auto source : id->reactorHandles) {
-            if (replacements != m_regeneratedImageSourceReactors.end()
-                && replacements->second.count(source) != 0u) continue;
-            const auto emitted = m_referenceResolver ? resolveReference(source) : remapObjectHandle(source);
-            if (source != 0u && m_referenceResolver && emitted == 0u) continue;
-            if (!appendReactor(emitted))
-                return failDxfWrite();
-        }
-        if (version < DRW::AC1014 && !emittedReactors.empty()) return failDxfWrite();
-        // Minted reactor identities are final output IDs: never source-remap
-        // them, even when an unrelated source has the same integer handle.
-        for (const auto& reactor : id->reactors) {
-            std::uint32_t emitted = 0u;
-            if (!DxfHex::parse(reactor.first.data(),
-                               reactor.first.data() + reactor.first.size(), emitted)
-                || !appendReactor(emitted)) return failDxfWrite();
-        }
-        // Check collisions without reordering the retained source links or
-        // charging a tree node for every reactor in a large valid record.
-        std::vector<std::uint32_t> uniqueReactors;
-        if (!DRW::reserve(uniqueReactors,
-                          static_cast<int>(emittedReactors.size())))
-            return failDxfWrite();
-        uniqueReactors.assign(emittedReactors.begin(), emittedReactors.end());
-        std::sort(uniqueReactors.begin(), uniqueReactors.end());
-        if (std::adjacent_find(uniqueReactors.begin(), uniqueReactors.end()) != uniqueReactors.end())
-            return failDxfWrite();
-        writer->writeString(102, "{ACAD_REACTORS");
-        for (const auto reactor : emittedReactors) {
-            writer->writeString(330, toHexStr(reactor));
-        }
-        writer->writeString(102, "}");
-        writer->writeString(100, "AcDbRasterImageDef");
-        writer->writeInt32(90, id->imgVersion);
-        writer->writeUtf8String(1, id->name);
-        writer->writeDouble(10, id->u);
-        writer->writeDouble(20, id->v);
-        writer->writeDouble(11, id->up);
-        // The published IMAGEDEF table lists 12, but LibreCAD's established
-        // files and interoperable DXF writers encode pixel size as a 2D point
-        // (11/21). The reader accepts both forms.
-        writer->writeDouble(21, id->vp);
-        writer->writeInt16(280, id->loaded);
-        writer->writeInt16(281, id->resolution);
-        if (!id->extData.empty() && !writeExtData(id->extData))
-            return false;
-    }
-    for (const auto& source : m_plannedImageSourceHandles) {
-        if (m_generatedImageDictionarySource && source.first == m_generatedImageDictionarySource->handle) continue;
-        if (!preflightDxfWrite() || !bindDxfWriteSourceObjectHandle(source.first, source.second)) return false;
-    }
-    //F4-followup: emit the named-dictionary OBJECTS the filter routed via
-    //setNamedDictObjects (DWG->DXF). The root C dict already references these by
-    //handle (setRootDictEntries spliced their (name, handle) into C above); this
-    //makes them exist as reachable objects with a valid owner, clearing the
-    //INVALID_OWNER_HANDLE fixes ezdxf otherwise applies to the dangling 350s.
-    for (const DRW_Dictionary &dict : m_namedDictObjects) {
-        if (m_writingContext.sourceHandleToWrittenTableMap.count(
-                dict.handle) != 0)
-            return failDxfWrite();
-        const std::uint32_t dictionaryHandle =
-            remapObjectHandle(dict.handle);
-        if (dictionaryHandle == 0
-            || isDxfFixedOutputHandle(dictionaryHandle)
-            || !reserveHandle(dictionaryHandle)) {
-            m_writeError = true;
-            return false;
-        }
-        if (!writeDictionaryRecord(dict, dictionaryHandle,
-                dict.parentHandle ? remapObjectHandle(dict.parentHandle) : 0xCu,
-                version > DRW::AC1014, nullptr, DxfDictionaryRecordPhase::Emit))
-            return false;
-        if (!preflightDxfWrite()
-            || !bindDxfWriteSourceObjectHandle(dict.handle, dictionaryHandle))
-            return false;
-    }
-
-    //F3: emit each GROUP object, owned by the ACAD_GROUP D dict (which already
-    //lists it as a (name, minted-handle) entry above). Every source member must
-    //resolve through the writeEntity source->minted map; silently omitting one
-    //would publish a structurally valid but semantically incomplete group.
-    const auto &srcToMinted = m_writingContext.sourceHandleToMintedMap;
-    for (std::size_t i = 0; i < m_groups.size(); ++i) {
-        const DRW_Group &grp = m_groups[i];
-        writer->writeString(0, "GROUP");
-        writer->writeString(5, toHexStr(groupHandles[i]));
-        if (!writeTableEntryAppData(grp))
-            return false;
-        writer->writeString(330, "D");
-        writer->writeString(100, "AcDbGroup");
-        writer->writeUtf8String(300, grp.m_description);
-        writer->writeInt16(70, grp.m_isUnnamed ? 1 : 0);
-        writer->writeInt16(71, grp.m_selectable ? 1 : 0);
-        for (std::uint32_t memberSrc : grp.m_entityHandles) {
-            auto it = srcToMinted.find(memberSrc);
-            if (it == srcToMinted.end())
-                return failDxfWrite();
-            writer->writeString(340, toHexStr(it->second));
-        }
-        if (!grp.extData.empty() && !writeExtData(grp.extData))
-            return false;
-        // An authored GROUP may have no source identity. A supplied source
-        // handle must bind to the record serialized, not its allocation alone.
-        // A later failure rolls back the enclosing OBJECTS state and bytes.
-        if (!preflightDxfWrite()
-            || (grp.handle != DRW::NoHandle
-                && !bindDxfWriteSourceObjectHandle(grp.handle, groupHandles[i])))
-            return false;
-    }
-
-    if (m_writeError || writer->hasWriteError()) {
-        m_writeError = true;
-        return false;
-    }
+    if (m_writeError || writer->hasWriteError())
+        return failDxfWrite();
     iface->writeObjects();
     if (m_writeError || writer->hasWriteError())
         return false;
     const auto inspect = [this](std::string_view bytes) {
         return inspectDxfWriteSection(m_dxfObjectsWriteInspector, bytes);
     };
-    if (!preflightDxfWrite() || !commitDxfWriteSection(record, inspect)) {
-        m_writeError = true;
-        return false;
-    }
+    if (!preflightDxfWrite() || !commitDxfWriteSection(record, inspect))
+        return failDxfWrite();
     state.commit();
 
     // IMAGEDEF pointers are owned by this write session. Keep them alive until
