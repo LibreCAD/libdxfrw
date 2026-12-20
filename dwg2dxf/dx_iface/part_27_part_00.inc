@@ -759,10 +759,10 @@ bool legacySourcePay(std::size_t n, std::size_t unit, std::size_t& used,
   return true;
 }
 
-bool legacySourceName(std::string_view text) noexcept {
+bool legacySourceName(std::string_view text, bool allowSpaces = false) noexcept {
   if (text.empty() || text.size() > 255u) return false;
   for (unsigned char c : text)
-    if (c <= 32u || c >= 127u || c == '\\') return false;
+    if (c < 32u || (!allowSpaces && c == 32u) || c >= 127u || c == '\\') return false;
   return true;
 }
 
@@ -775,484 +775,456 @@ bool legacySourceHandle(std::string_view text, std::uint32_t& out) noexcept {
   out = static_cast<std::uint32_t>(value);
   return true;
 }
+
+// The original records carry distinct self-admission and name rules. Keep
+// the physical span, lexical ordering, and work charges in a single walk.
+struct LegacySourceCensus {
+    using Source = DRW_DxfIdentitySource;
+    using Roles = dx_legacy_attribute_compound_profile::Roles;
+    enum class Names { Single, Layer, BlockBegin, BlockEnd };
+    struct Profile {
+        std::string_view marker, subclass;
+        std::size_t repeats;
+        Names names = Names::Single;
+    };
+    struct Row {
+        std::uint32_t self = 0u, owner = 0u;
+        std::string_view name, alternate;
+    };
+
+    const Source& source;
+    const WholeSourceV2::Source& whole;
+    const std::size_t workLimit, bytesLimit;
+    std::size_t work = 0u;
+    dx_legacy_identity_join::Index index;
+
+    template<typename Capture>
+    LegacySourceCensus(const Capture& capture, std::size_t workLimit, std::size_t bytesLimit)
+        : source(*capture.legacyIdentityObservation->source), whole(*capture.wholeInput->source),
+          workLimit(workLimit), bytesLimit(bytesLimit) {}
+
+    bool charge(std::size_t count, std::size_t unit) {
+        return legacySourcePay(count, unit, work, workLimit);
+    }
+
+    bool build(bool scanSections = true) {
+        std::size_t depth = 8u, bytes = 0u;
+        for (auto n = source.candidates.size(); n; n >>= 1u)
+            ++depth;
+        constexpr auto node = sizeof(std::pair<const std::uint64_t, dx_legacy_identity_join::Hit>)
+            + 12u * sizeof(void*);
+        if (!charge(source.records.size(), 256u)
+            || (scanSections && !charge(source.sections.size(), 256u))
+            || !charge(source.candidates.size(), 128u * depth)
+            || !legacySourcePay(source.candidates.size(), node, bytes, bytesLimit)
+            || !legacySourcePay(source.records.size(), sizeof(std::uint8_t), bytes, bytesLimit))
+            return false;
+        for (const auto& candidate : source.candidates) {
+            if (!charge(candidate.lexeme.size(), 4u) || !charge(candidate.rawValue.size(), 2u))
+                return false;
+        }
+        return dx_legacy_identity_join::buildIndex(source, index);
+    }
+
+    std::size_t section(Source::Section kind) const {
+        std::size_t found = Source::NoIndex;
+        for (std::size_t i = 0; i < source.sections.size(); ++i) {
+            if (source.sections[i].kind != kind)
+                continue;
+            if (found != Source::NoIndex)
+                return Source::NoIndex;
+            found = i;
+        }
+        return found;
+    }
+
+    template<typename Capture>
+    bool compound(const Capture& capture, std::uint32_t insertId, Roles& attribute,
+                  std::array<std::string_view, 3>* layers = nullptr) {
+        const auto join = capture.legacyEntitiesCompoundJoins.find(insertId);
+        if (join == capture.legacyEntitiesCompoundJoins.end() || !join->second || !join->second->audit)
+            return false;
+        const auto& audit = *join->second->audit;
+        if (!audit.physical || join->second->proof >= audit.proofs.size())
+            return false;
+        const auto& proof = audit.proofs[join->second->proof];
+        const auto& records = audit.physical->records;
+        if (proof.next < proof.first || proof.next - proof.first != 3u || proof.next > records.size())
+            return false;
+        // APPID and ATTDEF inspect only the attribute. LAYER also consumes
+        // the INSERT and SEQEND roles, including all of their strings.
+        const auto first = proof.first;
+        for (auto i = layers ? first : first + 1u; i < (layers ? proof.next : first + 2u); ++i) {
+            if (!charge(records[i].groups.size(), 256u))
+                return false;
+            for (const auto& field : records[i].groups) {
+                if (field.type() == DRW_Variant::STRING && field.content.s
+                    && !charge(field.content.s->size(), 4u))
+                    return false;
+            }
+        }
+        Roles root, footer;
+        namespace profile = dx_legacy_attribute_compound_profile;
+        if ((layers && !profile::root(records[first], DRW::AC1018, root))
+            || !profile::attribute(records[first + 1u], DRW::AC1018, attribute)
+            || (layers && !profile::footer(records[first + 2u], DRW::AC1018, footer)))
+            return false;
+        if (layers)
+            *layers = {{root.layer, attribute.layer, footer.layer}};
+        return true;
+    }
+
+    bool read(const Source::Record& record, Profile profile, Row& row) {
+        if (!record.marker.ordinal || record.endMarker.ordinal <= record.marker.ordinal
+            || record.endMarker.ordinal > whole.fieldCount())
+            return false;
+        const auto first = record.marker.ordinal - 1u, last = record.endMarker.ordinal - 1u;
+        if (!charge(last - first + 1u, 256u))
+            return false;
+        const auto opening = whole.field(first), closing = whole.field(last);
+        if (!whole.bounds(opening) || opening.code != 0 || opening.kind != DxfReadRecordView::Text
+            || whole.value(opening) != profile.marker || opening.ordinal != record.marker.ordinal
+            || opening.begin != record.marker.beginOffset || opening.end != record.marker.endOffset
+            || closing.code != 0 || closing.ordinal != record.endMarker.ordinal
+            || closing.begin != record.endMarker.beginOffset || closing.end != record.endMarker.endOffset)
+            return false;
+
+        unsigned nesting = 0u;
+        bool body = false, xdata = false;
+        std::size_t prior = opening.end;
+        for (std::size_t i = first + 1u; i < last; ++i) {
+            const auto field = whole.field(i);
+            if (!whole.bounds(field) || field.ordinal != i + 1u || field.begin != prior
+                || field.end <= field.begin || field.code == 0)
+                return false;
+            prior = field.end;
+            if (field.ignored) {
+                if (field.code != 999)
+                    return false;
+                continue;
+            }
+            if (field.code == 102) {
+                if (xdata || field.kind != DxfReadRecordView::Text)
+                    return false;
+                const auto text = whole.value(field);
+                if (!charge(text.size(), 2u))
+                    return false;
+                if (text == "}") {
+                    if (!nesting)
+                        return false;
+                    --nesting;
+                } else if (text.empty() || text.front() != '{'
+                           || ++nesting > DRW::kMaxDxfApplicationGroupNesting) {
+                    return false;
+                }
+                continue;
+            }
+            if (nesting)
+                continue;
+            if (field.code >= 1000) {
+                xdata = true;
+                continue;
+            }
+            if (xdata)
+                return false;
+            if (field.code == 100) {
+                if (body || field.kind != DxfReadRecordView::Text)
+                    return false;
+                const auto text = whole.value(field);
+                if (!charge(text.size(), 2u))
+                    return false;
+                body = text == profile.subclass;
+            } else if (field.code == 5 || field.code == 330) {
+                if (body || field.kind != DxfReadRecordView::Text)
+                    return false;
+                const auto text = whole.value(field);
+                auto& handle = field.code == 5 ? row.self : row.owner;
+                if (handle || !charge(text.size(), 2u) || !legacySourceHandle(text, handle))
+                    return false;
+            } else if ((field.code == 2 && profile.names != Names::BlockEnd)
+                       || (field.code == 3 && profile.names == Names::BlockBegin)) {
+                auto& name = field.code == 2 ? row.name : row.alternate;
+                if (!body || !name.empty() || field.kind != DxfReadRecordView::Text)
+                    return false;
+                name = whole.value(field);
+                const bool layer = profile.names == Names::Layer;
+                if (!charge(name.size(), layer ? 8u : 4u) || !legacySourceName(name, layer))
+                    return false;
+            }
+        }
+        const auto kind = record.kind == Source::Kind::TableRecord
+            ? Source::Section::Tables : Source::Section::Blocks;
+        return prior == closing.begin && !nesting && body && row.self && row.owner
+            && (profile.names == Names::BlockEnd || !row.name.empty())
+            && (profile.names != Names::BlockBegin || !row.alternate.empty())
+            && dx_legacy_identity_join::record(source, index, row.self, record.kind,
+                                              kind, profile.marker, profile.repeats) == &record;
+    }
+
+    template<std::size_t N>
+    bool table(Profile profile, const std::array<std::string_view, N>& targets,
+               std::array<std::uint32_t, N>& providers) {
+        for (const auto target : targets) {
+            if (!charge(target.size(), 2u) || !legacySourceName(target, profile.names == Names::Layer))
+                return false;
+        }
+        const auto tables = section(Source::Section::Tables);
+        if (tables == Source::NoIndex)
+            return false;
+        auto control = Source::NoIndex;
+        for (std::size_t i = 0; i < source.records.size(); ++i) {
+            const auto& record = source.records[i];
+            if (record.kind == Source::Kind::TableControl && record.section == tables
+                && dx_legacy_identity_join::sameName(record.tableName, profile.marker)) {
+                if (control != Source::NoIndex)
+                    return false;
+                control = i;
+            }
+        }
+        if (control == Source::NoIndex)
+            return false;
+        std::uint32_t owner = 0u;
+        for (const auto& item : index.ids) {
+            if (item.second.record == control && !item.second.ambiguous && item.first <= UINT32_MAX) {
+                if (owner)
+                    return false;
+                owner = static_cast<std::uint32_t>(item.first);
+            }
+        }
+        if (!owner || dx_legacy_identity_join::record(source, index, owner, Source::Kind::TableControl,
+                Source::Section::Tables, "TABLE", 0u) != &source.records[control])
+            return false;
+
+        std::array<std::uint32_t, N> selected{};
+        for (const auto& record : source.records) {
+            // Reject both foreign rows in this table and rows elsewhere
+            // claiming its keyword. Neither may escape the name census.
+            const bool inside = record.section == tables && record.table == control
+                && record.kind == Source::Kind::TableRecord;
+            if (inside != dx_legacy_identity_join::sameName(record.name, profile.marker))
+                return false;
+            if (!inside)
+                continue;
+            Row row;
+            if (!read(record, profile, row) || row.owner != owner)
+                return false;
+            for (std::size_t i = 0; i < N; ++i) {
+                if (!dx_legacy_block_record_source::sameAsciiName(row.name, targets[i]))
+                    continue;
+                if (selected[i])
+                    return false;
+                selected[i] = row.self;
+            }
+        }
+        if (std::find(selected.begin(), selected.end(), 0u) != selected.end())
+            return false;
+        providers = selected;
+        return true;
+    }
+};
 } // namespace
 
-// Verify the selected INSERT name against the complete original BLOCK_RECORD
-// table. This is an ASCII source-name census only, not native collation or
-// target BLOCK/owner/output authority.
-bool dx_iface::legacyBlockRefUniqueSourceName(const dx_data& data,std::uint32_t blockId,std::uint32_t insertId,
-        std::size_t limit,std::size_t bytesLimit) noexcept {
- try {
-  blockref_source_relation::Result relation;
-  // Conservative independent shares bound the aggregate of the prior relation
-  // and this census, even though each component fails without retaining state.
-  const auto workLimit=limit/2u,memLimit=bytesLimit/2u;
-  if(!legacyBlockRefSourceRelation(data,blockId,insertId,workLimit,memLimit,relation))return false;
-  const auto& s=data.m_tableDxfSource;const auto& census=*s.legacyIdentityObservation->source;
-  const auto& whole=*s.wholeInput->source;
-  std::size_t work=0u,bytes=0u,depth=8u;for(auto n=census.candidates.size();n;n>>=1u)++depth;
-  if(!legacySourcePay(census.records.size(),256u,work,workLimit)||!legacySourcePay(census.sections.size(),256u,work,workLimit)
-    ||!legacySourcePay(census.candidates.size(),128u*depth,work,workLimit)
-    ||!legacySourcePay(census.candidates.size(),sizeof(std::pair<const std::uint64_t,dx_legacy_identity_join::Hit>)+12u*sizeof(void*),bytes,memLimit)
-    ||!legacySourcePay(census.records.size(),sizeof(std::uint8_t),bytes,memLimit))return false;
-  for(const auto& c:census.candidates)if(!legacySourcePay(c.lexeme.size(),4u,work,workLimit)||!legacySourcePay(c.rawValue.size(),2u,work,workLimit))return false;
-  dx_legacy_identity_join::Index index;if(!dx_legacy_identity_join::buildIndex(census,index))return false;
-  using S=DRW_DxfIdentitySource;std::size_t tables=0u,tableIndex=S::NoIndex,tablesSection=S::NoIndex;
-  for(std::size_t i=0;i<census.sections.size();++i)if(census.sections[i].kind==S::Section::Tables){++tables;tablesSection=i;}
-  if(tables!=1u)return false;
-  for(std::size_t i=0;i<census.records.size();++i){const auto& r=census.records[i];
-   if(r.kind==S::Kind::TableControl&&r.section==tablesSection&&dx_legacy_identity_join::sameName(r.tableName,"BLOCK_RECORD")){
-     if (tableIndex != S::NoIndex)
-       return false;
-     tableIndex = i;
-   }
-  }
-  if(tableIndex==S::NoIndex||!relation.name.ordinal||relation.name.ordinal>whole.fieldCount())return false;
-  const auto selected=whole.field(relation.name.ordinal-1u);if(selected.code!=2||selected.kind!=DxfReadRecordView::Text
-    ||!whole.bounds(selected)||selected.ordinal!=relation.name.ordinal||selected.begin!=relation.name.beginOffset
-    ||selected.end!=relation.name.endOffset||selected.ignored!=relation.name.ignoredComment)return false;
-  const auto target=whole.value(selected);if(!legacySourcePay(target.size(),2u,work,workLimit)||!legacySourceName(target))return false;
-  std::uint32_t tableHandle=0u;const auto& table=census.records[tableIndex];
-  for(const auto& item:index.ids)if(item.second.record==tableIndex&&!item.second.ambiguous&&item.first<=UINT32_MAX){
-      if (tableHandle)
+// Qualify the selected INSERT name against the complete BLOCK_RECORD table.
+// This establishes an ASCII source identity only.
+bool dx_iface::legacyBlockRefUniqueSourceName(const dx_data& data, std::uint32_t blockId,
+        std::uint32_t insertId, std::size_t limit, std::size_t bytesLimit) noexcept {
+    try {
+        blockref_source_relation::Result relation;
+        // Split the work and memory limits between the relation and the census.
+        const auto work = limit / 2u, bytes = bytesLimit / 2u;
+        if (!legacyBlockRefSourceRelation(data, blockId, insertId, work, bytes, relation))
+            return false;
+        LegacySourceCensus scan(data.m_tableDxfSource, work, bytes);
+        const auto& whole = scan.whole;
+        if (!scan.build() || !relation.name.ordinal || relation.name.ordinal > whole.fieldCount())
+            return false;
+        const auto field = whole.field(relation.name.ordinal - 1u);
+        if (field.code != 2 || field.kind != DxfReadRecordView::Text || !whole.bounds(field)
+            || field.ordinal != relation.name.ordinal || field.begin != relation.name.beginOffset
+            || field.end != relation.name.endOffset || field.ignored != relation.name.ignoredComment)
+            return false;
+        std::array<std::uint32_t, 1> selected{};
+        return scan.table<1>({"BLOCK_RECORD", "AcDbBlockTableRecord", 0u},
+                             {whole.value(field)}, selected) && selected[0] == blockId;
+    } catch (...) {
         return false;
-      tableHandle = static_cast<std::uint32_t>(item.first);
     }
-  if(!tableHandle||dx_legacy_identity_join::record(census,index,tableHandle,S::Kind::TableControl,S::Section::Tables,"TABLE",0u)!=&table)return false;
-  unsigned matches=0u;bool selectedFound=false;
-  for(const auto& r:census.records){
-   // No record in the selected table may evade the name census by claiming
-   // an unknown row type. Its group-2 role is otherwise not qualified.
-   if(r.section==tablesSection&&r.table==tableIndex&&r.kind==S::Kind::TableRecord
-      &&!dx_legacy_identity_join::sameName(r.name,"BLOCK_RECORD"))return false;
-   if(!dx_legacy_identity_join::sameName(r.name,"BLOCK_RECORD"))continue;
-   if(r.kind!=S::Kind::TableRecord||r.section!=tablesSection||r.table!=tableIndex
-    ||!r.marker.ordinal||r.endMarker.ordinal<=r.marker.ordinal||r.endMarker.ordinal>whole.fieldCount())return false;
-   const auto first=r.marker.ordinal-1u,last=r.endMarker.ordinal-1u;if(last>=whole.fieldCount()||!legacySourcePay(last-first+1u,256u,work,workLimit))return false;
-   const auto opening=whole.field(first),closing=whole.field(last);
-   if(opening.code!=0||opening.kind!=DxfReadRecordView::Text||!whole.bounds(opening)||whole.value(opening)!="BLOCK_RECORD"
-    ||opening.ordinal!=r.marker.ordinal||opening.begin!=r.marker.beginOffset||opening.end!=r.marker.endOffset
-    ||closing.code!=0||closing.ordinal!=r.endMarker.ordinal||closing.begin!=r.endMarker.beginOffset||closing.end!=r.endMarker.endOffset)return false;
-   unsigned nesting=0u,selfCount=0u,ownerCount=0u,nameCount=0u;bool body=false,xdata=false;std::uint32_t self=0u,owner=0u;
-   std::string_view name;std::size_t priorEnd=opening.end;
-   for(std::size_t i=first+1u;i<last;++i){const auto f=whole.field(i);
-     if (!whole.bounds(f) || f.ordinal != i + 1u || f.begin != priorEnd ||
-         f.end <= f.begin || f.code == 0)
-       return false;
-     priorEnd = f.end;
-     if (f.ignored) {
-       if (f.code != 999)
-         return false;
-       continue;
-     }
-    if(f.code==102){if(xdata||f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);
-     if(!legacySourcePay(t.size(),2u,work,workLimit))return false;
-     if(t=="}"){if(!nesting)return false;--nesting;}
-     else if(!t.empty()&&t.front()=='{'){if(++nesting>DRW::kMaxDxfApplicationGroupNesting)return false;
-     } else
-       return false;
-     continue;
-    }
-    if (nesting)
-      continue;
-    if (f.code >= 1000) {
-      xdata = true;
-      continue;
-    }
-    if (xdata)
-      return false;
-    if(f.code==100){if(f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);
-      if (!legacySourcePay(t.size(), 2u, work, workLimit))
-        return false;
-      if (t == "AcDbBlockTableRecord") {
-        if (body)
-          return false;
-        body = true;
-      } else if (body)
-        return false;
-      continue;
-    }
-    if(f.code==5||f.code==330){if(body||f.kind!=DxfReadRecordView::Text)return false;
-     const auto spelling=whole.value(f);std::uint32_t h=0u;
-     if(!legacySourcePay(spelling.size(),2u,work,workLimit)||!legacySourceHandle(spelling,h))return false;
-     if(f.code==5){if(++selfCount!=1u)return false;self=h;}else{if(++ownerCount!=1u)return false;owner=h;}continue;}
-    if(f.code==2){if(!body||++nameCount!=1u||f.kind!=DxfReadRecordView::Text)return false;name=whole.value(f);
-     if(!legacySourcePay(name.size(),4u,work,workLimit)||!legacySourceName(name))return false;}
-   }
-   if(priorEnd!=closing.begin||nesting||!body||selfCount!=1u||ownerCount!=1u||owner!=tableHandle||nameCount!=1u
-    ||dx_legacy_identity_join::record(census,index,self,S::Kind::TableRecord,S::Section::Tables,"BLOCK_RECORD",0u)!=&r)return false;
-   if(dx_legacy_block_record_source::sameAsciiName(name,target)){++matches;if(self==blockId)selectedFound=true;}
-  }
-  return selectedFound&&matches==1u;
- }catch(...) {return false;}
 }
 
-// Selected AC1018 original BLOCK/ENDBLK target identity evidence only.
-// No geometry, descendant graph, native collation or output authority.
-bool dx_iface::legacyBlockTargetSource(const dx_data& data,std::uint32_t blockId,std::uint32_t insertId,
-        std::size_t limit,std::size_t bytesLimit,std::array<std::uint32_t,2>& endpoints) noexcept {
- endpoints={};try {
-  const auto priorWork=limit/2u,priorBytes=bytesLimit/2u;
-  if(!legacyBlockRefUniqueSourceName(data,blockId,insertId,priorWork,priorBytes))return false;
-  blockref_source_relation::Result relation;
-  const auto workLimit=limit/4u,memLimit=bytesLimit/4u;
-  if(!legacyBlockRefSourceRelation(data,blockId,insertId,workLimit,memLimit,relation))return false;
-  const auto& s=data.m_tableDxfSource;const auto& source=*s.legacyIdentityObservation->source;const auto& whole=*s.wholeInput->source;
-  std::size_t work=0u,bytes=0u,depth=8u;for(auto n=source.candidates.size();n;n>>=1u)++depth;
-  if(!legacySourcePay(source.records.size(),256u,work,workLimit)||!legacySourcePay(source.sections.size(),256u,work,workLimit)
-   ||!legacySourcePay(source.candidates.size(),128u*depth,work,workLimit)
-   ||!legacySourcePay(source.candidates.size(),sizeof(std::pair<const std::uint64_t,dx_legacy_identity_join::Hit>)+12u*sizeof(void*),bytes,memLimit)
-   ||!legacySourcePay(source.records.size(),sizeof(std::uint8_t),bytes,memLimit))return false;
-  for(const auto& candidate:source.candidates)if(!legacySourcePay(candidate.lexeme.size(),4u,work,workLimit)||!legacySourcePay(candidate.rawValue.size(),2u,work,workLimit))return false;
-  dx_legacy_identity_join::Index index;if(!dx_legacy_identity_join::buildIndex(source,index))return false;
-  if(!relation.name.ordinal||relation.name.ordinal>whole.fieldCount())return false;
-  const auto f=whole.field(relation.name.ordinal-1u);if(f.code!=2||f.kind!=DxfReadRecordView::Text||!whole.bounds(f)
-   ||f.ordinal!=relation.name.ordinal||f.begin!=relation.name.beginOffset||f.end!=relation.name.endOffset)return false;
-  const auto target=whole.value(f);if(!legacySourcePay(target.size(),4u,work,workLimit)||!legacySourceName(target))return false;
-  using S=DRW_DxfIdentitySource;std::size_t section=S::NoIndex,count=0u;
-  for(std::size_t i=0u;i<source.sections.size();++i)if(source.sections[i].kind==S::Section::Blocks){section=i;++count;}
-  if(count!=1u)return false;
-  struct Endpoint {std::uint32_t self=0u,owner=0u;std::string_view name,alt;};
-  const auto readEndpoint=[&](const S::Record& record,bool begin,Endpoint& out) {
-   if(record.kind!=S::Kind::Entity||record.section!=section||!record.marker.ordinal
-    ||record.endMarker.ordinal<=record.marker.ordinal||record.endMarker.ordinal>whole.fieldCount())return false;
-   const auto first=record.marker.ordinal-1u,last=record.endMarker.ordinal-1u;
-   if(last>=whole.fieldCount()||!legacySourcePay(last-first+1u,256u,work,workLimit))return false;
-   const auto opening=whole.field(first),closing=whole.field(last);const auto marker=begin?"BLOCK":"ENDBLK";
-   if(opening.code!=0||opening.kind!=DxfReadRecordView::Text||!whole.bounds(opening)||whole.value(opening)!=marker
-    ||opening.ordinal!=record.marker.ordinal||opening.begin!=record.marker.beginOffset||opening.end!=record.marker.endOffset
-    ||closing.code!=0||closing.ordinal!=record.endMarker.ordinal||closing.begin!=record.endMarker.beginOffset||closing.end!=record.endMarker.endOffset)return false;
-   unsigned self=0u,owner=0u,name=0u,alt=0u,nesting=0u;bool body=false,xdata=false;std::size_t prior=opening.end;
-   for(std::size_t i=first+1u;i<last;++i){const auto v=whole.field(i);
-     if (!whole.bounds(v) || v.ordinal != i + 1u || v.begin != prior ||
-         v.end <= v.begin || v.code == 0)
-       return false;
-     prior = v.end;
-     if (v.ignored) {
-       if (v.code != 999)
-         return false;
-       continue;
-     }
-    if(v.code==102){if(xdata||v.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(v);
-      if (!legacySourcePay(t.size(), 2u, work, workLimit))
+// Original AC1018 BLOCK/ENDBLK identity only. Descendant and output closure
+// are checked separately.
+bool dx_iface::legacyBlockTargetSource(const dx_data& data, std::uint32_t blockId,
+        std::uint32_t insertId, std::size_t limit, std::size_t bytesLimit,
+        std::array<std::uint32_t, 2>& endpoints) noexcept {
+    using Census = LegacySourceCensus;
+    endpoints = {};
+    try {
+        blockref_source_relation::Result relation;
+        const auto work = limit / 4u, bytes = bytesLimit / 4u;
+        if (!legacyBlockRefUniqueSourceName(data, blockId, insertId, limit / 2u, bytesLimit / 2u)
+            || !legacyBlockRefSourceRelation(data, blockId, insertId, work, bytes, relation))
+            return false;
+        Census scan(data.m_tableDxfSource, work, bytes);
+        const auto& whole = scan.whole;
+        if (!scan.build() || !relation.name.ordinal || relation.name.ordinal > whole.fieldCount())
+            return false;
+        const auto field = whole.field(relation.name.ordinal - 1u);
+        if (field.code != 2 || field.kind != DxfReadRecordView::Text || !whole.bounds(field)
+            || field.ordinal != relation.name.ordinal || field.begin != relation.name.beginOffset
+            || field.end != relation.name.endOffset)
+            return false;
+        const auto target = whole.value(field);
+        if (!scan.charge(target.size(), 4u) || !legacySourceName(target))
+            return false;
+        const auto section = scan.section(DRW_DxfIdentitySource::Section::Blocks);
+        if (section == DRW_DxfIdentitySource::NoIndex)
+            return false;
+        std::array<std::uint32_t, 2> found{};
+        Census::Row start;
+        bool open = false, selected = false;
+        for (const auto& row : scan.source.records) {
+            if (row.section != section)
+                continue;
+            if (dx_legacy_identity_join::sameName(row.name, "BLOCK")) {
+                start = {};
+                if (open || row.kind != DRW_DxfIdentitySource::Kind::Entity
+                    || !scan.read(row, {"BLOCK", "AcDbBlockBegin", 1u, Census::Names::BlockBegin}, start)
+                    || !dx_legacy_block_record_source::sameAsciiName(start.name, start.alternate))
+                    return false;
+                selected = dx_legacy_block_record_source::sameAsciiName(start.name, target);
+                if (selected != (start.owner == blockId) || (selected && found[0]))
+                    return false;
+                if (selected)
+                    found[0] = start.self;
+                open = true;
+            } else if (dx_legacy_identity_join::sameName(row.name, "ENDBLK")) {
+                Census::Row end;
+                if (!open || row.kind != DRW_DxfIdentitySource::Kind::Entity
+                    || !scan.read(row, {"ENDBLK", "AcDbBlockEnd", 1u, Census::Names::BlockEnd}, end)
+                    || end.owner != start.owner)
+                    return false;
+                if (selected)
+                    found[1] = end.self;
+                open = false;
+            } else if (!open) {
+                return false;
+            }
+        }
+        if (open || !found[0] || !found[1] || found[0] == found[1])
+            return false;
+        endpoints = found;
+        return true;
+    } catch (...) {
         return false;
-      if (t == "}") {
-        if (!nesting)
-          return false;
-        --nesting;
-      } else if (!t.empty() && t.front() == '{') {
-        if (++nesting > DRW::kMaxDxfApplicationGroupNesting)
-          return false;
-      } else
-        return false;
-      continue;
     }
-    if (nesting)
-      continue;
-    if (v.code >= 1000) {
-      xdata = true;
-      continue;
-    }
-    if (xdata)
-      return false;
-    if(v.code==100){if(v.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(v);
-      if (!legacySourcePay(t.size(), 2u, work, workLimit))
-        return false;
-      if (t == (begin ? "AcDbBlockBegin" : "AcDbBlockEnd")) {
-        if (body)
-          return false;
-        body = true;
-      } else if (body)
-        return false;
-      continue;
-    }
-    if(v.code==5||v.code==330){if(body||v.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(v);std::uint32_t h=0u;
-      if (!legacySourcePay(t.size(), 2u, work, workLimit) || !legacySourceHandle(t, h))
-        return false;
-      if (v.code == 5) {
-        if (++self != 1u)
-          return false;
-        out.self = h;
-      } else {
-        if (++owner != 1u)
-          return false;
-        out.owner = h;
-      }
-      continue;
-    }
-    if(begin&&(v.code==2||v.code==3)){if(!body||v.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(v);
-      if (!legacySourcePay(t.size(), 4u, work, workLimit) || !legacySourceName(t))
-        return false;
-      if (v.code == 2) {
-        if (++name != 1u)
-          return false;
-        out.name = t;
-      } else {
-        if (++alt != 1u)
-          return false;
-        out.alt = t;
-      }
-    }
-   }
-   return prior==closing.begin&&!nesting&&body&&self==1u&&owner==1u&&(!begin||(name==1u&&alt==1u))
-    &&dx_legacy_identity_join::record(source,index,out.self,S::Kind::Entity,S::Section::Blocks,marker,1u)==&record;
-  };
-  bool open=false,selected=false;Endpoint start{};std::array<std::uint32_t,2> found{};unsigned matches=0u;
-  for(const auto& row:source.records){if(row.section!=section)continue;
-   if(dx_legacy_identity_join::sameName(row.name,"BLOCK")){if(open)return false;start={};if(!readEndpoint(row,true,start))return false;
-    const bool same=dx_legacy_block_record_source::sameAsciiName(start.name,target);
-    if(!dx_legacy_block_record_source::sameAsciiName(start.name,start.alt))return false;
-    selected=same||start.owner==blockId;if(selected){if(!same||start.owner!=blockId||++matches!=1u)return false;found[0]=start.self;}open=true;
-   }else if(dx_legacy_identity_join::sameName(row.name,"ENDBLK")){if(!open)return false;Endpoint end{};if(!readEndpoint(row,false,end)||end.owner!=start.owner)return false;
-     if (selected)
-       found[1] = end.self;
-     open = false;
-     selected = false;
-   }else if(!open)return false;
-  }
-  if (open || matches != 1u || !found[0] || !found[1] || found[0] == found[1])
-    return false;
-  endpoints = found;
-  return true;
- }catch(...){endpoints={};return false;}
 }
 
-// Selected original ATTRIB tag to uniquely scoped ATTDEF source evidence.
-// This is not a child-model, graph, native semantics or output certificate.
-bool dx_iface::legacyCompoundAttdefSource(const dx_data& data,std::uint32_t blockId,std::uint32_t insertId,
-        std::size_t limit,std::size_t bytesLimit,std::uint32_t& result) noexcept {
- result=0u;try {
-  std::array<std::uint32_t,2> endpoints{};const auto workLimit=limit/2u,memLimit=bytesLimit/2u;
-  if(!legacyBlockTargetSource(data,blockId,insertId,workLimit,memLimit,endpoints))return false;
-  const auto& s=data.m_tableDxfSource;const auto& source=*s.legacyIdentityObservation->source;const auto& whole=*s.wholeInput->source;
-  std::size_t work=0u,bytes=0u,depth=8u;for(auto n=source.candidates.size();n;n>>=1u)++depth;
-  if(!legacySourcePay(source.records.size(),256u,work,workLimit)||!legacySourcePay(source.candidates.size(),128u*depth,work,workLimit)
-   ||!legacySourcePay(source.candidates.size(),sizeof(std::pair<const std::uint64_t,dx_legacy_identity_join::Hit>)+12u*sizeof(void*),bytes,memLimit)
-   ||!legacySourcePay(source.records.size(),sizeof(std::uint8_t),bytes,memLimit))return false;
-  for(const auto& c:source.candidates)if(!legacySourcePay(c.lexeme.size(),4u,work,workLimit)||!legacySourcePay(c.rawValue.size(),2u,work,workLimit))return false;
-  dx_legacy_identity_join::Index index;if(!dx_legacy_identity_join::buildIndex(source,index))return false;
-  const auto join=s.legacyEntitiesCompoundJoins.find(insertId);
-  if(join==s.legacyEntitiesCompoundJoins.end()||!join->second||!join->second->audit
-   ||!join->second->audit->physical||join->second->proof>=join->second->audit->proofs.size())return false;
-  const auto& proof=join->second->audit->proofs[join->second->proof];const auto& records=join->second->audit->physical->records;
-  if(proof.next<proof.first||proof.next-proof.first!=3u||proof.next>records.size())return false;
-  const auto& attr=records[proof.first+1u];if(!legacySourcePay(attr.groups.size(),256u,work,workLimit))return false;
-  for(const auto& g:attr.groups)if(g.type()==DRW_Variant::STRING&&g.content.s&&!legacySourcePay(g.content.s->size(),4u,work,workLimit))return false;
-  dx_legacy_attribute_compound_profile::Roles roles;if(!dx_legacy_attribute_compound_profile::attribute(attr,DRW::AC1018,roles)
-   ||!legacySourcePay(roles.tag.size(),4u,work,workLimit)||!legacySourceName(roles.tag))return false;
-  using S=DRW_DxfIdentitySource;const auto b=index.ids.find(endpoints[0]),e=index.ids.find(endpoints[1]);
-  if(b==index.ids.end()||e==index.ids.end()||b->second.ambiguous||e->second.ambiguous
-   ||b->second.record>=source.records.size()||e->second.record>=source.records.size()||b->second.record>=e->second.record)return false;
-  const auto first=b->second.record,last=e->second.record;const auto& block=source.records[first];const auto& end=source.records[last];
-  if(block.section!=end.section||!legacySourcePay(last-first,256u,work,workLimit))return false;
-  std::uint32_t found=0u;unsigned matches=0u;
-  for(std::size_t i=first+1u;i<last;++i){const auto& row=source.records[i];const auto& before=source.records[i-1u];
-   if(row.kind!=S::Kind::Entity||row.section!=block.section||!row.marker.ordinal||row.endMarker.ordinal<=row.marker.ordinal
-    ||row.endMarker.ordinal>whole.fieldCount()||before.endMarker.ordinal!=row.marker.ordinal
-    ||before.endMarker.beginOffset!=row.marker.beginOffset||before.endMarker.endOffset!=row.marker.endOffset)return false;
-   const auto opening=whole.field(row.marker.ordinal-1u);if(!whole.bounds(opening)||opening.code!=0||opening.kind!=DxfReadRecordView::Text
-    ||opening.ordinal!=row.marker.ordinal||opening.begin!=row.marker.beginOffset||opening.end!=row.marker.endOffset
-    ||!legacySourcePay(row.name.size(),2u,work,workLimit)||whole.value(opening)!=row.name)return false;
-   if(!dx_legacy_identity_join::sameName(row.name,"ATTDEF"))continue;
-   // A decoded mixed-case keyword dispatches as ATTDEF. Do not let it
-   // evade the source census; this selected profile requires canonical form.
-   if(row.name!="ATTDEF")return false;
-   const auto start=row.marker.ordinal-1u,finish=row.endMarker.ordinal-1u;
-   if(finish>=whole.fieldCount()||!legacySourcePay(finish-start+1u,256u,work,workLimit))return false;
-   const auto closing=whole.field(finish);std::size_t prior=opening.end;unsigned selfCount=0u,ownerCount=0u,tagCount=0u,nesting=0u;
-   bool body=false,xdata=false;std::uint32_t self=0u,owner=0u;std::string_view tag;
-   for(std::size_t j=start+1u;j<finish;++j){const auto f=whole.field(j);
-     if (!whole.bounds(f) || f.ordinal != j + 1u || f.begin != prior ||
-         f.end <= f.begin || f.code == 0)
-       return false;
-     prior = f.end;
-     if (f.ignored) {
-       if (f.code != 999)
-         return false;
-       continue;
-     }
-    if(f.code==102){if(xdata||f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);
-      if (!legacySourcePay(t.size(), 2u, work, workLimit))
+// Join the original ATTRIB tag to one ATTDEF within the selected block.
+bool dx_iface::legacyCompoundAttdefSource(const dx_data& data, std::uint32_t blockId,
+        std::uint32_t insertId, std::size_t limit, std::size_t bytesLimit, std::uint32_t& result) noexcept {
+    using Source = DRW_DxfIdentitySource;
+    result = 0u;
+    try {
+        std::array<std::uint32_t, 2> endpoints{};
+        const auto work = limit / 2u, bytes = bytesLimit / 2u;
+        if (!legacyBlockTargetSource(data, blockId, insertId, work, bytes, endpoints))
+            return false;
+        LegacySourceCensus scan(data.m_tableDxfSource, work, bytes);
+        LegacySourceCensus::Roles attribute;
+        // Endpoints already delimit this scan; it does not walk the sections.
+        if (!scan.build(false) || !scan.compound(data.m_tableDxfSource, insertId, attribute)
+            || !scan.charge(attribute.tag.size(), 4u) || !legacySourceName(attribute.tag))
+            return false;
+        const auto& records = scan.source.records;
+        const auto& ids = scan.index.ids;
+        const auto begin = ids.find(endpoints[0]), end = ids.find(endpoints[1]);
+        if (begin == ids.end() || end == ids.end() || begin->second.ambiguous || end->second.ambiguous)
+            return false;
+        const auto first = begin->second.record, last = end->second.record;
+        if (first >= last || last >= records.size() || records[first].section != records[last].section
+            || !scan.charge(last - first, 256u))
+            return false;
+
+        const auto& whole = scan.whole;
+        std::uint32_t found = 0u;
+        for (std::size_t i = first + 1u; i <= last; ++i) {
+            const auto& row = records[i];
+            const auto& previous = records[i - 1u].endMarker;
+            if (previous.ordinal != row.marker.ordinal || previous.beginOffset != row.marker.beginOffset
+                || previous.endOffset != row.marker.endOffset)
+                return false;
+            if (i == last)
+                break;
+            if (row.kind != Source::Kind::Entity || row.section != records[first].section
+                || !row.marker.ordinal || row.endMarker.ordinal <= row.marker.ordinal
+                || row.endMarker.ordinal > whole.fieldCount())
+                return false;
+            const auto opening = whole.field(row.marker.ordinal - 1u);
+            if (!whole.bounds(opening) || opening.code != 0 || opening.kind != DxfReadRecordView::Text
+                || opening.ordinal != row.marker.ordinal || opening.begin != row.marker.beginOffset
+                || opening.end != row.marker.endOffset || !scan.charge(row.name.size(), 2u)
+                || whole.value(opening) != row.name)
+                return false;
+            if (!dx_legacy_identity_join::sameName(row.name, "ATTDEF"))
+                continue;
+            // Mixed-case ATTDEF dispatches as a definition, but only a
+            // canonical marker qualifies for the selected source profile.
+            LegacySourceCensus::Row definition;
+            if (!scan.read(row, {"ATTDEF", "AcDbAttributeDefinition", 0u}, definition)
+                || definition.owner != blockId)
+                return false;
+            if (dx_legacy_block_record_source::sameAsciiName(definition.name, attribute.tag)) {
+                if (found)
+                    return false;
+                found = definition.self;
+            }
+        }
+        result = found;
+        return found != 0u;
+    } catch (...) {
         return false;
-      if (t == "}") {
-        if (!nesting)
-          return false;
-        --nesting;
-      } else if (!t.empty() && t.front() == '{') {
-        if (++nesting > DRW::kMaxDxfApplicationGroupNesting)
-          return false;
-      } else
-        return false;
-      continue;
     }
-    if (nesting)
-      continue;
-    if (f.code >= 1000) {
-      xdata = true;
-      continue;
-    }
-    if (xdata)
-      return false;
-    if(f.code==100){if(f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);
-      if (!legacySourcePay(t.size(), 2u, work, workLimit))
-        return false;
-      if (t == "AcDbAttributeDefinition") {
-        if (body)
-          return false;
-        body = true;
-      } else if (body)
-        return false;
-      continue;
-    }
-    if(f.code==5||f.code==330){if(body||f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);std::uint32_t h=0u;
-      if (!legacySourcePay(t.size(), 2u, work, workLimit) || !legacySourceHandle(t, h))
-        return false;
-      if (f.code == 5) {
-        if (++selfCount != 1u)
-          return false;
-        self = h;
-      } else {
-        if (++ownerCount != 1u)
-          return false;
-        owner = h;
-      }
-      continue;
-    }
-    if(f.code==2){if(!body||++tagCount!=1u||f.kind!=DxfReadRecordView::Text)return false;tag=whole.value(f);
-     if(!legacySourcePay(tag.size(),4u,work,workLimit)||!legacySourceName(tag))return false;}
-   }
-   if(prior!=closing.begin||closing.code!=0||closing.ordinal!=row.endMarker.ordinal||closing.begin!=row.endMarker.beginOffset
-    ||closing.end!=row.endMarker.endOffset||nesting||!body||selfCount!=1u||ownerCount!=1u||owner!=blockId||tagCount!=1u
-    ||dx_legacy_identity_join::record(source,index,self,S::Kind::Entity,S::Section::Blocks,"ATTDEF",0u)!=&row)return false;
-   if(dx_legacy_block_record_source::sameAsciiName(tag,roles.tag)){++matches;found=self;}
-  }
-  const auto& previous=source.records[last-1u];if(previous.endMarker.ordinal!=end.marker.ordinal
-   ||previous.endMarker.beginOffset!=end.marker.beginOffset||previous.endMarker.endOffset!=end.marker.endOffset)return false;
-  if (matches != 1u || !found)
-    return false;
-  result = found;
-  return true;
- }catch(...){result=0u;return false;}
 }
 
-// Selected AC1018 ATTRIB APPID provider under an ASCII source-name census.
-// This is not a native collation, XDATA semantic, graph or output proof.
-bool dx_iface::legacyCompoundAppIdSource(const dx_data& data,std::uint32_t blockId,std::uint32_t insertId,
-        std::size_t limit,std::size_t bytesLimit,std::uint32_t& provider) noexcept {
- provider=0u;try {
-  blockref_source_relation::Result relation;
-  // Conservative independent shares bound the aggregate of the prior relation
-  // and this census, even though each component fails without retaining state.
-  const auto workLimit=limit/2u,memLimit=bytesLimit/2u;
-  if(!legacyBlockRefSourceRelation(data,blockId,insertId,workLimit,memLimit,relation))return false;
-  const auto& s=data.m_tableDxfSource;const auto& census=*s.legacyIdentityObservation->source;
-  const auto& whole=*s.wholeInput->source;
-  std::size_t work=0u,bytes=0u,depth=8u;for(auto n=census.candidates.size();n;n>>=1u)++depth;
-  if(!legacySourcePay(census.records.size(),256u,work,workLimit)||!legacySourcePay(census.sections.size(),256u,work,workLimit)
-    ||!legacySourcePay(census.candidates.size(),128u*depth,work,workLimit)
-    ||!legacySourcePay(census.candidates.size(),sizeof(std::pair<const std::uint64_t,dx_legacy_identity_join::Hit>)+12u*sizeof(void*),bytes,memLimit)
-    ||!legacySourcePay(census.records.size(),sizeof(std::uint8_t),bytes,memLimit))return false;
-  for(const auto& c:census.candidates)if(!legacySourcePay(c.lexeme.size(),4u,work,workLimit)||!legacySourcePay(c.rawValue.size(),2u,work,workLimit))return false;
-  dx_legacy_identity_join::Index index;if(!dx_legacy_identity_join::buildIndex(census,index))return false;
-  using S=DRW_DxfIdentitySource;std::size_t tables=0u,tableIndex=S::NoIndex,tablesSection=S::NoIndex;
-  for(std::size_t i=0;i<census.sections.size();++i)if(census.sections[i].kind==S::Section::Tables){++tables;tablesSection=i;}
-  if(tables!=1u)return false;
-  for(std::size_t i=0;i<census.records.size();++i){const auto& r=census.records[i];
-   if(r.kind==S::Kind::TableControl&&r.section==tablesSection&&dx_legacy_identity_join::sameName(r.tableName,"APPID")){
-     if (tableIndex != S::NoIndex)
-       return false;
-     tableIndex = i;
-   }
-  }
-  if(tableIndex==S::NoIndex)return false;
-  const auto j=s.legacyEntitiesCompoundJoins.find(insertId);
-  if(j==s.legacyEntitiesCompoundJoins.end()||!j->second||!j->second->audit
-   ||j->second->proof>=j->second->audit->proofs.size()||!j->second->audit->physical)return false;
-  const auto& proof=j->second->audit->proofs[j->second->proof];
-  if(proof.next<proof.first||proof.next-proof.first!=3u||proof.next>j->second->audit->physical->records.size())return false;
-  const auto& attribute=j->second->audit->physical->records[proof.first+1u];
-  if(!legacySourcePay(attribute.groups.size(),256u,work,workLimit))return false;
-  for(const auto& group:attribute.groups)if(group.type()==DRW_Variant::STRING&&group.content.s
-    &&!legacySourcePay(group.content.s->size(),4u,work,workLimit))return false;
-  dx_legacy_attribute_compound_profile::Roles roles;
-  if(!dx_legacy_attribute_compound_profile::attribute(attribute,DRW::AC1018,roles))return false;
-  const auto target=roles.appId;if(!legacySourcePay(target.size(),2u,work,workLimit)||!legacySourceName(target))return false;
-  std::uint32_t tableHandle=0u;const auto& table=census.records[tableIndex];
-  for(const auto& item:index.ids)if(item.second.record==tableIndex&&!item.second.ambiguous&&item.first<=UINT32_MAX){
-      if (tableHandle)
+// APPID and LAYER are captured by both raw and typed routes. Require the
+// observed repeated admission on those rows, without generalizing to other tables.
+bool dx_iface::legacyCompoundAppIdSource(const dx_data& data, std::uint32_t blockId,
+        std::uint32_t insertId, std::size_t limit, std::size_t bytesLimit, std::uint32_t& provider) noexcept {
+    provider = 0u;
+    try {
+        blockref_source_relation::Result relation;
+        const auto work = limit / 2u, bytes = bytesLimit / 2u;
+        if (!legacyBlockRefSourceRelation(data, blockId, insertId, work, bytes, relation))
+            return false;
+        LegacySourceCensus scan(data.m_tableDxfSource, work, bytes);
+        LegacySourceCensus::Roles attribute;
+        std::array<std::uint32_t, 1> selected{};
+        if (!scan.build() || !scan.compound(data.m_tableDxfSource, insertId, attribute)
+            || !scan.table<1>({"APPID", "AcDbRegAppTableRecord", 1u}, {attribute.appId}, selected))
+            return false;
+        provider = selected[0];
+        return true;
+    } catch (...) {
         return false;
-      tableHandle = static_cast<std::uint32_t>(item.first);
     }
-  if(!tableHandle||dx_legacy_identity_join::record(census,index,tableHandle,S::Kind::TableControl,S::Section::Tables,"TABLE",0u)!=&table)return false;
-  unsigned matches=0u;std::uint32_t matchedHandle=0u;
-  for(const auto& r:census.records){
-   // No record in the selected table may evade the name census by claiming
-   // an unknown row type. Its group-2 role is otherwise not qualified.
-   if(r.section==tablesSection&&r.table==tableIndex&&r.kind==S::Kind::TableRecord
-      &&!dx_legacy_identity_join::sameName(r.name,"APPID"))return false;
-   if(!dx_legacy_identity_join::sameName(r.name,"APPID"))continue;
-   if(r.kind!=S::Kind::TableRecord||r.section!=tablesSection||r.table!=tableIndex
-    ||!r.marker.ordinal||r.endMarker.ordinal<=r.marker.ordinal||r.endMarker.ordinal>whole.fieldCount())return false;
-   const auto first=r.marker.ordinal-1u,last=r.endMarker.ordinal-1u;if(last>=whole.fieldCount()||!legacySourcePay(last-first+1u,256u,work,workLimit))return false;
-   const auto opening=whole.field(first),closing=whole.field(last);
-   if(opening.code!=0||opening.kind!=DxfReadRecordView::Text||!whole.bounds(opening)||whole.value(opening)!="APPID"
-    ||opening.ordinal!=r.marker.ordinal||opening.begin!=r.marker.beginOffset||opening.end!=r.marker.endOffset
-    ||closing.code!=0||closing.ordinal!=r.endMarker.ordinal||closing.begin!=r.endMarker.beginOffset||closing.end!=r.endMarker.endOffset)return false;
-   unsigned nesting=0u,selfCount=0u,ownerCount=0u,nameCount=0u;bool body=false,xdata=false;std::uint32_t self=0u,owner=0u;
-   std::string_view name;std::size_t priorEnd=opening.end;
-   for(std::size_t i=first+1u;i<last;++i){const auto f=whole.field(i);
-     if (!whole.bounds(f) || f.ordinal != i + 1u || f.begin != priorEnd ||
-         f.end <= f.begin || f.code == 0)
-       return false;
-     priorEnd = f.end;
-     if (f.ignored) {
-       if (f.code != 999)
-         return false;
-       continue;
-     }
-    if(f.code==102){if(xdata||f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);
-     if(!legacySourcePay(t.size(),2u,work,workLimit))return false;
-     if(t=="}"){if(!nesting)return false;--nesting;}
-     else if(!t.empty()&&t.front()=='{'){if(++nesting>DRW::kMaxDxfApplicationGroupNesting)return false;
-     } else
-       return false;
-     continue;
-    }
-    if (nesting)
-      continue;
-    if (f.code >= 1000) {
-      xdata = true;
-      continue;
-    }
-    if (xdata)
-      return false;
-    if(f.code==100){if(f.kind!=DxfReadRecordView::Text)return false;const auto t=whole.value(f);
-      if (!legacySourcePay(t.size(), 2u, work, workLimit))
+}
+
+bool dx_iface::legacyCompoundLayerSources(const dx_data& data, std::uint32_t blockId,
+        std::uint32_t insertId, std::size_t limit, std::size_t bytesLimit,
+        std::array<std::uint32_t, 3>& providers) noexcept {
+    providers = {};
+    try {
+        blockref_source_relation::Result relation;
+        const auto work = limit / 2u, bytes = bytesLimit / 2u;
+        if (!legacyBlockRefSourceRelation(data, blockId, insertId, work, bytes, relation))
+            return false;
+        LegacySourceCensus scan(data.m_tableDxfSource, work, bytes);
+        LegacySourceCensus::Roles attribute;
+        std::array<std::string_view, 3> targets{};
+        return scan.build() && scan.compound(data.m_tableDxfSource, insertId, attribute, &targets)
+            && scan.table({"LAYER", "AcDbLayerTableRecord", 1u, LegacySourceCensus::Names::Layer},
+                          targets, providers);
+    } catch (...) {
         return false;
-      if (t == "AcDbRegAppTableRecord") {
-        if (body)
-          return false;
-        body = true;
-      } else if (body)
-        return false;
-      continue;
     }
-    if(f.code==5||f.code==330){if(body||f.kind!=DxfReadRecordView::Text)return false;
-     const auto spelling=whole.value(f);std::uint32_t h=0u;
-     if(!legacySourcePay(spelling.size(),2u,work,workLimit)||!legacySourceHandle(spelling,h))return false;
-     if(f.code==5){if(++selfCount!=1u)return false;self=h;}else{if(++ownerCount!=1u)return false;owner=h;}continue;}
-    if(f.code==2){if(!body||++nameCount!=1u||f.kind!=DxfReadRecordView::Text)return false;name=whole.value(f);
-     if(!legacySourcePay(name.size(),4u,work,workLimit)||!legacySourceName(name))return false;}
-   }
-   // This selected captured route parses both raw and typed APPID values;
-   // require its observed one repeated self admission, not a general DXF rule.
-   if(priorEnd!=closing.begin||nesting||!body||selfCount!=1u||ownerCount!=1u||owner!=tableHandle||nameCount!=1u
-    ||dx_legacy_identity_join::record(census,index,self,S::Kind::TableRecord,S::Section::Tables,"APPID",1u)!=&r)return false;
-   if(dx_legacy_block_record_source::sameAsciiName(name,target)){++matches;matchedHandle=self;}
-  }
-  if (matches != 1u || !matchedHandle)
-    return false;
-  provider = matchedHandle;
-  return true;
- }catch(...) {provider=0u;return false;}
 }
