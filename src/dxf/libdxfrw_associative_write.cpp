@@ -1403,7 +1403,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && actionAddGroups(stretchActionGroupCount, 2u);
     }
     for (std::size_t index = 0u;
-         index < ent->m_handleReferenceIndexes.size(); ++index) {
+         stretchActionShape && index < ent->m_handleReferenceIndexes.size(); ++index) {
         const std::int32_t count = ent->m_handleReferenceIndexCounts[index];
         const auto& indexes = ent->m_handleReferenceIndexes[index];
         if (count < 0 || count > std::numeric_limits<std::int16_t>::max()
@@ -1416,7 +1416,7 @@ bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent) {
             && actionAddGroups(stretchActionGroupCount, indexes.size());
     }
     for (std::size_t index = 0u;
-         index < ent->m_codeReferenceIndexes.size(); ++index) {
+         stretchActionShape && index < ent->m_codeReferenceIndexes.size(); ++index) {
         const std::int32_t count = ent->m_codeReferenceIndexCounts[index];
         const auto& indexes = ent->m_codeReferenceIndexes[index];
         if (count < 0 || count > std::numeric_limits<std::int16_t>::max()

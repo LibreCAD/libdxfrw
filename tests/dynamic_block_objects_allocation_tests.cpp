@@ -1393,6 +1393,38 @@ bool stretchActionWireReadback(const std::string& bytes, bool binary) {
         && hasOffsets;
 }
 
+bool stretchActionMissingCounts(bool binary) {
+    for (bool handles : {false, true}) {
+        auto object = makeStretchAction();
+        auto& counts = handles ? object.m_handleReferenceIndexCounts
+                               : object.m_codeReferenceIndexCounts;
+        std::vector<std::int32_t> saved;
+        saved.swap(counts);
+        std::ostringstream destination;
+        destination << "prior record";
+        dxfRW codec("");
+        DxfDynamicBlockTestAccess::attachWriter(codec, DRW::AC1024, binary, destination);
+        codec.setHandleRemap(stretchActionRemap());
+        if (codec.writeDynamicBlockObject(&object) || destination.str() != "prior record"
+            || !counts.empty() || !codec.getWritingContext()
+            || codec.getWritingContext()->sourceHandleToWrittenObjectMap.count(object.handle))
+            return false;
+
+        // The low-level writer keeps a sticky error. Repair the same source
+        // and check its remapped output with a fresh writer.
+        saved.swap(counts);
+        std::ostringstream bytes;
+        dxfRW retry("");
+        DxfDynamicBlockTestAccess::attachWriter(retry, DRW::AC1024, binary, bytes);
+        retry.setHandleRemap(stretchActionRemap());
+        if (!retry.writeDynamicBlockObject(&object) || !stretchActionSourceUnchanged(object)
+            || !DxfDynamicBlockTestAccess::writeEnd(retry)
+            || !stretchActionWireReadback(bytes.str(), binary))
+            return false;
+    }
+    return true;
+}
+
 bool stretchActionAllocationSweep(bool binary) {
     return dynamicBlockAllocationSweep(
         "StretchAction", binary, makeStretchAction,
@@ -2118,6 +2150,8 @@ int main() {
         && flipActionAllocationSweep(true)
         && lookupActionAllocationSweep(false)
         && lookupActionAllocationSweep(true)
+        && stretchActionMissingCounts(false)
+        && stretchActionMissingCounts(true)
         && stretchActionAllocationSweep(false)
         && stretchActionAllocationSweep(true)
         && flipParameterAllocationSweep(false)
