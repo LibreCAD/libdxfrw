@@ -1001,420 +1001,308 @@ bool DRW_Layer::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     }
 }
 
-bool DRW_Block_Record::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    reset();
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
-    try {
+namespace {
 
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = buf;
-    if (version > DRW::AC1018) {//2007+
-        sBuf = &sBuff; //separate buffer for strings
-    }
-    bool ret = DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing block record ******************************************\n");
-    if (!ret)
-        return fail();
+bool blockRecordBytesFit(dwgBuffer& stream, std::uint64_t bytes) {
+    const int remaining = stream.numRemainingBytes();
+    return stream.isGood() && remaining >= 0 && bytes <= static_cast<std::uint64_t>(remaining);
+}
 
-    dwgBuffer bodyBuff = *buf;
-    dwgBuffer bodyStringBuff = *sBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
-    dwgBuffer *bodySBuf = version > DRW::AC1018 ? &bodyStringBuff : sBuf;
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuff, objSize, bodyEnd, stringEnd))
-        return fail();
+// ODA §20.4.52. The owned-entity count and the corresponding handle list
+// must use the same XREF predicate to keep the following fields aligned.
+struct BlockRecordBody {
+    DRW_Block_Record& record;
+    DRW::Version version;
+    dwgBuffer* body;
+    dwgBuffer* strings;
+    std::uint32_t bodyEnd = 0, stringEnd = 0;
+    std::uint32_t owned = 0;
 
-    const auto readText = [version, bodyBuf, bodySBuf, bodyEnd,
-                           stringEnd](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodySBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
+    bool local() const { return (record.flags & (4 | 8)) == 0; }
 
-    const auto bodyBitRangeAvailable = [version, bodyBuf, bodyEnd](
-        std::uint64_t requiredBits = 0) {
-        // R13+ carries an absolute object-data bit offset. Pre-R13 records
-        // retain the legacy stream behavior because their size field is not a
-        // reliable body boundary.
+    bool fits(std::uint64_t required = 0) const {
+        // Pre-R13 has no reliable absolute object-data boundary.
         if (version < DRW::AC1012 || bodyEnd == 0)
             return true;
-        const std::uint64_t currentBit = currentObjectDwgBit(bodyBuf);
-        return currentBit <= bodyEnd && requiredBits <= bodyEnd - currentBit;
-    };
-    std::uint32_t insertCount = 0;//only 2000+
-    std::uint32_t objectCount = 0; //only 2004+
-
-    UTF8STRING parsedName;
-    if (!readText(parsedName))
-        return fail();
-    int parsedFlags = 0;
-    bool parsedXrefUnloaded = false;
-    std::int32_t parsedXrefIndex = -1;
-    DRW_Coord parsedBasePoint;
-    UTF8STRING parsedXrefPath;
-    UTF8STRING parsedDescription;
-    std::vector<std::uint8_t> parsedPreviewData;
-    int parsedInsUnits = 0;
-    bool parsedCanExplode = true;
-    std::uint8_t parsedBlockScaling = 0;
-    std::vector<std::uint32_t> parsedEntMap;
-    std::uint32_t parsedFirstEntity = DRW::NoHandle;
-    std::uint32_t parsedLastEntity = DRW::NoHandle;
-    std::uint32_t parsedBlock = 0;
-    std::uint32_t parsedEndBlock = 0;
-    std::uint32_t parsedLayoutHandle = 0;
-    std::uint32_t parsedInsertCount = 0;
-    std::vector<std::uint32_t> parsedInsertHandles;
-
-    if (version > DRW::AC1018) {//2007+
-        // R2007 stores only the BS resolved-state value here; is_xref_ref is
-        // implicit in the table-record form and xref dependency is derived.
-        std::int32_t resolved = 0;
-        if (!readBitShortWithinBody(bodyBuf, version, bodyEnd, resolved))
-            return fail();
-        parsedFlags |= 64;
-        if (resolved == 256)
-            parsedFlags |= 16;
-    } else {
-        bool xrefReference = false;
-        std::int32_t xrefIndex = 0;
-        bool xrefDependent = false;
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd, xrefReference)
-            || !readBitShortWithinBody(bodyBuf, version, bodyEnd, xrefIndex)
-            || !readBitWithinBody(bodyBuf, version, bodyEnd, xrefDependent))
-            return fail();
-        parsedFlags |= xrefReference << 6;//referenced external reference, block code 70, bit 7 (64)
-        // The stream stores xrefindex + 1; zero represents no XREF index.
-        // Keep the compressed short unsigned so indexes above INT16_MAX are
-        // not sign-extended or truncated while retaining the DWG record.
-        parsedXrefIndex = xrefIndex == 0 ? -1 : xrefIndex - 1;
-        DRW_DBG(" xrefindex+1: "); DRW_DBG(xrefIndex);
-        DRW_DBG(" xrefindex: "); DRW_DBG(parsedXrefIndex); DRW_DBG("\n");
-        parsedFlags |= xrefDependent << 4;//is refx dependent, block code 70, bit 5 (16)
+        const auto bit = currentObjectDwgBit(body);
+        return bit <= bodyEnd && required <= bodyEnd - bit;
     }
-    bool isAnonymous = false;
-    bool hasAttributes = false;
-    bool blockIsXref = false;
-    bool xrefOverlaid = false;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, isAnonymous)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd, hasAttributes)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd, blockIsXref)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd, xrefOverlaid))
-        return fail();
-    parsedFlags |= isAnonymous; //if is anonymous block (*U) block code 70, bit 1 (1)
-    parsedFlags |= hasAttributes << 1; //if block contains attdefs, block code 70, bit 2 (2)
-    parsedFlags |= blockIsXref << 2; //if is a Xref, block code 70, bit 3 (4)
-    parsedFlags |= xrefOverlaid << 3; //if is a overlaid Xref, block code 70, bit 4 (8)
-    if (version > DRW::AC1014) {//2000+
-        bool xrefUnloaded = false;
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd, xrefUnloaded))
-            return fail();
-        // The DWG loaded bit is not DXF BLOCK group-70 bit 32 (resolved). It
-        // maps to BLOCK group 71: 1 means unloaded, and ODA says wire zero
-        // means loaded. Keep the states independent in the model.
-        parsedXrefUnloaded = blockIsXref && xrefUnloaded;
+
+    bool text(UTF8STRING& value) const {
+        return readVariableTextWithinBounds(body, strings, version, bodyEnd, stringEnd, value);
     }
-    // Per ODA spec / libreDWG dwg.spec (SINCE R_2004a), num_owned is only
-    // present when the block_record is neither an xref nor an overlaid xref.
-    // Reading it unconditionally for XREFs misaligns the rest of the parse.
-    if (version > DRW::AC1015 && !blockIsXref && !xrefOverlaid) {
-        std::int32_t parsedObjectCount = 0;
-        if (!readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                   parsedObjectCount)
-            || parsedObjectCount < 0) {
-            bodyBuf->invalidate();
-            return fail();
+    bool bit(bool& value) const {
+        return readBitWithinBody(body, version, bodyEnd, value);
+    }
+
+    bool flags() const {
+        if (version > DRW::AC1018) {
+            // R2007+ stores only the resolved-state BS.
+            std::int32_t resolved = 0;
+            if (!readBitShortWithinBody(body, version, bodyEnd, resolved))
+                return false;
+            record.flags = 64 | (resolved == 256 ? 16 : 0);
+        } else {
+            bool referenced = false, dependent = false;
+            std::int32_t index = 0;
+            if (!bit(referenced) || !readBitShortWithinBody(body, version, bodyEnd, index)
+                || !bit(dependent))
+                return false;
+            record.flags = (referenced << 6) | (dependent << 4);
+            // This unsigned compressed value is index + 1, including above INT16_MAX.
+            record.xrefIndex = index == 0 ? -1 : index - 1;
+            DRW_DBG(" xrefindex+1: "); DRW_DBG(index);
+            DRW_DBG(" xrefindex: "); DRW_DBG(record.xrefIndex); DRW_DBG("\n");
         }
-        objectCount = static_cast<std::uint32_t>(parsedObjectCount);
-        const int remainingBytes = bodyBuf->numRemainingBytes();
-        if (!bodyBuf->isGood()
-            || objectCount >= kMaxOwnedBlockRecordEntities
-            || remainingBytes < 0
-            || static_cast<std::uint64_t>(objectCount)
-                > static_cast<std::uint64_t>(remainingBytes)) {
-            // Bound the file-controlled count before reserve(), and reject a
-            // count that cannot fit in the enclosing object frame.
-            bodyBuf->invalidate();
-            return fail();
+        bool anonymous = false, attributes = false, xref = false, overlaid = false;
+        if (!bit(anonymous) || !bit(attributes) || !bit(xref) || !bit(overlaid))
+            return false;
+        record.flags |= anonymous | (attributes << 1) | (xref << 2) | (overlaid << 3);
+        if (version > DRW::AC1014) {
+            // Unloaded is BLOCK group 71, independent of group 70's resolved bit.
+            bool unloaded = false;
+            if (!bit(unloaded))
+                return false;
+            record.xrefUnloaded = xref && unloaded;
         }
-        if (!DRW::reserve(parsedEntMap, objectCount))
-            return fail();
+        return true;
     }
-    if (!bodyBuf->isGood() || !bodyBitRangeAvailable())
-        return fail();
-    if (!read3BitDoubleWithinBody(bodyBuf, version, bodyEnd, parsedBasePoint))
-        return fail();
-    if (!readText(parsedXrefPath))
-        return fail();
 
-    if (version > DRW::AC1014) {//2000+
-        insertCount = 0;
-        bool insertTerminated = false;
-        while (bodyBuf->isGood() && bodyBitRangeAvailable(8)) {
+    bool ownedCount(std::vector<std::uint32_t>& entities) {
+        if (version <= DRW::AC1015 || !local())
+            return true;
+        std::int32_t count = 0;
+        if (!readBitLongWithinBody(body, version, bodyEnd, count) || count < 0
+            || static_cast<std::uint32_t>(count) >= kMaxOwnedBlockRecordEntities
+            || !blockRecordBytesFit(*body, count)) {
+            body->invalidate();
+            return false;
+        }
+        owned = static_cast<std::uint32_t>(count);
+        return DRW::reserve(entities, owned);
+    }
+
+    bool insertCount() const {
+        while (body->isGood() && fits(8)) {
             std::uint8_t marker = 0;
-            if (!readRawCharWithinBody(bodyBuf, version, bodyEnd, marker))
-                return fail();
-            if (marker == 0) {
-                insertTerminated = true;
-                break;
+            if (!readRawCharWithinBody(body, version, bodyEnd, marker))
+                return false;
+            if (!marker)
+                return body->isGood() && DRW::reserve(record.insertHandles, record.insertCount);
+            if (record.insertCount >= kMaxBlockRecordInsertCount) {
+                body->invalidate();
+                return false;
             }
-            if (insertCount >= kMaxBlockRecordInsertCount) {
-                bodyBuf->invalidate();
-                return fail();
-            }
-            ++insertCount;
+            ++record.insertCount;
         }
-        if (!bodyBuf->isGood() || !insertTerminated)
-            return fail();
-        parsedInsertCount = insertCount;
-        if (!DRW::reserve(parsedInsertHandles, insertCount))
-            return fail();
-        if (!readText(parsedDescription))
-            return fail();
-
-        std::int32_t previewSize = 0;
-        if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, previewSize))
-            return fail();
-        const int remainingBytes = bodyBuf->numRemainingBytes();
-        std::uint64_t previewBits = 0;
-        if (!bodyBuf->isGood()
-            || previewSize < 0
-            || static_cast<std::uint32_t>(previewSize)
-                > kMaxBlockRecordPreviewBytes
-            || remainingBytes < 0
-            || static_cast<std::uint64_t>(previewSize)
-                > static_cast<std::uint64_t>(remainingBytes)
-            || !dwgSafety::multiply(static_cast<std::uint64_t>(previewSize),
-                                    8u, previewBits)
-            || !dictionaryBitRangeAvailable(bodyBuf, version, bodyEnd,
-                                            previewBits)) {
-            bodyBuf->invalidate();
-            return fail();
-        }
-        if (!DRW::resize(parsedPreviewData, previewSize))
-            return fail();
-        if (!readRawBytesWithinBody(bodyBuf, version, bodyEnd,
-                                    parsedPreviewData.data(),
-                                    parsedPreviewData.size()))
-            return fail();
-    }
-    if (version > DRW::AC1018) {//2007+
-        std::int32_t insertUnits = 0;
-        if (!readBitShortWithinBody(bodyBuf, version, bodyEnd, insertUnits)
-            || !readBitWithinBody(bodyBuf, version, bodyEnd, parsedCanExplode)
-            || !readRawCharWithinBody(bodyBuf, version, bodyEnd,
-                                      parsedBlockScaling))
-            return fail();
-        parsedInsUnits = insertUnits;
+        return false;
     }
 
-    if (!bodyBuf->isGood() || !bodySBuf->isGood() || !bodyBitRangeAvailable())
-        return fail();
-
-    *buf = *bodyBuf;
-    if (sBuf != buf)
-        *sBuf = *bodySBuf;
-
-    dwgBuffer hBuff = *buf;
-    dwgBuffer *hBuf = version > DRW::AC1018 ? &hBuff : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*hBuf, version, objSize, bs,
-                                  handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, hBuf, objSize);
-    if (!hBuf->isGood())
-        return fail();
-    dwgBuffer handleBuffer = hBuf->forkIndependent();
-    const auto readHandle = [&handleBuffer, this, handleEndBit](
-                                bool offset, dwgHandle& value) {
-        if (!readBoundedObjectHandle(handleBuffer, handle, offset, value,
-                                     handleEndBit))
+    bool preview() const {
+        std::int32_t bytes = 0;
+        if (!readBitLongWithinBody(body, version, bodyEnd, bytes))
             return false;
-        // Relative +1/-1 encodings have no payload (ODA 2.13). The public
-        // BLOCK_RECORD model stores 32-bit handles, including common refs.
+        std::uint64_t bits = 0;
+        if (bytes < 0 || static_cast<std::uint32_t>(bytes) > kMaxBlockRecordPreviewBytes
+            || !blockRecordBytesFit(*body, bytes)
+            || !dwgSafety::multiply(static_cast<std::uint64_t>(bytes), 8u, bits)
+            || !dictionaryBitRangeAvailable(body, version, bodyEnd, bits)) {
+            body->invalidate();
+            return false;
+        }
+        return DRW::resize(record.previewData, bytes)
+            && readRawBytesWithinBody(body, version, bodyEnd,
+                                      record.previewData.data(), record.previewData.size());
+    }
+
+    bool read(std::vector<std::uint32_t>& entities) {
+        if (!text(record.name) || !flags() || !ownedCount(entities)
+            || !body->isGood() || !fits()
+            || !read3BitDoubleWithinBody(body, version, bodyEnd, record.basePoint)
+            || !text(record.xrefPath))
+            return false;
+        if (version > DRW::AC1014 && (!insertCount() || !text(record.description) || !preview()))
+            return false;
+        if (version > DRW::AC1018) {
+            std::int32_t units = 0;
+            if (!readBitShortWithinBody(body, version, bodyEnd, units)
+                || !bit(record.canExplode)
+                || !readRawCharWithinBody(body, version, bodyEnd, record.blockScaling))
+                return false;
+            record.insUnits = units;
+        }
+        return body->isGood() && strings->isGood() && fits();
+    }
+
+    bool historicalSpace() const {
+        // Preserve the observed LibreCAD ENC soft ownership roles. The table
+        // reader still diagnoses these references for strict output.
+        return version == DRW::AC1021
+            || ((version == DRW::AC1015 || version == DRW::AC1018 || version == DRW::AC1027)
+                && (record.name == "*Model_Space" || record.name == "*Paper_Space")
+                && local() && record.xrefPath.empty() && record.insertCount == 0u
+                && record.reactorCount() == 0 && !record.xDictHandle && !record.xrefBlockHandle.ref);
+    }
+};
+
+struct BlockRecordHandles {
+    DRW_Block_Record& record;
+    DRW::Version version;
+    dwgBuffer& stream;
+    std::uint64_t end;
+    std::vector<DRW_DwgSubrecordRange>& spans;
+
+    bool read(bool offset, dwgHandle& value) const {
+        if (!readBoundedObjectHandle(stream, record.handle, offset, value, end))
+            return false;
+        // The model uses 32-bit handles. Relative +1/-1 have no payload (§2.13).
         return value.ref64 <= std::numeric_limits<std::uint32_t>::max()
-            && (!offset || ((value.rawCode != 0x06u && value.rawCode != 0x08u)
-                            || value.size == 0u));
-    };
-    std::vector<DRW_DwgSubrecordRange> parsedHandleFieldSpans;
-    const auto readBodyHandle = [version, &handleBuffer, &readHandle,
-                                 &parsedHandleFieldSpans](
-        const char *name, std::uint8_t expectedRole, bool offset,
-        dwgHandle& value, bool allowLegacySoftPointer = false,
-        bool allowLegacyHardOwnershipNull = false) {
-        std::uint64_t startBit = 0u;
-        if (!objectCurrentBit(handleBuffer, startBit))
+            && (!offset || (value.rawCode != 0x06u && value.rawCode != 0x08u) || !value.size);
+    }
+
+    bool field(const char* name, std::uint8_t role, dwgHandle& value,
+               bool offset = false, bool historical = false) const {
+        std::uint64_t startBit = 0, endBit = 0;
+        if (!objectCurrentBit(stream, startBit)
+            || !read(offset || role == DRW::DwgSoftPointer, value)
+            || !objectCurrentBit(stream, endBit) || endBit < startBit)
             return false;
-        dwgHandle parsed;
-        // All accepted relative codes denote soft pointers. Resolve these
-        // against this record, even for fields that normally use absolute
-        // soft-pointer encodings such as first/last entity and INSERT refs.
-        if (!readHandle(offset || expectedRole == DRW::DwgSoftPointer, parsed))
-            return false;
-        std::uint64_t endBit = 0u;
-        if (!objectCurrentBit(handleBuffer, endBit) || endBit < startBit)
-            return false;
-        const bool relativeSoftPointer =
-            expectedRole == DRW::DwgSoftPointer
-            && (parsed.rawCode == 0x06u || parsed.rawCode == 0x08u
-                || parsed.rawCode == 0x0Au || parsed.rawCode == 0x0Cu);
-        if (parsed.rawCode != expectedRole && !relativeSoftPointer
-            && !(allowLegacySoftPointer
-                 && parsed.rawCode == DRW::DwgSoftPointer)
-            && !(allowLegacyHardOwnershipNull && parsed.ref == 0u
-                 && parsed.rawCode == DRW::DwgHardOwnership)
-            && !(parsed.ref == 0u
-                 && parsed.rawCode == DRW::DwgNullReference)) {
+        const auto code = value.rawCode;
+        const bool relative = role == DRW::DwgSoftPointer
+            && (code == 0x06u || code == 0x08u || code == 0x0Au || code == 0x0Cu);
+        const bool legacyOwner = historical && role == DRW::DwgHardOwnership
+            && code == DRW::DwgSoftPointer;
+        const bool legacyLayout = historical && role == DRW::DwgHardPointer
+            && code == DRW::DwgHardOwnership && value.ref == 0u;
+        if (code != role && !relative && !legacyOwner && !legacyLayout
+            && !(value.ref == 0u && code == DRW::DwgNullReference)) {
             DRW_DBG("BLOCK_HEADER body handle role mismatch for ");
             DRW_DBG(name); DRW_DBG(": raw code ");
-            DRW_DBG(static_cast<unsigned int>(parsed.rawCode));
-            DRW_DBG(" target "); DRW_DBG(parsed.ref); DRW_DBG("\n");
+            DRW_DBG(static_cast<unsigned int>(code));
+            DRW_DBG(" target "); DRW_DBG(value.ref); DRW_DBG("\n");
             return false;
         }
-        DRW_DwgSubrecordRange span;
-        span.m_name = name;
-        span.m_startBit = startBit;
-        span.m_bitSize = endBit - startBit;
-        span.m_version = version;
-        span.m_rawHandleCode = parsed.rawCode;
-        span.m_parseComplete = true;
-        parsedHandleFieldSpans.push_back(std::move(span));
-        value = parsed;
+        auto span = drw_detail::makeObjectSubrecordRange(name, startBit, endBit, version, 0u, true);
+        span.m_rawHandleCode = code;
+        spans.push_back(std::move(span));
         return true;
-    };
-
-    dwgHandle blockControlH;
-    if (!readBodyHandle("blockControl", DRW::DwgSoftPointer, true,
-                        blockControlH))
-        return fail();
-    std::vector<std::uint32_t> parsedReactors;
-    if (!DRW::reserve(parsedReactors, numReactors))
-        return fail();
-    for (std::int32_t i = 0; i < numReactors; ++i) {
-        dwgHandle reactor;
-        if (!readHandle(false, reactor))
-            return fail();
-        parsedReactors.push_back(reactor.ref);
     }
-    std::uint32_t parsedXDictHandle = 0;
-    if (xDictFlag != 1) {
-        dwgHandle xDict;
-        if (!readHandle(false, xDict))
-            return fail();
-        parsedXDictHandle = xDict.ref;
-    }
-    // COMMON_TABLE_FLAGS contributes an external-reference handle before the
-    // BLOCK_HEADER-specific block entity handle. It is usually null, but is
-    // part of the ownership graph and must not be discarded.
-    dwgHandle parsedXrefBlockHandle;
-    if (!readBodyHandle("xrefBlock", DRW::DwgHardPointer, false,
-                        parsedXrefBlockHandle))
-        return fail();
-    dwgHandle blockH;
-    // Tracked LibreCAD ENC files use soft pointers for model/paper-space
-    // ownership links. Preserve those wire roles in the bounded historical
-    // profile; the table reader records them as errors for strict output.
-    const bool historicalSpace = version == DRW::AC1021
-        || ((version == DRW::AC1015 || version == DRW::AC1018
-             || version == DRW::AC1027)
-            && (parsedName == "*Model_Space" || parsedName == "*Paper_Space")
-            && !blockIsXref && !xrefOverlaid && parsedXrefPath.empty()
-            && insertCount == 0u && numReactors == 0
-            && parsedXDictHandle == 0u && parsedXrefBlockHandle.ref == 0u);
-    if (!readBodyHandle("block", DRW::DwgHardOwnership, true, blockH,
-                        historicalSpace))
-        return fail();
-    parsedBlock = blockH.ref;
 
-    // Per ODA spec / libreDWG dwg.spec — entities handle vector is gated on
-    // num_owned, which itself is only present for non-XREF blocks. Mirror the
-    // num_owned guard above so the loop is skipped explicitly for XREFs.
-    if (version > DRW::AC1015 && !blockIsXref && !xrefOverlaid) {//2004+, non-XREF
-        for (std::uint32_t i = 0; i < objectCount; ++i) {
-            dwgHandle entityH;
-            if (!readBodyHandle("ownedEntity", DRW::DwgHardOwnership,
-                                false, entityH,
-                                historicalSpace))
+    bool common(std::int32_t reactorCount, bool dictionary) const {
+        dwgHandle control;
+        if (!field("blockControl", DRW::DwgSoftPointer, control)
+            || !DRW::reserve(record.reactorHandles, reactorCount))
+            return false;
+        record.parentHandle = control.ref;
+        for (std::int32_t i = 0; i < reactorCount; ++i) {
+            dwgHandle reactor;
+            if (!read(false, reactor))
+                return false;
+            record.reactorHandles.push_back(reactor.ref);
+        }
+        if (dictionary) {
+            dwgHandle dict;
+            if (!read(false, dict))
+                return false;
+            record.xDictHandle = dict.ref;
+        }
+        // The XREF block precedes the BLOCK entity even when its handle is null.
+        return field("xrefBlock", DRW::DwgHardPointer, record.xrefBlockHandle);
+    }
+
+    bool insertsAndLayout(bool historical) const {
+        // One handle per INSERT marker, then the owning layout.
+        if (!blockRecordBytesFit(stream, static_cast<std::uint64_t>(record.insertCount) + 1u)) {
+            stream.invalidate();
+            return false;
+        }
+        for (std::uint32_t i = 0; i < record.insertCount; ++i) {
+            dwgHandle insert;
+            if (!field("insert", DRW::DwgSoftPointer, insert))
+                return false;
+            if (insert.ref)
+                record.insertHandles.push_back(insert.ref);
+        }
+        dwgHandle layout;
+        if (!field("layout", DRW::DwgHardPointer, layout, false, historical))
+            return false;
+        record.layoutHandle = layout.ref;
+        return true;
+    }
+};
+
+} // namespace
+
+bool DRW_Block_Record::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    reset();
+    const auto fail = drw_detail::makeDwgObjectParseFailure(buf, [this]() { reset(); });
+    if (!buf)
+        return fail();
+    try {
+        DRW_Block_Record parsed;
+        const bool separate = version > DRW::AC1018;
+        dwgBuffer stringCopy = *buf;
+        dwgBuffer* strings = separate ? &stringCopy : buf;
+        const bool header = parsed.DRW_TableEntry::parseDwg(version, buf, strings, bs);
+        DRW_DBG("\n***************************** parsing block record ******************************************\n");
+        if (!header)
+            return fail();
+
+        dwgBuffer bodyCopy = *buf, textCopy = *strings;
+        BlockRecordBody body{parsed, version, separate ? &bodyCopy : buf,
+                             separate ? &textCopy : strings};
+        if (!resolveR2007StreamBounds(version, textCopy, parsed.objSize, body.bodyEnd, body.stringEnd)
+            || !body.read(parsed.entMap))
+            return fail();
+        *buf = *body.body;
+        if (separate)
+            *strings = *body.strings;
+
+        dwgBuffer handleCopy = *buf;
+        dwgBuffer* handles = separate ? &handleCopy : buf;
+        std::uint64_t end = 0;
+        if (!objectHandleStreamEndBit(*handles, version, parsed.objSize, bs, end))
+            return fail();
+        seekObjectHandleStream(version, handles, parsed.objSize);
+        if (!handles->isGood())
+            return fail();
+        dwgBuffer probe = handles->forkIndependent();
+        BlockRecordHandles refs{parsed, version, probe, end, parsed.m_dwgHandleFieldSpans};
+        if (!refs.common(parsed.numReactors, parsed.xDictFlag != 1))
+            return fail();
+
+        const bool historical = body.historicalSpace();
+        dwgHandle blockRef, endBlockRef;
+        if (!refs.field("block", DRW::DwgHardOwnership, blockRef, true, historical))
+            return fail();
+        parsed.block = blockRef.ref;
+        if (version > DRW::AC1015 && body.local()) {
+            for (std::uint32_t i = 0; i < body.owned; ++i) {
+                dwgHandle entity;
+                if (!refs.field("ownedEntity", DRW::DwgHardOwnership, entity, false, historical))
+                    return fail();
+                parsed.entMap.push_back(entity.ref);
+            }
+        } else if (body.local()) {
+            dwgHandle first, last;
+            if (!refs.field("firstEntity", DRW::DwgSoftPointer, first)
+                || !refs.field("lastEntity", DRW::DwgSoftPointer, last))
                 return fail();
-            parsedEntMap.push_back(entityH.ref);
+            parsed.firstEH = first.ref;
+            parsed.lastEH = last.ref;
         }
-    } else if (version <= DRW::AC1015) {//2000-
-        if(!blockIsXref && !xrefOverlaid){
-            dwgHandle firstH;
-            dwgHandle lastH;
-            if (!readBodyHandle("firstEntity", DRW::DwgSoftPointer,
-                                false, firstH)
-                || !readBodyHandle("lastEntity", DRW::DwgSoftPointer,
-                                   false, lastH))
-                return fail();
-            parsedFirstEntity = firstH.ref;
-            parsedLastEntity = lastH.ref;
-        }
-    }
-    dwgHandle endBlockH;
-    if (!readBodyHandle("endBlock", DRW::DwgHardOwnership, true,
-                        endBlockH, historicalSpace))
-        return fail();
-    parsedEndBlock = endBlockH.ref;
-
-    if (version > DRW::AC1014) {//2000+
-        const int remainingBytes = handleBuffer.numRemainingBytes();
-        const std::uint64_t requiredHandleBytes =
-            static_cast<std::uint64_t>(insertCount) + 1u; // layout handle
-        if (!handleBuffer.isGood() || remainingBytes < 0
-            || requiredHandleBytes > static_cast<std::uint64_t>(remainingBytes)) {
-            handleBuffer.invalidate();
+        if (!refs.field("endBlock", DRW::DwgHardOwnership, endBlockRef, true, historical))
             return fail();
-        }
-        for (std::uint32_t i = 0; i < insertCount; ++i) {
-            dwgHandle insertH;
-            if (!readBodyHandle("insert", DRW::DwgSoftPointer, false,
-                                insertH))
-                return fail();
-            if (insertH.ref != 0)
-                parsedInsertHandles.push_back(insertH.ref);
-        }
-        dwgHandle layoutH;
-        if (!readBodyHandle("layout", DRW::DwgHardPointer, false, layoutH,
-                            false, historicalSpace))
+        parsed.endBlock = endBlockRef.ref;
+        if (version > DRW::AC1014 && !refs.insertsAndLayout(historical))
             return fail();
-        parsedLayoutHandle = layoutH.ref;  // hard pointer to owning LAYOUT (DXF 340)
-    }
-    if (!buf->isGood() || !sBuf->isGood() || !handleBuffer.isGood()
-        || (version > DRW::AC1018
-            && (!objectBodyFitsSize(currentObjectDwgBit(buf), bodyEnd)
-                || !objectBodyFitsSize(currentObjectDwgBit(sBuf), stringEnd))))
-        return fail();
-    *hBuf = handleBuffer;
-
-    name = std::move(parsedName);
-    flags = parsedFlags;
-    xrefUnloaded = parsedXrefUnloaded;
-    xrefIndex = parsedXrefIndex;
-    basePoint = parsedBasePoint;
-    xrefPath = std::move(parsedXrefPath);
-    description = std::move(parsedDescription);
-    previewData = std::move(parsedPreviewData);
-    insUnits = parsedInsUnits;
-    canExplode = parsedCanExplode;
-    blockScaling = parsedBlockScaling;
-    parentHandle = blockControlH.ref;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
-    xrefBlockHandle = parsedXrefBlockHandle;
-    block = parsedBlock;
-    entMap = std::move(parsedEntMap);
-    firstEH = parsedFirstEntity;
-    lastEH = parsedLastEntity;
-    endBlock = parsedEndBlock;
-    layoutHandle = parsedLayoutHandle;
-    this->insertCount = parsedInsertCount;
-    insertHandles = std::move(parsedInsertHandles);
-    m_dwgHandleFieldSpans = std::move(parsedHandleFieldSpans);
-    return true;
+        if (!buf->isGood() || !strings->isGood() || !probe.isGood()
+            || (separate && (!objectBodyFitsSize(currentObjectDwgBit(buf), body.bodyEnd)
+                             || !objectBodyFitsSize(currentObjectDwgBit(strings), body.stringEnd))))
+            return fail();
+        *handles = probe;
+        *this = std::move(parsed);
+        return true;
     } catch (...) {
         return fail();
     }
