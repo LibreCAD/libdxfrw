@@ -9007,3 +9007,23 @@ if(LIBDXFRW_LIBREDWG_POLYLINE_DIR)
             --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_LIBREDWG_POLYLINE_DIR}
         LABELS "dwg;external;source;AC1032" TIMEOUT 120)
 endif()
+
+set(LIBDXFRW_LIBREDWG_DYNAMIC_DIR "" CACHE PATH
+    "Optional LibreDWG test-data directory containing 2018/Dynblocks.dwg")
+if(LIBDXFRW_LIBREDWG_DYNAMIC_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "LibreDWG dynamic-block witness requires Python and dwgread")
+    endif()
+    add_executable(libdxfrw_dwg_dynamic_block_witness
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dynamic_block_witness.cpp)
+    target_compile_features(libdxfrw_dwg_dynamic_block_witness PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_dynamic_block_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_dynamic_block_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_dynamic_block_witness PRIVATE dxfrw)
+    libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_dynamic_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_dynamic_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_dynamic_block_witness>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_LIBREDWG_DYNAMIC_DIR}
+        LABELS "dwg;external;source;AC1032" TIMEOUT 300)
+endif()

@@ -34,6 +34,7 @@ docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
 docs/research/pr106-ac1024-class-witness.md
 docs/research/pr106-dictionaryvar-libredwg-witness.json
+docs/research/pr106-dynamic-block-witness.md
 docs/research/pr106-layer-index-dxf-order.md
 docs/research/pr106-layout-libredwg-witness.json
 docs/research/pr106-libredwg-2018-polyline-witness.json
@@ -593,7 +594,6 @@ src/objects/drw_objects_constraint_detail.h
 src/objects/drw_objects_constraint_nodes.cpp
 src/objects/drw_objects_context.cpp
 src/objects/drw_objects_detail.h
-src/objects/drw_objects_view_lighting.h
 src/objects/drw_objects_dictionary.cpp
 src/objects/drw_objects_dynamic.cpp
 src/objects/drw_objects_history.cpp
@@ -609,6 +609,7 @@ src/objects/drw_objects_style.cpp
 src/objects/drw_objects_support.cpp
 src/objects/drw_objects_table_style.cpp
 src/objects/drw_objects_view.cpp
+src/objects/drw_objects_view_lighting.h
 src/source-files.am
 test_package/CMakeLists.txt
 test_package/conanfile.py
@@ -771,6 +772,7 @@ tests/dwg_dictionary_oracle_dump.cpp
 tests/dwg_dictionary_reference.py
 tests/dwg_dictionaryvar_oracle_dump.cpp
 tests/dwg_dictionaryvar_reference.py
+tests/dwg_dynamic_block_witness.cpp
 tests/dwg_eed_layer_write_tests.cpp
 tests/dwg_ellipse_geometry_reader_tests.cpp
 tests/dwg_ellipse_wcs_test.h
@@ -807,6 +809,7 @@ tests/dwg_legacy_model_chain_libredwg.py
 tests/dwg_legacy_model_chain_optin_tests.cpp
 tests/dwg_legacy_polyline_chain_libredwg.py
 tests/dwg_legacy_polyline_chain_tests.cpp
+tests/dwg_libredwg_dynamic_reference.py
 tests/dwg_libredwg_polyline_reference.py
 tests/dwg_local_roundtrip_tests.cpp
 tests/dwg_ltype_ac1021_count_tests.cpp
