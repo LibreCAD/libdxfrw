@@ -283,13 +283,18 @@ bool dwgRW::writeImage(DRW_Image *ent, const std::string *fileName, const DRW_Im
             for (const auto reference : reactor.reactorHandles)
                 reserveReference(reference);
 
-            // IMAGEDEF's common preamble must count its generated reactor. Keep
-            // the original definition/IMAGE/reactor allocation order, but allocate
-            // all three before emitting the first frame or any common count.
-            imageDef.handle = w->allocNextHandle();
+            // The staged IMAGE is invisible to the owner's committed handle
+            // index. Keep its implicit R2000 successor free for both caller and
+            // automatic identities before writing the IMAGEDEF reactor count.
+            const auto companionHandle = [&]() {
+                const auto handle = w->claimObjectHandle();
+                return version == DRW::AC1015 && !w->legacyModelChainActive()
+                    && handle == image.handle + 1u ? w->allocNextHandle() : handle;
+            };
+            imageDef.handle = companionHandle();
             if (image.handle == 0u)
                 image.handle = w->allocNextHandle();
-            reactor.handle = w->allocNextHandle();
+            reactor.handle = companionHandle();
             reactor.parentHandle = image.handle;
             imageDef.reactorHandles.push_back(reactor.handle);
             DRW::DwgObjectFrameReceipt imageDefFrame;

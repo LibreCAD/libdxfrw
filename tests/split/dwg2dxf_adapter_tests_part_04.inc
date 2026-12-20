@@ -90,7 +90,16 @@ bool rasterDwgSourceProfileEed(bool historyOnly = false, bool rootedOnly = false
             definition.loaded = 1; definition.resolution = 5;
             if (withEed) eed(definition);
             const std::string name = "scratch-raster-eed.png";
-            if (output.writeImage(&image, &name, &definition)) definitionHandle = image.ref;
+            // Exercise both generated IMAGE identities and caller-supplied
+            // ones above the allocator's current high-water mark.
+            const bool legacy = output.getVersion() == DRW::AC1015;
+            const auto supplied = legacy && withUnusedDefinition ? 0xD180u : 0u;
+            image.handle = supplied;
+            if (output.writeImage(&image, &name, &definition)
+                && (!supplied || image.handle == supplied)
+                && (!legacy || (image.ref != image.handle + 1u
+                    && image.m_imageDefReactorHandle != image.handle + 1u)))
+                definitionHandle = image.ref;
         }
         void writeObjects() override {
             DRW_Dictionary images; images.handle = 0xD101u; images.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
