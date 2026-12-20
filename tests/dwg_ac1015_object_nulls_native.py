@@ -310,6 +310,21 @@ def main():
                                 or item["name"] != ("1" if ref == 880 else "Floor One")
                                 or (folder == source and item.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
                             raise ValueError(f"incorrect {kind} reference, filename or sheet in {name}")
+                    # Earlier drawing versions may be promoted to proxies. Validate
+                    # their envelope separately from the library's typed field checks.
+                    models = 0
+                    for i, key in enumerate(("Cloud0", "Cloud1", "Cloud2", "Cloud3", "Navis", "Colors")):
+                        ref = 0x380 + i
+                        item, = [o for o in objects if o["handle"][-1] == ref]
+                        if (root["items"][key][-1] != ref or item["ownerhandle"][-1] != 12
+                                or (folder == source and item.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
+                            raise ValueError(f"incorrect {key} reference in {name}")
+                        if item.get("object") == "PROXY_OBJECT":
+                            if (folder == source or version == "AC1032" or key == "Navis"
+                                    or item["class_id"] != 535 + i or not item["data_numbits"] or not item["data"]):
+                                raise ValueError(f"incorrect {key} proxy in {name}")
+                        else:
+                            models |= 1 << i
                     # ODA consumes the spatial index but omits it on resave. Require
                     # source fields, and validate any retained reference on output.
                     indexes = [o for o in objects if o.get("object") == "SPATIAL_INDEX"]
@@ -326,7 +341,7 @@ def main():
                         elif any(spatial[f"num{i}"] for i in range(1, 7)) or spatial["bindata_size"]:
                             raise ValueError(f"incorrect spatial index bounds or tree in {name}")
                     subprocess.run([args.writer, str(path), "--read-index", magic.decode(),
-                                    str(len(indexes))], check=True, timeout=30)
+                                    str(len(indexes)), str(models)], check=True, timeout=30)
                 elif kind == "record":
                     parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
                     record, = [o for o in objects if o.get("object") == "XRECORD" and o["handle"][-1] == 257]

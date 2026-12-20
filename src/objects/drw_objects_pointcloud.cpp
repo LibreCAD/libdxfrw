@@ -171,60 +171,62 @@ bool DRW_PointCloudDef::parseDwg(DRW::Version version, dwgBuffer *buf,
     }
 }
 
-bool DRW_PointCloudDef::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                  dwgBufferW *strBuf,
-                                  dwgBufferW *handleBuf) const {
-    auto kind = rawEnumValue(m_kind);
-    const auto finiteCoord = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    if (buf == nullptr || version < DRW::AC1015
-        || kind < static_cast<decltype(kind)>(Definition)
-        || kind > static_cast<decltype(kind)>(ReactorEx)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1)
-        return false;
+namespace {
+bool finiteModelPoint(const DRW_Coord& point) {
+    return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
+}
 
-    const bool hasDefinitionFields = m_kind == Definition
-        || m_kind == DefinitionEx;
-    if (m_classVersion < 0 || m_classVersion > kMaxClassVersion
-        || (hasDefinitionFields && m_pointCount > kMaxPointCount)
-        || (hasDefinitionFields
-            && (!finiteCoord(m_extentsMin) || !finiteCoord(m_extentsMax))))
+template<class WriteFields>
+bool encodeModelRecord(const DRW_TableEntry& item, DRW::Version version, dwgBufferW* body,
+                       dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict,
+                       WriteFields writeFields) {
+    if (!body || version < DRW::AC1015 || item.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || item.extensionDictionaryFlag() > 1)
         return false;
-
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *stringBuf = version > DRW::AC1018 && strBuf != nullptr
-                                    ? strBuf : buf;
-        dwgBufferW *handles = version > DRW::AC1014 && handleBuf != nullptr
-                                  ? handleBuf : buf;
-        buf->putBitLong(m_classVersion);
-        if (m_kind == Definition || m_kind == DefinitionEx) {
-            stringBuf->putVariableText(version, m_sourceFilename);
-            buf->putBit(m_isLoaded ? 1 : 0);
-            buf->putRawLong64(m_pointCount);
-            buf->put3BitDouble(m_extentsMin);
-            buf->put3BitDouble(m_extentsMax);
-        }
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            handles, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !stringBuf->isGood() || !handles->isGood())
+        drw_detail::DwgOutputStreams streams(version, body, strings, handles);
+        writeFields(*streams.body(), *streams.strings());
+        putCommonObjectHandlePrefix(streams.handles(), item.parentHandle,
+            static_cast<std::int32_t>(item.reactorHandles.size()),
+            version > DRW::AC1015 ? item.extensionDictionaryFlag() : 0,
+            &item.reactorHandles, item.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+        if (!streams.body()->isGood() || !streams.strings()->isGood() || !streams.handles()->isGood())
             return false;
-
         streams.commit();
         return true;
     } catch (...) {
         return false;
     }
+}
+} // namespace
+
+bool DRW_PointCloudDef::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                   dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodePointCloudDef(*this, version, body, strings, handles, false);
+}
+
+bool drw_detail::encodePointCloudDef(const DRW_PointCloudDef& item, DRW::Version version,
+                                     dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                                     bool typedNullXdict) {
+    using T = DRW_PointCloudDef;
+    const auto kind = rawEnumValue(item.m_kind);
+    const bool definition = item.m_kind == T::Definition || item.m_kind == T::DefinitionEx;
+    if (kind < T::Definition || kind > T::ReactorEx
+        || item.m_classVersion < 0 || item.m_classVersion > T::kMaxClassVersion
+        || (definition && (item.m_pointCount > T::kMaxPointCount
+            || !finiteModelPoint(item.m_extentsMin) || !finiteModelPoint(item.m_extentsMax))))
+        return false;
+    return encodeModelRecord(item, version, body, strings, handles, typedNullXdict,
+        [&](dwgBufferW& data, dwgBufferW& text) {
+            data.putBitLong(item.m_classVersion);
+            if (definition) {
+                text.putVariableText(version, item.m_sourceFilename);
+                data.putBit(item.m_isLoaded ? 1 : 0);
+                data.putRawLong64(item.m_pointCount);
+                data.put3BitDouble(item.m_extentsMin);
+                data.put3BitDouble(item.m_extentsMax);
+            }
+        });
 }
 
 bool DRW_NavisworksModelDef::parseCode(int code,
@@ -361,49 +363,27 @@ bool DRW_NavisworksModelDef::parseDwg(DRW::Version version, dwgBuffer *buf,
     }
 }
 
-bool DRW_NavisworksModelDef::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                       dwgBufferW *strBuf,
-                                       dwgBufferW *handleBuf) const {
-    const auto finiteCoord = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    if (buf == nullptr || version < DRW::AC1015
-        || m_flags < 0 || m_flags > kMaxFlags
-        || m_path.size() > kMaxPathLength
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1
-        || !finiteCoord(m_minExtent) || !finiteCoord(m_maxExtent))
-        return false;
-    try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *stringBuf = version > DRW::AC1018 && strBuf != nullptr
-                                    ? strBuf : buf;
-        dwgBufferW *handles = version > DRW::AC1014 && handleBuf != nullptr
-                                  ? handleBuf : buf;
-        buf->putBitShort(static_cast<std::int16_t>(m_flags));
-        stringBuf->putVariableText(version, m_path);
-        buf->putBit(m_status ? 1 : 0);
-        buf->put3BitDouble(m_minExtent);
-        buf->put3BitDouble(m_maxExtent);
-        buf->putBit(m_hostDrawingVisibility ? 1 : 0);
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            handles, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !stringBuf->isGood() || !handles->isGood())
-            return false;
+bool DRW_NavisworksModelDef::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                        dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodeNavisworksModelDef(*this, version, body, strings, handles, false);
+}
 
-        streams.commit();
-        return true;
-    } catch (...) {
+bool drw_detail::encodeNavisworksModelDef(const DRW_NavisworksModelDef& item, DRW::Version version,
+                                          dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                                          bool typedNullXdict) {
+    using T = DRW_NavisworksModelDef;
+    if (item.m_flags < 0 || item.m_flags > T::kMaxFlags || item.m_path.size() > T::kMaxPathLength
+        || !finiteModelPoint(item.m_minExtent) || !finiteModelPoint(item.m_maxExtent))
         return false;
-    }
+    return encodeModelRecord(item, version, body, strings, handles, typedNullXdict,
+        [&](dwgBufferW& data, dwgBufferW& text) {
+            data.putBitShort(static_cast<std::int16_t>(item.m_flags));
+            text.putVariableText(version, item.m_path);
+            data.putBit(item.m_status ? 1 : 0);
+            data.put3BitDouble(item.m_minExtent);
+            data.put3BitDouble(item.m_maxExtent);
+            data.putBit(item.m_hostDrawingVisibility ? 1 : 0);
+        });
 }
 
 bool DRW_PointCloudColorMap::parseCode(
@@ -650,83 +630,47 @@ bool DRW_PointCloudColorMap::parseDwg(DRW::Version version, dwgBuffer *buf,
     }
 }
 
-bool DRW_PointCloudColorMap::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                       dwgBufferW *strBuf,
-                                       dwgBufferW *handleBuf) const {
-    if (buf == nullptr || version < DRW::AC1015
-        || m_classVersion < 0 || m_classVersion > kMaxClassVersion
-        || m_colorRamps.size() > kMaxRamps
-        || m_classificationColorRamps.size() > kMaxRamps
-        || m_colorRampCount != m_colorRamps.size()
-        || m_classificationColorRampCount != m_classificationColorRamps.size()
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1)
-        return false;
-    const auto validScheme = [](const UTF8STRING& scheme) {
-        return scheme.size() <= kMaxColorSchemeLength;
-    };
-    if (!validScheme(m_defaultIntensityColorScheme)
-        || !validScheme(m_defaultElevationColorScheme)
-        || !validScheme(m_defaultClassificationColorScheme))
-        return false;
-    const auto validRamp = [&validScheme](const DRW_PointCloudColorMapRamp& ramp) {
-        if (ramp.m_classVersion < 0
-            || ramp.m_classVersion > kMaxClassVersion
-            || ramp.m_rampCount != ramp.m_colorSchemes.size()
-            || ramp.m_rampCount > kMaxColorsPerRamp)
-            return false;
-        return std::all_of(ramp.m_colorSchemes.begin(), ramp.m_colorSchemes.end(),
-                           validScheme);
-    };
-    const auto validRamps = [&validRamp](
-                                const std::vector<DRW_PointCloudColorMapRamp>& ramps) {
-        return std::all_of(ramps.begin(), ramps.end(), validRamp);
-    };
-    if (!validRamps(m_colorRamps)
-        || !validRamps(m_classificationColorRamps))
-        return false;
+bool DRW_PointCloudColorMap::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                        dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodePointCloudColorMap(*this, version, body, strings, handles, false);
+}
 
-    try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *stringBuf = version > DRW::AC1018 && strBuf != nullptr
-                                    ? strBuf : buf;
-        dwgBufferW *handles = version > DRW::AC1014 && handleBuf != nullptr
-                                  ? handleBuf : buf;
-        buf->putBitShort(static_cast<std::uint16_t>(m_classVersion));
-        stringBuf->putVariableText(version, m_defaultIntensityColorScheme);
-        stringBuf->putVariableText(version, m_defaultElevationColorScheme);
-        stringBuf->putVariableText(version, m_defaultClassificationColorScheme);
-        const auto writeRamps = [&](const std::vector<DRW_PointCloudColorMapRamp>& ramps) {
-            buf->putBitLong(static_cast<std::int32_t>(ramps.size()));
-            for (const auto& ramp : ramps) {
-                buf->putBitShort(static_cast<std::uint16_t>(ramp.m_classVersion));
-                buf->putBitLong(static_cast<std::int32_t>(ramp.m_rampCount));
-                for (const UTF8STRING& scheme : ramp.m_colorSchemes) {
-                    stringBuf->putVariableText(version, scheme);
+bool drw_detail::encodePointCloudColorMap(const DRW_PointCloudColorMap& item, DRW::Version version,
+                                          dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                                          bool typedNullXdict) {
+    using T = DRW_PointCloudColorMap;
+    const auto validScheme = [](const UTF8STRING& text) { return text.size() <= T::kMaxColorSchemeLength; };
+    const auto validRamps = [&](const std::vector<DRW_PointCloudColorMapRamp>& ramps) {
+        return ramps.size() <= T::kMaxRamps && std::all_of(ramps.begin(), ramps.end(),
+            [&](const DRW_PointCloudColorMapRamp& ramp) {
+                return ramp.m_classVersion >= 0 && ramp.m_classVersion <= T::kMaxClassVersion
+                    && ramp.m_rampCount == ramp.m_colorSchemes.size() && ramp.m_rampCount <= T::kMaxColorsPerRamp
+                    && std::all_of(ramp.m_colorSchemes.begin(), ramp.m_colorSchemes.end(), validScheme);
+            });
+    };
+    if (item.m_classVersion < 0 || item.m_classVersion > T::kMaxClassVersion
+        || item.m_colorRampCount != item.m_colorRamps.size()
+        || item.m_classificationColorRampCount != item.m_classificationColorRamps.size()
+        || !validScheme(item.m_defaultIntensityColorScheme) || !validScheme(item.m_defaultElevationColorScheme)
+        || !validScheme(item.m_defaultClassificationColorScheme)
+        || !validRamps(item.m_colorRamps) || !validRamps(item.m_classificationColorRamps))
+        return false;
+    return encodeModelRecord(item, version, body, strings, handles, typedNullXdict,
+        [&](dwgBufferW& data, dwgBufferW& text) {
+            data.putBitShort(static_cast<std::uint16_t>(item.m_classVersion));
+            text.putVariableText(version, item.m_defaultIntensityColorScheme);
+            text.putVariableText(version, item.m_defaultElevationColorScheme);
+            text.putVariableText(version, item.m_defaultClassificationColorScheme);
+            for (const auto* ramps : {&item.m_colorRamps, &item.m_classificationColorRamps}) {
+                data.putBitLong(static_cast<std::int32_t>(ramps->size()));
+                for (const auto& ramp : *ramps) {
+                    data.putBitShort(static_cast<std::uint16_t>(ramp.m_classVersion));
+                    data.putBitLong(static_cast<std::int32_t>(ramp.m_rampCount));
+                    for (const auto& scheme : ramp.m_colorSchemes)
+                        text.putVariableText(version, scheme);
                 }
             }
-            return true;
-        };
-        if (!writeRamps(m_colorRamps)
-            || !writeRamps(m_classificationColorRamps))
-            return false;
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            handles, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !stringBuf->isGood() || !handles->isGood())
-            return false;
-
-        streams.commit();
-        return true;
-    } catch (...) {
-        return false;
-    }
+        });
 }
 
 namespace {

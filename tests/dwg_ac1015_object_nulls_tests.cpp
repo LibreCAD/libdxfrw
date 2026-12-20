@@ -236,6 +236,29 @@ struct IndexSource final : LC3CompatCheck {
         underlay(DRW_UnderlayDefinition::PDF, "DOCUMENT.pdf");
         underlay(DRW_UnderlayDefinition::DGN, "SCENE.dgn");
         underlay(DRW_UnderlayDefinition::DWF, "MODEL.dwf");
+        const auto model = [&](DRW_TableEntry& item, unsigned offset) {
+            item.handle = 0x380u + offset;
+            item.parentHandle = spatial.parentHandle;
+            item.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        };
+        for (unsigned i = 0; i < clouds.size(); ++i) {
+            auto& item = clouds[i];
+            model(item, i);
+            item.m_kind = static_cast<DRW_PointCloudDef::Kind>(i);
+            item.m_classVersion = 2;
+            if (i < 2) {
+                item.m_sourceFilename = "MODEL.rcs";
+                item.m_pointCount = 1234;
+                item.m_extentsMax = {10, 20, 30};
+            }
+        }
+        model(navis, 4);
+        navis.m_path = "MODEL.nwd";
+        navis.m_flags = 3;
+        navis.m_maxExtent = {40, 50, 60};
+        model(colors, 5);
+        colors.m_classVersion = 1;
+        colors.m_defaultIntensityColorScheme = "BLUE";
         ids.parentHandle = index.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         ids.setDwgCommonObjectState(0, missing ? 1 : 0, false);
         index.setDwgCommonObjectState(0, missing ? 1 : 0, false);
@@ -259,6 +282,13 @@ struct IndexSource final : LC3CompatCheck {
         for (auto& item : definitions)
             ok = ok && writer.registerDwgNamedObjectDictionaryEntry(item.filename, item.handle)
                 && writer.registerUnderlayDefinitionObjectClass(&item);
+        for (auto& item : clouds)
+            ok = ok && writer.registerDwgNamedObjectDictionaryEntry("Cloud" + std::to_string(item.m_kind), item.handle)
+                && writer.registerPointCloudDefObjectClass(&item);
+        ok = ok && writer.registerDwgNamedObjectDictionaryEntry("Navis", navis.handle)
+            && writer.registerNavisworksModelDefObjectClass(&navis)
+            && writer.registerDwgNamedObjectDictionaryEntry("Colors", colors.handle)
+            && writer.registerPointCloudColorMapObjectClass(&colors);
     }
     void writeEntities() override { ok = ok && writer.writeLine(&line); }
     void writeObjects() override {
@@ -267,6 +297,9 @@ struct IndexSource final : LC3CompatCheck {
             && writer.writeGeoData(&geo);
         for (auto& item : definitions)
             ok = ok && writer.writeUnderlayDefinition(&item);
+        for (auto& item : clouds)
+            ok = ok && writer.writePointCloudDef(&item);
+        ok = ok && writer.writeNavisworksModelDef(&navis) && writer.writePointCloudColorMap(&colors);
     }
     dwgRW& writer;
     DRW_IDBuffer ids;
@@ -275,6 +308,9 @@ struct IndexSource final : LC3CompatCheck {
     DRW_SpatialFilter filter;
     DRW_GeoData geo;
     std::array<DRW_UnderlayDefinition, 3> definitions;
+    std::array<DRW_PointCloudDef, 4> clouds;
+    DRW_NavisworksModelDef navis;
+    DRW_PointCloudColorMap colors;
     DRW_Line line;
     bool ok = false;
 };
@@ -328,7 +364,25 @@ struct IndexReader final : LC3CompatCheck {
             && g.m_coordinateSystemDefinition == "LOCAL_COORD_SYS" && g.m_observationCoverageTag == "AREA"
             && ((g.m_version == 1 && g.m_civilTail.m_present) || (g.m_version == 3 && !g.m_civilTail.m_present));
     }
-    unsigned buffers = 0, indexes = 0, spatial = 0, filters = 0, locations = 0;
+    void addPointCloudDef(const DRW_PointCloudDef& item) override {
+        ok = ok && item.m_kind >= 0 && item.m_kind <= DRW_PointCloudDef::ReactorEx
+            && item.handle == 0x380u + item.m_kind && item.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && item.m_classVersion == 2 && (item.m_kind >= DRW_PointCloudDef::Reactor
+                || (item.m_sourceFilename == "MODEL.rcs" && item.m_pointCount == 1234 && item.m_extentsMax.z == 30));
+        if (ok)
+            models |= 1u << item.m_kind;
+    }
+    void addNavisworksModelDef(const DRW_NavisworksModelDef& item) override {
+        ok = ok && item.handle == 0x384u && item.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && item.m_path == "MODEL.nwd" && item.m_flags == 3 && item.m_maxExtent.z == 60;
+        models |= 16;
+    }
+    void addPointCloudColorMap(const DRW_PointCloudColorMap& item) override {
+        ok = ok && item.handle == 0x385u && item.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && item.m_classVersion == 1 && item.m_defaultIntensityColorScheme == "BLUE";
+        models |= 32;
+    }
+    unsigned buffers = 0, indexes = 0, spatial = 0, filters = 0, locations = 0, models = 0;
     bool ok = true;
 };
 
@@ -739,6 +793,12 @@ bool checkRoles() {
     for (const auto& item : indexes.definitions)
         if (!writer.writeUnderlayDefinition(item) || !writer.links(item.handle, {{4, owner}, {3, 0}}))
             return false;
+    for (auto& item : indexes.clouds)
+        if (!writer.writePointCloudDef(item) || !writer.links(item.handle, {{4, owner}, {3, 0}}))
+            return false;
+    if (!writer.writeNavisworksModelDef(indexes.navis) || !writer.links(indexes.navis.handle, {{4, owner}, {3, 0}})
+        || !writer.writePointCloudColorMap(indexes.colors) || !writer.links(indexes.colors.handle, {{4, owner}, {3, 0}}))
+        return false;
     LightSource lights(source.writer, false, false);
     lights.list.handle = 0x330u;
     if (!writer.writeLightList(lights.list)
@@ -766,6 +826,9 @@ bool checkRoles() {
         && standaloneNull<DRW_SpatialIndex>(dictionaryHandle)
         && standaloneNull<DRW_SpatialFilter>(dictionaryHandle)
         && standaloneNull<DRW_UnderlayDefinition>(dictionaryHandle)
+        && standaloneNull<DRW_PointCloudDef>(dictionaryHandle)
+        && standaloneNull<DRW_NavisworksModelDef>(dictionaryHandle)
+        && standaloneNull<DRW_PointCloudColorMap>(dictionaryHandle)
         && standaloneNull<DRW_LightList>(dictionaryHandle)
         && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
@@ -784,14 +847,14 @@ int main(int argc, char** argv) {
         return reader.read(&data, false) && data.ok && data.lists == 1
             && data.links == expected && data.lights == expected ? 0 : 1;
     }
-    if (argc == 5 && std::string(argv[2]) == "--read-index") {
+    if (argc == 6 && std::string(argv[2]) == "--read-index") {
         dwgRW reader(argv[1]);
         IndexReader data;
         for (const auto& version : DRW::dwgVersionStrings)
             if (version.first == std::string(argv[3]))
                 data.version = version.second;
         return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1 && data.filters == 1
-            && data.locations == 1
+            && data.locations == 1 && std::to_string(data.models) == argv[5]
             && data.version != DRW::UNKNOWNV && std::to_string(data.spatial) == argv[4] ? 0 : 1;
     }
     if (argc == 4 && std::string(argv[2]) == "--read-record") {
@@ -820,7 +883,7 @@ int main(int argc, char** argv) {
             }
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);
-                return write(source, source.definitions.back());
+                return write(source, source.colors);
             }
             if (std::string(argv[2]) == "--write-lights") {
                 LightSource source(writer, missing, version.second >= DRW::AC1021);

@@ -1845,7 +1845,7 @@ bool dwgWriter15::writePointCloudDef(DRW_PointCloudDef& definition) {
         m_objectEedWriteFailure = !definition.extData.empty();
         return false;
     }
-    if (!definition.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodePointCloudDef(definition, m_version, &body, sb, hb, true))
         return false;
     finishObject();
     return !objectWriteFailed();
@@ -1881,7 +1881,7 @@ bool dwgWriter15::writeNavisworksModelDef(DRW_NavisworksModelDef& definition) {
         m_objectEedWriteFailure = !definition.extData.empty();
         return false;
     }
-    if (!definition.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeNavisworksModelDef(definition, m_version, &body, sb, hb, true))
         return false;
     finishObject();
     return !objectWriteFailed();
@@ -1917,7 +1917,7 @@ bool dwgWriter15::writePointCloudColorMap(DRW_PointCloudColorMap& colorMap) {
         m_objectEedWriteFailure = !colorMap.extData.empty();
         return false;
     }
-    if (!colorMap.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodePointCloudColorMap(colorMap, m_version, &body, sb, hb, true))
         return false;
     finishObject();
     return !objectWriteFailed();

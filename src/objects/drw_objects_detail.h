@@ -359,6 +359,15 @@ bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
 bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodePointCloudDef(const DRW_PointCloudDef& item, DRW::Version version,
+                         dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                         bool typedNullXdict);
+bool encodeNavisworksModelDef(const DRW_NavisworksModelDef& item, DRW::Version version,
+                              dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                              bool typedNullXdict);
+bool encodePointCloudColorMap(const DRW_PointCloudColorMap& item, DRW::Version version,
+                              dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                              bool typedNullXdict);
 bool encodeUnderlayDefinition(const DRW_UnderlayDefinition& definition, DRW::Version version,
                               dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                               bool typedNullXdict);
