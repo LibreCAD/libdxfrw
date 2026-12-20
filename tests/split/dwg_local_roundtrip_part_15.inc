@@ -1741,7 +1741,7 @@ bool independentTwoLayoutViewportFramesMatch(DRW::Version version) {
     if (concrete == nullptr)
         return false;
 
-    constexpr std::uint32_t layoutDictionaryHandle = 0xA710u;
+    static constexpr std::uint32_t layoutDictionaryHandle = 0xA710u;
 
     DRW_Layout firstLayout;
     firstLayout.handle = 0xA720u;
@@ -1854,28 +1854,18 @@ bool independentTwoLayoutViewportFramesMatch(DRW::Version version) {
             group.layoutReceipt.objectHandle;
         const std::uint32_t otherLayoutHandle =
             other.layoutReceipt.objectHandle;
-        const std::size_t dictionaryParentCount = static_cast<std::size_t>(
-            std::count_if(group.layoutReceipt.occurrences.cbegin(),
-                          group.layoutReceipt.occurrences.cend(),
-                [layoutHandle](
-                        const DRW::DwgObjectHandleOccurrence& occurrence) {
-                    return occurrence.objectHandle == layoutHandle
-                        && occurrence.token.code == DRW::DwgSoftPointer
-                        && occurrence.token.reference
-                               == layoutDictionaryHandle;
-                }));
+        const auto matchesParent = [layoutHandle](
+                const DRW::DwgObjectHandleOccurrence& occurrence) {
+            return occurrence.objectHandle == layoutHandle
+                && occurrence.token.code == DRW::DwgSoftPointer
+                && occurrence.token.reference == layoutDictionaryHandle;
+        };
+        const auto& occurrences = group.layoutReceipt.occurrences;
+        const auto dictionaryParentCount = std::count_if(
+            occurrences.cbegin(), occurrences.cend(), matchesParent);
         const auto dictionaryParent = std::find_if(
-            group.layoutReceipt.occurrences.cbegin(),
-            group.layoutReceipt.occurrences.cend(),
-            [layoutHandle](
-                    const DRW::DwgObjectHandleOccurrence& occurrence) {
-                return occurrence.objectHandle == layoutHandle
-                    && occurrence.token.code == DRW::DwgSoftPointer
-                    && occurrence.token.reference == layoutDictionaryHandle;
-            });
-        if (dictionaryParentCount != 1u
-            || dictionaryParent
-                   == group.layoutReceipt.occurrences.cend()
+            occurrences.cbegin(), occurrences.cend(), matchesParent);
+        if (dictionaryParentCount != 1 || dictionaryParent == occurrences.cend()
             || !independentSerializedHandleOccurrenceMatches(
                 version, group.layoutFrame.bytes, group.layoutReceipt,
                 *dictionaryParent))
