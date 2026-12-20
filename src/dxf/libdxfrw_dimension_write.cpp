@@ -741,310 +741,130 @@ bool dxfRW::processObjects() {
         m_detailViewStyleNameRoute.state = DxfViewStyleNameState::Missing;
         m_sectionViewStyleNameRoute.state = DxfViewStyleNameState::Missing;
     }
-    while (true) {
-        const DxfEntityBoundary boundary = classifyEntityBoundary();
-        if (boundary == DxfEntityBoundary::EndSection) {
-            flushPendingDxfViewStyleNames(true);
-            return true;
-        }
-        if (boundary == DxfEntityBoundary::Error
-            || boundary == DxfEntityBoundary::EndBlock) {
+    const auto finish = [this](DxfEntityBoundary boundary) {
+        if (boundary != DxfEntityBoundary::EndSection)
             return setError(DRW::BAD_READ_OBJECTS);
-        }
-
+        flushPendingDxfViewStyleNames(true);
+        return true;
+    };
+    if (firstBoundary == DxfEntityBoundary::EndSection)
+        return finish(firstBoundary);
+    while (true) {
         const std::string normalizedEntity = dxfSymbolNameKey(nextentity);
-        bool processed {false};
-        if (normalizedEntity == "ACDBDETAILVIEWSTYLE"
-            || normalizedEntity == "DETAILVIEWSTYLE") {
-            processed = processDetailViewStyle();
-        }
-        else if (normalizedEntity == "ACDBSECTIONVIEWSTYLE"
-                 || normalizedEntity == "SECTIONVIEWSTYLE") {
-            processed = processSectionViewStyle();
-        }
-        else if (normalizedEntity == "BREAKDATA") {
-            processed = processBreakData();
-        }
-        else if (normalizedEntity == "BREAKPOINTREF") {
-            processed = processBreakPointRef();
-        }
-        else if (normalizedEntity == "IMAGEDEF") {
-            processed = processImageDef();
-        }
-        else if (normalizedEntity == "PDFDEFINITION"
-                 || normalizedEntity == "ACDBPDFDEFINITION"
-                 || normalizedEntity == "DGNDEFINITION"
-                 || normalizedEntity == "ACDBDGNDEFINITION"
-                 || normalizedEntity == "DWFDEFINITION"
-                 || normalizedEntity == "ACDBDWFDEFINITION") {
-            processed = processUnderlayDefinition();
-        }
-        else if (normalizedEntity == "PLOTSETTINGS") {
-            processed = processPlotSettings();
-        }
-        else if (normalizedEntity == "GROUP") {
-            processed = processGroup();
-        }
-        else if (normalizedEntity == "LIGHTLIST"
-                 || normalizedEntity == "ACDBLIGHTLIST") {
-            processed = processLightList();
-        }
-        else if (normalizedEntity == "DATALINK") {
-            processed = processDataLink();
-        }
-        else if (normalizedEntity == "GEOMAPIMAGE"
-                 || normalizedEntity == "ACDBGEOMAPIMAGE") {
-            processed = processGeoMapImage();
-        }
-        else if (normalizedEntity == "LAYERFILTER"
-                 || normalizedEntity == "LAYER_FILTER") {
-            processed = processLayerFilter();
-        }
-        else if (normalizedEntity == "DICTIONARY") {
-            processed = processDictionary();
-        }
-        else if (normalizedEntity == "SCALE") {
-            processed = processScale();
-        }
-        else if (normalizedEntity == "MLINESTYLE") {
-            processed = processMLineStyle();
-        }
-        else if (normalizedEntity == "DICTIONARYVAR") {
-            processed = processDictionaryVar();
-        }
-        else if (normalizedEntity == "XRECORD") {
-            processed = processXRecord();
-        }
-        else if (normalizedEntity == "ACDBDICTIONARYWDFLT"
-                 || normalizedEntity == "DICTIONARYWDFLT") {
-            processed = processDictionaryWithDefault();
-        }
-        else if (normalizedEntity == "RASTERVARIABLES"
-                 || normalizedEntity == "ACDBRASTERVARIABLES") {
-            processed = processRasterVariables();
-        }
-        else if (normalizedEntity == "FIELD"
-                 || normalizedEntity == "ACDBFIELD"
-                 || normalizedEntity == "ACAD_FIELD") {
-            processed = processField();
-        }
-        else if (normalizedEntity == "FIELDLIST"
-                 || normalizedEntity == "ACDBFIELDLIST") {
-            processed = processFieldList();
-        }
-        else if (normalizedEntity == "SUN"
-                 || normalizedEntity == "ACDBSUN") {
-            processed = processSun();
-        }
-        else if (normalizedEntity == "LAYOUT") {
-            processed = processLayout();
-        }
-        else if (normalizedEntity == "WIPEOUTVARIABLES"
-                 || normalizedEntity == "ACDBWIPEOUTVARIABLES") {
-            processed = processWipeoutVariables();
-        }
-        else if (normalizedEntity == "MATERIAL") {
-            processed = processMaterial();
-        }
-        else if (normalizedEntity == "DBCOLOR"
-                 || normalizedEntity == "ACDBCOLOR") {
-            processed = processDbColor();
-        }
-        else if (normalizedEntity == "GEODATA"
-                 || normalizedEntity == "ACDBGEODATA") {
-            processed = processGeoData();
-        }
-        else if (normalizedEntity == "INDEX"
-                 || normalizedEntity == "ACDBINDEX") {
-            processed = processIndex();
-        }
-        else if (normalizedEntity == "LAYER_INDEX"
-                 || normalizedEntity == "LAYERINDEX"
-                 || normalizedEntity == "ACDBLAYERINDEX") {
-            processed = processLayerIndex();
-        }
-        else if (normalizedEntity == "SPATIAL_INDEX"
-                 || normalizedEntity == "SPATIALINDEX"
-                 || normalizedEntity == "ACDBSPATIALINDEX") {
-            processed = processSpatialIndex();
-        }
-        else if (normalizedEntity == "IDBUFFER"
-                 || normalizedEntity == "ACDBIDBUFFER") {
-            processed = processIDBuffer();
-        }
-        else if (normalizedEntity == "VISUALSTYLE"
-                 || normalizedEntity == "ACDBVISUALSTYLE"
-                 || normalizedEntity == "ACDB_VISUALSTYLE_CLASS") {
-            processed = processVisualStyle();
-        }
-        else if (normalizedEntity == "IMAGEDEF_REACTOR") {
-            processed = processImageDefReactor();
-        }
-        else if (normalizedEntity == "SPATIAL_FILTER"
-                 || normalizedEntity == "SPATIALFILTER") {
-            processed = processSpatialFilter();
-        }
-        else if (normalizedEntity == "TABLESTYLE") {
-            processed = processTableStyle();
-        }
-        else if (normalizedEntity == "CELLSTYLEMAP") {
-            processed = processCellStyleMap();
-        }
-        else if (normalizedEntity == "DATATABLE"
-                 || normalizedEntity == "ACDBDATATABLE") {
-            processed = processDataTable();
-        }
-        else if (normalizedEntity == "MLEADERSTYLE") {
-            processed = processMLeaderStyle();
-        }
-        else if (normalizedEntity == "SORTENTSTABLE") {
-            processed = processSortEntsTable();
-        }
-        else if (normalizedEntity == "DIMASSOC") {
-            processed = processDimAssoc();
-        }
-        else if (normalizedEntity == "PERSISTENTSUBENTITYMANAGER"
+        using Route = drw_detail::DxfReadRoute;
+        static constexpr Route objects[] = {
+            {&dxfRW::processDetailViewStyle, {"ACDBDETAILVIEWSTYLE", "DETAILVIEWSTYLE"}},
+            {&dxfRW::processSectionViewStyle, {"ACDBSECTIONVIEWSTYLE", "SECTIONVIEWSTYLE"}},
+            {&dxfRW::processBreakData, {"BREAKDATA"}},
+            {&dxfRW::processBreakPointRef, {"BREAKPOINTREF"}},
+            {&dxfRW::processImageDef, {"IMAGEDEF"}},
+            {&dxfRW::processUnderlayDefinition, {"PDFDEFINITION", "ACDBPDFDEFINITION", "DGNDEFINITION",
+                                                "ACDBDGNDEFINITION", "DWFDEFINITION",
+                                                "ACDBDWFDEFINITION"}},
+            {&dxfRW::processPlotSettings, {"PLOTSETTINGS"}},
+            {&dxfRW::processGroup, {"GROUP"}},
+            {&dxfRW::processLightList, {"LIGHTLIST", "ACDBLIGHTLIST"}},
+            {&dxfRW::processDataLink, {"DATALINK"}},
+            {&dxfRW::processGeoMapImage, {"GEOMAPIMAGE", "ACDBGEOMAPIMAGE"}},
+            {&dxfRW::processLayerFilter, {"LAYERFILTER", "LAYER_FILTER"}},
+            {&dxfRW::processDictionary, {"DICTIONARY"}},
+            {&dxfRW::processScale, {"SCALE"}},
+            {&dxfRW::processMLineStyle, {"MLINESTYLE"}},
+            {&dxfRW::processDictionaryVar, {"DICTIONARYVAR"}},
+            {&dxfRW::processXRecord, {"XRECORD"}},
+            {&dxfRW::processDictionaryWithDefault, {"ACDBDICTIONARYWDFLT", "DICTIONARYWDFLT"}},
+            {&dxfRW::processRasterVariables, {"RASTERVARIABLES", "ACDBRASTERVARIABLES"}},
+            {&dxfRW::processField, {"FIELD", "ACDBFIELD", "ACAD_FIELD"}},
+            {&dxfRW::processFieldList, {"FIELDLIST", "ACDBFIELDLIST"}},
+            {&dxfRW::processSun, {"SUN", "ACDBSUN"}},
+            {&dxfRW::processLayout, {"LAYOUT"}},
+            {&dxfRW::processWipeoutVariables, {"WIPEOUTVARIABLES", "ACDBWIPEOUTVARIABLES"}},
+            {&dxfRW::processMaterial, {"MATERIAL"}},
+            {&dxfRW::processDbColor, {"DBCOLOR", "ACDBCOLOR"}},
+            {&dxfRW::processGeoData, {"GEODATA", "ACDBGEODATA"}},
+            {&dxfRW::processIndex, {"INDEX", "ACDBINDEX"}},
+            {&dxfRW::processLayerIndex, {"LAYER_INDEX", "LAYERINDEX", "ACDBLAYERINDEX"}},
+            {&dxfRW::processSpatialIndex, {"SPATIAL_INDEX", "SPATIALINDEX", "ACDBSPATIALINDEX"}},
+            {&dxfRW::processIDBuffer, {"IDBUFFER", "ACDBIDBUFFER"}},
+            {&dxfRW::processVisualStyle, {"VISUALSTYLE", "ACDBVISUALSTYLE", "ACDB_VISUALSTYLE_CLASS"}},
+            {&dxfRW::processImageDefReactor, {"IMAGEDEF_REACTOR"}},
+            {&dxfRW::processSpatialFilter, {"SPATIAL_FILTER", "SPATIALFILTER"}},
+            {&dxfRW::processTableStyle, {"TABLESTYLE"}},
+            {&dxfRW::processCellStyleMap, {"CELLSTYLEMAP"}},
+            {&dxfRW::processDataTable, {"DATATABLE", "ACDBDATATABLE"}},
+            {&dxfRW::processMLeaderStyle, {"MLEADERSTYLE"}},
+            {&dxfRW::processSortEntsTable, {"SORTENTSTABLE"}},
+            {&dxfRW::processDimAssoc, {"DIMASSOC"}},
+        };
+        // Prefix and dynamic-block matching precede these exact names.
+        static constexpr Route extendedObjects[] = {
+            {&dxfRW::processEvaluationGraph, {"EVALUATION_GRAPH", "EVALUATIONGRAPH", "ACDBEVALGRAPH",
+                                             "ACAD_EVALUATION_GRAPH"}},
+            {&dxfRW::processBlockRepresentationData, {"ACDB_BLOCKREPRESENTATION_DATA"}},
+            {&dxfRW::processBackground, {"SOLIDBACKGROUND", "SOLID_BACKGROUND", "GRADIENTBACKGROUND",
+                                        "GRADIENT_BACKGROUND", "GROUNDPLANEBACKGROUND",
+                                        "GROUND_PLANE_BACKGROUND", "IMAGEBACKGROUND",
+                                        "IMAGE_BACKGROUND", "IBLBACKGROUND", "IBL_BACKGROUND",
+                                        "SKYLIGHTBACKGROUND", "SKYLIGHT_BACKGROUND"}},
+            {&dxfRW::processPointCloudDef, {"POINTCLOUDDEFINITION", "ACDBPOINTCLOUDDEF",
+                                           "POINTCLOUDDEFINITIONEX", "ACDBPOINTCLOUDDEFEX",
+                                           "POINTCLOUDDEFREACTOR", "ACDBPOINTCLOUDDEFREACTOR",
+                                           "POINTCLOUDDEFREACTOREX", "ACDBPOINTCLOUDDEFREACTOREX"}},
+            {&dxfRW::processNavisworksModelDef, {"NAVISWORKSMODELDEF"}},
+            {&dxfRW::processPointCloudColorMap, {"POINTCLOUDCOLORMAP", "ACDBPOINTCLOUDCOLORMAP"}},
+            {&dxfRW::processSunStudy, {"SUNSTUDY", "ACDBSUNSTUDY"}},
+            {&dxfRW::processMotionPath, {"MOTIONPATH", "ACDBMOTIONPATH"}},
+            {&dxfRW::processCurvePath, {"CURVEPATH", "ACDBCURVEPATH"}},
+            {&dxfRW::processPointPath, {"POINTPATH", "ACDBPOINTPATH"}},
+            {&dxfRW::processTvDeviceProperties, {"TVDEVICEPROPERTIES", "ACDBTVDEVICEPROPERTIES"}},
+            {&dxfRW::processCsacDocumentOptions, {"CSACDOCUMENTOPTIONS"}},
+            {&dxfRW::processObjectPtr, {"OBJECT_PTR", "OBJECTPTR", "ACDBOBJECTPTR"}},
+            {&dxfRW::processPartialViewingIndex, {"PARTIAL_VIEWING_INDEX", "PARTIALVIEWINGINDEX",
+                                                 "ACDBPARTIALVIEWINGINDEX"}},
+            {&dxfRW::processRenderSettings, {"RENDERSETTINGS", "ACDBRENDERSETTINGS", "RENDERGLOBAL",
+                                            "ACDBRENDERGLOBAL", "RENDERENVIRONMENT",
+                                            "ACDBRENDERENVIRONMENT", "RENDERENTRY", "ACDBRENDERENTRY",
+                                            "RAPIDRTRENDERSETTINGS", "ACDBRAPIDRTRENDERSETTINGS",
+                                            "MENTALRAYRENDERSETTINGS", "ACDBMENTALRAYRENDERSETTINGS"}},
+            {&dxfRW::processSection, {"SECTIONMANAGER", "ACDBSECTIONMANAGER", "SECTION_MANAGER",
+                                     "SECTIONSETTINGS", "ACDBSECTIONSETTINGS", "SECTION_SETTINGS"}},
+            {&dxfRW::processProxyObject, {"ACAD_PROXY_OBJECT"}},
+        };
+
+        const auto matches = [&](const char* name) { return normalizedEntity == name; };
+        bool processed;
+        if (const auto read = Route::find(objects, matches)) {
+            processed = (this->*read)();
+        } else if (normalizedEntity == "PERSISTENTSUBENTITYMANAGER"
                  || normalizedEntity == "PERSUBENTMGR"
                  || normalizedEntity == "ACDBPERSSUBENTMANAGER"
                  || normalizedEntity.rfind("ACDBASSOC", 0) == 0
                  || normalizedEntity.rfind("ASSOC", 0) == 0) {
             processed = processAssociativeObject();
-        }
-        else if (normalizedEntity != "ACDB_BLOCKREPRESENTATION_DATA"
+        } else if (normalizedEntity != "ACDB_BLOCKREPRESENTATION_DATA"
                  && DRW_DynamicBlockObject::isDynamicBlockRecName(
                      normalizedEntity)) {
             processed = processDynamicBlockObject();
-        }
-        else if (normalizedEntity.rfind("ACSH_", 0) == 0
+        } else if (normalizedEntity.rfind("ACSH_", 0) == 0
                  || normalizedEntity == "ACDBHISTORYITEM"
                  || normalizedEntity == "HISTORYNODE") {
             processed = processAcShHistoryObject();
-        }
-        else if (normalizedEntity == "EVALUATION_GRAPH"
-                 || normalizedEntity == "EVALUATIONGRAPH"
-                 || normalizedEntity == "ACDBEVALGRAPH"
-                 || normalizedEntity == "ACAD_EVALUATION_GRAPH") {
-            processed = processEvaluationGraph();
-        }
-        else if (normalizedEntity
-                 == "ACDB_BLOCKREPRESENTATION_DATA") {
-            processed = processBlockRepresentationData();
-        }
-        else if (normalizedEntity == "SOLIDBACKGROUND"
-                 || normalizedEntity == "SOLID_BACKGROUND"
-                 || normalizedEntity == "GRADIENTBACKGROUND"
-                 || normalizedEntity == "GRADIENT_BACKGROUND"
-                 || normalizedEntity == "GROUNDPLANEBACKGROUND"
-                 || normalizedEntity == "GROUND_PLANE_BACKGROUND"
-                 || normalizedEntity == "IMAGEBACKGROUND"
-                 || normalizedEntity == "IMAGE_BACKGROUND"
-                 || normalizedEntity == "IBLBACKGROUND"
-                 || normalizedEntity == "IBL_BACKGROUND"
-                 || normalizedEntity == "SKYLIGHTBACKGROUND"
-                 || normalizedEntity == "SKYLIGHT_BACKGROUND") {
-            processed = processBackground();
-        }
-        else if (normalizedEntity == "POINTCLOUDDEFINITION"
-                 || normalizedEntity == "ACDBPOINTCLOUDDEF"
-                 || normalizedEntity == "POINTCLOUDDEFINITIONEX"
-                 || normalizedEntity == "ACDBPOINTCLOUDDEFEX"
-                 || normalizedEntity == "POINTCLOUDDEFREACTOR"
-                 || normalizedEntity == "ACDBPOINTCLOUDDEFREACTOR"
-                 || normalizedEntity == "POINTCLOUDDEFREACTOREX"
-                 || normalizedEntity == "ACDBPOINTCLOUDDEFREACTOREX") {
-            processed = processPointCloudDef();
-        }
-        else if (normalizedEntity == "NAVISWORKSMODELDEF") {
-            processed = processNavisworksModelDef();
-        }
-        else if (normalizedEntity == "POINTCLOUDCOLORMAP"
-                 || normalizedEntity == "ACDBPOINTCLOUDCOLORMAP") {
-            processed = processPointCloudColorMap();
-        }
-        else if (normalizedEntity == "SUNSTUDY"
-                 || normalizedEntity == "ACDBSUNSTUDY") {
-            processed = processSunStudy();
-        }
-        else if (normalizedEntity == "MOTIONPATH"
-                 || normalizedEntity == "ACDBMOTIONPATH") {
-            processed = processMotionPath();
-        }
-        else if (normalizedEntity == "CURVEPATH"
-                 || normalizedEntity == "ACDBCURVEPATH") {
-            processed = processCurvePath();
-        }
-        else if (normalizedEntity == "POINTPATH"
-                 || normalizedEntity == "ACDBPOINTPATH") {
-            processed = processPointPath();
-        }
-        else if (normalizedEntity == "TVDEVICEPROPERTIES"
-                 || normalizedEntity == "ACDBTVDEVICEPROPERTIES") {
-            processed = processTvDeviceProperties();
-        }
-        else if (normalizedEntity == "CSACDOCUMENTOPTIONS") {
-            processed = processCsacDocumentOptions();
-        }
-        else if (normalizedEntity == "OBJECT_PTR"
-                 || normalizedEntity == "OBJECTPTR"
-                 || normalizedEntity == "ACDBOBJECTPTR") {
-            processed = processObjectPtr();
-        }
-        else if (normalizedEntity == "PARTIAL_VIEWING_INDEX"
-                 || normalizedEntity == "PARTIALVIEWINGINDEX"
-                 || normalizedEntity == "ACDBPARTIALVIEWINGINDEX") {
-            processed = processPartialViewingIndex();
-        }
-        else if (normalizedEntity == "RENDERSETTINGS"
-                 || normalizedEntity == "ACDBRENDERSETTINGS"
-                 || normalizedEntity == "RENDERGLOBAL"
-                 || normalizedEntity == "ACDBRENDERGLOBAL"
-                 || normalizedEntity == "RENDERENVIRONMENT"
-                 || normalizedEntity == "ACDBRENDERENVIRONMENT"
-                 || normalizedEntity == "RENDERENTRY"
-                 || normalizedEntity == "ACDBRENDERENTRY"
-                 || normalizedEntity == "RAPIDRTRENDERSETTINGS"
-                 || normalizedEntity == "ACDBRAPIDRTRENDERSETTINGS"
-                 || normalizedEntity == "MENTALRAYRENDERSETTINGS"
-                 || normalizedEntity == "ACDBMENTALRAYRENDERSETTINGS") {
-            processed = processRenderSettings();
-        }
-        else if (normalizedEntity == "SECTIONMANAGER"
-                 || normalizedEntity == "ACDBSECTIONMANAGER"
-                 || normalizedEntity == "SECTION_MANAGER"
-                 || normalizedEntity == "SECTIONSETTINGS"
-                 || normalizedEntity == "ACDBSECTIONSETTINGS"
-                 || normalizedEntity == "SECTION_SETTINGS") {
-            processed = processSection();
-        }
-        else if (normalizedEntity == "ACAD_PROXY_OBJECT") {
-            processed = processProxyObject();
-        }
-        else if (normalizedEntity == "ACDBPLACEHOLDER") {
-            // Placeholder has a deliberate raw adapter/output route even
-            // though no typed parser is needed for its bounded shell.
-            processed = processRawObject(false);
-        }
-        else {
-            //Slice A1: never silently drop an unmodeled object — capture its
-            //group codes verbatim for lossless re-emit instead of skipping.
-            processed = processRawObject(true);
+        } else if (const auto extended = Route::find(extendedObjects, matches)) {
+            processed = (this->*extended)();
+        } else {
+            // ACDBPLACEHOLDER has a deliberate raw route. Report all other
+            // unmodeled objects while retaining their complete group stream.
+            processed = processRawObject(normalizedEntity != "ACDBPLACEHOLDER");
         }
         if (!processed)
             return error == DRW::BAD_NONE
                 ? setError(DRW::BAD_READ_OBJECTS)
                 : false;
 
-        const DxfEntityBoundary nextBoundary = classifyEntityBoundary();
-        if (nextBoundary == DxfEntityBoundary::EndSection) {
-            flushPendingDxfViewStyleNames(true);
-            return true;
-        }
-        if (nextBoundary == DxfEntityBoundary::Error
-            || nextBoundary == DxfEntityBoundary::EndBlock) {
-            return setError(DRW::BAD_READ_OBJECTS);
-        }
+        const auto next = classifyEntityBoundary();
+        if (next != DxfEntityBoundary::NextEntity)
+            return finish(next);
     }
-
 }
 
 bool dxfRW::processAssociativeObject() {

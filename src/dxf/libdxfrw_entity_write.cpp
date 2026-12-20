@@ -822,17 +822,18 @@ bool dxfRW::processEntities(bool isblock) {
         return true;
     };
 
-    while (true) {
-        const DxfEntityBoundary boundary = classifyEntityBoundary();
-        if (boundary == DxfEntityBoundary::Error)
-            return setError(DRW::BAD_READ_ENTITIES);
+    // Complete at the last record while semantic decoding is still scoped.
+    const auto finish = [&](DxfEntityBoundary boundary) {
         if (boundary == DxfEntityBoundary::EndSection)
             return completeEntities();
-        if (boundary == DxfEntityBoundary::EndBlock) {
-            if (isblock)
-                return true;
-            return setError(DRW::BAD_READ_ENTITIES);
-        }
+        if (isblock && boundary == DxfEntityBoundary::EndBlock)
+            return true;
+        return setError(DRW::BAD_READ_ENTITIES);
+    };
+    auto boundary = classifyEntityBoundary();
+    if (boundary != DxfEntityBoundary::NextEntity)
+        return finish(boundary);
+    while (true) {
         // BLOCK starts a sibling definition, never a raw child of this one.
         // Without this guard a missing ENDBLK can absorb the next definition
         // and report success using its footer. Do not depend on opt-in source
@@ -860,126 +861,73 @@ bool dxfRW::processEntities(bool isblock) {
         auto* blockEvents=isblock?dynamic_cast<DxfBlockEventSink*>(iface):nullptr;
         if(blockEvents)blockEvents->beginDispatch(*reader);
         if(captureDelivery)entitiesDelivery.begin(*reader);
-        bool processed {false};
-        if (dxfKeywordEquals(nextentity, "POINT")) {
-            processed = processPoint();
-        } else if (dxfKeywordEquals(nextentity, "LINE")) {
-            processed = processLine();
-        } else if (dxfKeywordEquals(nextentity, "3DLINE")) {
-            processed = process3DLine();
-        }  else if (dxfKeywordEquals(nextentity, "CIRCLE")) {
-            processed = processCircle();
-        } else if (dxfKeywordEquals(nextentity, "ARC")) {
-            processed = processArc();
-        } else if (dxfKeywordEquals(nextentity, "ELLIPSE")) {
-            processed = processEllipse();
-        } else if (dxfKeywordEquals(nextentity, "TRACE")) {
-            processed = processTrace();
-        } else if (dxfKeywordEquals(nextentity, "SOLID")) {
-            processed = processSolid();
-        } else if (dxfKeywordEquals(nextentity, "SHAPE")) {
-            processed = processShape();
-        } else if (dxfKeywordEquals(nextentity, "OLEFRAME")) {
-            processed = processOleFrame();
-        } else if (dxfKeywordEquals(nextentity, "OLE2FRAME")) {
-            processed = processOle2Frame();
-        } else if (dxfKeywordEquals(nextentity, "INSERT")
-                   || dxfKeywordEquals(nextentity, "MINSERT")) {
-            processed = processInsert();
-        } else if (dxfKeywordEquals(nextentity, "ACAD_TABLE")) {
-            processed = processTable();
-        } else if (dxfKeywordEquals(nextentity, "LWPOLYLINE")) {
-            processed = processLWPolyline();
-        } else if (dxfKeywordEquals(nextentity, "POLYLINE")) {
-            processed = processPolyline();
-        } else if (dxfKeywordEquals(nextentity, "TEXT")) {
-            processed = processText();
-        } else if (dxfKeywordEquals(nextentity, "ATTDEF")) {
-            processed = processAttdef();
-        } else if (dxfKeywordEquals(nextentity, "MTEXT")) {
-            processed = processMText();
-        } else if (dxfKeywordEquals(nextentity, "RTEXT")) {
-            processed = processRText();
-        } else if (dxfKeywordEquals(nextentity, "CAMERA")) {
-            processed = processCamera();
-        } else if (dxfKeywordEquals(nextentity, "LIGHT")) {
-            processed = processLight();
-        } else if (dxfKeywordEquals(nextentity, "GEOPOSITIONMARKER")
-                   || dxfKeywordEquals(nextentity, "POSITIONMARKER")) {
-            processed = processGeoPositionMarker();
-        } else if (dxfKeywordEquals(nextentity, "SECTIONOBJECT")
-                   || dxfKeywordEquals(nextentity, "SECTION_OBJECT")) {
-            processed = processSectionObject();
-        } else if (dxfKeywordEquals(nextentity, "ARCALIGNEDTEXT")
-                   || dxfKeywordEquals(nextentity, "ARC_ALIGNED_TEXT")) {
-            processed = processArcAlignedText();
-        } else if (dxfKeywordEquals(nextentity, "MLINE")) {
-            processed = processMLine();
-        } else if (dxfKeywordEquals(nextentity, "PDFUNDERLAY")
-                   || dxfKeywordEquals(nextentity, "PDFREFERENCE")
-                   || dxfKeywordEquals(nextentity, "DGNUNDERLAY")
-                   || dxfKeywordEquals(nextentity, "DWFUNDERLAY")) {
+        using Route = drw_detail::DxfReadRoute;
+        static constexpr Route entities[] = {
+            {&dxfRW::processPoint, {"POINT"}},
+            {&dxfRW::processLine, {"LINE"}},
+            {&dxfRW::process3DLine, {"3DLINE"}},
+            {&dxfRW::processCircle, {"CIRCLE"}},
+            {&dxfRW::processArc, {"ARC"}},
+            {&dxfRW::processEllipse, {"ELLIPSE"}},
+            {&dxfRW::processTrace, {"TRACE"}},
+            {&dxfRW::processSolid, {"SOLID"}},
+            {&dxfRW::processShape, {"SHAPE"}},
+            {&dxfRW::processOleFrame, {"OLEFRAME"}},
+            {&dxfRW::processOle2Frame, {"OLE2FRAME"}},
+            {&dxfRW::processInsert, {"INSERT", "MINSERT"}},
+            {&dxfRW::processTable, {"ACAD_TABLE"}},
+            {&dxfRW::processLWPolyline, {"LWPOLYLINE"}},
+            {&dxfRW::processPolyline, {"POLYLINE"}},
+            {&dxfRW::processText, {"TEXT"}},
+            {&dxfRW::processAttdef, {"ATTDEF"}},
+            {&dxfRW::processMText, {"MTEXT"}},
+            {&dxfRW::processRText, {"RTEXT"}},
+            {&dxfRW::processCamera, {"CAMERA"}},
+            {&dxfRW::processLight, {"LIGHT"}},
+            {&dxfRW::processGeoPositionMarker, {"GEOPOSITIONMARKER", "POSITIONMARKER"}},
+            {&dxfRW::processSectionObject, {"SECTIONOBJECT", "SECTION_OBJECT"}},
+            {&dxfRW::processArcAlignedText, {"ARCALIGNEDTEXT", "ARC_ALIGNED_TEXT"}},
+            {&dxfRW::processMLine, {"MLINE"}},
+        };
+        static constexpr Route extendedEntities[] = {
+            {&dxfRW::processHatch, {"HATCH"}},
+            {&dxfRW::processMPolygon, {"MPOLYGON"}},
+            {&dxfRW::processSpline, {"SPLINE"}},
+            {&dxfRW::processHelix, {"HELIX"}},
+            {&dxfRW::process3dface, {"3DFACE"}},
+            {&dxfRW::processMesh, {"MESH", "SUBDIVISION"}},
+            {&dxfRW::processViewport, {"VIEWPORT"}},
+            {&dxfRW::processImage, {"IMAGE"}},
+            {&dxfRW::processWipeout, {"WIPEOUT"}},
+            {&dxfRW::processPointCloud, {"POINTCLOUD"}},
+            {&dxfRW::processPointCloudEx, {"POINTCLOUDEX"}},
+            {&dxfRW::processNavisworksModel, {"NAVISWORKSMODEL"}},
+            {&dxfRW::processSurface, {"PLANESURFACE", "EXTRUDEDSURFACE", "REVOLVEDSURFACE",
+                                     "SWEPTSURFACE", "LOFTEDSURFACE", "NURBSURFACE", "NURBSSURFACE"}},
+            {&dxfRW::processModelerGeometry, {"3DSOLID", "REGION", "BODY"}},
+            {&dxfRW::processMultiLeader, {"MULTILEADER"}},
+            {&dxfRW::processDimension, {"DIMENSION"}},
+            {&dxfRW::processArcDimension, {"ARC_DIMENSION"}},
+            {&dxfRW::processLargeRadialDimension, {"LARGE_RADIAL_DIMENSION"}},
+            {&dxfRW::processLeader, {"LEADER"}},
+            {&dxfRW::processRay, {"RAY"}},
+            {&dxfRW::processXline, {"XLINE"}},
+            {&dxfRW::processTolerance, {"TOLERANCE"}},
+        };
+
+        const auto matches = [this](const char* name) { return dxfKeywordEquals(nextentity, name); };
+        bool processed;
+        if (const auto read = Route::find(entities, matches)) {
+            processed = (this->*read)();
+        } else if (matches("PDFUNDERLAY") || matches("PDFREFERENCE")
+                   || matches("DGNUNDERLAY") || matches("DWFUNDERLAY")) {
             processed = processUnderlay(nextentity);
-        } else if (dxfKeywordEquals(nextentity, "HATCH")) {
-            processed = processHatch();
-        } else if (dxfKeywordEquals(nextentity, "MPOLYGON")) {
-            processed = processMPolygon();
-        } else if (dxfKeywordEquals(nextentity, "SPLINE")) {
-            processed = processSpline();
-        } else if (dxfKeywordEquals(nextentity, "HELIX")) {
-            processed = processHelix();
-        } else if (dxfKeywordEquals(nextentity, "3DFACE")) {
-            processed = process3dface();
-        } else if (dxfKeywordEquals(nextentity, "MESH")
-                   || dxfKeywordEquals(nextentity, "SUBDIVISION")) {
-            processed = processMesh();
-        } else if (dxfKeywordEquals(nextentity, "VIEWPORT")) {
-            processed = processViewport();
-        } else if (dxfKeywordEquals(nextentity, "IMAGE")) {
-            processed = processImage();
-        } else if (dxfKeywordEquals(nextentity, "WIPEOUT")) {
-            processed = processWipeout();
-        } else if (dxfKeywordEquals(nextentity, "POINTCLOUD")) {
-            processed = processPointCloud();
-        } else if (dxfKeywordEquals(nextentity, "POINTCLOUDEX")) {
-            processed = processPointCloudEx();
-        } else if (dxfKeywordEquals(nextentity, "NAVISWORKSMODEL")) {
-            processed = processNavisworksModel();
-        } else if (dxfKeywordEquals(nextentity, "PLANESURFACE")
-                   || dxfKeywordEquals(nextentity, "EXTRUDEDSURFACE")
-                   || dxfKeywordEquals(nextentity, "REVOLVEDSURFACE")
-                   || dxfKeywordEquals(nextentity, "SWEPTSURFACE")
-                   || dxfKeywordEquals(nextentity, "LOFTEDSURFACE")
-                   || dxfKeywordEquals(nextentity, "NURBSURFACE")
-                   || dxfKeywordEquals(nextentity, "NURBSSURFACE")) {
-            processed = processSurface();
-        } else if (dxfKeywordEquals(nextentity, "3DSOLID")
-                   || dxfKeywordEquals(nextentity, "REGION")
-                   || dxfKeywordEquals(nextentity, "BODY")) {
-            processed = processModelerGeometry();
-        } else if (dxfKeywordEquals(nextentity, "MULTILEADER")) {
-            processed = processMultiLeader();
-        } else if (dxfKeywordEquals(nextentity, "DIMENSION")) {
-            processed = processDimension();
-        } else if (dxfKeywordEquals(nextentity, "ARC_DIMENSION")) {
-            processed = processArcDimension();
-        } else if (dxfKeywordEquals(nextentity, "LARGE_RADIAL_DIMENSION")) {
-            processed = processLargeRadialDimension();
-        } else if (dxfKeywordEquals(nextentity, "LEADER")) {
-            processed = processLeader();
-        } else if (dxfKeywordEquals(nextentity, "RAY")) {
-            processed = processRay();
-        } else if (dxfKeywordEquals(nextentity, "XLINE")) {
-            processed = processXline();
-        } else if (dxfKeywordEquals(nextentity, "TOLERANCE")) {
-            processed = processTolerance();
-        } else if (dxfKeywordEquals(nextentity, "ACAD_PROXY_ENTITY")) {
-            reader->setSemanticStringMode(false);
-            processed = processProxyEntity();
+        } else if (const auto extended = Route::find(extendedEntities, matches)) {
+            processed = (this->*extended)();
         } else {
-            // Slice A4: capture an unmodeled entity verbatim rather than dropping it.
+            // Preserve source spellings on both raw paths.
             reader->setSemanticStringMode(false);
-            processed = processRawEntity();
+            processed = matches("ACAD_PROXY_ENTITY") ? processProxyEntity() : processRawEntity();
         }
         if (!processed) {
             return error == DRW::BAD_NONE
@@ -989,16 +937,9 @@ bool dxfRW::processEntities(bool isblock) {
         if(blockEvents)blockEvents->endDispatch(*reader);
         if(captureDelivery)entitiesDelivery.end(*reader);
 
-        const DxfEntityBoundary nextBoundary = classifyEntityBoundary();
-        if (nextBoundary == DxfEntityBoundary::Error)
-            return setError(DRW::BAD_READ_ENTITIES);
-        if (nextBoundary == DxfEntityBoundary::EndSection)
-            return completeEntities();
-        if (nextBoundary == DxfEntityBoundary::EndBlock) {
-            if (isblock)
-                return true;
-            return setError(DRW::BAD_READ_ENTITIES);
-        }
+        boundary = classifyEntityBoundary();
+        if (boundary != DxfEntityBoundary::NextEntity)
+            return finish(boundary);
     }
 }
 

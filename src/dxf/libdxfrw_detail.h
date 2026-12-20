@@ -16,6 +16,7 @@
 
 
 #include "libdxfrw_preamble.h"
+#include <initializer_list>
 
 #define FIRSTHANDLE 48
 
@@ -110,6 +111,23 @@ static inline bool hasDxfAppReferenceGroup(
         return dxfAppReferenceCode(group) == code;
     });
 }
+
+// A matched reader owns the next group boundary, even when it rejects the
+// record. Keep alias lookup separate from invoking a reader or the raw fallback.
+struct DxfReadRoute {
+    using Handler = bool (dxfRW::*)();
+    Handler handler;
+    std::initializer_list<const char*> names;
+
+    template <std::size_t N, typename Match>
+    static Handler find(const DxfReadRoute (&routes)[N], Match matches) {
+        for (const auto& route : routes)
+            for (const char* name : route.names)
+                if (matches(name))
+                    return route.handler;
+        return nullptr;
+    }
+};
 
 bool dxfKeywordEquals(std::string_view value, const char* keyword);
 std::string dxfSymbolNameKey(std::string_view value);
