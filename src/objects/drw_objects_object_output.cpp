@@ -1742,8 +1742,7 @@ bool drw_detail::encodeMLeaderStyle(const DRW_MLeaderStyle& style, DRW::Version 
 
         const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
             ? style.extensionDictionaryFlag() : 0;
-        // §20.4.87. All four resource slots are hard pointers, even
-        // when the R2000 file supplies no resource for a slot.
+        // ODA §20.4.87. All four resource slots are hard pointers, including nulls.
         putCommonObjectHandlePrefix(
             hb, static_cast<std::uint32_t>(style.parentHandle),
             static_cast<std::int32_t>(style.reactorHandles.size()),

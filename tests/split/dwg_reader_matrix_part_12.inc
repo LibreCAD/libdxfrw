@@ -305,6 +305,41 @@ void testActiveVportDefaults(TestContext& t, DRW::Version version,
 }
 
 template<class Writer>
+void testMLeaderStyleHandles(TestContext& t, DRW::Version version) {
+    for (const bool referenced : {false, true}) {
+        DRW_Header header;
+        Writer writer(nullptr, &header);
+        DRW_MLeaderStyle style;
+        style.handle = 0xA900u;
+        style.parentHandle = 0xA601u;
+        const bool omitExtension = referenced && version >= DRW::AC1018;
+        style.setDwgCommonObjectState(0, omitExtension, false);
+        if (referenced) {
+            style.leaderLineTypeHandle.ref = DRW::DwgLtypeContinuousHandle;
+            style.textStyleHandle.ref = DRW::DwgStandardTextStyleHandle;
+        }
+        const auto tail = [&](std::uint8_t extension, std::uint8_t pointer) {
+            std::vector<std::uint8_t> bytes{0x42, 0xA6, 0x01};
+            if (!omitExtension) bytes.push_back(extension);
+            if (referenced) bytes.insert(bytes.end(), {0x51, 0x11, pointer, 0x51, 0x13, pointer});
+            else bytes.insert(bytes.end(), 4, pointer);
+            return bytes;
+        };
+        dwgBufferW body, strings, handles;
+        t.expect(style.encodeDwg(version, &body, &strings, &handles) && handles.data() == tail(0, 0),
+                 "standalone MLEADERSTYLE keeps generic nulls");
+        std::uint16_t type = 0;
+        t.expect(writer.registerMLeaderStyleObjectClass(style.handle)
+                     && writer.getDwgClassInstanceClass(style.handle, type)
+                     && writer.prepareDwgClassManifest() && writer.writeFileHeaderStub()
+                     && writer.writeDwgHeader() && writer.writeDwgClasses() && writer.writeDwgObjects()
+                     && writer.writeMLeaderStyle(style) && writer.validateDwgClassInstanceCounts()
+                     && DwgBlockRecordXrefWireTestAccess::handleTail(writer, style.handle, type, tail(0x30, 0x50)),
+                 "MLEADERSTYLE extension and four hard pointer roles in file");
+    }
+}
+
+template<class Writer>
 void testAcadAppIdDefaults(TestContext& t, DRW::Version version,
                            const std::string& label) {
     for (int mode = 0; mode < (version >= DRW::AC1018 ? 3 : 2); ++mode) {
@@ -596,6 +631,12 @@ void testHeaderWriters(TestContext& t) {
     testStandardDimstyleDefaults<dwgWriter24>(t, DRW::AC1024, "AC1024");
     testStandardDimstyleDefaults<dwgWriter27>(t, DRW::AC1027, "AC1027");
     testStandardDimstyleDefaults<dwgWriter32>(t, DRW::AC1032, "AC1032");
+    testMLeaderStyleHandles<dwgWriter15>(t, DRW::AC1015);
+    testMLeaderStyleHandles<dwgWriter18>(t, DRW::AC1018);
+    testMLeaderStyleHandles<dwgWriter21>(t, DRW::AC1021);
+    testMLeaderStyleHandles<dwgWriter24>(t, DRW::AC1024);
+    testMLeaderStyleHandles<dwgWriter27>(t, DRW::AC1027);
+    testMLeaderStyleHandles<dwgWriter32>(t, DRW::AC1032);
     testAcadAppIdDefaults<dwgWriter15>(t, DRW::AC1015, "AC1015");
     testAcadAppIdDefaults<dwgWriter18>(t, DRW::AC1018, "AC1018");
     testAcadAppIdDefaults<dwgWriter21>(t, DRW::AC1021, "AC1021");
