@@ -581,6 +581,164 @@ bool DRW_MPolygon::validateDxf() const {
         && std::isfinite(xDirX) && std::isfinite(xDirY);
 }
 
+namespace {
+// ODA §20.4.75. Both entities share the fill and pattern fields on either
+// side of the boundary paths. The caller owns the probes and distinct tails.
+struct DwgHatchFields {
+    enum class Kind { Hatch, MPolygon };
+
+    DRW_Hatch& hatch;
+    Kind kind;
+    DRW::Version version;
+    dwgBuffer& body;
+    dwgBuffer& strings;
+    std::uint32_t objectSize;
+    std::uint64_t bodyEndBit;
+    std::uint64_t stringEndBit = bodyEndBit;
+
+    bool readFill();
+    bool readPattern();
+    bool readPatternLine();
+};
+
+bool DwgHatchFields::readFill() {
+    const bool polygon = kind == Kind::MPolygon;
+    const auto stringStartBit = version > DRW::AC1018
+        ? currentDwgBit(&strings) : bodyEndBit;
+    if (version > DRW::AC1021) {
+        std::uint64_t ignoredBodyEndBit = 0;
+        if (!entityBodyDataEndBit(strings, version, objectSize,
+                                  ignoredBodyEndBit, &stringEndBit))
+            return false;
+    }
+    if (polygon) {
+        // MPOLYGON repeats its leading style after the boundary paths.
+        std::uint16_t leadingStyle = 0;
+        if (!readBoundedBitShort(body, bodyEndBit, leadingStyle))
+            return false;
+        hatch.hstyle = leadingStyle;
+    }
+    if (version > DRW::AC1015) {
+        if (!readBoundedHatchGradient(body, &strings, bodyEndBit, version,
+                hatch.isGradient, hatch.gradReserved, hatch.gradAngle, hatch.gradShift,
+                hatch.singleColor, hatch.gradTint, hatch.gradName, hatch.gradColors,
+                stringEndBit))
+            return false;
+        if (!polygon) {
+            DRW_DBG("\ngradient name: "); DRW_DBG(hatch.gradName.c_str()); DRW_DBG("\n");
+        }
+    }
+
+    // HATCH stages its geometry until the name and both flags are valid.
+    DRW_Coord stagedBase = hatch.basePoint;
+    DRW_Coord stagedExtrusion;
+    auto& base = polygon ? hatch.basePoint : stagedBase;
+    auto& extrusion = polygon ? hatch.extPoint : stagedExtrusion;
+    if (!readBoundedBitDouble(body, bodyEndBit, base.z)
+        || !readBoundedBitCoord(body, bodyEndBit, extrusion)
+        || !std::isfinite(base.z) || !std::isfinite(extrusion.x)
+        || !std::isfinite(extrusion.y) || !std::isfinite(extrusion.z))
+        return false;
+    if (!polygon) {
+        DRW_DBG("base point: "); DRW_DBGPT(base.x, base.y, base.z);
+        DRW_DBG("\nextrusion: "); DRW_DBGPT(extrusion.x, extrusion.y, extrusion.z);
+    }
+    UTF8STRING name;
+    bool solid = false;
+    bool associative = false;
+    if ((version <= DRW::AC1018 || stringStartBit < stringEndBit)
+        && !readBoundedVariableText(strings, stringEndBit, version, name))
+        return false;
+    if (!strings.isGood() || currentDwgBit(&strings) > stringEndBit
+        || !readBoundedBit(body, bodyEndBit, solid)
+        || !readBoundedBit(body, bodyEndBit, associative))
+        return false;
+    if (!polygon) {
+        hatch.basePoint = stagedBase;
+        hatch.extPoint = stagedExtrusion;
+    }
+    hatch.name = std::move(name);
+    hatch.solid = solid;
+    hatch.associative = associative;
+    if (!polygon) {
+        DRW_DBG("\nhatch pattern name: "); DRW_DBG(hatch.name.c_str()); DRW_DBG("\n");
+    }
+    return true;
+}
+
+bool DwgHatchFields::readPattern() {
+    std::uint16_t style = 0;
+    std::uint16_t pattern = 0;
+    if (!readBoundedBitShort(body, bodyEndBit, style)
+        || !readBoundedBitShort(body, bodyEndBit, pattern))
+        return false;
+    hatch.hstyle = style;
+    hatch.hpattern = pattern;
+    if (kind == Kind::Hatch) {
+        DRW_DBG("\nhatch style: "); DRW_DBG(hatch.hstyle);
+        DRW_DBG(" pattern type"); DRW_DBG(hatch.hpattern);
+    }
+    if (hatch.solid)
+        return true;
+
+    double angle = 0.0;
+    double scale = 0.0;
+    bool doubleFlag = false;
+    if (!readBoundedBitDouble(body, bodyEndBit, angle)
+        || !readBoundedBitDouble(body, bodyEndBit, scale)
+        || !readBoundedBit(body, bodyEndBit, doubleFlag)
+        || !std::isfinite(angle) || !std::isfinite(scale))
+        return false;
+    hatch.angle = angle;
+    hatch.scale = scale;
+    hatch.doubleflag = doubleFlag;
+    std::uint32_t count = 0;
+    if (!readTableBodyShortCount(version, &body, objectSize, kMaxHatchItems, 12, count)
+        || (kind == Kind::MPolygon && !DRW::reserve(hatch.patternLines, count)))
+        return false;
+    hatch.deflines = static_cast<int>(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        if (!readPatternLine())
+            return false;
+    }
+    return true;
+}
+
+bool DwgHatchFields::readPatternLine() {
+    DRW_Hatch::PatternLine line;
+    if (!readBoundedBitDouble(body, bodyEndBit, line.angle)
+        || !readBoundedBitDouble(body, bodyEndBit, line.baseX)
+        || !readBoundedBitDouble(body, bodyEndBit, line.baseY)
+        || !readBoundedBitDouble(body, bodyEndBit, line.offsetX)
+        || !readBoundedBitDouble(body, bodyEndBit, line.offsetY)
+        || !std::isfinite(line.angle) || !std::isfinite(line.baseX)
+        || !std::isfinite(line.baseY) || !std::isfinite(line.offsetX)
+        || !std::isfinite(line.offsetY))
+        return false;
+    std::uint32_t count = 0;
+    if (!readTableBodyShortCount(version, &body, objectSize, kMaxHatchItems, 2, count)
+        || !proxyEntityHasBits(body, bodyEndBit, static_cast<std::uint64_t>(count) * 2u)
+        || !DRW::reserve(line.dashList, count))
+        return false;
+    if (kind == Kind::Hatch) {
+        DRW_DBG("\ndef line: "); DRW_DBG(line.angle); DRW_DBG(",");
+        DRW_DBG(line.baseX); DRW_DBG(","); DRW_DBG(line.baseY);
+        DRW_DBG(","); DRW_DBG(line.offsetX); DRW_DBG(","); DRW_DBG(line.offsetY);
+    }
+    for (std::uint32_t i = 0; i < count; ++i) {
+        double dash = 0.0;
+        if (!readBoundedBitDouble(body, bodyEndBit, dash) || !std::isfinite(dash))
+            return false;
+        line.dashList.push_back(dash);
+        if (kind == Kind::Hatch) {
+            DRW_DBG(","); DRW_DBG(dash);
+        }
+    }
+    hatch.patternLines.push_back(std::move(line));
+    return true;
+}
+} // namespace
+
 bool DRW_MPolygon::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     resetDwgState();
     dwgBuffer *sourceBuf = buf;
@@ -593,19 +751,6 @@ bool DRW_MPolygon::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t 
     if (sourceBuf == nullptr)
         return fail();
 
-    fillColorAci = 0;
-    fillColorRgb = -1;
-    fillColorName.clear();
-    fillColorBookName.clear();
-    fillColorDwgMethod = 0xFFu;
-    fillColorDwgFlags = 0u;
-    fillColorDwgIndex = 0u;
-    fillColorDwgMetadataPresent = false;
-    annotatedBoundary = 0;
-    xDirX = 0.0;
-    xDirY = 0.0;
-    m_dxfOffsetVectorPending = false;
-    degenerateLoops = 0;
     dwgBuffer bodyProbe = sourceBuf->forkIndependent();
     dwgBuffer stringProbe = sourceBuf->forkIndependent();
     buf = &bodyProbe;
@@ -619,119 +764,13 @@ bool DRW_MPolygon::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t 
         return fail();
     DRW_DBG("\n***************************** parsing mpolygon *********************************************\n");
     const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint64_t stringStartBit = bodyEndBit;
-    std::uint64_t stringEndBit = bodyEndBit;
-    if (version > DRW::AC1018) {
-        stringStartBit = currentDwgBit(sBuf);
-        if (version > DRW::AC1021) {
-            std::uint64_t ignoredBodyEndBit = 0;
-            if (!entityBodyDataEndBit(*sBuf, version, objSize,
-                                      ignoredBodyEndBit, &stringEndBit))
-                return fail();
-        }
-    }
-
-    // Leading BS style (group 75) — read once here and again after the loops
-    // below (HATCH has only the latter); matches the reference parser, which
-    // discards this first read.
-    std::uint16_t parsedLeadingStyle = 0;
-    if (!readBoundedBitShort(*buf, bodyEndBit, parsedLeadingStyle))
+    DwgHatchFields fields{*this, DwgHatchFields::Kind::MPolygon, version,
+                          *buf, *sBuf, objSize, bodyEndBit};
+    if (!fields.readFill()
+        || !parseDwgBoundaryData(version, buf, totalBoundItems,
+                                 boundaryHandleCounts, havePixelSize)
+        || !fields.readPattern())
         return fail();
-    hstyle = parsedLeadingStyle;
-
-    if (version > DRW::AC1015) { //2004+ gradient (same layout as HATCH)
-        if (!readBoundedHatchGradient(
-                *buf, sBuf, bodyEndBit, version, isGradient, gradReserved,
-                gradAngle, gradShift, singleColor, gradTint, gradName,
-                gradColors, stringEndBit))
-            return fail();
-    }
-    if (!readBoundedBitDouble(*buf, bodyEndBit, basePoint.z)
-        || !readBoundedBitCoord(*buf, bodyEndBit, extPoint)
-        || !std::isfinite(basePoint.z)
-        || !std::isfinite(extPoint.x)
-        || !std::isfinite(extPoint.y)
-        || !std::isfinite(extPoint.z))
-        return fail();
-    UTF8STRING parsedName;
-    if (version > DRW::AC1018 && stringStartBit >= stringEndBit) {
-        parsedName.clear();
-    } else if (!readBoundedVariableText(*sBuf, stringEndBit, version,
-                                        parsedName)) {
-        return fail();
-    }
-    bool parsedSolid = false;
-    bool parsedAssociative = false;
-    if (!sBuf->isGood()
-        || currentDwgBit(sBuf) > stringEndBit
-        || !readBoundedBit(*buf, bodyEndBit, parsedSolid)
-        || !readBoundedBit(*buf, bodyEndBit, parsedAssociative))
-        return fail();
-    solid = parsedSolid;
-    associative = parsedAssociative;
-    name = std::move(parsedName);
-
-    if (!parseDwgBoundaryData(version, buf, totalBoundItems,
-                              boundaryHandleCounts, havePixelSize))
-        return fail();
-
-    std::uint16_t parsedStyle = 0;
-    std::uint16_t parsedPattern = 0;
-    if (!readBoundedBitShort(*buf, bodyEndBit, parsedStyle)
-        || !readBoundedBitShort(*buf, bodyEndBit, parsedPattern))
-        return fail();
-    hstyle = parsedStyle;
-    hpattern = parsedPattern;
-    if (!solid){
-        double parsedAngle = 0.0;
-        double parsedScale = 0.0;
-        bool parsedDoubleFlag = false;
-        if (!readBoundedBitDouble(*buf, bodyEndBit, parsedAngle)
-            || !readBoundedBitDouble(*buf, bodyEndBit, parsedScale)
-            || !readBoundedBit(*buf, bodyEndBit, parsedDoubleFlag)
-            || !std::isfinite(parsedAngle)
-            || !std::isfinite(parsedScale))
-            return fail();
-        angle = parsedAngle;
-        scale = parsedScale;
-        doubleflag = parsedDoubleFlag;
-        std::uint32_t parsedDeflines = 0;
-        if (!readTableBodyShortCount(version, buf, objSize, kMaxHatchItems, 12,
-                                     parsedDeflines))
-            return fail();
-        if (!DRW::reserve(patternLines, parsedDeflines))
-            return fail();
-        deflines = static_cast<int>(parsedDeflines);
-        for (std::uint32_t i = 0 ; i < parsedDeflines; ++i){
-            PatternLine patternLine;
-            if (!readBoundedBitDouble(*buf, bodyEndBit, patternLine.angle)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.baseX)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.baseY)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.offsetX)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.offsetY)
-                || !std::isfinite(patternLine.angle)
-                || !std::isfinite(patternLine.baseX)
-                || !std::isfinite(patternLine.baseY)
-                || !std::isfinite(patternLine.offsetX)
-                || !std::isfinite(patternLine.offsetY))
-                return fail();
-            std::uint32_t numDashL = 0;
-            if (!readTableBodyShortCount(version, buf, objSize,
-                                         kMaxHatchItems, 2, numDashL)
-                || !proxyEntityHasBits(
-                    *buf, bodyEndBit, static_cast<std::uint64_t>(numDashL) * 2u)
-                || !DRW::reserve(patternLine.dashList, numDashL))
-                return fail();
-            for (std::uint32_t d = 0 ; d < numDashL; ++d) {
-                double dash = 0.0;
-                if (!readBoundedBitDouble(*buf, bodyEndBit, dash)
-                    || !std::isfinite(dash))
-                    return fail();
-                patternLine.dashList.push_back(dash);
-            }
-            patternLines.push_back(std::move(patternLine));
-        }
-    }
 
     // MPOLYGON trailer (differs from HATCH): fill CMC + x-direction + degenerate
     // path count. No pixel size / seed points here.
@@ -744,7 +783,7 @@ bool DRW_MPolygon::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t 
     std::uint32_t parsedFillColor = 0;
     if (!readBoundedCmColor(*buf, sBuf, bodyEndBit, version,
                             parsedFillColor, &rgb, nullptr, &colName,
-                            &colBookName, stringEndBit, &fillColorMethod,
+                            &colBookName, fields.stringEndBit, &fillColorMethod,
                             &fillColorFlags, &fillColorIndex))
         return fail();
     fillColorAci = static_cast<int>(parsedFillColor);
@@ -1397,124 +1436,13 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
         return fail();
     DRW_DBG("\n***************************** parsing hatch *********************************************\n");
     const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint64_t stringStartBit = bodyEndBit;
-    std::uint64_t stringEndBit = bodyEndBit;
-    if (version > DRW::AC1018) {
-        stringStartBit = currentDwgBit(sBuf);
-        if (version > DRW::AC1021) {
-            std::uint64_t ignoredBodyEndBit = 0;
-            if (!entityBodyDataEndBit(*sBuf, version, objSize,
-                                      ignoredBodyEndBit, &stringEndBit))
-                return fail();
-        }
-    }
-
-    if (version > DRW::AC1015) { //2004+
-        if (!readBoundedHatchGradient(
-                *buf, sBuf, bodyEndBit, version, isGradient, gradReserved,
-                gradAngle, gradShift, singleColor, gradTint, gradName,
-                gradColors, stringEndBit))
-            return fail();
-        DRW_DBG("\ngradient name: "); DRW_DBG(gradName.c_str()); DRW_DBG("\n");
-    }
-    DRW_Coord parsedBasePoint = basePoint;
-    DRW_Coord parsedExtPoint;
-    UTF8STRING parsedName;
-    bool parsedSolid = false;
-    bool parsedAssociative = false;
-    if (!readBoundedBitDouble(*buf, bodyEndBit, parsedBasePoint.z)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedExtPoint)
-        || !std::isfinite(parsedBasePoint.z)
-        || !std::isfinite(parsedExtPoint.x)
-        || !std::isfinite(parsedExtPoint.y)
-        || !std::isfinite(parsedExtPoint.z))
+    DwgHatchFields fields{*this, DwgHatchFields::Kind::Hatch, version,
+                          *buf, *sBuf, objSize, bodyEndBit};
+    if (!fields.readFill()
+        || !parseDwgBoundaryData(version, buf, totalBoundItems,
+                                 boundaryHandleCounts, havePixelSize)
+        || !fields.readPattern())
         return fail();
-    DRW_DBG("base point: "); DRW_DBGPT(parsedBasePoint.x, parsedBasePoint.y,
-                                        parsedBasePoint.z);
-    DRW_DBG("\nextrusion: "); DRW_DBGPT(parsedExtPoint.x, parsedExtPoint.y,
-                                          parsedExtPoint.z);
-    if (version > DRW::AC1018 && stringStartBit >= stringEndBit) {
-        parsedName.clear();
-    } else if (!readBoundedVariableText(*sBuf, stringEndBit, version,
-                                        parsedName)) {
-        return fail();
-    }
-    if (!sBuf->isGood()
-        || currentDwgBit(sBuf) > stringEndBit
-        || !readBoundedBit(*buf, bodyEndBit, parsedSolid)
-        || !readBoundedBit(*buf, bodyEndBit, parsedAssociative))
-        return fail();
-    basePoint = parsedBasePoint;
-    extPoint = parsedExtPoint;
-    name = std::move(parsedName);
-    solid = parsedSolid;
-    associative = parsedAssociative;
-    DRW_DBG("\nhatch pattern name: "); DRW_DBG(name.c_str()); DRW_DBG("\n");
-    if (!parseDwgBoundaryData(version, buf, totalBoundItems,
-                              boundaryHandleCounts, havePixelSize))
-        return fail();
-
-    std::uint16_t parsedStyle = 0;
-    std::uint16_t parsedPattern = 0;
-    if (!readBoundedBitShort(*buf, bodyEndBit, parsedStyle)
-        || !readBoundedBitShort(*buf, bodyEndBit, parsedPattern))
-        return fail();
-    hstyle = parsedStyle;
-    hpattern = parsedPattern;
-    DRW_DBG("\nhatch style: "); DRW_DBG(hstyle); DRW_DBG(" pattern type"); DRW_DBG(hpattern);
-    if (!solid){
-        double parsedAngle = 0.0;
-        double parsedScale = 0.0;
-        bool parsedDoubleFlag = false;
-        if (!readBoundedBitDouble(*buf, bodyEndBit, parsedAngle)
-            || !readBoundedBitDouble(*buf, bodyEndBit, parsedScale)
-            || !readBoundedBit(*buf, bodyEndBit, parsedDoubleFlag)
-            || !std::isfinite(parsedAngle)
-            || !std::isfinite(parsedScale))
-            return fail();
-        angle = parsedAngle;
-        scale = parsedScale;
-        doubleflag = parsedDoubleFlag;
-        std::uint32_t parsedDeflines = 0;
-        if (!readTableBodyShortCount(version, buf, objSize, kMaxHatchItems, 12,
-                                     parsedDeflines))
-            return fail();
-        deflines = static_cast<int>(parsedDeflines);
-        for (std::uint32_t i = 0 ; i < parsedDeflines; ++i){
-            PatternLine patternLine;
-            if (!readBoundedBitDouble(*buf, bodyEndBit, patternLine.angle)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.baseX)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.baseY)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.offsetX)
-                || !readBoundedBitDouble(*buf, bodyEndBit, patternLine.offsetY)
-                || !std::isfinite(patternLine.angle)
-                || !std::isfinite(patternLine.baseX)
-                || !std::isfinite(patternLine.baseY)
-                || !std::isfinite(patternLine.offsetX)
-                || !std::isfinite(patternLine.offsetY))
-                return fail();
-            std::uint32_t numDashL = 0;
-            if (!readTableBodyShortCount(version, buf, objSize,
-                                         kMaxHatchItems, 2, numDashL)
-                || !proxyEntityHasBits(
-                    *buf, bodyEndBit, static_cast<std::uint64_t>(numDashL) * 2u)
-                || !DRW::reserve(patternLine.dashList, numDashL))
-                return fail();
-            DRW_DBG("\ndef line: "); DRW_DBG(patternLine.angle); DRW_DBG(",");
-            DRW_DBG(patternLine.baseX); DRW_DBG(","); DRW_DBG(patternLine.baseY);
-            DRW_DBG(","); DRW_DBG(patternLine.offsetX); DRW_DBG(",");
-            DRW_DBG(patternLine.offsetY);
-            for (std::uint32_t i = 0 ; i < numDashL; ++i){
-                double lengthL = 0.0;
-                if (!readBoundedBitDouble(*buf, bodyEndBit, lengthL)
-                    || !std::isfinite(lengthL))
-                    return fail();
-                patternLine.dashList.push_back(lengthL);
-                DRW_DBG(","); DRW_DBG(lengthL);
-            }
-            patternLines.push_back(std::move(patternLine));
-        }//end deflines
-    } //end not solid
 
     if (havePixelSize){
         if (!readBoundedBitDouble(*buf, bodyEndBit, pixelSize)
