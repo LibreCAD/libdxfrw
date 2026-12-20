@@ -74,6 +74,42 @@
         ],
         "reason": "Generated spelling and subclass control; native surface payload is unqualified. Generated R2013 ASCII and binary readback. Control-hull flag, group 170 and four vectors. Geometry and independent producer coverage remain open. Direct controls cover R2013 and R2018 fields. R2007 and R2010 accept the empty subtype only and refuse populated fields before record output.",
         "owner": "src/dxf/libdxfrw_surface.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Legacy common fields and R2013+ short, hull flag and vectors. Earlier typed targets reject populated tails before output. A nonzero modeler version has no slot. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Legacy common fields and R2013+ short, hull flag and vectors. Earlier typed targets reject populated tails before output. A nonzero modeler version has no slot. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
       }
     }
   },
@@ -7111,6 +7147,42 @@
         ],
         "owner": "src/dxf/libdxfrw_surface.cpp",
         "reason": "Generated R2013 ASCII and binary readback. Common modeler version, isoline counts and plane identity. Geometry and independent producer coverage remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Class number, plane subtype and isoline counts. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Class number, plane subtype and isoline counts. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
       }
     }
   },
@@ -7141,6 +7213,42 @@
         ],
         "owner": "src/dxf/libdxfrw_surface.cpp",
         "reason": "Generated R2013 ASCII and binary readback. Class identifier, declared bytes, sweep and reference vectors, transforms and option flags. Geometry and independent producer coverage remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Isoline counts, sweep vector and draft angle. A separate control rejects unmapped entity ID, binary data and modeler version. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Isoline counts, sweep vector and draft angle. A separate control rejects unmapped entity ID, binary data and modeler version. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
       }
     }
   },
@@ -7171,6 +7279,42 @@
         ],
         "owner": "src/dxf/libdxfrw_surface.cpp",
         "reason": "Generated R2013 ASCII and binary readback. Binary payload, axis point, direction, transform and angles. Geometry and independent producer coverage remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Class version, entity ID, axis point, axis vector and angle. The reader limits class versions to 0 through 10. Binary DXF payloads cannot be projected. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Class version, entity ID, axis point, axis vector and angle. The reader limits class versions to 0 through 10. Binary DXF payloads cannot be projected. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
       }
     }
   },
@@ -7201,6 +7345,42 @@
         ],
         "owner": "src/dxf/libdxfrw_surface.cpp",
         "reason": "Generated R2013 ASCII and binary readback. Sweep and path identifiers, two binary payloads, matrix groups and sweep flags. Geometry and independent producer coverage remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Class version, entity and path IDs and scale. The extra DXF transform pair has no typed DWG slot. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Class version, entity and path IDs and scale. The extra DXF transform pair has no typed DWG slot. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
       }
     }
   },
@@ -7231,6 +7411,42 @@
         ],
         "owner": "src/dxf/libdxfrw_surface.cpp",
         "reason": "Generated R2013 ASCII and binary readback. Reference tokens, loft transform, draft and flag values. Unresolved DWG section, guide and path references are refused on output. Geometry and independent producer coverage remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Modeler version, plane normal type and draft angle. Explicit DWG handle lists are distinct from the unsupported DXF reference tokens. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/dwg_hatch_encoder_allocation_tests.cpp"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Modeler version, plane normal type and draft angle. Explicit DWG handle lists are distinct from the unsupported DXF reference tokens. Generated file readback and direct buffer checks only. Native modeler geometry remains open."
       }
     }
   },
@@ -7353,6 +7569,1050 @@
         ],
         "owner": "src/objects/drw_objects_render.cpp",
         "reason": "Section type, generation, source and destination handles, file name and selected geometry fields. File references use soft pointers. Direct standalone and file controls distinguish their handle streams. ODA can normalize geometry counts. Section graph closure and rendering remain open."
+      }
+    }
+  },
+  "core:ENTITY:ATTDEF": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc", "tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_20.inc", "tests/split/dwg_local_roundtrip_part_22.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Block membership and general annotation graphs remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc", "tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_20.inc", "tests/split/dwg_local_roundtrip_part_22.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Only the lock and definition version boundary is asserted before R2018. Block membership and general annotation graphs remain open."
+      }
+    }
+  },
+  "oda:20.4.5:ATTDEF": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc", "tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_20.inc", "tests/split/dwg_local_roundtrip_part_22.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Block membership and general annotation graphs remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc", "tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_20.inc", "tests/split/dwg_local_roundtrip_part_22.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Only the lock and definition version boundary is asserted before R2018. Block membership and general annotation graphs remain open."
+      }
+    }
+  },
+  "core:ENTITY:ATTRIB": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open."
+      }
+    }
+  },
+  "oda:20.4.4:ATTRIB": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1032"],
+        "witnesses": ["tests/split/dwg_object_vectors_part_16.inc"],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open."
+      }
+    }
+  },
+  "core:ENTITY:VIEWPORT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dwg_object_vectors_part_13.inc"],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "reason": "Generated angle and handle controls include the null clip, UCS and version-specific display and header links. Six isolated native saves retained the viewport. Clipping geometry and graph closure remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1018", "AC1021", "AC1024"],
+        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dwg_object_vectors_part_13.inc"],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "reason": "R2004 bounded handle recovery, R2007 soft and hard clip alternatives and R2010 ambient color readback. Native display semantics remain open."
+      }
+    }
+  },
+  "oda:20.4.38:VIEWPORT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dwg_object_vectors_part_13.inc"],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "reason": "Generated angle and handle controls include the null clip, UCS and version-specific display and header links. Six isolated native saves retained the viewport. Clipping geometry and graph closure remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1018", "AC1021", "AC1024"],
+        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dwg_object_vectors_part_13.inc"],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "reason": "R2004 bounded handle recovery, R2007 soft and hard clip alternatives and R2010 ambient color readback. Native display semantics remain open."
+      }
+    }
+  },
+  "oda:20.4.70:VIEWPORT_ENTITY_HEADER": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015"],
+        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dimassoc_dwg_encoder_allocation_part_00.inc"],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Fixed type 71 only. Null and linked R2000 viewport slots have explicit roles in the file writer. Standalone encoding and allocation retry are separate controls. The custom VX class is outside this profile."
+      }
+    }
+  },
+  "header:$CELWEIGHT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed CELWEIGHT value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed CELWEIGHT value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $CELWEIGHT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $CELWEIGHT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$ENDCAPS": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed ENDCAPS value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed ENDCAPS value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $ENDCAPS group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $ENDCAPS group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$JOINSTYLE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed JOINSTYLE value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed JOINSTYLE value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $JOINSTYLE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $JOINSTYLE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$LWDISPLAY": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed LWDISPLAY value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed LWDISPLAY value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $LWDISPLAY group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $LWDISPLAY group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$XEDIT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed XEDIT value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed XEDIT value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $XEDIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $XEDIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$EXTNAMES": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed EXTNAMES value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed EXTNAMES value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $EXTNAMES group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $EXTNAMES group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PSTYLEMODE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed PSTYLEMODE value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "Generated HEADER sections round-trip the packed PSTYLEMODE value, variant type and group code in each target. Independent file and producer checks remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PSTYLEMODE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PSTYLEMODE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$CEPSNTYPE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $CEPSNTYPE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $CEPSNTYPE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMADEC": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMADEC group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMADEC group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMALTRND": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMALTRND group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMALTRND group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMATFIT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMATFIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMATFIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMAZIN": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMAZIN group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMAZIN group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMDSEP": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMDSEP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMDSEP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMLDRBLK": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLDRBLK group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLDRBLK group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMLUNIT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLUNIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLUNIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMLWD": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLWD group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLWD group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMLWE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLWE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMLWE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$DIMTMOVE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMTMOVE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $DIMTMOVE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$HYPERLINKBASE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $HYPERLINKBASE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $HYPERLINKBASE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PSVPSCALE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PSVPSCALE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PSVPSCALE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSBASE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSBASE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSBASE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORGBACK": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGBACK group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGBACK group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORGBOTTOM": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGBOTTOM group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGBOTTOM group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORGFRONT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGFRONT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGFRONT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORGLEFT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGLEFT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGLEFT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORGRIGHT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGRIGHT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGRIGHT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORGTOP": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGTOP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORGTOP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORTHOREF": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORTHOREF group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORTHOREF group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$PUCSORTHOVIEW": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORTHOVIEW group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $PUCSORTHOVIEW group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSBASE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSBASE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSBASE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORGBACK": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGBACK group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGBACK group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORGBOTTOM": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGBOTTOM group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGBOTTOM group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORGFRONT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGFRONT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGFRONT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORGLEFT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGLEFT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGLEFT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORGRIGHT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGRIGHT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGRIGHT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORGTOP": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGTOP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORGTOP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORTHOREF": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORTHOREF group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORTHOREF group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "header:$UCSORTHOVIEW": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_codec.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORTHOVIEW group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_reader_matrix_part_12.inc"],
+        "owner": "src/header/drw_header_write.cpp",
+        "reason": "ASCII and binary file export and adapter reimport check the $UCSORTHOVIEW group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+      }
+    }
+  },
+  "core:ENTITY:LEADER": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_21.inc", "tests/split/dwg_object_vectors_part_15.inc"],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Absent annotation and STANDARD have hard-pointer roles. Unresolved annotation is rejected before emission. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_21.inc", "tests/split/dwg_object_vectors_part_15.inc"],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "File callback, R2007 and earlier box metrics, the following tolerance and newer compact tails have generated readback. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+      }
+    }
+  },
+  "oda:20.4.47:LEADER": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_21.inc", "tests/split/dwg_object_vectors_part_15.inc"],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Absent annotation and STANDARD have hard-pointer roles. Unresolved annotation is rejected before emission. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": ["AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"],
+        "witnesses": ["tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_21.inc", "tests/split/dwg_object_vectors_part_15.inc"],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "File callback, R2007 and earlier box metrics, the following tolerance and newer compact tails have generated readback. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
       }
     }
   }
