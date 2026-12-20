@@ -891,6 +891,8 @@ tests/dwg_ucs_native_writer.cpp
 tests/dwg_ucs_oda_witness.py
 tests/dwg_vertex_tangent_units_tests.cpp
 tests/dwg_view_angle_units_tests.cpp
+tests/dwg_view_native_witness.py
+tests/dwg_view_native_writer.cpp
 tests/dwg_view_table_witness.py
 tests/dwg_viewport_angle_units_tests.cpp
 tests/dwg_vport_angle_units_tests.cpp

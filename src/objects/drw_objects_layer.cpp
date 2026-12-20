@@ -1056,7 +1056,7 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                 effectiveXDictFlag,
                                 &reactorHandles, xDictHandle,
                                 DRW::DwgSoftPointer, false,
-                                version == DRW::AC1015 && typedNullReferences);
+                                typedNullReferences);
     const auto hardReference = [typedNullReferences](std::uint32_t ref) {
         dwgHandle value = makeRefW(ref, DRW::DwgHardPointer);
         if (typedNullReferences && ref == 0u)
@@ -1068,8 +1068,7 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         const auto reference = [version, typedNullReferences](std::uint32_t ref,
                                                               std::uint8_t role) {
             dwgHandle value = makeRefW(ref, role);
-            // ODA-produced AC1021 through AC1032 *ACTIVE records store
-            // typed nulls here. Caller records retain their path.
+            // Modern ODA records store typed nulls for these resources.
             if ((version == DRW::AC1021 || version == DRW::AC1024
                  || version == DRW::AC1027 || version == DRW::AC1032)
                 && typedNullReferences && ref == 0u)
@@ -1897,6 +1896,12 @@ bool DRW_ContextDataManager::parseDwg(DRW::Version version,
 
 bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
                           dwgBufferW *strBuf, dwgBufferW *hdlBuf) const {
+    return encodeDwgForWriter(version, buf, strBuf, hdlBuf, false);
+}
+
+bool DRW_View::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
+                                  dwgBufferW *strBuf, dwgBufferW *hdlBuf,
+                                  bool typedNullReferences) const {
     if (buf == nullptr || !validatePayloadFields()
         || !drwHasEncodableDwgViewTwist(*this)
         || (version > DRW::AC1014 && !hasUCS
@@ -1955,19 +1960,26 @@ bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
                 cameraPlottable ? 1 : 0));
 
         putCommonObjectHandlePrefix(hb, kViewControl, reactorCount, xDictFlag,
-                                    &reactorHandles, xDictHandle);
-        hb->putHandle(makeRefW(xrefBlockHandle.ref, DRW::DwgHardPointer));
+                                    &reactorHandles, xDictHandle,
+                                    DRW::DwgSoftPointer, false, typedNullReferences);
+        const auto reference = [typedNullReferences](std::uint32_t ref, std::uint8_t role) {
+            dwgHandle value = makeRefW(ref, role);
+            if (typedNullReferences && ref == 0u)
+                value.code = role;
+            return value;
+        };
+        hb->putHandle(reference(xrefBlockHandle.ref, DRW::DwgHardPointer));
         if (version > DRW::AC1018) {
-            hb->putHandle(makeRefW(m_backgroundHandle, DRW::DwgSoftPointer));
-            hb->putHandle(makeRefW(m_visualStyleHandle, DRW::DwgHardPointer));
-            hb->putHandle(makeRefW(m_sunHandle, DRW::DwgHardOwnership));
+            hb->putHandle(reference(m_backgroundHandle, DRW::DwgSoftPointer));
+            hb->putHandle(reference(m_visualStyleHandle, DRW::DwgHardPointer));
+            hb->putHandle(reference(m_sunHandle, DRW::DwgHardOwnership));
         }
         if (version > DRW::AC1014 && hasUCS) {
-            hb->putHandle(makeRefW(baseUCS_ID, DRW::DwgHardPointer));
-            hb->putHandle(makeRefW(namedUCS_ID, DRW::DwgHardPointer));
+            hb->putHandle(reference(baseUCS_ID, DRW::DwgHardPointer));
+            hb->putHandle(reference(namedUCS_ID, DRW::DwgHardPointer));
         }
         if (version > DRW::AC1018)
-            hb->putHandle(makeRefW(m_liveSectionHandle, DRW::DwgSoftPointer));
+            hb->putHandle(reference(m_liveSectionHandle, DRW::DwgSoftPointer));
 
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;

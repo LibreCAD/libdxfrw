@@ -12,6 +12,8 @@
 ******************************************************************************/
 
 #include "dwgwriter15_preamble.h"
+
+#include <type_traits>
 #line 53
 
 using drw_detail::blockInsertReferenceKey;
@@ -1801,9 +1803,13 @@ bool dwgWriter15::emitTableRecord(std::uint32_t handle, const T& source,
                             object.hasDataStorageBinaryData(), &object.extData,
                             &appIdRefs, &layerRefs, fileCodePageId()))
         return false;
-    if (!object.encodeDwg(m_version, &body, sb, hb))
+    if constexpr (std::is_same_v<T, DRW_UCS> || std::is_same_v<T, DRW_View>
+                  || std::is_same_v<T, DRW_Vport>) {
+        if (!object.encodeDwgForWriter(m_version, &body, sb, hb, true))
+            return false;
+    } else if (!object.encodeDwg(m_version, &body, sb, hb)) {
         return false;
-
+    }
     return finishTableRecord(handle);
 }
 
@@ -1924,22 +1930,7 @@ bool dwgWriter15::emitStyleRecord(std::uint32_t handle, const DRW_Textstyle& ts)
 }
 
 bool dwgWriter15::emitUcsRecord(std::uint32_t handle, const DRW_UCS& ucs) {
-    DRW_UCS object = ucs;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs, layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs))
-        return false;
-    dwgBufferW& body = beginObject(handle);
-    dwgBufferW *sb = nullptr, *hb = nullptr;
-    if (!emitRecordPreamble(body, m_version, DRW::DwgUcsObjectType, handle,
-                            m_objectStrings, m_objectHandles, sb, hb,
-                            object.reactorCount(), object.extensionDictionaryFlag(),
-                            object.hasDataStorageBinaryData(), &object.extData,
-                            &appIdRefs, &layerRefs, fileCodePageId())
-        || !object.encodeDwgForWriter(m_version, &body, sb, hb, true))
-        return false;
-    return finishTableRecord(handle);
+    return emitTableRecord(handle, ucs, DRW::DwgUcsObjectType);
 }
 
 bool dwgWriter15::emitViewRecord(std::uint32_t handle, const DRW_View& view) {
@@ -1947,27 +1938,7 @@ bool dwgWriter15::emitViewRecord(std::uint32_t handle, const DRW_View& view) {
 }
 
 bool dwgWriter15::emitVportRecord(std::uint32_t handle, const DRW_Vport& vp) {
-    const bool synthetic = handle == DRW::DwgActiveVportHandle
-        && !m_haveActiveVport && m_version >= DRW::AC1015;
-    if (!synthetic)
-        return emitTableRecord(handle, vp, DRW::DwgVPortObjectType);
-    DRW_Vport object = vp;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs))
-        return false;
-    dwgBufferW& body = beginObject(handle);
-    dwgBufferW *sb = nullptr, *hb = nullptr;
-    if (!emitRecordPreamble(body, m_version, DRW::DwgVPortObjectType, handle,
-                            m_objectStrings, m_objectHandles, sb, hb,
-                            object.reactorCount(), object.extensionDictionaryFlag(),
-                            object.hasDataStorageBinaryData(), &object.extData,
-                            &appIdRefs, &layerRefs, fileCodePageId())
-        || !object.encodeDwgForWriter(m_version, &body, sb, hb, true))
-        return false;
-    return finishTableRecord(handle);
+    return emitTableRecord(handle, vp, DRW::DwgVPortObjectType);
 }
 
 bool dwgWriter15::emitViewportEntityHeaderRecord(

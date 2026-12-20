@@ -399,9 +399,11 @@
         ],
         "owner": "src/objects/drw_objects_layer.cpp",
         "witnesses": [
-          "tests/dwg_vport_angle_units_tests.cpp"
+          "tests/dwg_view_native_writer.cpp",
+          "tests/dwg_view_native_witness.py",
+          "docs/research/pr106-view-table-witness.md"
         ],
-        "reason": "Generated whole-file VPORT projection across six writer versions; native consumer qualification remains open."
+        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -3894,6 +3896,25 @@
           "docs/research/pr106-view-table-witness.md"
         ],
         "reason": "Four pinned ACadSharp files match LibreDWG for VIEW identity, selected geometry, view flags and render mode. Other fields, graph closure and native output remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_view_native_writer.cpp",
+          "tests/dwg_view_native_witness.py",
+          "docs/research/pr106-view-table-witness.md"
+        ],
+        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
       }
     }
   },
@@ -3915,6 +3936,25 @@
           "docs/research/pr106-view-table-witness.md"
         ],
         "reason": "Four pinned ACadSharp files match LibreDWG for VIEW identity, selected geometry, view flags and render mode. Other fields, graph closure and native output remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_view_native_writer.cpp",
+          "tests/dwg_view_native_witness.py",
+          "docs/research/pr106-view-table-witness.md"
+        ],
+        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
       }
     }
   },
@@ -3936,6 +3976,25 @@
           "docs/research/pr106-view-table-witness.md"
         ],
         "reason": "Four pinned ACadSharp files match LibreDWG for VIEW/VPORT identity, selected geometry, view flags and render mode. VPORT also has generated six-version controls where listed. Other fields, graph closure and native output remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_view_native_writer.cpp",
+          "tests/dwg_view_native_witness.py",
+          "docs/research/pr106-view-table-witness.md"
+        ],
+        "reason": "Named VIEW and VPORT records survive native ODA resave in six versions with source and LibreDWG checks for selected geometry, flags, render mode and identity. Other fields, UCS links and graph closure remain open."
       }
     }
   },
