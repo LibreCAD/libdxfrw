@@ -4,6 +4,68 @@ template<class T> struct LinkedCodec : T {
     using T::encodeDwg;
 };
 
+void testSectionLinks(TestContext& t) {
+    DRW_Header header;
+    const auto check = [&](bool manager) {
+        LinkedCodec<DRW_Section> item;
+        item.m_kind = manager ? DRW_Section::Manager : DRW_Section::Settings;
+        item.handle = manager ? 0xE700u : 0xE800u;
+        item.parentHandle = 0xA601u;
+        item.setDwgCommonObjectState(0, 0, false);
+        if (manager) {
+            item.m_sectionHandles = {0xE800u, 0u};
+        } else {
+            item.m_types.emplace_back();
+            item.m_types.front().m_sourceHandles = {0x1Bu, 0u};
+        }
+        dwgBufferW body, strings, handles;
+        dwgWriter32 writer(nullptr, &header);
+        DRW::DwgObjectFrameReceipt frame;
+        if (!item.encodeDwg(DRW::AC1032, &body, &strings, &handles)
+            || !writer.writeSection(item) || !writer.getLastDwgObjectFrame(frame))
+            return false;
+        const auto& roles = frame.occurrences;
+        const auto& standalone = handles.handleOccurrences();
+        if (roles.size() != (manager ? 5u : 6u) || standalone.size() + 1 != roles.size()
+            || roles[2].token.code != 3u || roles[2].token.reference
+            || roles[3].token.reference != (manager ? 0xE800u : 0x1Bu)
+            || standalone[1].code || standalone[2].code != 5u)
+            return false;
+        for (std::size_t i = 3; i < roles.size(); ++i)
+            if (roles[i].token.code != 4u || (i > 3 && (roles[i].token.reference || standalone[i - 1].code)))
+                return false;
+        return true;
+    };
+    t.expect(check(true), "SECTION_MANAGER file and standalone references");
+    t.expect(check(false), "SECTION_SETTINGS file and standalone references");
+
+    // ODA R2018 resaves of local controls. The absent string bit follows
+    // the last typed field immediately, with no zero length word.
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1032, false);
+    const auto read = [&](DRW_Section::Kind kind, std::vector<std::uint8_t> bytes, std::uint32_t bits) {
+        LinkedCodec<DRW_Section> item;
+        item.m_kind = kind;
+        const auto parse = [&](auto& data, std::uint32_t size, bool valid) {
+            dwgBuffer input(data.data(), data.size(), &codec);
+            return item.parseDwg(DRW::AC1032, &input, size) == valid && input.isGood() == valid
+                && (valid || (!item.handle && item.m_sectionHandles.empty() && item.m_types.empty()));
+        };
+        auto shortTail = bytes;
+        shortTail.pop_back();
+        return parse(bytes, bits, true) && parse(bytes, bits - 1, false)
+            && parse(shortTail, bits - 8, false) && parse(bytes, bits, true)
+            && item.parentHandle == 0xA601u && !item.hasDwgRawData()
+            && (kind == DRW_Section::Manager
+                ? item.handle == 0xE700u && !item.m_isLive && item.m_sectionHandles == std::vector<std::uint32_t>{0xE800u}
+                : item.handle == 0xE800u && item.m_currentType == 1 && item.m_types.empty());
+    };
+    t.expect(read(DRW_Section::Manager, {0x8a,0x41,0x40,0xb9,0xc0,0x2a,0x20,0x24,0x2a,0x60,0x14,0x2e,0x80,0}, 52),
+             "SECTION_MANAGER native no-string boundary and retry");
+    t.expect(read(DRW_Section::Settings, {0x8a,0x81,0x40,0xba,0,0x2a,0x40,0x62,0x15,0x30,0x08}, 27),
+             "SECTION_SETTINGS native no-string boundary and retry");
+}
+
 void testDeviceAndVxLinks(TestContext& t) {
     DRW_Header header;
     for (const bool missing : {false, true}) {
@@ -1717,6 +1779,7 @@ int main(int argc, char** argv) {
     testMeshDwgCreaseCountGuard(context);
     testScaleDwgPositiveUnitDomain(context);
     testSunStudyRoles(context);
+    testSectionLinks(context);
     testDeviceAndVxLinks(context);
     testPathAndIndexLinks(context);
     testGroupVectors(context);

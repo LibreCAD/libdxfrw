@@ -628,24 +628,16 @@ bool DRW_Section::parseDwg(DRW::Version version, dwgBuffer *buf,
     if (!DRW_TableEntry::parseDwg(version, buf, &stringBuffer, bs))
         return fail();
 
-    std::uint32_t bodyEnd = objSize;
-    std::uint32_t stringEnd = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringEndBit = 0;
-        if (!stringBuffer.getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(&stringBuffer) != stringStartBit)
-            return fail();
-        bodyEnd = static_cast<std::uint32_t>(stringStartBit);
-        stringEnd = static_cast<std::uint32_t>(stringEndBit);
-        if (!vxObjectBodyDataEnd(version, &stringBuffer, objSize, bodyEnd))
-            return fail();
-    }
+    std::uint32_t bodyEnd = 0, stringEnd = 0;
+    if (!resolveR2007StreamBounds(version, stringBuffer, objSize, bodyEnd, stringEnd))
+        return fail();
+    // ODA §20.1 only requires the final presence bit for an absent
+    // string stream. Keep the historical padded form and raw tail, but
+    // require an exact typed body for the compact native form.
+    const bool nativeNoStrings = version >= DRW::AC1024 && objSize && bodyEnd == objSize
+        && !vxObjectBodyDataEnd(version, &stringBuffer, objSize, bodyEnd);
+    if (nativeNoStrings)
+        bodyEnd = objSize - 1;
 
     const auto bodyWithinBounds = [&]() {
         return version <= DRW::AC1018 || objSize == 0
@@ -660,6 +652,7 @@ bool DRW_Section::parseDwg(DRW::Version version, dwgBuffer *buf,
             || !readBitShortWithinBody(buf, version, bodyEnd,
                                        parsedSectionCount)
             || !buf->isGood() || !stringBuffer.isGood() || !bodyWithinBounds()
+            || (nativeNoStrings && currentObjectDwgBit(buf) != bodyEnd)
             || parsedSectionCount < 0
             || parsedSectionCount > kMaxSectionCount)
             return fail();
@@ -766,6 +759,7 @@ bool DRW_Section::parseDwg(DRW::Version version, dwgBuffer *buf,
 
     if (!readBodyLong(parsedCurrentType)
         || !readBodyLong(parsedTypeCount)
+        || (nativeNoStrings && (parsedTypeCount || currentObjectDwgBit(buf) != bodyEnd))
         || parsedTypeCount < 0
         || parsedTypeCount > kMaxSectionTypeCount
         || !countFitsObjectBody(buf, version, bodyEnd, parsedTypeCount, 10))
@@ -903,74 +897,17 @@ bool DRW_Section::parseDwg(DRW::Version version, dwgBuffer *buf,
     }
 }
 
-bool DRW_Section::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                            dwgBufferW *strBuf, dwgBufferW *handleBuf) const {
-    if (buf == nullptr || version < DRW::AC1021)
-        return false;
-    if (m_rawDataValid && m_rawDataVersion != DRW::UNKNOWNV
-        && version != m_rawDataVersion)
-        return false;
-    if (reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
-        return false;
+bool DRW_Section::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                            dwgBufferW* strBuf, dwgBufferW* handleBuf) const {
+    return drw_detail::encodeSection(*this, version, buf, strBuf, handleBuf, false);
+}
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest = strBuf != nullptr ? strBuf
-                                                           : callerBody;
-    dwgBufferW *const callerHandleDest = handleBuf != nullptr ? handleBuf
-                                                               : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    try {
-    dwgBufferW stagedBody = *callerBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
-    if (separateStrings)
-        stagedStrings = *callerStringDest;
-    if (separateHandles)
-        stagedHandles = *callerHandleDest;
-    buf = &stagedBody;
-    strBuf = separateStrings ? &stagedStrings : buf;
-    handleBuf = separateHandles ? &stagedHandles
-        : callerHandleDest == callerStringDest && separateStrings
-            ? &stagedStrings : buf;
-    dwgBufferW *sb = strBuf != nullptr ? strBuf : buf;
-    dwgBufferW *hb = handleBuf != nullptr ? handleBuf : buf;
-    const auto publish = [&]() {
-        callerBody->swap(stagedBody);
-        if (separateStrings)
-            callerStringDest->swap(stagedStrings);
-        if (separateHandles)
-            callerHandleDest->swap(stagedHandles);
-    };
-    const std::int32_t reactorCount = static_cast<std::int32_t>(
-        reactorHandles.size());
-    if (m_kind == Manager) {
-        if (m_sectionHandles.size()
-                > static_cast<std::size_t>(kMaxSectionCount)
-            || m_sectionHandles.size()
-                > static_cast<std::size_t>(std::numeric_limits<std::uint16_t>::max()))
-            return false;
-        buf->putBit(m_isLive ? 1 : 0);
-        buf->putBitShort(static_cast<std::uint16_t>(m_sectionHandles.size()));
-        if (m_rawDataValid
-            && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
-            return false;
-        putCommonObjectHandlePrefix(hb, static_cast<std::uint32_t>(parentHandle),
-                                    reactorCount, xDictFlag, &reactorHandles,
-                                    xDictHandle);
-        for (std::uint32_t handle : m_sectionHandles)
-            hb->putHandle(makeRefW(handle, DRW::DwgHardPointer));
-        if (!buf->isGood() || !sb->isGood() || !hb->isGood())
-            return false;
-        publish();
-        return true;
-    }
-
-    if (m_types.size() > static_cast<std::size_t>(kMaxSectionTypeCount))
+namespace {
+bool putSectionSettings(const DRW_Section& section, DRW::Version version,
+                        dwgBufferW* buf, dwgBufferW* sb) {
+    if (section.m_types.size() > static_cast<std::size_t>(DRW_Section::kMaxSectionTypeCount))
         return false;
-    const auto prepareGeometryColor = [version, strBuf, buf](
+    const auto prepareGeometryColor = [version, sb, buf](
             const DRW_SectionGeometrySettings& geometry,
             std::uint8_t& method, std::uint16_t& index,
             std::uint8_t& flags) {
@@ -1002,7 +939,7 @@ bool DRW_Section::encodeDwg(DRW::Version version, dwgBufferW *buf,
             || geometry.m_colorBookName.size()
                 > kMaxCadValueBytes - geometry.m_colorName.size()
             || (version > DRW::AC1018 && flags != 0u
-                && (strBuf == nullptr || strBuf == buf))
+                && sb == buf)
             || (version < DRW::AC1018
                 && (flags != 0u || hasRgb
                     || !geometry.m_colorName.empty()
@@ -1012,24 +949,24 @@ bool DRW_Section::encodeDwg(DRW::Version version, dwgBufferW *buf,
             ? geometry.m_colorMethod : canonicalMethod;
         return true;
     };
-    for (const DRW_SectionTypeSettings& type : m_types) {
+    for (const DRW_SectionTypeSettings& type : section.m_types) {
         if (type.m_sourceHandles.size()
-                > static_cast<std::size_t>(kMaxSectionSourceCount)
+                > static_cast<std::size_t>(DRW_Section::kMaxSectionSourceCount)
             || type.m_geometry.size()
-                > static_cast<std::size_t>(kMaxSectionGeometryCount))
+                > static_cast<std::size_t>(DRW_Section::kMaxSectionGeometryCount))
             return false;
         for (const DRW_SectionGeometrySettings& geometry : type.m_geometry) {
             std::uint8_t method = 0u, flags = 0u;
             std::uint16_t index = 0u;
             if (geometry.m_numGeometries < 0
-                || geometry.m_numGeometries > kMaxSectionGeometryEntryCount
+                || geometry.m_numGeometries > DRW_Section::kMaxSectionGeometryEntryCount
                 || !prepareGeometryColor(geometry, method, index, flags))
                 return false;
         }
     }
-    buf->putBitLong(m_currentType);
-    buf->putBitLong(static_cast<std::int32_t>(m_types.size()));
-    for (const DRW_SectionTypeSettings& type : m_types) {
+    buf->putBitLong(section.m_currentType);
+    buf->putBitLong(static_cast<std::int32_t>(section.m_types.size()));
+    for (const DRW_SectionTypeSettings& type : section.m_types) {
         buf->putBitLong(type.m_type);
         buf->putBitLong(type.m_generation);
         buf->putBitLong(static_cast<std::int32_t>(type.m_sourceHandles.size()));
@@ -1067,26 +1004,58 @@ bool DRW_Section::encodeDwg(DRW::Version version, dwgBufferW *buf,
             buf->putBitDouble(geometry.m_hatchScale);
         }
     }
+    return buf->isGood() && sb->isGood();
+}
+} // namespace
 
-    if (m_rawDataValid
-        && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
+bool drw_detail::encodeSection(const DRW_Section& section, DRW::Version version,
+                               dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                               bool file) {
+    if (!body || version < DRW::AC1021 || section.extensionDictionaryFlag() > 1
+        || section.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || (section.hasDwgRawData() && section.dwgRawDataVersion() != DRW::UNKNOWNV
+            && version != section.dwgRawDataVersion()))
         return false;
+    try {
+        DwgOutputStreams streams(version, body, strings, handles);
+        auto* data = streams.body();
+        auto* tail = streams.handles();
+        const bool manager = section.m_kind == DRW_Section::Manager;
+        if (manager) {
+            const auto count = section.m_sectionHandles.size();
+            if (count > DRW_Section::kMaxSectionCount || count > std::numeric_limits<std::uint16_t>::max())
+                return false;
+            data->putBit(section.m_isLive);
+            data->putBitShort(static_cast<std::uint16_t>(count));
+        } else if (!putSectionSettings(section, version, data, streams.strings())) {
+            return false;
+        }
+        if (section.hasDwgRawData()
+            && !appendRawBits(section.dwgRawData(), section.dwgRawDataBitSize(), data))
+            return false;
 
-    // The DWG specification places destination/source references after the
-    // common object handle prefix, in type order.
-    putCommonObjectHandlePrefix(hb, static_cast<std::uint32_t>(parentHandle),
-                                reactorCount, xDictFlag, &reactorHandles,
-                                xDictHandle);
-    for (const DRW_SectionTypeSettings& type : m_types) {
-        for (std::uint32_t handle : type.m_sourceHandles)
-            hb->putHandle(makeRefW(handle, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(
-            type.m_destinationBlockHandle, DRW::DwgSoftPointer));
-    }
-    if (!buf->isGood() || !sb->isGood() || !hb->isGood())
-        return false;
-    publish();
-    return true;
+        putCommonObjectHandlePrefix(tail, section.parentHandle,
+            static_cast<std::int32_t>(section.reactorHandles.size()), section.extensionDictionaryFlag(),
+            &section.reactorHandles, section.xDictHandle, DRW::DwgSoftPointer, false, file);
+        // Native SECTION_MANAGER members and SECTION_SETTINGS sources both
+        // use soft pointers (DXF 330). Standalone encodings predate this.
+        const ObjectReferences ref{file};
+        const auto putSources = [&](const auto& sources) {
+            for (const auto h : sources)
+                tail->putHandle(ref(h, file ? DRW::DwgSoftPointer : DRW::DwgHardPointer));
+        };
+        if (manager) {
+            putSources(section.m_sectionHandles);
+        } else {
+            for (const auto& type : section.m_types) {
+                putSources(type.m_sourceHandles);
+                tail->putHandle(ref(type.m_destinationBlockHandle, DRW::DwgSoftPointer));
+            }
+        }
+        if (!data->isGood() || !streams.strings()->isGood() || !tail->isGood())
+            return false;
+        streams.commit();
+        return true;
     } catch (...) {
         return false;
     }

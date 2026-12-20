@@ -335,6 +335,8 @@ struct ObjectReferences {
 
 // File writers can opt into typed nulls. Standalone codecs retain the
 // original null spelling.
+bool encodeSection(const DRW_Section& section, DRW::Version version, dwgBufferW* body,
+                   dwgBufferW* strings, dwgBufferW* handles, bool file);
 bool encodePlotSettings(const DRW_PlotSettings& plot, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles);
 bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* body,
