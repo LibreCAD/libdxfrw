@@ -32,20 +32,45 @@ bool canWriteDxfEvaluationGraph(
         && graph.m_nodes.size() <= DRW_EvaluationGraph::kMaxEntries
         && graph.m_edges.size() <= DRW_EvaluationGraph::kMaxEntries;
 }
+
+constexpr std::size_t kMaxAssociativeItems = 100000u;
+using ConstraintNode = DRW_AssociativeConstraintNode;
+using ConstraintKind = ConstraintNode::DataKind;
+
+bool finiteConstraintPoint(const DRW_Coord& point) {
+    return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
 }
 
-bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
-    constexpr std::size_t kMaxAssociativeItems = 100000u;
-    const auto finitePoint = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    const auto finiteValues = [](std::initializer_list<double> values) {
-        return std::all_of(values.begin(), values.end(),
-                           [](double value) {
-                               return std::isfinite(value);
-                           });
-    };
+// The AC1024 version-0 projection has an exact set of fields per kind.
+// A point is optional only for an implicit point linked to geometry.
+bool validConstraintFields(const ConstraintNode& node) {
+    const auto kind = node.m_dataKind;
+    const bool rigid = kind == ConstraintKind::RigidSet;
+    const bool line = kind == ConstraintKind::Line || kind == ConstraintKind::BoundedLine;
+    const bool implicit = kind == ConstraintKind::ImplicitPoint;
+    const bool geometry = rigid || line || implicit
+        || kind == ConstraintKind::Circle || kind == ConstraintKind::Arc;
+    const bool measured = kind == ConstraintKind::RadiusDiameter || kind == ConstraintKind::Distance;
+    const bool datum = kind == ConstraintKind::Horizontal || kind == ConstraintKind::Vertical;
+    const bool distance = kind == ConstraintKind::Distance && node.m_directionType != 0u;
+    if (node.m_hasGeometryDependency != geometry
+        || node.m_hasValueDependencyHandle != measured
+        || node.m_hasDimensionDependencyHandle != measured
+        || node.m_hasDatumLineIndex != datum || (!implicit && node.m_hasPoint != line)
+        || node.m_hasDistance != distance || node.m_hasActiveFlag || node.m_hasReserved
+        || node.m_hasRigidSetReservedFlag != rigid || node.m_hasRigidSetTransform != rigid)
+        return false;
+    if (geometry && node.m_geometryDependencyCode != DRW::DwgSoftPointer)
+        return false;
+    if (measured && (node.m_valueDependencyCode != DRW::DwgHardPointer
+                     || node.m_dimensionDependencyCode != DRW::DwgHardPointer
+                     || !node.m_valueDependencyHandle || !node.m_dimensionDependencyHandle))
+        return false;
+    return (!node.m_hasPoint || finiteConstraintPoint(node.m_point))
+        && (!distance || finiteConstraintPoint(node.m_distance));
+}
+
+bool validConstraintNode(const ConstraintNode& node) {
     static constexpr std::array<const char*, 17> kGeometricalClasses{{
         "AcCenterPointConstraint", "AcColinearConstraint",
         "AcConcentricConstraint", "AcEqualCurvatureConstraint",
@@ -55,49 +80,96 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
         "AcNormalConstraint", "AcPerpendicularConstraint",
         "AcPointCoincidenceConstraint", "AcPointCurveConstraint",
         "AcSymmetricConstraint", "AcTangentConstraint"}};
+    if (node.m_nodeId < 0 || !node.m_classDataParsed
+        || node.m_connections.size() > kMaxAssociativeItems || !validConstraintFields(node))
+        return false;
+    const auto matches = [&](const char* name) { return dxfKeywordEquals(node.m_className, name); };
+    const auto endpointsFinite = [&]() {
+        return finiteConstraintPoint(node.m_startPoint) && finiteConstraintPoint(node.m_endPoint);
+    };
+    switch (node.m_dataKind) {
+    case ConstraintKind::Geometrical:
+        return std::any_of(kGeometricalClasses.begin(), kGeometricalClasses.end(), matches);
+    case ConstraintKind::Horizontal:
+        return matches("AcHorizontalConstraint");
+    case ConstraintKind::Vertical:
+        return matches("AcVerticalConstraint");
+    case ConstraintKind::RadiusDiameter:
+        return matches("AcRadiusDiameterConstraint") && node.m_radiusDiameterMode <= 3u;
+    case ConstraintKind::Line:
+        return matches("AcConstrainedDatumLine") && !node.m_geometryDependencyHandle
+            && !node.m_isRay && finiteConstraintPoint(node.m_direction)
+            && (node.m_direction.x != 0.0 || node.m_direction.y != 0.0 || node.m_direction.z != 0.0);
+    case ConstraintKind::ImplicitPoint:
+        return matches("AcConstrainedImplicitPoint")
+            && node.m_geometryDependencyHandle <= std::numeric_limits<std::uint32_t>::max()
+            && (node.m_geometryDependencyHandle || !node.m_hasPoint);
+    case ConstraintKind::BoundedLine:
+        return matches("AcConstrainedBoundedLine") && node.m_geometryDependencyHandle
+            && finiteConstraintPoint(node.m_direction) && endpointsFinite();
+    case ConstraintKind::Circle:
+    case ConstraintKind::Arc: {
+        const bool arc = node.m_dataKind == ConstraintKind::Arc;
+        return matches(arc ? "AcConstrainedArc" : "AcConstrainedCircle")
+            && node.m_geometryDependencyHandle && finiteConstraintPoint(node.m_center)
+            && finiteConstraintPoint(node.m_normal) && finiteConstraintPoint(node.m_direction)
+            && std::isfinite(node.m_radius) && std::isfinite(node.m_startParameter)
+            && std::isfinite(node.m_endParameter) && node.m_reserved == 0.0
+            && (!arc || endpointsFinite());
+    }
+    case ConstraintKind::Distance:
+        return matches("AcDistanceConstraint");
+    case ConstraintKind::RigidSet:
+        return matches("AcConstrainedRigidSet") && !node.m_geometryDependencyHandle
+            && std::all_of(node.m_rigidSetTransform.begin(), node.m_rigidSetTransform.end(),
+                           [](double value) { return std::isfinite(value); })
+            && node.m_rigidSetGeometryIds.size() <= kMaxAssociativeItems;
+    case ConstraintKind::Unsupported:
+        return false;
+    }
+    return false;
+}
 
-    if (!preflightTableEntry(ent) || ent == nullptr || writer == nullptr
-        || version != DRW::AC1024
-        || !dxfKeywordEquals(ent->m_recordName,
-                             "ACDBASSOC2DCONSTRAINTGROUP")
-        || !ent->m_constraintGroupBodyParsed
-        || ent->m_constraintGroupVersion != 0
-        || !ent->m_constraintActionsParsed
-        || !ent->m_constraintNextNodeIdRead
-        || !ent->m_constraintNodesParsed
-        || ent->m_constraintActionCount < 0
-        || ent->m_constraintNodeCount < 0
-        || ent->m_constraintActionCount
-            != static_cast<std::int32_t>(ent->m_constraintActions.size())
-        || ent->m_constraintNodeCount
-            != static_cast<std::int32_t>(ent->m_constraintNodes.size())
-        || ent->m_constraintActions.size() > kMaxAssociativeItems
-        || ent->m_constraintNodes.size() > kMaxAssociativeItems
-        || ent->reactorHandles.size() > kMaxAssociativeItems
-        || ent->m_classVersion != 1u
-        || ent->m_actionBodyHandle != 0u
-        || ent->m_maxDependencyIndex < 0
-        || static_cast<std::size_t>(ent->m_maxDependencyIndex)
+bool validConstraintGroup(const DRW_AssociativeObject& group) {
+    if (!dxfKeywordEquals(group.m_recordName, "ACDBASSOC2DCONSTRAINTGROUP")
+        || !group.m_constraintGroupBodyParsed
+        || group.m_constraintGroupVersion != 0
+        || !group.m_constraintActionsParsed
+        || !group.m_constraintNextNodeIdRead
+        || !group.m_constraintNodesParsed
+        || group.m_constraintActionCount < 0
+        || group.m_constraintNodeCount < 0
+        || group.m_constraintActionCount
+            != static_cast<std::int32_t>(group.m_constraintActions.size())
+        || group.m_constraintNodeCount
+            != static_cast<std::int32_t>(group.m_constraintNodes.size())
+        || group.m_constraintActions.size() > kMaxAssociativeItems
+        || group.m_constraintNodes.size() > kMaxAssociativeItems
+        || group.reactorHandles.size() > kMaxAssociativeItems
+        || group.m_classVersion != 1u
+        || group.m_actionBodyHandle != 0u
+        || group.m_maxDependencyIndex < 0
+        || static_cast<std::size_t>(group.m_maxDependencyIndex)
             > kMaxAssociativeItems
-        || !ent->m_dependencies.empty() || !ent->m_ownedParams.empty()
-        || !ent->m_ownedActions.empty() || ent->m_valueParamCount != 0u
-        || ent->m_valueParamsParsed || ent->m_actionParamPrefixParsed
-        || ent->m_singleDependencyActionParamParsed
-        || ent->m_compoundActionParamParsed || !ent->appData.empty()
-        || ent->xDictHandle != 0u || ent->m_prefixStatuses.size() != 2u
-        || !finitePoint(ent->m_constraintWorkplane[0])
-        || !finitePoint(ent->m_constraintWorkplane[1])
-        || !finitePoint(ent->m_constraintWorkplane[2])
-        || ent->m_constraintNextNodeId < 0
-        || ent->m_owningNetworkHandle == 0u
-        || ent->handle == 0u || ent->handle == DRW::NoHandle
-        || static_cast<std::uint32_t>(ent->parentHandle) == DRW::NoHandle)
-        return failDxfWrite();
+        || !group.m_dependencies.empty() || !group.m_ownedParams.empty()
+        || !group.m_ownedActions.empty() || group.m_valueParamCount != 0u
+        || group.m_valueParamsParsed || group.m_actionParamPrefixParsed
+        || group.m_singleDependencyActionParamParsed
+        || group.m_compoundActionParamParsed || !group.appData.empty()
+        || group.xDictHandle != 0u || group.m_prefixStatuses.size() != 2u
+        || !finiteConstraintPoint(group.m_constraintWorkplane[0])
+        || !finiteConstraintPoint(group.m_constraintWorkplane[1])
+        || !finiteConstraintPoint(group.m_constraintWorkplane[2])
+        || group.m_constraintNextNodeId < 0
+        || group.m_owningNetworkHandle == 0u
+        || group.handle == 0u || group.handle == DRW::NoHandle
+        || static_cast<std::uint32_t>(group.parentHandle) == DRW::NoHandle)
+        return false;
 
     const DRW_AssociativePrefixStatus& actionStatus =
-        ent->m_prefixStatuses[0];
+        group.m_prefixStatuses[0];
     const DRW_AssociativePrefixStatus& groupStatus =
-        ent->m_prefixStatuses[1];
+        group.m_prefixStatuses[1];
     if (actionStatus.m_kind
             != DRW_AssociativePrefixStatus::Kind::AcDbAssocAction
         || actionStatus.m_status
@@ -111,200 +183,112 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
         || groupStatus.m_status
             != DRW_AssociativePrefixStatus::ParseStatus::Complete
         || groupStatus.m_classVersion != 1u
-        || groupStatus.m_decodedValueCount != ent->m_constraintNodes.size()
-        || groupStatus.m_decodedCountValue != ent->m_constraintNodeCount)
-        return failDxfWrite();
-
-    std::size_t expectedHandleCount = ent->m_constraintActions.size()
-        + (ent->m_constraintGroupReference != 0u ? 1u : 0u);
-    for (const DRW_AssociativeConstraintNode& node :
-         ent->m_constraintNodes) {
-        const auto hasOnlyProfileFlags = [&](bool geometry, bool value,
-                                             bool dimension, bool datumLine,
-                                             bool point, bool distance,
-                                             bool reserved, bool rigidFlag,
-                                             bool rigidTransform) {
-            return node.m_hasGeometryDependency == geometry
-                && node.m_hasValueDependencyHandle == value
-                && node.m_hasDimensionDependencyHandle == dimension
-                && node.m_hasDatumLineIndex == datumLine
-                && node.m_hasPoint == point
-                && node.m_hasDistance == distance
-                && node.m_hasReserved == reserved
-                && node.m_hasRigidSetReservedFlag == rigidFlag
-                && node.m_hasRigidSetTransform == rigidTransform;
-        };
-        if (node.m_nodeId < 0 || !node.m_classDataParsed
-            || node.m_connections.size() > kMaxAssociativeItems
-            || node.m_hasActiveFlag)
-            return failDxfWrite();
-        switch (node.m_dataKind) {
-        case DRW_AssociativeConstraintNode::DataKind::Geometrical:
-            if (std::none_of(kGeometricalClasses.begin(),
-                             kGeometricalClasses.end(),
-                    [&node](const char* name) {
-                        return dxfKeywordEquals(node.m_className, name);
-                    }) || node.m_hasGeometryDependency
-                || node.m_hasValueDependencyHandle
-                || node.m_hasDimensionDependencyHandle
-                || !hasOnlyProfileFlags(false, false, false, false, false,
-                                        false, false, false, false))
-                return failDxfWrite();
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Horizontal:
-        case DRW_AssociativeConstraintNode::DataKind::Vertical:
-            if (!dxfKeywordEquals(node.m_className,
-                    node.m_dataKind
-                            == DRW_AssociativeConstraintNode::DataKind::Horizontal
-                        ? "AcHorizontalConstraint"
-                        : "AcVerticalConstraint")
-                || !node.m_hasDatumLineIndex
-                || node.m_hasGeometryDependency
-                || node.m_hasValueDependencyHandle
-                || node.m_hasDimensionDependencyHandle
-                || !hasOnlyProfileFlags(false, false, false, true, false,
-                                        false, false, false, false))
-                return failDxfWrite();
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::RadiusDiameter:
-            if (!dxfKeywordEquals(node.m_className,
-                                  "AcRadiusDiameterConstraint")
-                || !node.m_hasValueDependencyHandle
-                || !node.m_hasDimensionDependencyHandle
-                || node.m_valueDependencyCode != DRW::DwgHardPointer
-                || node.m_dimensionDependencyCode != DRW::DwgHardPointer
-                || node.m_valueDependencyHandle == 0u
-                || node.m_dimensionDependencyHandle == 0u
-                || node.m_radiusDiameterMode > 3u
-                || node.m_hasGeometryDependency
-                || node.m_hasDatumLineIndex
-                || !hasOnlyProfileFlags(false, true, true, false, false,
-                                        false, false, false, false))
-                return failDxfWrite();
-            expectedHandleCount += 2u;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Line:
-            if (!dxfKeywordEquals(node.m_className,
-                                  "AcConstrainedDatumLine")
-                || !node.m_hasGeometryDependency
-                || node.m_geometryDependencyCode != DRW::DwgSoftPointer
-                || node.m_geometryDependencyHandle != 0u
-                || !node.m_hasPoint || !finitePoint(node.m_point)
-                || !finitePoint(node.m_direction)
-                || node.m_isRay
-                || (node.m_direction.x == 0.0
-                    && node.m_direction.y == 0.0
-                    && node.m_direction.z == 0.0)
-                || node.m_hasValueDependencyHandle
-                || node.m_hasDimensionDependencyHandle
-                || !hasOnlyProfileFlags(true, false, false, false, true,
-                                        false, false, false, false))
-                return failDxfWrite();
-            ++expectedHandleCount;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::ImplicitPoint:
-            if (!dxfKeywordEquals(node.m_className,
-                                  "AcConstrainedImplicitPoint")
-                || !node.m_hasGeometryDependency
-                || node.m_geometryDependencyCode != DRW::DwgSoftPointer
-                || node.m_geometryDependencyHandle
-                    > std::numeric_limits<std::uint32_t>::max()
-                || (node.m_geometryDependencyHandle == 0u
-                    && node.m_hasPoint)
-                || (node.m_hasPoint && !finitePoint(node.m_point))
-                || !hasOnlyProfileFlags(true, false, false, false,
-                                        node.m_hasPoint, false, false, false,
-                                        false))
-                return failDxfWrite();
-            ++expectedHandleCount;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::BoundedLine:
-            if (!dxfKeywordEquals(node.m_className,
-                                  "AcConstrainedBoundedLine")
-                || !node.m_hasGeometryDependency
-                || node.m_geometryDependencyCode != DRW::DwgSoftPointer
-                || node.m_geometryDependencyHandle == 0u
-                || !node.m_hasPoint || !finitePoint(node.m_point)
-                || !finitePoint(node.m_direction)
-                || !finitePoint(node.m_startPoint)
-                || !finitePoint(node.m_endPoint)
-                || !hasOnlyProfileFlags(true, false, false, false, true,
-                                        false, false, false, false))
-                return failDxfWrite();
-            ++expectedHandleCount;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Circle:
-        case DRW_AssociativeConstraintNode::DataKind::Arc:
-            if (!dxfKeywordEquals(node.m_className,
-                    node.m_dataKind
-                            == DRW_AssociativeConstraintNode::DataKind::Circle
-                        ? "AcConstrainedCircle" : "AcConstrainedArc")
-                || !node.m_hasGeometryDependency
-                || node.m_geometryDependencyCode != DRW::DwgSoftPointer
-                || node.m_geometryDependencyHandle == 0u
-                || !finitePoint(node.m_center) || !finitePoint(node.m_normal)
-                || !finitePoint(node.m_direction)
-                || !finiteValues({node.m_radius, node.m_startParameter,
-                                  node.m_endParameter})
-                || node.m_hasReserved || node.m_reserved != 0.0
-                || (node.m_dataKind
-                        == DRW_AssociativeConstraintNode::DataKind::Arc
-                    && (!finitePoint(node.m_startPoint)
-                        || !finitePoint(node.m_endPoint)))
-                || !hasOnlyProfileFlags(true, false, false, false, false,
-                                        false, false, false, false))
-                return failDxfWrite();
-            ++expectedHandleCount;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Distance:
-            if (!dxfKeywordEquals(node.m_className,
-                                  "AcDistanceConstraint")
-                || !node.m_hasValueDependencyHandle
-                || !node.m_hasDimensionDependencyHandle
-                || node.m_valueDependencyCode != DRW::DwgHardPointer
-                || node.m_dimensionDependencyCode != DRW::DwgHardPointer
-                || node.m_valueDependencyHandle == 0u
-                || node.m_dimensionDependencyHandle == 0u
-                || node.m_hasDistance != (node.m_directionType != 0u)
-                || (node.m_hasDistance && !finitePoint(node.m_distance))
-                || !hasOnlyProfileFlags(false, true, true, false, false,
-                                        node.m_hasDistance, false, false,
-                                        false))
-                return failDxfWrite();
-            expectedHandleCount += 2u;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::RigidSet:
-            if (!dxfKeywordEquals(node.m_className,
-                                  "AcConstrainedRigidSet")
-                || !node.m_hasGeometryDependency
-                || node.m_geometryDependencyCode != DRW::DwgSoftPointer
-                || node.m_geometryDependencyHandle != 0u
-                || !node.m_hasRigidSetReservedFlag
-                || !node.m_hasRigidSetTransform
-                || !std::all_of(node.m_rigidSetTransform.begin(),
-                                node.m_rigidSetTransform.end(),
-                                [](double value) {
-                                    return std::isfinite(value);
-                                })
-                || node.m_rigidSetGeometryIds.size() > kMaxAssociativeItems
-                || !hasOnlyProfileFlags(true, false, false, false, false,
-                                        false, false, true, true))
-                return failDxfWrite();
-            ++expectedHandleCount;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Unsupported:
-        default:
-            return failDxfWrite();
-        }
+        || groupStatus.m_decodedValueCount != group.m_constraintNodes.size()
+        || groupStatus.m_decodedCountValue != group.m_constraintNodeCount)
+        return false;
+    std::size_t expectedHandles = group.m_constraintActions.size()
+        + (group.m_constraintGroupReference != 0u ? 1u : 0u);
+    for (const auto& node : group.m_constraintNodes) {
+        if (!validConstraintNode(node))
+            return false;
+        expectedHandles += node.m_hasGeometryDependency + node.m_hasValueDependencyHandle
+            + node.m_hasDimensionDependencyHandle;
     }
-    if (groupStatus.m_decodedHandleCount != expectedHandleCount)
+    return groupStatus.m_decodedHandleCount == expectedHandles;
+}
+
+struct ConstraintRefs {
+    std::uint32_t geometry = 0u;
+    std::uint32_t value = 0u;
+    std::uint32_t dimension = 0u;
+};
+
+bool writeConstraintPoint(dxfWriter& writer, int code, const DRW_Coord& point) {
+    return writer.writeDouble(code, point.x) && writer.writeDouble(code + 10, point.y)
+        && writer.writeDouble(code + 20, point.z);
+}
+
+bool writeConstraintIds(dxfWriter& writer, const std::vector<std::int32_t>& ids) {
+    if (!writer.writeInt32(90, static_cast<int>(ids.size())))
+        return false;
+    for (const auto id : ids) {
+        if (!writer.writeInt32(90, id))
+            return false;
+    }
+    return true;
+}
+
+template<class Hex>
+bool writeConstraintNode(dxfWriter& writer, const ConstraintNode& node, const ConstraintRefs& refs,
+                         std::uint32_t handle, const Hex& hex) {
+    if (!writer.writeString(1, node.m_className) || !writer.writeString(330, hex(handle))
+        || !writer.writeInt32(90, node.m_nodeId) || !writeConstraintIds(writer, node.m_connections))
+        return false;
+    const auto owner = [&]() {
+        return writer.writeInt32(90, node.m_ownerId) && writer.writeBool(290, node.m_isImplied)
+            && writer.writeBool(290, false);
+    };
+    const auto measurement = [&]() {
+        return owner() && writer.writeString(340, hex(refs.value))
+            && writer.writeString(340, hex(refs.dimension));
+    };
+    const auto geometry = [&]() {
+        return writer.writeString(330, hex(refs.geometry)) && writer.writeInt32(90, node.m_geometryNodeId);
+    };
+    const auto point = [&](const DRW_Coord& p) { return writeConstraintPoint(writer, 10, p); };
+    const auto endpoints = [&]() {
+        return point(node.m_startPoint) && writeConstraintPoint(writer, 11, node.m_endPoint);
+    };
+    switch (node.m_dataKind) {
+    case ConstraintKind::Geometrical:
+        return owner();
+    case ConstraintKind::Horizontal:
+    case ConstraintKind::Vertical:
+        return owner() && writer.writeInt32(90, node.m_datumLineIndex);
+    case ConstraintKind::RadiusDiameter:
+        return measurement() && writer.writeInt16(280, node.m_radiusDiameterMode);
+    case ConstraintKind::Distance:
+        return measurement() && writer.writeInt16(280, node.m_directionType)
+            && (!node.m_hasDistance || point(node.m_distance));
+    case ConstraintKind::Line:
+        return geometry() && point(node.m_point) && point(node.m_direction);
+    case ConstraintKind::ImplicitPoint:
+        return geometry() && (!node.m_hasPoint || point(node.m_point))
+            && writer.writeInt16(280, node.m_pointType) && writer.writeInt32(90, node.m_pointIndex)
+            && writer.writeInt32(90, node.m_curveNodeId);
+    case ConstraintKind::BoundedLine:
+        return geometry() && point(node.m_point) && point(node.m_direction)
+            && writer.writeBool(290, node.m_isRay) && endpoints();
+    case ConstraintKind::Circle:
+    case ConstraintKind::Arc:
+        return geometry() && point(node.m_center) && point(node.m_normal) && point(node.m_direction)
+            && writer.writeDouble(40, node.m_radius) && writer.writeDouble(40, node.m_startParameter)
+            && writer.writeDouble(40, node.m_endParameter)
+            && (node.m_dataKind != ConstraintKind::Arc || endpoints());
+    case ConstraintKind::RigidSet:
+        if (!geometry() || !writer.writeBool(290, node.m_rigidSetReservedFlag))
+            return false;
+        for (double value : node.m_rigidSetTransform) {
+            if (!writer.writeDouble(40, value))
+                return false;
+        }
+        return writeConstraintIds(writer, node.m_rigidSetGeometryIds);
+    case ConstraintKind::Unsupported:
+        return false;
+    }
+    return false;
+}
+
+} // namespace
+
+bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
+    if (!preflightTableEntry(ent) || !ent || !writer || version != DRW::AC1024
+        || !validConstraintGroup(*ent))
         return failDxfWrite();
 
     const std::uint32_t sourceHandle = ent->handle;
     const std::uint32_t sourceOwner =
         static_cast<std::uint32_t>(ent->parentHandle);
-    if (sourceOwner == DRW::NoHandle)
-        return failDxfWrite();
 
     RecordStateScope state(*this, ent);
     DxfWriterRecordScope record(*writer);
@@ -339,32 +323,26 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
                                emittedGroupReference))
             return failDxfWrite();
 
-        std::vector<std::uint32_t> emittedReactors;
-        emittedReactors.reserve(ent->reactorHandles.size());
-        for (const std::uint32_t source : ent->reactorHandles) {
-            std::uint32_t emitted = 0u;
-            if (!remapReference(source, emitted) || emitted == 0u)
-                return failDxfWrite();
-            emittedReactors.push_back(emitted);
-        }
-        std::vector<std::uint32_t> emittedActions;
-        emittedActions.reserve(ent->m_constraintActions.size());
-        for (const std::uint32_t source : ent->m_constraintActions) {
-            std::uint32_t emitted = 0u;
-            if (!remapReference(source, emitted) || emitted == 0u)
-                return failDxfWrite();
-            emittedActions.push_back(emitted);
-        }
-        struct EmittedNodeRefs {
-            std::uint32_t geometry = 0u;
-            std::uint32_t value = 0u;
-            std::uint32_t dimension = 0u;
+        const auto remapList = [&](const std::vector<std::uint32_t>& sources,
+                                   std::vector<std::uint32_t>& result) {
+            result.reserve(sources.size());
+            for (auto source : sources) {
+                std::uint32_t emitted = 0u;
+                if (!remapReference(source, emitted) || !emitted)
+                    return false;
+                result.push_back(emitted);
+            }
+            return true;
         };
-        std::vector<EmittedNodeRefs> emittedNodeRefs;
+        std::vector<std::uint32_t> emittedReactors, emittedActions;
+        if (!remapList(ent->reactorHandles, emittedReactors)
+            || !remapList(ent->m_constraintActions, emittedActions))
+            return failDxfWrite();
+        std::vector<ConstraintRefs> emittedNodeRefs;
         emittedNodeRefs.reserve(ent->m_constraintNodes.size());
         for (const DRW_AssociativeConstraintNode& node :
              ent->m_constraintNodes) {
-            EmittedNodeRefs refs;
+            ConstraintRefs refs;
             if (node.m_hasGeometryDependency
                 && !remapReference(node.m_geometryDependencyHandle,
                                    refs.geometry))
@@ -379,11 +357,6 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
             emittedNodeRefs.push_back(refs);
         }
 
-        const auto writePoint = [this](int code, const DRW_Coord& point) {
-            return writer->writeDouble(code, point.x)
-                && writer->writeDouble(code + 10, point.y)
-                && writer->writeDouble(code + 20, point.z);
-        };
         if (!writer->writeString(0, "ACDBASSOC2DCONSTRAINTGROUP")
             || !writer->writeString(5, toHexStr(emittedHandle)))
             return failDxfWrite();
@@ -411,9 +384,9 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
             || !writer->writeInt32(90, 2)
             || !writer->writeInt16(70,
                                    ent->m_constraintGroupFlag ? 1 : 0)
-            || !writePoint(10, ent->m_constraintWorkplane[0])
-            || !writePoint(10, ent->m_constraintWorkplane[1])
-            || !writePoint(10, ent->m_constraintWorkplane[2])
+            || !writeConstraintPoint(*writer, 10, ent->m_constraintWorkplane[0])
+            || !writeConstraintPoint(*writer, 10, ent->m_constraintWorkplane[1])
+            || !writeConstraintPoint(*writer, 10, ent->m_constraintWorkplane[2])
             || !writer->writeString(360, toHexStr(emittedGroupReference))
             || !writer->writeInt32(90,
                                    static_cast<int>(emittedActions.size())))
@@ -427,121 +400,11 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
                                    static_cast<int>(ent->m_constraintNodes.size())))
             return failDxfWrite();
 
-        for (std::size_t index = 0;
-             index < ent->m_constraintNodes.size(); ++index) {
-            const DRW_AssociativeConstraintNode& node =
-                ent->m_constraintNodes[index];
-            const EmittedNodeRefs& refs = emittedNodeRefs[index];
-            if (!writer->writeString(1, node.m_className)
-                || !writer->writeString(330, toHexStr(emittedHandle))
-                || !writer->writeInt32(90, node.m_nodeId)
-                || !writer->writeInt32(90,
-                                       static_cast<int>(node.m_connections.size())))
+        const auto hex = [this](std::uint32_t h) { return toHexStr(h); };
+        for (std::size_t i = 0; i < ent->m_constraintNodes.size(); ++i) {
+            if (!writeConstraintNode(*writer, ent->m_constraintNodes[i], emittedNodeRefs[i],
+                                     emittedHandle, hex))
                 return failDxfWrite();
-            for (const std::int32_t connection : node.m_connections) {
-                if (!writer->writeInt32(90, connection))
-                    return failDxfWrite();
-            }
-            switch (node.m_dataKind) {
-            case DRW_AssociativeConstraintNode::DataKind::Geometrical:
-                if (!writer->writeInt32(90, node.m_ownerId)
-                    || !writer->writeBool(290, node.m_isImplied)
-                    || !writer->writeBool(290, false))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::Horizontal:
-            case DRW_AssociativeConstraintNode::DataKind::Vertical:
-                if (!writer->writeInt32(90, node.m_ownerId)
-                    || !writer->writeBool(290, node.m_isImplied)
-                    || !writer->writeBool(290, false)
-                    || !writer->writeInt32(90, node.m_datumLineIndex))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::RadiusDiameter:
-                if (!writer->writeInt32(90, node.m_ownerId)
-                    || !writer->writeBool(290, node.m_isImplied)
-                    || !writer->writeBool(290, false)
-                    || !writer->writeString(340, toHexStr(refs.value))
-                    || !writer->writeString(340, toHexStr(refs.dimension))
-                    || !writer->writeInt16(280,
-                                           node.m_radiusDiameterMode))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::Line:
-                if (!writer->writeString(330, toHexStr(refs.geometry))
-                    || !writer->writeInt32(90, node.m_geometryNodeId)
-                    || !writePoint(10, node.m_point)
-                    || !writePoint(10, node.m_direction))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::ImplicitPoint:
-                if (!writer->writeString(330, toHexStr(refs.geometry))
-                    || !writer->writeInt32(90, node.m_geometryNodeId)
-                    || (node.m_hasPoint && !writePoint(10, node.m_point))
-                    || !writer->writeInt16(280, node.m_pointType)
-                    || !writer->writeInt32(90, node.m_pointIndex)
-                    || !writer->writeInt32(90, node.m_curveNodeId))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::BoundedLine:
-                if (!writer->writeString(330, toHexStr(refs.geometry))
-                    || !writer->writeInt32(90, node.m_geometryNodeId)
-                    || !writePoint(10, node.m_point)
-                    || !writePoint(10, node.m_direction)
-                    || !writer->writeBool(290, node.m_isRay)
-                    || !writePoint(10, node.m_startPoint)
-                    || !writePoint(11, node.m_endPoint))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::Circle:
-            case DRW_AssociativeConstraintNode::DataKind::Arc:
-                if (!writer->writeString(330, toHexStr(refs.geometry))
-                    || !writer->writeInt32(90, node.m_geometryNodeId)
-                    || !writePoint(10, node.m_center)
-                    || !writePoint(10, node.m_normal)
-                    || !writePoint(10, node.m_direction)
-                    || !writer->writeDouble(40, node.m_radius)
-                    || !writer->writeDouble(40, node.m_startParameter)
-                    || !writer->writeDouble(40, node.m_endParameter)
-                    || (node.m_dataKind
-                            == DRW_AssociativeConstraintNode::DataKind::Arc
-                        && (!writePoint(10, node.m_startPoint)
-                            || !writePoint(11, node.m_endPoint))))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::Distance:
-                if (!writer->writeInt32(90, node.m_ownerId)
-                    || !writer->writeBool(290, node.m_isImplied)
-                    || !writer->writeBool(290, false)
-                    || !writer->writeString(340, toHexStr(refs.value))
-                    || !writer->writeString(340, toHexStr(refs.dimension))
-                    || !writer->writeInt16(280, node.m_directionType)
-                    || (node.m_hasDistance
-                        && !writePoint(10, node.m_distance)))
-                    return failDxfWrite();
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::RigidSet:
-                if (!writer->writeString(330, toHexStr(refs.geometry))
-                    || !writer->writeInt32(90, node.m_geometryNodeId)
-                    || !writer->writeBool(290, node.m_rigidSetReservedFlag))
-                    return failDxfWrite();
-                for (const double value : node.m_rigidSetTransform) {
-                    if (!writer->writeDouble(40, value))
-                        return failDxfWrite();
-                }
-                if (!writer->writeInt32(90, static_cast<int>(
-                        node.m_rigidSetGeometryIds.size())))
-                    return failDxfWrite();
-                for (const std::int32_t geometryId :
-                     node.m_rigidSetGeometryIds) {
-                    if (!writer->writeInt32(90, geometryId))
-                        return failDxfWrite();
-                }
-                break;
-            case DRW_AssociativeConstraintNode::DataKind::Unsupported:
-            default:
-                return failDxfWrite();
-            }
         }
         if ((!ent->extData.empty() && !writeExtData(ent->extData))
             || !preflightDxfWrite() || !record.commit())
