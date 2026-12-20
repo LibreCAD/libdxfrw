@@ -1020,207 +1020,261 @@ void DRW_PointCloud::resetDwgState() {
     m_dxfSawPointCount = false;
 }
 
-bool DRW_PointCloud::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
-    resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
-    if (sourceBuf == nullptr || version <= DRW::AC1018)
-        return fail();
+namespace {
 
-    const auto finite = [](const DRW_Coord& point) {
+// Keep the entity, string and handle cursors independent until both the
+// class-specific body and its complete handle suffix have been accepted.
+struct PointCloudDwgReader {
+    DRW::Version version;
+    dwgBuffer& source;
+    std::uint32_t itemLimit;
+    dwgBuffer body = source.forkIndependent();
+    dwgBuffer strings = source.forkIndependent();
+    std::uint32_t objectSize = 0;
+    std::uint64_t bodyEnd = 0;
+    std::uint64_t stringEnd = 0;
+    bool hasDefinition = true;
+
+    static bool finite(const DRW_Coord& point) {
         return std::isfinite(point.x) && std::isfinite(point.y)
             && std::isfinite(point.z);
-    };
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
-    dwgBuffer stringProbe = sourceBuf->forkIndependent();
-    if (!DRW_Entity::parseDwg(version, &bodyProbe, &stringProbe, bs))
-        return fail();
-
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint64_t stringEndBit = bodyEndBit;
-    if (version > DRW::AC1021) {
-        std::uint64_t ignoredBodyEndBit = 0;
-        if (!entityBodyDataEndBit(stringProbe, version, objSize,
-                                  ignoredBodyEndBit, &stringEndBit))
-            return fail();
     }
-    std::uint16_t parsedClassVersion = 0;
-    if (!readBoundedBitShort(bodyProbe, bodyEndBit, parsedClassVersion)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, origin))
-        return fail();
-    classVersion = parsedClassVersion;
-    if (!finite(origin))
-        return fail();
-    if (!readBoundedVariableText(stringProbe, stringEndBit, version,
-                                 savedFilename))
-        return fail();
-    std::uint32_t declaredSourceFiles = 0;
-    if (!readTableBodyCount(
-            version, &bodyProbe, objSize,
-            static_cast<std::uint32_t>(kMaxItems), 2,
-            declaredSourceFiles)) {
-        return fail();
-    }
-    sourceFileCount = static_cast<int>(declaredSourceFiles);
-    sourceFiles.clear();
 
-    if (sourceFileCount == 0) {
-        if (!readBoundedBitCoord(bodyProbe, bodyEndBit, extentsMin)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit, extentsMax)
-            || !readBoundedRawLong64(bodyProbe, bodyEndBit, pointCount))
-            return fail();
-        if (!finite(extentsMin) || !finite(extentsMax))
-            return fail();
-        if (!readBoundedVariableText(stringProbe, stringEndBit, version,
-                                     ucsName))
-            return fail();
-        if (!readBoundedBitCoord(bodyProbe, bodyEndBit, ucsOrigin)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsXDirection)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsYDirection)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsZDirection))
-            return fail();
-        if (!finite(ucsOrigin) || !finite(ucsXDirection)
-            || !finite(ucsYDirection) || !finite(ucsZDirection)) {
-            return fail();
+    bool inBounds() const {
+        return body.isGood() && strings.isGood()
+            && currentDwgBit(&body) <= bodyEnd && currentDwgBit(&strings) <= stringEnd;
+    }
+
+    bool text(UTF8STRING& value) {
+        return readBoundedVariableText(strings, stringEnd, version, value);
+    }
+
+    bool count(int& value, std::uint32_t bitsPerItem) {
+        std::uint32_t parsed = 0;
+        if (!readTableBodyCount(version, &body, objectSize, itemLimit, bitsPerItem, parsed))
+            return false;
+        value = static_cast<int>(parsed);
+        return true;
+    }
+
+    template<class Cloud>
+    bool readUcs(Cloud& cloud) {
+        return readBoundedBitCoord(body, bodyEnd, cloud.ucsOrigin)
+            && readBoundedBitCoord(body, bodyEnd, cloud.ucsXDirection)
+            && readBoundedBitCoord(body, bodyEnd, cloud.ucsYDirection)
+            && readBoundedBitCoord(body, bodyEnd, cloud.ucsZDirection);
+    }
+
+    template<class Cloud>
+    static bool finiteUcs(const Cloud& cloud) {
+        return finite(cloud.ucsOrigin) && finite(cloud.ucsXDirection)
+            && finite(cloud.ucsYDirection) && finite(cloud.ucsZDirection);
+    }
+
+    bool readClipping(DRW_PointCloudClipping& clip) {
+        std::uint16_t type = 0;
+        if (!readBoundedBit(body, bodyEnd, clip.isInverted)
+            || !readBoundedBitShort(body, bodyEnd, type) || type < 1 || type > 3)
+            return false;
+        clip.type = type;
+        clip.vertexCount = 2;
+        if ((type == 3 && !count(clip.vertexCount, 128))
+            || !DRW::reserve(clip.vertices, clip.vertexCount))
+            return false;
+        for (int i = 0; i < clip.vertexCount; ++i) {
+            DRW_Coord vertex;
+            if (!readBounded2RawDouble(body, bodyEnd, vertex))
+                return false;
+            clip.vertices.push_back(vertex);
         }
+        if (type == 1 && (!readBoundedBitDouble(body, bodyEnd, clip.zMin)
+                          || !readBoundedBitDouble(body, bodyEnd, clip.zMax)))
+            return false;
+        return std::all_of(clip.vertices.begin(), clip.vertices.end(), finite)
+            && std::isfinite(clip.zMin) && std::isfinite(clip.zMax);
+    }
 
-        if (version > DRW::AC1024) {
-            std::uint16_t parsedIntensityScheme = 0;
-            if (!readBoundedBit(bodyProbe, bodyEndBit, showIntensity)
-                || !readBoundedBitShort(bodyProbe, bodyEndBit,
-                                        parsedIntensityScheme)
-                || !readBoundedBitDouble(bodyProbe, bodyEndBit,
-                                         intensityStyle.minIntensity)
-                || !readBoundedBitDouble(bodyProbe, bodyEndBit,
-                                         intensityStyle.maxIntensity)
-                || !readBoundedBitDouble(bodyProbe, bodyEndBit,
-                                         intensityStyle.lowThreshold)
-                || !readBoundedBitDouble(bodyProbe, bodyEndBit,
-                                         intensityStyle.highThreshold))
-                return fail();
-            intensityScheme = static_cast<int>(parsedIntensityScheme);
-            if (!std::isfinite(intensityStyle.minIntensity)
-                || !std::isfinite(intensityStyle.maxIntensity)
-                || !std::isfinite(intensityStyle.lowThreshold)
-                || !std::isfinite(intensityStyle.highThreshold)) {
-                return fail();
-            }
-            if (!readBoundedBit(bodyProbe, bodyEndBit, showClipping))
-                return fail();
-
-            std::uint32_t declaredClippings = 0;
-            if (!readTableBodyCount(
-                    version, &bodyProbe, objSize,
-                    static_cast<std::uint32_t>(kMaxItems), 2,
-                    declaredClippings)) {
-                return fail();
-            }
-            clippingCount = static_cast<int>(declaredClippings);
-            clippings.clear();
-            if (!DRW::reserve(clippings, clippingCount))
-                return fail();
-            for (std::int32_t i = 0; i < clippingCount; ++i) {
-                DRW_PointCloudClipping clipping;
-                if (!readBoundedBit(bodyProbe, bodyEndBit,
-                                    clipping.isInverted))
-                    return fail();
-                std::uint16_t clippingType = 0;
-                if (!readBoundedBitShort(bodyProbe, bodyEndBit, clippingType))
-                    return fail();
-                clipping.type = clippingType;
-                if (clipping.type < 1 || clipping.type > 3)
-                    return fail();
-                std::uint32_t vertexCount = 2;
-                if (clipping.type == 3
-                    && !readTableBodyCount(
-                        version, &bodyProbe, objSize,
-                        static_cast<std::uint32_t>(kMaxItems), 128,
-                        vertexCount)) {
-                    return fail();
-                }
-                clipping.vertexCount = static_cast<int>(vertexCount);
-                if (!DRW::reserve(clipping.vertices, clipping.vertexCount))
-                    return fail();
-                for (std::int32_t j = 0; j < clipping.vertexCount; ++j) {
-                    DRW_Coord vertex;
-                    if (!readBounded2RawDouble(bodyProbe, bodyEndBit, vertex))
-                        return fail();
-                    clipping.vertices.push_back(vertex);
-                }
-                if (clipping.type == 1) {
-                    if (!readBoundedBitDouble(bodyProbe, bodyEndBit,
-                                              clipping.zMin)
-                        || !readBoundedBitDouble(bodyProbe, bodyEndBit,
-                                                 clipping.zMax))
-                        return fail();
-                }
-                if (!std::all_of(
-                        clipping.vertices.begin(), clipping.vertices.end(),
-                        finite)
-                    || !std::isfinite(clipping.zMin)
-                    || !std::isfinite(clipping.zMax)) {
-                    return fail();
-                }
-                clippings.push_back(std::move(clipping));
-            }
-        } else {
-            showIntensity = false;
-            intensityScheme = 0;
-            showClipping = false;
-            clippingCount = 0;
-            clippings.clear();
+    bool readIntensityAndClips(DRW_PointCloud& cloud) {
+        auto& style = cloud.intensityStyle;
+        std::uint16_t scheme = 0;
+        if (!readBoundedBit(body, bodyEnd, cloud.showIntensity)
+            || !readBoundedBitShort(body, bodyEnd, scheme)
+            || !readBoundedBitDouble(body, bodyEnd, style.minIntensity)
+            || !readBoundedBitDouble(body, bodyEnd, style.maxIntensity)
+            || !readBoundedBitDouble(body, bodyEnd, style.lowThreshold)
+            || !readBoundedBitDouble(body, bodyEnd, style.highThreshold))
+            return false;
+        cloud.intensityScheme = scheme;
+        if (!std::isfinite(style.minIntensity) || !std::isfinite(style.maxIntensity)
+            || !std::isfinite(style.lowThreshold) || !std::isfinite(style.highThreshold)
+            || !readBoundedBit(body, bodyEnd, cloud.showClipping)
+            || !count(cloud.clippingCount, 2)
+            || !DRW::reserve(cloud.clippings, cloud.clippingCount))
+            return false;
+        for (int i = 0; i < cloud.clippingCount; ++i) {
+            DRW_PointCloudClipping clip;
+            if (!readClipping(clip))
+                return false;
+            cloud.clippings.push_back(std::move(clip));
         }
+        return true;
     }
 
-    if (!DRW::reserve(sourceFiles, sourceFileCount))
-        return fail();
-    for (std::int32_t i = 0; i < sourceFileCount; ++i) {
-        UTF8STRING sourceFile;
-        if (!readBoundedVariableText(stringProbe, stringEndBit, version,
-                                     sourceFile))
-            return fail();
-        sourceFiles.push_back(std::move(sourceFile));
+    bool readBody(DRW_PointCloud& cloud) {
+        std::uint16_t classVersion = 0;
+        if (!readBoundedBitShort(body, bodyEnd, classVersion)
+            || !readBoundedBitCoord(body, bodyEnd, cloud.origin))
+            return false;
+        cloud.classVersion = classVersion;
+        if (!finite(cloud.origin) || !text(cloud.savedFilename)
+            || !count(cloud.sourceFileCount, 2))
+            return false;
+        hasDefinition = version > DRW::AC1024 && cloud.sourceFileCount == 0;
+        if (cloud.sourceFileCount == 0) {
+            if (!readBoundedBitCoord(body, bodyEnd, cloud.extentsMin)
+                || !readBoundedBitCoord(body, bodyEnd, cloud.extentsMax)
+                || !readBoundedRawLong64(body, bodyEnd, cloud.pointCount)
+                || !finite(cloud.extentsMin) || !finite(cloud.extentsMax)
+                || !text(cloud.ucsName) || !readUcs(cloud) || !finiteUcs(cloud)
+                || (version > DRW::AC1024 && !readIntensityAndClips(cloud)))
+                return false;
+        }
+        if (!DRW::reserve(cloud.sourceFiles, cloud.sourceFileCount))
+            return false;
+        for (int i = 0; i < cloud.sourceFileCount; ++i) {
+            UTF8STRING file;
+            if (!text(file))
+                return false;
+            cloud.sourceFiles.push_back(std::move(file));
+        }
+        return inBounds();
     }
 
-    if (!bodyProbe.isGood() || !stringProbe.isGood()
-        || currentDwgBit(&bodyProbe) > bodyEndBit
-        || currentDwgBit(&stringProbe) > stringEndBit)
-        return fail();
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
-                               handleEndBit))
-        return fail();
-    dwgBuffer handleProbe = bodyProbe.forkIndependent();
-    if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
-                                       handleEndBit)
-        || !handleProbe.isGood())
-        return fail();
-    std::uint32_t parsedDefinitionHandle = 0;
-    std::uint32_t parsedReactorHandle = 0;
-    if (version > DRW::AC1024 && sourceFileCount == 0) {
-        dwgHandle definition;
-        dwgHandle reactor;
-        if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                                  definition)
-            || !readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                                     reactor))
-            return fail();
-        parsedDefinitionHandle = definition.ref;
-        parsedReactorHandle = reactor.ref;
+    bool readDisplay(DRW_PointCloudEx& cloud) {
+        std::uint16_t type = 0;
+        if (!readBoundedBitLong(body, bodyEnd, cloud.unknownInt0)
+            || !readBoundedBitLong(body, bodyEnd, cloud.unknownInt1)
+            || !readBoundedBitShort(body, bodyEnd, type))
+            return false;
+        cloud.stylizationType = type;
+        std::int32_t minIntensity = 0, maxIntensity = 0;
+        if (!text(cloud.intensityColorScheme) || !text(cloud.currentColorScheme)
+            || !text(cloud.classificationColorScheme)
+            || !readBoundedBitDouble(body, bodyEnd, cloud.elevationMin)
+            || !readBoundedBitDouble(body, bodyEnd, cloud.elevationMax)
+            || !readBoundedBitLong(body, bodyEnd, minIntensity)
+            || !readBoundedBitLong(body, bodyEnd, maxIntensity))
+            return false;
+        cloud.intensityMin = minIntensity;
+        cloud.intensityMax = maxIntensity;
+        std::uint16_t intensity = 0, elevation = 0;
+        if (!std::isfinite(cloud.elevationMin) || !std::isfinite(cloud.elevationMax)
+            || !readBoundedBitShort(body, bodyEnd, intensity)
+            || !readBoundedBitShort(body, bodyEnd, elevation)
+            || !readBoundedBit(body, bodyEnd, cloud.elevationApplyToFixedRange)
+            || !readBoundedBit(body, bodyEnd, cloud.intensityAsGradient)
+            || !readBoundedBit(body, bodyEnd, cloud.elevationAsGradient))
+            return false;
+        cloud.intensityOutOfRangeBehavior = intensity;
+        cloud.elevationOutOfRangeBehavior = elevation;
+        return true;
     }
-    if (!handleProbe.isGood() || !stringProbe.isGood())
-        return fail();
-    definitionHandle = parsedDefinitionHandle;
-    reactorHandle = parsedReactorHandle;
-    *sourceBuf = handleProbe;
-    return true;
+
+    bool readCropping(DRW_PointCloudExCropping& crop) {
+        std::uint16_t type = 0;
+        if (!readBoundedBitShort(body, bodyEnd, type)
+            || !readBoundedBit(body, bodyEnd, crop.isInside)
+            || !readBoundedBit(body, bodyEnd, crop.isInverted)
+            || !readBoundedBitCoord(body, bodyEnd, crop.cropPlane)
+            || !readBoundedBitCoord(body, bodyEnd, crop.cropXDirection)
+            || !readBoundedBitCoord(body, bodyEnd, crop.cropYDirection)
+            || !finite(crop.cropPlane) || !finite(crop.cropXDirection)
+            || !finite(crop.cropYDirection))
+            return false;
+        crop.type = type;
+        std::uint64_t bits = 0;
+        if (!count(crop.pointCount, 6)
+            || !dwgSafety::multiply(crop.pointCount, 6, bits)
+            || !proxyEntityHasBits(body, bodyEnd, bits)
+            || !DRW::reserve(crop.points, crop.pointCount))
+            return false;
+        for (int i = 0; i < crop.pointCount; ++i) {
+            DRW_Coord point;
+            if (!readBoundedBitCoord(body, bodyEnd, point))
+                return false;
+            crop.points.push_back(point);
+        }
+        return std::all_of(crop.points.begin(), crop.points.end(), finite);
+    }
+
+    bool readBody(DRW_PointCloudEx& cloud) {
+        std::uint16_t classVersion = 0;
+        if (!readBoundedBitShort(body, bodyEnd, classVersion)
+            || !readBoundedBitCoord(body, bodyEnd, cloud.extentsMin)
+            || !readBoundedBitCoord(body, bodyEnd, cloud.extentsMax)
+            || !readUcs(cloud))
+            return false;
+        cloud.classVersion = classVersion;
+        if (!finite(cloud.extentsMin) || !finite(cloud.extentsMax) || !finiteUcs(cloud)
+            || !readBoundedBit(body, bodyEnd, cloud.isLocked) || !text(cloud.name)
+            || !readBoundedBit(body, bodyEnd, cloud.showIntensity)
+            || !readBoundedBit(body, bodyEnd, cloud.showCropping)
+            || !count(cloud.croppingCount, 24)
+            || (cloud.croppingCount == 0 && !readDisplay(cloud))
+            || !inBounds() || !DRW::reserve(cloud.croppings, cloud.croppingCount))
+            return false;
+        for (int i = 0; i < cloud.croppingCount; ++i) {
+            DRW_PointCloudExCropping crop;
+            if (!readCropping(crop))
+                return false;
+            cloud.croppings.push_back(std::move(crop));
+        }
+        return true;
+    }
+
+    template<class Cloud, class ReadHandles>
+    bool read(Cloud& cloud, std::uint32_t size, std::uint64_t dataEnd,
+              std::uint32_t handleBits, ReadHandles readHandles) {
+        objectSize = size;
+        bodyEnd = stringEnd = dataEnd;
+        std::uint64_t ignoredBodyEnd = 0;
+        if (version > DRW::AC1021
+            && !entityBodyDataEndBit(strings, version, objectSize, ignoredBodyEnd, &stringEnd))
+            return false;
+        std::uint64_t handleEnd = 0;
+        if (!readBody(cloud)
+            || !dwgHandleStreamEndBit(source, version, objectSize, handleBits, handleEnd))
+            return false;
+        dwgBuffer handles = body.forkIndependent();
+        if (!(cloud.*readHandles)(version, &handles, true, handleEnd) || !handles.isGood())
+            return false;
+        dwgHandle definition, reactor;
+        if (hasDefinition && (!readBoundedDwgHandle(handles, handleEnd, 0, false, definition)
+                              || !readBoundedDwgHandle(handles, handleEnd, 0, false, reactor)))
+            return false;
+        if (!handles.isGood() || !strings.isGood())
+            return false;
+        cloud.definitionHandle = hasDefinition ? definition.ref : 0;
+        cloud.reactorHandle = hasDefinition ? reactor.ref : 0;
+        source = handles;
+        return true;
+    }
+};
+
+} // namespace
+
+bool DRW_PointCloud::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
+    resetDwgState();
+    if (buf && version > DRW::AC1018) {
+        PointCloudDwgReader input{version, *buf, kMaxItems};
+        if (DRW_Entity::parseDwg(version, &input.body, &input.strings, bs)
+            && input.read(*this, objSize, dwgDataEndBit, bs, &DRW_PointCloud::parseDwgEntHandle))
+            return true;
+    }
+    if (buf)
+        buf->invalidate();
+    resetDwgState();
+    return false;
 }
 
 bool DRW_PointCloud::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
@@ -1665,183 +1719,16 @@ void DRW_PointCloudEx::resetDwgState() {
 
 bool DRW_PointCloudEx::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
     resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
-        return false;
-    };
-    if (sourceBuf == nullptr || version <= DRW::AC1024)
-        return fail();
-
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
-    dwgBuffer stringProbe = sourceBuf->forkIndependent();
-    if (!DRW_Entity::parseDwg(version, &bodyProbe, &stringProbe, bs))
-        return fail();
-
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    std::uint64_t stringEndBit = bodyEndBit;
-    if (version > DRW::AC1021) {
-        std::uint64_t ignoredBodyEndBit = 0;
-        if (!entityBodyDataEndBit(stringProbe, version, objSize,
-                                  ignoredBodyEndBit, &stringEndBit))
-            return fail();
+    if (buf && version > DRW::AC1024) {
+        PointCloudDwgReader input{version, *buf, kMaxItems};
+        if (DRW_Entity::parseDwg(version, &input.body, &input.strings, bs)
+            && input.read(*this, objSize, dwgDataEndBit, bs, &DRW_PointCloudEx::parseDwgEntHandle))
+            return true;
     }
-    std::uint16_t parsedClassVersion = 0;
-    if (!readBoundedBitShort(bodyProbe, bodyEndBit, parsedClassVersion)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, extentsMin)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, extentsMax)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsOrigin)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsXDirection)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsYDirection)
-        || !readBoundedBitCoord(bodyProbe, bodyEndBit, ucsZDirection))
-        return fail();
-    classVersion = parsedClassVersion;
-    if (!finite(extentsMin) || !finite(extentsMax) || !finite(ucsOrigin)
-        || !finite(ucsXDirection) || !finite(ucsYDirection)
-        || !finite(ucsZDirection)) {
-        return fail();
-    }
-    if (!readBoundedBit(bodyProbe, bodyEndBit, isLocked))
-        return fail();
-    if (!readBoundedVariableText(stringProbe, stringEndBit, version, name))
-        return fail();
-    if (!readBoundedBit(bodyProbe, bodyEndBit, showIntensity)
-        || !readBoundedBit(bodyProbe, bodyEndBit, showCropping))
-        return fail();
-    std::uint32_t declaredCroppings = 0;
-    if (!readTableBodyCount(
-            version, &bodyProbe, objSize,
-            static_cast<std::uint32_t>(kMaxItems), 24,
-            declaredCroppings)) {
-        return fail();
-    }
-    croppingCount = static_cast<int>(declaredCroppings);
-    croppings.clear();
-    if (croppingCount == 0) {
-        std::uint16_t parsedStylizationType = 0;
-        if (!readBoundedBitLong(bodyProbe, bodyEndBit, unknownInt0)
-            || !readBoundedBitLong(bodyProbe, bodyEndBit, unknownInt1)
-            || !readBoundedBitShort(bodyProbe, bodyEndBit,
-                                    parsedStylizationType))
-            return fail();
-        stylizationType = parsedStylizationType;
-        if (!readBoundedVariableText(stringProbe, stringEndBit, version,
-                                     intensityColorScheme)
-            || !readBoundedVariableText(stringProbe, stringEndBit, version,
-                                        currentColorScheme)
-            || !readBoundedVariableText(stringProbe, stringEndBit, version,
-                                        classificationColorScheme))
-            return fail();
-        std::int32_t parsedIntensityMin = 0;
-        std::int32_t parsedIntensityMax = 0;
-        if (!readBoundedBitDouble(bodyProbe, bodyEndBit, elevationMin)
-            || !readBoundedBitDouble(bodyProbe, bodyEndBit, elevationMax)
-            || !readBoundedBitLong(bodyProbe, bodyEndBit, parsedIntensityMin)
-            || !readBoundedBitLong(bodyProbe, bodyEndBit, parsedIntensityMax))
-            return fail();
-        intensityMin = static_cast<double>(parsedIntensityMin);
-        intensityMax = static_cast<double>(parsedIntensityMax);
-        if (!std::isfinite(elevationMin) || !std::isfinite(elevationMax))
-            return fail();
-        std::uint16_t parsedIntensityBehavior = 0;
-        std::uint16_t parsedElevationBehavior = 0;
-        if (!readBoundedBitShort(bodyProbe, bodyEndBit,
-                                 parsedIntensityBehavior)
-            || !readBoundedBitShort(bodyProbe, bodyEndBit,
-                                    parsedElevationBehavior)
-            || !readBoundedBit(bodyProbe, bodyEndBit,
-                               elevationApplyToFixedRange)
-            || !readBoundedBit(bodyProbe, bodyEndBit, intensityAsGradient)
-            || !readBoundedBit(bodyProbe, bodyEndBit, elevationAsGradient))
-            return fail();
-        intensityOutOfRangeBehavior = parsedIntensityBehavior;
-        elevationOutOfRangeBehavior = parsedElevationBehavior;
-    } else {
-        unknownInt0 = 0;
-        unknownInt1 = 0;
-    }
-    if (!bodyProbe.isGood() || !stringProbe.isGood()
-        || currentDwgBit(&bodyProbe) > bodyEndBit
-        || currentDwgBit(&stringProbe) > stringEndBit)
-        return fail();
-
-    if (!DRW::reserve(croppings, croppingCount))
-        return fail();
-    for (std::uint32_t i = 0; i < declaredCroppings; ++i) {
-        DRW_PointCloudExCropping cropping;
-        std::uint16_t croppingType = 0;
-        if (!readBoundedBitShort(bodyProbe, bodyEndBit, croppingType)
-            || !readBoundedBit(bodyProbe, bodyEndBit, cropping.isInside)
-            || !readBoundedBit(bodyProbe, bodyEndBit, cropping.isInverted)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit,
-                                     cropping.cropPlane)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit,
-                                     cropping.cropXDirection)
-            || !readBoundedBitCoord(bodyProbe, bodyEndBit,
-                                     cropping.cropYDirection)) {
-            return fail();
-        }
-        cropping.type = static_cast<int>(croppingType);
-        if (!finite(cropping.cropPlane) || !finite(cropping.cropXDirection)
-            || !finite(cropping.cropYDirection)) {
-            return fail();
-        }
-        std::uint32_t declaredPoints = 0;
-        if (!readTableBodyCount(
-                version, &bodyProbe, objSize,
-                static_cast<std::uint32_t>(kMaxItems),
-                6, declaredPoints)) {
-            return fail();
-        }
-        std::uint64_t pointBits = 0;
-        if (!dwgSafety::multiply(declaredPoints, 6, pointBits)
-            || !proxyEntityHasBits(bodyProbe, bodyEndBit, pointBits)) {
-            return fail();
-        }
-        cropping.pointCount = static_cast<int>(declaredPoints);
-        if (!DRW::reserve(cropping.points, cropping.pointCount))
-            return fail();
-        for (std::uint32_t j = 0; j < declaredPoints; ++j) {
-            DRW_Coord point;
-            if (!readBoundedBitCoord(bodyProbe, bodyEndBit, point))
-                return fail();
-            cropping.points.push_back(point);
-        }
-        if (!std::all_of(cropping.points.begin(), cropping.points.end(), finite))
-            return fail();
-        croppings.push_back(std::move(cropping));
-    }
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
-                               handleEndBit))
-        return fail();
-    dwgBuffer handleProbe = bodyProbe.forkIndependent();
-    if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
-                                       handleEndBit)
-        || !handleProbe.isGood())
-        return fail();
-    dwgHandle definition;
-    dwgHandle reactor;
-    if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                              definition)
-        || !readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                                 reactor))
-        return fail();
-    const std::uint32_t parsedDefinitionHandle = definition.ref;
-    const std::uint32_t parsedReactorHandle = reactor.ref;
-    if (!handleProbe.isGood() || !stringProbe.isGood())
-        return fail();
-    definitionHandle = parsedDefinitionHandle;
-    reactorHandle = parsedReactorHandle;
-    *sourceBuf = handleProbe;
-    return true;
+    if (buf)
+        buf->invalidate();
+    resetDwgState();
+    return false;
 }
 
 bool DRW_PointCloudEx::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
