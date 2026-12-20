@@ -1564,6 +1564,9 @@ bool dictionaryDefaultTypedCaptureLimitsFailClosed() {
     captured.importGeneration = 1u;
     captured.dictionaryDefaultImport.generation = 1u;
     dx_iface captureIface;
+    // Raw-only readers can receive both callbacks before a document is attached.
+    captureIface.addDictionaryWithDefault(dictionary);
+    captureIface.addAcDbPlaceholder(placeholder);
     captureIface.cData = &captured;
     captureIface.addDictionaryWithDefault(dictionary);
     captureIface.addAcDbPlaceholder(placeholder);

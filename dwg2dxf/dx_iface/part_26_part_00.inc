@@ -872,22 +872,16 @@ void dx_iface::addDictionaryVar(const DRW_DictionaryVar& data) {
 
 void dx_iface::addDictionaryWithDefault(
         const DRW_DictionaryWithDefault& data) {
-    observePlotStyleSource(&data,nullptr);
-    retainDictionaryDefaultTyped(cData, cData->dictionaryWithDefaults, data,
-        [](const DRW_DictionaryWithDefault& value,
-           std::size_t& retainedBytes, std::size_t& itemCount) {
-            return estimateDictionaryWithDefaultTypedBytes(
-                value, retainedBytes, itemCount);
-        });
+    observePlotStyleSource(&data, nullptr);
+    if (cData)
+        retainDictionaryDefaultTyped(cData, cData->dictionaryWithDefaults, data,
+                                     estimateDictionaryWithDefaultTypedBytes);
 }
 
 void dx_iface::addAcDbPlaceholder(const DRW_AcDbPlaceholder& data) {
-    retainDictionaryDefaultTyped(cData, cData->placeholders, data,
-        [](const DRW_AcDbPlaceholder& value, std::size_t& retainedBytes,
-           std::size_t& itemCount) {
-            return estimateAcDbPlaceholderTypedBytes(
-                value, retainedBytes, itemCount);
-        });
+    if (cData)
+        retainDictionaryDefaultTyped(cData, cData->placeholders, data,
+                                     estimateAcDbPlaceholderTypedBytes);
 }
 
 void dx_iface::addDataLink(const DRW_DataLink& data) {
