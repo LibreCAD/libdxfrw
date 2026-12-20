@@ -3774,6 +3774,19 @@
           "docs/research/pr106-tika-source-witness.md"
         ],
         "reason": "Four local records and one per Tika AC1024/AC1027/AC1032 file match scoped fields and canonical ByLayer elements, including R2018 linetype handles. Other colors, graph closure and native output remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 output preserves the extension dictionary role. ODA resave and LibreDWG readback retain the dictionary key, style identity, description, two offsets, angles, indexed colors and resolved Continuous linetype in one rooted style. Other linetypes, real drawings and wider graphs remain open."
       }
     }
   },
@@ -4407,6 +4420,57 @@
           "tests/dwg_legacy_compound_oda.py"
         ],
         "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
+  },
+  "oda:20.4.73:MLINESTYLE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 output preserves the extension dictionary role. ODA resave and LibreDWG readback retain the dictionary key, style identity, description, two offsets, angles, indexed colors and resolved Continuous linetype in one rooted style. Other linetypes, real drawings and wider graphs remain open."
+      }
+    }
+  },
+  "core:OBJECT:MLEADERSTYLE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open."
+      }
+    }
+  },
+  "oda:20.4.87:MLEADERSTYLE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open."
       }
     }
   }
