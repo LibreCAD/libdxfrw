@@ -1174,6 +1174,26 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                                        DRW::NoHandle, &entity),
                          &DRW_Interface::addUnsupportedObject);
     };
+    const auto publishOpaque = [&](const DRW_UnsupportedObject& raw,
+                                   std::uint32_t owner, const char* className) {
+      // Probe graphics on an independent cursor after validating the
+      // source identity. The raw carrier remains the authoritative view.
+      ProxyHostEntity host;
+      dwgBuffer proxyBuffer = buff.forkIndependent();
+      if (host.parseDwg(version, &proxyBuffer, bs) && proxyBuffer.isGood()) {
+        host.parentHandle = owner;
+        if (!decodeProxyGraphics(host, output, 2u))
+          return false;
+      }
+      output.appendValue(raw, &DRW_Interface::addUnsupportedObject);
+      DRW_DBG("[custom-class-skipped ");
+      DRW_DBG(oType);
+      DRW_DBG(" ");
+      DRW_DBG(className);
+      DRW_DBG("]\n");
+      ++m_skippedCustomClasses[className];
+      return true;
+    };
     const auto publishSurface = [&](auto&& surface, const DRW_Class* cls) {
       if (!entryParse(surface, buff, bs, ret))
         return;
@@ -1833,25 +1853,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             DRW_UnsupportedObject raw = makeRawEntity(
                 oType, customClass, shell.hasDataStorageBinaryData(),
                 shell.parentHandle, &shell, false);
-            // Recover proxy graphics only after structural framing is
-            // valid; a truncated tail must not produce child callbacks.
-            ProxyHostEntity host;
-            dwgBuffer proxyBuffer = buff.forkIndependent();
-            if (host.parseDwg(version, &proxyBuffer, bs) &&
-                proxyBuffer.isGood()) {
-              host.parentHandle = shell.parentHandle;
-              if (!decodeProxyGraphics(host, output, 2u)) {
-                ret = false;
-                break;
-              }
-            }
-            output.appendValue(raw, &DRW_Interface::addUnsupportedObject);
-            DRW_DBG("[custom-class-skipped ");
-            DRW_DBG(oType);
-            DRW_DBG(" ");
-            DRW_DBG(className);
-            DRW_DBG("]\n");
-            ++m_skippedCustomClasses[className];
+            if (!publishOpaque(raw, shell.parentHandle, className))
+              ret = false;
             break;
           }
           DRW_UnsupportedObject raw;
@@ -1879,34 +1882,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             raw.m_recordName = cit->second->recName;
             raw.m_className = cit->second->className;
           }
-          // Recover cached PROXY GRAPHICS before raw-netting: this class is
-          // unmodelled, but it may carry a self-contained primitive stream
-          // (STDPART2D, AEC_WALL/WINDOW/DOOR, …) that any reader can render.
-          // makeRawEntity never parses, so proxyGraphics is empty here; run
-          // the class-agnostic common prologue on a throwaway host purely to
-          // lift the graphData bytes (buff is unconsumed at this fall-through
-          // — every typed arm above breaks), then decode them into render
-          // primitives.  The raw object is STILL emitted below for lossless
-          // round-trip; decoding only adds extra renderable geometry.
-          {
-            ProxyHostEntity host;
-            dwgBuffer proxyBuffer = buff.forkIndependent();
-            if (host.parseDwg(version, &proxyBuffer, bs) &&
-                proxyBuffer.isGood()) {
-              host.parentHandle = rawOwner;
-              if (!decodeProxyGraphics(host, output, 2u)) {
-                ret = false;
-                break;
-              }
-            }
-          }
-          output.appendValue(raw, &DRW_Interface::addUnsupportedObject);
-          DRW_DBG("[custom-class-skipped ");
-          DRW_DBG(oType);
-          DRW_DBG(" ");
-          DRW_DBG(className);
-          DRW_DBG("]\n");
-          ++m_skippedCustomClasses[className];
+          if (!publishOpaque(raw, rawOwner, className))
+            ret = false;
         } else {
           if (!deferObject(obj))
             break;
