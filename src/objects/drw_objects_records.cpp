@@ -752,6 +752,58 @@ bool DRW_Dimstyle::canWriteDxfDimensionColors() const noexcept {
                dimColorCmc[2], static_cast<std::uint32_t>(dimclrt));
 }
 
+namespace {
+
+// Each array follows one contiguous run of DXF group codes. Keep the
+// occurrence-sensitive codes and validated values in the parser below.
+template<class Value, std::size_t Count>
+Value* dimstyleField(DRW_Dimstyle& style, int code, int first,
+                     Value DRW_Dimstyle::* const (&fields)[Count]) {
+    if (code < first || static_cast<std::size_t>(code - first) >= Count)
+        return nullptr;
+    return &(style.*fields[code - first]);
+}
+
+double* dimstyleDxfDouble(DRW_Dimstyle& style, int code) {
+    using D = DRW_Dimstyle;
+    static constexpr double D::* sizes[] = {
+        &D::dimscale, &D::dimasz, &D::dimexo, &D::dimdli, &D::dimexe,
+        &D::dimrnd, &D::dimdle, &D::dimtp, &D::dimtm, &D::dimfxl
+    };
+    static constexpr double D::* scales[] = {
+        &D::dimtxt, &D::dimcen, &D::dimtsz, &D::dimaltf, &D::dimlfac,
+        &D::dimtvp, &D::dimtfac, &D::dimgap, &D::dimaltrnd
+    };
+    if (auto* field = dimstyleField(style, code, 40, sizes))
+        return field;
+    return dimstyleField(style, code, 140, scales);
+}
+
+int* dimstyleDxfInteger(DRW_Dimstyle& style, int code) {
+    using D = DRW_Dimstyle;
+    static constexpr int D::* placement[] = {
+        &D::dimtol, &D::dimlim, &D::dimtih, &D::dimtoh, &D::dimse1,
+        &D::dimse2, &D::dimtad, &D::dimzin, &D::dimazin
+    };
+    static constexpr int D::* display[] = {
+        &D::dimalt, &D::dimaltd, &D::dimtofl, &D::dimsah, &D::dimtix,
+        &D::dimsoxd, &D::dimclrd, &D::dimclre, &D::dimclrt, &D::dimadec
+    };
+    static constexpr int D::* unitsAndFit[] = {
+        &D::dimunit, &D::dimdec, &D::dimtdec, &D::dimaltu, &D::dimalttd,
+        &D::dimaunit, &D::dimfrac, &D::dimlunit, &D::dimdsep, &D::dimtmove,
+        &D::dimjust, &D::dimsd1, &D::dimsd2, &D::dimtolj, &D::dimtzin,
+        &D::dimaltz, &D::dimaltttz, &D::dimfit, &D::dimupt, &D::dimatfit
+    };
+    if (auto* field = dimstyleField(style, code, 71, placement))
+        return field;
+    if (auto* field = dimstyleField(style, code, 170, display))
+        return field;
+    return dimstyleField(style, code, 270, unitsAndFit);
+}
+
+} // namespace
+
 bool DRW_Dimstyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     // Older LibreCAD DXF writers used 347/348 for extension linetypes.
     constexpr std::uint16_t kDxfLegacyDimltex2 = 0x0800;
@@ -763,69 +815,52 @@ bool DRW_Dimstyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         target.ref = reader->getHandleString();
         target.ref64 = target.ref;
     };
+    if (auto* field = dimstyleDxfDouble(*this, code)) {
+        *field = reader->getDouble();
+        return true;
+    }
+    if (auto* field = dimstyleDxfInteger(*this, code)) {
+        *field = reader->getInt32();
+        if (code >= 176 && code <= 178)
+            dimColorCmc[code - 176] = {};
+        switch (code) {
+        case 270: m_dxfDimensionPresence |= kDxfLegacyDimunit; break;
+        case 276: m_dxfDimensionPresence |= kDxfModernDimfrac; break;
+        case 277: m_dxfDimensionPresence |= kDxfModernDimlunit; break;
+        case 279: m_dxfDimensionPresence |= kDxfModernDimtmove; break;
+        case 287: m_dxfDimensionPresence |= kDxfLegacyDimfit; break;
+        case 289: m_dxfDimensionPresence |= kDxfModernDimatfit; break;
+        }
+        return true;
+    }
+
+    // Block names and their handle forms replace the same retained text.
+    const auto text = [&](std::size_t slot, UTF8STRING& target, dwgHandle* ref = nullptr) {
+        if (!replaceDxfRetainedStringField(reader, m_dxfRetainedTextBytes[slot],
+                                           target, reader->getUtf8String()))
+            return false;
+        if (ref)
+            retainDxfHandle(*ref);
+        return true;
+    };
     switch (code) {
     case 105:
         if (!reader->isValidHandleString())
             return false;
         handle = reader->getHandleString();
         break;
-    case 3:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[0], dimpost,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 4:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[1], dimapost,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 5:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[2], dimblk,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 6:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[3], dimblk1,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 7:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[4], dimblk2,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 40:
-        dimscale = reader->getDouble();
-        break;
-    case 41:
-        dimasz = reader->getDouble();
-        break;
-    case 42:
-        dimexo = reader->getDouble();
-        break;
-    case 43:
-        dimdli = reader->getDouble();
-        break;
-    case 44:
-        dimexe = reader->getDouble();
-        break;
-    case 45:
-        dimrnd = reader->getDouble();
-        break;
-    case 46:
-        dimdle = reader->getDouble();
-        break;
-    case 47:
-        dimtp = reader->getDouble();
-        break;
-    case 48:
-        dimtm = reader->getDouble();
-        break;
+    case 3: return text(0, dimpost);
+    case 4: return text(1, dimapost);
+    case 5: return text(2, dimblk);
+    case 6: return text(3, dimblk1);
+    case 7: return text(4, dimblk2);
+    case 50:
+        dimjogang = reader->getDouble();
+        return std::isfinite(dimjogang)
+            && (dimjogang == 0.0 || (dimjogang >= 5.0 && dimjogang <= 90.0));
+    case 69:
+        dimtfill = reader->getInt32();
+        return dimtfill >= 0 && dimtfill <= 2;
     case 70:
         if ((m_dxfDimensionPresence & kDxfDxfEntryFlagsSeen) == 0) {
             // Autodesk defines the first occurrence as table-entry flags.
@@ -850,184 +885,12 @@ bool DRW_Dimstyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         dimtfillclrBookName.clear();
         m_dxfDimensionPresence |= kDxfDxfFillColorSeen;
         break;
-    case 69:
-        dimtfill = reader->getInt32();
-        if (dimtfill < 0 || dimtfill > 2)
-            return false;
-        break;
-    case 49:
-        dimfxl = reader->getDouble();
-        break;
-    case 50:
-        dimjogang = reader->getDouble();
-        if (!std::isfinite(dimjogang)
-            || (dimjogang != 0.0
-                && (dimjogang < 5.0 || dimjogang > 90.0)))
-            return false;
-        break;
-    case 140:
-        dimtxt = reader->getDouble();
-        break;
-    case 141:
-        dimcen = reader->getDouble();
-        break;
-    case 142:
-        dimtsz = reader->getDouble();
-        break;
-    case 143:
-        dimaltf = reader->getDouble();
-        break;
-    case 144:
-        dimlfac = reader->getDouble();
-        break;
-    case 145:
-        dimtvp = reader->getDouble();
-        break;
-    case 146:
-        dimtfac = reader->getDouble();
-        break;
-    case 147:
-        dimgap = reader->getDouble();
-        break;
-    case 148:
-        dimaltrnd = reader->getDouble();
-        break;
-    case 71:
-        dimtol = reader->getInt32();
-        break;
-    case 72:
-        dimlim = reader->getInt32();
-        break;
-    case 73:
-        dimtih = reader->getInt32();
-        break;
-    case 74:
-        dimtoh = reader->getInt32();
-        break;
-    case 75:
-        dimse1 = reader->getInt32();
-        break;
-    case 76:
-        dimse2 = reader->getInt32();
-        break;
-    case 77:
-        dimtad = reader->getInt32();
-        break;
-    case 78:
-        dimzin = reader->getInt32();
-        break;
-    case 79:
-        dimazin = reader->getInt32();
-        break;
     case 90:
         dimarcsym = reader->getInt32();
-        if (dimarcsym < 0 || dimarcsym > 2)
-            return false;
-        break;
-    case 170:
-        dimalt = reader->getInt32();
-        break;
-    case 171:
-        dimaltd = reader->getInt32();
-        break;
-    case 172:
-        dimtofl = reader->getInt32();
-        break;
-    case 173:
-        dimsah = reader->getInt32();
-        break;
-    case 174:
-        dimtix = reader->getInt32();
-        break;
-    case 175:
-        dimsoxd = reader->getInt32();
-        break;
-    case 176:
-        dimclrd = reader->getInt32();
-        dimColorCmc[0] = {};
-        break;
-    case 177:
-        dimclre = reader->getInt32();
-        dimColorCmc[1] = {};
-        break;
-    case 178:
-        dimclrt = reader->getInt32();
-        dimColorCmc[2] = {};
-        break;
-    case 179:
-        dimadec = reader->getInt32();
-        break;
-    case 270:
-        dimunit = reader->getInt32();
-        m_dxfDimensionPresence |= kDxfLegacyDimunit;
-        break;
-    case 271:
-        dimdec = reader->getInt32();
-        break;
-    case 272:
-        dimtdec = reader->getInt32();
-        break;
-    case 273:
-        dimaltu = reader->getInt32();
-        break;
-    case 274:
-        dimalttd = reader->getInt32();
-        break;
-    case 275:
-        dimaunit = reader->getInt32();
-        break;
-    case 276:
-        dimfrac = reader->getInt32();
-        m_dxfDimensionPresence |= kDxfModernDimfrac;
-        break;
-    case 277:
-        dimlunit = reader->getInt32();
-        m_dxfDimensionPresence |= kDxfModernDimlunit;
-        break;
-    case 278:
-        dimdsep = reader->getInt32();
-        break;
-    case 279:
-        dimtmove = reader->getInt32();
-        m_dxfDimensionPresence |= kDxfModernDimtmove;
-        break;
-    case 280:
-        dimjust = reader->getInt32();
-        break;
-    case 281:
-        dimsd1 = reader->getInt32();
-        break;
-    case 282:
-        dimsd2 = reader->getInt32();
-        break;
-    case 283:
-        dimtolj = reader->getInt32();
-        break;
-    case 284:
-        dimtzin = reader->getInt32();
-        break;
-    case 285:
-        dimaltz = reader->getInt32();
-        break;
-    case 286:
-        dimaltttz = reader->getInt32();
-        break;
-    case 287:
-        dimfit = reader->getInt32();
-        m_dxfDimensionPresence |= kDxfLegacyDimfit;
-        break;
-    case 288:
-        dimupt = reader->getInt32();
-        break;
-    case 289:
-        dimatfit = reader->getInt32();
-        m_dxfDimensionPresence |= kDxfModernDimatfit;
-        break;
+        return dimarcsym >= 0 && dimarcsym <= 2;
     case 290:
         dimfxlon = reader->getInt32();
-        if (dimfxlon != 0 && dimfxlon != 1)
-            return false;
-        break;
+        return dimfxlon == 0 || dimfxlon == 1;
     case 292: // Legacy LibreCAD compatibility spelling.
     case 294: // LibreDWG compatibility spelling.
     case 295: {
@@ -1037,41 +900,11 @@ bool DRW_Dimstyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         dimtxtdirection = value;
         break;
     }
-    case 340:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[5], dimtxsty,
-                reader->getUtf8String()))
-            return false;
-        retainDxfHandle(dimtxstyH);
-        break;
-    case 341:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[6], dimldrblk,
-                reader->getUtf8String()))
-            return false;
-        retainDxfHandle(dimldrblkH);
-        break;
-    case 342:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[2], dimblk,
-                reader->getUtf8String()))
-            return false;
-        retainDxfHandle(dimblkH);
-        break;
-    case 343:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[3], dimblk1,
-                reader->getUtf8String()))
-            return false;
-        retainDxfHandle(dimblk1H);
-        break;
-    case 344:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[4], dimblk2,
-                reader->getUtf8String()))
-            return false;
-        retainDxfHandle(dimblk2H);
-        break;
+    case 340: return text(5, dimtxsty, &dimtxstyH);
+    case 341: return text(6, dimldrblk, &dimldrblkH);
+    case 342: return text(2, dimblk, &dimblkH);
+    case 343: return text(3, dimblk1, &dimblk1H);
+    case 344: return text(4, dimblk2, &dimblk2H);
     case 345:
         retainDxfHandle(dimltypeH);
         m_dxfDimensionPresence |= kDxfDxfDimltype;
