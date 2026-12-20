@@ -359,6 +359,16 @@ bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
 bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodeLinkedObject(const DRW_MotionPath& object, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeLinkedObject(const DRW_CurvePath& object, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeLinkedObject(const DRW_PointPath& object, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeLinkedObject(const DRW_ObjectPtr& object, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeLinkedObject(const DRW_PartialViewingIndex& object, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
 bool encodeSunStudy(const DRW_SunStudy& study, DRW::Version version, dwgBufferW* body,
                     dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodePointCloudDef(const DRW_PointCloudDef& item, DRW::Version version,

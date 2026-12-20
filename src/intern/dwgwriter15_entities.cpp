@@ -831,194 +831,59 @@ bool dwgWriter15::writeSunStudy(const DRW_SunStudy& study) {
     return !objectWriteFailed();
 }
 
-bool dwgWriter15::writeMotionPath(const DRW_MotionPath& path) {
-    if (m_version < DRW::AC1015
-        || path.reactorHandles.size() > dwgSafety::MaxReactorCount
-        || path.extensionDictionaryFlag() > 1
-        || path.hasDataStorageBinaryData())
-        return false;
+static bool validLinkedObjectState(const DRW_TableEntry& object) {
+    return !object.hasDataStorageBinaryData() && object.extensionDictionaryFlag() <= 1
+        && object.reactorHandles.size() <= dwgSafety::MaxReactorCount;
+}
 
-    DRW_MotionPath object = path;
-    if (!prepareDwgCommonObjectState(object, m_version))
+template <typename T>
+bool dwgWriter15::emitLinkedObject(
+        std::uint32_t handle, const T& object,
+        const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
+        const std::vector<DRW_Entity::PendingHandleRef>& layerRefs) {
+    std::uint16_t ordinal = 0;
+    if (!getDwgClassInstanceClass(handle, ordinal))
         return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
+    auto& body = beginObject(handle);
+    dwgBufferW *strings, *handles;
+    if (!emitRecordPreamble(body, m_version, ordinal, handle, m_objectStrings,
+            m_objectHandles, strings, handles, object.reactorCount(),
+            object.extensionDictionaryFlag(), object.hasDataStorageBinaryData(),
+            &object.extData, &appIdRefs, &layerRefs, fileCodePageId())
+        || !drw_detail::encodeLinkedObject(object, m_version, &body, handles, true))
         return false;
-    }
-    object.handle = claimObjectHandle(object.handle);
-    if (!registerMotionPathObjectClass(object.handle))
-        return false;
-
-    dwgBufferW& body = beginObject(object.handle);
-    dwgBufferW *sb = nullptr;
-    dwgBufferW *hb = nullptr;
-    if (!emitRecordPreamble(
-            body, m_version,
-            typedDwgClassNum("AcDbMotionPath", "MOTIONPATH",
-                             DRW_MotionPath::kDwgClassNum),
-            object.handle, m_objectStrings, m_objectHandles, sb, hb,
-            object.reactorCount(), object.extensionDictionaryFlag(),
-            object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
-            &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
     finishObject();
     return !objectWriteFailed();
 }
 
-bool dwgWriter15::writeCurvePath(const DRW_CurvePath& path) {
-    if (m_version < DRW::AC1015
-        || path.reactorHandles.size() > dwgSafety::MaxReactorCount
-        || path.extensionDictionaryFlag() > 1
-        || path.hasDataStorageBinaryData())
-        return false;
-
-    DRW_CurvePath object = path;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    object.handle = claimObjectHandle(object.handle);
-    if (!registerCurvePathObjectClass(object.handle))
-        return false;
-
-    dwgBufferW& body = beginObject(object.handle);
-    dwgBufferW *sb = nullptr;
-    dwgBufferW *hb = nullptr;
-    if (!emitRecordPreamble(
-            body, m_version,
-            typedDwgClassNum("AcDbCurvePath", "CURVEPATH",
-                             DRW_CurvePath::kDwgClassNum),
-            object.handle, m_objectStrings, m_objectHandles, sb, hb,
-            object.reactorCount(), object.extensionDictionaryFlag(),
-            object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
-            &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    finishObject();
-    return !objectWriteFailed();
+bool dwgWriter15::writeMotionPath(const DRW_MotionPath& object) {
+    return validLinkedObjectState(object)
+        && writeTypedObject(object, DRW::AC1015, &dwgWriter::registerMotionPathObjectClass,
+                            &dwgWriter15::emitLinkedObject<DRW_MotionPath>);
 }
 
-bool dwgWriter15::writePointPath(const DRW_PointPath& path) {
-    if (m_version < DRW::AC1015
-        || path.reactorHandles.size() > dwgSafety::MaxReactorCount
-        || path.extensionDictionaryFlag() > 1
-        || path.hasDataStorageBinaryData())
-        return false;
-
-    DRW_PointPath object = path;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    object.handle = claimObjectHandle(object.handle);
-    if (!registerPointPathObjectClass(object.handle))
-        return false;
-
-    dwgBufferW& body = beginObject(object.handle);
-    dwgBufferW *sb = nullptr;
-    dwgBufferW *hb = nullptr;
-    if (!emitRecordPreamble(
-            body, m_version,
-            typedDwgClassNum("AcDbPointPath", "POINTPATH",
-                             DRW_PointPath::kDwgClassNum),
-            object.handle, m_objectStrings, m_objectHandles, sb, hb,
-            object.reactorCount(), object.extensionDictionaryFlag(),
-            object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
-            &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    finishObject();
-    return !objectWriteFailed();
+bool dwgWriter15::writeCurvePath(const DRW_CurvePath& object) {
+    return validLinkedObjectState(object)
+        && writeTypedObject(object, DRW::AC1015, &dwgWriter::registerCurvePathObjectClass,
+                            &dwgWriter15::emitLinkedObject<DRW_CurvePath>);
 }
 
-bool dwgWriter15::writeObjectPtr(const DRW_ObjectPtr& objectPtr) {
-    if (m_version < DRW::AC1015 || objectPtr.hasDataStorageBinaryData())
-        return false;
-
-    DRW_ObjectPtr object = objectPtr;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    object.handle = claimObjectHandle(object.handle);
-    if (!registerObjectPtrObjectClass(object.handle))
-        return false;
-
-    dwgBufferW& body = beginObject(object.handle);
-    dwgBufferW *sb = nullptr;
-    dwgBufferW *hb = nullptr;
-    if (!emitRecordPreamble(
-            body, m_version,
-            typedDwgClassNum("CAseDLPNTableRecord", "OBJECT_PTR",
-                             DRW_ObjectPtr::kDwgClassNum),
-            object.handle, m_objectStrings, m_objectHandles, sb, hb,
-            object.reactorCount(), object.extensionDictionaryFlag(),
-            object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
-            &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    finishObject();
-    return !objectWriteFailed();
+bool dwgWriter15::writePointPath(const DRW_PointPath& object) {
+    return validLinkedObjectState(object)
+        && writeTypedObject(object, DRW::AC1015, &dwgWriter::registerPointPathObjectClass,
+                            &dwgWriter15::emitLinkedObject<DRW_PointPath>);
 }
 
-bool dwgWriter15::writePartialViewingIndex(
-    const DRW_PartialViewingIndex& index) {
-    if (m_version < DRW::AC1015 || index.hasDataStorageBinaryData())
-        return false;
+bool dwgWriter15::writeObjectPtr(const DRW_ObjectPtr& object) {
+    return validLinkedObjectState(object)
+        && writeTypedObject(object, DRW::AC1015, &dwgWriter::registerObjectPtrObjectClass,
+                            &dwgWriter15::emitLinkedObject<DRW_ObjectPtr>);
+}
 
-    DRW_PartialViewingIndex object = index;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    object.handle = claimObjectHandle(object.handle);
-    if (!registerPartialViewingIndexObjectClass(object.handle))
-        return false;
-
-    dwgBufferW& body = beginObject(object.handle);
-    dwgBufferW *sb = nullptr;
-    dwgBufferW *hb = nullptr;
-    if (!emitRecordPreamble(
-            body, m_version,
-            typedDwgClassNum("AcDbPartialViewingIndex", "PARTIAL_VIEWING_INDEX",
-                             DRW_PartialViewingIndex::kDwgClassNum),
-            object.handle, m_objectStrings, m_objectHandles, sb, hb,
-            object.reactorCount(), object.extensionDictionaryFlag(),
-            object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
-            &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    finishObject();
-    return !objectWriteFailed();
+bool dwgWriter15::writePartialViewingIndex(const DRW_PartialViewingIndex& object) {
+    return validLinkedObjectState(object)
+        && writeTypedObject(object, DRW::AC1015, &dwgWriter::registerPartialViewingIndexObjectClass,
+                            &dwgWriter15::emitLinkedObject<DRW_PartialViewingIndex>);
 }
 
 bool dwgWriter15::writeRenderSettings(const DRW_RenderSettings& settings) {

@@ -468,6 +468,12 @@ protected:
             const std::vector<DRW_Entity::PendingHandleRef>&,
             const std::vector<DRW_Entity::PendingHandleRef>&));
 
+    template <typename T>
+    bool emitLinkedObject(
+        std::uint32_t handle, const T& object,
+        const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
+        const std::vector<DRW_Entity::PendingHandleRef>& layerRefs);
+
     bool emitLtypeRecord(std::uint32_t handle, const DRW_LType& lt);
     bool emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay);
     bool emitStyleRecord(std::uint32_t handle, const DRW_Textstyle& ts);

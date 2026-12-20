@@ -1,4 +1,112 @@
 namespace {
+template<class T> struct LinkedCodec : T {
+    using T::parseDwg;
+    using T::encodeDwg;
+};
+
+void testPathAndIndexLinks(TestContext& t) {
+    constexpr auto version = DRW::AC1032;
+    DRW_TextCodec codec;
+    codec.setVersion(version, false);
+    const auto check = [&](auto& source, auto write, std::vector<std::uint32_t> pointers, auto matches) {
+        source.handle = 0xA100u;
+        source.parentHandle = 0xA200u;
+        source.reactorHandles = {0xA300u};
+        source.setDwgCommonObjectState(1, 0, false);
+        DRW_Header header;
+        dwgWriter32 writer(nullptr, &header);
+        DRW::DwgObjectFrameReceipt receipt;
+        DwgObjectFrame frame;
+        if (!(writer.*write)(source) || !writer.getLastDwgObjectFrame(receipt))
+            return false;
+        auto bytes = writer.buffer();
+        dwgBuffer input(bytes.data(), bytes.size(), &codec);
+        const auto& refs = receipt.occurrences;
+        if (!frame.readAt(input, version, 0u) || refs.size() != 4u + pointers.size()
+            || refs[1].token.reference != source.parentHandle
+            || refs[2].token.reference != source.reactorHandles.front()
+            || refs[3].token.code != 3u || refs[3].token.reference != 0u)
+            return false;
+        for (std::size_t i = 0; i < pointers.size(); ++i) {
+            const auto& ref = refs[i + 4u];
+            if (ref.stream != DRW::DwgObjectHandleStream::Handles
+                || ref.token.code != 5u || ref.token.reference != pointers[i])
+                return false;
+        }
+        std::decay_t<decltype(source)> parsed;
+        const auto read = [&](auto& data, std::uint32_t bits, bool valid) {
+            dwgBuffer payload(data.data(), data.size(), &codec);
+            if (!valid)
+                return !parsed.parseDwg(version, &payload, bits) && !payload.isGood()
+                    && !parsed.handle && !parsed.parentHandle && parsed.reactorHandles.empty();
+            return parsed.parseDwg(version, &payload, bits) && payload.isGood()
+                && parsed.parentHandle == source.parentHandle && parsed.reactorHandles == source.reactorHandles
+                && matches(parsed);
+        };
+        if (!pointers.empty()) {
+            auto bad = frame.body();
+            const auto first = frame.objectDataBitSize() / 8u + 7u; // owner, reactor and null extension
+            if (first >= bad.size()) return false;
+            bad[first] ^= 0x10u; // hard pointer to soft pointer
+            if (!read(bad, frame.handleStreamBitSize(), false)) return false;
+            bad.resize(first);
+            if (!read(bad, 56u, false)) return false;
+        }
+        if (!read(frame.body(), frame.handleStreamBitSize(), true)) return false;
+
+        // Historical R2018 files used the standalone inline pointer layout.
+        dwgBufferW body(&codec), handles(&codec);
+        body.putObjType(version, source.kDwgClassNum);
+        dwgHandle own;
+        own.ref = source.handle;
+        body.putHandle(own);
+        body.putBitShort(0u);
+        body.putBitLong(1);
+        body.putBit(0);
+        body.putBit(0);
+        if (!source.encodeDwg(version, &body, nullptr, &handles)
+            || body.handleOccurrences().size() != 1u + pointers.size()
+            || handles.handleOccurrences().size() != 3u || handles.handleOccurrences().back().code != 0u)
+            return false;
+        for (int i = 0; i < 24; ++i) body.putBit(0);
+        body.alignToByte();
+        appendBits(body, handles);
+        return read(body.data(), static_cast<std::uint32_t>(handles.bitCount()), true);
+    };
+
+    LinkedCodec<DRW_MotionPath> motion;
+    motion.m_classVersion = 1;
+    motion.m_cameraPathHandle = 0xDC00u;
+    motion.m_targetPathHandle = 0xDD00u;
+    motion.m_frames = 120;
+    motion.m_frameRate = 30;
+    motion.m_cornerDeceleration = true;
+    t.expect(check(motion, &dwgWriter32::writeMotionPath, {0xDC00u, 0xDD00u, 0u}, [](const auto& m) {
+        return m.m_cameraPathHandle == 0xDC00u && m.m_targetPathHandle == 0xDD00u && !m.m_viewTableHandle
+            && m.m_frames == 120 && m.m_frameRate == 30 && m.m_cornerDeceleration;
+    }), "MOTIONPATH tail and historical inline links");
+    LinkedCodec<DRW_CurvePath> curve;
+    curve.m_classVersion = 1;
+    curve.m_entityHandle = 0xD900u;
+    t.expect(check(curve, &dwgWriter32::writeCurvePath, {0xD900u},
+                   [](const auto& c) { return c.m_entityHandle == 0xD900u; }), "CURVEPATH links");
+    LinkedCodec<DRW_PointPath> point;
+    point.m_classVersion = 1;
+    point.m_point = {7, 8, 9};
+    t.expect(check(point, &dwgWriter32::writePointPath, {}, [](const auto& p) {
+        return p.m_point.x == 7 && p.m_point.y == 8 && p.m_point.z == 9;
+    }), "POINTPATH links");
+    LinkedCodec<DRW_ObjectPtr> object;
+    t.expect(check(object, &dwgWriter32::writeObjectPtr, {}, [](const auto&) { return true; }),
+             "OBJECT_PTR links");
+    LinkedCodec<DRW_PartialViewingIndex> index;
+    index.m_entries = {{{1, 2, 3}, {4, 5, 6}, 0xD900u}, {{7, 8, 9}, {10, 11, 12}, 0xD901u}};
+    t.expect(check(index, &dwgWriter32::writePartialViewingIndex, {0xD900u, 0xD901u}, [](const auto& p) {
+        return p.m_entries.size() == 2u && p.m_entries[0].objectHandle == 0xD900u
+            && p.m_entries[1].objectHandle == 0xD901u && p.m_entries[1].extentsMax.z == 12;
+    }), "PARTIAL_VIEWING_INDEX links preserve row order");
+}
+
 void testSunStudyRoles(TestContext& t) {
     struct Study : DRW_SunStudy { using DRW_SunStudy::encodeDwg; } study;
     study.handle = 0xDA00u;
@@ -1574,6 +1682,7 @@ int main(int argc, char** argv) {
     testMeshDwgCreaseCountGuard(context);
     testScaleDwgPositiveUnitDomain(context);
     testSunStudyRoles(context);
+    testPathAndIndexLinks(context);
     testGroupVectors(context);
     testDictionaryVectors(context);
     testDictionaryItemWireRole(context);
