@@ -474,14 +474,8 @@ bool DRW_GeoPositionMarker::encodeDwg(DRW::Version v, dwgBufferW *buf,
 }
 
 bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
-    // Multi-line ATTRIB (R2018+, ODA spec §20.4.4): an embedded MTEXT object
-    // is introduced by the DXF embedded-object marker `101 / Embedded Object`
-    // (NOT `AcDbMText`).  Accept the historical `100 / Embedded Object`
-    // spelling on input for compatibility. After the marker, standard MTEXT
-    // group codes follow (10/20/30 insertion, 11/21/31 X-axis, 40 height, 41
-    // rect width, 71 attachment point, 72 drawing direction, 1 formatted text),
-    // then the ATTRIB-specific tail (tag=2, prompt=3 for ATTDEF, flags=70,
-    // lock-position=280) which we must NOT route into the embedded MText.
+    // Both group 101 and the historical group 100 can introduce one
+    // R2018 embedded MTEXT payload (ODA §20.4.4).
     const auto resolveLegacyEmbeddedHeader = [this]() {
         auto& header = m_dxfLegacyAttributeHeader;
         if (!header.active)
@@ -513,12 +507,11 @@ bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     if (dxfAfterAttributeXrecord && code != 102
         && (code < 1000 || code > 1071))
         return false;
-    if (code == 101) {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "Embedded Object") {
-            // ATTRIB/ATTDEF has one embedded MTEXT object. Reusing the same
-            // model for a second marker would overwrite or merge two nested
-            // scopes without a bounded carrier for the extra payload.
+    const auto sourceVersion = reader->getSourceVersion();
+    const bool legacy = sourceVersion != DRW::UNKNOWNV && sourceVersion < DRW::AC1032;
+    if (code == 100 || code == 101) {
+        const auto sub = reader->getStringView();
+        if (sub == "Embedded Object") {
             if (mtext || !resolveLegacyEmbeddedHeader())
                 return false;
             mtext = std::make_unique<DRW_MText>();
@@ -526,13 +519,11 @@ bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             mtext->m_dxfOrientationScope.mode =
                 DRW_MText::DxfOrientationScope::Mode::EmbeddedAttributeMText;
             dxfInAttributeSubclass = false;
+            return true;
         }
-        return true;
-    }
-    if (code == 100) {
-        const std::string_view sub = reader->getStringView();
+        if (code == 101)
+            return true;
         if (sub == "AcDbXrecord") {
-            const DRW::Version sourceVersion = reader->getSourceVersion();
             if (!dxfInAttributeSubclass || dxfInAttributeXrecord
                 || hasDxfXrecord || mtext
                 || (sourceVersion != DRW::UNKNOWNV
@@ -542,27 +533,12 @@ bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
             dxfInAttributeXrecord = true;
             return true;
         }
-        if (sub == "Embedded Object") {
-            // The legacy spelling has the same single-scope rule as 101.
-            if (mtext || !resolveLegacyEmbeddedHeader())
-                return false;
-            mtext = std::make_unique<DRW_MText>();
-            if (attVersion == 0) attVersion = 1;
-            mtext->m_dxfOrientationScope.mode =
-                DRW_MText::DxfOrientationScope::Mode::EmbeddedAttributeMText;
-        }
-        // The DWG R2018 attribute type is determined by the host subclass.
-        // Group 71 inside the nested MTEXT scope is its attachment point, so
-        // it cannot provide the parent ATTRIB/ATTDEF type used by the encoder.
-        if (mtext && sub == "AcDbAttribute")
-            m_attributeType = 2;
-        else if (mtext && sub == "AcDbAttributeDefinition")
-            m_attributeType = 4;
-        dxfInAttributeSubclass = sub == "AcDbAttribute"
-            || sub == "AcDbAttributeDefinition";
-        if (dxfInAttributeSubclass && !mtext
-            && reader->getSourceVersion() != DRW::UNKNOWNV
-            && reader->getSourceVersion() < DRW::AC1032) {
+        // Group 71 within MTEXT is its attachment point. The host
+        // subclass sets the multiline attribute type.
+        dxfInAttributeSubclass = sub == "AcDbAttribute" || sub == "AcDbAttributeDefinition";
+        if (dxfInAttributeSubclass && mtext)
+            m_attributeType = sub == "AcDbAttribute" ? 2 : 4;
+        if (dxfInAttributeSubclass && !mtext && legacy) {
             m_dxfLegacyAttributeHeader = {};
             m_dxfLegacyAttributeHeader.active = true;
             m_dxfLegacyAttributeHeader.textgen = textgen;
@@ -570,64 +546,41 @@ bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         }
         return true;
     }
-    // Earlier DXF ATTRIB/ATTDEF records can put the ordinary TEXT generation
-    // and horizontal-justification fields in the attribute subclass. The
-    // multiline attribute header is an R2018 profile; interpreting legacy
-    // groups 71/72 as that header discards the host text properties.
-    const DRW::Version sourceVersion = reader->getSourceVersion();
-    const bool possibleMultilineHeader = sourceVersion == DRW::UNKNOWNV
-        || sourceVersion >= DRW::AC1032;
-    if (dxfInAttributeSubclass && !mtext && possibleMultilineHeader) {
-        if (code == 71) {
+    if (dxfInAttributeSubclass && !mtext) {
+        // Legacy TEXT alignment and generation remain live until a
+        // subsequent marker confirms this was a multiline header.
+        if (legacy) {
+            if (code == 71) {
+                m_dxfLegacyAttributeHeader.candidateType = reader->getInt32();
+                m_dxfLegacyAttributeHeader.typeSeen = true;
+            } else if (code == 72) {
+                m_dxfLegacyAttributeHeader.horizontalSeen = true;
+            }
+        } else if (code == 71) {
             const int value = reader->getInt32();
             if (value < 0 || value > std::numeric_limits<std::uint8_t>::max())
                 return false;
             m_attributeType = static_cast<std::uint8_t>(value);
             return true;
-        }
-        if (code == 72) {
+        } else if (code == 72) {
             (void)reader->getInt32();
             return true;
         }
     }
-    if (dxfInAttributeSubclass && !mtext && !possibleMultilineHeader) {
-        if (code == 71) {
-            m_dxfLegacyAttributeHeader.candidateType = reader->getInt32();
-            m_dxfLegacyAttributeHeader.typeSeen = true;
-        } else if (code == 72) {
-            m_dxfLegacyAttributeHeader.horizontalSeen = true;
-        }
-    }
-    // XDATA after the attribute subclass belongs to the host ATTRIB/ATTDEF,
-    // not to the embedded MTEXT object. Keep it on the ordinary entity path
-    // so APPID groups and their ordered values remain attached to the host.
-    if (mtext && code >= 1000 && code <= 1071)
-        return DRW_Entity::parseCode(code, reader);
-    // Inside the embedded MText scope, route MText codes (including group 3
-    // continuation chunks) to mtext until the AcDbAttribute subclass begins;
-    // only then do codes 2/3/70/280 belong to ATTRIB / ATTDEF.
-    if (mtext && !dxfInAttributeSubclass)
-        return mtext->parseCode(code, reader);
-    if (mtext && dxfInAttributeSubclass) {
-        switch (code) {
-        case 2:    // tag (ATTRIB-specific; group 1 in MText is text body)
-        case 3:    // prompt (ATTDEF-specific)
-        case 70:   // ATTRIB flags
-        case 73:   // obsolete field length, not MTEXT line spacing
-        case 74:   // host vertical alignment, not an MTEXT field
-        case 280:  // ATTRIB lock-position
-            break; // fall through to ATTRIB handling below
-        default:
+    if (mtext) {
+        // Keep XDATA and the attribute tail on the host. Group 3
+        // continues MTEXT until the attribute subclass begins.
+        if (code >= 1000 && code <= 1071)
+            return DRW_Entity::parseCode(code, reader);
+        const bool hostField = code == 2 || code == 3 || code == 70
+            || code == 73 || code == 74 || code == 280;
+        if (!dxfInAttributeSubclass || !hostField)
             return mtext->parseCode(code, reader);
-        }
     }
     switch (code) {
     case 2:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTagBytes, tag,
-                reader->getUtf8String()))
-            return false;
-        break;
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedTagBytes, tag,
+                                             reader->getUtf8String());
     case 70:
         attribFlags = reader->getInt32();
         break;
@@ -1055,266 +1008,199 @@ bool DRW_Attdef::encodeDwg(DRW::Version version, dwgBufferW *buf,
   return DRW_Attrib::encodeDwg(version, buf, bs, strBuf, handleBuf);
 }
 
-bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
-    const auto appendMTextChunk = [this, &reader](bool decodeWholeText) {
-        // The record owns strData only until the next readRec(). Append it
-        // directly into the MTEXT owner instead of first allocating a
-        // temporary string for every physical group-1/group-3 chunk.
-        const std::string_view chunk = reader->getStringView();
-        const auto& budget = reader->retainedByteBudget();
-        const std::size_t maxSize =
-            (std::numeric_limits<std::size_t>::max)();
-        if (chunk.size() > maxSize - text.size()) {
-            if (budget != nullptr)
-                budget->reject();
-            return false;
-        }
-        const std::size_t nextSize = text.size() + chunk.size();
-        // Each code-1 conversion walks the accumulated prefix. Charge those
-        // deterministic source-byte visits cumulatively before appending or
-        // decoding; code-3 chunks are assembled once and are not charged here.
-        if (decodeWholeText && !reader->chargeDecodeWork(nextSize))
-            return false;
-        if (budget == nullptr) {
-            if (m_dxfRetainedTextLease
-                && !m_dxfRetainedTextLease->bind(nullptr, text.size()))
-                return false;
-            text.append(chunk.data(), chunk.size());
-            if (decodeWholeText)
-                text = reader->toUtf8MTextString(text);
-            return true;
-        }
-
-        if (!m_dxfRetainedTextLease) {
-            m_dxfRetainedTextLease =
-                std::make_shared<DxfReadRetainedLease>(budget);
-        }
-        if (!m_dxfRetainedTextLease->bind(budget, text.size()))
-            return false;
-
-        if (decodeWholeText && nextSize > maxSize / 5u) {
+namespace {
+bool appendMTextChunk(dxfReader& reader, std::string& text,
+                      std::shared_ptr<DxfReadRetainedLease>& lease, bool decodeWholeText) {
+    // The record owns strData only until the next readRec(). Append it
+    // directly into the MTEXT owner instead of first allocating a
+    // temporary string for every physical group-1/group-3 chunk.
+    const std::string_view chunk = reader.getStringView();
+    const auto& budget = reader.retainedByteBudget();
+    const std::size_t maxSize =
+        (std::numeric_limits<std::size_t>::max)();
+    if (chunk.size() > maxSize - text.size()) {
+        if (budget != nullptr)
             budget->reject();
+        return false;
+    }
+    const std::size_t nextSize = text.size() + chunk.size();
+    // Each code-1 conversion walks the accumulated prefix. Charge those
+    // deterministic source-byte visits cumulatively before appending or
+    // decoding; code-3 chunks are assembled once and are not charged here.
+    if (decodeWholeText && !reader.chargeDecodeWork(nextSize))
+        return false;
+    if (budget == nullptr) {
+        if (lease
+            && !lease->bind(nullptr, text.size()))
             return false;
-        }
+        text.append(chunk.data(), chunk.size());
+        if (decodeWholeText)
+            text = reader.toUtf8MTextString(text);
+        return true;
+    }
 
-        // Keep the full assembled text charged to its owning MTEXT value
-        // across physical record boundaries and through callback publication.
-        // Code 1 also converts the entire accumulated prefix by value: reserve
-        // one input copy plus the maximum four-byte-per-source-byte output
-        // before the codec allocates either representation.
-        const std::size_t previousSize = text.size();
-        if (!m_dxfRetainedTextLease->resizeTo(nextSize))
-            return false;
-        const std::size_t decodeBytes = decodeWholeText ? nextSize * 5u : 0u;
-        DxfReadRetainedReservation decodeReservation(budget, decodeBytes);
-        if (decodeWholeText && !decodeReservation.reserved()) {
-            (void)m_dxfRetainedTextLease->resizeTo(previousSize);
-            return false;
-        }
+    if (!lease) {
+        lease =
+            std::make_shared<DxfReadRetainedLease>(budget);
+    }
+    if (!lease->bind(budget, text.size()))
+        return false;
 
-        try {
-            text.append(chunk.data(), chunk.size());
-        } catch (...) {
-            (void)m_dxfRetainedTextLease->resizeTo(previousSize);
-            throw;
-        }
-        if (!decodeWholeText)
-            return true;
+    if (decodeWholeText && nextSize > maxSize / 5u) {
+        budget->reject();
+        return false;
+    }
 
-        std::string decoded;
-        try {
-            decoded = reader->toUtf8MTextString(text);
-        } catch (...) {
-            // The converter's by-value input and partial output are gone as
-            // stack unwinds. The assembled raw text remains charged to this
-            // entity until it is destroyed or successfully replaced.
-            throw;
-        }
+    // Keep the full assembled text charged to its owning MTEXT value
+    // across physical record boundaries and through callback publication.
+    // Code 1 also converts the entire accumulated prefix by value: reserve
+    // one input copy plus the maximum four-byte-per-source-byte output
+    // before the codec allocates either representation.
+    const std::size_t previousSize = text.size();
+    if (!lease->resizeTo(nextSize))
+        return false;
+    const std::size_t decodeBytes = decodeWholeText ? nextSize * 5u : 0u;
+    DxfReadRetainedReservation decodeReservation(budget, decodeBytes);
+    if (decodeWholeText && !decodeReservation.reserved()) {
+        (void)lease->resizeTo(previousSize);
+        return false;
+    }
 
-        const std::size_t decodedOutputBound = nextSize * 4u;
-        if (decoded.size() > decodedOutputBound) {
-            budget->reject();
+    try {
+        text.append(chunk.data(), chunk.size());
+    } catch (...) {
+        (void)lease->resizeTo(previousSize);
+        throw;
+    }
+    if (!decodeWholeText)
+        return true;
+
+    // A conversion exception leaves the raw text charged to its owner.
+    auto decoded = reader.toUtf8MTextString(text);
+    if (decoded.size() > nextSize * 4u || !decodeReservation.resize(decoded.size())) {
+        budget->reject();
+        return false;
+    }
+    text.swap(decoded);
+    decoded.clear();
+    return lease->adopt(decodeReservation);
+}
+
+// Standalone R2018 columns reuse main MTEXT group codes. Each scalar
+// and point component has its own presence bit within this scope.
+template<class Scope>
+bool readMTextColumn(DRW_MText& m, Scope& scope, int code,
+                     const std::unique_ptr<dxfReader>& reader) {
+    const auto scalar = [&](bool& seen, double& field) {
+        if (seen)
             return false;
-        }
-        if (!decodeReservation.resize(decoded.size())) {
-            budget->reject();
-            return false;
-        }
-        text.swap(decoded);
-        decoded.clear(); // the replaced raw text is no longer logically live
-        // Transfer the already-reserved output bytes to the entity's lifetime
-        // lease while releasing the superseded raw assembly charge.
-        return m_dxfRetainedTextLease->adopt(decodeReservation);
+        field = reader->getDouble();
+        seen = std::isfinite(field);
+        return seen;
     };
+    const auto flag = [&](bool& seen, bool& field) {
+        if (seen || !readDxfBool(reader, field))
+            return false;
+        seen = true;
+        return true;
+    };
+    int value = 0;
+    switch (code) {
+    case 10: case 20: case 30:
+    case 11: case 21: case 31: {
+        const bool axis = code % 10 == 0;
+        auto& mask = axis ? scope.directionComponents : scope.insertionComponents;
+        auto& point = axis ? m.m_r2018XAxisDir : m.m_r2018InsertionPoint;
+        const unsigned bit = 1u << (code / 10 - 1);
+        if (mask & bit)
+            return false;
+        const auto component = reader->getDouble();
+        if (!std::isfinite(component))
+            return false;
+        if (code < 20)
+            point.x = component;
+        else if (code < 30)
+            point.y = component;
+        else
+            point.z = component;
+        mask = static_cast<std::uint8_t>(mask | bit);
+        return true;
+    }
+    case 40: return scalar(scope.rectangleWidthSeen, m.m_r2018RectWidth);
+    case 41: return scalar(scope.rectangleHeightSeen, m.m_r2018RectHeight);
+    case 42: return scalar(scope.totalWidthSeen, m.m_r2018ExtentsWidth);
+    case 43: return scalar(scope.totalHeightSeen, m.m_r2018ExtentsHeight);
+    case 44: return scalar(scope.columnWidthSeen, m.m_r2018ColumnWidth);
+    case 45: return scalar(scope.columnGutterSeen, m.m_r2018ColumnGutter);
+    case 46: {
+        auto& heights = m.m_r2018ColumnHeights;
+        if (heights.size() >= kMaxMTextColumnHeights
+            || (scope.columnCountSeen && heights.size() >= static_cast<std::size_t>(m.m_r2018ColumnCount)))
+            return false;
+        const double height = reader->getDouble();
+        if (!std::isfinite(height))
+            return false;
+        heights.push_back(height);
+        return true;
+    }
+    case 70:
+        if (scope.attachmentSeen
+            || !readDxfIntInRange(reader, 1, 9, value))
+            return false;
+        m.m_r2018Attachment = value;
+        scope.attachmentSeen = true;
+        return true;
+    case 71:
+        if (scope.columnTypeSeen
+            || !readDxfIntInRange(reader, 1, 2, value))
+            return false;
+        m.m_r2018ColumnType = static_cast<std::uint16_t>(value);
+        scope.columnTypeSeen = true;
+        return true;
+    case 72:
+        if (scope.columnCountSeen
+            || !readDxfIntInRange(reader, 0,
+                kMaxMTextColumnHeights, value))
+            return false;
+        m.m_r2018ColumnCount = value;
+        scope.columnCountSeen = true;
+        return m.m_r2018ColumnHeights.size()
+            <= static_cast<std::size_t>(m.m_r2018ColumnCount);
+    case 73: return flag(scope.autoHeightSeen, m.m_r2018ColumnAutoHeight);
+    case 74: return flag(scope.flowReversedSeen, m.m_r2018ColumnFlowReversed);
+    default: return false;
+    }
+}
+} // namespace
 
+bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     if (code == 101) {
-        const std::string_view marker = reader->getStringView();
-        if (marker == "Embedded Object") {
-            // This marker has host-specific meaning. For a standalone MTEXT
-            // it starts the R2018 column-object grammar; ATTRIB/ATTDEF set
-            // their own embedded-MTEXT mode before forwarding any payload.
-            m_dxfOrientationScope.mode =
-                DxfOrientationScope::Mode::StandaloneColumnObject;
+        if (reader->getStringView() == "Embedded Object") {
+            m_dxfOrientationScope.mode = DxfOrientationScope::Mode::StandaloneColumnObject;
             m_r2018DxfColumnContextPresent = true;
         }
         return true;
     }
-    if (m_dxfOrientationScope.mode
-        == DxfOrientationScope::Mode::StandaloneColumnObject) {
-        if (code >= 1000) {
-            // XDATA follows the embedded object in some producer profiles;
-            // it belongs to the outer MTEXT entity, not its column object.
-            m_dxfOrientationScope.mode = DxfOrientationScope::Mode::Main;
-        } else {
-            const auto readFiniteDouble = [&reader](double& target) {
-                target = reader->getDouble();
-                return std::isfinite(target);
-            };
-            const auto readPointComponent = [&reader](double& target,
-                                                       std::uint8_t& mask,
-                                                       std::uint8_t bit) {
-                if ((mask & bit) != 0)
-                    return false;
-                const double component = reader->getDouble();
-                if (!std::isfinite(component))
-                    return false;
-                target = component;
-                mask = static_cast<std::uint8_t>(mask | bit);
-                return true;
-            };
-            int value = 0;
-            switch (code) {
-            case 70:
-                if (m_dxfOrientationScope.attachmentSeen
-                    || !readDxfIntInRange(reader, 1, 9, value))
-                    return false;
-                m_r2018Attachment = value;
-                m_dxfOrientationScope.attachmentSeen = true;
-                return true;
-            case 10:
-                return readPointComponent(m_r2018XAxisDir.x,
-                    m_dxfOrientationScope.directionComponents, 1u);
-            case 20:
-                return readPointComponent(m_r2018XAxisDir.y,
-                    m_dxfOrientationScope.directionComponents, 2u);
-            case 30:
-                return readPointComponent(m_r2018XAxisDir.z,
-                    m_dxfOrientationScope.directionComponents, 4u);
-            case 11:
-                return readPointComponent(m_r2018InsertionPoint.x,
-                    m_dxfOrientationScope.insertionComponents, 1u);
-            case 21:
-                return readPointComponent(m_r2018InsertionPoint.y,
-                    m_dxfOrientationScope.insertionComponents, 2u);
-            case 31:
-                return readPointComponent(m_r2018InsertionPoint.z,
-                    m_dxfOrientationScope.insertionComponents, 4u);
-            case 40:
-                if (m_dxfOrientationScope.rectangleWidthSeen
-                    || !readFiniteDouble(m_r2018RectWidth))
-                    return false;
-                m_dxfOrientationScope.rectangleWidthSeen = true;
-                return true;
-            case 41:
-                if (m_dxfOrientationScope.rectangleHeightSeen
-                    || !readFiniteDouble(m_r2018RectHeight))
-                    return false;
-                m_dxfOrientationScope.rectangleHeightSeen = true;
-                return true;
-            case 42:
-                if (m_dxfOrientationScope.totalWidthSeen
-                    || !readFiniteDouble(m_r2018ExtentsWidth))
-                    return false;
-                m_dxfOrientationScope.totalWidthSeen = true;
-                return true;
-            case 43:
-                if (m_dxfOrientationScope.totalHeightSeen
-                    || !readFiniteDouble(m_r2018ExtentsHeight))
-                    return false;
-                m_dxfOrientationScope.totalHeightSeen = true;
-                return true;
-            case 44:
-                if (m_dxfOrientationScope.columnWidthSeen
-                    || !readFiniteDouble(m_r2018ColumnWidth))
-                    return false;
-                m_dxfOrientationScope.columnWidthSeen = true;
-                return true;
-            case 45:
-                if (m_dxfOrientationScope.columnGutterSeen
-                    || !readFiniteDouble(m_r2018ColumnGutter))
-                    return false;
-                m_dxfOrientationScope.columnGutterSeen = true;
-                return true;
-            case 46: {
-                double heightValue = 0.0;
-                if (m_r2018ColumnHeights.size()
-                        >= static_cast<std::size_t>(kMaxMTextColumnHeights)
-                    || (m_dxfOrientationScope.columnCountSeen
-                        && m_r2018ColumnHeights.size()
-                            >= static_cast<std::size_t>(m_r2018ColumnCount))
-                    || !readFiniteDouble(heightValue))
-                    return false;
-                m_r2018ColumnHeights.push_back(heightValue);
-                return true;
-            }
-            case 71:
-                if (m_dxfOrientationScope.columnTypeSeen
-                    || !readDxfIntInRange(reader, 1, 2, value))
-                    return false;
-                m_r2018ColumnType = static_cast<std::uint16_t>(value);
-                m_dxfOrientationScope.columnTypeSeen = true;
-                return true;
-            case 72:
-                if (m_dxfOrientationScope.columnCountSeen
-                    || !readDxfIntInRange(reader, 0,
-                        kMaxMTextColumnHeights, value))
-                    return false;
-                m_r2018ColumnCount = value;
-                m_dxfOrientationScope.columnCountSeen = true;
-                return m_r2018ColumnHeights.size()
-                    <= static_cast<std::size_t>(m_r2018ColumnCount);
-            case 73:
-                if (m_dxfOrientationScope.autoHeightSeen
-                    || !readDxfBool(reader, m_r2018ColumnAutoHeight))
-                    return false;
-                m_dxfOrientationScope.autoHeightSeen = true;
-                return true;
-            case 74:
-                if (m_dxfOrientationScope.flowReversedSeen
-                    || !readDxfBool(reader, m_r2018ColumnFlowReversed))
-                    return false;
-                m_dxfOrientationScope.flowReversedSeen = true;
-                return true;
-            default:
-                // A marker-scoped whitelist is intentional: treating an
-                // unknown nested field as a main MTEXT group can mutate the
-                // entity while silently losing the column-object meaning.
-                return false;
-            }
-        }
+    if (m_dxfOrientationScope.mode == DxfOrientationScope::Mode::StandaloneColumnObject) {
+        if (code < 1000)
+            return readMTextColumn(*this, m_dxfOrientationScope, code, reader);
+        // XDATA following the column object belongs to the outer entity.
+        m_dxfOrientationScope.mode = DxfOrientationScope::Mode::Main;
     }
     switch (code) {
-    case 1:
-        if (!appendMTextChunk(true))
-            return false;
-        break;
-    case 11:
-        hasXAxisVec = true;
+    case 1: case 3:
+        return appendMTextChunk(*reader, text, m_dxfRetainedTextLease, code == 1);
+    case 11: case 50:
+        // The last direction or rotation tag wins.
+        hasXAxisVec = code == 11;
         m_dxfOrientationSeen = true;
         m_dxfOrientationSnapshotValid = false;
-        return DRW_Text::parseCode(code, reader);
-    case 3:
-        if (!appendMTextChunk(false))
-            return false;
+        if (code == 11)
+            return DRW_Text::parseCode(code, reader);
+        angle = reader->getDouble();
         break;
     case 44:
         interlin = reader->getDouble();
-        break;
-    case 50: // djm: per dxf docs, last of code 11 or code 50 prevails
-        hasXAxisVec = false;
-        m_dxfOrientationSeen = true;
-        m_dxfOrientationSnapshotValid = false;
-        angle = reader->getDouble();
         break;
     case 73: {
         const int value = reader->getInt32();
@@ -1323,19 +1209,10 @@ bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         linespacingStyle = static_cast<std::uint16_t>(value);
         break;
     }
-    // MTEXT groups 42 and 43 are read-only computed values in the main
-    // entity context. The R2018 Embedded Object scope above has separate
-    // meanings for these codes (column-object total extents) and retains
-    // those values there; don't let optional main-context copies populate
-    // the column-only fields.
-    case 42:
-    case 43:
+    case 42: case 43:
+        // Main-context extents are computed. Only columns retain them.
         (void)reader->getDouble();
         break;
-    // Defined height, R2007+. There was no case for it anywhere in the
-    // MTEXT -> TEXT -> LINE -> POINT -> ENTITY chain, so it fell to the
-    // default and the value was gone -- on the ATTRIB/ATTDEF embedded object
-    // too, since DRW_Attrib::parseCode routes MTEXT codes through here.
     case 46:
         m_definedHeight = reader->getDouble();
         m_definedHeightPresent = true;
@@ -1343,38 +1220,22 @@ bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 45:
         m_backgroundScale = reader->getDouble();
         break;
-    case 63:
-        m_backgroundColor = reader->getInt32();
-        m_backgroundColorDwgMethod = 0xFFu;
-        m_backgroundColorDwgFlags = 0u;
-        m_backgroundColorDwgIndex = 0u;
-        m_backgroundColorDwgMetadataPresent = false;
-        break;
     case 90:
         m_backgroundFlags = reader->getInt32();
         break;
-    // 63 is an ACI index and 421 a 24-bit true colour: two groups a file can
-    // carry at the same time, which the reference in fact calls for. Both used
-    // to land in m_backgroundColor, so whichever came last won and was then
-    // read back as the wrong kind of colour.
-    case 421:
-        m_backgroundColorTrue = reader->getInt32();
-        m_backgroundTrueColor = m_backgroundColorTrue;
+    case 63: case 421: case 431:
+        // ACI, true colour and name can coexist. Each replaces DWG provenance.
+        if (code == 63)
+            m_backgroundColor = reader->getInt32();
+        else if (code == 421)
+            m_backgroundTrueColor = m_backgroundColorTrue = reader->getInt32();
         m_backgroundColorDwgMethod = 0xFFu;
         m_backgroundColorDwgFlags = 0u;
         m_backgroundColorDwgIndex = 0u;
         m_backgroundColorDwgMetadataPresent = false;
-        break;
-    case 431:
-        m_backgroundColorDwgMethod = 0xFFu;
-        m_backgroundColorDwgFlags = 0u;
-        m_backgroundColorDwgIndex = 0u;
-        m_backgroundColorDwgMetadataPresent = false;
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedBackgroundColorNameBytes,
-                m_backgroundColorName, reader->getUtf8String()))
-            return false;
-        break;
+        return code != 431 || replaceDxfRetainedStringField(
+            reader, m_dxfRetainedBackgroundColorNameBytes, m_backgroundColorName,
+            reader->getUtf8String());
     case 441:
         m_backgroundTransparency = reader->getInt32();
         break;
