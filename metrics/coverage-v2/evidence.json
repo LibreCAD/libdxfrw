@@ -2481,9 +2481,11 @@
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
           "tests/dwg_idbuffer_reference.py",
-          "tests/dwg_group_member_role_adapter_tests.cpp"
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open. A six-version rooted graph also retains the IDBUFFER soft reference to a model-space line after ODA resave."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2500,9 +2502,11 @@
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
           "tests/dwg_idbuffer_reference.py",
-          "tests/dwg_group_member_role_adapter_tests.cpp"
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open. A six-version rooted graph also retains the IDBUFFER soft reference to a model-space line after ODA resave."
       }
     }
   },
@@ -2558,9 +2562,11 @@
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
           "tests/dwg_idbuffer_reference.py",
-          "tests/dwg_group_member_role_adapter_tests.cpp"
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open. A six-version rooted graph also retains the IDBUFFER soft reference to a model-space line after ODA resave."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2577,9 +2583,11 @@
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
           "tests/dwg_idbuffer_reference.py",
-          "tests/dwg_group_member_role_adapter_tests.cpp"
+          "tests/dwg_group_member_role_adapter_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decode check ordered soft pointers, repeated references and owner identity. Wrong roles and wide references have separate refusal controls. Native producer and graph qualification remain open. A six-version rooted graph also retains the IDBUFFER soft reference to a model-space line after ODA resave."
       }
     }
   },
@@ -2617,9 +2625,12 @@
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
-          "tests/dwg_layer_index_reference.py"
+          "tests/dwg_layer_index_reference.py",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_reader_matrix_part_07.inc"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open. Rooted six-version sources use hard pointers. ODA resaves the IDBUFFER member as a hard owner. Both roles publish the member and retain the raw frame. Typed fields alone do not preserve this distinction."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2635,9 +2646,11 @@
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
-          "tests/dwg_layer_index_reference.py"
+          "tests/dwg_layer_index_reference.py",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open. Rooted six-version sources use hard pointers. ODA resaves the IDBUFFER member as a hard owner. Both roles publish the member and retain the raw frame. Typed fields alone do not preserve this distinction."
       },
       "dxf_write": {
         "state": "partial",
@@ -2693,9 +2706,12 @@
         "owner": "src/objects/drw_objects_layout.cpp",
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
-          "tests/dwg_layer_index_reference.py"
+          "tests/dwg_layer_index_reference.py",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/split/dwg_reader_matrix_part_07.inc"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open. Rooted six-version sources use hard pointers. ODA resaves the IDBUFFER member as a hard owner. Both roles publish the member and retain the raw frame. Typed fields alone do not preserve this distinction."
       },
       "dwg_encode": {
         "state": "partial",
@@ -2711,9 +2727,11 @@
         "owner": "src/objects/drw_objects_object_output.cpp",
         "witnesses": [
           "tests/dwg_layer_index_reference_tests.cpp",
-          "tests/dwg_layer_index_reference.py"
+          "tests/dwg_layer_index_reference.py",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open."
+        "reason": "Generated six-version round trips and independent LibreDWG decoding verify timestamp, ordered names, counts and hard pointers. Producer and graph closure remain open. Rooted six-version sources use hard pointers. ODA resaves the IDBUFFER member as a hard owner. Both roles publish the member and retain the raw frame. Typed fields alone do not preserve this distinction."
       },
       "dxf_write": {
         "state": "partial",
@@ -4285,6 +4303,8 @@
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1024",
           "AC1027"
         ],
@@ -4292,23 +4312,30 @@
         "witnesses": [
           "tests/dwg_ac1024_default_material_tests.cpp",
           "tests/dwg_default_material_optin_tests.cpp",
-          "tests/dwg_material_replay_refusal_tests.cpp"
+          "tests/dwg_material_replay_refusal_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated default and selected nonprocedural material controls check typed fields and refuse unqualified replay. Other material profiles and document ownership remain open."
+        "reason": "Generated default and selected nonprocedural material controls check typed fields and refuse unqualified replay. Other material profiles and document ownership remain open. AC1015 and AC1018 readback retains the two strings and the opaque 542-bit default surface across a second write. The legacy map fields remain opaque."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": [
+          "AC1015",
+          "AC1018",
           "AC1024",
           "AC1027"
         ],
         "owner": "src/intern/dwgwriter15_objects.cpp",
         "witnesses": [
           "tests/dwg_ac1024_default_material_tests.cpp",
-          "tests/dwg_default_material_optin_tests.cpp"
+          "tests/dwg_default_material_optin_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "tests/dwg_material_replay_refusal_tests.cpp"
         ],
-        "reason": "Selected default-material graph and exact-body writer controls cover bounded profiles. Newly authored general materials and full graph closure remain unqualified."
+        "reason": "Selected default-material graph and exact-body writer controls cover bounded profiles. Newly authored general materials and full graph closure remain unqualified. AC1015 and AC1018 also write the default surface for name and description authoring. A separate ODA resave checks all six maps, colors and ownership. Custom surface edits remain refused."
       },
       "dxf_read": {
         "state": "partial",
@@ -4325,9 +4352,11 @@
           "tests/dxf_fixture_tests.cpp",
           "tests/split/dxf_fixture_part_17.inc",
           "tests/dxf_sparse_material_raw_tests.cpp",
-          "LIBRECAD_SYNC.md"
+          "LIBRECAD_SYNC.md",
+          "tests/dxf_default_material_oracle.py",
+          "tests/dxf_compact_material_graph_tests.cpp"
         ],
-        "reason": "Generated ASCII/binary field and source-order controls include specular method 73 after a complete diffuse matrix. An independent producer sample also reads. Sparse and other profiles remain limited."
+        "reason": "Generated ASCII/binary field and source-order controls include specular method 73 after a complete diffuse matrix. An independent producer sample also reads. Sparse and other profiles remain limited. The opt-in AC1021 through AC1032 ezdxf 1.4.4 default graph preserves the ambiguous second group 73 as opaque source. Physical dictionary, owner and reactor links are checked for ASCII and binary. AC1018 refuses this profile."
       },
       "dxf_write": {
         "state": "partial",
@@ -4342,9 +4371,11 @@
         "witnesses": [
           "tests/dxf_fixture_tests.cpp",
           "tests/split/dxf_fixture_part_17.inc",
-          "tests/dxf_sparse_material_raw_tests.cpp"
+          "tests/dxf_sparse_material_raw_tests.cpp",
+          "tests/dxf_default_material_oracle.py",
+          "tests/dxf_compact_material_graph_tests.cpp"
         ],
-        "reason": "Generated typed output and raw replay cover selected field profiles in ASCII/binary. Typed output uses group 76 and raw replay preserves source spelling. General graph closure remains open."
+        "reason": "Generated typed output and raw replay cover selected field profiles in ASCII/binary. Typed output uses group 76 and raw replay preserves source spelling. General graph closure remains open. The opt-in AC1021 through AC1032 ezdxf 1.4.4 default graph preserves the ambiguous second group 73 as opaque source. Physical dictionary, owner and reactor links are checked for ASCII and binary. AC1018 refuses this profile."
       }
     }
   },
@@ -4742,6 +4773,46 @@
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
         "reason": "The typed callback matches the selected render entry fields for the same generated files and ODA AC1032 resaves, with no opaque tail. LibreDWG checks ordered source values. This does not establish independent native production in all source versions."
+      }
+    }
+  },
+  "core:OBJECT:LIGHTLIST": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "Generated rooted lists through ODA resave cover empty AC1015 and AC1018 records and a named LIGHT target on AC1021 through AC1032. The inline reference is checked in ODA DXF and library readback. LibreDWG 0.15 does not expose that handle reliably. General membership, producer and rendering behavior remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "owner": "src/objects/drw_objects_context.cpp",
+        "reason": "Generated rooted lists through ODA resave cover empty AC1015 and AC1018 records and a named LIGHT target on AC1021 through AC1032. The inline reference is checked in ODA DXF and library readback. LibreDWG 0.15 does not expose that handle reliably. General membership, producer and rendering behavior remain open."
       }
     }
   }
