@@ -1766,7 +1766,7 @@ bool dwgWriter15::emitTableRecord(std::uint32_t handle, const T& source,
                             &appIdRefs, &layerRefs, fileCodePageId()))
         return false;
     if constexpr (std::is_same_v<T, DRW_UCS> || std::is_same_v<T, DRW_View>
-                  || std::is_same_v<T, DRW_Vport>) {
+                  || std::is_same_v<T, DRW_Vport> || std::is_same_v<T, DRW_Textstyle>) {
         if (!object.encodeDwgForWriter(m_version, &body, sb, hb, true))
             return false;
     } else if (!object.encodeDwg(m_version, &body, sb, hb)) {
@@ -1859,27 +1859,7 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
 }
 
 bool dwgWriter15::emitStyleRecord(std::uint32_t handle, const DRW_Textstyle& ts) {
-    const bool syntheticLegacy = m_version == DRW::AC1015
-        && handle == DRW::DwgStandardTextStyleHandle && !m_haveStandardStyle;
-    if (!syntheticLegacy)
-        return emitTableRecord(handle, ts, DRW::DwgStyleObjectType);
-    DRW_Textstyle object = ts;
-    if (!prepareDwgCommonObjectState(object, m_version))
-        return false;
-    std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
-    std::vector<DRW_Entity::PendingHandleRef> layerRefs;
-    if (!prepareTableEntryEed(object, appIdRefs, layerRefs))
-        return false;
-    dwgBufferW& body = beginObject(handle);
-    dwgBufferW *sb = nullptr, *hb = nullptr;
-    if (!emitRecordPreamble(body, m_version, DRW::DwgStyleObjectType, handle,
-                            m_objectStrings, m_objectHandles, sb, hb,
-                            object.reactorCount(), object.extensionDictionaryFlag(),
-                            object.hasDataStorageBinaryData(), &object.extData,
-                            &appIdRefs, &layerRefs, fileCodePageId())
-        || !object.encodeDwgForWriter(m_version, &body, sb, hb, true))
-        return false;
-    return finishTableRecord(handle);
+    return emitTableRecord(handle, ts, DRW::DwgStyleObjectType);
 }
 
 bool dwgWriter15::emitUcsRecord(std::uint32_t handle, const DRW_UCS& ucs) {

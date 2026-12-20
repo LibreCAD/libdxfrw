@@ -3,7 +3,7 @@ namespace {
 template<class Writer>
 void testStandardStyleDefaults(TestContext& t, DRW::Version version,
                                const std::string& label) {
-    for (int mode = 0; mode < 4; ++mode) {
+    for (int mode = 0; mode < (version >= DRW::AC1018 ? 5 : 4); ++mode) {
         std::stringbuf output(std::ios::out | std::ios::binary);
         std::ofstream stream;
         static_cast<std::ostream&>(stream).rdbuf(&output);
@@ -17,7 +17,7 @@ void testStandardStyleDefaults(TestContext& t, DRW::Version version,
         DRW_Textstyle caller;
         caller.name = "STANDARD";
         caller.font = "caller-style";
-        caller.setDwgCommonObjectState(0, 0, false);
+        caller.setDwgCommonObjectState(0, mode == 4, false);
         if (mode == 2) caller.width = std::numeric_limits<double>::quiet_NaN();
         if (mode == 3) caller.xrefBlockHandle.code = DRW::DwgHardPointer;
         if (mode != 0)
@@ -50,12 +50,11 @@ void testStandardStyleDefaults(TestContext& t, DRW::Version version,
         HeaderPublicationSink sink;
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
-        const bool synthesized = mode == 0 && version >= DRW::AC1018;
+        const bool missing = version >= DRW::AC1018 && (mode == 0 || mode == 4);
         t.expect(read && sink.standardStyles == 1u && sink.lines == 1u
-                     && sink.standardStyleFlag == (synthesized ? 1u : 0u)
-                     && sink.standardStyleXrefCode
-                         == (((mode == 0) || (mode == 3 && version >= DRW::AC1018))
-                                 ? DRW::DwgHardPointer : 0u)
+                     && sink.standardStyleFlag == missing
+                     && sink.standardStyleXrefCode == DRW::DwgHardPointer
+                     && caller.xrefBlockHandle.code == (mode == 3 ? DRW::DwgHardPointer : 0u)
                      && sink.standardStyleXrefRef == 0u
                      && sink.standardStyleFont == (mode == 0 ? "txt" : "caller-style"),
                  "STANDARD STYLE source state and following LINE survive readback: " + label);
@@ -553,16 +552,20 @@ void testLegacySyntheticTableNullRoles(TestContext& t) {
                 layerExpected.push_back(synthetic ? 0x50u : 0x00u);
             t.expect(layerEncoded && layerHandles.data() == layerExpected,
                      "synthetic/caller LAYER nulls and following refs");
+        }
+        for (unsigned mode = 0; mode < 3; ++mode) {
+            const bool file = mode == 1, explicitNull = mode == 2;
             DRW_Textstyle style;
             style.name = "STANDARD";
-            dwgBufferW styleBody, styleStrings, styleHandles;
-            const bool styleEncoded = DrwObjectEncodeTestAccess::encodeTextstyle(
-                style, version, styleBody, styleStrings, styleHandles, synthetic);
-            const std::vector<std::uint8_t> styleExpected{0x41u,0x03u,
-                static_cast<std::uint8_t>(typed ? 0x30u : 0x00u),
-                static_cast<std::uint8_t>(typed ? 0x50u : 0x00u)};
-            t.expect(styleEncoded && styleHandles.data() == styleExpected,
-                     "legacy synthetic/caller STYLE null handle roles");
+            if (explicitNull) style.xrefBlockHandle.code = DRW::DwgHardPointer;
+            dwgBufferW body, strings, handles;
+            const bool encoded = file
+                ? DrwObjectEncodeTestAccess::encodeTextstyle(style, version, body, strings, handles, true)
+                : style.encodeDwg(version, &body, &strings, &handles);
+            const std::vector<std::uint8_t> expected{0x41u, 0x03u,
+                static_cast<std::uint8_t>(file ? 0x30u : 0u),
+                static_cast<std::uint8_t>(file || (explicitNull && version >= DRW::AC1018) ? 0x50u : 0u)};
+            t.expect(encoded && handles.data() == expected, "STYLE file and standalone null roles");
         }
     }
 }

@@ -579,7 +579,7 @@ bool DRW_Textstyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
 bool DRW_Textstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                        dwgBufferW *strBuf, dwgBufferW *hdlBuf,
-                                       bool typedLegacyNulls) const {
+                                       bool typedNulls) const {
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
@@ -611,17 +611,11 @@ bool DRW_Textstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
 
         putCommonObjectHandlePrefix(
             hb, kStyleControl, reactorCount, xDictFlag, &reactorHandles,
-            xDictHandle, DRW::DwgSoftPointer, false,
-            version == DRW::AC1015 && typedLegacyNulls);
-        dwgHandle xref = makeRefW(xrefBlockHandle.ref, DRW::DwgHardPointer);
-        if (version == DRW::AC1015 && typedLegacyNulls && xref.ref == 0u)
-            xref.code = DRW::DwgHardPointer;
-        // Preserve an explicitly supplied typed null. ODA §20.4.56 defines
-        // this field as a hard pointer; legacy untyped nulls stay unchanged.
-        if (version >= DRW::AC1018 && xrefBlockHandle.ref == 0u
-            && xrefBlockHandle.code == DRW::DwgHardPointer)
-            xref.code = DRW::DwgHardPointer;
-        hb->putHandle(xref);
+            xDictHandle, DRW::DwgSoftPointer, false, typedNulls);
+        // ODA §20.4.56. Standalone codecs retain an explicit R2004+ null role.
+        const drw_detail::ObjectReferences reference{typedNulls ||
+            (version >= DRW::AC1018 && xrefBlockHandle.code == DRW::DwgHardPointer)};
+        hb->putHandle(reference(xrefBlockHandle.ref));
 
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
