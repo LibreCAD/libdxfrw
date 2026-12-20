@@ -371,6 +371,7 @@ protected:
     };
 
     EntityFrameCheckpoint checkpointEntityFrame() const;
+    void rollbackObjectMap(std::size_t retained);
     void rollbackEntityFrame(const EntityFrameCheckpoint& checkpoint,
                              bool frameStarted);
     /// Roll back a contiguous compound entity frame batch. Every frame must
@@ -906,6 +907,7 @@ protected:
     static constexpr std::uint8_t kAfterSelectedPlanarLineFrame = 8;
     static constexpr std::uint8_t kAfterSelectedLtypeControlFrame = 9;
     static constexpr std::uint8_t kAfterSelectedBlockRecordFrame = 10;
+    static constexpr std::uint8_t kBeforeLegacyLinkAdmission = 11;
     bool consumeWriteFailurePointForTest(std::uint8_t point) noexcept {
         if (m_writeFailurePointForTest != point)
             return false;

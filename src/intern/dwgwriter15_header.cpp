@@ -1413,12 +1413,7 @@ void dwgWriter15::rollbackEntityFrame(
     const bool objectEedFailure = m_objectEedWriteFailure;
     if (checkpoint.bufferSize <= m_buf.size())
         m_buf.truncate(checkpoint.bufferSize);
-    if (checkpoint.objectMapSize <= m_objectMap.size()) {
-        for (std::size_t index = checkpoint.objectMapSize;
-             index < m_objectMap.size(); ++index)
-            m_emittedDwgObjectHandles.erase(m_objectMap[index].first);
-        m_objectMap.resize(checkpoint.objectMapSize);
-    }
+    rollbackObjectMap(checkpoint.objectMapSize);
     if (checkpoint.emittedLayoutAssociationCount
         <= m_emittedLayoutAssociations.size()) {
         m_emittedLayoutAssociations.resize(

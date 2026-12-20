@@ -331,12 +331,7 @@ void dwgWriter15::rollbackCompoundWrite(
                 m_blockInsertReferenceHandles.erase(
                     blockInsertReferenceKey(ownerHandle, handles[index]));
         };
-    if (checkpoint.objectMapSize <= m_objectMap.size()) {
-        for (std::size_t index = checkpoint.objectMapSize;
-             index < m_objectMap.size(); ++index)
-            m_emittedDwgObjectHandles.erase(m_objectMap[index].first);
-        m_objectMap.resize(checkpoint.objectMapSize);
-    }
+    rollbackObjectMap(checkpoint.objectMapSize);
     if (checkpoint.modelSpaceEntityCount <= m_modelSpaceEntityHandles.size()) {
         eraseRolledBackEntityHandles(
             reservedHandle::BLOCK_MODEL_SPACE, m_modelSpaceEntityHandles,
@@ -660,6 +655,18 @@ static bool optionalLegacyEntity(const DwgClassDefinition* definition) {
         || definition->m_className == "AcDbCamera");
 }
 
+// Share the frame, batch and transaction rollback path. The next callback
+// may reuse the same handle, even for a raw frame with different contents.
+void dwgWriter15::rollbackObjectMap(std::size_t retained) {
+    auto* file = dynamic_cast<dwgWriter15File*>(this);
+    while (m_objectMap.size() > retained) {
+        const auto handle = m_objectMap.back().first;
+        if (file) file->links.erase(handle);
+        m_emittedDwgObjectHandles.erase(handle);
+        m_objectMap.pop_back();
+    }
+}
+
 bool dwgWriter15File::encodeEntity(DRW_Entity* entity) {
     if (!entity || legacyModelChainActive()) return dwgWriter15::encodeEntity(entity);
     if (!checked) {
@@ -669,12 +676,8 @@ bool dwgWriter15File::encodeEntity(DRW_Entity* entity) {
             });
         checked = true;
     }
-    // A failed transaction or explicit rollback may reuse the same handle
-    // and the same map position. Forget the abandoned frame and its receipt.
-    while (!staged.empty() && links.at(staged.back()).index >= m_objectMap.size()) {
-        links.erase(staged.back());
-        staged.pop_back();
-    }
+    const auto preceding = m_objectMap.empty() ? links.end() : links.find(m_objectMap.back().first);
+    const bool afterCompound = preceding != links.end() && preceding->second.owner;
     const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
     const bool parent = entity->eType == DRW::POLYLINE || (insert && insert->seqendH.ref);
     const bool end = entity->eType == DRW::SEQEND;
@@ -689,42 +692,45 @@ bool dwgWriter15File::encodeEntity(DRW_Entity* entity) {
         slots ? &m_objectHandles : nullptr, 0, 0);
     if (!dwgWriter15::encodeEntity(entity)) return false;
     const auto& frame = m_lastDwgObjectFrame;
-    staged.push_back(frame.objectHandle);
-    auto& link = links[frame.objectHandle];
-    link = {};
-    link.index = m_objectMap.size() - 1u;
-    if (child) {
-        link.owner = entity->parentHandle;
-        return link.owner != 0;
+    const auto fail = [this]() {
+        if (!rollbackLastEntityWrite()) markObjectWriteFailure();
+        return false;
+    };
+    Link* link = nullptr;
+    try {
+        if (consumeWriteFailurePointForTest(kBeforeLegacyLinkAdmission)) throw std::bad_alloc();
+        link = &links[frame.objectHandle];
+    } catch (...) {
+        fail();
+        throw;
     }
-    afterCompound = parent;
+    if (child) {
+        link->owner = entity->parentHandle;
+        return link->owner != 0 || fail();
+    }
     // ODA §§20.4.1–2. The two nullable soft pointers follow XDic, after
     // the optional owner and reactors. Use actual serialized bit offsets.
     auto i = std::find_if(frame.occurrences.begin(), frame.occurrences.end(),
         [](const auto& t) { return t.stream == DRW::DwgObjectHandleStream::Handles; });
     const auto before = (entity->parentHandle != 0) + entity->reactorHandles.size();
     if (static_cast<std::size_t>(frame.occurrences.end() - i) < before + 3u)
-        return false;
+        return fail();
     i += before;
     const auto& a = i[1].token;
     const auto& b = i[2].token;
     if (i->token.code != DRW::DwgHardOwnership || a.code != DRW::DwgSoftPointer
         || b.code != DRW::DwgSoftPointer || a.reference || b.reference
         || a.startBit != i->token.endBit || b.endBit != a.startBit + 16u)
-        return false;
-    link.bit = a.startBit;
+        return fail();
+    link->bit = a.startBit;
     return true;
 }
 
 bool dwgWriter15File::orderMembers(std::vector<std::uint32_t>& handles) {
-    // Only frames still in the object map participate after rollback.
     for (auto h : handles) {
-        auto it = links.find(h);
-        if (it == links.end()) continue;
-        auto& link = it->second;
-        if (link.index >= m_objectMap.size() || m_objectMap[link.index].first != h
-            || (link.owner && !std::binary_search(handles.begin(), handles.end(), link.owner)))
-            return false;
+        const auto it = links.find(h);
+        if (it != links.end() && it->second.owner
+            && !std::binary_search(handles.begin(), handles.end(), it->second.owner)) return false;
     }
     handles.erase(std::remove_if(handles.begin(), handles.end(), [this](auto h) {
         auto it = links.find(h);
@@ -749,12 +755,16 @@ bool dwgWriter15File::orderMembers(std::vector<std::uint32_t>& handles) {
 }
 
 bool dwgWriter15File::writeDwgHandles() {
-    if (links.empty()) return dwgWriter15::writeDwgHandles();
+    const auto count = std::count_if(links.begin(), links.end(), [](const auto& entry) {
+        return entry.second.previous || entry.second.next;
+    });
+    if (!count) return dwgWriter15::writeDwgHandles();
     // Expand just the two soft pointers. The data/handle boundary stays
     // fixed. Rebuild frame lengths, CRCs and map offsets in one forward pass.
     dwgBufferW output, pair;
     const auto& source = m_buf.data();
-    output.reserve(source.size());
+    // Each link can add four bytes and the modular length can widen by two.
+    output.reserve(source.size() + 10u * static_cast<std::size_t>(count));
     std::size_t cursor = 0;
     for (auto& row : m_objectMap) {
         const auto offset = row.second;
@@ -791,7 +801,6 @@ bool dwgWriter15File::writeDwgHandles() {
     output.putBytes(source.data() + cursor, source.size() - cursor);
     if (!output.isGood()) return false;
     m_buf.data().swap(output.data());
-    links.clear();
     return dwgWriter15::writeDwgHandles();
 }
 

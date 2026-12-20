@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "intern/dwgwriter15.h"
 
 #include <algorithm>
 #include <fstream>
@@ -8,6 +9,18 @@
 #include <memory>
 #include <string>
 #include <utility>
+
+class DwgBlockRecordXrefWireTestAccess {
+public:
+    static dwgWriter15& failLinkAdmission(dwgRW& writer) {
+        auto& file = dynamic_cast<dwgWriter15&>(*writer.writer);
+        file.setWriteFailurePointForTest(dwgWriter15::kBeforeLegacyLinkAdmission);
+        return file;
+    }
+    static bool rolledBack(const dwgWriter15& file, std::uint32_t handle) {
+        return !file.m_writeFailurePointForTest && !file.hasEmittedDwgObjectHandle(handle);
+    }
+};
 
 namespace {
 struct GeometrySource : LC3CompatCheck {
@@ -136,8 +149,20 @@ struct BoundarySource final : LC3CompatCheck {
         if (mode == "seed") header.setHandSeed(0x500u);
     }
 
+    bool custom() const {
+        return mode == "custom" || mode == "frozen" || mode == "frozen-late";
+    }
+
+    bool finalizeDwgWriteStructure() override {
+        if (mode == "frozen-late") {
+            std::vector<DRW::DwgObjectHandleOccurrence> tokens;
+            ok = ok && writer.getLastDwgObjectHandleOccurrences(tokens) && !tokens.empty();
+        }
+        return ok;
+    }
+
     void writeDwgClasses() override {
-        if (mode == "custom" || mode == "frozen")
+        if (custom())
             ok = writer.registerDwgEntityClassInstance(DRW_RText::kDwgClassNum, 0x201u);
     }
 
@@ -149,7 +174,7 @@ struct BoundarySource final : LC3CompatCheck {
         value.secPoint = {4, 5, 6};
         DRW::DwgObjectFrameReceipt frame;
         ok = ok && writer.writeLine(&value);
-        if (mode == "custom" || mode == "chain") {
+        if (mode == "custom" || mode == "chain" || mode == "frozen-late") {
             highest = std::max(highest, value.handle);
             return;
         }
@@ -202,7 +227,7 @@ struct BoundarySource final : LC3CompatCheck {
     }
 
     void writeEntities() override {
-        if (mode == "custom" || mode == "frozen") {
+        if (custom()) {
             // Registered before the ordinary frame, emitted after it.
             line(1, 0x301u);
             DRW_RText text;
@@ -212,16 +237,36 @@ struct BoundarySource final : LC3CompatCheck {
             text.height = 2;
             text.m_rTextFlags = 1;
             ok = ok && writer.writeRText(&text);
-        } else if (mode == "chain" || mode == "frozen-parent") {
+        } else if (mode == "chain" || mode == "frozen-parent" || mode == "restored"
+                   || mode == "tail" || mode == "allocation") {
+            if (mode == "tail") line(1, 0x300u);
             DRW_Polyline polyline;
             polyline.handle = 0x301u;
             polyline.addVertex(DRW_Vertex(1, 2, 0, 0));
             polyline.addVertex(DRW_Vertex(3, 4, 0, 0));
+            if (mode == "allocation") {
+                auto& file = DwgBlockRecordXrefWireTestAccess::failLinkAdmission(writer);
+                ok = false;
+                try { writer.writePolyline(&polyline); }
+                catch (const std::bad_alloc&) {
+                    ok = DwgBlockRecordXrefWireTestAccess::rolledBack(file, 0x301u);
+                    throw;
+                }
+                return;
+            }
             ok = ok && writer.writePolyline(&polyline);
-            if (mode == "frozen-parent") {
+            if (mode == "tail") return;
+            if (mode == "frozen-parent" || mode == "restored") {
                 DRW::DwgCompoundEntityWriteReceipt receipt;
                 ok = ok && writer.getLastDwgCompoundEntityWriteReceipt(receipt)
                     && receipt.parentHandle == polyline.handle && receipt.frames.size() == 4;
+                if (mode == "restored") {
+                    ok = ok && writer.rollbackLastDwgObjectWrite()
+                        && !writer.getLastDwgCompoundEntityWriteReceipt(receipt);
+                    line(1, 0x301u);
+                    line(2, 0x302u);
+                    return;
+                }
             }
             line(1);
         } else if (mode == "reverse") {
@@ -277,14 +322,23 @@ struct BoundarySource final : LC3CompatCheck {
     }
 };
 
+bool staleFrame(const dwgRW& writer) {
+    DRW::DwgObjectFrameReceipt frame;
+    DRW::DwgCompoundEntityWriteReceipt compound;
+    std::vector<DRW::DwgObjectHandleOccurrence> tokens;
+    return writer.getLastDwgObjectFrame(frame) || writer.getLastDwgCompoundEntityWriteReceipt(compound)
+        || writer.getLastDwgObjectHandleOccurrences(tokens);
+}
+
 bool boundaries(const std::string& directory) {
-    for (const char* mode : {"adjacent", "fixed", "limit", "frozen", "frozen-parent"}) {
+    for (const char* mode : {"adjacent", "fixed", "limit", "frozen", "frozen-parent",
+                             "frozen-late", "allocation"}) {
         const auto path = directory + "/refusal.tmp";
         std::ofstream(path) << "original";
         dwgRW writer(path.c_str());
         BoundarySource source(writer, mode);
         std::string contents;
-        if (writer.write(&source, DRW::AC1015, true) || !source.ok
+        if (writer.write(&source, DRW::AC1015, true) || !source.ok || staleFrame(writer)
             || !std::getline(std::ifstream(path), contents) || contents != "original") {
             std::cerr << "AC1015 expected atomic refusal for " << mode << '\n';
             return false;
@@ -296,12 +350,15 @@ bool boundaries(const std::string& directory) {
         }
     }
     for (const char* mode : {"single", "mixed", "auto", "retry", "seed", "object",
-                             "reverse", "insert", "attrib", "polyline", "custom", "chain"}) {
+                             "reverse", "insert", "attrib", "polyline", "custom", "chain",
+                             "tail", "restored"}) {
         const auto path = directory + "/" + mode + ".dwg";
         dwgRW writer(path.c_str());
         BoundarySource source(writer, mode);
         dwgRW reader(path.c_str());
         if (!writer.write(&source, DRW::AC1015, true) || !source.ok
+            || ((source.mode == "chain" || source.mode == "custom" || source.mode == "tail")
+                && staleFrame(writer))
             || !reader.read(&source, false) || source.seed <= source.highest + 1u
             || (source.mode == "seed" && source.seed != 0x500u)) {
             std::cerr << "AC1015 boundary write failed for " << mode << '\n';

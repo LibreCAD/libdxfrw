@@ -881,6 +881,18 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
     WholeOperationScope operation(*this);
     if (!operation.admitted())
         return false;
+    const auto releaseWriter = [this](bool success) {
+        const auto* file = dynamic_cast<const dwgWriter15File*>(writer.get());
+        if (file && !file->legacyModelChainActive()
+            && (!success || file->relinked(m_lastDwgObjectFrame.objectHandle))) {
+            m_lastDwgObjectFrame = {};
+            m_lastDwgObjectFrameValid = false;
+            m_lastDwgCompoundEntityWriteReceipt = {};
+            m_lastWriteTransaction.reset();
+            if (!success) m_lastSuccessfulEntityHandle = 0;
+        }
+        writer.reset();
+    };
     try {
     // The 'bin' parameter is accepted only for signature symmetry with
     // dxfRW::write — DWG is always binary on disk.
@@ -1306,7 +1318,7 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
             "dwg-finalize",
             "DWG file finalization failed");
     ok = finalOk;
-    writer.reset();
+    releaseWriter(ok);
     if (ok && !filestr.fail()) {
         if (!output.commit()) {
             recordOperationDiagnostic(
@@ -1330,7 +1342,7 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
     return ok;
 }
 catch (const std::exception&) {
-    writer.reset();
+    releaseWriter(false);
     recordOperationDiagnostic(
         DRW::OperationPhase::Callback, DRW::OperationCause::CallbackException,
         "callback-exception", "a consumer callback threw during DWG write");
@@ -1338,7 +1350,7 @@ catch (const std::exception&) {
     return false;
 }
 catch (...) {
-    writer.reset();
+    releaseWriter(false);
     recordOperationDiagnostic(
         DRW::OperationPhase::Callback, DRW::OperationCause::CallbackException,
         "callback-exception", "a consumer callback threw during DWG write");

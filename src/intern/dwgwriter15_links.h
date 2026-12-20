@@ -31,15 +31,18 @@ public:
         const auto it = links.find(handle);
         if (it != links.end()) it->second.frozen = true;
     }
+    bool relinked(std::uint32_t handle) const {
+        const auto it = links.find(handle);
+        return it != links.end() && (it->second.previous || it->second.next);
+    }
 private:
+    friend class dwgWriter15;
     struct Link {
-        std::size_t index = 0, bit = 0;
+        std::size_t bit = 0;
         std::uint32_t owner = 0, previous = 0, next = 0;
         bool frozen = false;
     };
     std::unordered_map<std::uint32_t, Link> links;
-    std::vector<std::uint32_t> staged;
-    bool afterCompound = false;
     bool hasCustom = false;
     bool checked = false;
 };
