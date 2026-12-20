@@ -1214,274 +1214,144 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     return true;
 }
 
-bool DRW_MLeader::parseDxfContextCode(int code, const std::unique_ptr<dxfReader>& reader){
-    try {
-        switch (code) {                              // block open/close markers
-        case 300:
-            if (m_dxfCtxState != 0
-                || reader->getStringView() != "CONTEXT_DATA{")
-                return false;
-            m_dxfCtxState = 1;
-            m_dxfBlockTransformIndex = 0;
-            return true;
-        case 301:
-            if (m_dxfCtxState != 1 || reader->getStringView() != "}")
-                return false;
-            m_dxfCtxState = 0;
-            return true;
-        case 302:
-            if (m_dxfCtxState != 1 || reader->getStringView() != "LEADER{"
-                || context.roots.size() >= static_cast<std::size_t>(kMaxMLeaderItems)
-                || !DRW::reserve(
-                    context.roots,
-                    static_cast<int>(context.roots.size() + 1u)))
-                return false;
-            context.roots.emplace_back();
-            m_dxfCtxState = 2;
-            return true;
-        case 303:
-            if (m_dxfCtxState != 2 || reader->getStringView() != "}")
-                return false;
-            m_dxfCtxState = 1;
-            return true;
-        case 304:
-            if (m_dxfCtxState == 1) {
-                if (!context.hasTextContents)
-                    return false;
-                return replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedContextTextBytes,
-                    context.textLabel, reader->getUtf8String());
-            }
-            if (m_dxfCtxState != 2
-                || reader->getStringView() != "LEADER_LINE{"
-                || context.roots.empty()
-                || context.roots.back().leaderLines.size()
-                       >= static_cast<std::size_t>(kMaxMLeaderItems)
-                || !DRW::reserve(
-                    context.roots.back().leaderLines,
-                    static_cast<int>(
-                        context.roots.back().leaderLines.size() + 1u)))
-                return false;
-            context.roots.back().leaderLines.emplace_back();
-            m_dxfLineVertexComponentCounts.fill(0u);
-            m_dxfCtxState = 3;
-            return true;
-        case 305:
-            if (m_dxfCtxState != 3 || reader->getStringView() != "}")
-                return false;
-            if (context.roots.empty()
-                || context.roots.back().leaderLines.empty()
-                || m_dxfLineVertexComponentCounts[0]
-                    != context.roots.back().leaderLines.back().points.size()
-                || m_dxfLineVertexComponentCounts[1]
-                    > m_dxfLineVertexComponentCounts[0]
-                || m_dxfLineVertexComponentCounts[2]
-                    > m_dxfLineVertexComponentCounts[0])
-                return false;
-            m_dxfLineVertexComponentCounts.fill(0u);
-            m_dxfCtxState = 2;
-            return true;
-        default: break;
-        }
+namespace {
+template<class T>
+bool reserveLeaderItem(std::vector<T>& items, std::size_t limit = kMaxMLeaderItems) {
+    return items.size() < limit && DRW::reserve(items, static_cast<int>(items.size() + 1u));
+}
 
-        if (m_dxfCtxState == 0)
-            return false;                            // entity level — parseCode handles it
+bool readLeaderHandle(dxfReader& reader, dwgHandle& handle) {
+    handle.ref = reader.getHandleString();
+    handle.ref64 = handle.ref;
+    return true;
+}
 
-        if (m_dxfCtxState == 3) {                    // LEADER_LINE{}: a polyline + overrides
-            DRW_MLeaderRoot* root = context.roots.empty() ? nullptr : &context.roots.back();
-            DRW_MLeaderLeaderLine* line =
-                (root && !root->leaderLines.empty()) ? &root->leaderLines.back() : nullptr;
-            const auto assignVertexComponent = [this, &reader, line](
-                std::size_t component) {
-                if (line == nullptr
-                    || component >= m_dxfLineVertexComponentCounts.size())
-                    return false;
-                std::size_t& count =
-                    m_dxfLineVertexComponentCounts[component];
-                if (count >= static_cast<std::size_t>(kMaxLeaderVertices)
-                    || count > line->points.size())
-                    return false;
-                if (count == line->points.size()) {
-                    if (!DRW::reserve(
-                            line->points,
-                            static_cast<int>(line->points.size() + 1u)))
-                        return false;
-                    line->points.emplace_back();
-                }
-                const double value = reader->getDouble();
-                DRW_Coord& point = line->points[count];
-                if (component == 0u)
-                    point.x = value;
-                else if (component == 1u)
-                    point.y = value;
-                else
-                    point.z = value;
-                ++count;
-                return true;
-            };
-            if (line) switch (code) {
-                case 10: return assignVertexComponent(0u);
-                case 20: return assignVertexComponent(1u);
-                case 30: return assignVertexComponent(2u);
-                case 40: line->arrowSize = reader->getDouble(); return true;
-                case 90: line->segmentIndex = reader->getInt32(); return true;
-                case 91: line->leaderLineIndex = reader->getInt32(); return true;
-                case 92:
-                    line->color = reader->getInt32();
-                    line->colorDwgMethod = 0xFFu;
-                    line->colorDwgFlags = 0u;
-                    line->colorDwgIndex = 0u;
-                    line->colorDwgMetadataPresent = false;
-                    return true;
-                case 93: line->overrideFlags = reader->getInt32(); return true;
-                case 170: line->leaderType = reader->getInt32(); return true;
-                case 171: line->lineWeight = reader->getInt32(); return true;
-                case 340:
-                    line->lineTypeHandle.ref = reader->getHandleString();
-                    line->lineTypeHandle.ref64 = line->lineTypeHandle.ref;
-                    return true;
-                case 341:
-                    line->arrowHandle.ref = reader->getHandleString();
-                    line->arrowHandle.ref64 = line->arrowHandle.ref;
-                    return true;
-                case 11:
-                    if (line->breaks.size()
-                            >= static_cast<std::size_t>(kMaxMLeaderItems)
-                        || !DRW::reserve(
-                            line->breaks,
-                            static_cast<int>(line->breaks.size() + 1u)))
-                        return false;
-                    line->breaks.emplace_back(
-                        DRW_Coord{reader->getDouble(), 0.0, 0.0},
-                        DRW_Coord{});
-                    return true;
-                case 21:
-                    if (!line->breaks.empty())
-                        line->breaks.back().first.y = reader->getDouble();
-                    return true;
-                case 31:
-                    if (!line->breaks.empty())
-                        line->breaks.back().first.z = reader->getDouble();
-                    return true;
-                case 12:
-                    if (!line->breaks.empty())
-                        line->breaks.back().second.x = reader->getDouble();
-                    return true;
-                case 22:
-                    if (!line->breaks.empty())
-                        line->breaks.back().second.y = reader->getDouble();
-                    return true;
-                case 32:
-                    if (!line->breaks.empty())
-                        line->breaks.back().second.z = reader->getDouble();
-                    return true;
-                default: break;
-            }
-            return false;                            // never silently drop an unmodeled line field
-        }
+bool readLeaderShort(dxfReader& reader, std::uint16_t& field) {
+    const auto value = reader.getInt32();
+    if (value < 0 || value > std::numeric_limits<std::uint16_t>::max())
+        return false;
+    field = static_cast<std::uint16_t>(value);
+    return true;
+}
 
-        if (m_dxfCtxState == 2) {                     // LEADER{}: one root attachment
-            DRW_MLeaderRoot* root = context.roots.empty() ? nullptr : &context.roots.back();
-            if (root) switch (code) {
-                case 290: root->isContentValid = (reader->getInt32() != 0); return true;
-                case 291: root->unknown291 = (reader->getInt32() != 0); return true;
-                case 10: root->connectionPoint.x = reader->getDouble(); return true;
-                case 20: root->connectionPoint.y = reader->getDouble(); return true;
-                case 30: root->connectionPoint.z = reader->getDouble(); return true;
-                case 11: root->direction.x = reader->getDouble(); return true;
-                case 21: root->direction.y = reader->getDouble(); return true;
-                case 31: root->direction.z = reader->getDouble(); return true;
-                case 90: root->leaderIndex = reader->getInt32(); return true;
-                case 40: root->landingDistance = reader->getDouble(); return true;
-                case 271: root->attachmentDirection = reader->getInt32(); return true;
-                case 12:
-                    if (root->breaks.size()
-                            >= static_cast<std::size_t>(kMaxMLeaderItems)
-                        || !DRW::reserve(
-                            root->breaks,
-                            static_cast<int>(root->breaks.size() + 1u)))
-                        return false;
-                    root->breaks.emplace_back(
-                        DRW_Coord{reader->getDouble(), 0.0, 0.0},
-                        DRW_Coord{});
-                    return true;
-                case 22:
-                    if (!root->breaks.empty())
-                        root->breaks.back().first.y = reader->getDouble();
-                    return true;
-                case 32:
-                    if (!root->breaks.empty())
-                        root->breaks.back().first.z = reader->getDouble();
-                    return true;
-                case 13:
-                    if (!root->breaks.empty())
-                        root->breaks.back().second.x = reader->getDouble();
-                    return true;
-                case 23:
-                    if (!root->breaks.empty())
-                        root->breaks.back().second.y = reader->getDouble();
-                    return true;
-                case 33:
-                    if (!root->breaks.empty())
-                        root->breaks.back().second.z = reader->getDouble();
-                    return true;
-                default: break;
-            }
-            return false;                            // never silently drop an unmodeled root field
-        }
-
-        // Autodesk's context table and the ODA DWG layout make these branch
-        // payloads conditional on their presence flags.  Keep DXF import
-        // fail-closed when a producer supplies a branch payload while its
-        // flag is false: the typed model cannot otherwise preserve the
-        // distinction between absent fields and default-valued fields, and
-        // the writer would omit the payload on re-export.
-        const bool textPayloadCode = [code]() {
-            switch (code) {
-            case 11: case 21: case 31: case 340:
-            case 12: case 22: case 32:
-            case 13: case 23: case 33:
-            case 42: case 43: case 44: case 45:
-            case 170: case 90: case 171: case 91:
-            case 141: case 92: case 291: case 292: case 173:
-            case 293: case 142: case 143: case 294: case 144:
-            case 295:
-                return true;
-            default:
-                return false;
-            }
-        }();
-        if (textPayloadCode && !context.hasTextContents)
+// Root breaks use 12/13 pairs, line breaks use 11/12. A leading X
+// starts a pair. Preserve the accepted order for trailing components.
+bool readLeaderBreak(std::vector<std::pair<DRW_Coord, DRW_Coord>>& breaks,
+                     int code, dxfReader& reader) {
+    if (code == 11) {
+        if (!reserveLeaderItem(breaks))
             return false;
+        breaks.emplace_back(DRW_Coord{reader.getDouble(), 0.0, 0.0}, DRW_Coord{});
+    } else if (!breaks.empty()) {
+        auto& pair = breaks.back();
+        switch (code) {
+        case 21: pair.first.y = reader.getDouble(); break;
+        case 31: pair.first.z = reader.getDouble(); break;
+        case 12: pair.second.x = reader.getDouble(); break;
+        case 22: pair.second.y = reader.getDouble(); break;
+        case 32: pair.second.z = reader.getDouble(); break;
+        default: return false;
+        }
+    }
+    return true;
+}
 
-        const bool blockPayloadCode = [code]() {
-            switch (code) {
-            case 341: case 14: case 24: case 34:
-            case 15: case 25: case 35:
-            case 16: case 26: case 36:
-            case 46: case 93: case 47:
-                return true;
-            default:
-                return false;
-            }
-        }();
-        if (blockPayloadCode && !context.hasContentsBlock)
+bool readLeaderLine(DRW_MLeaderLeaderLine& line, int code, dxfReader& reader,
+                    std::array<std::size_t, 3>& counts) {
+    switch (code) {
+    case 10: case 20: case 30: {
+        // X, Y and Z are independent repeated arrays with shared points.
+        auto& n = counts[code / 10 - 1];
+        if (n >= kMaxLeaderVertices || n > line.points.size())
             return false;
+        if (n == line.points.size()) {
+            if (!reserveLeaderItem(line.points, kMaxLeaderVertices))
+                return false;
+            line.points.emplace_back();
+        }
+        auto& point = line.points[n];
+        if (code == 10)
+            point.x = reader.getDouble();
+        else if (code == 20)
+            point.y = reader.getDouble();
+        else
+            point.z = reader.getDouble();
+        ++n;
+        return true;
+    }
+    case 11: case 21: case 31: case 12: case 22: case 32:
+        return readLeaderBreak(line.breaks, code, reader);
+    case 340: return readLeaderHandle(reader, line.lineTypeHandle);
+    case 341: return readLeaderHandle(reader, line.arrowHandle);
+    case 40: line.arrowSize = reader.getDouble(); return true;
+    case 90: line.segmentIndex = reader.getInt32(); return true;
+    case 91: line.leaderLineIndex = reader.getInt32(); return true;
+    case 92:
+        line.color = reader.getInt32();
+        line.colorDwgMethod = 0xFFu;
+        line.colorDwgFlags = 0u;
+        line.colorDwgIndex = 0u;
+        line.colorDwgMetadataPresent = false;
+        return true;
+    case 93: line.overrideFlags = reader.getInt32(); return true;
+    case 170: line.leaderType = reader.getInt32(); return true;
+    case 171: line.lineWeight = reader.getInt32(); return true;
+    default: return false;
+    }
+}
 
-        switch (code) {                              // m_dxfCtxState == 1: CONTEXT_DATA{}
-        case 40: context.overallScale = reader->getDouble(); return true;
-        case 10: context.contentBasePoint.x = reader->getDouble(); return true;
-        case 20: context.contentBasePoint.y = reader->getDouble(); return true;
-        case 30: context.contentBasePoint.z = reader->getDouble(); return true;
-        case 41: context.textHeight = reader->getDouble(); return true;
-        case 140: context.arrowHeadSize = reader->getDouble(); return true;
-        case 145: context.landingGap = reader->getDouble(); return true;
-        case 174: context.styleLeftAttach = reader->getInt32(); return true;
-        case 175: context.styleRightAttach = reader->getInt32(); return true;
-        case 176: context.textAlignType = reader->getInt32(); return true;
-        case 177: context.attachmentType = reader->getInt32(); return true;
-        case 290: context.hasTextContents = (reader->getInt32() != 0); return true;
-        /* text-content branch */
+bool readLeaderRoot(DRW_MLeaderRoot& root, int code, dxfReader& reader) {
+    switch (code) {
+    case 12: case 22: case 32: case 13: case 23: case 33:
+        return readLeaderBreak(root.breaks, code - 1, reader);
+    case 290: root.isContentValid = (reader.getInt32() != 0); return true;
+    case 291: root.unknown291 = (reader.getInt32() != 0); return true;
+    case 10: root.connectionPoint.x = reader.getDouble(); return true;
+    case 20: root.connectionPoint.y = reader.getDouble(); return true;
+    case 30: root.connectionPoint.z = reader.getDouble(); return true;
+    case 11: root.direction.x = reader.getDouble(); return true;
+    case 21: root.direction.y = reader.getDouble(); return true;
+    case 31: root.direction.z = reader.getDouble(); return true;
+    case 90: root.leaderIndex = reader.getInt32(); return true;
+    case 40: root.landingDistance = reader.getDouble(); return true;
+    case 271: root.attachmentDirection = reader.getInt32(); return true;
+    default: return false;
+    }
+}
+
+// Read a branch only when its content survives re-export. Group 172
+// independently stores the flow direction even in a context without text.
+bool readLeaderContext(DRW_MLeaderAnnotContext& context, int code,
+                       const std::unique_ptr<dxfReader>& reader, std::size_t& transformIndex) {
+    switch (code) {
+    case 40: context.overallScale = reader->getDouble(); return true;
+    case 10: context.contentBasePoint.x = reader->getDouble(); return true;
+    case 20: context.contentBasePoint.y = reader->getDouble(); return true;
+    case 30: context.contentBasePoint.z = reader->getDouble(); return true;
+    case 41: context.textHeight = reader->getDouble(); return true;
+    case 140: context.arrowHeadSize = reader->getDouble(); return true;
+    case 145: context.landingGap = reader->getDouble(); return true;
+    case 174: context.styleLeftAttach = reader->getInt32(); return true;
+    case 175: context.styleRightAttach = reader->getInt32(); return true;
+    case 176: context.textAlignType = reader->getInt32(); return true;
+    case 177: context.attachmentType = reader->getInt32(); return true;
+    case 290: context.hasTextContents = (reader->getInt32() != 0); return true;
+    case 172: return readLeaderShort(*reader, context.flowDirection);
+    case 296: context.hasContentsBlock = reader->getInt32() != 0; return true;
+    case 110: case 120: case 130:
+    case 111: case 121: case 131:
+    case 112: case 122: case 132:
+        return readCoordTripletCode(code, reader, context.basePoint,
+                                    context.baseDirection,
+                                    context.baseVertical);
+    case 297: context.isNormalReversed = (reader->getInt32() != 0); return true;
+    case 272: context.styleBottomAttach = reader->getInt32(); return true;
+    case 273: context.styleTopAttach = reader->getInt32(); return true;
+    default: break;
+    }
+    if (context.hasTextContents) {
+        switch (code) {
+        case 340: return readLeaderHandle(*reader, context.textStyleHandle);
         case 11: context.textNormal.x = reader->getDouble(); return true;
         case 21: context.textNormal.y = reader->getDouble(); return true;
         case 31: context.textNormal.z = reader->getDouble(); return true;
@@ -1504,15 +1374,6 @@ bool DRW_MLeader::parseDxfContextCode(int code, const std::unique_ptr<dxfReader>
             context.textColorDwgMetadataPresent = false;
             return true;
         case 171: context.alignment = reader->getInt32(); return true;
-        case 172: {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0
-                || static_cast<std::uint32_t>(value)
-                       > std::numeric_limits<std::uint16_t>::max())
-                return false;
-            context.flowDirection = static_cast<std::uint16_t>(value);
-            return true;
-        }
         case 91:
             context.bgFillColor = reader->getInt32();
             context.bgFillColorDwgMethod = 0xFFu;
@@ -1530,61 +1391,107 @@ bool DRW_MLeader::parseDxfContextCode(int code, const std::unique_ptr<dxfReader>
         case 143: context.columnGutter = reader->getDouble(); return true;
         case 294: context.columnFlowReversed = (reader->getInt32() != 0); return true;
         case 144:
-            if (context.columnSizes.size() >= static_cast<std::size_t>(kMaxMLeaderItems)
-                || !DRW::reserve(
-                    context.columnSizes,
-                    static_cast<int>(context.columnSizes.size() + 1u)))
+            if (!reserveLeaderItem(context.columnSizes))
                 return false;
             context.columnSizes.push_back(reader->getDouble());
             return true;
-        case 295: context.wordBreak = (reader->getInt32() != 0); return true;
-        /* block-content branch */
-        case 296: context.hasContentsBlock = (reader->getInt32() != 0); return true;
-        case 14: context.blockNormal.x = reader->getDouble(); return true;
-        case 24: context.blockNormal.y = reader->getDouble(); return true;
-        case 34: context.blockNormal.z = reader->getDouble(); return true;
-        case 15: context.blockLocation.x = reader->getDouble(); return true;
-        case 25: context.blockLocation.y = reader->getDouble(); return true;
-        case 35: context.blockLocation.z = reader->getDouble(); return true;
-        case 16: context.blockScale.x = reader->getDouble(); return true;
-        case 26: context.blockScale.y = reader->getDouble(); return true;
-        case 36: context.blockScale.z = reader->getDouble(); return true;
-        case 46: context.blockRotation = reader->getDouble(); return true;
-        case 93:
-            context.blockColor = reader->getInt32();
-            context.blockColorDwgMethod = 0xFFu;
-            context.blockColorDwgFlags = 0u;
-            context.blockColorDwgIndex = 0u;
-            context.blockColorDwgMetadataPresent = false;
-            return true;
-        case 340:
-            context.textStyleHandle.ref = reader->getHandleString();
-            context.textStyleHandle.ref64 = context.textStyleHandle.ref;
-            return true;
-        case 341:
-            context.blockTableRecordHandle.ref = reader->getHandleString();
-            context.blockTableRecordHandle.ref64 =
-                context.blockTableRecordHandle.ref;
-            return true;
-        case 47:
-            if (m_dxfBlockTransformIndex >= context.blockTransform.size())
+        case 295: context.wordBreak = reader->getInt32() != 0; return true;
+        default: break;
+        }
+    }
+    if (!context.hasContentsBlock)
+        return false;
+    switch (code) {
+    case 341: return readLeaderHandle(*reader, context.blockTableRecordHandle);
+    case 14: context.blockNormal.x = reader->getDouble(); return true;
+    case 24: context.blockNormal.y = reader->getDouble(); return true;
+    case 34: context.blockNormal.z = reader->getDouble(); return true;
+    case 15: context.blockLocation.x = reader->getDouble(); return true;
+    case 25: context.blockLocation.y = reader->getDouble(); return true;
+    case 35: context.blockLocation.z = reader->getDouble(); return true;
+    case 16: context.blockScale.x = reader->getDouble(); return true;
+    case 26: context.blockScale.y = reader->getDouble(); return true;
+    case 36: context.blockScale.z = reader->getDouble(); return true;
+    case 46: context.blockRotation = reader->getDouble(); return true;
+    case 93:
+        context.blockColor = reader->getInt32();
+        context.blockColorDwgMethod = 0xFFu;
+        context.blockColorDwgFlags = 0u;
+        context.blockColorDwgIndex = 0u;
+        context.blockColorDwgMetadataPresent = false;
+        return true;
+    case 47:
+        if (transformIndex >= context.blockTransform.size())
+            return false;
+        context.blockTransform[transformIndex++] = reader->getDouble();
+        return true;
+    default: return false;
+    }
+}
+} // namespace
+
+bool DRW_MLeader::parseDxfContextCode(int code, const std::unique_ptr<dxfReader>& reader){
+    try {
+        auto* root = context.roots.empty() ? nullptr : &context.roots.back();
+        auto* line = root && !root->leaderLines.empty() ? &root->leaderLines.back() : nullptr;
+        auto& counts = m_dxfLineVertexComponentCounts;
+        switch (code) {
+        case 300:
+            if (m_dxfCtxState != 0
+                || reader->getStringView() != "CONTEXT_DATA{")
                 return false;
-            context.blockTransform[m_dxfBlockTransformIndex++] =
-                reader->getDouble();
+            m_dxfCtxState = 1;
+            m_dxfBlockTransformIndex = 0;
             return true;
-        /* common tail */
-        case 110: case 120: case 130:
-        case 111: case 121: case 131:
-        case 112: case 122: case 132:
-            // The helper answers true for every code in this set, so this
-            // matches the nine `return true` arms it replaces.
-            return readCoordTripletCode(code, reader, context.basePoint,
-                                        context.baseDirection,
-                                        context.baseVertical);
-        case 297: context.isNormalReversed = (reader->getInt32() != 0); return true;
-        case 272: context.styleBottomAttach = reader->getInt32(); return true;
-        case 273: context.styleTopAttach = reader->getInt32(); return true;
-        default: return false;                       // preserve or reject unknown context data
+        case 301:
+            if (m_dxfCtxState != 1 || reader->getStringView() != "}")
+                return false;
+            m_dxfCtxState = 0;
+            return true;
+        case 302:
+            if (m_dxfCtxState != 1 || reader->getStringView() != "LEADER{"
+                || !reserveLeaderItem(context.roots))
+                return false;
+            context.roots.emplace_back();
+            m_dxfCtxState = 2;
+            return true;
+        case 303:
+            if (m_dxfCtxState != 2 || reader->getStringView() != "}")
+                return false;
+            m_dxfCtxState = 1;
+            return true;
+        case 304:
+            if (m_dxfCtxState == 1) {
+                if (!context.hasTextContents)
+                    return false;
+                return replaceDxfRetainedStringField(
+                    reader, m_dxfRetainedContextTextBytes,
+                    context.textLabel, reader->getUtf8String());
+            }
+            if (m_dxfCtxState != 2
+                || reader->getStringView() != "LEADER_LINE{"
+                || !root || !reserveLeaderItem(root->leaderLines))
+                return false;
+            root->leaderLines.emplace_back();
+            counts.fill(0u);
+            m_dxfCtxState = 3;
+            return true;
+        case 305:
+            if (m_dxfCtxState != 3 || reader->getStringView() != "}")
+                return false;
+            if (!line || counts[0] != line->points.size()
+                || counts[1] > counts[0] || counts[2] > counts[0])
+                return false;
+            counts.fill(0u);
+            m_dxfCtxState = 2;
+            return true;
+        default: break;
+        }
+        switch (m_dxfCtxState) {
+        case 1: return readLeaderContext(context, code, reader, m_dxfBlockTransformIndex);
+        case 2: return root && readLeaderRoot(*root, code, *reader);
+        case 3: return line && readLeaderLine(*line, code, *reader, counts);
+        default: return false;
         }
     } catch (...) {
         return false;
@@ -1612,15 +1519,7 @@ bool DRW_MLeader::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     switch (code) {
     case 170: leaderType = reader->getInt32(); break;
     case 171: leaderLineWeight = reader->getInt32(); break;
-    case 172: {
-        const std::int32_t value = reader->getInt32();
-        if (value < 0
-            || static_cast<std::uint32_t>(value)
-                   > std::numeric_limits<std::uint16_t>::max())
-            return false;
-        styleContentType = static_cast<std::uint16_t>(value);
-        break;
-    }
+    case 172: return readLeaderShort(*reader, styleContentType);
     case 173: styleLeftAttach = reader->getInt32(); break;
     case 95:  styleRightAttach = reader->getInt32(); break;
     case 174: styleTextAngleType = reader->getInt32(); break;
@@ -1665,42 +1564,17 @@ bool DRW_MLeader::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 293: isAnnotative = (reader->getInt32() != 0); break;
     case 294: isTextDirectionNegative = (reader->getInt32() != 0); break;
     case 295: leaderExtendedToText = (reader->getInt32() != 0); break;
-    case 340:
-        styleHandle.ref = reader->getHandleString();
-        styleHandle.ref64 = styleHandle.ref;
-        break;
-    case 341:
-        leaderLineTypeHandle.ref = reader->getHandleString();
-        leaderLineTypeHandle.ref64 = leaderLineTypeHandle.ref;
-        break;
-    case 342:
-        arrowHeadHandle.ref = reader->getHandleString();
-        arrowHeadHandle.ref64 = arrowHeadHandle.ref;
-        break;
-    case 343:
-        styleTextStyleHandle.ref = reader->getHandleString();
-        styleTextStyleHandle.ref64 = styleTextStyleHandle.ref;
-        break;
-    case 344:
-        styleBlockHandle.ref = reader->getHandleString();
-        styleBlockHandle.ref64 = styleBlockHandle.ref;
-        break;
-    case 10:
-        styleBlockScale.x = reader->getDouble();
-        break;
-    case 20:
-        styleBlockScale.y = reader->getDouble();
-        break;
-    case 30:
-        styleBlockScale.z = reader->getDouble();
-        break;
-    case 270:
-        classVersion = reader->getInt32();
-        break;
+    case 340: return readLeaderHandle(*reader, styleHandle);
+    case 341: return readLeaderHandle(*reader, leaderLineTypeHandle);
+    case 342: return readLeaderHandle(*reader, arrowHeadHandle);
+    case 343: return readLeaderHandle(*reader, styleTextStyleHandle);
+    case 344: return readLeaderHandle(*reader, styleBlockHandle);
+    case 10: styleBlockScale.x = reader->getDouble(); break;
+    case 20: styleBlockScale.y = reader->getDouble(); break;
+    case 30: styleBlockScale.z = reader->getDouble(); break;
+    case 270: classVersion = reader->getInt32(); break;
     case 94: {
-        if (arrowHeads.size() >= kMaxLeaderLines
-            || !DRW::reserve(
-                arrowHeads, static_cast<int>(arrowHeads.size() + 1u)))
+        if (!reserveLeaderItem(arrowHeads, kMaxLeaderLines))
             return false;
         ArrowHeadEntry entry;
         entry.dxfIndex = reader->getInt32();
@@ -1709,11 +1583,7 @@ bool DRW_MLeader::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         break;
     }
     case 345:
-        if (arrowHeads.empty())
-            return false;
-        arrowHeads.back().handle.ref = reader->getHandleString();
-        arrowHeads.back().handle.ref64 = arrowHeads.back().handle.ref;
-        break;
+        return !arrowHeads.empty() && readLeaderHandle(*reader, arrowHeads.back().handle);
     case 330: {
         if (!m_dxfMLeaderSubclassSeen)
             return DRW_Entity::parseCode(code, reader);
@@ -1729,21 +1599,12 @@ bool DRW_MLeader::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         m_dxfRetainedBlockLabelTextBytes.resize(blockLabels.size(), 0u);
         blockLabels.emplace_back();
         m_dxfRetainedBlockLabelTextBytes.push_back(0u);
-        blockLabels.back().attDefHandle.ref = reader->getHandleString();
-        blockLabels.back().attDefHandle.ref64 =
-            blockLabels.back().attDefHandle.ref;
-        break;
+        return readLeaderHandle(*reader, blockLabels.back().attDefHandle);
     }
     case 302:
-        if (blockLabels.empty()
-            || m_dxfRetainedBlockLabelTextBytes.size()
-                   != blockLabels.size())
-            return false;
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedBlockLabelTextBytes.back(),
-                blockLabels.back().labelText, reader->getUtf8String()))
-            return false;
-        break;
+        return !blockLabels.empty() && m_dxfRetainedBlockLabelTextBytes.size() == blockLabels.size()
+            && replaceDxfRetainedStringField(reader, m_dxfRetainedBlockLabelTextBytes.back(),
+                                              blockLabels.back().labelText, reader->getUtf8String());
     case 177:
         if (blockLabels.empty())
             return false;
