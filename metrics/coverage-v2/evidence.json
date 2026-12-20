@@ -4670,5 +4670,79 @@
         "reason": "Generated AC1015 ACAD_WIPEOUT_VARS retains the root dictionary slot, owner and display-frame flag through ODA resave and LibreDWG readback. WIPEOUT geometry, rendering and producer qualification remain open."
       }
     }
+  },
+  "core:OBJECT:VISUALSTYLE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_style.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "A custom dictionary entry retains selected AC1015 face, edge, description, integer brightness and display fields through ODA resave and LibreDWG readback. Fractional legacy brightness, modern companion data and rendered appearance remain outside this check."
+      }
+    }
+  },
+  "core:OBJECT:RENDERSETTINGS": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "One AC1015 preset retains owner, version, name, description, display index and four base flags after ODA resave and LibreDWG readback. The other render settings classes and actual rendering remain open."
+      }
+    }
+  },
+  "core:OBJECT:RENDERENTRY": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "One generated root RENDERENTRY per version and extension dictionary layout retains all 14 timestamp fields, duration, five counters, dimensions, text and dictionary binding through ODA resave and LibreDWG readback. Non-null extension dictionaries, other owners and native producer output remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_render.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "The typed callback matches the selected render entry fields for the same generated files and ODA AC1032 resaves, with no opaque tail. LibreDWG checks ordered source values. This does not establish independent native production in all source versions."
+      }
+    }
   }
 }
