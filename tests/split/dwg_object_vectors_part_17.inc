@@ -4,6 +4,41 @@ template<class T> struct LinkedCodec : T {
     using T::encodeDwg;
 };
 
+void testDeviceAndVxLinks(TestContext& t) {
+    DRW_Header header;
+    for (const bool missing : {false, true}) {
+        const auto check = [&](auto& source, auto write, bool members) {
+            source.handle = 0xA100u;
+            source.parentHandle = 0xA200u;
+            source.reactorHandles = {0xA300u};
+            source.setDwgCommonObjectState(1, missing, false);
+            dwgBufferW body, handles;
+            dwgWriter32 writer(nullptr, &header);
+            DRW::DwgObjectFrameReceipt receipt;
+            if (!source.encodeDwg(DRW::AC1032, &body, nullptr, &handles)
+                || !(writer.*write)(source) || !writer.getLastDwgObjectFrame(receipt))
+                return false;
+            const auto& standalone = handles.handleOccurrences();
+            const auto& refs = receipt.occurrences;
+            const auto first = missing ? 3u : 4u;
+            return refs.size() == first + (members ? 2u : 0u) && standalone.size() + 1 == refs.size()
+                && refs[1].token.code == 4u && refs[1].token.reference == source.parentHandle
+                && refs[2].token.code == 4u && refs[2].token.reference == source.reactorHandles.front()
+                && (missing || (refs[3].token.code == 3u && !refs[3].token.reference && !standalone[2].code))
+                && (!members || (refs[first].token.code == 2u && refs[first].token.reference == 0xEC00u
+                    && refs.back().token.code == 2u && !refs.back().token.reference && !standalone.back().code));
+        };
+        DRW_TvDeviceProperties device;
+        t.expect(check(device, &dwgWriter32::writeTvDeviceProperties, false), "TVDEVICEPROPERTIES extension role");
+        DRW_VxControl control;
+        control.recordHandles = {0xEC00u, 0u};
+        dwgWriter24 other(nullptr, &header);
+        t.expect(control.setDwgRawData({0xA5, 0x58}, 13u, DRW::AC1032)
+            && !other.writeVxControl(control) && other.buffer().empty()
+            && check(control, &dwgWriter32::writeVxControl, true), "VXCONTROL extension and member roles");
+    }
+}
+
 void testPathAndIndexLinks(TestContext& t) {
     constexpr auto version = DRW::AC1032;
     DRW_TextCodec codec;
@@ -1682,6 +1717,7 @@ int main(int argc, char** argv) {
     testMeshDwgCreaseCountGuard(context);
     testScaleDwgPositiveUnitDomain(context);
     testSunStudyRoles(context);
+    testDeviceAndVxLinks(context);
     testPathAndIndexLinks(context);
     testGroupVectors(context);
     testDictionaryVectors(context);

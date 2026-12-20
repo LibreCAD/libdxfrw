@@ -850,6 +850,19 @@ bool dwgWriter15::emitLinkedObject(
     return !objectWriteFailed();
 }
 
+bool dwgWriter15::writeVxControl(const DRW_VxControl& control) {
+    if (m_version < DRW::AC1015
+        || control.recordHandles.size() > dwgSafety::MaxReactorCount
+        || control.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || (control.hasDwgRawData()
+            && control.dwgRawDataVersion() != DRW::UNKNOWNV
+            && control.dwgRawDataVersion() != m_version))
+        return false;
+
+    return writeTypedObject(control, DRW::AC1015, &dwgWriter::registerVxControlObjectClass,
+                            &dwgWriter15::emitLinkedObject<DRW_VxControl>);
+}
+
 bool dwgWriter15::writeMotionPath(const DRW_MotionPath& object) {
     return validLinkedObjectState(object)
         && writeTypedObject(object, DRW::AC1015, &dwgWriter::registerMotionPathObjectClass,

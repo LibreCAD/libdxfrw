@@ -359,6 +359,10 @@ bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
 bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodeLinkedObject(const DRW_TvDeviceProperties& properties, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeLinkedObject(const DRW_VxControl& control, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool file);
 bool encodeLinkedObject(const DRW_MotionPath& object, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* handles, bool file);
 bool encodeLinkedObject(const DRW_CurvePath& object, DRW::Version version,

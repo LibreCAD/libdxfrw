@@ -1339,51 +1339,42 @@ bool DRW_VxControl::parseDwg(DRW::Version version, dwgBuffer* buf,
     }
 }
 
-bool DRW_VxControl::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                              dwgBufferW *strBuf,
-                              dwgBufferW *handleBuf) const {
-    if (buf == nullptr || version < DRW::AC1015
-        || classVersion > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-        || flags > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || recordHandles.size() > dwgSafety::MaxReactorCount) {
-        return false;
-    }
-    if (m_rawDataValid && m_rawDataVersion != DRW::UNKNOWNV
-        && version != m_rawDataVersion)
+bool DRW_VxControl::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                              dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeLinkedObject(*this, version, buf, handles, false);
+}
+
+bool drw_detail::encodeLinkedObject(const DRW_VxControl& control, DRW::Version version,
+                                    dwgBufferW* buf, dwgBufferW* handles, bool file) {
+    constexpr auto limit = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max());
+    if (!buf || version < DRW::AC1015 || control.classVersion > limit || control.flags > limit
+        || control.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || control.recordHandles.size() > dwgSafety::MaxReactorCount
+        || (control.hasDwgRawData() && control.dwgRawDataVersion() != DRW::UNKNOWNV
+            && version != control.dwgRawDataVersion()))
         return false;
 
-    (void)strBuf;
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        dwgBufferW& stagedBody = *streams.body();
-        dwgBufferW* const hb = streams.handles();
+        DwgOutputStreams streams(version, buf, nullptr, handles);
+        auto* body = streams.body();
+        auto* tail = streams.handles();
         if (version > DRW::AC1018) {
-            stagedBody.putBitLong(static_cast<std::int32_t>(classVersion));
-            stagedBody.putBitLong(static_cast<std::int32_t>(flags));
-            if (recordHandles.size()
-                > static_cast<std::size_t>(
-                    std::numeric_limits<std::int32_t>::max())) {
-                return false;
-            }
-            stagedBody.putBitLong(
-                static_cast<std::int32_t>(recordHandles.size()));
+            body->putBitLong(static_cast<std::int32_t>(control.classVersion));
+            body->putBitLong(static_cast<std::int32_t>(control.flags));
+            body->putBitLong(static_cast<std::int32_t>(control.recordHandles.size()));
         }
-        if (m_rawDataValid
-            && !appendRawBits(m_rawData, m_rawDataBitSize, &stagedBody))
+        if (control.hasDwgRawData()
+            && !appendRawBits(control.dwgRawData(), control.dwgRawDataBitSize(), body))
             return false;
-
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        for (std::uint32_t recordHandle : recordHandles)
-            hb->putHandle(makeRefW(recordHandle, DRW::DwgSoftOwnership));
-        if (!stagedBody.isGood() || !hb->isGood())
+        putCommonObjectHandlePrefix(tail, control.parentHandle,
+            static_cast<std::int32_t>(control.reactorHandles.size()),
+            version > DRW::AC1015 ? control.extensionDictionaryFlag() : 0,
+            &control.reactorHandles, control.xDictHandle, DRW::DwgSoftPointer, false, file);
+        const ObjectReferences pointer{file};
+        for (auto ref : control.recordHandles)
+            tail->putHandle(pointer(ref, DRW::DwgSoftOwnership));
+        if (!body->isGood() || !tail->isGood())
             return false;
-
         streams.commit();
         return true;
     } catch (...) {
@@ -1605,36 +1596,40 @@ bool DRW_TvDeviceProperties::parseDwg(DRW::Version version,
     }
 }
 
-bool DRW_TvDeviceProperties::encodeDwg(DRW::Version version,
-                                       dwgBufferW *buf, dwgBufferW *strBuf,
-                                       dwgBufferW *handleBuf) const {
+bool DRW_TvDeviceProperties::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                                       dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeLinkedObject(*this, version, buf, handles, false);
+}
+
+bool drw_detail::encodeLinkedObject(const DRW_TvDeviceProperties& properties,
+                                    DRW::Version version, dwgBufferW* buf,
+                                    dwgBufferW* handles, bool file) {
     if (buf == nullptr || version < DRW::AC1015
-        || maxRegenThreads < 0
-        || maxRegenThreads > std::numeric_limits<std::uint16_t>::max()
-        || !std::isfinite(antialiasingLevel)
-        || !std::isfinite(valueBd2)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
+        || properties.maxRegenThreads < 0
+        || properties.maxRegenThreads > std::numeric_limits<std::uint16_t>::max()
+        || !std::isfinite(properties.antialiasingLevel)
+        || !std::isfinite(properties.valueBd2)
+        || properties.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || properties.extensionDictionaryFlag() > 1)
         return false;
 
-    (void)strBuf;
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        DwgOutputStreams streams(version, buf, nullptr, handles);
         dwgBufferW& stagedBody = *streams.body();
         dwgBufferW* const hb = streams.handles();
-        stagedBody.putBitLong(flags);
-        stagedBody.putBitShort(static_cast<std::uint16_t>(maxRegenThreads));
-        stagedBody.putBitLong(useLutPalette);
-        stagedBody.putBitLongLong(alternateHighlight);
-        stagedBody.putBitLongLong(alternateHighlightColor);
-        stagedBody.putBitLongLong(geometryShaderUsage);
-        stagedBody.putBitLong(blendingMode);
-        stagedBody.putBitDouble(antialiasingLevel);
-        stagedBody.putBitDouble(valueBd2);
+        stagedBody.putBitLong(properties.flags);
+        stagedBody.putBitShort(static_cast<std::uint16_t>(properties.maxRegenThreads));
+        stagedBody.putBitLong(properties.useLutPalette);
+        stagedBody.putBitLongLong(properties.alternateHighlight);
+        stagedBody.putBitLongLong(properties.alternateHighlightColor);
+        stagedBody.putBitLongLong(properties.geometryShaderUsage);
+        stagedBody.putBitLong(properties.blendingMode);
+        stagedBody.putBitDouble(properties.antialiasingLevel);
+        stagedBody.putBitDouble(properties.valueBd2);
         putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()), xDictFlag,
-            &reactorHandles, xDictHandle);
+            hb, static_cast<std::uint32_t>(properties.parentHandle),
+            static_cast<std::int32_t>(properties.reactorHandles.size()), properties.extensionDictionaryFlag(),
+            &properties.reactorHandles, properties.xDictHandle, DRW::DwgSoftPointer, false, file);
         if (!stagedBody.isGood() || !hb->isGood())
             return false;
 
