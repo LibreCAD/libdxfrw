@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_objects_view_lighting.h"
 #include "drw_object_parse_failure.h"
 
 using drw_detail::colorBookEntryName;
@@ -2014,39 +2015,11 @@ bool DRW_Vport::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
         && !readRawCharWithinBody(bodyBuf, version, bodyEnd,
                                   parsedRenderMode))
         return fail();
-    // These fields do not exist before R2007. Preserve the public VPORT
-    // defaults in those files rather than inventing nondefault settings.
-    bool parsedUseDefaultLighting = parsed.useDefaultLighting;
-    std::uint8_t parsedDefaultLightingType = parsed.defaultLightingType;
-    double parsedBrightness = 0.0;
-    double parsedContrast = 0.0;
-    std::uint32_t parsedAmbientColor = 250;
-    std::int32_t parsedAmbientColorRgb = -1;
-    std::uint8_t parsedAmbientColorMethod = 0u;
-    std::uint8_t parsedAmbientColorFlags = 0u;
-    std::uint16_t parsedAmbientColorRawIndex = 0u;
-    UTF8STRING parsedAmbientColorName;
-    UTF8STRING parsedAmbientColorBookName;
-    bool hasParsedAmbientColorRgb = false;
-    if (version > DRW::AC1018) {
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd,
-                               parsedUseDefaultLighting)
-            || !readRawCharWithinBody(bodyBuf, version, bodyEnd,
-                                      parsedDefaultLightingType)
-            || !readBitDouble(parsedBrightness)
-            || !readBitDouble(parsedContrast)
-            || !readCmColorWithinBounds(bodyBuf, bodySBuf, version,
-                                        bodyEnd, stringEnd,
-                                        parsedAmbientColor, &parsedAmbientColorRgb,
-                                        &parsedAmbientColorName,
-                                        &parsedAmbientColorBookName,
-                                        &hasParsedAmbientColorRgb,
-                                        &parsedAmbientColorMethod,
-                                        &parsedAmbientColorFlags,
-                                        &parsedAmbientColorRawIndex))
-            return fail();
-    }
-
+    drw_detail::DwgViewLighting lighting;
+    lighting.useDefault = parsed.useDefaultLighting;
+    lighting.type = parsed.defaultLightingType;
+    if (!lighting.read(version, bodyBuf, bodySBuf, bodyEnd, stringEnd))
+        return fail();
     DRW_Coord parsedLowerLeft{0.0, 0.0, 0.0};
     DRW_Coord parsedUpperRight{0.0, 0.0, 0.0};
     if (!readRawPoint(parsedLowerLeft)
@@ -2260,26 +2233,12 @@ bool DRW_Vport::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     parsed.backClip = parsedBackClip;
     parsed.viewMode = parsedViewMode;
     parsed.renderMode = parsedRenderMode;
-    parsed.useDefaultLighting = parsedUseDefaultLighting;
-    parsed.defaultLightingType = parsedDefaultLightingType;
-    parsed.brightness = parsedBrightness;
-    parsed.contrast = parsedContrast;
-    parsed.ambientColor = parsedAmbientColor;
-    parsed.ambientColorRgb = hasParsedAmbientColorRgb
-        ? parsedAmbientColorRgb : -1;
-    parsed.ambientColorName = colorBookEntryName(
-        parsedAmbientColorBookName, parsedAmbientColorName,
-        (parsedAmbientColorFlags & 0x02u) != 0u);
-    if (version > DRW::AC1018) {
-        parsed.m_ambientColorCmc.present = true;
-        parsed.m_ambientColorCmc.method = parsedAmbientColorMethod;
-        parsed.m_ambientColorCmc.flags = parsedAmbientColorFlags;
-        parsed.m_ambientColorCmc.rawIndex = parsedAmbientColorRawIndex;
-        parsed.m_ambientColorCmc.colorName =
-            std::move(parsedAmbientColorName);
-        parsed.m_ambientColorCmc.bookName =
-            std::move(parsedAmbientColorBookName);
-    }
+    parsed.useDefaultLighting = lighting.useDefault;
+    parsed.defaultLightingType = lighting.type;
+    parsed.brightness = lighting.brightness;
+    parsed.contrast = lighting.contrast;
+    lighting.publishColor(parsed.ambientColor, parsed.ambientColorRgb,
+                          parsed.ambientColorName, parsed.m_ambientColorCmc);
     parsed.lowerLeft = parsedLowerLeft;
     parsed.UpperRight = parsedUpperRight;
     parsed.circleZoom = parsedCircleZoom;

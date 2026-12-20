@@ -12,10 +12,10 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_objects_view_lighting.h"
 #include "drw_object_parse_failure.h"
 #include "drw_dwg_output_streams.h"
 
-using drw_detail::colorBookEntryName;
 using drw_detail::countFitsObjectBody;
 using drw_detail::currentObjectDwgBit;
 using drw_detail::hasLegacyPlotViewName;
@@ -34,7 +34,6 @@ using drw_detail::readBitLongWithinBody;
 using drw_detail::readBitShortWithinBody;
 using drw_detail::readBitWithinBody;
 using drw_detail::readBoundedObjectHandle;
-using drw_detail::readCmColorWithinBounds;
 using drw_detail::readDxfIntInRange;
 using drw_detail::readEmptyTableEntryHandleTail;
 using drw_detail::readObjectCommonHandles;
@@ -1189,37 +1188,9 @@ bool DRW_View::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         && !readRawCharWithinBody(bodyBuf, version, bodyEnd,
                                   parsedRenderMode))
         return fail();
-    bool parsedUseDefaultLights = true;
-    std::uint8_t parsedDefaultLightingType = 1;
-    double parsedBrightness = 0.0;
-    double parsedContrast = 0.0;
-    std::uint32_t parsedAmbientColor = 250;
-    std::int32_t parsedAmbientColorRgb = -1;
-    std::uint8_t parsedAmbientColorMethod = 0u;
-    std::uint8_t parsedAmbientColorFlags = 0u;
-    std::uint16_t parsedAmbientColorRawIndex = 0u;
-    UTF8STRING parsedAmbientColorName;
-    UTF8STRING parsedAmbientColorBookName;
-    bool hasParsedAmbientColorRgb = false;
-    if (version > DRW::AC1018) { //2007+
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd,
-                               parsedUseDefaultLights)
-            || !readRawCharWithinBody(bodyBuf, version, bodyEnd,
-                                      parsedDefaultLightingType)
-            || !readBitDouble(parsedBrightness)
-            || !readBitDouble(parsedContrast)
-            || !readCmColorWithinBounds(bodyBuf, bodySBuf, version,
-                                        bodyEnd, stringEnd,
-                                        parsedAmbientColor,
-                                        &parsedAmbientColorRgb,
-                                        &parsedAmbientColorName,
-                                        &parsedAmbientColorBookName,
-                                        &hasParsedAmbientColorRgb,
-                                        &parsedAmbientColorMethod,
-                                        &parsedAmbientColorFlags,
-                                        &parsedAmbientColorRawIndex))
-            return fail();
-    }
+    drw_detail::DwgViewLighting lighting;
+    if (!lighting.read(version, bodyBuf, bodySBuf, bodyEnd, stringEnd))
+        return fail();
     if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedBit))
         return fail();
     if (parsedBit)
@@ -1393,26 +1364,12 @@ bool DRW_View::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     parsed.ucsYAxis = parsedUcsYAxis;
     parsed.ucsElevation = parsedUcsElevation;
     parsed.ucsOrthoType = parsedUcsOrthoType;
-    parsed.m_useDefaultLights = parsedUseDefaultLights;
-    parsed.m_defaultLightingType = parsedDefaultLightingType;
-    parsed.m_brightness = parsedBrightness;
-    parsed.m_contrast = parsedContrast;
-    parsed.m_ambientColor = parsedAmbientColor;
-    parsed.m_ambientColorRgb = hasParsedAmbientColorRgb
-        ? parsedAmbientColorRgb : -1;
-    parsed.m_ambientColorName = colorBookEntryName(
-        parsedAmbientColorBookName, parsedAmbientColorName,
-        (parsedAmbientColorFlags & 0x02u) != 0u);
-    if (version > DRW::AC1018) {
-        parsed.m_ambientColorCmc.present = true;
-        parsed.m_ambientColorCmc.method = parsedAmbientColorMethod;
-        parsed.m_ambientColorCmc.flags = parsedAmbientColorFlags;
-        parsed.m_ambientColorCmc.rawIndex = parsedAmbientColorRawIndex;
-        parsed.m_ambientColorCmc.colorName =
-            std::move(parsedAmbientColorName);
-        parsed.m_ambientColorCmc.bookName =
-            std::move(parsedAmbientColorBookName);
-    }
+    parsed.m_useDefaultLights = lighting.useDefault;
+    parsed.m_defaultLightingType = lighting.type;
+    parsed.m_brightness = lighting.brightness;
+    parsed.m_contrast = lighting.contrast;
+    lighting.publishColor(parsed.m_ambientColor, parsed.m_ambientColorRgb,
+                          parsed.m_ambientColorName, parsed.m_ambientColorCmc);
     parsed.parentHandle = parsedControlHandle.ref;
     parsed.reactorHandles = std::move(parsedReactors);
     parsed.xDictHandle = parsedXDictHandle.ref;
