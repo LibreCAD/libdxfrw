@@ -39,6 +39,73 @@ def check(path, dwgread, version):
     return layer["handle"][-1]
 
 
+def check_settings(objects, root, dictionary, version, source, slot=None):
+    def get(kind, handle):
+        found, = [o for o in objects if o.get("object", o.get("entity")) == kind
+                  and o["handle"][-1] == handle]
+        return found
+
+    variable = get("DICTIONARYVAR", 523)
+    if (dictionary["items"]["Caption"] != [2, 2, 523, 523]
+            or variable["ownerhandle"] != [4, 2, 256, 256]
+            or variable["schema"] != 7 or variable["strvalue"] != "Bridge deck"):
+        raise ValueError("incorrect DICTIONARYVAR owner, schema or value")
+    defaults, unit = get("DICTIONARYWDFLT", 526), get("DICTIONARYVAR", 527)
+    if (root["items"]["Defaults"][-1] != 526 or defaults["ownerhandle"][-1] != 12
+            or defaults["cloning"] != 1 or defaults["is_hardowner"] != 1
+            or defaults["items"]["Units"] != [2, 2, 527, 527]
+            or defaults["defaultid"] != [5, 2, 527, 527]
+            or unit["ownerhandle"][-1] != 526 or unit["strvalue"] != "Metric"
+            or (source and defaults["items"]["Empty"] != [2, 0, 0, 0])):
+        raise ValueError("incorrect DICTIONARYWDFLT items, default pointer or value")
+
+    order, model, second = get("SORTENTSTABLE", 528), get("BLOCK_HEADER", 23), get("LINE", 769)
+    members = ([model["first_entity"][-1], model["last_entity"][-1]] if version == b"AC1015"
+               else [h[-1] for h in model["entities"]])
+    if (dictionary["items"]["Order"] != [2, 2, 528, 528]
+            or order["ownerhandle"] != [4, 2, 256, 256] or order["block_owner"] != [4, 1, 23, 23]
+            or order["sort_ents"] != [[0, 2, 769, 769], [0, 2, 768, 768]]
+            or order["ents"] != [[4, 2, 768, 768], [4, 2, 769, 769]]
+            or members != [768, 769] or second["entmode"] != 2
+            or second["start"] != [0, 0, 0] or second["end"] != [3, 2, 1]):
+        raise ValueError("incorrect SORTENTSTABLE keys, entity order or model geometry")
+
+    listing, field = get("FIELDLIST", 529), get("FIELD", 530)
+    if (root["items"]["ACAD_FIELDLIST"] != [2, 2, 529, 529]
+            or listing["ownerhandle"][-1] != 12 or listing["unknown"] != 0
+            or listing["fields"] != [[4, 2, 530, 530]]
+            or dictionary["items"]["Width"] != [2, 2, 530, 530]
+            or field["ownerhandle"][-1] != 256 or field["id"] != "ACAD"
+            or field["code"] != "DeckWidth" or field["value.data_type"] != 1
+            or field["value.data_long"] != 42 or field["value_string"] != "42"
+            or field["value_string_length"] != 2):
+        raise ValueError("incorrect FIELDLIST member, FIELD owner, evaluator or stored value")
+
+    raster, wipeout = get("RASTERVARIABLES", 531), get("WIPEOUTVARIABLES", 532)
+    if (root["items"]["ACAD_IMAGE_VARS"] != [2, 2, 531, 531]
+            or root["items"]["ACAD_WIPEOUT_VARS"] != [2, 2, 532, 532]
+            or raster["ownerhandle"][-1] != 12 or wipeout["ownerhandle"][-1] != 12
+            or raster["class_version"] != 1 or raster["image_frame"] != 1
+            or raster["image_quality"] != 1 or raster["units"] != 4
+            or wipeout["display_frame"] != 1):
+        raise ValueError("incorrect raster or wipeout variables")
+
+    visual = get("VISUALSTYLE", 533)
+    brightness = "display_brightness_bl" if version < b"AC1024" else "display_brightness"
+    if (dictionary["items"]["View"][-1] != 533 or visual["ownerhandle"][-1] != 256
+            or visual["description"] != "Bridge profile" or visual["style_type"] != 1
+            or visual["face_lighting_model"] != 2 or visual["face_opacity"] != 0.75
+            or visual["face_specular"] != 0.25 or visual["edge_model"] != 1
+            or visual["edge_style"] != 2 or visual["edge_opacity"] != 0.5
+            or visual["edge_isolines"] != 3 or visual["display_settings"] != 4
+            or visual[brightness] != 1):
+        raise ValueError("incorrect VISUALSTYLE owner, face, edge or display fields")
+    if source and slot:
+        for item in (variable, defaults, unit, order, listing, field, raster, wipeout, visual):
+            if bool(item.get("is_xdic_missing", 0)) != (slot == "missing"):
+                raise ValueError(f"incorrect {item['object']} extension dictionary slot")
+
+
 def check_graph(objects, root, dictionary, version):
     def get(kind, handle):
         found, = [o for o in objects if o.get("object", o.get("entity")) == kind
@@ -98,61 +165,8 @@ def check_graph(objects, root, dictionary, version):
         if actual != expected:
             raise ValueError(f"incorrect MLEADERSTYLE {key}")
 
-    variable = get("DICTIONARYVAR", 523)
-    if (dictionary["items"]["Caption"] != [2, 2, 523, 523]
-            or variable["ownerhandle"] != [4, 2, 256, 256]
-            or variable["schema"] != 7 or variable["strvalue"] != "Bridge deck"):
-        raise ValueError("incorrect DICTIONARYVAR owner, schema or value")
-    defaults, unit = get("DICTIONARYWDFLT", 526), get("DICTIONARYVAR", 527)
-    if (root["items"]["Defaults"][-1] != 526 or defaults["ownerhandle"][-1] != 12
-            or defaults["cloning"] != 1 or defaults["is_hardowner"] != 1
-            or defaults["items"]["Units"] != [2, 2, 527, 527]
-            or defaults["defaultid"] != [5, 2, 527, 527]
-            or unit["ownerhandle"][-1] != 526 or unit["strvalue"] != "Metric"
-            or (version == b"AC1015" and defaults["items"]["Empty"] != [2, 0, 0, 0])):
-        raise ValueError("incorrect DICTIONARYWDFLT items, default pointer or value")
-
-    order, model, second = get("SORTENTSTABLE", 528), get("BLOCK_HEADER", 23), get("LINE", 769)
-    members = ([model["first_entity"][-1], model["last_entity"][-1]] if version == b"AC1015"
-               else [h[-1] for h in model["entities"]])
-    if (dictionary["items"]["Order"] != [2, 2, 528, 528]
-            or order["ownerhandle"] != [4, 2, 256, 256] or order["block_owner"] != [4, 1, 23, 23]
-            or order["sort_ents"] != [[0, 2, 769, 769], [0, 2, 768, 768]]
-            or order["ents"] != [[4, 2, 768, 768], [4, 2, 769, 769]]
-            or members != [768, 769] or second["entmode"] != 2
-            or second["start"] != [0, 0, 0] or second["end"] != [3, 2, 1]):
-        raise ValueError("incorrect SORTENTSTABLE keys, entity order or model geometry")
-
-    listing, field = get("FIELDLIST", 529), get("FIELD", 530)
-    if (root["items"]["ACAD_FIELDLIST"] != [2, 2, 529, 529]
-            or listing["ownerhandle"][-1] != 12 or listing["unknown"] != 0
-            or listing["fields"] != [[4, 2, 530, 530]]
-            or dictionary["items"]["Width"] != [2, 2, 530, 530]
-            or field["ownerhandle"][-1] != 256 or field["id"] != "ACAD"
-            or field["code"] != "DeckWidth" or field["value.data_type"] != 1
-            or field["value.data_long"] != 42 or field["value_string"] != "42"
-            or field["value_string_length"] != 2):
-        raise ValueError("incorrect FIELDLIST member, FIELD owner, evaluator or stored value")
-
-    raster, wipeout = get("RASTERVARIABLES", 531), get("WIPEOUTVARIABLES", 532)
-    if (root["items"]["ACAD_IMAGE_VARS"] != [2, 2, 531, 531]
-            or root["items"]["ACAD_WIPEOUT_VARS"] != [2, 2, 532, 532]
-            or raster["ownerhandle"][-1] != 12 or wipeout["ownerhandle"][-1] != 12
-            or raster["class_version"] != 1 or raster["image_frame"] != 1
-            or raster["image_quality"] != 1 or raster["units"] != 4
-            or wipeout["display_frame"] != 1):
-        raise ValueError("incorrect raster or wipeout variables")
-
-    visual, preset = get("VISUALSTYLE", 533), get("RENDERSETTINGS", 534)
-    brightness = "display_brightness_bl" if version == b"AC1015" else "display_brightness"
-    if (dictionary["items"]["View"][-1] != 533 or visual["ownerhandle"][-1] != 256
-            or visual["description"] != "Bridge profile" or visual["style_type"] != 1
-            or visual["face_lighting_model"] != 2 or visual["face_opacity"] != 0.75
-            or visual["face_specular"] != 0.25 or visual["edge_model"] != 1
-            or visual["edge_style"] != 2 or visual["edge_opacity"] != 0.5
-            or visual["edge_isolines"] != 3 or visual["display_settings"] != 4
-            or visual[brightness] != 1):
-        raise ValueError("incorrect VISUALSTYLE owner, face, edge or display fields")
+    check_settings(objects, root, dictionary, version, version == b"AC1015")
+    preset = get("RENDERSETTINGS", 534)
     flags = ("fog_enabled", "fog_background_enabled", "backfaces_enabled", "environ_image_enabled")
     if (dictionary["items"]["Render"][-1] != 534 or preset["ownerhandle"][-1] != 256
             or preset["name"] != "Elevation" or preset["description"] != "Bridge deck"
@@ -235,7 +249,7 @@ def main():
         cases = {}
         for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             for slot in (("present",) if version == "AC1015" else ("present", "missing")):
-                kinds = ("entry", "lights", "index", "record")
+                kinds = ("entry", "lights", "index", "record", "settings")
                 if version in ("AC1015", "AC1018"):
                     kinds += ("material",)
                 for kind in kinds:
@@ -342,6 +356,9 @@ def main():
                             raise ValueError(f"incorrect spatial index bounds or tree in {name}")
                     subprocess.run([args.writer, str(path), "--read-index", magic.decode(),
                                     str(len(indexes)), str(models)], check=True, timeout=30)
+                elif kind == "settings":
+                    parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
+                    check_settings(objects, root, parent, magic, folder == source, slot)
                 elif kind == "record":
                     parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
                     record, = [o for o in objects if o.get("object") == "XRECORD" and o["handle"][-1] == 257]

@@ -403,6 +403,9 @@ struct EntryReader final : LC3CompatCheck {
 };
 
 struct GraphSource final : Source {
+    // Keep the R2000 compound drawing and reuse its records for isolated
+    // dictionary, FIELD, display and draw-order checks in every version.
+    bool settingsOnly = false;
     explicit GraphSource(dwgRW& output) : Source(output) {
         dictionary.m_entries = {{"EMPTY", 0}, {"RECORD", recordHandle}, {"LAST", 0}};
         layouts.handle = 0x200u;
@@ -513,13 +516,23 @@ struct GraphSource final : Source {
         dictionary.m_entries.push_back({"Render", render.handle});
         dictionary.m_entries.push_back({"Image", entry.handle});
     }
+    void selectSettings(bool missing) {
+        settingsOnly = true;
+        dictionary.m_entries = {{"RECORD", recordHandle}, {variable.name, variable.handle}, {"Order", order.handle},
+                                {"Width", field.handle}, {"View", visual.handle}};
+        DRW_TableEntry* items[] = {&variable, &defaults, &unit, &order, &list, &field, &raster, &wipeout, &visual};
+        for (auto* item : items)
+            item->setDwgCommonObjectState(0, missing, false);
+    }
+    void writeLayers() override { if (!settingsOnly) Source::writeLayers(); }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
-        ok = ok && writer.registerDwgNamedObjectDictionaryEntry("ACAD_LAYOUT", layouts.handle)
-            && writer.registerDwgGroupDictionaryEntry(group.name, group.handle)
-            && writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", styles.handle)
-            && writer.registerMLeaderStyleObjectClass(&leader)
-            && writer.registerDictionaryVarObjectClass(&variable)
+        if (!settingsOnly)
+            ok = ok && writer.registerDwgNamedObjectDictionaryEntry("ACAD_LAYOUT", layouts.handle)
+                && writer.registerDwgGroupDictionaryEntry(group.name, group.handle)
+                && writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", styles.handle)
+                && writer.registerMLeaderStyleObjectClass(&leader);
+        ok = ok && writer.registerDictionaryVarObjectClass(&variable)
             && writer.registerDwgNamedObjectDictionaryEntry("Defaults", defaults.handle)
             && writer.registerDictionaryWithDefaultObjectClass(&defaults)
             && writer.registerDictionaryVarObjectClass(&unit)
@@ -531,9 +544,10 @@ struct GraphSource final : Source {
             && writer.registerRasterVariablesObjectClass(&raster)
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_WIPEOUT_VARS", wipeout.handle)
             && writer.registerWipeoutVariablesObjectClass(&wipeout)
-            && writer.registerVisualStyleObjectClass(&visual)
-            && writer.registerRenderSettingsObjectClass(&render)
-            && writer.registerRenderSettingsObjectClass(&entry);
+            && writer.registerVisualStyleObjectClass(&visual);
+        if (!settingsOnly)
+            ok = ok && writer.registerRenderSettingsObjectClass(&render)
+                && writer.registerRenderSettingsObjectClass(&entry);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -546,16 +560,19 @@ struct GraphSource final : Source {
     }
     void writeObjects() override {
         Source::writeObjects();
-        ok = ok && writer.writeDictionary(&layouts)
-            && writer.writeLayout(&layout) && writer.writeGroup(&group)
-            && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
-            && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable)
+        if (!settingsOnly)
+            ok = ok && writer.writeDictionary(&layouts)
+                && writer.writeLayout(&layout) && writer.writeGroup(&group)
+                && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
+                && writer.writeMLeaderStyle(&leader);
+        ok = ok && writer.writeDictionaryVar(&variable)
             && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit)
             && writer.writeSortEntsTable(&order)
             && writer.writeFieldList(&list) && writer.writeField(&field)
             && writer.writeRasterVariables(&raster) && writer.writeWipeoutVariables(&wipeout)
-            && writer.writeVisualStyle(&visual) && writer.writeRenderSettings(&render)
-            && writer.writeRenderSettings(&entry);
+            && writer.writeVisualStyle(&visual);
+        if (!settingsOnly)
+            ok = ok && writer.writeRenderSettings(&render) && writer.writeRenderSettings(&entry);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -865,6 +882,7 @@ int main(int argc, char** argv) {
     }
     if (argc == 5 && (std::string(argv[2]) == "--write-entry"
                       || std::string(argv[2]) == "--write-record"
+                      || std::string(argv[2]) == "--write-settings"
                       || std::string(argv[2]) == "--write-index"
                       || std::string(argv[2]) == "--write-lights"
                       || std::string(argv[2]) == "--write-material")) {
@@ -880,6 +898,11 @@ int main(int argc, char** argv) {
             if (std::string(argv[2]) == "--write-record") {
                 RecordSource source(writer, missing);
                 return write(source, source.record);
+            }
+            if (std::string(argv[2]) == "--write-settings") {
+                GraphSource source(writer);
+                source.selectSettings(missing);
+                return write(source, source.visual);
             }
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);

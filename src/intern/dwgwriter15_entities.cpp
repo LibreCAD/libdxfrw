@@ -379,8 +379,7 @@ bool dwgWriter15::emitDictionaryVarObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!drw_detail::encodeDictionaryVar(dictionaryVar, m_version, &body, sb, hb,
-                                         m_version == DRW::AC1015))
+    if (!drw_detail::encodeDictionaryVar(dictionaryVar, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();
@@ -419,8 +418,8 @@ bool dwgWriter15::emitDictionaryWithDefaultObject(
         return false;
     }
     // ODA §§20.4.44–45. DICTIONARYWDFLT inherits both the extension
-    // dictionary and item owner roles, including R2000 null slots.
-    if (!dictionary.encodeDwgForWriter(m_version, &body, sb, hb, m_version == DRW::AC1015))
+    // dictionary and item owner roles, including present null slots.
+    if (!dictionary.encodeDwgForWriter(m_version, &body, sb, hb, true))
         return false;
 
     finishObject();
@@ -520,8 +519,7 @@ bool dwgWriter15::emitSortEntsTableObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!drw_detail::encodeSortEntsTable(sortEntsTable, m_version, &body, hb,
-                                        m_version == DRW::AC1015))
+    if (!drw_detail::encodeSortEntsTable(sortEntsTable, m_version, &body, hb, true))
         return false;
 
     finishObject();
@@ -559,7 +557,7 @@ bool dwgWriter15::emitFieldListObject(std::uint32_t handle,
         return false;
     }
     DRW_UNUSED(sb);
-    if (!drw_detail::encodeFieldList(fieldList, m_version, &body, hb, m_version == DRW::AC1015))
+    if (!drw_detail::encodeFieldList(fieldList, m_version, &body, hb, true))
         return false;
 
     finishObject();
@@ -595,7 +593,7 @@ bool dwgWriter15::emitFieldObject(
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!drw_detail::encodeField(field, m_version, &body, sb, hb, m_version == DRW::AC1015))
+    if (!drw_detail::encodeField(field, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();
@@ -1130,8 +1128,7 @@ bool dwgWriter15::writeVisualStyle(const DRW_VisualStyle& style) {
             object.reactorCount(), object.extensionDictionaryFlag(),
             object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
             &layerRefs, fileCodePageId())
-        || !drw_detail::encodeVisualStyle(object, m_version, &body, sb, hb,
-                                         m_version == DRW::AC1015)) {
+        || !drw_detail::encodeVisualStyle(object, m_version, &body, sb, hb, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }

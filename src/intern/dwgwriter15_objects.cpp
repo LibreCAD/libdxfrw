@@ -1661,8 +1661,7 @@ bool dwgWriter15::emitRasterVariablesObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!drw_detail::encodeRasterVariables(rasterVariables, m_version, &body, hb,
-                                           m_version == DRW::AC1015))
+    if (!drw_detail::encodeRasterVariables(rasterVariables, m_version, &body, hb, true))
         return false;
 
     finishObject();
@@ -1701,8 +1700,7 @@ bool dwgWriter15::emitWipeoutVariablesObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!drw_detail::encodeWipeoutVariables(wipeoutVariables, m_version, &body, hb,
-                                            m_version == DRW::AC1015))
+    if (!drw_detail::encodeWipeoutVariables(wipeoutVariables, m_version, &body, hb, true))
         return false;
 
     finishObject();
