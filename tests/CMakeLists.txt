@@ -9027,3 +9027,22 @@ if(LIBDXFRW_LIBREDWG_DYNAMIC_DIR)
             --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_LIBREDWG_DYNAMIC_DIR}
         LABELS "dwg;external;source;AC1032" TIMEOUT 300)
 endif()
+
+set(LIBDXFRW_LIBREDWG_TABLESTYLE_DIR "" CACHE PATH
+    "Optional LibreDWG test-data directory containing pinned example_*.dwg files")
+if(LIBDXFRW_LIBREDWG_TABLESTYLE_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "LibreDWG TABLESTYLE witness requires Python and dwgread")
+    endif()
+    add_executable(libdxfrw_dwg_table_style_witness
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_style_witness.cpp)
+    target_compile_features(libdxfrw_dwg_table_style_witness PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_table_style_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_link_libraries(libdxfrw_dwg_table_style_witness PRIVATE dxfrw)
+    libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_table_style_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_table_style_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_table_style_witness>
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_LIBREDWG_TABLESTYLE_DIR}
+        LABELS "dwg;external;source;tablestyle" TIMEOUT 300)
+endif()

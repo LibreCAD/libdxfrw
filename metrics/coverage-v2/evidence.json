@@ -3849,5 +3849,28 @@
         "reason": "Six pinned AC1032 graphs match LibreDWG for graph fields, 83 ordered nodes and 78 ordered edges. Selected dynamic records link to their owner nodes. Complete graph closure and output remain open."
       }
     }
+  },
+  "core:OBJECT:TABLESTYLE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_table_style.cpp",
+        "witnesses": [
+          "tests/dwg_table_style_witness.cpp",
+          "tests/dwg_libredwg_table_style_reference.py",
+          "docs/research/pr106-table-style-witness.md"
+        ],
+        "reason": "Six hash-pinned example files match LibreDWG for selected legacy row fields or modern cell fields and owner links. Complete nested fields, graph closure and native output remain open."
+      }
+    }
   }
 }

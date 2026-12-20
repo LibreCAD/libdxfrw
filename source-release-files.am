@@ -46,6 +46,7 @@ EXTRA_DIST = \
     docs/research/pr106-plotsettings-libredwg-witness.json \
     docs/research/pr106-scale-libredwg-witness.json \
     docs/research/pr106-sortents-libredwg-witness.json \
+    docs/research/pr106-table-style-witness.md \
     docs/research/pr106-tablegeometry-ac1021-witness.md \
     docs/research/pr106-tika-source-witness.md \
     docs/research/pr106-xrecord-libredwg-witness.json \
@@ -813,6 +814,7 @@ EXTRA_DIST = \
     tests/dwg_legacy_polyline_chain_tests.cpp \
     tests/dwg_libredwg_dynamic_reference.py \
     tests/dwg_libredwg_polyline_reference.py \
+    tests/dwg_libredwg_table_style_reference.py \
     tests/dwg_local_roundtrip_tests.cpp \
     tests/dwg_ltype_ac1021_count_tests.cpp \
     tests/dwg_ltype_control_byblock_ac1018_candidate_tests.cpp \
@@ -867,6 +869,7 @@ EXTRA_DIST = \
     tests/dwg_table_model_ac1018_candidate_tests.cpp \
     tests/dwg_table_projection_ac1018_candidate_tests.cpp \
     tests/dwg_table_roundtrip_xrecord_ac1018_candidate_tests.cpp \
+    tests/dwg_table_style_witness.cpp \
     tests/dwg_tablecontent_ac1018_candidate_tests.cpp \
     tests/dwg_tablegeometry_ac1018_candidate_tests.cpp \
     tests/dwg_tablegeometry_codec_tests.cpp \
