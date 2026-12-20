@@ -237,7 +237,6 @@ Shape makeShape(DRW::Version version) {
         shape.rawAcisData = {0xA5u, 0x1Fu};
     } else if constexpr (std::is_same_v<Shape, ExtrudedSurfaceProbe>) {
         shape.setDwgClassNum(DRW_ExtrudedSurface::kDwgClassNum);
-        shape.modelerFormatVersion = 1;
         shape.uIsolines = 4;
         shape.vIsolines = 5;
         shape.sweepVector = {0.0, 0.0, 1.0};
@@ -245,6 +244,7 @@ Shape makeShape(DRW::Version version) {
         shape.scaleFactor = 1.25;
     } else if constexpr (std::is_same_v<Shape, RevolvedSurfaceProbe>) {
         shape.setDwgClassNum(DRW_RevolvedSurface::kDwgClassNum);
+        shape.classId = 10;
         shape.modelerFormatVersion = 1;
         shape.axisPoint = {1.0, 2.0, 3.0};
         shape.axisVector = {0.0, 0.0, 1.0};
@@ -266,7 +266,6 @@ Shape makeShape(DRW::Version version) {
         shape.crossSectionHandles = {0x61u};
         shape.guideCurveHandles = {0x62u};
         shape.pathCurveHandle = 0x63u;
-        shape.dxfReferenceData.emplace_back(90, std::int32_t{2});
     } else if constexpr (std::is_same_v<Shape, NurbsSurfaceProbe>) {
         shape.setDwgClassNum(DRW_NurbsSurface::kDwgClassNum);
         shape.uIsolines = 12;
@@ -382,31 +381,71 @@ bool encode(DRW::Version version, Shape& shape, AliasLayout layout,
     return shape.encodeDwg(version, &buffers.body, 0u, strings, handles);
 }
 
-bool checkLegacyNurbsFields(DRW::Version version, AliasLayout layout) {
-    const auto empty = makeShape<NurbsSurfaceProbe>(version);
-    auto control = empty;
+template<class Shape>
+bool checkSurfaceRefusal(DRW::Version version, AliasLayout layout, Shape invalid,
+                         const char* field) {
+    auto valid = makeShape<Shape>(version);
     Buffers expected;
     seed(expected);
-    if (!encode(version, control, layout, expected))
+    if (!encode(version, valid, layout, expected))
         return false;
+    Buffers output;
+    seed(output);
+    const Buffers before = output;
+    const auto handle = invalid.handle;
+    const auto type = invalid.rawType();
+    if (encode(version, invalid, layout, output) || !sameBuffers(output, before)
+        || invalid.handle != handle || invalid.rawType() != type) {
+        std::cerr << "lossy DWG surface write for " << field << '\n';
+        return false;
+    }
+    invalid = makeShape<Shape>(version);
+    return encode(version, invalid, layout, output) && sameBuffers(output, expected);
+}
+
+bool checkSurfaceFields(DRW::Version version, AliasLayout layout) {
+    const auto reject = [=](const auto& shape, const char* field) {
+        return checkSurfaceRefusal(version, layout, shape, field);
+    };
+    auto extruded = makeShape<ExtrudedSurfaceProbe>(version);
+    auto revolved = makeShape<RevolvedSurfaceProbe>(version);
+    auto swept = makeShape<SweptSurfaceProbe>(version);
+    auto lofted = makeShape<LoftedSurfaceProbe>(version);
+    auto nurbs = makeShape<NurbsSurfaceProbe>(version);
+    extruded.classId = 12;
+    if (!reject(extruded, "extruded entity ID")) return false;
+    extruded.classId = 0;
+    extruded.dxfBinaryData = {0xBE, 0xEF};
+    if (!reject(extruded, "extruded binary data")) return false;
+    extruded.dxfBinaryData.clear();
+    extruded.modelerFormatVersion = 1;
+    if (!reject(extruded, "extruded modeler version")) return false;
+    revolved.classId = 11;
+    if (!reject(revolved, "revolved class version")) return false;
+    revolved.classId = 0;
+    revolved.dxfBinaryData = {0xCA, 0xFE};
+    if (!reject(revolved, "revolved binary data")) return false;
+    swept.sweepEntityTransformed[3] = 6.25;
+    if (!reject(swept, "additional sweep transform")) return false;
+    swept.sweepEntityTransformed[3] = 0;
+    swept.pathEntityTransformed[3] = 7.25;
+    if (!reject(swept, "additional path transform")) return false;
+    lofted.dxfReferenceData.emplace_back(90, std::int32_t{2});
+    lofted.dxfReferenceData.emplace_back(310, std::vector<std::uint8_t>{0xBE, 0xEF});
+    if (!reject(lofted, "loft reference tokens")) return false;
+    nurbs.modelerFormatVersion = 1;
+    if (!reject(nurbs, "NURBS modeler version")) return false;
+    if (version >= DRW::AC1027)
+        return true;
     for (int field = 0; field < 6; ++field) {
-        auto shape = empty;
+        auto shape = makeShape<NurbsSurfaceProbe>(version);
         if (field == 0) shape.short170 = 14;
         if (field == 1) shape.cvHullDisplay = true;
         if (field == 2) shape.uvec1.x = 1.0;
         if (field == 3) shape.vvec1.y = 1.0;
         if (field == 4) shape.uvec2.z = 2.0;
         if (field == 5) shape.vvec2.x = 2.0;
-        Buffers output;
-        seed(output);
-        const Buffers before = output;
-        if (encode(version, shape, layout, output) || !sameBuffers(output, before)
-            || shape.handle != empty.handle || shape.rawType() != empty.rawType()) {
-            std::cerr << "legacy DWG dropped NURBS field " << field << '\n';
-            return false;
-        }
-        shape = empty;
-        if (!encode(version, shape, layout, output) || !sameBuffers(output, expected))
+        if (!reject(shape, "legacy NURBS tail"))
             return false;
     }
     return true;
@@ -735,7 +774,7 @@ int main(int argc, char** argv) {
                                            reachedFailures))
                 return 1;
             totalReachedFailures += reachedFailures;
-            if (version < DRW::AC1027 && !checkLegacyNurbsFields(version, layout))
+            if (!checkSurfaceFields(version, layout))
                 return 1;
             if (!sweep<NurbsSurfaceProbe>(version, layout, 537,
                                           reachedFailures))

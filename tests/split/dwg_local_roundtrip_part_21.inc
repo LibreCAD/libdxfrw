@@ -524,7 +524,6 @@ void LocalDwgInterface::writeUnderlayAndSurfaceEntityProfiles() {
             extruded.handle = 0xFB01u;
             extruded.uIsolines = 4;
             extruded.vIsolines = 5;
-            extruded.modelerFormatVersion = 1;
             extruded.sweepVector = DRW_Coord(0.0, 0.0, 1.0);
             extruded.draftAngle = 0.1;
             extruded.scaleFactor = 1.25;
@@ -1301,6 +1300,7 @@ void LocalDwgInterface::addSurface(const DRW_Surface* data)  {
                 && data->eType == DRW::EXTRUDEDSURFACE
                 && data->dwgClassNum != 0
                 && data->uIsolines == 4 && data->vIsolines == 5
+                && extruded->modelerFormatVersion == 0 && extruded->classId == 0
                 && extruded->sweepVector.z == 1.0
                 && extruded->draftAngle == 0.1;
         }
@@ -1343,6 +1343,7 @@ void LocalDwgInterface::addSurface(const DRW_Surface* data)  {
                 && nurbs != nullptr && data->eType == DRW::NURBSURFACE
                 && data->dwgClassNum != 0
                 && data->uIsolines == 12 && data->vIsolines == 13
+                && nurbs->modelerFormatVersion == 0
                 && (expectedVersion_ < DRW::AC1027
                     ? (nurbs->short170 == 0 && !nurbs->cvHullDisplay
                        && nurbs->uvec1.x == 0.0 && nurbs->vvec1.y == 0.0

@@ -589,6 +589,14 @@ bool DRW_RevolvedSurface::finalizeDxf() const {
         && std::isfinite(draftEndDistance) && std::isfinite(twistAngle);
 }
 
+namespace {
+constexpr std::array<double, DRW_ExtrudedSurface::kTransformSize> surfaceIdentity{
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.0, 0.0, 0.0, 1.0};
+}
+
 void DRW_Surface::resetDwgState() {
     DRW_Entity::reset();
     uIsolines = 0;
@@ -608,22 +616,15 @@ void DRW_Surface::resetDwgState() {
     m_wireframe = DRW_AcisBrep();
     m_wireframeDecoded = false;
 
-    const auto identity = [] {
-        return std::array<double, DRW_ExtrudedSurface::kTransformSize>{
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0};
-    };
     switch (eType) {
     case DRW::EXTRUDEDSURFACE: {
         auto *surface = static_cast<DRW_ExtrudedSurface *>(this);
         surface->classId = 0;
         surface->dxfBinaryData.clear();
         surface->sweepVector = DRW_Coord{0.0, 0.0, 0.0};
-        surface->extrudedTransform = identity();
-        surface->sweepEntityTransform = identity();
-        surface->pathEntityTransform = identity();
+        surface->extrudedTransform = surfaceIdentity;
+        surface->sweepEntityTransform = surfaceIdentity;
+        surface->pathEntityTransform = surfaceIdentity;
         surface->draftAngle = 0.0;
         surface->draftStartDistance = 0.0;
         surface->draftEndDistance = 0.0;
@@ -650,7 +651,7 @@ void DRW_Surface::resetDwgState() {
         surface->axisVector = DRW_Coord{0.0, 0.0, 0.0};
         surface->revolveAngle = 0.0;
         surface->startAngle = 0.0;
-        surface->transform = identity();
+        surface->transform = surfaceIdentity;
         surface->draftAngle = 0.0;
         surface->draftStartDistance = 0.0;
         surface->draftEndDistance = 0.0;
@@ -666,16 +667,16 @@ void DRW_Surface::resetDwgState() {
         surface->sweepData.clear();
         surface->pathEntityId = 0;
         surface->pathData.clear();
-        surface->sweepEntityTransform = identity();
-        surface->pathEntityTransform = identity();
+        surface->sweepEntityTransform = surfaceIdentity;
+        surface->pathEntityTransform = surfaceIdentity;
         surface->draftAngle = 0.0;
         surface->draftStartDistance = 0.0;
         surface->draftEndDistance = 0.0;
         surface->twistAngle = 0.0;
         surface->scaleFactor = 1.0;
         surface->alignAngle = 0.0;
-        surface->sweepEntityTransformed = identity();
-        surface->pathEntityTransformed = identity();
+        surface->sweepEntityTransformed = surfaceIdentity;
+        surface->pathEntityTransformed = surfaceIdentity;
         surface->solid = false;
         surface->sweepAlignmentFlags = 0;
         surface->pathFlags = 0;
@@ -689,7 +690,7 @@ void DRW_Surface::resetDwgState() {
     }
     case DRW::LOFTEDSURFACE: {
         auto *surface = static_cast<DRW_LoftedSurface *>(this);
-        surface->loftEntityTransform = identity();
+        surface->loftEntityTransform = surfaceIdentity;
         surface->planeNormalLoftingType = 0;
         surface->startDraftAngle = 0.0;
         surface->endDraftAngle = 0.0;
@@ -877,9 +878,10 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
     // DXF ACIS/SAB bytes cannot stand in for a bit-packed DWG modeler body.
     if (!entity.acisEmpty && !entity.rawAcisData.empty())
         return false;
-    if (surfaceHasModelerFormatVersion(entity.eType)
-        && (entity.modelerFormatVersion < 0
-            || entity.modelerFormatVersion > surfaceModelerFormatVersionLimit(entity.eType)))
+    // A subtype without the modeler version slot can represent only its default.
+    const int maxVersion = surfaceHasModelerFormatVersion(entity.eType)
+        ? surfaceModelerFormatVersionLimit(entity.eType) : 0;
+    if (entity.modelerFormatVersion < 0 || entity.modelerFormatVersion > maxVersion)
         return false;
     if (!validSurfaceShort(entity.uIsolines) || !validSurfaceShort(entity.vIsolines))
         return false;
@@ -887,7 +889,10 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
     switch (entity.eType) {
     case DRW::EXTRUDEDSURFACE: {
         const auto& s = static_cast<const DRW_ExtrudedSurface&>(entity);
-        return validSweepOptions(s) && finiteSurfaceCoord(s.sweepVector)
+        // These DXF IDs, binary payloads and extra matrices have no slot
+        // in the corresponding typed DWG tails.
+        return s.classId == 0 && s.dxfBinaryData.empty()
+            && validSweepOptions(s) && finiteSurfaceCoord(s.sweepVector)
             && finiteSurfaceMatrix(s.extrudedTransform);
     }
     case DRW::LOFTEDSURFACE: {
@@ -896,7 +901,8 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
             return count >= 0 && static_cast<std::size_t>(count) == size
                 && size <= DRW_LoftedSurface::kMaxReferenceTokenCount;
         };
-        return std::isfinite(surface->startDraftAngle)
+        return surface->dxfReferenceData.empty()
+            && std::isfinite(surface->startDraftAngle)
             && std::isfinite(surface->endDraftAngle)
             && std::isfinite(surface->startDraftMagnitude)
             && std::isfinite(surface->endDraftMagnitude)
@@ -906,7 +912,8 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
     }
     case DRW::REVOLVEDSURFACE: {
         const auto *surface = static_cast<const DRW_RevolvedSurface *>(&entity);
-        return surface->classId <= std::numeric_limits<std::int32_t>::max()
+        // readRevolvedTail admits class versions 0 through 10.
+        return surface->classId <= 10 && surface->dxfBinaryData.empty()
             && surface->id <= std::numeric_limits<std::int32_t>::max()
             && finiteSurfaceCoord(surface->axisPoint)
             && finiteSurfaceCoord(surface->axisVector)
@@ -921,6 +928,8 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
     case DRW::SWEPTSURFACE: {
         const auto *surface = static_cast<const DRW_SweptSurface *>(&entity);
         return surface->classVersion <= 10
+            && surface->sweepEntityTransformed == surfaceIdentity
+            && surface->pathEntityTransformed == surfaceIdentity
             && surface->sweepEntityId
                 <= std::numeric_limits<std::int32_t>::max()
             && surface->pathEntityId
