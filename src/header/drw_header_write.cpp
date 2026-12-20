@@ -113,6 +113,34 @@ bool headerNamesEqualIgnoringAsciiCase(std::string_view lhs,
     return true;
 }
 
+// Check both retained maps without allocating lookup keys. A null entry is
+// present and must be rejected by the field's type check.
+enum class HeaderNamePolicy { RejectFoldedAliases, ExactOnly };
+
+bool findUniqueHeaderVariable(const DRW_Header& header, std::string_view dollarKey,
+                              const DRW_Variant*& value, bool& present,
+                              HeaderNamePolicy policy = HeaderNamePolicy::RejectFoldedAliases) noexcept {
+    const auto bareKey = dollarKey.substr(1u);
+    value = nullptr;
+    present = false;
+    const auto inspect = [&](const auto& values) {
+        for (const auto& item : values) {
+            const std::string_view key(item.first);
+            if (key != dollarKey && key != bareKey) {
+                if (policy == HeaderNamePolicy::RejectFoldedAliases
+                    && headerNamesEqualIgnoringAsciiCase(key, dollarKey))
+                    return false;
+                continue;
+            }
+            if (present) return false;
+            present = true;
+            value = item.second;
+        }
+        return true;
+    };
+    return inspect(header.vars) && inspect(header.customVars);
+}
+
 bool isCanonicalDxfHeaderVariableIgnoringAsciiCase(
     std::string_view name) noexcept {
     name = canonicalDxfHeaderVariableName(name);
@@ -373,59 +401,483 @@ bool DRW_Header::canWriteDxfHeaderInitialPreflight(DRW::Version ver) const noexc
                 && canWriteDxfHeaderIntegerRange("$ATTREQ", 70, 0, 1)));
 }
 
-void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ver){
-/*RLZ: TODO complete all vars to AC1024*/
-    if (!canWriteDxfHeaderInitialPreflight(ver)) {
-        writer->markWriteError();
-        return;
-    }
-    double varDouble;
-    int varInt;
-    std::string varStr;
-    DRW_Coord varCoord;
+namespace {
+
+struct DxfHeaderDimensions {
     int legacyDimunit = 2;
     int legacyDimfit = 3;
     int dimlunit = 2;
     int dimfrac = 0;
     int dimatfit = 3;
     int dimtmove = 0;
-    const auto writeHeaderDouble = [this, &writer](const char* name, double fallback, int code = 40) {
-        double value;
+};
+
+const char* dxfHeaderVersion(DRW::Version ver) {
+    switch (ver) {
+    case DRW::AC1006:
+    case DRW::AC1009: return "AC1009";
+    case DRW::AC1012:
+    case DRW::AC1014: return "AC1014";
+    case DRW::AC1015: return "AC1015";
+    case DRW::AC1018: return "AC1018";
+    case DRW::AC1024: return "AC1024";
+    case DRW::AC1027: return "AC1027";
+    case DRW::AC1032: return "AC1032";
+    default: return "AC1021";
+    }
+}
+
+// The getters consume entries, including those with the wrong type. Keep the
+// original field order and use the alternate spelling only if the first read fails.
+template<class Values>
+struct DxfHeaderOutput {
+    Values values;
+    const std::unique_ptr<dxfWriter>& writer;
+    DRW::Version ver;
+    std::string& scratch;
+
+    void real(const char* name, double fallback, int code = 40) {
         writer->writeString(9, name);
-        writer->writeDouble(code, getDouble(name, &value) ? value : fallback);
-    };
-    const auto writeHeaderInt = [this, &writer](const char* name, int fallback, int code = 70) {
-        int value;
+        values.take(name, fallback);
+        writer->writeDouble(code, fallback);
+    }
+
+    void integer(const char* name, int fallback, int code = 70, const char* alias = nullptr) {
         writer->writeString(9, name);
-        writer->writeInt16(code, getInt(name, &value) ? value : fallback);
-    };
-    const auto writeHeaderCoord = [this, &writer](const char* name, DRW_Coord point,
-                                                   bool includeZ = true) {
+        if (!values.take(name, fallback) && alias)
+            values.take(alias, fallback);
+        writer->writeInt16(code, fallback);
+    }
+
+    void resolved(const char* name, int value) {
         writer->writeString(9, name);
-        (void)getCoord(name, &point);
-        writer->writeDouble(10, point.x);
-        writer->writeDouble(20, point.y);
+        writer->writeInt16(70, value);
+    }
+
+    void point(const char* name, DRW_Coord value, bool includeZ = true) {
+        writer->writeString(9, name);
+        values.take(name, value);
+        writer->writeDouble(10, value.x);
+        writer->writeDouble(20, value.y);
         if (includeZ)
-            writer->writeDouble(30, point.z);
-    };
-    const auto writeHeaderText = [this, &writer](const char* name, int code,
-                                                  std::string_view fallback) {
+            writer->writeDouble(30, value.z);
+    }
+
+    void text(const char* name, int code, std::string_view fallback) {
         std::string value;
         writer->writeString(9, name);
-        if (getStr(name, &value))
+        if (values.take(name, value))
             writer->writeUtf8String(code, value);
         else
             writer->writeString(code, fallback);
-    };
-    const auto writeModernBoolean = [&](const char* name, bool defaultValue) {
-        if (ver <= DRW::AC1014)
-            return;
-        int value = 0;
+    }
+
+    void symbol(const char* name, int code, std::string_view fallback) {
         writer->writeString(9, name);
-        writer->writeBool(290, getInt(name, &value) ? value != 0 : defaultValue);
-    };
-    if (!resolveDxfDimensionVariables(ver, legacyDimunit, legacyDimfit,
-                                      dimlunit, dimfrac, dimatfit, dimtmove)
+        if (!values.take(name, scratch))
+            writer->writeString(code, fallback);
+        else if (ver == DRW::AC1009)
+            writer->writeUtf8Caps(code, scratch);
+        else
+            writer->writeUtf8String(code, scratch);
+    }
+
+    void boolean(const char* name, bool fallback) {
+        int value = fallback;
+        writer->writeString(9, name);
+        values.take(name, value);
+        writer->writeBool(290, value != 0);
+    }
+
+    void drawing() {
+        point("$INSBASE", {0.0, 0.0, 0.0});
+        point("$EXTMIN", {1.0000000000000000E+020, 1.0000000000000000E+020, 1.0000000000000000E+020});
+        point("$EXTMAX", {-1.0000000000000000E+020, -1.0000000000000000E+020, -1.0000000000000000E+020});
+        point("$LIMMIN", {0.0, 0.0}, false);
+        point("$LIMMAX", {420.0, 297.0}, false);
+        integer("$ORTHOMODE", 0);
+        integer("$REGENMODE", 1);
+        integer("$FILLMODE", 1);
+        integer("$QTEXTMODE", 0);
+        integer("$MIRRTEXT", 0);
+        if (ver == DRW::AC1009) {
+            integer("$DRAGMODE", 2);
+        }
+        writer->writeString(9, "$LTSCALE");
+        double scale = 1.0;
+        values.take("$LTSCALE", scale);
+        // Preserve malformed input, but never emit an invalid scale.
+        if (!std::isfinite(scale) || scale == 0.0)
+            writer->markWriteError();
+        else
+            writer->writeDouble(40, scale);
+        if (ver == DRW::AC1009) {
+            integer("$OSMODE", 0);
+        }
+        integer("$ATTMODE", 0);
+        real("$TEXTSIZE", 2.5);
+        real("$TRACEWID", 15.68);
+        symbol("$TEXTSTYLE", 7, "STANDARD");
+        symbol("$CLAYER", 8, "0");
+        symbol("$CELTYPE", 6, "BYLAYER");
+        integer("$CECOLOR", 256, 62);
+        if (ver > DRW::AC1009) {
+            real("$CELTSCALE", 1.0);
+            integer("$DISPSILH", 0);
+            integer("$PELLIPSE", 0);
+        }
+    }
+
+    void dimensions(const DxfHeaderDimensions& dims) {
+        real("$DIMSCALE", 2.5);
+        real("$DIMASZ", 2.5);
+        real("$DIMEXO", 0.625);
+        real("$DIMDLI", 3.75);
+        real("$DIMRND", 0.0);
+        real("$DIMDLE", 0.0);
+        real("$DIMEXE", 1.25);
+        real("$DIMTP", 0.0);
+        real("$DIMTM", 0.0);
+        real("$DIMTXT", 2.5);
+        real("$DIMCEN", 2.5);
+        real("$DIMTSZ", 0.0);
+        integer("$DIMTOL", 0);
+        integer("$DIMLIM", 0);
+        integer("$DIMTIH", 0);
+        integer("$DIMTOH", 0);
+        integer("$DIMSE1", 0);
+        integer("$DIMSE2", 0);
+        integer("$DIMTAD", 1);
+        integer("$DIMZIN", 8);
+        symbol("$DIMBLK", 1, "");
+        integer("$DIMASO", 1);
+        integer("$DIMSHO", 1);
+        symbol("$DIMPOST", 1, "");
+        symbol("$DIMAPOST", 1, "");
+        integer("$DIMALT", 0);
+        integer("$DIMALTD", 3);
+        real("$DIMALTF", 0.03937);
+        real("$DIMLFAC", 1.0);
+        integer("$DIMTOFL", 1);
+        real("$DIMTVP", 0.0);
+        integer("$DIMTIX", 0);
+        integer("$DIMSOXD", 0);
+        integer("$DIMSAH", 0);
+        symbol("$DIMBLK1", 1, "");
+        symbol("$DIMBLK2", 1, "");
+        symbol("$DIMSTYLE", 2, "STANDARD");
+        integer("$DIMCLRD", 0);
+        integer("$DIMCLRE", 0);
+        integer("$DIMCLRT", 0);
+        real("$DIMTFAC", 1.0);
+        real("$DIMGAP", 0.625);
+        if (ver > DRW::AC1009) {
+            integer("$DIMJUST", 0);
+            integer("$DIMSD1", 0);
+            integer("$DIMSD2", 0);
+            integer("$DIMTOLJ", 0);
+            integer("$DIMTZIN", 8);
+            integer("$DIMALTZ", 0);
+            integer("$DIMALTTZ", 0);
+            integer("$DIMUPT", 0);
+            integer("$DIMDEC", 2);
+            integer("$DIMTDEC", 2);
+            integer("$DIMALTU", 2);
+            integer("$DIMALTTD", 3);
+            text("$DIMTXSTY", 7, "STANDARD");
+            integer("$DIMAUNIT", 0);
+            if (ver > DRW::AC1014) {
+                integer("$DIMADEC", 0);
+                real("$DIMALTRND", 0.0);
+                integer("$DIMAZIN", 0);
+                integer("$DIMDSEP", 44);
+                resolved("$DIMATFIT", dims.dimatfit);
+                resolved("$DIMFRAC", dims.dimfrac);
+                text("$DIMLDRBLK", 1, "STANDARD");
+                resolved("$DIMLUNIT", dims.dimlunit);
+                integer("$DIMLWD", -2);
+                integer("$DIMLWE", -2);
+                resolved("$DIMTMOVE", dims.dimtmove);
+            }
+
+            if (ver > DRW::AC1018) {
+                real("$DIMFXL", 1.0);
+                integer("$DIMFXLON", 0);
+                real("$DIMJOGANG", 0.7854);
+                integer("$DIMTFILL", 0);
+                integer("$DIMTFILLCLR", 0);
+                integer("$DIMARCSYM", 0);
+                text("$DIMLTYPE", 6, "");
+                text("$DIMLTEX1", 6, "");
+                text("$DIMLTEX2", 6, "");
+                if (ver > DRW::AC1021) {
+                    integer("$DIMTXTDIRECTION", 0);
+                    real("$DIMALTMZF", 1.0);
+                    text("$DIMALTMZS", 1, "");
+                    real("$DIMMZF", 1.0);
+                    text("$DIMMZS", 1, "");
+                }
+            }
+        }
+    }
+
+    void unitsAndDrafting(const DxfHeaderDimensions& dims) {
+        integer("$LUNITS", 2);
+        integer("$LUPREC", 4);
+        real("$SKETCHINC", 1.0);
+        real("$FILLETRAD", 0.0);
+        integer("$AUNITS", 0);
+        integer("$AUPREC", 2);
+        symbol("$MENU", 1, ".");
+        real("$TDCREATE", 0.0);
+        real("$TDUPDATE", 0.0);
+        real("$TDINDWG", 0.0);
+        real("$TDUSRTIMER", 0.0);
+        real("$ELEVATION", 0.0);
+        real("$PELEVATION", 0.0);
+        real("$THICKNESS", 0.0);
+        integer("$LIMCHECK", 0);
+        if (ver < DRW::AC1015) {
+            if (ver > DRW::AC1009) {
+                resolved("$DIMUNIT", dims.legacyDimunit);
+                resolved("$DIMFIT", dims.legacyDimfit);
+            }
+            integer("$BLIPMODE", 0);
+        }
+        real("$CHAMFERA", 0.0);
+        real("$CHAMFERB", 0.0);
+        if (ver > DRW::AC1009) {
+            real("$CHAMFERC", 0.0);
+            real("$CHAMFERD", 0.0);
+        }
+        integer("$SKPOLY", 0);
+        integer("$USRTIMER", 1);
+        real("$ANGBASE", 0.0, 50);
+        integer("$ANGDIR", 0);
+        integer("$PDMODE", 34);
+        real("$PDSIZE", 0.0);
+        real("$PLINEWID", 0.0);
+        if (ver < DRW::AC1012) {
+            integer("$COORDS", 2);
+        }
+        integer("$SPLFRAME", 0);
+        integer("$SPLINETYPE", 2);
+        integer("$SPLINESEGS", 8);
+        if (ver < DRW::AC1012) {
+            integer("$ATTDIA", 1);
+            integer("$ATTREQ", 1);
+            integer("$HANDLING", 1);
+        }
+    }
+
+    void handseed() {
+        constexpr int width = DRW_Header::kHandseedFieldWidth;
+        writer->writeString(9, "$HANDSEED");
+        // dxfRW back-patches the fixed-width placeholder after emitting OBJECTS.
+        const auto seed = values.header.getHandSeed();
+        char buf[width + 1];
+        snprintf(buf, sizeof(buf), "%0*llX", width,
+                 static_cast<unsigned long long>(seed ? seed : 0x20000u));
+        std::ostream* os = writer->stream();
+        const auto before = os ? os->tellp() : std::streampos(-1);
+        writer->writeString(5, std::string(buf));
+        if (os && before != std::streampos(-1)) {
+            // Both the ASCII newline and the binary terminator occupy one byte.
+            const auto after = os->tellp();
+            values.header.m_handseedValueOffset = after - static_cast<std::streamoff>(width + 1);
+        }
+    }
+
+    void surfacesAndCoordinates() {
+        integer("$SURFTAB1", 6);
+        integer("$SURFTAB2", 6);
+        integer("$SURFTYPE", 6);
+        integer("$SURFU", 6);
+        integer("$SURFV", 6);
+        if (ver > DRW::AC1014) {
+            text("$UCSBASE", 2, "");
+        }
+        symbol("$UCSNAME", 2, "");
+        point("$UCSORG", {0.0, 0.0, 0.0});
+        point("$UCSXDIR", {1.0, 0.0, 0.0});
+        point("$UCSYDIR", {0.0, 1.0, 0.0});
+        if (ver > DRW::AC1014) { // R2000+ orthographic UCS variables
+            text("$UCSORTHOREF", 2, "");
+            integer("$UCSORTHOVIEW", 0);
+            point("$UCSORGTOP", {0.0, 0.0, 0.0});
+            point("$UCSORGBOTTOM", {0.0, 0.0, 0.0});
+            point("$UCSORGLEFT", {0.0, 0.0, 0.0});
+            point("$UCSORGRIGHT", {0.0, 0.0, 0.0});
+            point("$UCSORGFRONT", {0.0, 0.0, 0.0});
+            point("$UCSORGBACK", {0.0, 0.0, 0.0});
+            text("$PUCSBASE", 2, "");
+        }
+        symbol("$PUCSNAME", 2, "");
+        point("$PUCSORG", {0.0, 0.0, 0.0});
+        point("$PUCSXDIR", {1.0, 0.0, 0.0});
+        point("$PUCSYDIR", {0.0, 1.0, 0.0});
+        if (ver > DRW::AC1014) { // R2000+ orthographic paper-space UCS variables
+            text("$PUCSORTHOREF", 2, "");
+            integer("$PUCSORTHOVIEW", 0);
+            point("$PUCSORGTOP", {0.0, 0.0, 0.0});
+            point("$PUCSORGBOTTOM", {0.0, 0.0, 0.0});
+            point("$PUCSORGLEFT", {0.0, 0.0, 0.0});
+            point("$PUCSORGRIGHT", {0.0, 0.0, 0.0});
+            point("$PUCSORGFRONT", {0.0, 0.0, 0.0});
+            point("$PUCSORGBACK", {0.0, 0.0, 0.0});
+        }
+
+        integer("$USERI1", 0);
+        integer("$USERI2", 0);
+        integer("$USERI3", 0);
+        integer("$USERI4", 0);
+        integer("$USERI5", 0);
+        real("$USERR1", 0.0);
+        real("$USERR2", 0.0);
+        real("$USERR3", 0.0);
+        real("$USERR4", 0.0);
+        real("$USERR5", 0.0);
+        integer("$WORLDVIEW", 1);
+        integer("$SHADEDGE", 3);
+        integer("$SHADEDIF", 70);
+        integer("$ISOLINES", 4);
+        real("$FACETRES", 0.5);
+        integer("$TEXTQLTY", 50);
+        integer("$TILEMODE", 1);
+        integer("$MAXACTVP", 64);
+        if (ver > DRW::AC1009) {
+            point("$PINSBASE", {0.0, 0.0, 0.0});
+        }
+        integer("$PLIMCHECK", 0);
+        point("$PEXTMIN", {0.0, 0.0, 0.0});
+        point("$PEXTMAX", {0.0, 0.0, 0.0});
+
+        // These active VPORT fields can also appear in HEADER. Emit only supplied values.
+        for (const char* name : {"$GRIDMODE", "$SNAPSTYLE"}) {
+            int value;
+            if (values.take(name, value))
+                resolved(name, value);
+        }
+        for (const char* name : {"$GRIDUNIT", "$VIEWCTR"}) {
+            DRW_Coord value;
+            if (values.take(name, value)) {
+                writer->writeString(9, name);
+                writer->writeDouble(10, value.x);
+                writer->writeDouble(20, value.y);
+            }
+        }
+
+        point("$PLIMMIN", {0.0, 0.0}, false);
+        point("$PLIMMAX", {297.0, 210.0}, false);
+        integer("$UNITMODE", 0);
+        integer("$VISRETAIN", 1);
+        integer("$PLINEGEN", 0);
+        integer("$PSLTSCALE", 1);
+    }
+
+    void displayAndPlot() {
+        if (ver <= DRW::AC1009) return;
+        integer("$TREEDEPTH", 3020);
+        text("$CMLSTYLE", 2, "Standard");
+        integer("$CMLJUST", 0);
+        real("$CMLSCALE", 20.0);
+        integer("$PROXYGRAPHICS", 1, 70, "$PROXIGRAPHICS");
+        int insunits = DRW_Header::Units::None;
+        const bool hasInsunits = values.take("$INSUNITS", insunits);
+        int measurement = 0;
+        if (values.take("$MEASUREMENT", measurement))
+            resolved("$MEASUREMENT", measurement);
+        if (ver > DRW::AC1014) {
+            integer("$CELWEIGHT", -1, 370);
+            integer("$ENDCAPS", 0, 280);
+            integer("$JOINSTYLE", 0, 280);
+            boolean("$LWDISPLAY", false);
+            if (hasInsunits)
+                resolved("$INSUNITS", insunits);
+            text("$HYPERLINKBASE", 1, "");
+            text("$STYLESHEET", 1, "");
+            boolean("$XEDIT", true);
+            integer("$CEPSNTYPE", 0, 380);
+        }
+        bool present = false;
+        std::uint64_t handle = 0;
+        if (values.header.getDxfPlotStyleIdHandle(handle, present) && present) {
+            const auto& vars = values.header.vars;
+            const auto dollar = vars.find(kDxfPlotStyleId);
+            const auto value = dollar != vars.end() ? dollar : vars.find("CEPSNID");
+            writer->writeString(9, "$CEPSNID");
+            writer->writeString(390, handle == 0 ? "0" : value->second->c_str());
+        }
+        if (ver > DRW::AC1014) {
+            boolean("$PSTYLEMODE", true);
+            static const std::string nullGuid = "{00000000-0000-0000-0000-000000000000}";
+            text("$FINGERPRINTGUID", 2, nullGuid);
+            text("$VERSIONGUID", 2, nullGuid);
+            boolean("$EXTNAMES", true);
+            real("$PSVPSCALE", 0.0);
+            integer("$TSTACKALIGN", 1);
+            integer("$TSTACKSIZE", 70);
+            boolean("$OLESTARTUP", false);
+        }
+    }
+
+    void modernSettings() {
+        if (ver > DRW::AC1015) {
+            integer("$SORTENTS", 127, 280);
+            integer("$INDEXCTL", 0, 280);
+            integer("$HIDETEXT", 1, 280);
+            if (ver > DRW::AC1021)
+                integer("$XCLIPFRAME", 0, 280);
+            else
+                boolean("$XCLIPFRAME", false);
+            integer("$HALOGAP", 0, 280);
+            integer("$OBSCOLOR", 257, 70, "$OBSCUREDCOLOR");
+            integer("$OBSLTYPE", 0, 280, "$OBSCUREDLTYPE");
+            integer("$INTERSECTIONDISPLAY", 0, 280);
+            integer("$INTERSECTIONCOLOR", 257);
+            integer("$DIMASSOC", 1, 280);
+            text("$PROJECTNAME", 1, "");
+        }
+        if (ver > DRW::AC1018) {
+            boolean("$CAMERADISPLAY", false);
+            real("$LENSLENGTH", 50.0);
+            real("$CAMERAHEIGHT", 0.0);
+            real("$STEPSPERSEC", 2.0);
+            real("$STEPSIZE", 50.0);
+            real("$3DDWFPREC", 2.0);
+            real("$PSOLWIDTH", 5.0);
+            real("$PSOLHEIGHT", 80.0);
+            real("$LOFTANG1", M_PI_2);
+            real("$LOFTANG2", M_PI_2);
+            real("$LOFTMAG1", 0.0);
+            real("$LOFTMAG2", 0.0);
+            integer("$LOFTPARAM", 7);
+            integer("$LOFTNORMALS", 1, 280);
+            real("$LATITUDE", 1.0);
+            real("$LONGITUDE", 1.0);
+            real("$NORTHDIRECTION", 0.0);
+            integer("$TIMEZONE", -8000);
+            integer("$LIGHTGLYPHDISPLAY", 1, 280);
+            integer("$TILEMODELIGHTSYNCH", 1, 280);
+            integer("$SOLIDHIST", 1, 280);
+            integer("$SHOWHIST", 1, 280);
+            integer("$DWFFRAME", 2, 280);
+            integer("$DGNFRAME", 0, 280);
+            boolean("$REALWORLDSCALE", true);
+            integer("$INTERFERECOLOR", 1, 62);
+            integer("$CSHADOW", 0, 280);
+            real("$SHADOWPLANELOCATION", 0.0);
+        }
+    }
+};
+
+} // namespace
+
+void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ver) {
+    DxfHeaderDimensions dims;
+    if (!canWriteDxfHeaderInitialPreflight(ver)
+        || !resolveDxfDimensionVariables(ver, dims.legacyDimunit, dims.legacyDimfit,
+                                         dims.dimlunit, dims.dimfrac, dims.dimatfit, dims.dimtmove)
         || !canWriteDxfMaterialReference(ver)
         || !canWriteDxfVisualStyleReferences(ver)
         || !canWriteDxfCustomProperties(ver)
@@ -436,37 +888,7 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
     }
     writer->writeString(2, "HEADER");
     writer->writeString(9, "$ACADVER");
-    switch (ver) {
-    case DRW::AC1006: //unsupported version acad 10
-    case DRW::AC1009: //acad 11 & 12
-        varStr = "AC1009";
-        break;
-    case DRW::AC1012: //unsupported version acad 13
-    case DRW::AC1014: //acad 14
-        varStr = "AC1014";
-        break;
-    case DRW::AC1015: //acad 2000
-        varStr = "AC1015";
-        break;
-    case DRW::AC1018: //acad 2004
-        varStr = "AC1018";
-        break;
-/*    case DRW::AC1021: //acad 2007
-        varStr = "AC1021";
-        break;*/
-    case DRW::AC1024: //acad 2010
-        varStr = "AC1024";
-        break;
-    case DRW::AC1027: //acad 2013
-        varStr = "AC1027";
-        break;
-    case DRW::AC1032: //acad 2018
-        varStr = "AC1032";
-        break;
-    default: //acad 2007 default version
-        varStr = "AC1021";
-        break;
-    }
+    std::string varStr = dxfHeaderVersion(ver);
     writer->writeString(1, varStr);
     writer->setVersion(varStr, true);
 
@@ -539,591 +961,24 @@ void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ve
         writer->writeString(9, kDxfRequiredVersions);
         writer->writeInt64(160, requiredVersions->second->i64_val());
     }
-    writeHeaderCoord("$INSBASE", {0.0, 0.0, 0.0});
-    writeHeaderCoord("$EXTMIN", {1.0000000000000000E+020, 1.0000000000000000E+020, 1.0000000000000000E+020});
-    writeHeaderCoord("$EXTMAX", {-1.0000000000000000E+020, -1.0000000000000000E+020, -1.0000000000000000E+020});
-    writeHeaderCoord("$LIMMIN", {0.0, 0.0}, false);
-    writeHeaderCoord("$LIMMAX", {420.0, 297.0}, false);
-    writeHeaderInt("$ORTHOMODE", 0);
-    writeHeaderInt("$REGENMODE", 1);
-    writeHeaderInt("$FILLMODE", 1);
-    writeHeaderInt("$QTEXTMODE", 0);
-    writeHeaderInt("$MIRRTEXT", 0);
-    if (ver == DRW::AC1009){
-        writeHeaderInt("$DRAGMODE", 2);
-    }
-    writer->writeString(9, "$LTSCALE");
-    if (getDouble("$LTSCALE", &varDouble)) {
-        // Autodesk documents that LTSCALE cannot be zero. Preserve malformed
-        // values on input, but do not emit an explicitly invalid scale.
-        if (!std::isfinite(varDouble) || varDouble == 0.0)
-            writer->markWriteError();
-        else
-            writer->writeDouble(40, varDouble);
-    } else {
-        writer->writeDouble(40, 1.0);
-    }
-    if (ver == DRW::AC1009){
-        writeHeaderInt("$OSMODE", 0);
-    }
-    writeHeaderInt("$ATTMODE", 0);
-    writeHeaderDouble("$TEXTSIZE", 2.5);
-    writeHeaderDouble("$TRACEWID", 15.68);
-    writer->writeString(9, "$TEXTSTYLE");
-    if (getStr("$TEXTSTYLE", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(7, varStr);
-        else
-            writer->writeUtf8String(7, varStr);
-    else
-        writer->writeString(7, "STANDARD");
-    writer->writeString(9, "$CLAYER");
-    if (getStr("$CLAYER", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(8, varStr);
-        else
-            writer->writeUtf8String(8, varStr);
-    else
-        writer->writeString(8, "0");
-    writer->writeString(9, "$CELTYPE");
-    if (getStr("$CELTYPE", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(6, varStr);
-        else
-            writer->writeUtf8String(6, varStr);
-    else
-        writer->writeString(6, "BYLAYER");
-    writeHeaderInt("$CECOLOR", 256, 62);
-    if (ver > DRW::AC1009){
-        writeHeaderDouble("$CELTSCALE", 1.0);
-        writeHeaderInt("$DISPSILH", 0);
-        writeHeaderInt("$PELLIPSE", 0);
-    }
 
-    writeHeaderDouble("$DIMSCALE", 2.5);
-    writeHeaderDouble("$DIMASZ", 2.5);
-    writeHeaderDouble("$DIMEXO", 0.625);
-    writeHeaderDouble("$DIMDLI", 3.75);
-    writeHeaderDouble("$DIMRND", 0.0);
-    writeHeaderDouble("$DIMDLE", 0.0);
-    writeHeaderDouble("$DIMEXE", 1.25);
-    writeHeaderDouble("$DIMTP", 0.0);
-    writeHeaderDouble("$DIMTM", 0.0);
-    writeHeaderDouble("$DIMTXT", 2.5);
-    writeHeaderDouble("$DIMCEN", 2.5);
-    writeHeaderDouble("$DIMTSZ", 0.0);
-    writeHeaderInt("$DIMTOL", 0);
-    writeHeaderInt("$DIMLIM", 0);
-    writeHeaderInt("$DIMTIH", 0);
-    writeHeaderInt("$DIMTOH", 0);
-    writeHeaderInt("$DIMSE1", 0);
-    writeHeaderInt("$DIMSE2", 0);
-    writeHeaderInt("$DIMTAD", 1);
-    writeHeaderInt("$DIMZIN", 8);
-    writer->writeString(9, "$DIMBLK");
-    if (getStr("$DIMBLK", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(1, varStr);
-        else
-            writer->writeUtf8String(1, varStr);
-    else
-        writer->writeString(1, "");
-    writeHeaderInt("$DIMASO", 1);
-    writeHeaderInt("$DIMSHO", 1);
-    writer->writeString(9, "$DIMPOST");
-    if (getStr("$DIMPOST", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(1, varStr);
-        else
-            writer->writeUtf8String(1, varStr);
-    else
-        writer->writeString(1, "");
-    writer->writeString(9, "$DIMAPOST");
-    if (getStr("$DIMAPOST", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(1, varStr);
-        else
-            writer->writeUtf8String(1, varStr);
-    else
-        writer->writeString(1, "");
-    writeHeaderInt("$DIMALT", 0);
-    writeHeaderInt("$DIMALTD", 3);
-    writeHeaderDouble("$DIMALTF", 0.03937);
-    writeHeaderDouble("$DIMLFAC", 1.0);
-    writeHeaderInt("$DIMTOFL", 1);
-    writeHeaderDouble("$DIMTVP", 0.0);
-    writeHeaderInt("$DIMTIX", 0);
-    writeHeaderInt("$DIMSOXD", 0);
-    writeHeaderInt("$DIMSAH", 0);
-    writer->writeString(9, "$DIMBLK1");
-    if (getStr("$DIMBLK1", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(1, varStr);
-        else
-            writer->writeUtf8String(1, varStr);
-    else
-        writer->writeString(1, "");
-    writer->writeString(9, "$DIMBLK2");
-    if (getStr("$DIMBLK2", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(1, varStr);
-        else
-            writer->writeUtf8String(1, varStr);
-    else
-        writer->writeString(1, "");
-    writer->writeString(9, "$DIMSTYLE");
-    if (getStr("$DIMSTYLE", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(2, varStr);
-        else
-            writer->writeUtf8String(2, varStr);
-    else
-        writer->writeString(2, "STANDARD");
-    writeHeaderInt("$DIMCLRD", 0);
-    writeHeaderInt("$DIMCLRE", 0);
-    writeHeaderInt("$DIMCLRT", 0);
-    writeHeaderDouble("$DIMTFAC", 1.0);
-    writeHeaderDouble("$DIMGAP", 0.625);
-    //post r12 dim vars
-    if (ver > DRW::AC1009) {
-        writeHeaderInt("$DIMJUST", 0);
-        writeHeaderInt("$DIMSD1", 0);
-        writeHeaderInt("$DIMSD2", 0);
-        writeHeaderInt("$DIMTOLJ", 0);
-        writeHeaderInt("$DIMTZIN", 8);
-        writeHeaderInt("$DIMALTZ", 0);
-        writeHeaderInt("$DIMALTTZ", 0);
-        writeHeaderInt("$DIMUPT", 0);
-        writeHeaderInt("$DIMDEC", 2);
-        writeHeaderInt("$DIMTDEC", 2);
-        writeHeaderInt("$DIMALTU", 2);
-        writeHeaderInt("$DIMALTTD", 3);
-        writeHeaderText("$DIMTXSTY", 7, "STANDARD");
-        writeHeaderInt("$DIMAUNIT", 0);
-        if (ver > DRW::AC1014) {
-            writeHeaderInt("$DIMADEC", 0);
-            writeHeaderDouble("$DIMALTRND", 0.0);
-            writeHeaderInt("$DIMAZIN", 0);
-            writeHeaderInt("$DIMDSEP", 44);
-            writer->writeString(9, "$DIMATFIT");
-            writer->writeInt16(70, dimatfit);
-            writer->writeString(9, "$DIMFRAC");
-            writer->writeInt16(70, dimfrac);
-            writeHeaderText("$DIMLDRBLK", 1, "STANDARD");
-            writer->writeString(9, "$DIMLUNIT");
-            writer->writeInt16(70, dimlunit);
-            writeHeaderInt("$DIMLWD", -2);
-            writeHeaderInt("$DIMLWE", -2);
-            writer->writeString(9, "$DIMTMOVE");
-            writer->writeInt16(70, dimtmove);
-        }
-
-        if (ver > DRW::AC1018) {// and post v2004 dim vars
-            writeHeaderDouble("$DIMFXL", 1.0);
-            writeHeaderInt("$DIMFXLON", 0);
-            writeHeaderDouble("$DIMJOGANG", 0.7854);
-            writeHeaderInt("$DIMTFILL", 0);
-            writeHeaderInt("$DIMTFILLCLR", 0);
-            writeHeaderInt("$DIMARCSYM", 0);
-            writeHeaderText("$DIMLTYPE", 6, "");
-            writeHeaderText("$DIMLTEX1", 6, "");
-            writeHeaderText("$DIMLTEX2", 6, "");
-            if (ver > DRW::AC1021) {// and post v2007 dim vars
-                writeHeaderInt("$DIMTXTDIRECTION", 0);
-                writeHeaderDouble("$DIMALTMZF", 1.0);
-                writeHeaderText("$DIMALTMZS", 1, "");
-                writeHeaderDouble("$DIMMZF", 1.0);
-                writeHeaderText("$DIMMZS", 1, "");
-            }
-        }// end post v2004 dim vars
-    }//end post r12 dim vars
-
-    writeHeaderInt("$LUNITS", 2);
-    writeHeaderInt("$LUPREC", 4);
-    writeHeaderDouble("$SKETCHINC", 1.0);
-    writeHeaderDouble("$FILLETRAD", 0.0);
-    writeHeaderInt("$AUNITS", 0);
-    writeHeaderInt("$AUPREC", 2);
-    writer->writeString(9, "$MENU");
-    if (getStr("$MENU", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(1, varStr);
-        else
-            writer->writeUtf8String(1, varStr);
-    else
-        writer->writeString(1, ".");
-    writeHeaderDouble("$TDCREATE", 0.0);
-    writeHeaderDouble("$TDUPDATE", 0.0);
-    writeHeaderDouble("$TDINDWG", 0.0);
-    writeHeaderDouble("$TDUSRTIMER", 0.0);
-    writeHeaderDouble("$ELEVATION", 0.0);
-    writeHeaderDouble("$PELEVATION", 0.0);
-    writeHeaderDouble("$THICKNESS", 0.0);
-    writeHeaderInt("$LIMCHECK", 0);
-    if (ver < DRW::AC1015) {
-        if (ver > DRW::AC1009) {
-            writer->writeString(9, "$DIMUNIT");
-            writer->writeInt16(70, legacyDimunit);
-            writer->writeString(9, "$DIMFIT");
-            writer->writeInt16(70, legacyDimfit);
-        }
-        writeHeaderInt("$BLIPMODE", 0);
-    }
-    writeHeaderDouble("$CHAMFERA", 0.0);
-    writeHeaderDouble("$CHAMFERB", 0.0);
-    if (ver > DRW::AC1009) {
-        writeHeaderDouble("$CHAMFERC", 0.0);
-        writeHeaderDouble("$CHAMFERD", 0.0);
-    }
-    writer->writeString(9, "$SKPOLY");
-    if (getInt("$SKPOLY", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 0);
-    //rlz: todo, times
-    writer->writeString(9, "$USRTIMER");
-    if (getInt("$USRTIMER", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 1);
-    writeHeaderDouble("$ANGBASE", 0.0, 50);
-    writer->writeString(9, "$ANGDIR");
-    if (getInt("$ANGDIR", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$PDMODE");
-    if (getInt("$PDMODE", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 34);
-    writeHeaderDouble("$PDSIZE", 0.0);
-    writeHeaderDouble("$PLINEWID", 0.0);
-    if (ver < DRW::AC1012) {
-        writer->writeString(9, "$COORDS");
-        if (getInt("$COORDS", &varInt)) {
-            writer->writeInt16(70, varInt);
-        } else
-            writer->writeInt16(70, 2);
-    }
-    writer->writeString(9, "$SPLFRAME");
-    if (getInt("$SPLFRAME", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 0);
-    writer->writeString(9, "$SPLINETYPE");
-    if (getInt("$SPLINETYPE", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 2);
-    writer->writeString(9, "$SPLINESEGS");
-    if (getInt("$SPLINESEGS", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 8);
-    if (ver < DRW::AC1012) {
-        writer->writeString(9, "$ATTDIA");
-        if (getInt("$ATTDIA", &varInt)) {
-            writer->writeInt16(70, varInt);
-        } else
-            writer->writeInt16(70, 1);
-        writer->writeString(9, "$ATTREQ");
-        if (getInt("$ATTREQ", &varInt)) {
-            writer->writeInt16(70, varInt);
-        } else
-            writer->writeInt16(70, 1);
-        writer->writeString(9, "$HANDLING");
-        if (getInt("$HANDLING", &varInt)) {
-            writer->writeInt16(70, varInt);
-        } else
-            writer->writeInt16(70, 1);
-    }
-    writer->writeString(9, "$HANDSEED");
-    //RLZ        dxfHex(5, 0xFFFF);
-    // Emit $HANDSEED as a fixed-width zero-padded hex placeholder and record the
-    // value-field offset so dxfRW can back-patch it with the final handle
-    // high-water mark after the OBJECTS section (the header streams first, so the
-    // true high-water is not yet known here). handSeed (if pre-set by a DWG-side
-    // round-trip) seeds the placeholder; otherwise the legacy 0x20000 ceiling is
-    // used and back-patched up if minted/raw handles exceed it.
-    {
-        std::uint32_t seed = (handSeed != 0) ? handSeed : 0x20000u;
-        char buf[kHandseedFieldWidth + 1];
-        snprintf(buf, sizeof(buf), "%0*llX", kHandseedFieldWidth,
-                 static_cast<unsigned long long>(seed));
-        std::ostream *os = writer->stream();
-        std::streampos before = os ? os->tellp() : std::streampos(-1);
-        writer->writeString(5, std::string(buf));
-        if (os && before != std::streampos(-1)) {
-            std::streampos after = os->tellp();
-            // ASCII: "  5\n"+value+"\n"; binary: code(2)+value+'\0'. In both the
-            // value field is the kHandseedFieldWidth bytes ending one byte before
-            // `after`, so the field starts at after-(width+1).
-            m_handseedValueOffset =
-                after - static_cast<std::streamoff>(kHandseedFieldWidth + 1);
-        }
-    }
-    writer->writeString(9, "$SURFTAB1");
-    if (getInt("$SURFTAB1", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 6);
-    writer->writeString(9, "$SURFTAB2");
-    if (getInt("$SURFTAB2", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 6);
-    writer->writeString(9, "$SURFTYPE");
-    if (getInt("$SURFTYPE", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 6);
-    writer->writeString(9, "$SURFU");
-    if (getInt("$SURFU", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 6);
-    writer->writeString(9, "$SURFV");
-    if (getInt("$SURFV", &varInt)) {
-        writer->writeInt16(70, varInt);
-    } else
-        writer->writeInt16(70, 6);
-    if (ver > DRW::AC1014) {
-        writeHeaderText("$UCSBASE", 2, "");
-    }
-    writer->writeString(9, "$UCSNAME");
-    if (getStr("$UCSNAME", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(2, varStr);
-        else
-            writer->writeUtf8String(2, varStr);
-    else
-        writer->writeString(2, "");
-    writeHeaderCoord("$UCSORG", {0.0, 0.0, 0.0});
-    writeHeaderCoord("$UCSXDIR", {1.0, 0.0, 0.0});
-    writeHeaderCoord("$UCSYDIR", {0.0, 1.0, 0.0});
-    if (ver > DRW::AC1014) { // R2000+ orthographic UCS variables
-        writeHeaderText("$UCSORTHOREF", 2, "");
-        writeHeaderInt("$UCSORTHOVIEW", 0);
-        writeHeaderCoord("$UCSORGTOP", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$UCSORGBOTTOM", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$UCSORGLEFT", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$UCSORGRIGHT", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$UCSORGFRONT", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$UCSORGBACK", {0.0, 0.0, 0.0});
-        writeHeaderText("$PUCSBASE", 2, "");
-    }
-    writer->writeString(9, "$PUCSNAME");
-    if (getStr("$PUCSNAME", &varStr))
-        if (ver == DRW::AC1009)
-            writer->writeUtf8Caps(2, varStr);
-        else
-            writer->writeUtf8String(2, varStr);
-    else
-        writer->writeString(2, "");
-    writeHeaderCoord("$PUCSORG", {0.0, 0.0, 0.0});
-    writeHeaderCoord("$PUCSXDIR", {1.0, 0.0, 0.0});
-    writeHeaderCoord("$PUCSYDIR", {0.0, 1.0, 0.0});
-    if (ver > DRW::AC1014) { // R2000+ orthographic paper-space UCS variables
-        writeHeaderText("$PUCSORTHOREF", 2, "");
-        writeHeaderInt("$PUCSORTHOVIEW", 0);
-        writeHeaderCoord("$PUCSORGTOP", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$PUCSORGBOTTOM", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$PUCSORGLEFT", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$PUCSORGRIGHT", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$PUCSORGFRONT", {0.0, 0.0, 0.0});
-        writeHeaderCoord("$PUCSORGBACK", {0.0, 0.0, 0.0});
-    }
-
-    writeHeaderInt("$USERI1", 0);
-    writeHeaderInt("$USERI2", 0);
-    writeHeaderInt("$USERI3", 0);
-    writeHeaderInt("$USERI4", 0);
-    writeHeaderInt("$USERI5", 0);
-    writeHeaderDouble("$USERR1", 0.0);
-    writeHeaderDouble("$USERR2", 0.0);
-    writeHeaderDouble("$USERR3", 0.0);
-    writeHeaderDouble("$USERR4", 0.0);
-    writeHeaderDouble("$USERR5", 0.0);
-    writeHeaderInt("$WORLDVIEW", 1);
-    writeHeaderInt("$SHADEDGE", 3);
-    writeHeaderInt("$SHADEDIF", 70);
-    writeHeaderInt("$ISOLINES", 4);
-    writeHeaderDouble("$FACETRES", 0.5);
-    writeHeaderInt("$TEXTQLTY", 50);
-    writeHeaderInt("$TILEMODE", 1);
-    writeHeaderInt("$MAXACTVP", 64);
-    if (ver > DRW::AC1009) { //begin post r12 PUCS vars
-        writeHeaderCoord("$PINSBASE", {0.0, 0.0, 0.0});
-    }
-    writeHeaderInt("$PLIMCHECK", 0);
-    writeHeaderCoord("$PEXTMIN", {0.0, 0.0, 0.0});
-    writeHeaderCoord("$PEXTMAX", {0.0, 0.0, 0.0});
-
-/* RLZ: moved to active VPORT, but can write in header if present*/
-    if (getInt("$GRIDMODE", &varInt)) {
-        writer->writeString(9, "$GRIDMODE");
-        writer->writeInt16(70, varInt);
-    }
-    if (getInt("$SNAPSTYLE", &varInt)) {
-        writer->writeString(9, "$SNAPSTYLE");
-        writer->writeInt16(70, varInt);
-    }
-    if (getCoord("$GRIDUNIT", &varCoord)) {
-        writer->writeString(9, "$GRIDUNIT");
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-    }
-    if (getCoord("$VIEWCTR", &varCoord)) {
-        writer->writeString(9, "$VIEWCTR");
-        writer->writeDouble(10, varCoord.x);
-        writer->writeDouble(20, varCoord.y);
-    }
-/* RLZ: moved to active VPORT, but can write in header if present*/
-
-    writeHeaderCoord("$PLIMMIN", {0.0, 0.0}, false);
-    writeHeaderCoord("$PLIMMAX", {297.0, 210.0}, false);
-    writeHeaderInt("$UNITMODE", 0);
-    writeHeaderInt("$VISRETAIN", 1);
-    writeHeaderInt("$PLINEGEN", 0);
-    writeHeaderInt("$PSLTSCALE", 1);
-    if (ver > DRW::AC1009){//start port r12 vars
-        writeHeaderInt("$TREEDEPTH", 3020);
-        writeHeaderText("$CMLSTYLE", 2, "Standard");
-        writeHeaderInt("$CMLJUST", 0);
-        writeHeaderDouble("$CMLSCALE", 20.0);
-        writer->writeString(9, "$PROXYGRAPHICS");
-        if (getInt("$PROXYGRAPHICS", &varInt) || getInt("$PROXIGRAPHICS", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 1);
-        int insunits {Units::None};
-        const bool hasInsunits = getInt("$INSUNITS", &insunits);
-        int measurementValue {0};
-        if (getInt("$MEASUREMENT", &measurementValue)) {
-            writer->writeString(9, "$MEASUREMENT");
-            writer->writeInt16(70, measurementValue);
-        }
-        if (ver > DRW::AC1014) {
-            writeHeaderInt("$CELWEIGHT", -1, 370);
-            writeHeaderInt("$ENDCAPS", 0, 280);
-            writeHeaderInt("$JOINSTYLE", 0, 280);
-        }
-        writeModernBoolean("$LWDISPLAY", false);
-        if (ver > DRW::AC1014 && hasInsunits) {
-            writer->writeString(9, "$INSUNITS");
-            writer->writeInt16(70, insunits);
-        }
-        if (ver > DRW::AC1014) {
-            writeHeaderText("$HYPERLINKBASE", 1, "");
-        }
-        if (ver > DRW::AC1014) {
-            writeHeaderText("$STYLESHEET", 1, "");
-        }
-        writeModernBoolean("$XEDIT", true);
-        if (ver > DRW::AC1014) {
-            writeHeaderInt("$CEPSNTYPE", 0, 380);
-        }
-        bool hasPlotStyleHandle = false;
-        std::uint64_t plotStyleHandle = 0;
-        if (getDxfPlotStyleIdHandle(plotStyleHandle, hasPlotStyleHandle)
-            && hasPlotStyleHandle) {
-            const auto dollar = vars.find(kDxfPlotStyleId);
-            const auto value = dollar != vars.end()
-                ? dollar : vars.find("CEPSNID");
-            writer->writeString(9, "$CEPSNID");
-            writer->writeString(390, plotStyleHandle == 0
-                ? "0" : value->second->c_str());
-        }
-        writeModernBoolean("$PSTYLEMODE", true);
-        if (ver > DRW::AC1014) {
-            static const std::string nullGuid = "{00000000-0000-0000-0000-000000000000}";
-            writeHeaderText("$FINGERPRINTGUID", 2, nullGuid);
-            writeHeaderText("$VERSIONGUID", 2, nullGuid);
-        }
-        writeModernBoolean("$EXTNAMES", true);
-        if (ver > DRW::AC1014) {
-            writeHeaderDouble("$PSVPSCALE", 0.0);
-        }
-        if (ver > DRW::AC1014) {
-            writeHeaderInt("$TSTACKALIGN", 1);
-            writeHeaderInt("$TSTACKSIZE", 70);
-        }
-        writeModernBoolean("$OLESTARTUP", false);
-    }
-    if (ver > DRW::AC1015) {// and post v2004 vars
-        writeHeaderInt("$SORTENTS", 127, 280);
-        writeHeaderInt("$INDEXCTL", 0, 280);
-        writeHeaderInt("$HIDETEXT", 1, 280);
-        writer->writeString(9, "$XCLIPFRAME"); //RLZ bool flag, verify in bin version
-        if (ver > DRW::AC1021) {
-            if (getInt("$XCLIPFRAME", &varInt))
-                writer->writeInt16(280, varInt);
-            else
-                writer->writeInt16(280, 0);
-        } else {
-            if (getInt("$XCLIPFRAME", &varInt))
-                writer->writeBool(290, varInt != 0);
-            else
-                writer->writeBool(290, false);
-        }
-        writeHeaderInt("$HALOGAP", 0, 280);
-        writer->writeString(9, "$OBSCOLOR");
-        if (getInt("$OBSCOLOR", &varInt) || getInt("$OBSCUREDCOLOR", &varInt))
-            writer->writeInt16(70, varInt);
-        else
-            writer->writeInt16(70, 257);
-        writer->writeString(9, "$OBSLTYPE");
-        if (getInt("$OBSLTYPE", &varInt) || getInt("$OBSCUREDLTYPE", &varInt))
-            writer->writeInt16(280, varInt);
-        else
-            writer->writeInt16(280, 0);
-        writeHeaderInt("$INTERSECTIONDISPLAY", 0, 280);
-        writeHeaderInt("$INTERSECTIONCOLOR", 257);
-        writeHeaderInt("$DIMASSOC", 1, 280);
-        writeHeaderText("$PROJECTNAME", 1, "");
-    }
-    if (ver > DRW::AC1018) {// and post v2007 vars
-        writer->writeString(9, "$CAMERADISPLAY"); //RLZ bool flag, verify in bin version
-        if (getInt("$CAMERADISPLAY", &varInt))
-            writer->writeBool(290, varInt != 0);
-        else
-            writer->writeBool(290, false);
-        writeHeaderDouble("$LENSLENGTH", 50.0);
-        writeHeaderDouble("$CAMERAHEIGHT", 0.0);
-        writeHeaderDouble("$STEPSPERSEC", 2.0);
-        writeHeaderDouble("$STEPSIZE", 50.0);
-        writeHeaderDouble("$3DDWFPREC", 2.0);
-        writeHeaderDouble("$PSOLWIDTH", 5.0);
-        writeHeaderDouble("$PSOLHEIGHT", 80.0);
-        writeHeaderDouble("$LOFTANG1", M_PI_2);
-        writeHeaderDouble("$LOFTANG2", M_PI_2);
-        writeHeaderDouble("$LOFTMAG1", 0.0);
-        writeHeaderDouble("$LOFTMAG2", 0.0);
-        writeHeaderInt("$LOFTPARAM", 7);
-        writeHeaderInt("$LOFTNORMALS", 1, 280);
-        writeHeaderDouble("$LATITUDE", 1.0);
-        writeHeaderDouble("$LONGITUDE", 1.0);
-        writeHeaderDouble("$NORTHDIRECTION", 0.0);
-        writeHeaderInt("$TIMEZONE", -8000);
-        writeHeaderInt("$LIGHTGLYPHDISPLAY", 1, 280);
-        writeHeaderInt("$TILEMODELIGHTSYNCH", 1, 280);
-    //$CMATERIAL is a handle
-        writeHeaderInt("$SOLIDHIST", 1, 280);
-        writeHeaderInt("$SHOWHIST", 1, 280);
-        writeHeaderInt("$DWFFRAME", 2, 280);
-        writeHeaderInt("$DGNFRAME", 0, 280);
-        writer->writeString(9, "$REALWORLDSCALE"); //RLZ bool flag, verify in bin version
-        if (getInt("$REALWORLDSCALE", &varInt))
-            writer->writeBool(290, varInt != 0);
-        else
-            writer->writeBool(290, true);
-        writeHeaderInt("$INTERFERECOLOR", 1, 62);
-        //$INTERFEREOBJVS is a handle
-        //$INTERFEREVPVS is a handle
-        writeHeaderInt("$CSHADOW", 0, 280);
-        writeHeaderDouble("$SHADOWPLANELOCATION", 0.0);
-    }
+    // Keep consuming access private to DRW_Header and share the scratch string
+    // across the symbol fields whose R12 spelling requires uppercase.
+    struct Values {
+        DRW_Header& header;
+        bool take(const char* name, int& value) { return header.getInt(name, &value); }
+        bool take(const char* name, double& value) { return header.getDouble(name, &value); }
+        bool take(const char* name, DRW_Coord& value) { return header.getCoord(name, &value); }
+        bool take(const char* name, std::string& value) { return header.getStr(name, &value); }
+    };
+    DxfHeaderOutput<Values> output{{*this}, writer, ver, varStr};
+    output.drawing();
+    output.dimensions(dims);
+    output.unitsAndDrafting(dims);
+    output.handseed();
+    output.surfacesAndCoordinates();
+    output.displayAndPlot();
+    output.modernSettings();
 
     std::vector<std::pair<std::string_view, const DRW_Variant*>>
         unknownVariables;
@@ -1208,24 +1063,8 @@ bool DRW_Header::canWriteDxfLinetypeScale() const noexcept {
 bool DRW_Header::canWriteDxfCeltscale() const noexcept {
     const DRW_Variant* value = nullptr;
     bool present = false;
-    const auto accept = [&](std::string_view key,
-                            const DRW_Variant* candidate) {
-        if (key != "$CELTSCALE" && key != "CELTSCALE")
-            return true;
-        if (present)
-            return false;
-        present = true;
-        value = candidate;
-        return true;
-    };
-    for (const auto& item : vars) {
-        if (!accept(item.first, item.second))
-            return false;
-    }
-    for (const auto& item : customVars) {
-        if (!accept(item.first, item.second))
-            return false;
-    }
+    if (!findUniqueHeaderVariable(*this, "$CELTSCALE", value, present, HeaderNamePolicy::ExactOnly))
+        return false;
     return !present
         || (value != nullptr && value->type() == DRW_Variant::DOUBLE
             && value->code() == 40 && std::isfinite(value->content.d));
@@ -1235,29 +1074,10 @@ bool DRW_Header::canWriteDxfZeroOrOneIntegerHeaderVariable(
         const char* dollarName, bool* foundValue) const noexcept {
     if (dollarName == nullptr || dollarName[0] != '$')
         return false;
-    const std::string_view dollarKey(dollarName);
-    const std::string_view bareKey = dollarKey.substr(1u);
     const DRW_Variant* value = nullptr;
     bool present = false;
-    const auto accept = [&](std::string_view key,
-                            const DRW_Variant* candidate) {
-        if (!headerNamesEqualIgnoringAsciiCase(key, dollarKey)
-            && !headerNamesEqualIgnoringAsciiCase(key, bareKey))
-            return true;
-        if ((key != dollarKey && key != bareKey) || present)
-            return false;
-        present = true;
-        value = candidate;
-        return true;
-    };
-    for (const auto& item : vars) {
-        if (!accept(item.first, item.second))
-            return false;
-    }
-    for (const auto& item : customVars) {
-        if (!accept(item.first, item.second))
-            return false;
-    }
+    if (!findUniqueHeaderVariable(*this, dollarName, value, present))
+        return false;
     if (foundValue != nullptr)
         *foundValue = present;
     if (!present)
@@ -1286,35 +1106,14 @@ bool DRW_Header::canWriteDxfMeasurement() const noexcept {
 }
 
 bool DRW_Header::canWriteDxfUcsBaseVariables() const noexcept {
-    const auto valid = [this](const char* dollarName) noexcept {
-        if (dollarName == nullptr || dollarName[0] != '$')
-            return false;
-        const std::string_view dollarKey(dollarName);
-        const std::string_view bareKey = dollarKey.substr(1u);
+    for (const char* key : {"$UCSBASE", "$PUCSBASE"}) {
         const DRW_Variant* value = nullptr;
         bool present = false;
-        const auto inspect = [&](const auto& values) noexcept {
-            for (const auto& item : values) {
-                const std::string_view key(item.first);
-                if (!headerNamesEqualIgnoringAsciiCase(key, dollarKey)
-                    && !headerNamesEqualIgnoringAsciiCase(key, bareKey))
-                    continue;
-                // The writer looks up only the canonical dollar spelling. A
-                // folded, duplicate, or custom-map alias would otherwise be
-                // silently replaced by the empty default.
-                if ((key != dollarKey && key != bareKey) || present
-                    || item.second == nullptr)
-                    return false;
-                present = true;
-                value = item.second;
-            }
-            return true;
-        };
-        return inspect(vars) && inspect(customVars)
-            && (!present || (value->type() == DRW_Variant::STRING
-                && value->code() == 2));
-    };
-    return valid("$UCSBASE") && valid("$PUCSBASE");
+        if (!findUniqueHeaderVariable(*this, key, value, present)
+            || (present && (!value || value->type() != DRW_Variant::STRING || value->code() != 2)))
+            return false;
+    }
+    return true;
 }
 
 bool DRW_Header::getDxfHeaderIntegerValue(
