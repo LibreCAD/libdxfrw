@@ -17,6 +17,33 @@ struct ActionPrefix {
     std::vector<std::uint32_t> dependencyHandles;
 };
 
+// Publish only inside the caller's allocation guard and field checkpoint.
+void publishActionPrefix(DRW_DynamicBlockObject& data, ActionPrefix& prefix,
+                         std::string_view name) {
+    data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
+    data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
+    data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
+    data.m_parentId =
+        std::numeric_limits<std::uint32_t>::max();
+    data.m_valueCode = -9999;
+    data.m_evalExprParsed = true;
+    data.m_elementParsed = true;
+    data.m_elementName.assign(name.data(), name.size());
+    data.m_elementMajor =
+        static_cast<std::uint32_t>(prefix.elementMajor);
+    data.m_elementMinor =
+        static_cast<std::uint32_t>(prefix.elementMinor);
+    data.m_eed1071 = prefix.eed1071;
+    data.m_actionCount = prefix.actionCount;
+    data.m_actionIndexes = std::move(prefix.actionIndexes);
+    data.m_dependencyCount = prefix.dependencyCount;
+    data.m_dependencyHandles =
+        std::move(prefix.dependencyHandles);
+    data.m_displayLocation = DRW_Coord(
+        prefix.location[0], prefix.location[1],
+        prefix.location[2]);
+}
+
 // Return false on allocation failure. Malformed input leaves complete false.
 bool readActionPrefix(DynamicBlockGroups& groups, ActionPrefix& p,
                       std::size_t tail, bool enabled, bool rejectNoHandle,
@@ -317,29 +344,7 @@ bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
                 || !retainNames(scaleConnectionNames)))
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
-            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
-            data.m_elementParsed = true;
-            data.m_elementName.assign(
-                prefix.elementName.data(), prefix.elementName.size());
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(prefix.elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(prefix.elementMinor);
-            data.m_eed1071 = prefix.eed1071;
-            data.m_actionCount = prefix.actionCount;
-            data.m_actionIndexes = std::move(prefix.actionIndexes);
-            data.m_dependencyCount = prefix.dependencyCount;
-            data.m_dependencyHandles =
-                std::move(prefix.dependencyHandles);
-            data.m_displayLocation = DRW_Coord(
-                prefix.location[0], prefix.location[1],
-                prefix.location[2]);
+            publishActionPrefix(data, prefix, prefix.elementName);
             if (moveAction) {
                 data.m_connectionCodes.assign(
                     connectionCodes.begin(),
@@ -454,27 +459,7 @@ bool decodeFlipAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw,
                 return false;
         }
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
-            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
-            data.m_elementParsed = true;
-            data.m_elementName = name;
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(prefix.elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(prefix.elementMinor);
-            data.m_eed1071 = prefix.eed1071;
-            data.m_actionCount = prefix.actionCount;
-            data.m_actionIndexes = std::move(prefix.actionIndexes);
-            data.m_dependencyCount = prefix.dependencyCount;
-            data.m_dependencyHandles =
-                std::move(prefix.dependencyHandles);
-            data.m_displayLocation = DRW_Coord(
-                prefix.location[0], prefix.location[1], prefix.location[2]);
+            publishActionPrefix(data, prefix, name);
             data.m_connectionCodes.assign(
                 connectionCodes.begin(), connectionCodes.end());
             data.m_connectionNames.clear();
@@ -631,29 +616,7 @@ bool decodeLookupAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
         if (!retained)
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
-            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
-            data.m_elementParsed = true;
-            data.m_elementName.assign(
-                prefix.elementName.data(), prefix.elementName.size());
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(prefix.elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(prefix.elementMinor);
-            data.m_eed1071 = prefix.eed1071;
-            data.m_actionCount = prefix.actionCount;
-            data.m_actionIndexes = std::move(prefix.actionIndexes);
-            data.m_dependencyCount = prefix.dependencyCount;
-            data.m_dependencyHandles =
-                std::move(prefix.dependencyHandles);
-            data.m_displayLocation = DRW_Coord(
-                prefix.location[0], prefix.location[1],
-                prefix.location[2]);
+            publishActionPrefix(data, prefix, prefix.elementName);
             data.m_lookupRowCount = rowCount;
             data.m_lookupColumnCount = columnCount;
             data.m_lookupExpressions.reserve(expressions.size());
