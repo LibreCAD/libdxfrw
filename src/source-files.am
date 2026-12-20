@@ -210,6 +210,7 @@ dist_noinst_HEADERS = \
     intern/dwgreader15.h \
     intern/dwgreader18.h \
     intern/dwgreader21.h \
+    intern/dwgreader_raw_sections.h \
     intern/dwgreader24.h \
     intern/dwgreader27.h \
     intern/dwgreader32.h \

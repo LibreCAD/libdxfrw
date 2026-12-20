@@ -24,6 +24,7 @@
 #include "drw_dbg.h"
 #include "drw_reserve.h"
 #include "dwgreader18.h"
+#include "dwgreader_raw_sections.h"
 #include "dwgtemplate.h"
 #include "dwgutil.h"
 #include "dwgsafety.h"
@@ -1802,136 +1803,17 @@ bool dwgReader18::readRawDwgSummaryInfo(DRW_RawDwgSection& output) {
 }
 
 bool dwgReader18::captureRawDwgDataSections() {
-    std::vector<DRW_RawDwgSection> stagedRawSections;
-    std::vector<DRW_DataStorageSection> stagedDataStorageSections;
-    const auto captureSection = [&](const dwgSectionInfo& si,
-                                    const char* fallbackName,
-                                    bool parseDataStorage) -> bool {
-        DRW_RawDwgSection section;
-        section.m_name = si.name.empty() && fallbackName != nullptr
-            ? fallbackName : si.name;
-        if (section.m_name.empty())
+    const auto readBytes = [this](const dwgSectionInfo& section,
+                                  std::vector<std::uint8_t>& bytes) {
+        std::unique_ptr<std::uint8_t[]> data;
+        std::uint64_t size = 0;
+        if (!parseDataPage(section, data, size) || !data || section.size > size)
             return false;
-        section.m_version = version;
-        // R2004 section descriptors use 1 for stored pages and 2 for LZ
-        // pages. Preserve the source value so the writer can make an
-        // explicit compatibility decision instead of replaying R2007's 4.
-        section.m_encoding = si.compressed;
-        section.m_encrypted = si.encrypted;
-        section.m_maxSize = si.maxSize;
-
-        if (si.size != 0) {
-            std::unique_ptr<std::uint8_t[]> sectionData;
-            std::uint64_t sectionSize = 0;
-            if (!parseDataPage(si, sectionData, sectionSize))
-                return false;
-            if (si.size > sectionSize)
-                return false;
-            if (si.size > static_cast<std::uint64_t>(
-                               std::numeric_limits<int>::max())
-                || !DRW::resize(section.m_data, static_cast<int>(si.size)))
-                return false;
-            std::copy_n(sectionData.get(), static_cast<std::size_t>(si.size),
-                        section.m_data.begin());
-        }
-
-        if (parseDataStorage) {
-            // PR-2a: typed DataStorage index (handles + payload ranges). Raw
-            // bytes remain available for replay consumers.
-            // A present zero-length prototype section is the valid empty
-            // DataStorage form. It has no header or records to index.
-            DRW_DataStorageSection typed;
-            if (section.m_data.empty()) {
-                typed.m_version = version;
-                typed.sectionByteLength = 0;
-            } else {
-                typed = DRW_parseDataStorage(section.m_data, version);
-            }
-            typed.m_name = section.m_name;
-            typed.m_version = version;
-            // A structural DataStorage failure invalidates the section's
-            // owner links. Do not publish a partial index and then continue
-            // to modeler callbacks that would expose dangling presence bits.
-            if (typed.parseFailed || !typed.structurallyValid
-                || !typed.replayAllowed) {
-                DRW_DBG("DataStorage section rejected: ");
-                DRW_DBG(section.m_name);
-                DRW_DBG(" parseFailed=");
-                DRW_DBG(static_cast<int>(typed.parseFailed));
-                DRW_DBG(" structurallyValid=");
-                DRW_DBG(static_cast<int>(typed.structurallyValid));
-                DRW_DBG(" replayAllowed=");
-                DRW_DBG(static_cast<int>(typed.replayAllowed));
-                DRW_DBG(" diagnostics=");
-                DRW_DBG(static_cast<unsigned long>(typed.diagnostics.size()));
-                const std::size_t diagnosticCount = std::min<std::size_t>(
-                    typed.diagnostics.size(), 4u);
-                for (std::size_t i = 0; i < diagnosticCount; ++i) {
-                    const DRW_DataStorageDiagnostic& diagnostic =
-                        typed.diagnostics[i];
-                    DRW_DBG(" ");
-                    DRW_DBG(diagnostic.code);
-                    if (diagnostic.hasOffset) {
-                        DRW_DBG("@");
-                        DRW_DBG(static_cast<unsigned long long>(
-                            diagnostic.offset));
-                    }
-                }
-                DRW_DBG("\n");
-                return false;
-            }
-            for (const DRW_DataStorageDiagnostic& diagnostic
-                 : typed.diagnostics) {
-                if (diagnostic.code
-                    != "datastorage-ac1027-schema-table-role-compatibility")
-                    continue;
-                DRW_DBG("DataStorage alternate AC1027 schema-table profile accepted: schemas=");
-                DRW_DBG(static_cast<unsigned long>(typed.schemas.size()));
-                DRW_DBG(" unknown-properties=");
-                DRW_DBG(static_cast<unsigned long>(
-                    typed.schemaUnknownProperties.size()));
-                DRW_DBG("\n");
-                break;
-            }
-            stagedDataStorageSections.push_back(std::move(typed));
-        }
-
-        populateVbaProjectSectionView(section);
-        if (section.m_name == "AcDb:VBAProject"
-            && !section.m_hasVbaProjectView)
-            return false;
-        stagedRawSections.push_back(std::move(section));
+        std::copy_n(data.get(), bytes.size(), bytes.begin());
         return true;
     };
-
-    const auto capture = [&](secEnum::DWGSection sectionEnum,
-                             const char* fallbackName,
-                             bool parseDataStorage) -> bool {
-        const auto it = sections.find(sectionEnum);
-        return it == sections.end() || it->second.Id < 0
-            || captureSection(it->second, fallbackName, parseDataStorage);
-    };
-
-    const auto summary = sections.find(secEnum::SUMARYINFO);
-    if (summary != sections.end() && summary->second.Id >= 0
-        && summary->second.encrypted == 0 && summary->second.size != 0) {
-        DRW_RawDwgSection section;
-        // SummaryInfo is optional metadata and has no object-graph links.
-        // A damaged section must not prevent reading otherwise valid entities.
-        if (readRawDwgSummaryInfo(section))
-            stagedRawSections.push_back(std::move(section));
-        else
-            DRW_DBG("Warning: unable to capture optional SummaryInfo section\n");
-    }
-    if (!capture(secEnum::PROTOTYPE, "AcDb:AcDsPrototype_1b", true))
-        return false;
-    if (!capture(secEnum::VBAPROY, "AcDb:VBAProject", false))
-        return false;
-    for (const dwgSectionInfo& section : m_unknownSections) {
-        if (!captureSection(section, nullptr, false))
-            return false;
-    }
-    m_rawDwgSections = std::move(stagedRawSections);
-    m_dataStorageSections = std::move(stagedDataStorageSections);
-    return true;
+    return dwgReaderDetail::captureRawSections(
+        version, sections, m_unknownSections, readBytes,
+        [this](DRW_RawDwgSection& section) { return readRawDwgSummaryInfo(section); },
+        true, m_rawDwgSections, m_dataStorageSections);
 }

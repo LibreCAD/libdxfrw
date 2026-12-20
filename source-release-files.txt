@@ -496,6 +496,7 @@ src/intern/dwgreader_objects.cpp
 src/intern/dwgreader_output.cpp
 src/intern/dwgreader_ownership_detail.h
 src/intern/dwgreader_preamble.h
+src/intern/dwgreader_raw_sections.h
 src/intern/dwgreader_record.cpp
 src/intern/dwgreader_stage.cpp
 src/intern/dwgreader_tables.cpp

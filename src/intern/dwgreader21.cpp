@@ -19,6 +19,7 @@
 #include "drw_dbg.h"
 #include "drw_reserve.h"
 #include "dwgreader21.h"
+#include "dwgreader_raw_sections.h"
 #include "dwgtemplate.h"
 #include "dwgsafety.h"
 #include "drw_textcodec.h"
@@ -1981,92 +1982,14 @@ bool dwgReader21::readRawDwgSummaryInfo(DRW_RawDwgSection& output) {
 }
 
 bool dwgReader21::captureRawDwgDataSections() {
-    std::vector<DRW_RawDwgSection> stagedRawSections;
-    std::vector<DRW_DataStorageSection> stagedDataStorageSections;
-    const auto captureSection = [&](const dwgSectionInfo& si,
-                                    const char* fallbackName,
-                                    bool parseDataStorage) -> bool {
-        if (si.size > dwgSafety::MaxBufferSize
-            || si.size > std::numeric_limits<std::size_t>::max())
-            return false;
-
-        DRW_RawDwgSection section;
-        section.m_name = si.name.empty() && fallbackName != nullptr
-            ? fallbackName : si.name;
-        if (section.m_name.empty())
-            return false;
-        section.m_version = version;
-        section.m_encoding = si.compressed;
-        section.m_encrypted = si.encrypted;
-        section.m_maxSize = si.maxSize;
-        if (si.size != 0) {
-            std::vector<std::uint8_t> data;
-            if (!DRW::resize(data, static_cast<int>(si.size)))
-                return false;
-            if (!parseDataPage(si, data.data()))
-                return false;
-            section.m_data = std::move(data);
-        }
-
-        if (parseDataStorage) {
-            // A present zero-length prototype section is the valid empty
-            // DataStorage form. It has no header or records to index.
-            DRW_DataStorageSection typed;
-            if (section.m_data.empty()) {
-                typed.m_version = version;
-                typed.sectionByteLength = 0;
-            } else {
-                typed = DRW_parseDataStorage(section.m_data, version);
-            }
-            typed.m_name = section.m_name;
-            typed.m_version = version;
-            // A structural DataStorage failure invalidates the section's
-            // owner links. Do not publish a partial index and then continue
-            // to modeler callbacks that would expose dangling presence bits.
-            if (typed.parseFailed || !typed.structurallyValid
-                || !typed.replayAllowed) {
-                return false;
-            }
-            stagedDataStorageSections.push_back(std::move(typed));
-        }
-        populateVbaProjectSectionView(section);
-        if (section.m_name == "AcDb:VBAProject"
-            && !section.m_hasVbaProjectView)
-            return false;
-        stagedRawSections.push_back(std::move(section));
-        return true;
+    const auto readBytes = [this](const dwgSectionInfo& section,
+                                  std::vector<std::uint8_t>& bytes) {
+        return parseDataPage(section, bytes.data());
     };
-
-    const auto capture = [&](secEnum::DWGSection sectionEnum,
-                             const char* fallbackName,
-                             bool parseDataStorage) -> bool {
-        const auto it = sections.find(sectionEnum);
-        return it == sections.end() || it->second.Id < 0
-            || captureSection(it->second, fallbackName, parseDataStorage);
-    };
-
-    const auto summary = sections.find(secEnum::SUMARYINFO);
-    if (summary != sections.end() && summary->second.Id >= 0
-        && summary->second.encrypted == 0 && summary->second.size != 0) {
-        DRW_RawDwgSection section;
-        // SummaryInfo is optional metadata and has no object-graph links.
-        // A damaged section must not prevent reading otherwise valid entities.
-        if (readRawDwgSummaryInfo(section))
-            stagedRawSections.push_back(std::move(section));
-        else
-            DRW_DBG("Warning: unable to capture optional SummaryInfo section\n");
-    }
-    if (!capture(secEnum::PROTOTYPE, "AcDb:AcDsPrototype_1b", true))
-        return false;
-    if (!capture(secEnum::VBAPROY, "AcDb:VBAProject", false))
-        return false;
-    for (const dwgSectionInfo& section : m_unknownSections) {
-        if (!captureSection(section, nullptr, false))
-            return false;
-    }
-    m_rawDwgSections = std::move(stagedRawSections);
-    m_dataStorageSections = std::move(stagedDataStorageSections);
-    return true;
+    return dwgReaderDetail::captureRawSections(
+        version, sections, m_unknownSections, readBytes,
+        [this](DRW_RawDwgSection& section) { return readRawDwgSummaryInfo(section); },
+        false, m_rawDwgSections, m_dataStorageSections);
 }
 
 

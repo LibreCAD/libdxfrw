@@ -182,6 +182,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader15.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader18.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader21.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_raw_sections.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader24.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader27.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader32.h"
