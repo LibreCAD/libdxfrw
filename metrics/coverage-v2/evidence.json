@@ -52,21 +52,27 @@
           "AC1027"
         ],
         "witnesses": [
-          "tests/block_owner_tests.cpp"
+          "tests/block_owner_tests.cpp",
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
         ],
-        "reason": "Generated ASCII and binary owner and subclass controls; native surface payload is unqualified.",
+        "reason": "Generated ASCII and binary owner and subclass controls; native surface payload is unqualified. Generated R2013 ASCII and binary readback. Control-hull flag, group 170 and four vectors. Geometry and independent producer coverage remain open.",
         "owner": "src/dxf/libdxfrw_entity_write.cpp"
       },
       "dxf_write": {
         "state": "partial",
         "depth": 0,
         "versions": [
-          "AC1027"
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "witnesses": [
-          "tests/split/wave1_part_02.inc"
+          "tests/split/wave1_part_02.inc",
+          "tests/split/dwg_local_roundtrip_part_09.inc"
         ],
-        "reason": "Generated spelling and subclass control; native surface payload is unqualified.",
+        "reason": "Generated spelling and subclass control; native surface payload is unqualified. Generated R2013 ASCII and binary readback. Control-hull flag, group 170 and four vectors. Geometry and independent producer coverage remain open. Direct controls cover R2013 and R2018 fields. R2007 and R2010 accept the empty subtype only and refuse populated fields before record output.",
         "owner": "src/dxf/libdxfrw_surface.cpp"
       }
     }
@@ -2792,6 +2798,46 @@
           "docs/research/pr106-object-ptr-identity.md"
         ],
         "reason": "Generated ASCII and binary output checks the Autodesk record identity, reactor order and owner with pinned ezdxf. A published DXF confirms class metadata only; native instance and graph qualification remain open."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Common ownership and typed extension slot only. Pointee semantics remain unqualified. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Common ownership and typed extension slot only. Pointee semantics remain unqualified. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
       }
     }
   },
@@ -6448,6 +6494,586 @@
         ],
         "owner": "src/objects/drw_objects_pointcloud.cpp",
         "reason": "Generated six-version files exercise an owner, four hard pointers and study parameters. R2018 native resaves retain typed fields. Older controls can become proxies, which only demonstrate class and reference retention. Rendering and dependencies remain open."
+      }
+    }
+  },
+  "core:OBJECT:MOTIONPATH": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Camera, target and view pointers, frame rate, count and corner behavior. The native revision 1 resave retained linked camera and target paths. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "reason": "Camera, target and view pointers, frame rate, count and corner behavior. The native revision 1 resave retained linked camera and target paths. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      }
+    }
+  },
+  "core:OBJECT:CURVEPATH": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "The curve reference is a hard pointer in the file tail. The revision 1 generated path points to a line. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "The curve reference is a hard pointer in the file tail. The revision 1 generated path points to a line. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      }
+    }
+  },
+  "core:OBJECT:POINTPATH": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "The generated point is (7, 8, 9). A typed native version 1 witness is distinct from a higher revision proxy. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "The generated point is (7, 8, 9). A typed native version 1 witness is distinct from a higher revision proxy. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      }
+    }
+  },
+  "core:OBJECT:PARTIAL_VIEWING_INDEX": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Two ordered extent pairs and the two referenced objects are checked. Native indexing is unqualified. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Two ordered extent pairs and the two referenced objects are checked. Native indexing is unqualified. Six generated DWG versions exercise file output and library callbacks. Historical inline controls are separate. Proxy identifiers do not establish typed fields or graph closure."
+      }
+    }
+  },
+  "core:OBJECT:SOLID_BACKGROUND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "One tagged RGB word. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "One tagged RGB word. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      }
+    }
+  },
+  "core:OBJECT:GRADIENT_BACKGROUND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Three tagged colors, horizon, height and rotation. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Three tagged colors, horizon, height and rotation. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      }
+    }
+  },
+  "core:OBJECT:GROUND_PLANE_BACKGROUND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc",
+          "tests/split/dwg_reader_matrix_part_07.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Six tagged colors and the native AcDbGroundPlaneBackground alias when the record name is GRADIENT_BACKGROUND. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc",
+          "tests/split/dwg_reader_matrix_part_07.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Six tagged colors and the native AcDbGroundPlaneBackground alias when the record name is GRADIENT_BACKGROUND. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      }
+    }
+  },
+  "core:OBJECT:IMAGE_BACKGROUND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Path, fit, aspect and tile settings. Image loading is unqualified. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Path, fit, aspect and tile settings. Image loading is unqualified. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      }
+    }
+  },
+  "core:OBJECT:IBL_BACKGROUND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Name, image flag, rotation and secondary pointer. ODA may advance the class revision or use a DXF proxy. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Name, image flag, rotation and secondary pointer. ODA may advance the class revision or use a DXF proxy. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      }
+    }
+  },
+  "core:OBJECT:SKYLIGHT_BACKGROUND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Sun pointer role and null spelling. The generated target is not a qualified sun graph. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_04.inc"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "reason": "Sun pointer role and null spelling. The generated target is not a qualified sun graph. The six-version controls cover bounded DWG file fields and ownership. Native resave does not establish rendering."
+      }
+    }
+  },
+  "core:ENTITY:PLANESURFACE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/entities/drw_entities_images_surfaces.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Common modeler version, isoline counts and plane identity. Geometry and independent producer coverage remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_surface.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Common modeler version, isoline counts and plane identity. Geometry and independent producer coverage remain open."
+      }
+    }
+  },
+  "core:ENTITY:EXTRUDEDSURFACE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Class identifier, declared bytes, sweep and reference vectors, transforms and option flags. Geometry and independent producer coverage remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_surface.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Class identifier, declared bytes, sweep and reference vectors, transforms and option flags. Geometry and independent producer coverage remain open."
+      }
+    }
+  },
+  "core:ENTITY:REVOLVEDSURFACE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Binary payload, axis point, direction, transform and angles. Geometry and independent producer coverage remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_surface.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Binary payload, axis point, direction, transform and angles. Geometry and independent producer coverage remain open."
+      }
+    }
+  },
+  "core:ENTITY:SWEPTSURFACE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Sweep and path identifiers, two binary payloads, matrix groups and sweep flags. Geometry and independent producer coverage remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_surface.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Sweep and path identifiers, two binary payloads, matrix groups and sweep flags. Geometry and independent producer coverage remain open."
+      }
+    }
+  },
+  "core:ENTITY:LOFTEDSURFACE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/entities/drw_entities_surfaces.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Reference tokens, loft transform, draft and flag values. Unresolved DWG section, guide and path references are refused on output. Geometry and independent producer coverage remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1027"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_09.inc",
+          "tests/split/wave1_part_02.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_surface.cpp",
+        "reason": "Generated R2013 ASCII and binary readback. Reference tokens, loft transform, draft and flag values. Unresolved DWG section, guide and path references are refused on output. Geometry and independent producer coverage remain open."
       }
     }
   }
