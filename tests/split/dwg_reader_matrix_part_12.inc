@@ -512,21 +512,21 @@ void testStandardDimstyleDefaults(TestContext& t, DRW::Version version,
 void testSyntheticRootDictionaryNullRoles(TestContext& t) {
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
-        for (const bool synthetic : {false, true}) {
+        for (const bool typed : {false, true}) {
             DRW_Dictionary root;
             root.parentHandle = 0u;
             root.setDwgCommonObjectState(0, 0, false);
-            root.m_entries = {{"ACAD_GROUP", DRW::DwgAcadGroupDictionaryHandle}};
+            root.m_entries = {{"EMPTY", 0u}, {"ACAD_GROUP", DRW::DwgAcadGroupDictionaryHandle}};
             dwgBufferW body, strings, handles;
             const bool encoded = DrwObjectEncodeTestAccess::encodeDictionary(
-                root, version, body, strings, handles, synthetic);
-            const bool legacyTyped = version == DRW::AC1015 && synthetic;
+                root, version, body, strings, handles, typed);
             const std::vector<std::uint8_t> expected{
-                static_cast<std::uint8_t>(version >= DRW::AC1018 || legacyTyped ? 0x40u : 0x00u),
-                static_cast<std::uint8_t>(legacyTyped ? 0x30u : 0x00u),
-                0x21u, 0x0du};
+                static_cast<std::uint8_t>(version >= DRW::AC1018 || typed ? 0x40u : 0x00u),
+                static_cast<std::uint8_t>(typed ? 0x30u : 0x00u),
+                static_cast<std::uint8_t>(typed ? 0x20u : 0x00u), 0x21u, 0x0du};
             t.expect(encoded && handles.data() == expected,
-                     "DICTIONARY root synthetic/caller null roles and following entry");
+                     "DICTIONARY parent, extension, empty item and following entry " + std::to_string(version)
+                         + (typed ? " file" : " standalone"));
         }
     }
 }

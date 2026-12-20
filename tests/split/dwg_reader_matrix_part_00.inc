@@ -134,9 +134,9 @@ public:
     }
     static bool encodeDictionary(DRW_Dictionary& dictionary, DRW::Version version,
                                  dwgBufferW& data, dwgBufferW& strings,
-                                 dwgBufferW& handles, bool typedLegacy) {
+                                 dwgBufferW& handles, bool typedNulls) {
         return dictionary.encodeDwgImpl(version, &data, &strings, &handles,
-                                        false, typedLegacy);
+                                        false, typedNulls);
     }
     static bool encodeDimstyle(DRW_Dimstyle& style, DRW::Version version,
                                dwgBufferW& data, dwgBufferW& strings,
