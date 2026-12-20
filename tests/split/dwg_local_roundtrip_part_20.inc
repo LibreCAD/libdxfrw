@@ -1019,11 +1019,14 @@ void LocalDwgInterface::writeTableStylesAndSpatialFilter(DRW_Dictionary& diction
         const bool tableStyleSupported =
             writer_->getVersion() <= DRW::AC1021 || r24TableStyle;
         if (tableStyleSupported) {
-            wroteTableStyle_ = writer_->getVersion() == DRW::AC1021
-                ? false
-                                 : registeredTableStyle_ &&
-                                       writer_->writeTableStyle(&tableStyle) &&
-                                       tableStyle.handle != 0;
+            // AC1021 writes its real extension dictionary as a graph below.
+            DRW::DwgObjectFrameReceipt frame;
+            wroteTableStyle_ = writer_->getVersion() != DRW::AC1021
+                && registeredTableStyle_ && writer_->writeTableStyle(&tableStyle)
+                && writer_->getLastDwgObjectFrame(frame)
+                && frame.objectHandle == 0xCF00u && frame.occurrences.size() >= 3u
+                && frame.occurrences[2].token.code == DRW::DwgHardOwnership
+                && frame.occurrences[2].token.reference == 0u;
             DRW_TableStyle invalidTableStyle = tableStyle;
             invalidTableStyle.handle = 0xCF01u;
           if (r24TableStyle)

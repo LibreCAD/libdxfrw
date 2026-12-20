@@ -484,7 +484,9 @@ bool dwgWriter15::emitTableStyleObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!style.encodeDwg(m_version, &body, sb, hb))
+    // ODA §§20.1, 20.4.101: a present extension dictionary slot is a
+    // hard owner even when null, ahead of the row or cell handles.
+    if (!drw_detail::encodeTableStyle(style, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();

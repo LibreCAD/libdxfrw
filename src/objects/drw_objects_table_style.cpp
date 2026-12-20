@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 #include "drw_object_parse_failure.h"
 
 using drw_detail::countFitsObjectBody;
@@ -1189,59 +1190,45 @@ bool DRW_TableStyle::validateDwgPayload(DRW::Version version) const {
 bool DRW_TableStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                dwgBufferW *strBuf,
                                dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !validateDwgPayload(version))
+    return drw_detail::encodeTableStyle(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeTableStyle(const DRW_TableStyle& table, DRW::Version version,
+                                  dwgBufferW* buf, dwgBufferW* strBuf,
+                                  dwgBufferW* handleBuf, bool typedNullXdict) {
+    if (!buf || !table.validateDwgPayload(version))
         return false;
-
-    dwgBufferW *stringBuffer = isR24TableStyleVersion(version)
-        ? (strBuf != nullptr ? strBuf : buf)
-        : (version > DRW::AC1018 && strBuf != nullptr ? strBuf : buf);
-    dwgBufferW *handleBuffer = isR24TableStyleVersion(version)
-        ? (handleBuf != nullptr ? handleBuf : buf)
-        : (version > DRW::AC1014 && handleBuf != nullptr ? handleBuf : buf);
-
     try {
-        // Preserve intentional stream aliases while keeping allocation
-        // failures from publishing a partial TABLESTYLE body or handle list.
-        dwgBufferW bodyStage = *buf;
-        DwgBufferStage stringStageStorage;
-        dwgBufferW *stringStage = &bodyStage;
-        if (stringBuffer != buf) {
-            stringStageStorage.emplace(*stringBuffer);
-            stringStage = &*stringStageStorage;
-        }
-        DwgBufferStage handleStageStorage;
-        dwgBufferW *handleStage = &bodyStage;
-        if (handleBuffer == buf) {
-            handleStage = &bodyStage;
-        } else if (handleBuffer == stringBuffer) {
-            handleStage = stringStage;
-        } else {
-            handleStageStorage.emplace(*handleBuffer);
-            handleStage = &*handleStageStorage;
-        }
-
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        auto& bodyStage = *streams.body();
+        auto* stringStage = streams.strings();
+        auto* handleStage = streams.handles();
+        const auto writeCommonHandles = [&] {
+            putCommonObjectHandlePrefix(
+                handleStage, table.parentHandle,
+                static_cast<std::int32_t>(table.reactorHandles.size()),
+                table.extensionDictionaryFlag(), &table.reactorHandles,
+                table.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+        };
         if (isR24TableStyleVersion(version)) {
-            bodyStage.putRawChar8(m_r24ClassVersion);
-            stringStage->putVariableText(version, m_name);
-            bodyStage.putBitLong(m_r24UnknownValue1);
-            bodyStage.putBitLong(m_r24UnknownValue2);
+            bodyStage.putRawChar8(table.m_r24ClassVersion);
+            stringStage->putVariableText(version, table.m_name);
+            bodyStage.putBitLong(table.m_r24UnknownValue1);
+            bodyStage.putBitLong(table.m_r24UnknownValue2);
             putCellStyleMapCellStyle(version, bodyStage, *stringStage,
-                                     m_tableCellStyle);
-            bodyStage.putBitLong(static_cast<std::int32_t>(m_cellStyles.size()));
-            for (const DRW_TableStyleCellStyle& style : m_cellStyles) {
+                                     table.m_tableCellStyle);
+            bodyStage.putBitLong(static_cast<std::int32_t>(table.m_cellStyles.size()));
+            for (const DRW_TableStyleCellStyle& style : table.m_cellStyles) {
                 bodyStage.putBitLong(style.m_id);
                 putCellStyleMapCellStyle(version, bodyStage, *stringStage,
                                          style);
             }
-            putCommonObjectHandlePrefix(
-                handleStage, static_cast<std::uint32_t>(parentHandle),
-                static_cast<std::int32_t>(reactorHandles.size()),
-                extensionDictionaryFlag(), &reactorHandles, xDictHandle);
+            writeCommonHandles();
             dwgHandle tableCellOwner = makeRefW(
-                m_unknownHandle, DRW::DwgHardOwnership);
+                table.m_unknownHandle, DRW::DwgHardOwnership);
             // ODA 20.4.101.2 assigns this slot the hard-owner role even
             // when its reference is null; makeRefW otherwise uses code zero.
-            if (m_unknownHandle == 0u)
+            if (table.m_unknownHandle == 0u)
                 tableCellOwner.code = DRW::DwgHardOwnership;
             handleStage->putHandle(tableCellOwner);
             const auto writeCellStyleHandles = [handleStage](
@@ -1257,19 +1244,19 @@ bool DRW_TableStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                             border.m_lineTypeHandle, DRW::DwgHardPointer));
                 }
             };
-            writeCellStyleHandles(m_tableCellStyle);
-            for (const DRW_TableStyleCellStyle& style : m_cellStyles)
+            writeCellStyleHandles(table.m_tableCellStyle);
+            for (const DRW_TableStyleCellStyle& style : table.m_cellStyles)
                 writeCellStyleHandles(style);
         } else {
-            stringStage->putVariableText(version, m_name);
-            bodyStage.putBitShort(static_cast<std::uint16_t>(m_flowDirection));
-            bodyStage.putBitShort(static_cast<std::uint16_t>(m_flags));
-            bodyStage.putBitDouble(m_horizontalCellMargin);
-            bodyStage.putBitDouble(m_verticalCellMargin);
-            bodyStage.putBit(m_titleSuppressed ? 1 : 0);
-            bodyStage.putBit(m_headerSuppressed ? 1 : 0);
+            stringStage->putVariableText(version, table.m_name);
+            bodyStage.putBitShort(static_cast<std::uint16_t>(table.m_flowDirection));
+            bodyStage.putBitShort(static_cast<std::uint16_t>(table.m_flags));
+            bodyStage.putBitDouble(table.m_horizontalCellMargin);
+            bodyStage.putBitDouble(table.m_verticalCellMargin);
+            bodyStage.putBit(table.m_titleSuppressed ? 1 : 0);
+            bodyStage.putBit(table.m_headerSuppressed ? 1 : 0);
 
-            for (const DRW_TableStyleRowStyle& row : m_rowStyles) {
+            for (const DRW_TableStyleRowStyle& row : table.m_rowStyles) {
                 bodyStage.putBitDouble(row.m_textHeight);
                 bodyStage.putBitShort(
                     static_cast<std::uint16_t>(row.m_textAlignment));
@@ -1296,11 +1283,8 @@ bool DRW_TableStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
             // AC1015/AC1018 keep this handle stream physically adjacent to
             // the body; AC1021 uses the shared R2007+ scratch stream.
-            putCommonObjectHandlePrefix(
-                handleStage, static_cast<std::uint32_t>(parentHandle),
-                static_cast<std::int32_t>(reactorHandles.size()),
-                extensionDictionaryFlag(), &reactorHandles, xDictHandle);
-            for (const DRW_TableStyleRowStyle& row : m_rowStyles)
+            writeCommonHandles();
+            for (const DRW_TableStyleRowStyle& row : table.m_rowStyles)
                 handleStage->putHandle(makeRefW(
                     row.m_textStyleHandle, DRW::DwgHardPointer));
         }
@@ -1308,11 +1292,7 @@ bool DRW_TableStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (!bodyStage.isGood() || !stringStage->isGood()
             || !handleStage->isGood())
             return false;
-        buf->swap(bodyStage);
-        if (stringBuffer != buf)
-            stringBuffer->swap(*stringStageStorage);
-        if (handleBuffer != buf && handleBuffer != stringBuffer)
-            handleBuffer->swap(*handleStageStorage);
+        streams.commit();
         return true;
     } catch (const std::bad_alloc&) {
         return false;

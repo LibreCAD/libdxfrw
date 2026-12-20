@@ -369,6 +369,9 @@ bool encodeLightList(const DRW_LightList& list, DRW::Version version,
 bool encodeMaterial(const DRW_Material& material, DRW::Version version,
                     dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                     bool legacyFrame);
+bool encodeTableStyle(const DRW_TableStyle& table, DRW::Version version,
+                      dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                      bool typedNullXdict);
 bool encodeRenderSettings(const DRW_RenderSettings& settings, DRW::Version version,
                           dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                           bool typedNullXdict);
