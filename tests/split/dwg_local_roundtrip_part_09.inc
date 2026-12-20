@@ -2121,7 +2121,9 @@ bool historicalRenderFlag(const DRW_RenderSettings& source) {
         || !body.patchRawBytesAtBit(revision, &oldRevision, 1)
         || !finishObliqueLiteral(version, body, strings, handles, 0, frame))
         return false;
-    dwgBuffer input(frame.bytes.data(), frame.bytes.size());
+    DRW_TextCodec codec;
+    codec.setVersion(version, false);
+    dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
     return probe.parseDwg(version, &input, frame.handleBits) && probe.m_classVersion == 1
         && probe.m_hasPredefinedPresent && probe.m_hasPredefined
         && probe.m_name == source.m_name && probe.parentHandle == source.parentHandle
