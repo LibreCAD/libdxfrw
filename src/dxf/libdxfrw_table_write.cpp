@@ -362,9 +362,7 @@ bool dxfRW::writeLineType(DRW_LType *ent){
     if (!ent->extData.empty())
         result = writeExtData(ent->extData) && result;
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (!preflightDxfWrite() || !recordDxfTableRow() || !record.commit()) {
         m_writeError = true;
         return false;
@@ -582,9 +580,7 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
         write(writeExtData(ent->extData));
     }
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (!preflightDxfWrite() || !recordDxfTableRow()
         || (version > DRW::AC1009 && ent->handle != 0u && ent->handle != DRW::NoHandle
             && !bindDxfWriteSourceTableHandle(ent->handle, allocatedHandle, isLayerZero))
@@ -709,9 +705,7 @@ bool dxfRW::writeTextstyle(DRW_Textstyle *ent){
         }) && result;
     }
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (!preflightDxfWrite() || !recordDxfTableRow()
         || (version > DRW::AC1009 && ent->handle != 0u && ent->handle != DRW::NoHandle
             && !bindDxfWriteSourceTableHandle(ent->handle, allocatedHandle))
@@ -723,116 +717,88 @@ bool dxfRW::writeTextstyle(DRW_Textstyle *ent){
     return true;
 }
 
-bool dxfRW::writeVport(DRW_Vport *ent){
-    const DRW_Vport defaultVport;
-    const bool hasShadePlotFields = ent != nullptr
-        && (ent->hasDxfShadePlotMode || ent->shadePlotMode != 0
-            || ent->hasDxfShadePlotHandle || ent->shadePlotHandle != 0);
-    const bool hasUcsReferences = ent != nullptr
-        && (ent->namedUcsHandle != 0 || ent->baseUcsHandle != 0);
-    const bool hasPreR2000Fields = ent != nullptr
-        && (ent->renderMode != defaultVport.renderMode
-            || ent->ucsPerVP != defaultVport.ucsPerVP
-            || ent->ucsOrigin.x != defaultVport.ucsOrigin.x
-            || ent->ucsOrigin.y != defaultVport.ucsOrigin.y
-            || ent->ucsOrigin.z != defaultVport.ucsOrigin.z
-            || ent->ucsXAxis.x != defaultVport.ucsXAxis.x
-            || ent->ucsXAxis.y != defaultVport.ucsXAxis.y
-            || ent->ucsXAxis.z != defaultVport.ucsXAxis.z
-            || ent->ucsYAxis.x != defaultVport.ucsYAxis.x
-            || ent->ucsYAxis.y != defaultVport.ucsYAxis.y
-            || ent->ucsYAxis.z != defaultVport.ucsYAxis.z
-            || ent->ucsElevation != defaultVport.ucsElevation
-            || ent->ucsOrthoType != defaultVport.ucsOrthoType);
-    const bool hasPreR2007Fields = ent != nullptr
-        && (ent->gridBehavior != defaultVport.gridBehavior
-            || ent->gridMajorLines != defaultVport.gridMajorLines
-            || ent->useDefaultLighting != defaultVport.useDefaultLighting
-            || ent->defaultLightingType != defaultVport.defaultLightingType
-            || ent->brightness != defaultVport.brightness
-            || ent->contrast != defaultVport.contrast);
-    const bool hasPreR2007References = ent != nullptr
-        && (ent->backgroundHandle != 0 || ent->visualStyleHandle != 0
-            || ent->shadePlotHandle != 0 || ent->m_sunHandle != 0);
-    const bool entryValid = preflightTableEntry(ent);
-    const bool payloadValid = ent != nullptr && ent->validateDxf(version);
-    const bool shadeVersionValid = !hasShadePlotFields
-        || version >= DRW::AC1021;
-    const bool ucsVersionValid = !hasUcsReferences
-        || version > DRW::AC1014;
-    const bool r2000VersionValid = !hasPreR2000Fields
-        || version > DRW::AC1014;
-    const bool r2007VersionValid = !hasPreR2007Fields
-        || version >= DRW::AC1021;
-    const bool r2007ReferenceVersionValid = !hasPreR2007References
-        || version >= DRW::AC1021;
-    const bool orthoValid = ent != nullptr && ent->ucsOrthoType >= 0
-        && ent->ucsOrthoType <= 6
-        && (ent->baseUcsHandle == 0 || ent->ucsOrthoType != 0);
-    const bool shadeTargetValid = ent != nullptr
-        && ent->shadePlotMode <= 3;
-    const bool backgroundTargetValid = ent != nullptr
-        && (ent->backgroundHandle == 0
-            || std::find(m_resolvedBackgroundHandles.begin(),
-                         m_resolvedBackgroundHandles.end(),
-                         ent->backgroundHandle)
-                != m_resolvedBackgroundHandles.end());
-    const bool sunTargetValid = ent != nullptr
-        && (ent->m_sunHandle == 0
-            || (version >= DRW::AC1021
-                && std::find(m_resolvedSunHandles.begin(),
-                             m_resolvedSunHandles.end(), ent->m_sunHandle)
-                    != m_resolvedSunHandles.end()));
-    if (!entryValid || !payloadValid || !shadeVersionValid
-        || !ucsVersionValid || !r2000VersionValid || !r2007VersionValid
-        || !r2007ReferenceVersionValid || !orthoValid || !shadeTargetValid
-        || !backgroundTargetValid || !sunTargetValid) {
-        m_writeError = true;
+namespace {
+bool vportFieldsFit(const DRW_Vport& row, const DRW_Vport& defaults, DRW::Version version) {
+    const auto differs = [](const DRW_Coord& a, const DRW_Coord& b) {
+        return a.x != b.x || a.y != b.y || a.z != b.z;
+    };
+    if (row.ucsOrthoType < 0 || row.ucsOrthoType > 6
+        || (row.baseUcsHandle && !row.ucsOrthoType) || row.shadePlotMode > 3)
         return false;
+    if (version <= DRW::AC1014
+        && (row.namedUcsHandle || row.baseUcsHandle || row.renderMode != defaults.renderMode
+            || row.ucsPerVP != defaults.ucsPerVP || differs(row.ucsOrigin, defaults.ucsOrigin)
+            || differs(row.ucsXAxis, defaults.ucsXAxis) || differs(row.ucsYAxis, defaults.ucsYAxis)
+            || row.ucsElevation != defaults.ucsElevation || row.ucsOrthoType != defaults.ucsOrthoType))
+        return false;
+    return version >= DRW::AC1021
+        || (!row.hasDxfShadePlotMode && !row.shadePlotMode
+            && !row.hasDxfShadePlotHandle && !row.shadePlotHandle
+            && !row.backgroundHandle && !row.visualStyleHandle && !row.m_sunHandle
+            && row.gridBehavior == defaults.gridBehavior && row.gridMajorLines == defaults.gridMajorLines
+            && row.useDefaultLighting == defaults.useDefaultLighting
+            && row.defaultLightingType == defaults.defaultLightingType
+            && row.brightness == defaults.brightness && row.contrast == defaults.contrast);
+}
+
+bool knownViewTarget(const std::vector<std::uint32_t>& targets, std::uint32_t handle) {
+    return !handle || std::find(targets.begin(), targets.end(), handle) != targets.end();
+}
+
+void writeViewTableName(dxfWriter& writer, DRW::Version version, const std::string& name,
+                        const char* owner, const char* subclass) {
+    if (version <= DRW::AC1009) {
+        writer.writeUtf8Caps(2, name);
+        return;
     }
-    const auto emittedReference = [this](std::uint32_t source) {
-        if (source == 0u)
-            return 0u;
-        return m_referenceResolver ? resolveReference(source)
-                                   : remapObjectHandle(source);
+    if (version > DRW::AC1012)
+        writer.writeString(330, owner);
+    writer.writeString(100, "AcDbSymbolTableRecord");
+    writer.writeString(100, subclass);
+    writer.writeUtf8String(2, name);
+}
+
+void writeViewPoint(dxfWriter& writer, int code, const DRW_Coord& point) {
+    writer.writeDouble(code, point.x);
+    writer.writeDouble(code + 10, point.y);
+    writer.writeDouble(code + 20, point.z);
+}
+
+template<class View>
+void writeViewUcs(dxfWriter& writer, const View& row) {
+    writeViewPoint(writer, 110, row.ucsOrigin);
+    writeViewPoint(writer, 111, row.ucsXAxis);
+    writeViewPoint(writer, 112, row.ucsYAxis);
+    writer.writeInt16(79, row.ucsOrthoType);
+    writer.writeDouble(146, row.ucsElevation);
+}
+} // namespace
+
+bool dxfRW::writeVport(DRW_Vport *ent){
+    const DRW_Vport defaults;
+    if (!preflightTableEntry(ent) || !ent->validateDxf(version)
+        || !vportFieldsFit(*ent, defaults, version)
+        || !knownViewTarget(m_resolvedBackgroundHandles, ent->backgroundHandle)
+        || !knownViewTarget(m_resolvedSunHandles, ent->m_sunHandle))
+        return failDxfWrite();
+
+    // Resolve every present reference in wire preparation order before
+    // admitting the row. An explicitly present null shade handle is legal.
+    bool valid = true;
+    const auto map = [&](std::uint32_t source) -> std::uint32_t {
+        if (!source) return 0u;
+        const auto target = m_referenceResolver ? resolveReference(source) : remapObjectHandle(source);
+        if (source == DRW::NoHandle || !target || target == DRW::NoHandle)
+            valid = false;
+        return target;
     };
-    const std::uint32_t emittedNamedUcsHandle =
-        version > DRW::AC1014 && ent->namedUcsHandle != 0u
-            ? emittedReference(ent->namedUcsHandle) : 0u;
-    const std::uint32_t emittedBaseUcsHandle =
-        version > DRW::AC1014 && ent->baseUcsHandle != 0u
-            ? emittedReference(ent->baseUcsHandle) : 0u;
-    const std::uint32_t emittedBackgroundHandle =
-        version > DRW::AC1018 && ent->backgroundHandle != 0u
-            ? emittedReference(ent->backgroundHandle) : 0u;
-    const std::uint32_t emittedVisualStyleHandle =
-        version > DRW::AC1018 && ent->visualStyleHandle != 0u
-            ? emittedReference(ent->visualStyleHandle) : 0u;
-    const std::uint32_t emittedShadePlotHandle =
-        version > DRW::AC1018 && ent->shadePlotHandle != 0u
-            ? emittedReference(ent->shadePlotHandle) : 0u;
-    const std::uint32_t emittedSunHandle =
-        version > DRW::AC1018 && ent->m_sunHandle != 0u
-            ? emittedReference(ent->m_sunHandle) : 0u;
-    const auto isResolvedOptional = [](std::uint32_t source,
-                                       std::uint32_t emitted) {
-        return source == 0u
-            || (source != DRW::NoHandle && emitted != 0u
-                && emitted != DRW::NoHandle);
-    };
-    if ((version > DRW::AC1014
-         && (!isResolvedOptional(ent->namedUcsHandle,
-                                 emittedNamedUcsHandle)
-             || !isResolvedOptional(ent->baseUcsHandle,
-                                    emittedBaseUcsHandle)))
-        || (version > DRW::AC1018
-            && (!isResolvedOptional(ent->backgroundHandle,
-                                    emittedBackgroundHandle)
-                || !isResolvedOptional(ent->visualStyleHandle,
-                                       emittedVisualStyleHandle)
-                || !isResolvedOptional(ent->shadePlotHandle,
-                                       emittedShadePlotHandle)
-                || !isResolvedOptional(ent->m_sunHandle, emittedSunHandle))))
+    const auto emittedNamedUcsHandle = map(ent->namedUcsHandle);
+    const auto emittedBaseUcsHandle = map(ent->baseUcsHandle);
+    const auto emittedBackgroundHandle = map(ent->backgroundHandle);
+    const auto emittedVisualStyleHandle = map(ent->visualStyleHandle);
+    const auto emittedShadePlotHandle = map(ent->shadePlotHandle);
+    const auto emittedSunHandle = map(ent->m_sunHandle);
+    if (!valid)
         return failDxfWrite();
     RecordStateScope state(*this, ent);
     DxfWriterRecordScope record(*writer);
@@ -847,21 +813,13 @@ bool dxfRW::writeVport(DRW_Vport *ent){
     }
     std::uint32_t allocatedHandle = 0;
     if (version > DRW::AC1009) {
-        if (ent->m_sunHandle != 0) {
-            if (ent->handle == 0 || ent->handle == DRW::NoHandle) {
-                m_writeError = true;
-                return false;
-            }
+        // Register every VPORT identity for later LAYOUT references.
+        // An owned SUN requires an explicit source handle.
+        if (ent->handle && ent->handle != DRW::NoHandle) {
             allocatedHandle = preallocateTableRecordHandle(ent->handle);
-            if (allocatedHandle == 0)
-                return false;
-        } else if (ent->handle != 0 && ent->handle != DRW::NoHandle) {
-            // LAYOUT group 331 and other retained references may target a
-            // VPORT table row. Register its emitted handle even when the row
-            // has no SUN owner edge, so later object references are remapped.
-            allocatedHandle = preallocateTableRecordHandle(ent->handle);
-            if (allocatedHandle == 0)
-                return false;
+            if (!allocatedHandle) return false;
+        } else if (ent->m_sunHandle) {
+            return failDxfWrite();
         } else if (!allocateDxfHandle(allocatedHandle)) {
             return false;
         }
@@ -872,14 +830,7 @@ bool dxfRW::writeVport(DRW_Vport *ent){
     }
     if (!writeTableEntryAppData(*ent))
         return false;
-    if (version > DRW::AC1009) {
-        if (version > DRW::AC1012)
-            writer->writeString(330, "8");
-        writer->writeString(100, "AcDbSymbolTableRecord");
-        writer->writeString(100, "AcDbViewportTableRecord");
-        writer->writeUtf8String(2, emittedName);
-    } else
-        writer->writeUtf8Caps(2, emittedName);
+    writeViewTableName(*writer, version, emittedName, "8", "AcDbViewportTableRecord");
     writer->writeInt16(70, ent->flags);
     writer->writeDouble(10, ent->lowerLeft.x);
     writer->writeDouble(20, ent->lowerLeft.y);
@@ -893,12 +844,8 @@ bool dxfRW::writeVport(DRW_Vport *ent){
     writer->writeDouble(24, ent->snapSpacing.y);
     writer->writeDouble(15, ent->gridSpacing.x);
     writer->writeDouble(25, ent->gridSpacing.y);
-    writer->writeDouble(16, ent->viewDir.x);
-    writer->writeDouble(26, ent->viewDir.y);
-    writer->writeDouble(36, ent->viewDir.z);
-    writer->writeDouble(17, ent->viewTarget.x);
-    writer->writeDouble(27, ent->viewTarget.y);
-    writer->writeDouble(37, ent->viewTarget.z);
+    writeViewPoint(*writer, 16, ent->viewDir);
+    writeViewPoint(*writer, 17, ent->viewTarget);
     writer->writeDouble(40, ent->height);
     writer->writeDouble(41, ent->ratio);
     writer->writeDouble(42, ent->lensHeight);
@@ -917,17 +864,7 @@ bool dxfRW::writeVport(DRW_Vport *ent){
     if (version > DRW::AC1014) {
         writer->writeInt16(281, static_cast<int>(ent->renderMode));
         writer->writeInt16(65, ent->ucsPerVP ? 1 : 0);
-        writer->writeDouble(110, ent->ucsOrigin.x);
-        writer->writeDouble(120, ent->ucsOrigin.y);
-        writer->writeDouble(130, ent->ucsOrigin.z);
-        writer->writeDouble(111, ent->ucsXAxis.x);
-        writer->writeDouble(121, ent->ucsXAxis.y);
-        writer->writeDouble(131, ent->ucsXAxis.z);
-        writer->writeDouble(112, ent->ucsYAxis.x);
-        writer->writeDouble(122, ent->ucsYAxis.y);
-        writer->writeDouble(132, ent->ucsYAxis.z);
-        writer->writeInt16(79, ent->ucsOrthoType);
-        writer->writeDouble(146, ent->ucsElevation);
+        writeViewUcs(*writer, *ent);
         if (ent->namedUcsHandle != 0)
             writer->writeString(345, toHexStr(emittedNamedUcsHandle));
         if (ent->baseUcsHandle != 0)
@@ -954,15 +891,13 @@ bool dxfRW::writeVport(DRW_Vport *ent){
                 writer->writeString(348, toHexStr(emittedVisualStyleHandle));
             if (ent->m_sunHandle != 0)
                 writer->writeString(361, toHexStr(emittedSunHandle));
-    }
+        }
     }
     bool result = !writer->hasWriteError();
     if (!ent->extData.empty())
         result = writeExtData(ent->extData) && result;
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (!preflightDxfWrite() || !recordDxfTableRow()
         || (version > DRW::AC1009 && ent->handle != 0u && ent->handle != DRW::NoHandle
             && !bindDxfWriteSourceTableHandle(ent->handle, allocatedHandle))
@@ -1607,14 +1542,6 @@ bool dxfRW::writeDimstyle(DRW_Dimstyle *ent) {
 }
 
 bool dxfRW::writeView(DRW_View *ent){
-    const auto emittedReference = [this](std::uint32_t source) {
-        if (source == 0u)
-            return 0u;
-        return m_referenceResolver ? resolveReference(source)
-                                   : remapObjectHandle(source);
-    };
-    const bool hasUcsReferences = ent != nullptr
-        && (ent->namedUCS_ID != 0 || ent->baseUCS_ID != 0);
     const bool hasLiveSectionReference = ent != nullptr
         && ent->m_liveSectionHandle != 0u;
     if (!preflightTableEntry(ent)
@@ -1622,82 +1549,37 @@ bool dxfRW::writeView(DRW_View *ent){
         // VIEW group 79 is part of the UCS payload only when group 72 is set.
         // Do not reject ordinary no-UCS records because the model's legacy
         // default orthographic type is nonzero; the field is not serialized.
-        || (!ent->hasUCS && hasUcsReferences)
+        || (!ent->hasUCS && (ent->namedUCS_ID || ent->baseUCS_ID))
         || (version <= DRW::AC1014
             && (ent->hasUCS || ent->renderMode != 0u))
         || (ent->hasUCS
             && (ent->ucsOrthoType < 0 || ent->ucsOrthoType > 6))
         || (ent->baseUCS_ID != 0 && ent->ucsOrthoType == 0)
-        || (ent->m_backgroundHandle != 0
-            && std::find(m_resolvedBackgroundHandles.begin(),
-                         m_resolvedBackgroundHandles.end(),
-                         ent->m_backgroundHandle)
-                == m_resolvedBackgroundHandles.end())
-        || (ent->m_sunHandle != 0
-            && (version < DRW::AC1021
-                || std::find(m_resolvedSunHandles.begin(),
-                             m_resolvedSunHandles.end(), ent->m_sunHandle)
-                    == m_resolvedSunHandles.end()))
-        || (hasLiveSectionReference
-            && (version < DRW::AC1021
-                || std::find(m_resolvedLiveSectionHandles.begin(),
-                             m_resolvedLiveSectionHandles.end(),
-                             ent->m_liveSectionHandle)
-                    == m_resolvedLiveSectionHandles.end()))) {
-        m_writeError = true;
-        return false;
-    }
-    // R2007 added camera plottability, viewport lighting, and the background
-    // and visual-style references. Do not silently discard populated state
-    // when targeting an earlier VIEW table schema.
-    if (version <= DRW::AC1018
-        && (ent->cameraPlottable || !ent->m_useDefaultLights
-            || ent->m_defaultLightingType != 1u
-            || ent->m_brightness != 0.0 || ent->m_contrast != 0.0
-            || ent->m_backgroundHandle != 0u
-            || ent->m_visualStyleHandle != 0u)) {
-        m_writeError = true;
-        return false;
-    }
-    const std::uint32_t emittedBackgroundHandle =
-        version > DRW::AC1018 && ent->m_backgroundHandle != 0u
-            ? emittedReference(ent->m_backgroundHandle) : 0u;
-    const std::uint32_t emittedVisualStyleHandle =
-        version > DRW::AC1018 && ent->m_visualStyleHandle != 0u
-            ? emittedReference(ent->m_visualStyleHandle) : 0u;
-    const std::uint32_t emittedBaseUcsHandle =
-        version > DRW::AC1009 && ent->hasUCS && ent->baseUCS_ID != 0u
-            ? emittedReference(ent->baseUCS_ID) : 0u;
-    const std::uint32_t emittedNamedUcsHandle =
-        version > DRW::AC1009 && ent->hasUCS && ent->namedUCS_ID != 0u
-            ? emittedReference(ent->namedUCS_ID) : 0u;
-    const std::uint32_t emittedLiveSectionHandle =
-        hasLiveSectionReference
-            ? emittedReference(ent->m_liveSectionHandle) : 0u;
-    const std::uint32_t emittedSunHandle =
-        version > DRW::AC1018 && ent->m_sunHandle != 0u
-            ? emittedReference(ent->m_sunHandle) : 0u;
-    if ((ent->m_backgroundHandle != 0u
-         && version > DRW::AC1018
-         && (emittedBackgroundHandle == 0u
-             || emittedBackgroundHandle == DRW::NoHandle))
-        || (ent->m_visualStyleHandle != 0u
-            && version > DRW::AC1018
-            && (emittedVisualStyleHandle == 0u
-                || emittedVisualStyleHandle == DRW::NoHandle))
-        || (ent->baseUCS_ID != 0u && ent->hasUCS
-            && version > DRW::AC1009
-            && (emittedBaseUcsHandle == 0u
-                || emittedBaseUcsHandle == DRW::NoHandle))
-        || (ent->namedUCS_ID != 0u && ent->hasUCS
-            && version > DRW::AC1009
-            && (emittedNamedUcsHandle == 0u
-                || emittedNamedUcsHandle == DRW::NoHandle))
-        || (hasLiveSectionReference
-            && (emittedLiveSectionHandle == 0u
-                || emittedLiveSectionHandle == DRW::NoHandle))
-        || (ent->m_sunHandle != 0u
-            && (emittedSunHandle == 0u || emittedSunHandle == DRW::NoHandle)))
+        || !knownViewTarget(m_resolvedBackgroundHandles, ent->m_backgroundHandle)
+        || !knownViewTarget(m_resolvedSunHandles, ent->m_sunHandle)
+        || !knownViewTarget(m_resolvedLiveSectionHandles, ent->m_liveSectionHandle)
+        || (version < DRW::AC1021 && (ent->m_sunHandle || hasLiveSectionReference))
+        || (version <= DRW::AC1018
+            && (ent->cameraPlottable || !ent->m_useDefaultLights
+                || ent->m_defaultLightingType != 1u
+                || ent->m_brightness != 0.0 || ent->m_contrast != 0.0
+                || ent->m_backgroundHandle || ent->m_visualStyleHandle)))
+        return failDxfWrite();
+
+    bool valid = true;
+    const auto map = [&](std::uint32_t source) -> std::uint32_t {
+        if (!source) return 0u;
+        const auto target = m_referenceResolver ? resolveReference(source) : remapObjectHandle(source);
+        if (!target || target == DRW::NoHandle) valid = false;
+        return target;
+    };
+    const auto emittedBackgroundHandle = map(ent->m_backgroundHandle);
+    const auto emittedVisualStyleHandle = map(ent->m_visualStyleHandle);
+    const auto emittedBaseUcsHandle = map(ent->baseUCS_ID);
+    const auto emittedNamedUcsHandle = map(ent->namedUCS_ID);
+    const auto emittedLiveSectionHandle = map(ent->m_liveSectionHandle);
+    const auto emittedSunHandle = map(ent->m_sunHandle);
+    if (!valid)
         return failDxfWrite();
     RecordStateScope state(*this, ent);
     DxfWriterRecordScope record(*writer);
@@ -1728,25 +1610,14 @@ bool dxfRW::writeView(DRW_View *ent){
     }
     if (!writeTableEntryAppData(*ent))
         return false;
-    if (version > DRW::AC1009) {
-        if (version > DRW::AC1012)
-            writer->writeString(330, "6");
-        writer->writeString(100, "AcDbSymbolTableRecord");
-        writer->writeString(100, "AcDbViewTableRecord");
-        writer->writeUtf8String(2, ent->name);
-    } else
-        writer->writeUtf8Caps(2, ent->name);
+    writeViewTableName(*writer, version, ent->name, "6", "AcDbViewTableRecord");
     writer->writeInt16(70, ent->flags);
     writer->writeDouble(40, ent->size.y);
     writer->writeDouble(10, ent->center.x);
     writer->writeDouble(20, ent->center.y);
     writer->writeDouble(41, ent->size.x);
-    writer->writeDouble(11, ent->viewDirectionFromTarget.x);
-    writer->writeDouble(21, ent->viewDirectionFromTarget.y);
-    writer->writeDouble(31, ent->viewDirectionFromTarget.z);
-    writer->writeDouble(12, ent->targetPoint.x);
-    writer->writeDouble(22, ent->targetPoint.y);
-    writer->writeDouble(32, ent->targetPoint.z);
+    writeViewPoint(*writer, 11, ent->viewDirectionFromTarget);
+    writeViewPoint(*writer, 12, ent->targetPoint);
     writer->writeDouble(42, ent->lensLen);
     writer->writeDouble(43, ent->frontClippingPlaneOffset);
     writer->writeDouble(44, ent->backClippingPlaneOffset);
@@ -1758,17 +1629,7 @@ bool dxfRW::writeView(DRW_View *ent){
         // flags are 16-bit integers, including in binary DXF.
         writer->writeInt16(72, ent->hasUCS ? 1 : 0);
         if (ent->hasUCS) {
-            writer->writeDouble(110, ent->ucsOrigin.x);
-            writer->writeDouble(120, ent->ucsOrigin.y);
-            writer->writeDouble(130, ent->ucsOrigin.z);
-            writer->writeDouble(111, ent->ucsXAxis.x);
-            writer->writeDouble(121, ent->ucsXAxis.y);
-            writer->writeDouble(131, ent->ucsXAxis.z);
-            writer->writeDouble(112, ent->ucsYAxis.x);
-            writer->writeDouble(122, ent->ucsYAxis.y);
-            writer->writeDouble(132, ent->ucsYAxis.z);
-            writer->writeInt16(79, ent->ucsOrthoType);
-            writer->writeDouble(146, ent->ucsElevation);
+            writeViewUcs(*writer, *ent);
         }
         if (version > DRW::AC1018)
             writer->writeInt16(73, ent->cameraPlottable ? 1 : 0);
@@ -1797,9 +1658,7 @@ bool dxfRW::writeView(DRW_View *ent){
     if (!ent->extData.empty())
         result = writeExtData(ent->extData) && result;
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (version > DRW::AC1009 && ent->handle != 0u
         && ent->handle != DRW::NoHandle) {
         if (!bindDxfWriteSourceTableHandle(ent->handle, allocatedHandle))
@@ -1912,9 +1771,7 @@ bool dxfRW::writeUCS(DRW_UCS *ent){
     if (!ent->extData.empty())
         result = writeExtData(ent->extData) && result;
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (!preflightDxfWrite() || !recordDxfTableRow() || !record.commit()) {
         m_writeError = true;
         return false;
@@ -1997,9 +1854,7 @@ bool dxfRW::writeAppId(DRW_AppId *ent){
     if (!ent->extData.empty())
         result = writeExtData(ent->extData) && result;
     if (!result || writer->hasWriteError())
-        m_writeError = true;
-    if (!result || writer->hasWriteError())
-        return false;
+        return failDxfWrite();
     if (!preflightDxfWrite() || !recordDxfTableRow()
         || (version > DRW::AC1009 && ent->handle != 0u && ent->handle != DRW::NoHandle
             && !bindDxfWriteSourceTableHandle(ent->handle, allocatedHandle))
