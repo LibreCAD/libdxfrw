@@ -191,53 +191,36 @@ const DxfDimstyleVariableSpec* findDxfDimstyleVariableSpec(int code){
 }
 }
 
+namespace {
+// Fixed rows precede the callback. Only an already declared row can
+// preserve nondefault flags, descriptions and application metadata.
+bool matchesFixedLineType(const DRW_LType& row, const std::string& key,
+                          const std::vector<DRW_LType>& declared) {
+    const auto cached = std::find_if(declared.begin(), declared.end(),
+        [&](const DRW_LType& candidate) { return dxfSymbolNameKey(candidate.name) == key; });
+    const bool custom = !row.desc.empty() && !(key == "CONTINUOUS" && row.desc == "Solid line");
+    if (cached == declared.end())
+        return !row.flags && !custom && row.appData.empty() && row.extData.empty()
+            && row.reactorHandles.empty() && !row.xDictHandle;
+    return (!row.flags || cached->flags == row.flags) && (!custom || cached->desc == row.desc)
+        && cached->handle == row.handle && cached->xDictHandle == row.xDictHandle
+        && cached->reactorHandles == row.reactorHandles && cached->reactorCount() == row.reactorCount()
+        && cached->extensionDictionaryFlag() == row.extensionDictionaryFlag()
+        && sameDxfTableEntryApplicationData(*cached, row) && samePendingDxfTableReferences(*cached, row);
+}
+} // namespace
+
 bool dxfRW::writeLineType(DRW_LType *ent){
     if (!preflightTableEntry(ent))
         return false;
     const std::string strname = dxfSymbolNameKey(ent->name);
-    //do not write linetypes handled by library
     if (strname == "BYLAYER" || strname == "BYBLOCK" || strname == "CONTINUOUS") {
-        // These fixed rows have no pattern. The callback comes after their
-        // emission, so a supplied pattern cannot be preserved on this route.
         if (ent->size != 0 || ent->length != 0.0 || ent->alignment != 'A'
             || !ent->path.empty() || !ent->segments.empty() || !ent->shapeHandles.empty())
             return failDxfWrite();
         RecordStateScope state(*this, ent);
-        const auto cached = std::find_if(
-            m_canonicalLineTypeMetadata.cbegin(),
-            m_canonicalLineTypeMetadata.cend(),
-            [&strname](const DRW_LType& candidate) {
-                return dxfSymbolNameKey(candidate.name) == strname;
-            });
-        // The fixed row was emitted before this callback. Nondefault flags
-        // can be retained only when supplied in the predeclared metadata.
-        if (ent->flags != 0
-            && (cached == m_canonicalLineTypeMetadata.cend()
-                || cached->flags != ent->flags))
+        if (!matchesFixedLineType(*ent, strname, m_canonicalLineTypeMetadata))
             return failDxfWrite();
-        const std::string_view defaultDescription = strname == "CONTINUOUS"
-            ? std::string_view("Solid line") : std::string_view{};
-        if (!ent->desc.empty() && std::string_view(ent->desc) != defaultDescription
-            && (cached == m_canonicalLineTypeMetadata.cend()
-                || cached->desc != ent->desc))
-            return failDxfWrite();
-        const bool hasMetadata = !ent->appData.empty() || !ent->extData.empty()
-            || !ent->reactorHandles.empty() || ent->xDictHandle != 0;
-        if (hasMetadata && cached == m_canonicalLineTypeMetadata.cend()) {
-            m_writeError = true;
-            return false;
-        }
-        if (cached != m_canonicalLineTypeMetadata.cend()
-            && (cached->handle != ent->handle
-                || cached->xDictHandle != ent->xDictHandle
-                || cached->reactorHandles != ent->reactorHandles
-                || cached->reactorCount() != ent->reactorCount()
-                || cached->extensionDictionaryFlag() != ent->extensionDictionaryFlag()
-                || !sameDxfTableEntryApplicationData(*cached, *ent)
-                || !samePendingDxfTableReferences(*cached, *ent))) {
-            m_writeError = true;
-            return false;
-        }
         if (version > DRW::AC1009) {
             const std::uint32_t fixedHandle = strname == "BYBLOCK"
                 ? 0x14u : strname == "BYLAYER" ? 0x15u : 0x16u;
@@ -248,11 +231,8 @@ bool dxfRW::writeLineType(DRW_LType *ent){
         state.commit();
         return true;
     }
-    if (ent->path.size() >
-            static_cast<std::size_t>(std::numeric_limits<std::int16_t>::max())) {
-        m_writeError = true;
-        return false;
-    }
+    if (ent->path.size() > static_cast<std::size_t>(std::numeric_limits<std::int16_t>::max()))
+        return failDxfWrite();
     // update() normalizes path/segments and recomputes size/length, but it is
     // mutating. Work on a copy so a failed write never changes caller state.
     DRW_LType normalized = *ent;
@@ -271,10 +251,8 @@ bool dxfRW::writeLineType(DRW_LType *ent){
     // The Autodesk Release 12 DXF reference describes LTYPE using only
     // groups 49 for dash lengths. Complex text/shape elements (group 74 and
     // their associated fields) are not representable in AC1009.
-    if (version <= DRW::AC1009 && hasComplexSegments) {
-        m_writeError = true;
-        return false;
-    }
+    if (version <= DRW::AC1009 && hasComplexSegments)
+        return failDxfWrite();
     RecordStateScope state(*this, ent);
     DxfWriterRecordScope record(*writer);
     bool result = true;
@@ -320,8 +298,7 @@ bool dxfRW::writeLineType(DRW_LType *ent){
     write(writer->writeInt16(73, normalized.size));
     write(writer->writeDouble(40, normalized.length));
 
-    for (std::size_t i = 0; i < normalized.segments.size(); ++i) {
-        const DRW_LTypeSegment& segment = normalized.segments[i];
+    for (const auto& segment : normalized.segments) {
         write(writer->writeDouble(49, segment.length));
         if (version > DRW::AC1009) {
             write(writer->writeInt16(74, segment.shapeFlags));
@@ -383,6 +360,43 @@ bool dxfRW::recordDxfTableRow() noexcept {
     return true;
 }
 
+namespace {
+// Group 390 distinguishes absence, explicit null and an actual source
+// handle F. A remapped edge must not alias either planned placeholder.
+struct LayerPlotStyle {
+    std::uint32_t planned, callerSource, callerTarget;
+    bool hasResolver;
+
+    template<class Resolve>
+    bool map(const DRW_Layer& row, Resolve resolve, std::uint32_t& target) const {
+        std::uint32_t source = 0u;
+        bool present = false;
+        if (!row.getDxfPlotStyleHandle(source, present))
+            return false;
+        if (!present) {
+            target = planned ? planned : callerTarget ? callerTarget : 0xFu;
+            return true;
+        }
+        if (!source) {
+            target = 0u;
+            return true;
+        }
+        if (callerTarget && source == callerSource) {
+            target = callerTarget;
+            return !hasResolver || resolve(source) == target;
+        }
+        if (!hasResolver && source != 0xFu)
+            return false;
+        target = hasResolver ? resolve(source) : source;
+        if (!target || target == DRW::NoHandle || target == callerTarget)
+            return false;
+        if (source == 0xFu && target == source)
+            return !planned || planned == target;
+        return target != planned;
+    }
+};
+} // namespace
+
 bool dxfRW::writeLayer(DRW_Layer *ent){
     std::uint32_t material = 0u;
     bool hasMaterial = false;
@@ -435,16 +449,9 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
         }
     }
     write(writer->writeString(0, "LAYER"));
-    if (isLayerZero) {
-        wlayer0 = true;
-        if (version > DRW::AC1009) {
-            write(writer->writeString(5, "10"));
-        }
-    } else {
-        if (version > DRW::AC1009) {
-            write(writer->writeString(5, toHexStr(allocatedHandle)));
-        }
-    }
+    if (isLayerZero) wlayer0 = true;
+    if (version > DRW::AC1009)
+        write(writer->writeString(5, isLayerZero ? "10" : toHexStr(allocatedHandle)));
     if (!writeTableEntryAppData(*ent))
         return false;
     if (version > DRW::AC1012) {
@@ -484,18 +491,8 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
         ? UTF8STRING("CONTINUOUS") : ent->lineType;
     if (version > DRW::AC1009) {
         write(writer->writeUtf8String(6, outputLineType));
-        // plot (290), lineweight (370) and plotstyle handle (390) are R2000+
-        // LAYER fields (ezdxf acdb_symbol_table_record: all DXF2000); they did
-        // not exist in R13/R14, so emitting them there is non-conformant.
+        // All three fields begin at R2000. Preserve an explicit plot-on flag.
         if (version > DRW::AC1014) {
-            // Emit the plot flag unconditionally, matching lineweight (370) and
-            // plotstyle (390) below and AutoCAD/ezdxf, which always write every
-            // R2000+ LAYER field. The previous code wrote 290 only when plotF
-            // was false and relied on "absent => true"; that dropped an explicit
-            // "290 1" written by a strict external tool on re-save and was
-            // inconsistent with the sibling fields. Reading is unaffected:
-            // DRW_Layer defaults plotF=true, so legacy files without 290 still
-            // load as plot-on.
             write(writer->writeBool(290, ent->plotF));
             write(writer->writeInt16(370,
                                      DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight)));
@@ -515,63 +512,13 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
                     return failDxfWrite();
                 write(writer->writeString(390, toHexStr(target)));
             } else {
-                std::uint32_t sourcePlotStyle = 0u;
-                bool hasPlotStyle = false;
-                if (!ent->getDxfPlotStyleHandle(sourcePlotStyle,
-                                                hasPlotStyle))
+                const LayerPlotStyle links{m_dxfDefaultPlotPlaceholder, m_dxfCallerPlotPlaceholderSource,
+                                           m_dxfCallerPlotPlaceholderTarget, bool(m_referenceResolver)};
+                const auto resolve = [this](std::uint32_t source) { return resolveReference(source); };
+                std::uint32_t target = 0u;
+                if (!links.map(*ent, resolve, target))
                     return failDxfWrite();
-                if (!hasPlotStyle) {
-                    // Bind the ordinary default to the planned placeholder.
-                    // Caller-provided plot-style graphs keep their old route.
-                    const auto target = m_dxfDefaultPlotPlaceholder != 0u
-                        ? m_dxfDefaultPlotPlaceholder : m_dxfCallerPlotPlaceholderTarget;
-                    write(writer->writeString(390, target != 0u ? toHexStr(target) : "F"));
-                } else if (sourcePlotStyle == 0u) {
-                    write(writer->writeString(390, "0"));
-                } else if (m_dxfCallerPlotPlaceholderTarget != 0u
-                           && sourcePlotStyle == m_dxfCallerPlotPlaceholderSource) {
-                    if (m_referenceResolver
-                        && resolveReference(sourcePlotStyle) != m_dxfCallerPlotPlaceholderTarget)
-                        return failDxfWrite();
-                    write(writer->writeString(390, toHexStr(m_dxfCallerPlotPlaceholderTarget)));
-                } else if (sourcePlotStyle == 0x0Fu) {
-                    // F is a source handle, not a symbolic default. An active
-                    // resolver may still explicitly preserve that identity;
-                    // accept it only when the output's Normal placeholder
-                    // also remains F. A changed target is an ordinary resolved
-                    // graph edge and must not collapse onto either default
-                    // placeholder.
-                    const std::uint32_t target = m_referenceResolver
-                        ? resolveReference(sourcePlotStyle) : sourcePlotStyle;
-                    if (target == 0u || target == DRW::NoHandle)
-                        return failDxfWrite();
-                    if (target == sourcePlotStyle) {
-                        if ((m_dxfDefaultPlotPlaceholder != 0u
-                             && m_dxfDefaultPlotPlaceholder != target)
-                            || m_dxfCallerPlotPlaceholderTarget == target)
-                            return failDxfWrite();
-                    } else if (target == m_dxfDefaultPlotPlaceholder
-                               || (m_dxfCallerPlotPlaceholderTarget != 0u
-                                   && target == m_dxfCallerPlotPlaceholderTarget)) {
-                        return failDxfWrite();
-                    }
-                    write(writer->writeString(390, toHexStr(target)));
-                } else {
-                    // A nondefault group-390 value is a graph edge. Do not
-                    // emit its source handle (or silently replace it with F)
-                    // unless the caller closes that edge in the output graph.
-                    if (!m_referenceResolver)
-                        return failDxfWrite();
-                    const std::uint32_t target =
-                        resolveReference(sourcePlotStyle);
-                    if (target == 0u || target == DRW::NoHandle
-                        || (m_dxfDefaultPlotPlaceholder != 0u
-                            && target == m_dxfDefaultPlotPlaceholder)
-                        || (m_dxfCallerPlotPlaceholderTarget != 0u
-                            && target == m_dxfCallerPlotPlaceholderTarget))
-                        return failDxfWrite();
-                    write(writer->writeString(390, toHexStr(target)));
-                }
+                write(writer->writeString(390, toHexStr(target)));
             }
         }
     } else
