@@ -47,6 +47,32 @@ using drw_detail::vxObjectBodyDataEnd;
 
 namespace {
 
+// VIEW and VPORT share the same R2007 lighting and ambient CMC encoding.
+struct EncodedViewLighting {
+    std::uint8_t method = 0u, flags = 0u;
+    std::uint16_t index = 0u;
+    UTF8STRING colorName, bookName;
+
+    bool prepare(DRW::Version version, const DRW_DwgCmcColorMetadata& metadata,
+                 std::uint32_t color, int rgb, const UTF8STRING& name) {
+        if (version <= DRW::AC1018)
+            return isDefaultAmbientColorProjection(metadata, color, rgb, name);
+        return prepareDwgCmcColor(metadata, color, rgb, name, method, index,
+                                  colorName, bookName, flags);
+    }
+
+    void write(DRW::Version version, dwgBufferW* body, dwgBufferW* strings,
+               bool useDefault, std::uint8_t type, double brightness,
+               double contrast, int rgb) const {
+        body->putBit(useDefault ? 1 : 0);
+        body->putRawChar8(type);
+        body->putBitDouble(brightness);
+        body->putBitDouble(contrast);
+        body->putCmColorWithFlags(version, method, index, rgb, colorName,
+                                  bookName, flags, strings);
+    }
+};
+
 constexpr double kDimstyleDegreesToRadians =
     0.017453292519943295769236907684886;
 
@@ -946,23 +972,10 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         || !std::isfinite(encodeVportAspectRatio(version, height, ratio)))
         return false;
     try {
-    std::uint8_t ambientMethod = 0u;
-    std::uint8_t ambientFlags = 0u;
-    std::uint16_t ambientIndex = 0u;
-    UTF8STRING ambientColorNameEntry;
-    UTF8STRING ambientColorBookName;
-    if (version > DRW::AC1018) {
-        if (!prepareDwgCmcColor(m_ambientColorCmc, ambientColor,
-                                ambientColorRgb, ambientColorName,
-                                ambientMethod, ambientIndex,
-                                ambientColorNameEntry, ambientColorBookName,
-                                ambientFlags))
-            return false;
-    } else if (!isDefaultAmbientColorProjection(
-                   m_ambientColorCmc, ambientColor, ambientColorRgb,
-                   ambientColorName)) {
+    EncodedViewLighting lighting;
+    if (!lighting.prepare(version, m_ambientColorCmc, ambientColor,
+                          ambientColorRgb, ambientColorName))
         return false;
-    }
     drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
     buf = streams.body();
     strBuf = streams.strings();
@@ -993,13 +1006,8 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
     if (version > DRW::AC1014) {
         buf->putRawChar8(static_cast<std::uint8_t>(renderMode));
         if (version > DRW::AC1018) {
-            buf->putBit(useDefaultLighting ? 1 : 0);
-            buf->putRawChar8(defaultLightingType);
-            buf->putBitDouble(brightness);
-            buf->putBitDouble(contrast);
-            buf->putCmColorWithFlags(version, ambientMethod, ambientIndex,
-                                     ambientColorRgb, ambientColorNameEntry,
-                                     ambientColorBookName, ambientFlags, sb);
+            lighting.write(version, buf, sb, useDefaultLighting, defaultLightingType,
+                           brightness, contrast, ambientColorRgb);
         }
     }
     buf->put2RawDouble(lowerLeft);
@@ -1881,23 +1889,10 @@ bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
         || (version > DRW::AC1014 && !hasUCS
             && (baseUCS_ID != 0u || namedUCS_ID != 0u)))
         return false;
-    std::uint8_t ambientMethod = 0u;
-    std::uint8_t ambientFlags = 0u;
-    std::uint16_t ambientIndex = 0u;
-    UTF8STRING ambientColorNameEntry;
-    UTF8STRING ambientColorBookName;
-    if (version > DRW::AC1018) {
-        if (!prepareDwgCmcColor(m_ambientColorCmc, m_ambientColor,
-                                m_ambientColorRgb, m_ambientColorName,
-                                ambientMethod, ambientIndex,
-                                ambientColorNameEntry, ambientColorBookName,
-                                ambientFlags))
-            return false;
-    } else if (!isDefaultAmbientColorProjection(
-                   m_ambientColorCmc, m_ambientColor, m_ambientColorRgb,
-                   m_ambientColorName)) {
+    EncodedViewLighting lighting;
+    if (!lighting.prepare(version, m_ambientColorCmc, m_ambientColor,
+                          m_ambientColorRgb, m_ambientColorName))
         return false;
-    }
     try {
         drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
         buf = streams.body();
@@ -1927,14 +1922,8 @@ bool DRW_View::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (version > DRW::AC1014) {
             buf->putRawChar8(static_cast<std::uint8_t>(renderMode));
             if (version > DRW::AC1018) {
-                buf->putBit(static_cast<std::uint8_t>(
-                    m_useDefaultLights ? 1 : 0));
-                buf->putRawChar8(m_defaultLightingType);
-                buf->putBitDouble(m_brightness);
-                buf->putBitDouble(m_contrast);
-                buf->putCmColorWithFlags(version, ambientMethod, ambientIndex,
-                                         m_ambientColorRgb, ambientColorNameEntry,
-                                         ambientColorBookName, ambientFlags, sb);
+                lighting.write(version, buf, sb, m_useDefaultLights, m_defaultLightingType,
+                               m_brightness, m_contrast, m_ambientColorRgb);
             }
         }
         buf->putBit(static_cast<std::uint8_t>(flags & 1));  // paper-space flag
