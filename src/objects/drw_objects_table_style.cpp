@@ -1319,733 +1319,539 @@ bool DRW_TableStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-bool DRW_CellStyleMap::parseCode(
-    int code, const std::unique_ptr<dxfReader>& reader) {
-    constexpr std::uint16_t kTableBegin = 1u << 0;
-    constexpr std::uint16_t kTableType = 1u << 1;
-    constexpr std::uint16_t kTableHasData = 1u << 2;
-    constexpr std::uint16_t kTablePropertyFlags = 1u << 3;
-    constexpr std::uint16_t kTableMergeFlags = 1u << 4;
-    constexpr std::uint16_t kTableBackgroundColor = 1u << 5;
-    constexpr std::uint16_t kTableContentLayout = 1u << 6;
-    constexpr std::uint16_t kTableContentFormat = 1u << 7;
-    constexpr std::uint16_t kTableMarginFlags = 1u << 8;
-    constexpr std::uint16_t kTableBorderCount = 1u << 9;
-    constexpr std::uint16_t kContentPropertyOverride = 1u << 0;
-    constexpr std::uint16_t kContentPropertyFlags = 1u << 1;
-    constexpr std::uint16_t kContentDataType = 1u << 2;
-    constexpr std::uint16_t kContentUnitType = 1u << 3;
-    constexpr std::uint16_t kContentValueFormat = 1u << 4;
-    constexpr std::uint16_t kContentRotation = 1u << 5;
-    constexpr std::uint16_t kContentBlockScale = 1u << 6;
-    constexpr std::uint16_t kContentAlignment = 1u << 7;
-    constexpr std::uint16_t kContentColor = 1u << 8;
-    constexpr std::uint16_t kContentTextStyle = 1u << 9;
-    constexpr std::uint16_t kContentTextHeight = 1u << 10;
-    constexpr std::uint16_t kContentRequired = (1u << 11) - 1u;
-    constexpr std::uint16_t kGridPropertyFlags = 1u << 0;
-    constexpr std::uint16_t kGridBorderType = 1u << 1;
-    constexpr std::uint16_t kGridColor = 1u << 2;
-    constexpr std::uint16_t kGridLineWeight = 1u << 3;
-    constexpr std::uint16_t kGridLineType = 1u << 4;
-    constexpr std::uint16_t kGridVisible = 1u << 5;
-    constexpr std::uint16_t kGridSpacing = 1u << 6;
-    constexpr std::uint16_t kGridRequired = (1u << 7) - 1u;
-    constexpr std::uint8_t kIdentityId = 1u << 0;
-    constexpr std::uint8_t kIdentityClass = 1u << 1;
-    constexpr std::uint8_t kIdentityName = 1u << 2;
-    constexpr std::uint8_t kColorRgb = 1u << 0;
-    constexpr std::uint8_t kColorName = 1u << 1;
-    constexpr std::uint8_t kColorBookName = 1u << 2;
-    constexpr std::uint8_t kColorKnown = kColorRgb | kColorName
-        | kColorBookName;
+namespace {
 
-    if (reader == nullptr)
-        return false;
-    // TextCodec::getVersion() is the wire/text compatibility tier (all modern
-    // DXF is AC1021), not the declared source revision used by R24 style IDs.
-    const DRW::Version sourceVersion = reader->hasSourceVersion()
-        ? reader->getSourceVersion()
-        : static_cast<DRW::Version>(reader->getVersion());
-    const auto invalid = [this]() {
-        m_dxfValid = false;
-        return true;
-    };
-    const auto mark = [&invalid](auto& fields, auto field) {
-        if ((fields & field) != 0u)
-            return invalid();
-        fields |= field;
-        return true;
-    };
-    const auto styleAt = [this]() -> DRW_TableStyleCellStyle* {
-        if (m_dxfCurrentStyle < 0
-            || static_cast<std::size_t>(m_dxfCurrentStyle)
-                >= m_cellStyles.size())
-            return nullptr;
-        return &m_cellStyles[static_cast<std::size_t>(m_dxfCurrentStyle)];
-    };
-    const auto borderAt = [&styleAt, this]() -> DRW_TableStyleBorder* {
-        DRW_TableStyleCellStyle* style = styleAt();
-        if (style == nullptr || m_dxfCurrentBorder < 0
-            || static_cast<std::size_t>(m_dxfCurrentBorder)
-                >= style->m_borders.size())
-            return nullptr;
-        return &style->m_borders[static_cast<std::size_t>(m_dxfCurrentBorder)];
-    };
-    const auto currentColor = [&]() -> DRW_TableStyleCmcColor* {
-        DRW_TableStyleCellStyle* style = styleAt();
-        if (style == nullptr)
-            return nullptr;
-        if (m_dxfColorTarget == DxfColorTarget::Background)
-            return &style->m_backgroundColorCmc;
-        if (m_dxfColorTarget == DxfColorTarget::Content)
-            return &style->m_contentFormat.m_contentColorCmc;
-        if (m_dxfColorTarget == DxfColorTarget::Border) {
-            DRW_TableStyleBorder* border = borderAt();
-            return border == nullptr ? nullptr : &border->m_colorCmc;
-        }
-        return nullptr;
-    };
-    const auto finishContent = [&]() {
-        if (m_dxfContentFieldsPresent != kContentRequired)
-            return invalid();
-        m_dxfTableFieldsPresent |= kTableContentFormat;
-        m_dxfSection = DxfSection::Table;
-        m_dxfColorTarget = DxfColorTarget::None;
-        return true;
-    };
-    const auto finishGrid = [&]() {
-        if (m_dxfGridFieldsPresent != kGridRequired)
-            return invalid();
-        m_dxfSection = DxfSection::Table;
-        m_dxfCurrentBorder = -1;
-        m_dxfColorTarget = DxfColorTarget::None;
-        return true;
-    };
+constexpr std::uint16_t kTableBegin = 1u << 0;
+constexpr std::uint16_t kTableType = 1u << 1;
+constexpr std::uint16_t kTableHasData = 1u << 2;
+constexpr std::uint16_t kTablePropertyFlags = 1u << 3;
+constexpr std::uint16_t kTableMergeFlags = 1u << 4;
+constexpr std::uint16_t kTableBackgroundColor = 1u << 5;
+constexpr std::uint16_t kTableContentLayout = 1u << 6;
+constexpr std::uint16_t kTableContentFormat = 1u << 7;
+constexpr std::uint16_t kTableMarginFlags = 1u << 8;
+constexpr std::uint16_t kTableBorderCount = 1u << 9;
+constexpr std::uint16_t kContentPropertyOverride = 1u << 0;
+constexpr std::uint16_t kContentPropertyFlags = 1u << 1;
+constexpr std::uint16_t kContentDataType = 1u << 2;
+constexpr std::uint16_t kContentUnitType = 1u << 3;
+constexpr std::uint16_t kContentValueFormat = 1u << 4;
+constexpr std::uint16_t kContentRotation = 1u << 5;
+constexpr std::uint16_t kContentBlockScale = 1u << 6;
+constexpr std::uint16_t kContentAlignment = 1u << 7;
+constexpr std::uint16_t kContentColor = 1u << 8;
+constexpr std::uint16_t kContentTextStyle = 1u << 9;
+constexpr std::uint16_t kContentTextHeight = 1u << 10;
+constexpr std::uint16_t kContentRequired = (1u << 11) - 1u;
+constexpr std::uint16_t kGridPropertyFlags = 1u << 0;
+constexpr std::uint16_t kGridBorderType = 1u << 1;
+constexpr std::uint16_t kGridColor = 1u << 2;
+constexpr std::uint16_t kGridLineWeight = 1u << 3;
+constexpr std::uint16_t kGridLineType = 1u << 4;
+constexpr std::uint16_t kGridVisible = 1u << 5;
+constexpr std::uint16_t kGridSpacing = 1u << 6;
+constexpr std::uint16_t kGridRequired = (1u << 7) - 1u;
+constexpr std::uint8_t kIdentityId = 1u << 0;
+constexpr std::uint8_t kIdentityClass = 1u << 1;
+constexpr std::uint8_t kIdentityName = 1u << 2;
+constexpr std::uint8_t kColorRgb = 1u << 0;
+constexpr std::uint8_t kColorName = 1u << 1;
+constexpr std::uint8_t kColorBookName = 1u << 2;
+constexpr std::uint8_t kColorKnown = kColorRgb | kColorName
+    | kColorBookName;
 
-    if (code != 420 && code != 430 && code != 431) {
-        m_dxfColorTarget = DxfColorTarget::None;
-        m_dxfColorFieldsPresent = 0;
+template<class T>
+T* cellStyleItem(std::vector<T>& items, int index) {
+    return index >= 0 && static_cast<std::size_t>(index) < items.size()
+        ? &items[static_cast<std::size_t>(index)] : nullptr;
+}
+
+// Views last for one group only. Appending a style or a border ends that
+// group's processing before any pointer into the previous range is reused.
+template<class Section>
+struct CellStyleDxfRecord {
+    DRW_TableStyleCellStyle* style;
+    DRW_TableStyleBorder* border;
+    Section& section;
+    bool& valid;
+    std::uint16_t& table;
+    std::uint16_t& content;
+    std::uint16_t& grid;
+    std::uint8_t& identity;
+    std::size_t& margins;
+    std::size_t& borderCount;
+    std::size_t& bordersRead;
+    int& borderIndex;
+    bool& sawContent;
+    bool& sawMargin;
+    bool& sawGrid;
+    bool& sawTableEnd;
+    bool& zeroGridEnd;
+
+    // A malformed field rules out typed publication. Continue consuming
+    // groups for raw replay, including replacement values on duplicate bits.
+    bool invalid() const {
+        valid = false;
+        return true;
     }
 
-    try {
-        switch (code) {
-        case 100: {
-            const std::string_view subclass = reader->getStringView();
-            if (subclass == "AcDbCellStyleMap") {
-                if (m_dxfSawSubclass)
-                    return invalid();
-                m_dxfSawSubclass = true;
-                return true;
-            }
-            if (m_dxfSawSubclass)
-                return invalid();
-            return DRW_TableEntry::parseCode(code, reader);
-        }
-        case 1: {
-            const std::string_view marker = reader->getStringView();
-            if (marker == "TABLEFORMAT_BEGIN") {
-                DRW_TableStyleCellStyle* style = styleAt();
-                if (!m_dxfSawSubclass || style == nullptr
-                    || m_dxfSection != DxfSection::None
-                    || m_dxfSawTableEnd)
-                    return invalid();
-                m_dxfSection = DxfSection::Table;
-                return mark(m_dxfTableFieldsPresent, kTableBegin);
-            }
-            if (marker == "CONTENTFORMAT_BEGIN") {
-                if (m_dxfSection != DxfSection::Table || styleAt() == nullptr
-                    || !m_dxfSawContentMarker)
-                    return invalid();
-                m_dxfSawContentMarker = false;
-                m_dxfContentFieldsPresent = 0;
-                m_dxfSection = DxfSection::Content;
-                return true;
-            }
-            if (marker == "CELLMARGIN_BEGIN") {
-                DRW_TableStyleCellStyle* style = styleAt();
-                if (m_dxfSection != DxfSection::Table || style == nullptr
-                    || !m_dxfSawMarginMarker
-                    || style->m_marginOverrideFlags == 0)
-                    return invalid();
-                m_dxfSawMarginMarker = false;
-                m_dxfMarginsRead = 0;
-                m_dxfSection = DxfSection::Margin;
-                return true;
-            }
-            if (marker == "GRIDFORMAT_BEGIN") {
-                DRW_TableStyleBorder* border = borderAt();
-                if (m_dxfSection != DxfSection::Table || border == nullptr
-                    || !m_dxfSawGridMarker || border->m_edgeFlags == 0)
-                    return invalid();
-                m_dxfSawGridMarker = false;
-                m_dxfGridFieldsPresent = 0;
-                m_dxfSection = DxfSection::Grid;
-                return true;
-            }
-            if (marker == "CELLSTYLE_BEGIN") {
-                if (m_dxfSection != DxfSection::None || !m_dxfSawTableEnd
-                    || styleAt() == nullptr)
-                    return invalid();
-                m_dxfSawTableEnd = false;
-                m_dxfIdentityFieldsPresent = 0;
-                m_dxfSection = DxfSection::Identity;
-                return true;
-            }
+    template<class Mask>
+    void mark(Mask& fields, Mask bit) const {
+        if ((fields & bit) != 0u)
+            valid = false;
+        fields |= bit;
+    }
+
+    template<class Mask, class T, class Value>
+    bool store(Mask& fields, Mask bit, T& destination, Value value, bool allowed = true) const {
+        mark(fields, bit);
+        if (!allowed)
+            valid = false;
+        destination = static_cast<T>(value);
+        return true;
+    }
+
+    void resetStyle() const {
+        borderIndex = -1;
+        table = content = grid = identity = 0;
+        margins = borderCount = bordersRead = 0;
+        sawContent = sawMargin = sawGrid = false;
+    }
+
+    bool begin(std::string_view marker, bool sawSubclass) const {
+        if (!style)
             return invalid();
-        }
-        case 300: {
-            const std::string_view marker = reader->getStringView();
-            if (marker == "CELLSTYLE"
-                && m_dxfSection == DxfSection::None) {
-                if (!m_dxfSawSubclass || !m_dxfSawCount
-                    || m_dxfSection != DxfSection::None
-                    || m_dxfSawTableEnd
-                    || m_cellStyles.size() >= m_dxfDeclaredCount
-                    || m_dxfCompletedCount != m_cellStyles.size())
-                    return invalid();
-                m_cellStyles.emplace_back();
-                m_dxfCurrentStyle = static_cast<int>(m_cellStyles.size() - 1u);
-                m_dxfCurrentBorder = -1;
-                m_dxfTableFieldsPresent = 0;
-                m_dxfContentFieldsPresent = 0;
-                m_dxfGridFieldsPresent = 0;
-                m_dxfIdentityFieldsPresent = 0;
-                m_dxfMarginsRead = 0;
-                m_dxfDeclaredBorderCount = 0;
-                m_dxfBorderSlotsRead = 0;
-                m_dxfSawContentMarker = false;
-                m_dxfSawMarginMarker = false;
-                m_dxfSawGridMarker = false;
-                return true;
-            }
-            if (marker == "CONTENTFORMAT"
-                && m_dxfSection == DxfSection::Table
-                && styleAt() != nullptr
-                && !m_dxfSawContentMarker
-                && (m_dxfTableFieldsPresent & kTableContentFormat) == 0u) {
-                m_dxfSawContentMarker = true;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Content) {
-                DRW_TableStyleCellStyle* style = styleAt();
-                if (style == nullptr
-                    || !mark(m_dxfContentFieldsPresent,
-                             kContentValueFormat))
-                    return style == nullptr ? invalid() : true;
-                UTF8STRING value = reader->getUtf8String();
-                return replaceDxfRetainedStringField(
-                    reader,
-                    style->m_contentFormat.m_dxfRetainedValueFormatBytes,
-                    style->m_contentFormat.m_valueFormatString,
-                    std::move(value));
-            }
-            if (m_dxfSection == DxfSection::Identity) {
-                DRW_TableStyleCellStyle* style = styleAt();
-                if (style == nullptr
-                    || !mark(m_dxfIdentityFieldsPresent, kIdentityName))
-                    return style == nullptr ? invalid() : true;
-                UTF8STRING value = reader->getUtf8String();
-                return replaceDxfRetainedStringField(
-                    reader, style->m_dxfRetainedNameBytes,
-                    style->m_name, std::move(value));
-            }
-            return invalid();
-        }
-        case 301:
-            if (reader->getStringView() != "MARGIN"
-                || m_dxfSection != DxfSection::Table
-                || styleAt() == nullptr || m_dxfSawMarginMarker)
+        if (marker == "TABLEFORMAT_BEGIN") {
+            if (!sawSubclass || section != Section::None || sawTableEnd)
                 return invalid();
-            m_dxfSawMarginMarker = true;
-            return true;
-        case 302:
-            if (reader->getStringView() != "GRIDFORMAT"
-                || m_dxfSection != DxfSection::Table
-                || borderAt() == nullptr || m_dxfSawGridMarker)
-                return invalid();
-            m_dxfSawGridMarker = true;
-            return true;
-        case 309: {
-            const std::string_view marker = reader->getStringView();
-            if (m_dxfSection == DxfSection::Content) {
-                if (marker != "CONTENTFORMAT_END")
-                    return invalid();
-                return finishContent();
-            }
-            if (m_dxfSection == DxfSection::Margin) {
-                if (marker != "CELLMARGIN_END" || m_dxfMarginsRead != 6u)
-                    return invalid();
-                m_dxfSection = DxfSection::Table;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (marker != "GRIDFORMAT_END")
-                    return invalid();
-                return finishGrid();
-            }
-            if (m_dxfSection == DxfSection::Table) {
-                if (marker == "GRIDFORMAT_END" && m_dxfZeroGridEndExpected) {
-                    m_dxfZeroGridEndExpected = false;
-                    return true;
-                }
-                if (marker != "TABLEFORMAT_END" || styleAt() == nullptr)
-                    return invalid();
-                DRW_TableStyleCellStyle& style = *styleAt();
-                const std::uint16_t required = kTableBegin | kTableType
-                    | kTableHasData;
-                if ((m_dxfTableFieldsPresent & required) != required)
-                    return invalid();
-                if (style.m_hasData) {
-                    const std::uint16_t dataRequired = kTablePropertyFlags
-                        | kTableMergeFlags | kTableBackgroundColor
-                        | kTableContentLayout | kTableContentFormat
-                        | kTableMarginFlags | kTableBorderCount;
-                    if ((m_dxfTableFieldsPresent & dataRequired)
-                            != dataRequired
-                        || m_dxfBorderSlotsRead
-                            != m_dxfDeclaredBorderCount
-                        || (style.m_marginOverrideFlags != 0
-                            ? (m_dxfMarginsRead != 6u
-                                || m_dxfSawMarginMarker)
-                            : (m_dxfMarginsRead != 0u
-                                || m_dxfSawMarginMarker)))
-                        return invalid();
-                } else if (m_dxfTableFieldsPresent
-                           != (required | kTableBegin)) {
-                    return invalid();
-                }
-                m_dxfSection = DxfSection::None;
-                m_dxfSawTableEnd = true;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Identity) {
-                if (marker != "CELLSTYLE_END" || styleAt() == nullptr
-                    || m_dxfIdentityFieldsPresent
-                        != (kIdentityId | kIdentityClass | kIdentityName))
-                    return invalid();
-                const DRW_TableStyleCellStyle& style = *styleAt();
-                const bool validId = style.m_id == 1 || style.m_id == 2
-                    || style.m_id == 3
-                    || (sourceVersion >= DRW::AC1024 && style.m_id == 4)
-                    || style.m_id >= 101;
-                if (!validId || style.m_styleClass < 0
-                    || style.m_styleClass > 2
-                    || !m_dxfCellStyleIds.insert(style.m_id).second)
-                    m_dxfValid = false;
-                ++m_dxfCompletedCount;
-                m_dxfCurrentStyle = -1;
-                m_dxfCurrentBorder = -1;
-                m_dxfIdentityFieldsPresent = 0;
-                m_dxfSection = DxfSection::None;
-                return true;
-            }
-            return invalid();
-        }
-        case 90: {
-            const int value = reader->getInt32();
-            if (!m_dxfSawCount) {
-                if (!m_dxfSawSubclass || m_dxfSection != DxfSection::None
-                    || value < 0
-                    || static_cast<std::uint32_t>(value)
-                        > kMaxTableStyleItems) {
-                    m_dxfValid = false;
-                    m_dxfSawCount = true;
-                    return true;
-                }
-                m_dxfDeclaredCount = static_cast<std::size_t>(value);
-                m_dxfSawCount = true;
-                m_cellStyles.reserve(m_dxfDeclaredCount);
-                return true;
-            }
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr)
-                return invalid();
-            if (m_dxfSection == DxfSection::Table) {
-                if (!mark(m_dxfTableFieldsPresent, kTableType))
-                    return true;
-                if (value < 1 || value > 5)
-                    m_dxfValid = false;
-                style->m_type = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent,
-                          kContentPropertyOverride))
-                    return true;
-                if (value < 0 || (value & ~0x7FFFF) != 0)
-                    m_dxfValid = false;
-                style->m_contentFormat.m_propertyOverrideFlags =
-                    static_cast<std::uint32_t>(value);
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridPropertyFlags))
-                    return true;
-                if (value < 0 || (value & ~0x3F) != 0)
-                    m_dxfValid = false;
-                borderAt()->m_propertyOverrideFlags = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Identity) {
-                if (!mark(m_dxfIdentityFieldsPresent, kIdentityId))
-                    return true;
-                style->m_id = value;
-                return true;
-            }
-            return invalid();
-        }
-        case 91: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr)
-                return invalid();
-            if (m_dxfSection == DxfSection::Table) {
-                if (!style->m_hasData
-                    || !mark(m_dxfTableFieldsPresent,
-                             kTablePropertyFlags))
-                    return invalid();
-                if (value < 0 || (value & ~0x7FFFF) != 0)
-                    m_dxfValid = false;
-                style->m_propertyOverrideFlags =
-                    static_cast<std::uint32_t>(value);
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentPropertyFlags))
-                    return true;
-                if (value < 0 || (value & ~0x100) != 0)
-                    m_dxfValid = false;
-                style->m_contentFormat.m_propertyFlags =
-                    static_cast<std::uint32_t>(value);
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridBorderType))
-                    return true;
-                if (value < 0 || value > 2)
-                    m_dxfValid = false;
-                borderAt()->m_borderType = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Identity) {
-                if (!mark(m_dxfIdentityFieldsPresent, kIdentityClass))
-                    return true;
-                style->m_styleClass = value;
-                return true;
-            }
-            return invalid();
-        }
-        case 92: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr)
-                return invalid();
-            if (m_dxfSection == DxfSection::Table) {
-                if (!style->m_hasData
-                    || !mark(m_dxfTableFieldsPresent, kTableMergeFlags))
-                    return invalid();
-                if (value < 0 || (value & ~0x18000) != 0)
-                    m_dxfValid = false;
-                style->m_mergeFlags = static_cast<std::uint32_t>(value);
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentDataType))
-                    return true;
-                if (!validTableStyleValueDataType(sourceVersion, value))
-                    m_dxfValid = false;
-                style->m_contentFormat.m_valueDataType = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridLineWeight))
-                    return true;
-                borderAt()->m_lineWeight = value;
-                return true;
-            }
-            return invalid();
-        }
-        case 93: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr)
-                return invalid();
-            if (m_dxfSection == DxfSection::Table) {
-                if (!style->m_hasData
-                    || !mark(m_dxfTableFieldsPresent,
-                             kTableContentLayout))
-                    return invalid();
-                if (value < 0 || (value & ~0x7) != 0)
-                    m_dxfValid = false;
-                style->m_contentLayout = static_cast<std::uint32_t>(value);
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentUnitType))
-                    return true;
-                if (!validTableStyleValueUnitType(sourceVersion, value))
-                    m_dxfValid = false;
-                style->m_contentFormat.m_valueUnitType = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridVisible))
-                    return true;
-                if (value < 0 || value > 1)
-                    m_dxfValid = false;
-                borderAt()->m_visible = value;
-                return true;
-            }
-            return invalid();
-        }
-        case 94: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr)
-                return invalid();
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentAlignment))
-                    return true;
-                if (value < 1 || value > 9)
-                    m_dxfValid = false;
-                style->m_contentFormat.m_cellAlignment = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Table) {
-                if (!style->m_hasData
-                    || !mark(m_dxfTableFieldsPresent, kTableBorderCount)
-                    || value < 0 || value > 6
-                    || (style->m_marginOverrideFlags != 0
-                        && m_dxfMarginsRead != 6u))
-                    return invalid();
-                m_dxfDeclaredBorderCount = static_cast<std::size_t>(value);
-                style->m_borders.reserve(m_dxfDeclaredBorderCount);
-                return true;
-            }
-            return invalid();
-        }
-        case 95: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (m_dxfSection != DxfSection::Table || style == nullptr
-                || (m_dxfTableFieldsPresent & kTableBorderCount) == 0u
-                || m_dxfBorderSlotsRead >= m_dxfDeclaredBorderCount
-                || value < 0 || value > 0x3F)
-                return invalid();
-            DRW_TableStyleBorder border;
-            border.m_edgeFlags = value;
-            style->m_borders.push_back(border);
-            m_dxfCurrentBorder = static_cast<int>(style->m_borders.size() - 1u);
-            ++m_dxfBorderSlotsRead;
-            if (value == 0)
-                m_dxfZeroGridEndExpected = true;
+            section = Section::Table;
+            mark(table, kTableBegin);
             return true;
         }
-        case 170: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (m_dxfSection != DxfSection::Table || style == nullptr
-                || !mark(m_dxfTableFieldsPresent, kTableHasData)
-                || (value != 0 && value != 1))
+        if (marker == "CELLSTYLE_BEGIN") {
+            if (section != Section::None || !sawTableEnd)
+                return invalid();
+            sawTableEnd = false;
+            identity = 0;
+            section = Section::Identity;
+            return true;
+        }
+        if (section != Section::Table)
+            return invalid();
+        if (marker == "CONTENTFORMAT_BEGIN" && sawContent) {
+            sawContent = false;
+            content = 0;
+            section = Section::Content;
+        } else if (marker == "CELLMARGIN_BEGIN" && sawMargin && style->m_marginOverrideFlags != 0) {
+            sawMargin = false;
+            margins = 0;
+            section = Section::Margin;
+        } else if (marker == "GRIDFORMAT_BEGIN" && sawGrid && border && border->m_edgeFlags != 0) {
+            sawGrid = false;
+            grid = 0;
+            section = Section::Grid;
+        } else {
+            return invalid();
+        }
+        return true;
+    }
+
+    bool completeTable() const {
+        constexpr auto required = kTableBegin | kTableType | kTableHasData;
+        constexpr auto data = kTablePropertyFlags | kTableMergeFlags | kTableBackgroundColor
+            | kTableContentLayout | kTableContentFormat | kTableMarginFlags | kTableBorderCount;
+        if (!style || (table & required) != required)
+            return false;
+        if (!style->m_hasData)
+            return table == required;
+        return (table & data) == data && bordersRead == borderCount && !sawMargin
+            && margins == (style->m_marginOverrideFlags != 0 ? 6u : 0u);
+    }
+
+    bool endFormat(std::string_view marker) const {
+        switch (section) {
+        case Section::Content:
+            if (marker != "CONTENTFORMAT_END" || content != kContentRequired)
+                return invalid();
+            table |= kTableContentFormat;
+            break;
+        case Section::Margin:
+            if (marker != "CELLMARGIN_END" || margins != 6u)
+                return invalid();
+            break;
+        case Section::Grid:
+            if (marker != "GRIDFORMAT_END" || grid != kGridRequired)
+                return invalid();
+            borderIndex = -1;
+            break;
+        case Section::Table:
+            if (marker == "GRIDFORMAT_END" && zeroGridEnd) {
+                zeroGridEnd = false;
+                return true;
+            }
+            if (marker != "TABLEFORMAT_END" || !completeTable())
+                return invalid();
+            section = Section::None;
+            sawTableEnd = true;
+            return true;
+        default:
+            return invalid();
+        }
+        section = Section::Table;
+        return true;
+    }
+
+    bool tableInteger(int code, int value) const {
+        if (code == 90)
+            return store(table, kTableType, style->m_type, value, value >= 1 && value <= 5);
+        if (code == 170) {
+            mark(table, kTableHasData);
+            if (value != 0 && value != 1)
                 return invalid();
             style->m_hasData = value != 0;
             return true;
         }
-        case 171: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (m_dxfSection != DxfSection::Table || style == nullptr
-                || !style->m_hasData
-                || !mark(m_dxfTableFieldsPresent, kTableMarginFlags)
-                || value < 0 || (value & ~0x1) != 0)
+        if (code == 95) {
+            if (!(table & kTableBorderCount) || bordersRead >= borderCount
+                || value < 0 || value > 0x3F)
+                return invalid();
+            DRW_TableStyleBorder item;
+            item.m_edgeFlags = value;
+            style->m_borders.push_back(item);
+            borderIndex = static_cast<int>(style->m_borders.size() - 1u);
+            ++bordersRead;
+            if (value == 0)
+                zeroGridEnd = true;
+            return true;
+        }
+        if (!style->m_hasData)
+            return invalid();
+        switch (code) {
+        case 91:
+            return store(table, kTablePropertyFlags, style->m_propertyOverrideFlags,
+                         value, value >= 0 && (value & ~0x7FFFF) == 0);
+        case 92:
+            return store(table, kTableMergeFlags, style->m_mergeFlags,
+                         value, value >= 0 && (value & ~0x18000) == 0);
+        case 93:
+            return store(table, kTableContentLayout, style->m_contentLayout,
+                         value, value >= 0 && value <= 7);
+        case 94:
+            mark(table, kTableBorderCount);
+            if (value < 0 || value > 6 || (style->m_marginOverrideFlags && margins != 6u))
+                return invalid();
+            borderCount = static_cast<std::size_t>(value);
+            style->m_borders.reserve(borderCount);
+            return true;
+        case 171:
+            mark(table, kTableMarginFlags);
+            if (value < 0 || value > 1)
                 return invalid();
             style->m_marginOverrideFlags = value;
             return true;
-        }
-        case 40: {
-            const double value = reader->getDouble();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr || !std::isfinite(value))
-                return invalid();
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentRotation))
-                    return true;
-                style->m_contentFormat.m_rotation = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Margin) {
-                if (m_dxfMarginsRead >= 6u)
-                    return invalid();
-                double* fields[] = {&style->m_verticalMargin,
-                                    &style->m_horizontalMargin,
-                                    &style->m_bottomMargin,
-                                    &style->m_rightMargin,
-                                    &style->m_marginHorizontalSpacing,
-                                    &style->m_marginVerticalSpacing};
-                *fields[m_dxfMarginsRead++] = value;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridSpacing))
-                    return true;
-                borderAt()->m_doubleLineSpacing = value;
-                return true;
-            }
+        default:
             return invalid();
         }
-        case 140: {
-            const double value = reader->getDouble();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (m_dxfSection != DxfSection::Content || style == nullptr
-                || !mark(m_dxfContentFieldsPresent, kContentBlockScale)
-                || !std::isfinite(value))
-                return invalid();
-            style->m_contentFormat.m_blockScale = value;
-            return true;
-        }
-        case 144: {
-            const double value = reader->getDouble();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (m_dxfSection != DxfSection::Content || style == nullptr
-                || !mark(m_dxfContentFieldsPresent, kContentTextHeight)
-                || !std::isfinite(value))
-                return invalid();
-            style->m_contentFormat.m_textHeight = value;
-            return true;
-        }
-        case 62: {
-            const int value = reader->getInt32();
-            DRW_TableStyleCellStyle* style = styleAt();
-            // Witnessed rich maps use 257 (no color) for the background.
-            // This DXF source profile does not broaden native CMC emission or
-            // infer the same sentinel for content/border colors.
-            const int maximum = m_dxfSection == DxfSection::Table ? 257 : 256;
-            if (style == nullptr || value < 0 || value > maximum)
-                return invalid();
-            if (m_dxfSection == DxfSection::Table) {
-                if (!style->m_hasData
-                    || !mark(m_dxfTableFieldsPresent,
-                             kTableBackgroundColor))
-                    return invalid();
-                style->m_backgroundColor = value;
-                m_dxfColorTarget = DxfColorTarget::Background;
-            } else if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentColor))
-                    return true;
-                style->m_contentFormat.m_contentColor = value;
-                m_dxfColorTarget = DxfColorTarget::Content;
-            } else if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridColor))
-                    return true;
-                borderAt()->m_color = value;
-                m_dxfColorTarget = DxfColorTarget::Border;
-            } else {
-                return invalid();
+    }
+
+    bool integer(int code, int value, DRW::Version version) const {
+        if (!style)
+            return invalid();
+        if (section == Section::Table)
+            return tableInteger(code, value);
+        if (section == Section::Content) {
+            auto& format = style->m_contentFormat;
+            switch (code) {
+            case 90:
+                return store(content, kContentPropertyOverride, format.m_propertyOverrideFlags,
+                             value, value >= 0 && (value & ~0x7FFFF) == 0);
+            case 91:
+                return store(content, kContentPropertyFlags, format.m_propertyFlags,
+                             value, value >= 0 && (value & ~0x100) == 0);
+            case 92:
+                return store(content, kContentDataType, format.m_valueDataType,
+                             value, validTableStyleValueDataType(version, value));
+            case 93:
+                return store(content, kContentUnitType, format.m_valueUnitType,
+                             value, validTableStyleValueUnitType(version, value));
+            case 94:
+                return store(content, kContentAlignment, format.m_cellAlignment,
+                             value, value >= 1 && value <= 9);
             }
-            m_dxfColorFieldsPresent = 0;
+        } else if (section == Section::Grid && border) {
+            switch (code) {
+            case 90:
+                return store(grid, kGridPropertyFlags, border->m_propertyOverrideFlags,
+                             value, value >= 0 && value <= 0x3F);
+            case 91:
+                return store(grid, kGridBorderType, border->m_borderType, value,
+                             value >= 0 && value <= 2);
+            case 92:
+                return store(grid, kGridLineWeight, border->m_lineWeight, value);
+            case 93:
+                return store(grid, kGridVisible, border->m_visible, value,
+                             value >= 0 && value <= 1);
+            }
+        } else if (section == Section::Identity) {
+            if (code == 90)
+                return store(identity, kIdentityId, style->m_id, value);
+            if (code == 91)
+                return store(identity, kIdentityClass, style->m_styleClass, value);
+        }
+        return invalid();
+    }
+
+    bool real(int code, double value) const {
+        if (!style)
+            return invalid();
+        if (code == 140 || code == 144) {
+            if (section != Section::Content)
+                return invalid();
+            mark(content, code == 140 ? kContentBlockScale : kContentTextHeight);
+            if (!std::isfinite(value))
+                return invalid();
+            auto& format = style->m_contentFormat;
+            (code == 140 ? format.m_blockScale : format.m_textHeight) = value;
             return true;
         }
-        case 420:
-        case 430:
-        case 431: {
-            DRW_TableStyleCmcColor* color = currentColor();
-            const std::uint8_t bit = code == 420 ? kColorRgb
-                : code == 430 ? kColorName : kColorBookName;
-            if (color == nullptr
-                || (m_dxfColorTarget == DxfColorTarget::Background
-                    && styleAt()->m_backgroundColor == 257)
-                || (m_dxfColorFieldsPresent & bit) != 0u)
+        if (!std::isfinite(value))
+            return invalid();
+        if (section == Section::Content)
+            return store(content, kContentRotation, style->m_contentFormat.m_rotation, value);
+        if (section == Section::Grid && border)
+            return store(grid, kGridSpacing, border->m_doubleLineSpacing, value);
+        if (section != Section::Margin || margins >= 6u)
+            return invalid();
+        double* fields[] = {&style->m_verticalMargin, &style->m_horizontalMargin,
+            &style->m_bottomMargin, &style->m_rightMargin,
+            &style->m_marginHorizontalSpacing, &style->m_marginVerticalSpacing};
+        *fields[margins++] = value;
+        return true;
+    }
+
+    template<class Target>
+    bool beginColor(int index, Target& target) const {
+        // Only the background supports the witnessed no-color index, 257.
+        if (!style || index < 0 || index > (section == Section::Table ? 257 : 256))
+            return invalid();
+        if (section == Section::Table && style->m_hasData) {
+            target = Target::Background;
+            return store(table, kTableBackgroundColor, style->m_backgroundColor, index);
+        }
+        if (section == Section::Content) {
+            target = Target::Content;
+            return store(content, kContentColor, style->m_contentFormat.m_contentColor, index);
+        }
+        if (section == Section::Grid && border) {
+            target = Target::Border;
+            return store(grid, kGridColor, border->m_color, index);
+        }
+        return invalid();
+    }
+};
+
+struct CellStyleDxfColor {
+    DRW_TableStyleCmcColor& color;
+    std::uint8_t& fields;
+    bool& valid;
+    std::size_t& nameBytes;
+    std::size_t& bookBytes;
+    bool& hasName;
+    bool& hasBook;
+
+    bool invalid() const {
+        valid = false;
+        return true;
+    }
+
+    template<class Replace>
+    bool read(int code, dxfReader& reader, Replace replace) const {
+        const std::uint8_t bit = code == 420 ? kColorRgb
+            : code == 430 ? kColorName : kColorBookName;
+        if (fields & bit)
+            return invalid();
+
+        if (code == 420) {
+            const int rgb = reader.getInt32();
+            if (rgb < 0 || rgb > 0xFFFFFF)
                 return invalid();
-            if (code == 420) {
-                const int value = reader->getInt32();
-                if (value < 0 || value > 0xFFFFFF)
-                    return invalid();
-                color->m_rgb = value;
-                color->m_method = 0xC2u;
-            } else if (code == 430) {
-                // DXF color-book names use BOOK$ENTRY in one group 430.
-                // The following branch still accepts this library's prior
-                // split group-430/group-431 representation.
-                const std::string value = reader->getUtf8String();
-                const std::size_t separator = value.find('$');
-                if (value.empty()
-                    || (separator != std::string::npos
-                        && (separator == 0u || separator + 1u >= value.size()
-                            || value.find('$', separator + 1u)
-                                != std::string::npos))
-                    || color->m_dxfNamePresent
-                    || (m_dxfColorFieldsPresent & kColorName) != 0u)
-                    return invalid();
-                if (separator == std::string::npos) {
-                    if (!replaceDxfRetainedStringField(
-                            reader, color->m_dxfRetainedNameBytes,
-                            color->m_name, value))
-                        return false;
-                    color->m_dxfNamePresent = true;
-                    color->m_flags = static_cast<std::uint8_t>(
-                        color->m_flags | 0x01u);
-                    m_dxfColorFieldsPresent |= kColorName;
-                } else {
-                    if (color->m_dxfBookNamePresent
-                        || (m_dxfColorFieldsPresent & kColorBookName) != 0u)
-                        return invalid();
-                    std::string bookName = value.substr(0u, separator);
-                    std::string name = value.substr(separator + 1u);
-                    if (!replaceDxfRetainedStringField(
-                            reader, color->m_dxfRetainedNameBytes,
-                            color->m_name, std::move(name))
-                        || !replaceDxfRetainedStringField(
-                            reader, color->m_dxfRetainedBookNameBytes,
-                            color->m_bookName, std::move(bookName)))
-                        return false;
-                    color->m_dxfNamePresent = true;
-                    color->m_dxfBookNamePresent = true;
-                    color->m_flags = static_cast<std::uint8_t>(
-                        color->m_flags | 0x03u);
-                    m_dxfColorFieldsPresent |= kColorName | kColorBookName;
-                }
-            } else {
-                std::size_t& bytes = color->m_dxfRetainedBookNameBytes;
-                std::string& destination = color->m_bookName;
-                bool& present = color->m_dxfBookNamePresent;
-                if (present || !replaceDxfRetainedStringField(
-                        reader, bytes, destination, reader->getUtf8String()))
+            color.m_rgb = rgb;
+            color.m_method = 0xC2u;
+        } else if (code == 430) {
+            // Accept both BOOK$ENTRY and the earlier split 430/431 spelling.
+            const std::string value = reader.getUtf8String();
+            const auto split = value.find('$');
+            if (hasName || value.empty())
+                return invalid();
+            if (split == std::string::npos) {
+                if (!replace(nameBytes, color.m_name, value))
                     return false;
-                present = true;
-                color->m_flags = static_cast<std::uint8_t>(
-                    color->m_flags | 0x02u);
-                m_dxfColorFieldsPresent |= kColorBookName;
+            } else {
+                if (split == 0u || split + 1u >= value.size()
+                    || value.find('$', split + 1u) != std::string::npos
+                    || hasBook || (fields & kColorBookName))
+                    return invalid();
+                auto book = value.substr(0, split);
+                auto name = value.substr(split + 1u);
+                if (!replace(nameBytes, color.m_name, std::move(name))
+                    || !replace(bookBytes, color.m_bookName, std::move(book)))
+                    return false;
+                hasBook = true;
+                color.m_flags |= 0x02u;
+                fields |= kColorBookName;
             }
-            if (code == 420)
-                m_dxfColorFieldsPresent |= bit;
-            if ((m_dxfColorFieldsPresent & ~kColorKnown) != 0u)
-                return invalid();
-            return true;
+            hasName = true;
+            color.m_flags |= 0x01u;
+        } else {
+            if (hasBook || !replace(bookBytes, color.m_bookName, reader.getUtf8String()))
+                return false;
+            hasBook = true;
+            color.m_flags |= 0x02u;
         }
-        case 340: {
-            const std::uint32_t handle = reader->getHandleString();
-            DRW_TableStyleCellStyle* style = styleAt();
-            if (style == nullptr)
-                return invalid();
-            if (m_dxfSection == DxfSection::Content) {
-                if (!mark(m_dxfContentFieldsPresent, kContentTextStyle))
-                    return true;
-                style->m_contentFormat.m_textStyleHandle = handle;
-                return true;
-            }
-            if (m_dxfSection == DxfSection::Grid) {
-                if (!mark(m_dxfGridFieldsPresent, kGridLineType))
-                    return true;
-                borderAt()->m_lineTypeHandle = handle;
-                return true;
-            }
+        fields |= bit;
+        if (fields & ~kColorKnown)
             return invalid();
+        return true;
+    }
+};
+
+} // namespace
+
+bool DRW_CellStyleMap::parseCode(
+    int code, const std::unique_ptr<dxfReader>& reader) {
+    if (!reader)
+        return false;
+    // R24 style IDs depend on the source revision, even when the text
+    // decoder uses the shared AC1021 compatibility tier.
+    const DRW::Version version = reader->hasSourceVersion()
+        ? reader->getSourceVersion() : static_cast<DRW::Version>(reader->getVersion());
+    auto* style = cellStyleItem(m_cellStyles, m_dxfCurrentStyle);
+    auto* border = style ? cellStyleItem(style->m_borders, m_dxfCurrentBorder) : nullptr;
+    const CellStyleDxfRecord<DxfSection> record{
+        style, border, m_dxfSection, m_dxfValid, m_dxfTableFieldsPresent,
+        m_dxfContentFieldsPresent, m_dxfGridFieldsPresent, m_dxfIdentityFieldsPresent,
+        m_dxfMarginsRead, m_dxfDeclaredBorderCount, m_dxfBorderSlotsRead, m_dxfCurrentBorder,
+        m_dxfSawContentMarker, m_dxfSawMarginMarker, m_dxfSawGridMarker,
+        m_dxfSawTableEnd, m_dxfZeroGridEndExpected};
+    const auto replace = [&](std::size_t& bytes, UTF8STRING& text, UTF8STRING value) {
+        return replaceDxfRetainedStringField(reader, bytes, text, std::move(value));
+    };
+
+    try {
+        if (code == 420 || code == 430 || code == 431) {
+            DRW_TableStyleCmcColor* color = nullptr;
+            if (m_dxfColorTarget == DxfColorTarget::Background && style && style->m_backgroundColor != 257)
+                color = &style->m_backgroundColorCmc;
+            else if (m_dxfColorTarget == DxfColorTarget::Content && style)
+                color = &style->m_contentFormat.m_contentColorCmc;
+            else if (m_dxfColorTarget == DxfColorTarget::Border && border)
+                color = &border->m_colorCmc;
+            if (!color)
+                return record.invalid();
+            const CellStyleDxfColor current{*color, m_dxfColorFieldsPresent, m_dxfValid,
+                color->m_dxfRetainedNameBytes, color->m_dxfRetainedBookNameBytes,
+                color->m_dxfNamePresent, color->m_dxfBookNamePresent};
+            return current.read(code, *reader, replace);
         }
+        m_dxfColorTarget = DxfColorTarget::None;
+        m_dxfColorFieldsPresent = 0;
+
+        switch (code) {
+        case 100:
+            if (reader->getStringView() != "AcDbCellStyleMap")
+                return m_dxfSawSubclass ? record.invalid() : DRW_TableEntry::parseCode(code, reader);
+            if (m_dxfSawSubclass)
+                return record.invalid();
+            m_dxfSawSubclass = true;
+            return true;
+        case 1:
+            return record.begin(reader->getStringView(), m_dxfSawSubclass);
+        case 300: {
+            const auto marker = reader->getStringView();
+            if (m_dxfSection == DxfSection::None && marker == "CELLSTYLE") {
+                if (!m_dxfSawSubclass || !m_dxfSawCount || m_dxfSawTableEnd
+                    || m_cellStyles.size() >= m_dxfDeclaredCount
+                    || m_dxfCompletedCount != m_cellStyles.size())
+                    return record.invalid();
+                m_cellStyles.emplace_back();
+                m_dxfCurrentStyle = static_cast<int>(m_cellStyles.size() - 1u);
+                record.resetStyle();
+                return true;
+            }
+            if (!style)
+                return record.invalid();
+            if (m_dxfSection == DxfSection::Table && marker == "CONTENTFORMAT"
+                && !m_dxfSawContentMarker && !(m_dxfTableFieldsPresent & kTableContentFormat)) {
+                m_dxfSawContentMarker = true;
+                return true;
+            }
+            if (m_dxfSection == DxfSection::Content) {
+                record.mark(m_dxfContentFieldsPresent, kContentValueFormat);
+                auto& format = style->m_contentFormat;
+                return replace(format.m_dxfRetainedValueFormatBytes,
+                               format.m_valueFormatString, reader->getUtf8String());
+            }
+            if (m_dxfSection == DxfSection::Identity) {
+                record.mark(m_dxfIdentityFieldsPresent, kIdentityName);
+                return replace(style->m_dxfRetainedNameBytes, style->m_name, reader->getUtf8String());
+            }
+            return record.invalid();
+        }
+        case 301:
+            if (reader->getStringView() != "MARGIN" || m_dxfSection != DxfSection::Table
+                || !style || m_dxfSawMarginMarker)
+                return record.invalid();
+            m_dxfSawMarginMarker = true;
+            return true;
+        case 302:
+            if (reader->getStringView() != "GRIDFORMAT" || m_dxfSection != DxfSection::Table
+                || !border || m_dxfSawGridMarker)
+                return record.invalid();
+            m_dxfSawGridMarker = true;
+            return true;
+        case 309:
+            if (m_dxfSection != DxfSection::Identity)
+                return record.endFormat(reader->getStringView());
+            if (reader->getStringView() != "CELLSTYLE_END" || !style
+                || m_dxfIdentityFieldsPresent != (kIdentityId | kIdentityClass | kIdentityName))
+                return record.invalid();
+            if (!validCellStyleMapIdentity(version, *style)
+                || !m_dxfCellStyleIds.insert(style->m_id).second)
+                m_dxfValid = false;
+            ++m_dxfCompletedCount;
+            m_dxfCurrentStyle = m_dxfCurrentBorder = -1;
+            m_dxfIdentityFieldsPresent = 0;
+            m_dxfSection = DxfSection::None;
+            return true;
+        case 90:
+            if (!m_dxfSawCount) {
+                m_dxfSawCount = true;
+                const int count = reader->getInt32();
+                if (!m_dxfSawSubclass || m_dxfSection != DxfSection::None
+                    || count < 0 || static_cast<std::uint32_t>(count) > kMaxTableStyleItems)
+                    return record.invalid();
+                m_dxfDeclaredCount = static_cast<std::size_t>(count);
+                m_cellStyles.reserve(m_dxfDeclaredCount);
+                return true;
+            }
+            [[fallthrough]];
+        case 91: case 92: case 93: case 94: case 95: case 170: case 171:
+            return record.integer(code, reader->getInt32(), version);
+        case 40: case 140: case 144:
+            return record.real(code, reader->getDouble());
+        case 62:
+            return record.beginColor(reader->getInt32(), m_dxfColorTarget);
+        case 340:
+            if (m_dxfSection == DxfSection::Content && style)
+                return record.store(m_dxfContentFieldsPresent, kContentTextStyle,
+                                    style->m_contentFormat.m_textStyleHandle, reader->getHandleString());
+            if (m_dxfSection == DxfSection::Grid && border)
+                return record.store(m_dxfGridFieldsPresent, kGridLineType,
+                                    border->m_lineTypeHandle, reader->getHandleString());
+            return record.invalid();
         default:
             if (m_dxfSawSubclass && code != 5 && code != 330 && code != 331
-                && code != 360 && code != 102
-                && (code < 1000 || code > 1071))
+                && code != 360 && code != 102 && (code < 1000 || code > 1071))
                 m_dxfValid = false;
             return DRW_TableEntry::parseCode(code, reader);
         }
